@@ -249,3 +249,18 @@ button:disabled {
     text-align: center;
   }
 }
+
+.embedded {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.embedded .destination-actions {
+  margin-top: 1rem;
+}
+.embedded .admin-button {
+  min-height: 48px;
+}
+.embedded .check {
+  min-height: 48px;
+}

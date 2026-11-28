@@ -344,6 +344,7 @@ a {
 }
 .module-state {
   display: inline-flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 0.3rem;
@@ -446,6 +447,11 @@ a {
   font-size: 0.76rem;
   line-height: 1.5;
   margin-top: 0.7rem;
+}
+.relay-state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .inspection-state > span {
   width: 0.5rem;
@@ -969,6 +975,7 @@ dd {
   --motor-width: 9rem;
 }
 .module-plaque {
+  min-width: 0;
   padding: 0.45rem;
 }
 .module-plaque strong,
@@ -992,6 +999,9 @@ dd {
   min-width: 0;
   padding: 0.9rem;
   position: static;
+  max-height: none;
+  overflow: visible;
+  align-self: start;
 }
 .inspector-heading h2 {
   font-size: 1.15rem;
@@ -1249,4 +1259,232 @@ openg7-admin-golden-path,
   .module-state {
     justify-content: center;
   }
+}
+
+/* Keep both main machines visible while reserving a full row for the crown. */
+@media (min-width: 701px) {
+  .machinery:has(
+      .module-bank openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .funding-rig {
+    display: contents;
+  }
+  .machinery:has(
+      .module-bank openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .funding-rig
+    > .machine-button {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .machinery:has(
+      .module-bank openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .module-bank {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .machinery:has(
+      .module-bank openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .preflight-rig {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .machinery:has(
+      .module-bank openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .module-bank::after {
+    left: calc(25% - 4px);
+  }
+}
+openg7-engine-configuration-ring .module-button {
+  width: 100%;
+}
+
+openg7-engine-configuration-ring[data-expanded='true'] .module-button {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+openg7-engine-configuration-ring[data-expanded='true']
+  .module-button
+  openg7-engine-motor {
+  width: min(100%, 9rem);
+  --motor-height: 6.5rem;
+  --motor-width: 9rem;
+}
+openg7-engine-configuration-ring[data-expanded='true'] .module-plaque {
+  width: 100%;
+  text-align: center;
+}
+openg7-engine-configuration-ring[data-expanded='true'] .module-state {
+  justify-content: center;
+}
+
+.room-legend {
+  margin: 1rem 0;
+  border: 1px solid #426c82;
+  border-radius: 0.75rem;
+  background: #0c2333;
+  color: #c9dce9;
+  padding: 0.25rem 1rem;
+}
+.room-legend summary {
+  min-height: 48px;
+  padding-block: 0.85rem;
+  cursor: pointer;
+  color: #a9e6fa;
+}
+.room-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  padding: 0.5rem 0 1rem;
+  list-style: none;
+}
+.room-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.room-legend li span {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.room-legend li[data-tone='configured'] span {
+  color: #8797a5;
+}
+.room-legend li[data-tone='ready'] span {
+  color: #70f294;
+}
+.room-legend li[data-tone='running'] span {
+  color: #8585ff;
+}
+.room-legend li[data-tone='attention'] span {
+  color: #ffd27a;
+}
+.room-legend li[data-tone='error'] span {
+  color: #ffb0aa;
+}
+.room-legend li[data-tone='off'] span {
+  color: #ff827c;
+}
+.verification-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #e2edf5;
+  margin-bottom: 1rem;
+}
+.configuration-context {
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #857149;
+  border-left: 3px solid #ffd27a;
+  border-radius: 0.65rem;
+  background: #142b3a;
+  color: #e2edf5;
+}
+.configuration-context h3 {
+  color: #ffe1a5;
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+.configuration-context p {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-top: 0.5rem;
+}
+.preflight-rig openg7-engine-configuration-ring {
+  width: 100%;
+}
+.preflight-rig
+  openg7-engine-configuration-ring[data-expanded='true']
+  .machine-rotor
+  openg7-engine-motor {
+  --motor-height: 7rem;
+  --motor-width: 9rem;
+}
+.preflight-rig
+  openg7-engine-configuration-ring[data-expanded='true']
+  .machine-plaque {
+  padding: 0.5rem;
+}
+.preflight-rig
+  openg7-engine-configuration-ring[data-expanded='true']
+  .machine-plaque
+  > strong {
+  font-size: 0.85rem;
+}
+@media (min-width: 701px) {
+  .machinery:has(
+      .preflight-rig openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .preflight-rig {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .machinery:has(
+      .preflight-rig openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .funding-rig {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+}
+@media (max-width: 700px) {
+  .preflight-rig
+    openg7-engine-configuration-ring[data-expanded='true']
+    .machine-button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .module-button .module-plaque {
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+}
+@media (min-width: 701px) and (max-width: 1399px) {
+  .machinery:has(
+      .preflight-rig openg7-engine-configuration-ring[data-expanded='true']
+    )
+    .funding-rig {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.business-requirement {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid #c39743;
+  border-radius: 0.9rem;
+  background: #132a36;
+  color: #e2edf5;
+}
+.business-requirement h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 1rem;
+  color: #ffe1a5;
+}
+.business-requirement p {
+  margin-block: 0.6rem;
+}
+.business-requirement summary {
+  cursor: pointer;
+  padding-block: 0.8rem;
+}
+.business-requirement summary:focus-visible {
+  outline: 2px solid #ffd175;
+  outline-offset: 3px;
 }

@@ -17,6 +17,11 @@ restores that feed and rereads supervision. Reloading retains the destination UR
 The maintenance page edits existing preparation settings with a typed form,
 checks connections separately and confirms pause/resume. Provider mode and
 credentials remain server-managed; unavailable observations stay explicit.
+The engine room also opens the same destination editor in a contextual modal for
+schedule, connection checks and pause/resume. Its radial controls do not add API
+commands or privileges. Selection never executes a check or mutation. Confirmed
+settings refresh supervision and restore focus to the selected control; uncertain
+writes retain the editor until reconciliation, without automatic retries.
 Resuming may allow already authorized due deliveries to proceed under existing
 worker checks; it does not authorize content. Queue and diagnostic links reuse
 operations with `feedId` and `tab`; reliability diagnostics remain global.

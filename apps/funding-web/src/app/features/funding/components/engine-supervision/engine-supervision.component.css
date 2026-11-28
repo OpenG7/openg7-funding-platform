@@ -1,0 +1,147 @@
+:host {
+  container-type: inline-size;
+  display: grid;
+  gap: 0.85rem;
+  margin-block: 0.85rem;
+  min-width: 0;
+  color: #e2edf5;
+}
+@container (max-width: 18rem) {
+  dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.evidence-panel,
+.guidance-panel {
+  min-width: 0;
+  border: 1px solid #426c82;
+  border-radius: 0.8rem;
+  background: linear-gradient(145deg, #132e40, #071b29 75%);
+  padding: 0.85rem;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  color: #ffe1a5;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+}
+dl > div {
+  border-left: 2px solid #7e9aaa;
+  padding-left: 0.55rem;
+  min-width: 0;
+}
+dl > div[data-tone='configured'] {
+  border-color: #8797a5;
+}
+dl > div[data-tone='ready'] {
+  border-color: #70f294;
+}
+dl > div[data-tone='running'] {
+  border-color: #8585ff;
+}
+dl > div[data-tone='off'] {
+  border-color: #ff827c;
+}
+dl > div[data-tone='error'] {
+  border-color: #ffb0aa;
+}
+dl > div[data-tone='attention'] {
+  border-color: #ffd27a;
+}
+dt {
+  color: #b5cbd9;
+  font-size: 0.75rem;
+  margin-bottom: 0.3rem;
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fact-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+small {
+  display: block;
+  color: #b5cbd9;
+  font-size: 0.7rem;
+  margin-top: 0.35rem;
+}
+time {
+  display: inline;
+}
+details {
+  margin-top: 0.65rem;
+}
+summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding-block: 0.8rem;
+  color: #a9e6fa;
+  font-size: 0.8rem;
+}
+article {
+  border-left: 2px solid #87e6ff;
+  padding-left: 0.7rem;
+  margin-top: 0.6rem;
+}
+article[data-tone='error'] {
+  border-color: #ffb0aa;
+}
+article[data-tone='attention'] {
+  border-color: #ffd27a;
+}
+article[data-tone='off'] {
+  border-color: #ff827c;
+}
+h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+p {
+  margin: 0.5rem 0;
+  color: #c9dce9;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.next-step {
+  color: #e2edf5;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 48px;
+  width: 100%;
+  margin-top: 0.7rem;
+  padding: 0.7rem;
+  color: #e2edf5;
+  background: #16394d;
+  border: 1px solid #6d9bb2;
+  border-radius: 0.5rem;
+  text-align: start;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+:is(button, summary):focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 3px;
+}
+@media (prefers-contrast: more) {
+  .evidence-panel,
+  .guidance-panel {
+    border-color: #c9dce9;
+  }
+}

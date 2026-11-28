@@ -1,0 +1,197 @@
+{
+  "evidenceTitle": "Operational observations",
+  "guidanceTitle": "Useful next action",
+  "otherObservations": "Other items to review",
+  "noMeasurement": "No dated measurement",
+  "evidenceLimitTitle": "What these observations establish",
+  "evidenceLimit": "Configuration dates refer to the Funding snapshot. Account checks and relay signals have their own sources and dates. A setting, successful check or recent signal does not prove that a process is running. Results and evidence remain in their owning workspace.",
+  "readOnly": "View only: changes and connection checks require the owner role.",
+  "serverManaged": "Managed on the server",
+  "diagnosticOnly": "Read-only diagnostic",
+  "selectionHelp": "Select a machine to reveal its controls. A light opens its panel; selecting it starts no operation.",
+  "legendTitle": "Reading the lights",
+  "checking": "Connection verification in progress",
+  "legend": {
+    "configured": "Grey · setting present, operation not verified",
+    "ready": "Green · operation verified within the stated scope",
+    "running": "Electric blue · observed processing in progress",
+    "attention": "Amber · review needed",
+    "error": "Red · missing configuration or reported error",
+    "off": "Red · capability stopped or blocked",
+    "unknown": "Grey · unknown or unverified operation"
+  },
+  "dimensions": {
+    "configuration": "Account configuration",
+    "verification": "Provider verification",
+    "activation": "Activation setting",
+    "execution": "Process execution",
+    "connector": "Preflight connector",
+    "preparation": "Funding workshop",
+    "relay": "Funding relay signal"
+  },
+  "states": {
+    "recorded": "Configuration recorded",
+    "missing": "Configuration missing",
+    "unchecked": "Not verified by a dated observation",
+    "ready": "Account check recorded",
+    "expired": "Access reported expired",
+    "error": "Connection error reported",
+    "simulated": "Simulated check",
+    "disabled": "Disabled",
+    "paused": "Paused",
+    "enabled": "Enabled in settings",
+    "unmeasured": "Process activity not measured",
+    "available": "Service available in Funding",
+    "notAvailable": "Service not available in Funding",
+    "unavailable": "Observation unavailable",
+    "recent": "Recent signal · at most 45 seconds old",
+    "stale": "Old or undated observation",
+    "unknown": "Unknown state"
+  },
+  "actions": {
+    "rules": "Open scheduling",
+    "access": "Review connection and access",
+    "activation": "Review pause and resume",
+    "connector": "Review the Preflight connection",
+    "preparation": "Review the Funding workshop",
+    "relay": "Review the relay signal",
+    "select": "Select the affected destination",
+    "refresh": "Reread observations",
+    "publications": "Open publishing operations",
+    "preflight": "Open the Preflight workspace"
+  },
+  "issues": {
+    "stale": {
+      "title": "Refresh before drawing conclusions",
+      "impact": "The snapshot is old or has no usable date. It may not describe the current situation.",
+      "next": "Reread observations before choosing a correction. This read does not test the provider."
+    },
+    "unavailable": {
+      "title": "A source is unavailable",
+      "impact": "Observations for this capability are unavailable. This does not establish that it has stopped or that a remote service has failed.",
+      "next": "Reread the snapshot. If observations remain unavailable, ask the responsible person to investigate access and the source."
+    },
+    "uncertain": {
+      "title": "Uncertain delivery outcome",
+      "impact": "Funding cannot confirm this delivery's outcome. Another send could create a duplicate.",
+      "next": "Inspect the exact delivery and its records in operations. Reconcile the outcome before any new authorization; no retry is offered here."
+    },
+    "blocked": {
+      "title": "A delivery reports a blocker",
+      "impact": "The owning service returned a blocked publication within this scope.",
+      "next": "Open that delivery to read its reason and authorized actions. Existing business checks still apply."
+    },
+    "disabled": {
+      "title": "Provider disabled",
+      "impact": "The server mode prevents delivery to this destination, even when settings have been saved.",
+      "next": "Review access and mode. Changing mode belongs to the operations procedure; saving a schedule does not enable it."
+    },
+    "missing": {
+      "title": "Account configuration needs attention",
+      "impact": "The snapshot does not establish that the destination account's prerequisites are present.",
+      "next": "Open access details to review the state and procedure. Credentials and secrets are managed on the server."
+    },
+    "expired": {
+      "title": "Account access expired",
+      "impact": "The latest state returned by Funding reports expired access.",
+      "next": "Ask an authorized person to renew access, then explicitly run a connection check. Rereading alone renews nothing."
+    },
+    "connectionError": {
+      "title": "Review the connection",
+      "impact": "The last recorded check reports an error. It does not establish a general outage.",
+      "next": "Review account details and the check's scope before running another authorized verification."
+    },
+    "unchecked": {
+      "title": "Connection not verified",
+      "impact": "No usable dated check confirms the account connection. Credentials being present is insufficient.",
+      "next": "Open access details. The owner can run the existing check separately from saving settings or enabling a capability."
+    },
+    "paused": {
+      "title": "Destination paused",
+      "impact": "The pause holds this destination's deliveries; it does not revoke previously recorded authorizations.",
+      "next": "Review due publications before deciding to resume. Resuming retains its explicit confirmation."
+    },
+    "workerOff": {
+      "title": "Automatic processing disabled",
+      "impact": "The publishing engine's global setting is disabled. Configuring a destination does not start it.",
+      "next": "Review global settings in publishing operations before any authorized activation."
+    },
+    "destination": {
+      "title": "A dependency needs review",
+      "impact": "A destination returned in this scope is disabled, incomplete, unchecked or paused.",
+      "next": "Select that destination to see its observations and correction path."
+    },
+    "simulation": {
+      "title": "Simulated destination",
+      "impact": "Checks and outcomes from this destination do not qualify a real provider.",
+      "next": "Review mode and check limitations. Moving to live mode requires the corresponding procedure and authorization."
+    },
+    "partial": {
+      "title": "Limited snapshot coverage",
+      "impact": "This read does not include every publication or preparation within the scope.",
+      "next": "Continue in the owning operations workspace. A missing row does not establish that there is no work or incident."
+    },
+    "review": {
+      "title": "Review work and outcomes",
+      "impact": "These observations identify no configuration blocker. Process activity remains unmeasured.",
+      "next": "Review publications, authorizations and outcomes in their owning workspace."
+    },
+    "connectorOff": {
+      "title": "External connector not enabled",
+      "impact": "The snapshot shows the durable Preflight connector disabled. Funding workshop availability is a separate observation.",
+      "next": "Review the connection panel for its scope and server administration procedure."
+    },
+    "relayUnknown": {
+      "title": "No usable relay signal",
+      "impact": "The read provides no valid dated Funding relay signal. It cannot establish the state of the remote Preflight service.",
+      "next": "Review the relay panel and its last observation, then ask the responsible person to inspect the owning process if needed."
+    },
+    "relayStale": {
+      "title": "Old relay signal",
+      "impact": "The latest Funding relay signal is over 45 seconds old. It does not measure the AI provider's health.",
+      "next": "Reread observations and inspect the relay process with its operator, without automatically resending missions."
+    },
+    "quarantine": {
+      "title": "Quarantined connector items",
+      "impact": "The global connector counter includes items needing review. It cannot attribute them to the selected dossier.",
+      "next": "Use proposals and owning diagnostics to identify the affected items before any authorized recovery."
+    },
+    "preflightReview": {
+      "title": "Review preparations",
+      "impact": "Available observations describe Funding's connection; they do not establish remote health or AI model execution.",
+      "next": "Open the Preflight desk to review services and proposals with their own checks and evidence."
+    }
+  },
+  "preflight": {
+    "title": "Preflight checkpoints",
+    "observedAt": "Funding snapshot",
+    "notWritable": "This checkpoint has no editing form in Funding.",
+    "scope": "Counters cover the connector's global tenant, including when a dossier is selected.",
+    "procedureTitle": "Next authorized step",
+    "procedure": "Share the observation with the person responsible for server configuration. They review connection mode, access and prerequisites in the owning procedure before any activation. Reread observations afterwards; this room changes no secrets or services.",
+    "connector": {
+      "title": "Connection",
+      "description": "This checkpoint describes the durable connector's activation setting. It verifies neither OAuth access nor the remote Preflight service.",
+      "limit": "The proposal inbox and workshop have separate activation settings. The durable connector and workshop producer must not be enabled together."
+    },
+    "preparation": {
+      "title": "Funding workshop",
+      "description": "This observation reports the availability of Funding's workshop service. It does not report whether its producer is enabled or its missions are running.",
+      "limit": "This snapshot exposes no AI provider, model, limits or credentials. Proposals remain subject to human review."
+    },
+    "relay": {
+      "title": "Relay and queue",
+      "description": "This signal comes from the Funding relay. A recent signal is at most 45 seconds old; missing, invalid or future dates remain unknown.",
+      "limit": "Neither the signal nor counters prove an executed mission, remote health or a delivered service. This panel retries no missions."
+    }
+  },
+  "business": {
+    "title": "Funding — essential economic capability",
+    "required": "Required by the ecosystem",
+    "validation": "Validation required",
+    "scope": "Economic viability requires Funding. This publications and Preflight snapshot does not measure the complete economic capability: its operation still needs validation.",
+    "dependencies": "Dependencies and preparation paths",
+    "paths": "Funding publications are distinct from the economic foundation. The Preflight connector and Funding workshop are alternative preparation paths. Workshop presence does not confirm producer activation; the selected path and its availability require server-side verification.",
+    "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
+  }
+}

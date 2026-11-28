@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { signal } from '@angular/core';
 
-import { PublicationAutomationReadController } from '../dist/apps/funding-web/src/app/features/funding/pages/admin-publication-automation-page/publication-automation-read-controller.js';
+import { PublicationAutomationReadController } from '../dist/apps/funding-web/src/app/features/funding/components/admin-publications/publication-automation-read-controller.js';
 import { AdminPublicationAutomationCommandWorkflow } from '../dist/apps/funding-web/src/app/features/funding/components/admin-publications/admin-publication-automation-command-workflow.js';
 
 const filter = {

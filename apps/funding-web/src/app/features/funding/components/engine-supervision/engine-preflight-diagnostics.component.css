@@ -1,0 +1,67 @@
+:host {
+  display: block;
+  color: #e2edf5;
+}
+p {
+  line-height: 1.6;
+  margin: 0.75rem 0;
+}
+.eyebrow {
+  color: #87e6ff;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+dl {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #527b91;
+  border-radius: 0.75rem;
+  background: #102b3d;
+}
+dt {
+  color: #b5cbd9;
+  font-size: 0.8rem;
+}
+dd {
+  margin: 0.3rem 0 0;
+  overflow-wrap: anywhere;
+}
+.limit {
+  color: #c9dce9;
+  font-size: 0.9rem;
+}
+.procedure {
+  padding: 1rem;
+  border-left: 3px solid #ffd27a;
+  background: #122a3a;
+}
+h3 {
+  margin: 0;
+  color: #ffe1a5;
+  font-size: 1rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+button {
+  min-height: 48px;
+  padding: 0.75rem;
+  background: #16394d;
+  color: #e2edf5;
+  border: 1px solid #6d9bb2;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+button:focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 3px;
+}

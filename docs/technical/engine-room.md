@@ -1,7 +1,8 @@
-# Salle des moteurs intelligents — supervision en lecture seule
+# Salle des moteurs intelligents — supervision et configuration contextuelle
 
-Route admin : `/admin/fundraiser/engine-room`. Cette première version compose
+Route admin : `/admin/fundraiser/engine-room`. La supervision compose
 les lectures Funding existantes; elle ne crée ni orchestrateur ni commande moteur.
+La configuration contextuelle réutilise les commandes natives des destinations.
 Elle dépend de la branche de clarification de l’admin (PR #424).
 
 ## Capacités et sources
@@ -19,8 +20,9 @@ configuration de fournisseur IA n’est renvoyée.
 Les capacités et modules de diffusion sont représentés par des turbines dessinées
 dans une scène industrielle CSS/SVG. L’en-tête et le contexte sont compacts; les
 deux grandes machines Funding et Preflight occupent la scène, avec les modules de
-diffusion physiquement reliés à Funding. Sélectionner une turbine ne fait que
-changer l’inspecteur adjacent (ou vertical sur tablette/mobile). Celui-ci propose
+diffusion physiquement reliés à Funding. Sélectionner une turbine change
+l’inspecteur adjacent (ou vertical sur tablette/mobile). Une destination déploie
+aussi sa couronne de configuration, sans exécuter de commande. L’inspecteur propose
 Vue d’ensemble et Diagnostic : mission, état, conséquence, décision humaine,
 provenance et liens d’intervention. Compteurs et fraîcheur occupent le bandeau
 secondaire. Le dessin est statique : il ne simule pas une
@@ -80,6 +82,111 @@ des API interceptées et des fixtures synthétiques ; ils ne qualifient aucun
 fournisseur ou environnement de production.
 
 ## Contrat HTTP et droits
+
+### Configuration radiale des destinations
+
+Les modules Facebook et LinkedIn ouvrent trois points : planification,
+connexion et accès, pause et reprise. La couronne est une molécule de présentation
+typée; ses points sont dérivés des observations de la destination sélectionnée.
+Sur un espace étroit, elle devient une liste de commandes tactiles de 48 px minimum.
+Son déploiement bref respecte le mouvement réduit; la turbine reste statique.
+Preflight possède une couronne de diagnostic distincte, décrite ci-dessous.
+Aucune configuration IA ou écriture de secrets n’est ajoutée.
+
+Chaque point ouvre directement le panneau modal partagé `AdminDrawerComponent`.
+`AdminDestinationSettingsComponent` héberge le même formulaire, les mêmes lectures,
+validations, préconditions de concurrence et commandes que la page de destination.
+La planification n’active rien; la connexion exige un contrôle explicite et rappelle
+ses limites; la pause/reprise conserve sa confirmation native. Les droits d’écriture
+restent propriétaires côté API; les autres rôles consultent les réglages.
+Les identifiants et secrets restent administrés côté serveur, sans champ de saisie.
+
+Un enregistrement est suivi d’une relecture de supervision; la sélection et la
+couronne restent ouvertes, puis le dialogue se ferme et restitue le focus au voyant.
+Le message distingue un succès confirmé de réglages seulement observés après une
+réponse perdue. Une erreur conserve le formulaire; un conflit conserve le brouillon
+et sa précondition originale. Une écriture incertaine bloque la fermeture du panneau
+jusqu’à réconciliation, sans relance automatique. Une fermeture avec brouillon exige
+la confirmation existante. Un changement de session retire les données contextuelles.
+Un échec de relecture de supervision retire ses observations sans transformer
+l’enregistrement confirmé en preuve de santé fournisseur.
+
+Les réglages simplement présents restent gris, sans preuve d’exécution.
+La connexion affiche séparément son mode simulation, son état et la
+date du dernier contrôle dans le panneau. Les observations anciennes restent
+explicitement signalées. La consultation et la sélection ne déclenchent aucun test.
+
+### Dépannage guidé et repères opérationnels
+
+L’inspecteur présente séparément configuration du compte, contrôle fournisseur,
+activation dans les réglages et exécution du processus. Les dates viennent du
+relevé Funding ou du dernier contrôle, selon le repère; une date absente, invalide
+ou future ne devient pas une vérification datée. Un mode simulation reste explicite.
+L’activité du processus reste non mesurée, même avec une connexion vérifiée et un
+réglage activé. Les résultats de publication conservent leurs statuts natifs; une
+date planifiée est étiquetée séparément d’un résultat enregistré.
+
+La **Prochaine action utile** décrit le constat, sa conséquence et l’intervention
+autorisée. Une observation ancienne impose une relecture; une livraison incertaine
+renvoie à son identifiant exact avant les corrections de compte, sans bouton de
+relance. Blocages, configuration manquante, expiration, connexion, pause, réglage
+global du moteur, simulation et couverture partielle restent distincts. Le moteur
+Funding permet aussi de sélectionner une destination réellement retournée dans
+le périmètre. Les autres constats restent dépliables, sans score global de santé.
+
+Les intentions ouvrent les formulaires partagés ou les espaces propriétaires;
+elles ne lancent aucun contrôle à la sélection. Un lecteur voit les observations
+et un rappel explicite des droits; les commandes de mutation restent soumises aux
+droits serveur existants. La légende lumineuse est textuelle et sépare cinq couleurs
+de signalisation du cyan décoratif. Les animations se limitent
+au déploiement et aux transitions de sélection; le mouvement réduit est respecté.
+
+Des lentilles lumineuses à cerclage métallique sont intégrées aux turbines,
+aux plaques d’état, aux cartes de la couronne et aux repères opérationnels.
+Chaque carte possède aussi une réglette lumineuse statique. Une configuration
+manquante ou une erreur signalée utilise le rouge; une vérification à examiner
+utilise l’ambre; pause, arrêt et désactivation utilisent le rouge. Le vert exige
+une vérification datée dans le périmètre explicitement nommé (compte ou signal du
+relais), sans qualifier le fonctionnement global de la turbine. Le bleu électrique
+indigo signale une vérification de connexion réellement en cours, pendant sa requête
+et sa relecture; il ne représente pas une publication. Les états inconnus ou non
+vérifiés restent gris; un simple réglage présent ne devient pas vert. Les turbines
+dont l’exécution reste non mesurée conservent donc un voyant neutre. Le cyan reste
+réservé aux anneaux et au décor. Les voyants sont décoratifs et masqués aux
+lecteurs d’écran : les textes voisins restent la source accessible de l’état.
+Aucun clignotement, tracé de signal ou effet d’exécution n’est simulé.
+
+### Couronne Preflight et inventaire des capacités
+
+La turbine Preflight ouvre **Raccordement**, **Atelier Funding** et **Relais et
+attente** dans le même panneau modal accessible que les destinations. Les fiches
+lisent uniquement le snapshot de la salle. Leur ouverture ne consulte pas le service
+Preflight distant, ne lance pas de recette et ne crée aucune mission. Le paramètre
+de navigation `engine=preflight` conserve cette sélection au rechargement; il n’est
+pas envoyé à l’API. Les liens rejoignent les vues natives du
+[workspace Preflight](preflight-workspace.md), sans nouvelle commande.
+
+| Point                                         | Source réelle                                                                                              | Modification et limite                                                                                                                                                                                                    |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Raccordement                                  | `preflight.connectorEnabled`, issu de `PREFLIGHT_ENABLED`                                                  | Administration serveur selon le [connecteur](preflight-connector.md). Ce réglage ne vérifie pas OAuth, la boîte distante ou la santé du service.                                                                          |
+| Atelier Funding                               | `preflight.localPreparationEnabled`, issu de la présence de `publicationWorkshop` dans la composition HTTP | Signale la disponibilité du service Funding, pas l’activation du producteur `PREFLIGHT_WORKSHOP_ENABLED`. Le [parcours propriétaire](publication-workshop.md) conserve ses préconditions. Aucun commutateur n’est ajouté. |
+| Relais et attente                             | `lastWorkerSeenAt`, `pending`, `quarantined` du statut natif du connecteur                                 | Diagnostic seulement. Signal récent à 45 secondes au plus; absence ou date inexploitable reste inconnue. Les compteurs sont globaux au tenant, même depuis un dossier.                                                    |
+| Fournisseur, modèle, paramètres et limites IA | Non exposés par `EngineRoomSnapshot`                                                                       | Aucun champ inventé; configuration et secrets restent dans leurs propriétaires serveur.                                                                                                                                   |
+
+Les fiches indiquent explicitement l’absence de formulaire d’écriture et la
+prochaine étape auprès de la personne responsable de la configuration. Le
+connecteur durable et le producteur de l’Atelier ont des activations distinctes
+et mutuellement exclusives; la disponibilité d’un service ne les active pas.
+Actualiser une fiche relit les observations Funding en conservant la sélection.
+Un échec retire les données privées et ferme la fiche, sans réutiliser un ancien
+snapshot comme état actuel. Le focus revient au voyant lorsque celui-ci existe
+encore; les protections natives du panneau restent applicables.
+
+Les projections de présentation sont dans
+[`engine-supervision.ts`](../../apps/funding-web/src/app/features/funding/components/engine-supervision/engine-supervision.ts).
+Elles n’ajoutent aucun endpoint, droit, migration ou calcul de preuve.
+Les tests ciblés sont [les projections](../../tests/engine-supervision.test.mjs)
+et [les parcours navigateur](../../tests/playwright/admin-engine-room.spec.ts).
 
 ### Cycle de reconnaissance par commandite
 
@@ -329,3 +436,16 @@ l'Assistant et la Salle conservent leurs contrôles actuels.
 Références propriétaires : [publications](../operations/admin-pilotage.md),
 [connecteur Preflight](preflight-connector.md),
 [règles de validation](../development/validation.md).
+
+## Criticité économique et voyants
+
+Funding est une capacité économique essentielle selon la règle métier du cockpit.
+Le relevé publications/Preflight ne mesure pas sa santé économique globale : le
+repère du socle reste ambre « Validation indispensable », même si un compte est
+vérifié. Il ne constitue pas une mesure de panne ni de disponibilité globale.
+Une capacité requise confirmée indisponible sans alternative validée représente
+un écart métier rouge ; le contrat actuel ne permet pas cette qualification globale.
+L’atelier présent est ambre, son producteur restant à vérifier ; son absence reste
+inconnue pour le parcours global. Atelier et connecteur sont des chemins possibles,
+pas deux dépendances obligatoires simultanées. Les observations techniques conservent
+leur propre périmètre et leurs dates.

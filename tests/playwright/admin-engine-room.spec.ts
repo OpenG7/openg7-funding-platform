@@ -19,6 +19,564 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 
+test('electric blue means an actual pending check and green stays scoped to its dated result', async ({
+  page
+}) => {
+  const { state, commands } = await destinationFixture(page);
+  state.feeds[0].mode = 'live';
+  const dialog = await openRadialConfiguration(page, 'access');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    /\/api\/admin\/publication-automation(?:\?|$)/,
+    async (route) => {
+      if (route.request().method() === 'POST') await gate;
+      await route.fallback();
+    }
+  );
+  await dialog.locator('[data-og7="destination-check"]').click();
+  const progress = dialog.locator('[data-og7="engine-verification-progress"]');
+  await expect(progress).toContainText('en cours');
+  await expect(progress.locator('[data-og7="status-light"]')).toHaveAttribute(
+    'data-tone',
+    'running'
+  );
+  await expect(
+    configurationNode(page, 'access').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'running');
+  const lens = progress.locator('[data-og7="status-light"]');
+  expect(
+    (
+      await lens.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue('--lens-color')
+      )
+    ).trim()
+  ).toBe('#8585ff');
+  state.feeds[0].connection = 'ready';
+  state.feeds[0].checkedAt = new Date().toISOString();
+  release();
+  await expect(progress).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(
+    configurationNode(page, 'access').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'ready');
+  await expect(
+    page.locator(
+      '[data-og7="engine-observation"][data-og7-id="verification"] [data-og7="status-light"]'
+    )
+  ).toHaveAttribute('data-tone', 'ready');
+  await expect(
+    page.locator(
+      '[data-og7="engine-observation"][data-og7-id="execution"] [data-og7="status-light"]'
+    )
+  ).toHaveAttribute('data-tone', 'unknown');
+  await page.locator('[data-og7="engine-light-legend"] summary').click();
+  const legend = page.locator('[data-og7="engine-light-legend"]');
+  await expect(legend.locator('li')).toHaveCount(5);
+  await expect(legend).toContainText('Bleu électrique');
+  await expect(legend).not.toContainText('Cyan');
+  expect(commands.map((command) => command.action)).toEqual(['check']);
+});
+
+for (const width of [390, 1920]) {
+  test(`status lights on turbines distinguish disabled, errors, pauses and unknown observations at ${width}`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    await page.setViewportSize({ width, height: 1080 });
+    const snapshot = options.snapshot;
+    const base = snapshot.publications.feeds[0];
+    const cases = [
+      {
+        mode: 'disabled',
+        configured: false,
+        connection: 'unchecked',
+        paused: true,
+        tone: 'off'
+      },
+      {
+        mode: 'live',
+        configured: false,
+        connection: 'unchecked',
+        paused: false,
+        tone: 'error'
+      },
+      {
+        mode: 'live',
+        configured: true,
+        connection: 'error',
+        paused: false,
+        tone: 'error'
+      },
+      {
+        mode: 'live',
+        configured: true,
+        connection: 'unchecked',
+        paused: false,
+        tone: 'attention'
+      },
+      {
+        mode: 'live',
+        configured: true,
+        connection: 'ready',
+        paused: true,
+        tone: 'off'
+      },
+      {
+        mode: 'live',
+        configured: true,
+        connection: 'ready',
+        paused: false,
+        tone: 'unknown'
+      }
+    ] as const;
+    for (const scenario of cases) {
+      options.snapshot = {
+        ...snapshot,
+        observedAt: new Date().toISOString(),
+        publications: {
+          ...snapshot.publications,
+          feeds: [
+            {
+              ...base,
+              mode: scenario.mode,
+              configured: scenario.configured,
+              connection: scenario.connection,
+              paused: scenario.paused,
+              checkedAt: new Date().toISOString()
+            }
+          ]
+        }
+      };
+      await page.goto(path + '?feedId=openg7:facebook');
+      const motor = page.locator(
+        '[data-og7="engine-feed"] openg7-engine-motor'
+      );
+      const lamp = motor.locator('[data-og7="status-light"]');
+      await expect(lamp).toHaveAttribute('data-tone', scenario.tone);
+      await expect(lamp).toHaveAttribute('aria-hidden', 'true');
+      const box = (await lamp.boundingBox())!;
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.height).toBeGreaterThan(0);
+    }
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date(Date.now() - 240_000).toISOString()
+    };
+    await page.locator('[data-og7="engine-room-refresh"]').click();
+    await expect(
+      page.locator(
+        '[data-og7="engine-feed"] openg7-engine-motor [data-og7="status-light"]'
+      )
+    ).toHaveAttribute('data-tone', 'unknown');
+    expect(writes).toEqual([]);
+  });
+}
+
+test('status lights on checkpoint cards and relay match the observed states without implying activity', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      connectorEnabled: false,
+      localPreparationEnabled: true,
+      lastWorkerSeenAt: null
+    }
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(path + '?engine=preflight');
+  await expect(
+    configurationNode(page, 'connector').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'off');
+  await expect(
+    configurationNode(page, 'preparation').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'attention');
+  await expect(
+    page.locator('[data-og7="engine-business-requirement"]')
+  ).toContainText('Validation indispensable');
+  await expect(
+    configurationNode(page, 'relay').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'off');
+  await expect(
+    page.locator('[data-og7="engine-relay"] [data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'off');
+  await expect(
+    page.locator(
+      '[data-og7="engine-observation"][data-og7-id="execution"] [data-og7="status-light"]'
+    )
+  ).toHaveAttribute('data-tone', 'unknown');
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-og7="engine-room"]')
+        .analyze()
+    ).violations
+  ).toEqual([]);
+  await page.screenshot({
+    path: test.info().outputPath('status-lights-preflight.png'),
+    fullPage: true
+  });
+  const scene = page.locator('[data-og7="engine-scene"]');
+  expect(
+    await scene.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth + 1
+    )
+  ).toBe(true);
+  await scene.screenshot({
+    path: test.info().outputPath('status-lights-scene.png')
+  });
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      connectorEnabled: true,
+      lastWorkerSeenAt: new Date().toISOString()
+    }
+  };
+  await page.locator('[data-og7="engine-room-refresh"]').click();
+  await expect(
+    page.locator('[data-og7="engine-relay"] [data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'ready');
+  expect(writes).toEqual([]);
+});
+
+for (const [locale, width] of [
+  ['fr-CA', 1920],
+  ['fr-CA', 768],
+  ['en', 390]
+] as const) {
+  test(`preflight checkpoints explain actual capabilities without commands in ${locale} at ${width}`, async ({
+    page
+  }) => {
+    const { writes, reads } = await engineRoomFixture(page);
+    await page.addInitScript(
+      (value) => localStorage.setItem('openg7.language', value),
+      locale
+    );
+    await page.setViewportSize({ width, height: 1080 });
+    const remoteReads: string[] = [];
+    page.on('request', (request) => {
+      if (/\/api\/admin\/preflight\//.test(request.url()))
+        remoteReads.push(request.url());
+    });
+    await page.goto(path + '?engine=preflight');
+    await expect(page.locator('[data-og7="engine-preflight"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(
+      page.locator('[data-og7="engine-configuration-node"]')
+    ).toHaveCount(3);
+    const dialog = page.getByRole('dialog').filter({
+      has: page.locator('[data-og7="engine-preflight-diagnostics"]')
+    });
+    for (const section of ['connector', 'preparation', 'relay']) {
+      await configurationNode(page, section).click();
+      const content = dialog.locator(
+        '[data-og7="engine-preflight-diagnostics"]'
+      );
+      await expect(content).toHaveAttribute('data-og7-id', section);
+      await expect(content.locator('input, select, textarea')).toHaveCount(0);
+      await expect(content).toContainText(
+        locale === 'en' ? 'no editing form' : 'pas d’un formulaire'
+      );
+      if (section === 'relay') {
+        await expect(
+          content.locator('[data-og7="preflight-pending"]')
+        ).toHaveText('2');
+        await expect(
+          content.locator('[data-og7="preflight-quarantined"]')
+        ).toHaveText('1');
+        await expect(content).toContainText(
+          locale === 'en' ? 'global tenant' : 'tenant global'
+        );
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="admin-drawer"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+        await page.screenshot({
+          path: test.info().outputPath('preflight-relay.png'),
+          fullPage: true
+        });
+      }
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(configurationNode(page, section)).toBeFocused();
+    }
+    const motor = (await page
+      .locator('[data-og7="engine-preflight"]')
+      .boundingBox())!;
+    for (const node of await page
+      .locator('[data-og7="engine-configuration-node"]')
+      .all()) {
+      const box = (await node.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(48);
+      expect(
+        box.x + box.width <= motor.x ||
+          motor.x + motor.width <= box.x ||
+          box.y + box.height <= motor.y ||
+          motor.y + motor.height <= box.y
+      ).toBe(true);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    ).toBe(true);
+    await page
+      .locator('[data-og7="engine-guidance-action"]')
+      .click({ trial: true });
+    await page
+      .locator('[data-og7="engine-interventions"]')
+      .getByRole('link')
+      .first()
+      .click({ trial: true });
+    await page.screenshot({
+      path: test.info().outputPath('preflight-crown.png'),
+      fullPage: true
+    });
+    await page.reload();
+    await expect(page.locator('[data-og7="engine-preflight"]')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(reads.every((query) => !query.includes('engine='))).toBe(true);
+    expect(writes).toEqual([]);
+    expect(remoteReads).toEqual([]);
+  });
+}
+
+test('preflight checkpoint rereads preserve selection and distinguish unknown counts from zero', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      pending: null,
+      quarantined: null,
+      lastWorkerSeenAt: new Date(Date.now() + 60_000).toISOString()
+    }
+  };
+  await page.goto(
+    path +
+      '?engine=preflight&sponsorshipId=' +
+      engineSponsorId +
+      '&feedId=openg7:facebook'
+  );
+  await expect(page.locator('[data-og7="engine-detail"] h2')).toContainText(
+    'Preflight'
+  );
+  await expect(
+    page.locator('[data-og7="engine-feed"][aria-pressed="true"]')
+  ).toHaveCount(0);
+  await configurationNode(page, 'relay').click();
+  const dialog = page
+    .getByRole('dialog')
+    .filter({ has: page.locator('[data-og7="engine-preflight-diagnostics"]') });
+  await expect(dialog.locator('[data-og7="preflight-pending"]')).toHaveText(
+    'Inconnu'
+  );
+  await expect(dialog.locator('[data-og7="preflight-relay-date"]')).toHaveText(
+    'Aucune observation disponible'
+  );
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      pending: 0,
+      quarantined: 0,
+      lastWorkerSeenAt: new Date().toISOString()
+    }
+  };
+  await dialog.locator('[data-og7="preflight-reread"]').click();
+  await expect(dialog.locator('[data-og7="preflight-pending"]')).toHaveText(
+    '0'
+  );
+  await expect(
+    dialog.locator('[data-og7="preflight-observed-state"]')
+  ).toContainText('Signal récent');
+  await expect(page).toHaveURL(/engine=preflight.*sponsorshipId=/);
+  await page.keyboard.press('Escape');
+  await expect(configurationNode(page, 'relay')).toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+test('preflight checkpoints clear private observations after a failed reread', async ({
+  page
+}) => {
+  const { options } = await engineRoomFixture(page);
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'relay').click();
+  options.fail = true;
+  await page.locator('[data-og7="preflight-reread"]').click();
+  await expect(
+    page.locator('[data-og7="engine-preflight-diagnostics"]')
+  ).toHaveCount(0);
+  await expect(page.locator('[data-og7="engine-observation"]')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('preflight checkpoint opens the native proposals workspace without launching a mission', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'relay').click();
+  await page.route('**/api/admin/preflight/**', (route) =>
+    route.fulfill({ status: 503, json: {} })
+  );
+  await page.locator('[data-og7="preflight-open-workspace"]').click();
+  await expect(page).toHaveURL(/\/preflight\?view=proposals/);
+  expect(writes).toEqual([]);
+});
+
+for (const reason of [
+  'missing',
+  'expired',
+  'connectionError',
+  'disabled'
+] as const) {
+  test(`cockpit guidance opens the supported access panel for ${reason} without a check`, async ({
+    page
+  }) => {
+    const { state, commands } = await destinationFixture(page);
+    Object.assign(state.feeds[0], {
+      configured: reason !== 'missing',
+      mode: reason === 'disabled' ? 'disabled' : 'live',
+      connection:
+        reason === 'expired'
+          ? 'expired'
+          : reason === 'connectionError'
+            ? 'error'
+            : 'unchecked',
+      paused: false
+    });
+    await page.goto(path + '?feedId=openg7:facebook');
+    await expect(
+      page.locator('[data-og7="engine-guidance-primary"]')
+    ).toHaveAttribute('data-og7-id', reason);
+    await page.locator('[data-og7="engine-guidance-action"]').click();
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.locator('[data-og7="destination-settings"]') });
+    await expect(
+      dialog.locator('[data-og7="destination-connection-scope"]')
+    ).toBeVisible();
+    await expect(
+      dialog.locator('[data-og7="engine-configuration-guidance"]')
+    ).toBeVisible();
+    expect(commands).toEqual([]);
+  });
+}
+
+test('cockpit guidance gives uncertain deliveries priority over account correction without offering retries', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  const delivery = {
+    ...options.snapshot.publications.deliveries[0],
+    status: 'uncertain' as const
+  };
+  options.snapshot = {
+    ...options.snapshot,
+    publications: { ...options.snapshot.publications, deliveries: [delivery] }
+  };
+  await page.goto(path + '?feedId=openg7:facebook');
+  const guidance = page.locator('[data-og7="engine-guidance-primary"]');
+  await expect(guidance).toHaveAttribute('data-og7-id', 'uncertain');
+  await expect(guidance).toContainText('Réconciliez');
+  await expect(guidance.getByRole('button')).toHaveCount(1);
+  await page.route('**/api/admin/publication-automation*', (route) =>
+    route.fulfill({ status: 503, json: {} })
+  );
+  await guidance.getByRole('button').click();
+  await expect(page).toHaveURL(
+    new RegExp('/publications/automation\\?deliveryId=' + engineDeliveryId)
+  );
+  expect(writes).toEqual([]);
+});
+
+test('cockpit observations separate simulation and activation from unmeasured execution', async ({
+  page
+}) => {
+  const { commands } = await destinationFixture(page, true);
+  await page.goto(path + '?feedId=openg7:facebook');
+  const observations = page.locator('[data-og7="engine-evidence"]');
+  await expect(
+    observations.locator('[data-og7-id="configuration"]')
+  ).toContainText('Configuration enregistrée');
+  await expect(
+    observations.locator('[data-og7-id="verification"]')
+  ).toContainText('simulation');
+  await expect(
+    observations.locator('[data-og7-id="activation"]')
+  ).toContainText('En pause');
+  await expect(observations.locator('[data-og7-id="execution"]')).toContainText(
+    'non mesuré'
+  );
+  await configurationNode(page, 'access').click();
+  await expect(
+    page.locator('[data-og7="destination-read-only"]')
+  ).toContainText('propriétaire');
+  expect(commands).toEqual([]);
+});
+
+test('cockpit guidance selects a known dependency without starting a configuration or operation', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.goto(path);
+  await expect(
+    page.locator('[data-og7="engine-guidance-primary"]')
+  ).toHaveAttribute('data-og7-id', 'destination');
+  await page.locator('[data-og7="engine-guidance-action"]').click();
+  await expect(
+    page.locator('[data-og7="engine-feed"][data-og7-id="openg7:facebook"]')
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('cockpit stale guidance rereads without converting a missing verification date into success', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  options.snapshot = {
+    ...options.snapshot,
+    observedAt: new Date(Date.now() - 240_000).toISOString()
+  };
+  await page.goto(path + '?feedId=openg7:facebook');
+  await expect(
+    page.locator('[data-og7="engine-guidance-primary"]')
+  ).toHaveAttribute('data-og7-id', 'stale');
+  options.snapshot = {
+    ...options.snapshot,
+    observedAt: new Date().toISOString()
+  };
+  await page.locator('[data-og7="engine-guidance-action"]').click();
+  await expect(
+    page.locator('[data-og7="engine-guidance-primary"]')
+  ).toHaveAttribute('data-og7-id', 'unchecked');
+  await expect(
+    page.locator('[data-og7="engine-observation"][data-og7-id="execution"]')
+  ).toContainText('non mesuré');
+  await page.locator('[data-og7="engine-light-legend"] summary').click();
+  await expect(page.locator('[data-og7="engine-light-legend"]')).toContainText(
+    'Rouge'
+  );
+  expect(writes).toEqual([]);
+});
+
 for (const locale of ['fr-CA', 'en']) {
   for (const mode of ['mock', 'disabled', 'live'] as const) {
     test(`destination connection qualification distinguishes ${mode} in ${locale}`, async ({
@@ -180,6 +738,397 @@ async function destinationFixture(page: Page, reader = false) {
     );
   return { ...fixture, state, commands, failures };
 }
+
+const configurationNode = (page: Page, id: string) =>
+  page.locator(`[data-og7="engine-configuration-node"][data-og7-id="${id}"]`);
+
+async function openRadialConfiguration(page: Page, section = 'rules') {
+  await page.goto(path);
+  await page
+    .locator('[data-og7="engine-feed"][data-og7-id="openg7:facebook"]')
+    .click();
+  await configurationNode(page, section).click();
+  return page
+    .getByRole('dialog')
+    .filter({ has: page.locator('[data-og7="destination-settings"]') });
+}
+
+for (const [locale, width] of [
+  ['fr-CA', 1920],
+  ['fr-CA', 768],
+  ['en', 1280],
+  ['en', 390]
+] as const) {
+  test(`radial configuration saves shared settings and restores focus in ${locale} at ${width}`, async ({
+    page
+  }) => {
+    const { commands, state, reads } = await destinationFixture(page);
+    await page.addInitScript(
+      (value) => localStorage.setItem('openg7.language', value),
+      locale
+    );
+    await page.setViewportSize({ width, height: 1080 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const dialog = await openRadialConfiguration(page);
+    await expect(dialog).toContainText('Facebook · OPENG7');
+    expect(commands).toEqual([]);
+    await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
+    const capacity = dialog.locator('[formControlName="capacity"]');
+    await expect(capacity).toHaveValue('3');
+    await capacity.fill('4');
+    await page.screenshot({
+      path: test.info().outputPath('radial-configuration-dialog.png'),
+      fullPage: true
+    });
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="admin-drawer"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    const initialReads = reads.length;
+    await dialog.locator('[data-og7="destination-save"]').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(configurationNode(page, 'rules')).toBeFocused();
+    await expect(
+      page.locator('[data-og7="engine-configuration-result"]')
+    ).not.toBeEmpty();
+    expect(reads.length).toBeGreaterThan(initialReads);
+    expect(commands).toEqual([
+      expect.objectContaining({
+        action: 'settings',
+        expectedSettings: expect.objectContaining({
+          capacity: 3,
+          paused: true
+        }),
+        settings: expect.objectContaining({ capacity: 4, paused: true })
+      })
+    ]);
+    expect(state.feeds[0].capacity).toBe(4);
+    await expect(page).toHaveURL(/engine-room\?feedId=openg7/);
+    await expect(
+      page.locator('[data-og7="engine-configuration-ring"]')
+    ).toHaveCount(1);
+    const turbine = await page
+      .locator('[data-og7="engine-feed"][data-og7-id="openg7:facebook"]')
+      .boundingBox();
+    expect(turbine).not.toBeNull();
+    const nodes = page.locator('[data-og7="engine-configuration-node"]');
+    for (const node of await nodes.all()) {
+      const box = (await node.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(48);
+      expect(box.height).toBeGreaterThanOrEqual(48);
+      expect(
+        box.x + box.width <= turbine!.x ||
+          turbine!.x + turbine!.width <= box.x ||
+          box.y + box.height <= turbine!.y ||
+          turbine!.y + turbine!.height <= box.y
+      ).toBe(true);
+    }
+    await configurationNode(page, 'rules').press('Enter');
+    await expect(dialog.locator('[formControlName="capacity"]')).toHaveValue(
+      '4'
+    );
+    await page.keyboard.press('Escape');
+    await expect(configurationNode(page, 'rules')).toBeFocused();
+    await page.screenshot({
+      path: test.info().outputPath('radial-configuration.png'),
+      fullPage: true
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    ).toBe(true);
+  });
+}
+
+test('radial configuration keeps a rejected draft and requires review of conflicting settings', async ({
+  page
+}) => {
+  const { commands, failures } = await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page);
+  const capacity = dialog.locator('[formControlName="capacity"]');
+  await capacity.fill('11');
+  await expect(dialog.locator('[data-og7="destination-save"]')).toBeDisabled();
+  await capacity.fill('4');
+  failures.write = true;
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(capacity).toHaveValue('4');
+  await expect(dialog.locator('[data-og7="destination-save"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  const confirmation = page
+    .getByRole('dialog')
+    .filter({ hasNot: page.locator('[data-og7="destination-settings"]') });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button').first().click();
+  await expect(capacity).toHaveValue('4');
+  await page.keyboard.press('Escape');
+  await confirmation.getByRole('button').last().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(configurationNode(page, 'rules')).toBeFocused();
+  expect(commands).toHaveLength(1);
+});
+
+test('radial uncertain writes stay open until reconciliation without duplicate settings commands', async ({
+  page
+}) => {
+  const { commands, failures } = await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page);
+  await dialog.locator('[formControlName="capacity"]').fill('4');
+  failures.failConfirm = true;
+  failures.loseResponse = true;
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(
+    dialog.locator('[data-og7="destination-reconcile"]')
+  ).toBeVisible();
+  await expect(dialog.locator('[data-og7="destination-save"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  failures.read = false;
+  await dialog.locator('[data-og7="destination-reconcile"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(configurationNode(page, 'rules')).toBeFocused();
+  expect(commands).toHaveLength(1);
+  await expect(
+    page.locator('[data-og7="engine-configuration-result"]')
+  ).toContainText('observ');
+});
+
+test('radial connection and pause are separate explicit commands with native confirmation', async ({
+  page
+}) => {
+  const { commands } = await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page, 'access');
+  expect(commands).toEqual([]);
+  await expect(dialog.locator('[data-og7="destination-save"]')).toHaveCount(0);
+  await expect(dialog).toContainText('OAuth');
+  await dialog.locator('[data-og7="destination-check"]').click();
+  await expect(dialog.locator('[data-og7="destination-check"]')).toBeEnabled();
+  expect(commands.map((command) => command.action)).toEqual(['check']);
+  await page.keyboard.press('Escape');
+  await expect(configurationNode(page, 'access')).toBeFocused();
+  await configurationNode(page, 'activation').click();
+  await dialog.locator('[data-og7="destination-pause"]').click();
+  const confirmation = page
+    .getByRole('dialog')
+    .filter({ hasNot: page.locator('[data-og7="destination-settings"]') });
+  await expect(confirmation).toBeVisible();
+  expect(commands).toHaveLength(1);
+  await confirmation.getByRole('button').last().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(configurationNode(page, 'activation')).toBeFocused();
+  expect(commands).toEqual([
+    expect.objectContaining({ action: 'check' }),
+    expect.objectContaining({
+      action: 'settings',
+      settings: expect.objectContaining({ paused: false })
+    })
+  ]);
+});
+
+test('radial reader sees settings without mutations and disabled destinations cannot be checked or resumed', async ({
+  page
+}) => {
+  const { commands, state } = await destinationFixture(page, true);
+  state.feeds[0].mode = 'disabled';
+  const dialog = await openRadialConfiguration(page);
+  await expect(dialog.locator('[formControlName="capacity"]')).toBeDisabled();
+  await expect(dialog.locator('[data-og7="destination-save"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await configurationNode(page, 'access').click();
+  await expect(dialog.locator('[data-og7="destination-check"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await configurationNode(page, 'activation').click();
+  await expect(dialog.locator('[data-og7="destination-pause"]')).toHaveCount(0);
+  expect(commands).toEqual([]);
+});
+
+test('radial expired sessions remove the contextual editor without reporting success', async ({
+  page
+}) => {
+  const { failures } = await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page);
+  await dialog.locator('[formControlName="capacity"]').fill('4');
+  failures.expire = true;
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.locator('[data-og7="engine-configuration-result"]')
+  ).toHaveCount(0);
+  await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(0);
+});
+
+test('radial browser history protects a draft before changing the selected turbine', async ({
+  page
+}) => {
+  const { commands } = await destinationFixture(page);
+  await page.goto(path + '?feedId=openg20:linkedin');
+  await page.evaluate(() => {
+    history.pushState(
+      history.state,
+      '',
+      location.pathname + '?feedId=openg7:facebook'
+    );
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+  });
+  await configurationNode(page, 'rules').click();
+  const dialog = page
+    .getByRole('dialog')
+    .filter({ has: page.locator('[data-og7="destination-settings"]') });
+  const capacity = dialog.locator('[formControlName="capacity"]');
+  await capacity.fill('4');
+  await page.evaluate(() => history.back());
+  const confirmation = page
+    .getByRole('dialog')
+    .filter({ hasNot: page.locator('[data-og7="destination-settings"]') });
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole('button').first().click();
+  await expect(capacity).toHaveValue('4');
+  expect(commands).toEqual([]);
+});
+
+test('radial pending saves block repeated submissions and a disabled provider stays explicit', async ({
+  page
+}) => {
+  const { commands, state } = await destinationFixture(page);
+  state.feeds[0].mode = 'disabled';
+  const dialog = await openRadialConfiguration(page, 'access');
+  await expect(dialog.locator('[data-og7="destination-check"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await configurationNode(page, 'activation').click();
+  await expect(dialog.locator('[data-og7="destination-pause"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await configurationNode(page, 'rules').click();
+  await dialog.locator('[formControlName="capacity"]').fill('4');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let posts = 0;
+  await page.route(
+    /\/api\/admin\/publication-automation(?:\?|$)/,
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        await gate;
+      }
+      await route.fallback();
+    }
+  );
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(dialog.locator('[data-og7="destination-save"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  expect(posts).toBe(1);
+  release();
+  await expect(dialog).toHaveCount(0);
+  expect(commands).toHaveLength(1);
+});
+
+test('radial confirmed settings do not imply successful supervision when its reread fails', async ({
+  page
+}) => {
+  const { commands, options } = await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page);
+  await dialog.locator('[formControlName="capacity"]').fill('4');
+  options.fail = true;
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.locator('[data-og7="engine-configuration-result"]')
+  ).toContainText('Enregistré');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(0);
+  expect(commands).toHaveLength(1);
+});
+
+test('radial session expiration during the supervision reread permits sign-in navigation', async ({
+  page
+}) => {
+  await destinationFixture(page);
+  const dialog = await openRadialConfiguration(page);
+  await dialog.locator('[formControlName="capacity"]').fill('4');
+  await page.route(/\/api\/admin\/engine-room(?:\?|$)/, (route) =>
+    route.fulfill({ status: 401, json: {} })
+  );
+  await dialog.locator('[data-og7="destination-save"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(0);
+});
+
+test('radial connection states distinguish missing credentials, provider errors and disabled mode', async ({
+  page
+}) => {
+  const { commands, state } = await destinationFixture(page);
+  const feed = state.feeds[0];
+  feed.mode = 'live';
+  feed.configured = false;
+  await page.goto(path + '?feedId=openg7:facebook');
+  await expect(configurationNode(page, 'access')).toContainText(
+    'Incomplète ou indisponible'
+  );
+  await expect(configurationNode(page, 'access')).toHaveAttribute(
+    'data-tone',
+    'error'
+  );
+  feed.configured = true;
+  feed.connection = 'error';
+  await page.locator('[data-og7="engine-room-refresh"]').click();
+  await expect(configurationNode(page, 'access')).toContainText('erreur');
+  feed.mode = 'disabled';
+  await page.locator('[data-og7="engine-room-refresh"]').click();
+  await expect(configurationNode(page, 'activation')).toContainText(
+    'Désactivé'
+  );
+  expect(commands).toEqual([]);
+});
+
+test.describe('radial touch interaction', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a destination can be configured by tapping without hover', async ({
+    page
+  }) => {
+    const { commands } = await destinationFixture(page);
+    await page.goto(path);
+    await page
+      .locator('[data-og7="engine-feed"][data-og7-id="openg7:facebook"]')
+      .tap();
+    await configurationNode(page, 'rules').tap();
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.locator('[data-og7="destination-settings"]') });
+    await dialog.locator('[formControlName="capacity"]').fill('4');
+    await dialog.locator('[data-og7="destination-save"]').tap();
+    await expect(dialog).toHaveCount(0);
+    await configurationNode(page, 'access').tap();
+    await expect(
+      dialog.locator('[data-og7="destination-check"]')
+    ).toBeVisible();
+    expect(commands).toHaveLength(1);
+    expect(commands[0].action).toBe('settings');
+  });
+
+  test('preflight diagnostics support tapping and a read-only refresh', async ({
+    page
+  }) => {
+    const { writes } = await engineRoomFixture(page);
+    await page.goto(path + '?engine=preflight');
+    await configurationNode(page, 'relay').tap();
+    await page.locator('[data-og7="preflight-reread"]').tap();
+    const dialog = page.getByRole('dialog').filter({
+      has: page.locator('[data-og7="engine-preflight-diagnostics"]')
+    });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer la configuration' }).tap();
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+});
 
 for (const locale of ['fr-CA', 'en']) {
   for (const id of [
@@ -1130,7 +2079,7 @@ test('disabled delivery modules and configured local preparation never become co
   );
   await page.locator('[data-og7="engine-preflight"]').click();
   await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
-    'Préparation locale configurée'
+    'Atelier Funding disponible'
   );
   expect(writes).toEqual([]);
 });
