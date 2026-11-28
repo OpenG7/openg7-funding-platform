@@ -439,6 +439,18 @@ Références propriétaires : [publications](../operations/admin-pilotage.md),
 
 ## Criticité économique et voyants
 
+« Prochaine action utile » est une console fixe centrée en bas de la fenêtre,
+réductible au clavier. Elle présente le modèle de supervision existant, sans
+recalcul de recommandation ni nouvelle mutation. Les repères restent dans
+l’inspecteur ; la console est extérieure au layout et sous les dialogues natifs.
+Son contenu défile si nécessaire, et un espace en bas du cockpit préserve l’accès
+aux dernières commandes. Le contexte et les actions suivent la sélection.
+
+La file « Interventions et traitements en cours » est placée sous les statistiques,
+dans une section repliable fermée par défaut. Une fois ouverte, ses cartes défilent
+horizontalement au toucher, au clavier ou avec les commandes précédent/suivant.
+Les liens et les observations restent ceux de la file propriétaire.
+
 Funding est une capacité économique essentielle selon la règle métier du cockpit.
 Le relevé publications/Preflight ne mesure pas sa santé économique globale : le
 repère du socle reste ambre « Validation indispensable », même si un compte est

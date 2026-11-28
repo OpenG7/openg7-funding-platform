@@ -1,4 +1,8 @@
 {
+  "console": {
+    "collapse": "Réduire la console d’action",
+    "expand": "Ouvrir la console d’action"
+  },
   "evidenceTitle": "Repères opérationnels",
   "guidanceTitle": "Prochaine action utile",
   "otherObservations": "Autres points à examiner",

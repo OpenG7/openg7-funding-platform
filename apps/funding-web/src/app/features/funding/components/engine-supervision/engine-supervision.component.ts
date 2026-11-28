@@ -2,21 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
-  input,
-  output
+  input
 } from '@angular/core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
 
-import type {
-  EngineDiagnosticAction,
-  EngineDiagnosticIssue,
-  EngineSupervision
-} from './engine-supervision.js';
+import type { EngineSupervision } from './engine-supervision.js';
 
-/** Funding presentation organism: explains observed facts and emits explicit next-step intentions. */
+/** Funding presentation organism: explains dated observations in the side inspector. */
 @Component({
   selector: 'openg7-engine-supervision',
   standalone: true,
@@ -62,57 +57,11 @@ import type {
         <p>{{ t('evidenceLimit') }}</p>
       </details>
     </section>
-    <section
-      class="guidance-panel"
-      data-og7="engine-guidance"
-      [attr.aria-label]="t('guidanceTitle')"
-    >
-      <h3><openg7-admin-icon name="settings" />{{ t('guidanceTitle') }}</h3>
-      @if (model().issues[0]; as issue) {
-        <article
-          [attr.data-tone]="issue.tone"
-          data-og7="engine-guidance-primary"
-          [attr.data-og7-id]="issue.id"
-        >
-          <h4>{{ t('issues.' + issue.id + '.title') }}</h4>
-          <p>{{ t('issues.' + issue.id + '.impact') }}</p>
-          <p class="next-step">{{ t('issues.' + issue.id + '.next') }}</p>
-          <button
-            type="button"
-            data-og7="engine-guidance-action"
-            (click)="action.emit(issue.action)"
-          >
-            {{ actionLabel(issue) }}<openg7-admin-icon name="arrow" />
-          </button>
-        </article>
-      }
-      @if (model().issues.length > 1) {
-        <details data-og7="engine-guidance-more">
-          <summary>
-            {{ t('otherObservations') }} ({{ model().issues.length - 1 }})
-          </summary>
-          @for (issue of model().issues.slice(1); track issue.id) {
-            <article
-              [attr.data-tone]="issue.tone"
-              [attr.data-og7-id]="issue.id"
-            >
-              <h4>{{ t('issues.' + issue.id + '.title') }}</h4>
-              <p>{{ t('issues.' + issue.id + '.impact') }}</p>
-              <p>{{ t('issues.' + issue.id + '.next') }}</p>
-              <button type="button" (click)="action.emit(issue.action)">
-                {{ actionLabel(issue) }}<openg7-admin-icon name="arrow" />
-              </button>
-            </article>
-          }
-        </details>
-      }
-    </section>
   `,
   styleUrl: './engine-supervision.component.css'
 })
 export class EngineSupervisionComponent {
   readonly model = input.required<EngineSupervision>();
-  readonly action = output<EngineDiagnosticAction>();
   private readonly i18n = inject(FundingI18nService);
   readonly t = (key: string) => this.i18n.t('admin.engineRoom.cockpit.' + key);
   timeLabel(id: string): string {
@@ -129,16 +78,5 @@ export class EngineSupervisionComponent {
       dateStyle: 'medium',
       timeStyle: 'short'
     }).format(new Date(value));
-  }
-  actionLabel(issue: EngineDiagnosticIssue): string {
-    const action = issue.action;
-    return this.t(
-      'actions.' +
-        (action.kind === 'configure' || action.kind === 'preflight'
-          ? action.section
-          : action.kind === 'workspace'
-            ? action.workspace
-            : action.kind)
-    );
   }
 }

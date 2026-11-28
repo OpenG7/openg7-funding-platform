@@ -154,3 +154,44 @@ a:focus-visible {
   color: #ffd1cf;
   background: #3e222d;
 }
+
+.carousel .queue-rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 0.4rem 0.3rem 0.8rem;
+}
+.carousel .queue-rail ul {
+  display: contents;
+}
+.carousel .queue-rail > h3 {
+  display: none;
+}
+.carousel .queue-rail li {
+  flex: 0 0 min(20rem, 85%);
+  box-sizing: border-box;
+  scroll-snap-align: start;
+  border: 1px solid #527c90;
+  border-radius: 0.6rem;
+  padding: 1rem;
+}
+.carousel-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.carousel-controls button {
+  min-height: 48px;
+  padding: 0.6rem 1rem;
+  color: #eef7ff;
+  background: #15394c;
+  border: 1px solid #59859c;
+  border-radius: 0.45rem;
+  cursor: pointer;
+}
+.queue-rail:focus-visible,
+.carousel-controls button:focus-visible {
+  outline: 3px solid #ffd175;
+  outline-offset: 2px;
+}

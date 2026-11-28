@@ -899,10 +899,7 @@ dd {
 }
 .cockpit {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(16rem, 0.85fr) minmax(
-      17rem,
-      1fr
-    );
+  grid-template-columns: minmax(0, 1.8fr) minmax(16rem, 0.85fr);
   gap: 1rem;
   align-items: start;
 }
@@ -1019,10 +1016,6 @@ dd {
   padding: 0.55rem;
   font-size: 0.8rem;
 }
-openg7-admin-operational-queue {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-}
 openg7-admin-flow-measurement {
   grid-column: 1;
   grid-row: 2;
@@ -1091,10 +1084,6 @@ openg7-admin-golden-path,
   .engine-detail {
     grid-column: 2;
   }
-  openg7-admin-operational-queue {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-  }
   openg7-admin-flow-measurement {
     grid-column: 1;
     grid-row: 2;
@@ -1130,9 +1119,6 @@ openg7-admin-golden-path,
   }
   .engine-detail {
     order: 0;
-  }
-  openg7-admin-operational-queue {
-    order: 1;
   }
   openg7-admin-flow-measurement {
     order: 2;
@@ -1197,17 +1183,13 @@ openg7-admin-golden-path,
 }
 
 @media (min-width: 1280px) {
-  openg7-admin-operational-queue {
-    grid-column: 3;
-    grid-row: 1;
-  }
   openg7-admin-flow-measurement {
     grid-column: 1 / 3;
     grid-row: 2;
   }
   .supervision-strip {
-    grid-column: 3;
-    grid-row: 2;
+    grid-column: 1 / 3;
+    grid-row: 3;
   }
 }
 .module-button {
@@ -1487,4 +1469,36 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
 .business-requirement summary:focus-visible {
   outline: 2px solid #ffd175;
   outline-offset: 3px;
+}
+
+.queue-carousel-panel {
+  min-width: 0;
+  margin-block: 1rem;
+  border: 1px solid #527c90;
+  border-radius: 0.8rem;
+  background: #112e3f;
+  color: #eef7ff;
+}
+.queue-carousel-panel > summary {
+  padding: 1rem;
+  min-height: 48px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-weight: 700;
+}
+.queue-carousel-panel > summary:focus-visible {
+  outline: 3px solid #ffd175;
+  outline-offset: 2px;
+}
+.queue-carousel-panel openg7-admin-operational-queue {
+  display: block;
+  width: auto;
+}
+
+/* Reserve the console's maximum footprint so the last controls remain reachable. */
+.engine-room {
+  padding-bottom: calc(min(22rem, 40dvh) + 7rem + env(safe-area-inset-bottom));
+}
+.engine-room :is(button, a, summary, [tabindex]) {
+  scroll-margin-block-end: calc(min(22rem, 40dvh) + 7rem);
 }

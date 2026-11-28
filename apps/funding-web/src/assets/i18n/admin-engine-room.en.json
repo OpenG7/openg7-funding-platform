@@ -1,4 +1,8 @@
 {
+  "console": {
+    "collapse": "Collapse action console",
+    "expand": "Expand action console"
+  },
   "evidenceTitle": "Operational observations",
   "guidanceTitle": "Useful next action",
   "otherObservations": "Other items to review",

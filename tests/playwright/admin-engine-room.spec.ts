@@ -1707,6 +1707,9 @@ for (const language of ['fr-CA', 'en'])
     );
     await page.setViewportSize({ width: 390, height: 1000 });
     await page.goto(path);
+    const panel = page.locator('[data-og7="engine-queue-panel"]');
+    await expect(panel).not.toHaveAttribute('open', '');
+    await page.locator('[data-og7="engine-queue-toggle"]').click();
     const queue = page.locator('[data-og7="operational-queue"]');
     await expect(
       queue.locator('[data-og7="operational-human-count"]')
@@ -1739,6 +1742,39 @@ for (const language of ['fr-CA', 'en'])
           .analyze()
       ).violations
     ).toEqual([]);
+    const rail = page.locator('[data-og7="queue-carousel"]');
+    await page.locator('[data-og7="queue-next"]').click();
+    await expect
+      .poll(() => rail.evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(0);
+    await page.locator('[data-og7="queue-previous"]').click();
+    await expect
+      .poll(() =>
+        rail.evaluate((el) => {
+          const card = el.querySelector(
+            '[data-og7="operational-intervention"]'
+          )!;
+          const bounds = el.getBoundingClientRect();
+          const item = card.getBoundingClientRect();
+          return item.left >= bounds.left - 1 && item.right <= bounds.right + 1;
+        })
+      )
+      .toBe(true);
+    await page.locator('[data-og7="engine-queue-toggle"]').focus();
+    await page.keyboard.press('Enter');
+    await expect(queue).not.toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(queue).toBeVisible();
+    const stats = await page.locator('[data-og7="engine-kpis"]').boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(panelBox!.y).toBeGreaterThanOrEqual(stats!.y + stats!.height);
+    await page.setViewportSize({ width: 1536, height: 1000 });
+    await expect(queue).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    ).toBe(true);
     expect(writes).toEqual([]);
   });
 
@@ -2170,3 +2206,102 @@ test('an old dossier response cannot replace a newer route context', async ({
   await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(2);
   expect(writes).toEqual([]);
 });
+
+for (const language of ['fr-CA', 'en']) {
+  for (const width of [390, 1536]) {
+    test(`floating action console preserves context, keyboard and modal priority in ${language} at ${width}`, async ({
+      page
+    }, info) => {
+      const { options, writes } = await engineRoomFixture(page);
+      options.snapshot = {
+        ...options.snapshot,
+        preflight: { ...options.snapshot.preflight, connectorEnabled: false }
+      };
+      await page.addInitScript(
+        (locale) => localStorage.setItem('openg7.language', locale),
+        language
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      const consolePanel = page.locator('[data-og7="engine-action-console"]');
+      await expect(consolePanel).toBeVisible();
+      await expect(page.locator('[data-og7="engine-guidance"]')).toHaveCount(1);
+      await expect(
+        page.locator('[data-og7="engine-detail"] [data-og7="engine-guidance"]')
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-og7="engine-detail"] [data-og7="engine-evidence"]')
+      ).toBeVisible();
+      expect(
+        await consolePanel.evaluate((el) => getComputedStyle(el).position)
+      ).toBe('fixed');
+      const first = (await consolePanel.boundingBox())!;
+      expect(Math.abs(first.x + first.width / 2 - width / 2)).toBeLessThan(2);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(
+        Math.abs((await consolePanel.boundingBox())!.y - first.y)
+      ).toBeLessThan(2);
+      const toggle = page.locator('[data-og7="engine-console-toggle"]');
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        page.locator('[data-og7="engine-guidance-action"]')
+      ).not.toBeVisible();
+      expect((await consolePanel.boundingBox())!.height).toBeLessThan(
+        first.height
+      );
+      await page
+        .locator(
+          width < 768
+            ? '[data-og7="engine-switch-preflight"]'
+            : '[data-og7="engine-preflight"]'
+        )
+        .click();
+      await expect(
+        page.locator('[data-og7="engine-guidance-primary"]')
+      ).toHaveAttribute('data-og7-id', 'connectorOff');
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect((await consolePanel.boundingBox())!.height).toBeLessThan(550);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1
+        )
+      ).toBe(true);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="engine-action-console"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      await page.screenshot({
+        path: info.outputPath('floating-console.png'),
+        fullPage: true
+      });
+      await page.locator('[data-og7="engine-guidance-action"]').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      expect(
+        await dialog.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2
+            )
+          );
+        })
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+      await expect(
+        page.locator('[data-og7="engine-guidance-action"]')
+      ).toBeFocused();
+      expect(writes).toEqual([]);
+    });
+  }
+}

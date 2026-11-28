@@ -125,6 +125,32 @@
         </article>
       }
     </div>
+    @if (data(); as snapshot) {
+      <details class="queue-carousel-panel" data-og7="engine-queue-panel">
+        <summary data-og7="engine-queue-toggle">
+          {{ i18n.t('admin.operationalQueue.title') }}
+        </summary>
+        <openg7-admin-operational-queue
+          [compact]="true"
+          [carousel]="true"
+          [queue]="snapshot.workQueue || null"
+          [stale]="stale()"
+        />
+      </details>
+    }
+    <details class="room-legend" data-og7="engine-light-legend">
+      <summary>{{ ct('legendTitle') }}</summary>
+      <ul>
+        @for (
+          tone of ['off', 'ready', 'attention', 'running', 'unknown'];
+          track tone
+        ) {
+          <li [attr.data-tone]="tone">
+            <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
+          </li>
+        }
+      </ul>
+    </details>
     <p role="status" data-og7="engine-configuration-result">
       {{ configurationNotice() }}
     </p>
@@ -360,10 +386,7 @@
               <p class="alert" role="status">{{ t('preflightUnavailable') }}</p>
             }
             @if (supervision(); as observations) {
-              <openg7-engine-supervision
-                [model]="observations"
-                (action)="followDiagnostic($event)"
-              />
+              <openg7-engine-supervision [model]="observations" />
             }
             @if (inspectorView() === 'overview') {
               <div
@@ -598,11 +621,6 @@
             </section>
           </aside>
         </div>
-        <openg7-admin-operational-queue
-          [compact]="true"
-          [queue]="snapshot.workQueue || null"
-          [stale]="stale()"
-        />
       }
       <openg7-admin-flow-measurement
         [measurement]="data()?.flowMeasurement ?? null"
@@ -672,19 +690,6 @@
         }
       }
     </div>
-    <details class="room-legend" data-og7="engine-light-legend">
-      <summary>{{ ct('legendTitle') }}</summary>
-      <ul>
-        @for (
-          tone of ['off', 'ready', 'attention', 'running', 'unknown'];
-          track tone
-        ) {
-          <li [attr.data-tone]="tone">
-            <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
-          </li>
-        }
-      </ul>
-    </details>
     <div class="paths-strip" data-og7="engine-paths">
       <openg7-admin-icon name="transparency" />
       <div>
@@ -751,3 +756,13 @@
     }
   </openg7-admin-drawer>
 </openg7-admin-layout>
+
+@if (supervision(); as observations) {
+  @if (observations.issues.length) {
+    <openg7-engine-next-action-console
+      [model]="observations"
+      [context]="inspectionTitle()"
+      (action)="followDiagnostic($event)"
+    />
+  }
+}

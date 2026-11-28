@@ -1,4 +1,7 @@
 {
+  "navigation": "Interventions and processing navigation",
+  "previous": "Previous",
+  "next": "Next",
   "title": "Interventions and ongoing processing",
   "intro": "The same business queue feeds the Assistant and the engine room. Human priorities remain separate from work handled by the platform.",
   "loading": "Reading interventions…",

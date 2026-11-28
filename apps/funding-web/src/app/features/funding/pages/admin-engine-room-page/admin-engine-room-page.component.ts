@@ -52,6 +52,7 @@ import {
   type EngineDiagnosticAction
 } from '../../components/engine-supervision/engine-supervision.js';
 import { EngineSupervisionComponent } from '../../components/engine-supervision/engine-supervision.component.js';
+import { EngineNextActionConsoleComponent } from '../../components/engine-supervision/engine-next-action-console.component.js';
 import { EnginePreflightDiagnosticsComponent } from '../../components/engine-supervision/engine-preflight-diagnostics.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 
@@ -72,6 +73,7 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
     AdminDestinationSettingsComponent,
     EngineConfigurationRingComponent,
     EngineSupervisionComponent,
+    EngineNextActionConsoleComponent,
     EnginePreflightDiagnosticsComponent
   ],
   templateUrl: './admin-engine-room-page.component.html',
