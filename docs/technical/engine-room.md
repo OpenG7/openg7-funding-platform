@@ -439,12 +439,23 @@ Références propriétaires : [publications](../operations/admin-pilotage.md),
 
 ## Criticité économique et voyants
 
+La télémétrie des prestations est intégrée au châssis au-dessus des turbines.
+Entrées et sorties qualifiées portent sur la période ; les engagements ouverts
+restent une photographie actuelle. Le compteur ouvert n’est pas une jauge de
+saturation. Les conduits sont décoratifs et statiques. Les cohortes, sources et
+mesures volontaires restent accessibles dans la barre méthodologique. Le socle
+sous les turbines inventorie les capacités et destinations, sans nouvelle action.
+
 « Prochaine action utile » est une console fixe centrée en bas de la fenêtre,
 réductible au clavier. Elle présente le modèle de supervision existant, sans
 recalcul de recommandation ni nouvelle mutation. Les repères restent dans
 l’inspecteur ; la console est extérieure au layout et sous les dialogues natifs.
 Son contenu défile si nécessaire, et un espace en bas du cockpit préserve l’accès
 aux dernières commandes. Le contexte et les actions suivent la sélection.
+L’identité (miniature du composant turbine partagé, nom et état) et les commandes
+Vue d’ensemble/Diagnostic sont regroupées dans la console. Ces commandes utilisent
+le même état de vue que l’inspecteur, sans duplication dans le panneau latéral.
+La console réduite conserve l’identité, le voyant et le résumé de recommandation.
 
 La file « Interventions et traitements en cours » est placée sous les statistiques,
 dans une section repliable fermée par défaut. Une fois ouverte, ses cartes défilent

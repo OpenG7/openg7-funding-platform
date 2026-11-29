@@ -2,7 +2,7 @@
   position: fixed;
   inset-inline: 0;
   bottom: max(1rem, env(safe-area-inset-bottom));
-  width: min(70rem, calc(100% - 2rem));
+  width: min(86rem, calc(100% - 2rem));
   margin: 0 auto;
   z-index: 100;
   container-type: normal;
@@ -87,7 +87,7 @@
 }
 [data-og7='engine-guidance-primary'] {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr) minmax(11rem, 17rem);
+  grid-template-columns: minmax(0, 1.5fr) minmax(10rem, 0.8fr);
   align-items: center;
   gap: 1rem;
   border-left: 0;
@@ -177,5 +177,163 @@ h4 {
     color: ButtonText;
     background: ButtonFace;
     border-color: ButtonText;
+  }
+}
+
+.console-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+.console-header h3 {
+  justify-self: center;
+}
+.console-header .console-engine-identity {
+  grid-column: 1 / -1;
+  border: 0;
+}
+.console-engine-identity {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding-inline-end: 0.8rem;
+  border-inline-end: 1px solid #987c43;
+}
+.console-engine-identity openg7-engine-motor {
+  --motor-width: 5rem;
+  --motor-height: 6rem;
+}
+.console-engine-identity openg7-engine-motor[data-symbol='G7'] {
+  --motor-light: #f9c55b;
+  --motor-shadow: #735d22;
+}
+.identity-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.identity-label {
+  color: #adcbd8;
+  font-size: 0.7rem;
+  margin: 0 0 0.25rem;
+}
+.identity-copy h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: #eef7ff;
+}
+.identity-state {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.inspector-switch {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+.inspector-switch button {
+  width: auto;
+  flex: 1;
+  margin: 0;
+  padding: 0.5rem;
+  justify-content: center;
+  font-size: 0.72rem;
+}
+.inspector-switch button[aria-pressed='true'] {
+  background: #204f65;
+  border-color: #8ce5ff;
+  box-shadow: inset 0 0 9px #59dfff33;
+}
+.console-next-action {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-width: 0;
+}
+.console-next-action .intervention-symbol {
+  flex: 0 0 3.5rem;
+}
+.collapsed .console-engine-identity {
+  grid-template-columns: 3rem minmax(0, 1fr);
+  padding: 0;
+  gap: 0.5rem;
+}
+.collapsed .console-engine-identity openg7-engine-motor {
+  --motor-width: 3rem;
+  --motor-height: 3.5rem;
+}
+.collapsed .identity-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+.collapsed .identity-copy h2 {
+  font-size: 0.85rem;
+}
+.collapsed .identity-state,
+.collapsed .compact-recommendation {
+  margin: 0;
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  [data-og7='engine-guidance-primary'] {
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 0.6fr);
+  }
+  .console-engine-identity {
+    grid-column: 1 / -1;
+    border: 0;
+    border-bottom: 1px solid #987c43;
+    padding-bottom: 0.5rem;
+  }
+}
+@media (max-width: 700px) {
+  [data-og7='engine-guidance-primary'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .console-engine-identity {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    border: 0;
+    padding: 0;
+  }
+  .console-engine-identity openg7-engine-motor {
+    --motor-width: 3.5rem;
+    --motor-height: 4.5rem;
+  }
+  .identity-copy h2 {
+    font-size: 0.9rem;
+  }
+  [data-og7='engine-guidance-action'] {
+    grid-row: 2;
+  }
+  .console-header h3 {
+    margin-top: -1rem;
+  }
+  .collapsed .identity-copy {
+    display: block;
+  }
+}
+
+.console-content {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1.1fr) minmax(0, 2.3fr);
+  gap: 1rem;
+  align-items: center;
+  padding-top: 0.5rem;
+}
+.console-content [data-og7='engine-guidance-primary'] {
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .console-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+}
+@media (max-width: 700px) {
+  [data-og7='engine-guidance-action'] {
+    grid-row: 1;
   }
 }

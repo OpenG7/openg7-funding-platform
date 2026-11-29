@@ -104,16 +104,28 @@ for (const language of ['fr-CA', 'en'])
         const inspector = await page
           .locator('[data-og7="engine-detail"]')
           .boundingBox();
-        const queue = await page
-          .locator('[data-og7="operational-queue"]')
+        const telemetry = await panel.boundingBox();
+        const rail = await page
+          .locator('[data-og7="engine-room-summary"]')
           .boundingBox();
         expect(inspector!.x).toBeGreaterThan(scene!.x);
-        expect(queue!.x).toBeGreaterThan(inspector!.x);
+        expect(telemetry!.y + telemetry!.height).toBeLessThanOrEqual(scene!.y);
+        expect(rail!.y).toBeGreaterThanOrEqual(scene!.y + scene!.height);
+        expect(rail!.height).toBeLessThan(160);
         expect(Math.abs(inspector!.y - scene!.y)).toBeLessThan(2);
-        const before = await page.evaluate(() => scrollY);
+        // Selecting a turbine must not reflow the telemetry instrument.
+        const position = () =>
+          panel.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            return { y: box.y + scrollY, height: box.height };
+          });
+        const before = await position();
         await page.locator('[data-og7="engine-preflight"]').focus();
         await page.keyboard.press('Enter');
-        expect(await page.evaluate(() => scrollY)).toBe(before);
+        await expect(
+          page.locator('[data-og7="engine-preflight"]')
+        ).toHaveAttribute('aria-pressed', 'true');
+        expect(await position()).toEqual(before);
       }
       await panel.locator('details').first().locator('summary').click();
       await expect(panel.locator('table')).toContainText('facebook');

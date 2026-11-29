@@ -626,48 +626,6 @@ dd {
   font-size: 0.8rem;
   margin: 0.75rem 0;
 }
-.supervision-strip {
-  border: 1px solid #5e8ba5;
-  border-radius: 0.9rem;
-  margin-top: 1rem;
-  background: linear-gradient(105deg, #163247eb, #081724);
-  box-shadow:
-    inset 0 1px #c5efff2b,
-    0 6px 20px #0005;
-}
-.supervision-count {
-  display: grid;
-  align-items: center;
-  border: 1px solid #355972;
-  border-radius: 0.6rem;
-  background: #0b2133b0;
-}
-.supervision-count strong {
-  font-size: 1.4rem;
-  font-variant-numeric: tabular-nums;
-}
-.supervision-count openg7-admin-icon {
-  color: #8be2ff;
-}
-.supervision-count span {
-  color: #c1d5e4;
-  line-height: 1.4;
-}
-.supervision-note {
-  align-self: center;
-  padding: 0.5rem;
-  color: var(--room-muted);
-  line-height: 1.5;
-}
-.supervision-note p {
-  display: flex;
-  gap: 0.5rem;
-  align-items: start;
-}
-.supervision-note openg7-admin-icon {
-  color: var(--room-amber);
-  flex: 0 0 auto;
-}
 .partial-note {
   margin-top: 0.4rem;
   color: #ffe3a6;
@@ -701,11 +659,6 @@ dd {
   }
   .interventions a {
     flex: 1 1 15rem;
-  }
-}
-@media (max-width: 1000px) {
-  .supervision-count openg7-admin-icon {
-    display: none;
   }
 }
 @media (max-width: 700px) {
@@ -789,9 +742,6 @@ dd {
   .module-state {
     font-size: 0.64rem;
   }
-  .supervision-count strong {
-    font-size: 1.1rem;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -807,9 +757,6 @@ dd {
   .module-plaque,
   .engine-detail,
   .scope-bar,
-  .supervision-strip {
-    border: 1px solid ButtonText;
-  }
   button[aria-pressed='true'] {
     outline: 3px solid Highlight;
   }
@@ -1016,33 +963,6 @@ dd {
   padding: 0.55rem;
   font-size: 0.8rem;
 }
-openg7-admin-flow-measurement {
-  grid-column: 1;
-  grid-row: 2;
-}
-.supervision-strip {
-  grid-column: 2;
-  grid-row: 2;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding: 0.6rem;
-  gap: 0.4rem;
-}
-.supervision-count {
-  padding: 0.4rem;
-  grid-template-columns: minmax(0, 1fr);
-  text-align: center;
-  justify-items: center;
-  gap: 0.4rem;
-}
-.supervision-count span {
-  font-size: 0.75rem;
-}
-.supervision-note {
-  grid-column: 1 / -1;
-  font-size: 0.75rem;
-}
 openg7-admin-golden-path,
 [data-og7='golden-path-participants'] {
   grid-column: 1 / -1;
@@ -1084,14 +1004,6 @@ openg7-admin-golden-path,
   .engine-detail {
     grid-column: 2;
   }
-  openg7-admin-flow-measurement {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .supervision-strip {
-    grid-column: 1;
-    grid-row: 3;
-  }
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1119,12 +1031,6 @@ openg7-admin-golden-path,
   }
   .engine-detail {
     order: 0;
-  }
-  openg7-admin-flow-measurement {
-    order: 2;
-  }
-  .supervision-strip {
-    order: 3;
   }
   openg7-admin-golden-path,
   [data-og7='golden-path-participants'] {
@@ -1182,16 +1088,6 @@ openg7-admin-golden-path,
   --kpi-color: #ffb0aa;
 }
 
-@media (min-width: 1280px) {
-  openg7-admin-flow-measurement {
-    grid-column: 1 / 3;
-    grid-row: 2;
-  }
-  .supervision-strip {
-    grid-column: 1 / 3;
-    grid-row: 3;
-  }
-}
 .module-button {
   grid-template-columns: 3.5rem minmax(0, 1fr);
   align-items: center;
@@ -1501,4 +1397,71 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
 }
 .engine-room :is(button, a, summary, [tabindex]) {
   scroll-margin-block-end: calc(min(22rem, 40dvh) + 7rem);
+}
+
+/* One compact inventory rail supports the machinery and inspector. */
+.supervision-strip {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.65rem 1rem;
+  border: 2px solid #7893a1;
+  border-radius: 0.3rem 1.1rem;
+  background: linear-gradient(#355365, #0b2332 24%, #122f40 85%, #304b59);
+  box-shadow:
+    inset 0 2px #9eeaff66,
+    inset 0 -2px #cfa44b88,
+    0 7px 15px #0006;
+}
+.supervision-count {
+  display: flex;
+  flex: 1 1 12rem;
+  gap: 0.6rem;
+  border: 0;
+  border-inline-end: 1px solid #52778a;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  text-align: start;
+}
+.supervision-count strong {
+  font-size: 1.35rem;
+}
+.supervision-count:last-of-type {
+  color: #ffd27a;
+}
+.supervision-note {
+  flex: 1 1 16rem;
+  padding: 0.25rem;
+}
+@media (max-width: 767px) {
+  .supervision-count {
+    flex-basis: 8rem;
+  }
+  .supervision-note {
+    flex-basis: 100%;
+  }
+}
+
+.supervision-count openg7-admin-icon {
+  color: #8be2ff;
+  flex: 0 0 auto;
+}
+.supervision-count span {
+  color: #c1d5e4;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.supervision-note {
+  color: var(--room-muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.supervision-note p {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.2rem 0;
 }

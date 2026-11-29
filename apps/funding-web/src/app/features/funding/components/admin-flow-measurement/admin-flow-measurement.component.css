@@ -179,13 +179,180 @@ button {
   }
 }
 
-@media (min-width: 1280px) {
-  .flow > details {
-    display: inline-block;
-    vertical-align: top;
-    margin-right: 1rem;
+/* Static instrumentation: these conduits never claim a running process. */
+:host {
+  margin-block: 0.75rem 1rem;
+}
+.flow {
+  position: relative;
+  padding: 0.85rem 1.25rem;
+  border: 2px solid #7893a1;
+  border-radius: 1.1rem 0.4rem;
+  background: linear-gradient(
+    150deg,
+    #355365,
+    #0a2332 12%,
+    #071a27 85%,
+    #36515d
+  );
+  box-shadow:
+    inset 0 2px #a9eaff55,
+    inset 0 -2px #cfa44b88,
+    0 6px 16px #0006;
+}
+.flow::before,
+.flow::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  width: 0.3rem;
+  inset-block: 2.5rem 1rem;
+  background: linear-gradient(
+    #7a95a2,
+    #1b3442 15%,
+    #83d7e6 50%,
+    #243d4b 85%,
+    #cda14c
+  );
+  border-radius: 1rem;
+}
+.flow::before {
+  left: 0.3rem;
+}
+.flow::after {
+  right: 0.3rem;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #ffe1a5;
+}
+.instrument-mark {
+  flex: 0 0 1.2rem;
+  height: 1.2rem;
+  border: 2px solid #ffd27a;
+  border-bottom-color: #517382;
+  border-radius: 50%;
+}
+.flow-overview {
+  align-items: start;
+  gap: 1rem;
+}
+.aggregate-chart {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-self: stretch;
+}
+.chart-row,
+.engagement-chamber {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid #51798c;
+  border-radius: 0.5rem;
+  background: #102e3c;
+  text-align: center;
+  font-size: 0.75rem;
+}
+.chart-row strong,
+.engagement-chamber strong {
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.chart-row small,
+.engagement-chamber small {
+  font-size: 0.7rem;
+  color: #bed3df;
+}
+.engagement-chamber {
+  border-color: #b69349;
+  background: radial-gradient(ellipse, #3a3526, #142a34 80%);
+}
+.engagement-chamber strong {
+  color: #ffd27a;
+}
+.bar-track {
+  border-radius: 0.2rem;
+}
+.bar-track i {
+  background: repeating-linear-gradient(90deg, #8ce5ff 0 8px, #2688a5 8px 10px);
+}
+.exits .bar-track i {
+  background: repeating-linear-gradient(90deg, #ffd27a 0 8px, #947229 8px 10px);
+}
+.flow-metrics > div {
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.3rem;
+  box-shadow: inset 0 1px #91d5eb22;
+}
+.flow-metrics dd {
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
+}
+.methodology {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 1rem;
+  margin-top: 0.6rem;
+  border-top: 1px solid #507486;
+}
+.methodology > details {
+  min-width: 0;
+  border-top: 0;
+  margin: 0;
+}
+.methodology > details[open] {
+  grid-column: 1 / -1;
+}
+.methodology summary {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding-block: 0.8rem;
+}
+.methodology details[open] > :not(summary) {
+  margin-inline: 0.25rem;
+}
+@media (min-width: 1100px) {
+  .flow-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   }
-  .flow > details[open] {
-    display: block;
+}
+@media (max-width: 1099px) {
+  .flow-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .flow {
+    padding-inline: 0.7rem;
+  }
+  .flow::before,
+  .flow::after {
+    display: none;
+  }
+  .aggregate-chart {
+    gap: 0.35rem;
+  }
+  .chart-row,
+  .engagement-chamber {
+    padding: 0.5rem 0.25rem;
+  }
+  .flow-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .methodology {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .flow,
+  .engagement-chamber,
+  .instrument-mark {
+    border-color: CanvasText;
   }
 }
