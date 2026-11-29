@@ -204,6 +204,15 @@ serveur. La réception du clic ne suffit pas à allumer le voyant cyan. Une susp
 confirmée le remet au gris. Ce retour décrit l’activation configurée, pas le
 fonctionnement du service distant; les erreurs conservent leur message explicite.
 
+Les effets sonores d’interface sont facultatifs et désactivés par défaut. Après
+activation explicite du son, une décision confirmée joue une courte montée en
+régime ou décélération synthétisée localement avec Web Audio, sans fichier ni appel
+externe. Aucun son de réussite n’est joué sur un simple clic, un refus ou un résultat
+incertain. Une réconciliation ne rejoue pas un effet déjà produit. Le son peut être
+coupé immédiatement; quitter la turbine, masquer l’onglet, changer de session ou
+quitter la page ferme son contexte audio. Son indisponible : commandes inchangées.
+Ces effets ne sont pas une mesure sonore du service distant.
+
 La fiche **Raccordement** seule utilise la présentation industrielle du panneau :
 en-tête métallique, noyau de connexion segmenté, commande dorée dominante et
 observations compactes. L’anneau reste éteint en gris pour un connecteur désactivé,

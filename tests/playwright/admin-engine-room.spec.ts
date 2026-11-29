@@ -18,6 +18,12 @@ import {
 } from './support/engine-room.js';
 
 const path = '/admin/fundraiser/engine-room';
+type TurbineAudioTrace = {
+  contexts: number;
+  closed: number;
+  started: number;
+  pitches: { from: number; to: number }[];
+};
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`Preflight turbine follows healthy service observations with ${reducedMotion} motion`, async ({
@@ -3343,6 +3349,186 @@ test('Preflight connector lamp waits for server confirmation before illuminating
   await expect(panel).toContainText(
     'Activation configurée confirmée côté serveur'
   );
+});
+
+test('Preflight turbine sound is opt-in, follows confirmations and stops on mute or departure', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  await page.addInitScript(() => {
+    const trace: TurbineAudioTrace = {
+      contexts: 0,
+      closed: 0,
+      started: 0,
+      pitches: []
+    };
+    (
+      window as Window & { turbineAudioTrace?: TurbineAudioTrace }
+    ).turbineAudioTrace = trace;
+    const NativeContext = window.AudioContext;
+    class TracedContext extends NativeContext {
+      constructor() {
+        super();
+        trace.contexts++;
+      }
+      override createOscillator() {
+        const oscillator = super.createOscillator();
+        const setPitch = oscillator.frequency.setValueAtTime.bind(
+          oscillator.frequency
+        );
+        const pitch = { from: 0, to: 0 };
+        const rampPitch =
+          oscillator.frequency.exponentialRampToValueAtTime.bind(
+            oscillator.frequency
+          );
+        const start = oscillator.start.bind(oscillator);
+        oscillator.frequency.setValueAtTime = (value, time) => {
+          pitch.from = value;
+          return setPitch(value, time);
+        };
+        oscillator.frequency.exponentialRampToValueAtTime = (value, time) => {
+          pitch.to = value;
+          trace.pitches.push({ ...pitch });
+          return rampPitch(value, time);
+        };
+        oscillator.start = (when) => {
+          trace.started++;
+          start(when);
+        };
+        return oscillator;
+      }
+      override close() {
+        trace.closed++;
+        return super.close();
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', {
+      value: TracedContext,
+      configurable: true
+    });
+  });
+  const trace = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { turbineAudioTrace?: TurbineAudioTrace })
+          .turbineAudioTrace!
+    );
+  let enabled = false;
+  let version = 0;
+  let fail = false;
+  let finish = () => {};
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route(
+    '**/api/admin/engine-room/preflight-connector*',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        if (fail)
+          return route.fulfill({
+            status: 503,
+            json: { code: 'PREFLIGHT_CONTROL_CONNECTION_UNAVAILABLE' }
+          });
+        await gate;
+        const input = route.request().postDataJSON();
+        enabled = input.enabled;
+        version++;
+        return route.fulfill({
+          json: { receipt: { requestId: input.requestId, enabled, version } }
+        });
+      }
+      return route.fulfill({
+        json: {
+          enabled,
+          version,
+          target: 'synthetic-tenant',
+          observedAt: new Date().toISOString(),
+          canChange: true,
+          blockers: [],
+          receipt: null
+        }
+      });
+    }
+  );
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  const sound = panel.locator('[data-og7="connector-sound-toggle"]');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  expect((await trace()).contexts).toBe(0);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  expect((await trace()).contexts).toBe(1);
+  await panel.locator('[data-og7="connector-toggle"]').click();
+  try {
+    await panel.locator('[data-og7="connector-confirm"]').click();
+    await expect(
+      panel.locator('[data-og7="connector-control-light"]')
+    ).toHaveAttribute('data-state', 'activating');
+    expect((await trace()).pitches).toEqual([]);
+  } finally {
+    finish();
+  }
+  await expect.poll(async () => (await trace()).started).toBe(2);
+  expect((await trace()).pitches.every((pitch) => pitch.to > pitch.from)).toBe(
+    true
+  );
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await trace()).closed).toBe(1);
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  fail = true;
+  await panel.locator('[data-og7="connector-toggle"]').click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(
+    panel.locator('[data-og7="connector-control-error"]')
+  ).toBeVisible();
+  expect((await trace()).started).toBe(2);
+  fail = false;
+  await panel.locator('[data-og7="connector-toggle"]').click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect.poll(async () => (await trace()).started).toBe(4);
+  expect(
+    (await trace()).pitches.slice(2).every((pitch) => pitch.to < pitch.from)
+  ).toBe(true);
+  await panel.locator('[data-og7="connector-refresh"]').click();
+  expect((await trace()).started).toBe(4);
+  await page.locator('[data-og7="engine-publications"]').click();
+  await expect.poll(async () => (await trace()).closed).toBe(2);
+  await page.locator('[data-og7="engine-preflight"]').click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Preflight controls remain usable without browser audio support', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'AudioContext', { value: undefined })
+  );
+  await page.route('**/api/admin/engine-room/preflight-connector*', (route) =>
+    route.fulfill({
+      json: {
+        enabled: false,
+        version: 0,
+        target: 'synthetic-tenant',
+        observedAt: new Date().toISOString(),
+        canChange: true,
+        blockers: [],
+        receipt: null
+      }
+    })
+  );
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  await panel.locator('[data-og7="connector-sound-toggle"]').click();
+  await expect(panel).toContainText('Le son est indisponible');
+  await expect(
+    panel.locator('[data-og7="connector-sound-toggle"]')
+  ).toHaveAttribute('aria-pressed', 'false');
+  await panel.locator('[data-og7="connector-toggle"]').click();
+  await expect(panel.locator('[data-og7="connector-confirm"]')).toBeEnabled();
+  expect(writes).toEqual([]);
 });
 
 test('Preflight connector presents provisioning and relay blockers without a mutation', async ({

@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   output,
   signal,
   untracked,
@@ -18,6 +19,8 @@ import type { PreflightConnectorControlStatus } from '@openg7/funding-core';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
+
+import { TurbineSound } from './turbine-sound.js';
 
 /** Owner control of private preparation; separate from service startup and publication. */
 @Component({
@@ -32,6 +35,19 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
     >
       <h3>{{ t('title') }}</h3>
       <p>{{ t('description') }}</p>
+      <button
+        type="button"
+        data-og7="connector-sound-toggle"
+        [attr.aria-pressed]="soundEnabled()"
+        [disabled]="soundBusy()"
+        (click)="toggleSound()"
+      >
+        {{ t(soundEnabled() ? 'soundOff' : 'soundOn') }}
+      </button>
+      <p class="status-scope">{{ t('soundScope') }}</p>
+      @if (soundUnavailable()) {
+        <p role="status">{{ t('soundUnavailable') }}</p>
+      }
       <div
         class="connector-status"
         role="status"
@@ -236,6 +252,18 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
   ]
 })
 export class EnginePreflightConnectorComponent {
+  readonly active = input(true);
+  readonly soundEnabled = signal(false);
+  readonly soundBusy = signal(false);
+  readonly soundUnavailable = signal(false);
+  private readonly sound = new TurbineSound();
+  private readonly document = inject(DOCUMENT);
+  private soundGeneration = 0;
+  private soundRequest: {
+    id: string;
+    enabled: boolean;
+    acknowledged: boolean;
+  } | null = null;
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly destroyRef = inject(DestroyRef);
@@ -267,6 +295,17 @@ export class EnginePreflightConnectorComponent {
   private generation = 0;
   constructor() {
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
+    const hideSound = () => {
+      if (this.document.hidden) this.muteSound();
+    };
+    if (browser) this.document.addEventListener('visibilitychange', hideSound);
+    this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener('visibilitychange', hideSound);
+      this.sound.disable();
+    });
+    effect(() => {
+      if (!this.active()) untracked(() => this.muteSound());
+    });
     effect(() => {
       this.admin.sessionGeneration();
       untracked(() => {
@@ -277,12 +316,61 @@ export class EnginePreflightConnectorComponent {
         this.pending.set(null);
         this.error.set('');
         this.operation.set(null);
+        this.muteSound();
+        this.soundUnavailable.set(false);
         if (browser) void this.refresh();
       });
     });
   }
   t(key: string) {
     return this.i18n.t('admin.engineRoom.cockpit.connectorControl.' + key);
+  }
+  private muteSound(): void {
+    this.soundGeneration++;
+    this.soundEnabled.set(false);
+    this.soundBusy.set(false);
+    this.soundRequest = null;
+    this.sound.disable();
+  }
+  async toggleSound(): Promise<void> {
+    if (this.soundEnabled()) {
+      this.muteSound();
+      return;
+    }
+    if (this.soundBusy() || !this.active()) return;
+    const generation = this.generation;
+    const soundGeneration = ++this.soundGeneration;
+    this.soundBusy.set(true);
+    const enabled = await this.sound.enable();
+    if (
+      this.destroyRef.destroyed ||
+      generation !== this.generation ||
+      soundGeneration !== this.soundGeneration
+    )
+      return;
+    this.soundBusy.set(false);
+    this.soundEnabled.set(enabled);
+    this.soundUnavailable.set(!enabled);
+    if (!enabled) this.sound.disable();
+  }
+  private confirmSound(current: PreflightConnectorControlStatus): void {
+    const request = this.soundRequest;
+    if (
+      !request?.acknowledged ||
+      this.pending() ||
+      current.enabled !== request.enabled
+    )
+      return;
+    this.soundRequest = null;
+    if (
+      this.soundEnabled() &&
+      this.active() &&
+      !this.document.hidden &&
+      !this.sound.play(request.enabled ? 'start' : 'stop')
+    ) {
+      this.muteSound();
+      this.soundUnavailable.set(true);
+    }
   }
   focusControl(): void {
     if (this.destroyRef.destroyed) return;
@@ -316,10 +404,13 @@ export class EnginePreflightConnectorComponent {
       this.status.set(result);
       if (clearError) this.error.set('');
       if (result.receipt?.requestId === this.pending()) {
+        if (this.soundRequest?.id === result.receipt.requestId)
+          this.soundRequest.acknowledged = true;
         this.pending.set(null);
         this.error.set('');
         this.changed.emit();
       }
+      this.confirmSound(result);
     } catch {
       if (!this.destroyRef.destroyed && generation === this.generation) {
         this.status.set(null);
@@ -343,6 +434,9 @@ export class EnginePreflightConnectorComponent {
       return;
     const generation = this.generation;
     const requestId = crypto.randomUUID();
+    this.soundRequest = this.soundEnabled()
+      ? { id: requestId, enabled: !current.enabled, acknowledged: false }
+      : null;
     this.pending.set(requestId);
     this.operation.set(current.enabled ? 'suspending' : 'activating');
     this.busy.set(true);
@@ -360,6 +454,8 @@ export class EnginePreflightConnectorComponent {
       });
       if (this.destroyRef.destroyed || generation !== this.generation) return;
       if (result.receipt?.requestId !== requestId) throw new Error();
+      if (this.soundRequest?.id === requestId)
+        this.soundRequest.acknowledged = true;
       this.pending.set(null);
       this.changed.emit();
     } catch (error) {
@@ -372,6 +468,7 @@ export class EnginePreflightConnectorComponent {
             ))
         )
           this.pending.set(null);
+        if (!this.pending()) this.soundRequest = null;
         this.error.set(
           error instanceof AdminDashboardRequestError &&
             error.message.includes('CONNECTION_UNAVAILABLE')

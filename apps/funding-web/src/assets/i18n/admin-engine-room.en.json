@@ -247,6 +247,10 @@
     "cancel": "Cancel"
   },
   "connectorControl": {
+    "soundOn": "Enable sound effects",
+    "soundOff": "Mute sound effects",
+    "soundScope": "Interface effects: turbine startup and shutdown on confirmation. Off by default.",
+    "soundUnavailable": "Sound is unavailable. Connector controls remain usable.",
     "activating": "Activating…",
     "suspending": "Suspending…",
     "confirmationRequired": "Confirmation required",

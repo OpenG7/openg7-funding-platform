@@ -247,6 +247,10 @@
     "cancel": "Annuler"
   },
   "connectorControl": {
+    "soundOn": "Activer les effets sonores",
+    "soundOff": "Couper les effets sonores",
+    "soundScope": "Effets d’interface : démarrage et arrêt de turbine sur confirmation. Désactivés par défaut.",
+    "soundUnavailable": "Le son est indisponible. Les commandes du connecteur restent utilisables.",
     "activating": "Activation en cours…",
     "suspending": "Suspension en cours…",
     "confirmationRequired": "Confirmation requise",

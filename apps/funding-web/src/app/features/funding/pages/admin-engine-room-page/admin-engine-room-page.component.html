@@ -430,6 +430,7 @@
               (observed)="preflightRuntime.set($event)"
             />
             <openg7-engine-preflight-connector
+              [active]="selected() === 'preflight'"
               [hidden]="selected() !== 'preflight'"
               (changed)="load(true)"
             />
