@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  DestroyRef,
+  afterNextRender,
   effect,
   inject,
   untracked
@@ -33,21 +35,26 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
         data-og7="app-update-notice"
         (focusin)="rememberFocus($event)"
       >
-        <div>
-          <strong id="app-update-title">{{ t('title') }}</strong>
-          <p>{{ t('description') }}</p>
-        </div>
+        <header class="update-header">
+          <span class="upgrade-icon" aria-hidden="true">&#8593;</span>
+          <div>
+            <span class="update-category">{{ t('category') }}</span>
+            <strong id="app-update-title">{{ t('title') }}</strong>
+          </div>
+        </header>
+        <p>{{ t('description') }}</p>
         <div class="update-actions">
+          <button type="button" data-og7="app-update-later" (click)="dismiss()">
+            {{ t('later') }}
+          </button>
           <button
             type="button"
             class="refresh"
             data-og7="app-update-refresh"
             (click)="updates.refresh()"
           >
+            <span aria-hidden="true">&#8635;</span>
             {{ t('refresh') }}
-          </button>
-          <button type="button" data-og7="app-update-later" (click)="dismiss()">
-            {{ t('later') }}
           </button>
         </div>
       </aside>
@@ -62,6 +69,52 @@ export class AppUpdateComponent {
   private returnFocus: HTMLElement | null = null;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const host = this.host.nativeElement;
+      const document = host.ownerDocument;
+      const view = document.defaultView;
+      if (!view) return;
+      const observed = new WeakSet<Element>();
+      const updateTop = () => {
+        const header = document.querySelector<HTMLElement>(
+          'openg7-admin-layout .topbar, openg7-funding-header header'
+        );
+        const bottom = header?.getBoundingClientRect().bottom ?? 64;
+        const top = Math.max(16, bottom + 16);
+        const console = document.querySelector<HTMLElement>(
+          'openg7-engine-next-action-console'
+        );
+        for (const element of [header, console]) {
+          if (element && !observed.has(element)) {
+            observer.observe(element);
+            observed.add(element);
+          }
+        }
+        const limit = console?.getBoundingClientRect().top ?? view.innerHeight;
+        host.style.setProperty('--update-top', `${top}px`);
+        host.style.setProperty(
+          '--update-height',
+          `${Math.max(0, limit - top - 16)}px`
+        );
+      };
+      const observer = new ResizeObserver(updateTop);
+      observer.observe(document.body);
+      const mutations = new MutationObserver(updateTop);
+      mutations.observe(document.body, { childList: true, subtree: true });
+      view.addEventListener('scroll', updateTop, {
+        capture: true,
+        passive: true
+      });
+      view.addEventListener('resize', updateTop);
+      updateTop();
+      destroyRef.onDestroy(() => {
+        observer.disconnect();
+        mutations.disconnect();
+        view.removeEventListener('scroll', updateTop, true);
+        view.removeEventListener('resize', updateTop);
+      });
+    });
     effect(() => {
       const language = this.i18n.currentLanguage();
       untracked(() =>

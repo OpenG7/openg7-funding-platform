@@ -1,12 +1,18 @@
 @reference '../../../../../styles/tailwind.css';
 
 :host {
+  /* Same floating layer as the command console; native modal dialogs stay above. */
   position: fixed;
-  z-index: 1200;
-  inset-inline: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  width: min(32rem, calc(100% - 2rem));
-  margin-inline: auto;
+  z-index: 100;
+  inset-block-start: max(var(--update-top, 5rem), env(safe-area-inset-top));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  width: min(27.5rem, calc(100% - 2rem));
+  pointer-events: none;
+  --update-panel: var(--admin-panel, #0d2232);
+  --update-border: var(--admin-border, #3c5d73);
+  --update-text: var(--admin-text, #eff7ff);
+  --update-muted: var(--admin-muted, #b9cddd);
+  --update-gold: var(--admin-gold, #efc26e);
 }
 
 .update-status {
@@ -14,17 +20,60 @@
 }
 
 .update-notice {
+  pointer-events: auto;
+  max-height: var(--update-height, calc(100dvh - 6rem));
+  overflow: auto;
   padding: 1.25rem;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--update-border);
+  border-block-start: 2px solid var(--update-gold);
   border-radius: 1rem;
-  background: var(--surface-panel);
-  color: var(--text-main);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 20%);
+  background: linear-gradient(145deg, #173448, var(--update-panel) 65%);
+  color: var(--update-text);
+  color-scheme: dark;
+  box-shadow:
+    inset 0 0 0 3px rgb(139 222 248 / 4%),
+    0 12px 32px rgb(0 0 0 / 28%);
+  animation: update-arrive 240ms ease-out;
+}
+
+.update-header {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--update-border);
+}
+
+.upgrade-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--update-gold);
+  border-radius: 50%;
+  color: var(--update-gold);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.update-category {
+  display: block;
+  margin-block-end: 0.25rem;
+  color: var(--update-gold);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+}
+
+strong {
+  display: block;
+  font-size: 1.125rem;
+  line-height: 1.35;
 }
 
 p {
-  margin: 0.5rem 0 1rem;
-  color: var(--text-soft);
+  margin: 1rem 0;
+  color: var(--update-muted);
+  font-size: 0.9375rem;
 }
 
 .update-actions {
@@ -34,23 +83,61 @@ p {
 }
 
 button {
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--border-color);
+  min-height: 3rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--update-border);
   border-radius: 0.5rem;
-  background: var(--surface-panel);
-  color: var(--text-main);
+  background: var(--update-panel);
+  color: var(--update-text);
+  cursor: pointer;
+  font: inherit;
 }
 
 .refresh {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--on-primary);
+  flex: 1;
+  border-color: var(--update-gold);
+  background: linear-gradient(#f6d995, var(--update-gold));
+  color: #182033;
+  font-weight: 700;
+}
+
+button:hover {
+  filter: brightness(1.1);
 }
 
 button:focus-visible {
-  outline: 3px solid var(--color-primary);
+  outline: 3px solid #8bdef8;
   outline-offset: 3px;
+}
+
+@keyframes update-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+    border-color: var(--update-gold);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .update-notice {
+    padding: 1rem;
+  }
+  .upgrade-icon {
+    display: none;
+  }
+  .update-actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-notice {
+    animation: none;
+  }
 }
 
 @media print {

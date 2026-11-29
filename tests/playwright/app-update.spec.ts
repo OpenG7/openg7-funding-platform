@@ -216,14 +216,14 @@ for (const locale of [
     path: '/support',
     language: 'fr-CA',
     title: 'Nouvelle version disponible',
-    refresh: 'Rafraîchir',
+    refresh: 'Appliquer la mise à jour',
     later: 'Plus tard'
   },
   {
     path: '/en/support',
     language: 'en',
     title: 'A new version is available',
-    refresh: 'Refresh',
+    refresh: 'Apply update',
     later: 'Later'
   }
 ]) {
@@ -251,15 +251,25 @@ for (const locale of [
     });
     const previousFocus = page.locator('main a[href]').first();
     await previousFocus.focus();
-    await refresh.focus();
-    await expect(refresh).toBeFocused();
+    await later.focus();
+    await expect(later).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(refresh).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await expect(later).toBeFocused();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1
       )
     ).toBe(true);
+    const bounds = await notice.boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(bounds!.y).toBeGreaterThanOrEqual(16);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+    expect(bounds!.x + bounds!.width).toBeGreaterThan(viewport.width - 40);
+    for (const button of [later, refresh]) {
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    }
     const scan = await new AxeBuilder({ page })
       .include(noticeSelector)
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -299,4 +309,41 @@ test('Refresh reloads only on request and preserves the route, query and fragmen
     )
   ).toBe('reload');
   await expect(page.locator(noticeSelector)).toHaveCount(0);
+});
+
+test('the floating panel follows a resized header and stays above the command console', async ({
+  page
+}) => {
+  const { state, originalHtml } = await installUpdateFixture(page);
+  state.html = changedAsset(originalHtml, 'main', 'SYNTHETICB');
+  await page.goto('/support');
+  const notice = page.locator(noticeSelector);
+  await expect(notice).toBeVisible();
+  // Synthetic shell geometry exercises late route mounting and fixed console resizing.
+  await page.evaluate(() => {
+    document.querySelector('openg7-funding-header')?.remove();
+    const shell = document.createElement('openg7-admin-layout');
+    shell.innerHTML =
+      '<header class="topbar" style="position:fixed;top:0;height:100px"></header>';
+    const console = document.createElement('openg7-engine-next-action-console');
+    console.style.cssText = 'position:fixed;bottom:0;height:180px;width:100%';
+    document.body.append(shell, console);
+  });
+  await expect.poll(async () => (await notice.boundingBox())!.y).toBe(116);
+  await page.evaluate(() => {
+    const header = document.querySelector<HTMLElement>(
+      'openg7-admin-layout .topbar'
+    )!;
+    header.style.height = '120px';
+    const console = document.querySelector<HTMLElement>(
+      'openg7-engine-next-action-console'
+    )!;
+    console.style.height = '220px';
+  });
+  await expect.poll(async () => (await notice.boundingBox())!.y).toBe(136);
+  const bounds = (await notice.boundingBox())!;
+  const consoleBounds = (await page
+    .locator('openg7-engine-next-action-console')
+    .boundingBox())!;
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(consoleBounds.y - 15);
 });
