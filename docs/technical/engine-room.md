@@ -25,8 +25,14 @@ l’inspecteur adjacent (ou vertical sur tablette/mobile). Une destination dépl
 aussi sa couronne de configuration, sans exécuter de commande. L’inspecteur propose
 Vue d’ensemble et Diagnostic : mission, état, conséquence, décision humaine,
 provenance et liens d’intervention. Compteurs et fraîcheur occupent le bandeau
-secondaire. Le dessin est statique : il ne simule pas une
-rotation ou un fonctionnement que les observations disponibles ne prouvent pas.
+secondaire. Le dessin ne simule pas une
+rotation continue ou un fonctionnement que les observations disponibles ne prouvent pas.
+Une sélection peut produire une rotation unique des pales (une seconde), simple
+retour visuel d’interaction, sans modifier l’état ni les voyants. Le moyeu et le
+châssis restent fixes. La réduction des animations supprime ce retour et annule
+une rotation déjà commencée. Les vitesses continues du composant sont réservées
+aux états explicites `verified` (lente) et `running` (rapide) ; le cockpit ne les
+déduit jamais d’une configuration ou d’un contrôle de compte.
 
 Le mode de présentation `immersive` du cadre Angular admin est optionnel et désactivé
 par défaut. Il applique la palette sombre uniquement à cette salle et regroupe les
@@ -450,8 +456,13 @@ La télémétrie des prestations est intégrée au châssis au-dessus des turbin
 Entrées et sorties qualifiées portent sur la période ; les engagements ouverts
 restent une photographie actuelle. Le compteur ouvert n’est pas une jauge de
 saturation. Les conduits sont décoratifs et statiques. Les cohortes, sources et
-mesures volontaires restent accessibles dans la barre méthodologique. Le socle
-sous les turbines inventorie les capacités et destinations, sans nouvelle action.
+mesures volontaires restent accessibles dans la barre méthodologique.
+Les compteurs de capacités et destinations sont intégrés à l’en-tête, sans nouvelle
+action. Le rappel de consultation, les avertissements de fraîcheur et de couverture
+partielle figurent dans la barre de contexte. Le fronton Happy Paths/Golden Paths
+est fixé au châssis sous le logo et au-dessus des turbines : il exprime la mission,
+sans mesure fictive de capacité ou d’autonomie. Les anciens panneaux inférieurs
+d’inventaire et de mission ne sont plus rendus.
 
 « Prochaine action utile » est une console fixe centrée en bas de la fenêtre,
 réductible au clavier. Elle présente le modèle de supervision existant, sans
@@ -463,6 +474,13 @@ L’identité (miniature du composant turbine partagé, nom et état) et les com
 Vue d’ensemble/Diagnostic sont regroupées dans la console. Ces commandes utilisent
 le même état de vue que l’inspecteur, sans duplication dans le panneau latéral.
 La console réduite conserve l’identité, le voyant et le résumé de recommandation.
+Son enveloppe biseautée est un SVG décoratif indépendant du contenu : aucun
+découpage global ne masque les commandes ou le focus. La turbine partagée occupe
+un logement mécanique ; la commande principale est encastrée et les autres points
+restent dans un compartiment inférieur déployable et défilant. Les accents locaux
+reprennent le ton du diagnostic existant, sans changer les voyants ni déduire une
+bonne santé à partir de l’absence d’intervention. Seul l’appui du bouton produit
+une courte transition, désactivée en mouvement réduit.
 
 La file « Interventions et traitements en cours » est placée sous les statistiques,
 dans une section repliable fermée par défaut. Une fois ouverte, ses cartes défilent

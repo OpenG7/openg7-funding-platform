@@ -967,36 +967,6 @@ openg7-admin-golden-path,
 [data-og7='golden-path-participants'] {
   grid-column: 1 / -1;
 }
-.paths-strip {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  border: 1px solid #696344;
-  border-radius: 0.8rem;
-  padding: 0.8rem 1rem;
-  margin-top: 1rem;
-  background: linear-gradient(105deg, #263529, #0d2332 50%);
-}
-.paths-strip > openg7-admin-icon {
-  font-size: 1.9rem;
-  color: var(--room-amber);
-}
-.paths-strip h2 {
-  font-size: 1rem;
-  color: var(--room-amber);
-}
-.paths-strip p,
-.paths-strip > span {
-  color: var(--room-muted);
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-.paths-strip > span {
-  margin-left: auto;
-  border-left: 1px solid #506879;
-  padding-left: 1rem;
-  max-width: 17rem;
-}
 @media (max-width: 1279px) {
   .cockpit {
     grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr);
@@ -1059,17 +1029,6 @@ openg7-admin-golden-path,
   }
   .machine-plaque {
     margin: -0.75rem 0.5rem 0;
-  }
-  .paths-strip {
-    flex-wrap: wrap;
-  }
-  .paths-strip > span {
-    max-width: none;
-    margin: 0;
-    padding: 0.5rem 0 0;
-    border-left: 0;
-    border-top: 1px solid #506879;
-    width: 100%;
   }
 }
 
@@ -1399,69 +1358,165 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
   scroll-margin-block-end: calc(min(22rem, 40dvh) + 7rem);
 }
 
-/* One compact inventory rail supports the machinery and inspector. */
-.supervision-strip {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: flex;
+/* Scope instruments belong to the header, not a second inventory panel. */
+.room-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  padding: 0.65rem 1rem;
-  border: 2px solid #7893a1;
-  border-radius: 0.3rem 1.1rem;
-  background: linear-gradient(#355365, #0b2332 24%, #122f40 85%, #304b59);
-  box-shadow:
-    inset 0 2px #9eeaff66,
-    inset 0 -2px #cfa44b88,
-    0 7px 15px #0006;
+  gap: 0.85rem;
+}
+.header-instruments {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.8rem;
+  min-width: 0;
+  padding-block: 0.35rem;
 }
 .supervision-count {
-  display: flex;
-  flex: 1 1 12rem;
-  gap: 0.6rem;
-  border: 0;
-  border-inline-end: 1px solid #52778a;
-  border-radius: 0;
-  background: transparent;
-  padding: 0.25rem 0.75rem 0.25rem 0;
-  text-align: start;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+  border-inline-start: 1px solid #52778a;
+  padding-inline-start: 0.7rem;
 }
 .supervision-count strong {
-  font-size: 1.35rem;
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
 }
-.supervision-count:last-of-type {
-  color: #ffd27a;
-}
-.supervision-note {
-  flex: 1 1 16rem;
-  padding: 0.25rem;
-}
-@media (max-width: 767px) {
-  .supervision-count {
-    flex-basis: 8rem;
-  }
-  .supervision-note {
-    flex-basis: 100%;
-  }
-}
-
 .supervision-count openg7-admin-icon {
   color: #8be2ff;
-  flex: 0 0 auto;
 }
 .supervision-count span {
   color: #c1d5e4;
-  font-size: 0.75rem;
-  line-height: 1.4;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-.supervision-note {
+.supervision-count:last-child strong {
+  color: #ffd27a;
+}
+.scope-consultation {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  flex-basis: 100%;
   color: var(--room-muted);
   font-size: 0.75rem;
-  line-height: 1.4;
 }
-.supervision-note p {
+.scope-consultation p {
   display: flex;
   gap: 0.4rem;
-  margin: 0.2rem 0;
+  margin: 0;
+}
+@media (min-width: 1280px) {
+  .room-heading {
+    grid-template-columns: auto minmax(0, 1fr) minmax(21rem, 0.9fr);
+  }
+  .header-instruments {
+    grid-column: 3;
+  }
+}
+@media (max-width: 460px) {
+  .header-instruments {
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .supervision-count {
+    flex: 1 1 7rem;
+  }
+}
+/* An engraved mission plate, fixed to the chassis with static supports. */
+.mission-fronton {
+  position: relative;
+  margin: 4.6rem 1rem 0.5rem;
+  text-align: center;
+}
+.mission-fronton h2 {
+  position: relative;
+  margin: 0;
+  padding: 0.65rem 1rem;
+  color: #ffd27a;
+  border: 1px solid #d5aa53;
+  border-radius: 0.3rem 1rem;
+  background: linear-gradient(
+    125deg,
+    #3a505b,
+    #102a39 20%,
+    #0a1c29 80%,
+    #3a505b
+  );
+  box-shadow:
+    inset 0 1px #d4e2e655,
+    0 0 10px #d5aa5322;
+  font-size: 1.05rem;
+}
+.mission-fronton h2::before,
+.mission-fronton h2::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0.55rem;
+  width: 0.3rem;
+  border-top: 4px solid #9cb1bb;
+  border-bottom: 4px solid #9cb1bb;
+}
+.mission-fronton h2::before {
+  left: 0.35rem;
+}
+.mission-fronton h2::after {
+  right: 0.35rem;
+}
+.mission-fronton::before,
+.mission-fronton::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 100%;
+  height: 1.4rem;
+  width: 0.35rem;
+  background: linear-gradient(90deg, #587b8b, #dab56c, #547486);
+  z-index: -1;
+}
+.mission-fronton::before {
+  left: 15%;
+}
+.mission-fronton::after {
+  right: 15%;
+}
+.mission-fronton small {
+  display: block;
+  margin-top: 0.2rem;
+  color: #9ce0ef;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mission-fronton p {
+  margin: 0.3rem 0 0;
+  color: var(--room-muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.mission-fronton .mission-measurement {
+  font-size: 0.68rem;
+}
+.machinery {
+  padding-top: 0.5rem;
+}
+@media (max-width: 460px) {
+  .mission-fronton {
+    margin-inline: 0.7rem;
+  }
+  .mission-fronton h2 {
+    font-size: 0.9rem;
+  }
+}
+@media (forced-colors: active) {
+  .mission-fronton h2 {
+    border-color: CanvasText;
+  }
 }

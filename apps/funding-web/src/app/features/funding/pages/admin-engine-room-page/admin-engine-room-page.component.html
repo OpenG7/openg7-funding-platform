@@ -13,6 +13,33 @@
         <h1>{{ t('title') }}</h1>
         <p class="room-intro">{{ t('intro') }}</p>
       </div>
+      @if (data(); as snapshot) {
+        <div
+          class="header-instruments"
+          data-og7="engine-room-summary"
+          [attr.aria-label]="t('summary')"
+          role="group"
+        >
+          <div class="supervision-count">
+            <openg7-admin-icon name="settings" /><strong>2</strong
+            ><span>{{ t('knownCapabilities') }}</span>
+          </div>
+          <div class="supervision-count">
+            <openg7-admin-icon name="grid" /><strong>{{
+              snapshot.publications.available
+                ? snapshot.publications.feeds.length
+                : '&#8212;'
+            }}</strong
+            ><span>{{ t('destinationsInScope') }}</span>
+          </div>
+          <div class="supervision-count">
+            <openg7-admin-icon name="info" /><strong>{{
+              snapshot.publications.available ? attention() : '&#8212;'
+            }}</strong
+            ><span>{{ t('destinationsToReview') }}</span>
+          </div>
+        </div>
+      }
     </header>
     <div class="scope-bar" data-og7="engine-room-scope">
       <div class="scope-links">
@@ -67,6 +94,19 @@
           <openg7-admin-icon name="refresh" />{{ t('refresh') }}
         </button>
       </div>
+      @if (data(); as snapshot) {
+        <div class="scope-consultation" data-og7="engine-consultation">
+          @if (stale()) {
+            <p role="status">
+              <openg7-admin-icon name="info" />{{ t('stale') }}
+            </p>
+          }
+          <span>{{ t('readOnly') }}</span>
+          @if (snapshot.publications.partial) {
+            <p class="partial-note">{{ t('partialShort') }}</p>
+          }
+        </div>
+      }
     </div>
     @if (loading()) {
       <p class="room-feedback" role="status">{{ t('loading') }}</p>
@@ -187,6 +227,18 @@
             <div class="ceiling-brand" aria-hidden="true">
               Open<span>G7</span>
             </div>
+            <section
+              class="mission-fronton"
+              data-og7="engine-paths"
+              [attr.aria-label]="t('pathsTitle')"
+            >
+              <h2>
+                <span>{{ ct('fronton.paths') }}</span
+                ><small>{{ ct('fronton.autonomy') }}</small>
+              </h2>
+              <p>{{ t('pathsHelp') }}</p>
+              <p class="mission-measurement">{{ t('autonomyUnmeasured') }}</p>
+            </section>
             <div class="machinery">
               <div
                 class="machine-rig funding-rig"
@@ -206,7 +258,14 @@
                   data-og7="engine-publications"
                 >
                   <span class="machine-rotor"
-                    ><openg7-engine-motor symbol="G7" [state]="motorState()"
+                    ><openg7-engine-motor
+                      symbol="G7"
+                      [state]="motorState()"
+                      [selectionRevision]="
+                        motorSelection().id === 'publications'
+                          ? motorSelection().revision
+                          : 0
+                      "
                   /></span>
                   <span class="machine-plaque"
                     ><span class="machine-owner">FUNDING</span
@@ -259,6 +318,11 @@
                               feed.id.endsWith(':facebook') ? 'f' : 'in'
                             "
                             [state]="motorState(feed)"
+                            [selectionRevision]="
+                              motorSelection().id === feed.id
+                                ? motorSelection().revision
+                                : 0
+                            "
                           />
                           <span class="module-plaque"
                             ><strong>{{ feedName(feed) }}</strong
@@ -312,6 +376,11 @@
                       ><openg7-engine-motor
                         symbol="PF"
                         [state]="preflightMotorState()"
+                        [selectionRevision]="
+                          motorSelection().id === 'preflight'
+                            ? motorSelection().revision
+                            : 0
+                        "
                     /></span>
                     <span class="machine-plaque"
                       ><span class="machine-owner">PREFLIGHT</span
@@ -599,42 +668,6 @@
         </div>
       }
       @if (data(); as snapshot) {
-        <footer
-          class="supervision-strip"
-          data-og7="engine-room-summary"
-          [attr.aria-label]="t('summary')"
-        >
-          <div class="supervision-count">
-            <openg7-admin-icon name="settings" /><strong>2</strong
-            ><span>{{ t('knownCapabilities') }}</span>
-          </div>
-          <div class="supervision-count">
-            <openg7-admin-icon name="grid" /><strong>{{
-              snapshot.publications.available
-                ? snapshot.publications.feeds.length
-                : '&#8212;'
-            }}</strong
-            ><span>{{ t('destinationsInScope') }}</span>
-          </div>
-          <div class="supervision-count">
-            <openg7-admin-icon name="info" /><strong>{{
-              snapshot.publications.available ? attention() : '&#8212;'
-            }}</strong
-            ><span>{{ t('destinationsToReview') }}</span>
-          </div>
-          <div class="supervision-note">
-            @if (stale()) {
-              <p role="status">
-                <openg7-admin-icon name="info" />{{ t('stale') }}
-              </p>
-            } @else {
-              <span>{{ t('readOnly') }}</span>
-            }
-            @if (snapshot.publications.partial) {
-              <p class="partial-note">{{ t('partialShort') }}</p>
-            }
-          </div>
-        </footer>
         @if (scope().sponsorshipId && !scope().deliveryId) {
           <openg7-admin-golden-path
             [observation]="snapshot.goldenPath || null"
@@ -661,14 +694,6 @@
           </section>
         }
       }
-    </div>
-    <div class="paths-strip" data-og7="engine-paths">
-      <openg7-admin-icon name="transparency" />
-      <div>
-        <h2>{{ t('pathsTitle') }}</h2>
-        <p>{{ t('pathsHelp') }}</p>
-      </div>
-      <span>{{ t('autonomyUnmeasured') }}</span>
     </div>
   </section>
   <openg7-admin-drawer
@@ -734,6 +759,7 @@
     <openg7-engine-next-action-console
       [model]="observations"
       [context]="inspectionTitle()"
+      [selectionRevision]="motorSelection().revision"
       [symbol]="
         selectedFeed()
           ? selectedFeed()!.id.endsWith(':facebook')
