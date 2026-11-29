@@ -61,6 +61,104 @@ h2 {
 .body {
   padding: 1.2rem;
 }
+/* Opt-in presentation skin; the modal lifecycle and other drawers stay unchanged. */
+dialog.industrial {
+  inset: 1rem;
+  margin: auto;
+  width: min(61rem, calc(100% - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  border: 1px solid #497b90;
+  border-radius: 1.2rem 0.35rem;
+  background: linear-gradient(125deg, #0c2533, #06141f 55%, #0a202c);
+  color: #e2edf5;
+  box-shadow:
+    0 0 0 5px #06141fcc,
+    0 0 0 6px #366375,
+    0 0 45px #29d4ed22,
+    0 25px 70px #000c;
+}
+dialog.industrial[open] {
+  display: flex;
+  flex-direction: column;
+}
+.industrial > header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 1rem 1.4rem;
+  background: linear-gradient(170deg, #223d4b, #0b202d 48%, #06141e);
+  border-bottom: 1px solid #588c9d;
+}
+.industrial > header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #67d8ee 28%,
+    #ffce73 48%,
+    #ffce73 52%,
+    #67d8ee 72%,
+    transparent
+  );
+  box-shadow: 0 0 12px #49c7df55;
+  pointer-events: none;
+}
+.industrial h2 {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: clamp(1rem, 2.3vw, 1.45rem);
+  line-height: 1.35;
+  color: #f2f8fc;
+}
+.industrial h2::before {
+  content: '';
+  flex: 0 0 2.5rem;
+  height: 0.8rem;
+  transform: skewX(-32deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #ffcc68 0 7px,
+    transparent 7px 12px
+  );
+  filter: drop-shadow(0 0 5px #ffc65577);
+}
+.industrial > header button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border-color: #7cb4c5;
+  background: #0a202b;
+  color: #ddf7ff;
+}
+.industrial > .body {
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(1rem, 2.5vw, 1.7rem);
+}
+@media (max-width: 600px) {
+  dialog.industrial {
+    inset: 0.5rem;
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    border-radius: 0.7rem;
+  }
+  .industrial > header {
+    padding: 0.85rem;
+    gap: 0.6rem;
+  }
+  .industrial h2 {
+    gap: 0.55rem;
+  }
+  .industrial h2::before {
+    flex-basis: 1.6rem;
+    background-size: 10px 100%;
+  }
+}
 @media (max-width: 600px) {
   dialog {
     width: 100%;

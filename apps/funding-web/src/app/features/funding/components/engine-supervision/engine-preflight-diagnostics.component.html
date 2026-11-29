@@ -1,0 +1,237 @@
+<section
+  data-og7="engine-preflight-diagnostics"
+  [attr.data-og7-id]="section()"
+  [class.reactor-control-panel]="section() === 'connector'"
+  [attr.data-tone]="section() === 'connector' ? connectorTone() : null"
+>
+  @if (section() === 'connector') {
+    <div class="reactor-control-panel__body">
+      <section
+        class="reactor-connector-status"
+        data-og7="reactor-connector-status"
+      >
+        <div
+          class="reactor-connector-status__visual"
+          aria-hidden="true"
+          data-og7="connector-mechanism"
+          [attr.data-state]="connectorTone()"
+        >
+          <div class="connector-housing">
+            <div class="connector-ring" data-og7="connector-state-ring">
+              <div class="connector-core">
+                <openg7-admin-icon name="plug" />
+              </div>
+            </div>
+          </div>
+          <span
+            class="connector-indicator connector-status-lens"
+            [attr.data-tone]="connectorTone()"
+          ></span>
+          <div class="connector-pedestal">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="connector-floor"></div>
+        </div>
+        <div class="reactor-connector-status__details">
+          <p class="eyebrow">{{ t('dimensions.connector') }}</p>
+          <div class="connector-state">
+            <span
+              class="connector-status-lens"
+              aria-hidden="true"
+              data-og7="connector-status-light"
+              [attr.data-tone]="connectorTone()"
+            ></span>
+            <strong data-og7="preflight-observed-state">{{
+              observation()?.state === 'recorded'
+                ? t('preflight.console.enabled')
+                : t('states.' + (observation()?.state ?? 'unknown'))
+            }}</strong>
+          </div>
+          <p class="configuration-only">
+            {{ t('preflight.console.configurationOnly') }}
+          </p>
+          <dl class="connector-reading">
+            <div>
+              <dt>
+                <openg7-admin-icon name="calendar" />{{
+                  t('preflight.observedAt')
+                }}
+              </dt>
+              <dd>
+                <time [attr.datetime]="snapshot().observedAt">{{
+                  date(snapshot().observedAt)
+                }}</time>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="reactor-primary-command">
+        <h3>
+          <span class="industrial-stripes" aria-hidden="true"></span
+          >{{ t('preflight.procedureTitle') }}
+        </h3>
+        <p>{{ t('preflight.console.nextStep') }}</p>
+        <button
+          type="button"
+          class="reactor-main-action"
+          data-og7="preflight-open-connector-control"
+          (click)="action.emit({ kind: 'connector-control' })"
+        >
+          <openg7-admin-icon name="plug" /><span>{{
+            t('preflight.manageConnector')
+          }}</span
+          ><openg7-admin-icon class="command-arrow" name="arrow" />
+        </button>
+        <p class="command-caption">{{ t('preflight.console.openingOnly') }}</p>
+      </section>
+
+      <section
+        class="reactor-telemetry"
+        [attr.aria-label]="t('preflight.console.observations')"
+      >
+        <div class="section-heading">
+          <h3>
+            <openg7-admin-icon name="dashboard" />{{
+              t('preflight.console.observations')
+            }}
+          </h3>
+          @if (busy()) {
+            <span role="status">{{ t('preflight.console.reading') }}</span>
+          }
+        </div>
+        <dl class="telemetry-facts">
+          <div>
+            <dt>{{ t('preflight.console.prerequisites') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('preflight.console.oauth') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('preflight.console.remoteService') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="reactor-security">
+        <openg7-admin-icon name="audit" />
+        <div>
+          <h3>{{ t('preflight.console.security') }}</h3>
+          <p>{{ t('preflight.console.securityRule') }}</p>
+          <p>{{ t('preflight.connector.limit') }}</p>
+        </div>
+      </section>
+
+      <details
+        class="reactor-technical-details"
+        data-og7="preflight-technical-details"
+      >
+        <summary>{{ t('preflight.console.technicalDetails') }}</summary>
+        <p class="eyebrow">{{ t('diagnosticOnly') }}</p>
+        <p>{{ t('preflight.connector.description') }}</p>
+        <p>{{ t('preflight.notWritable') }}</p>
+        <p>{{ t('preflight.connectorProcedure') }}</p>
+      </details>
+    </div>
+    <footer class="reactor-control-panel__footer">
+      <button
+        type="button"
+        [disabled]="busy()"
+        data-og7="preflight-reread"
+        (click)="action.emit({ kind: 'refresh' })"
+      >
+        <openg7-admin-icon name="refresh" />{{ t('actions.refresh') }}
+      </button>
+      <button
+        type="button"
+        data-og7="preflight-open-workspace"
+        (click)="
+          action.emit({
+            kind: 'workspace',
+            workspace: 'preflight',
+            view: 'desk'
+          })
+        "
+      >
+        <openg7-admin-icon name="external" />{{ t('actions.preflight') }}
+      </button>
+    </footer>
+  } @else {
+    <p class="eyebrow">{{ t('diagnosticOnly') }}</p>
+    <p>{{ t('preflight.' + section() + '.description') }}</p>
+    <dl>
+      <div>
+        <dt>{{ t('dimensions.' + section()) }}</dt>
+        <dd data-og7="preflight-observed-state">
+          {{ t('states.' + (observation()?.state ?? 'unknown')) }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ t('preflight.observedAt') }}</dt>
+        <dd>
+          <time [attr.datetime]="snapshot().observedAt">{{
+            date(snapshot().observedAt)
+          }}</time>
+        </dd>
+      </div>
+      @if (section() === 'relay') {
+        <div>
+          <dt>{{ et('lastRelaySeen') }}</dt>
+          <dd data-og7="preflight-relay-date">
+            {{
+              observation()?.at ? date(observation()!.at!) : et('notObserved')
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ et('pendingGlobal') }}</dt>
+          <dd data-og7="preflight-pending">
+            {{ count(snapshot().preflight.pending) }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ et('quarantinedGlobal') }}</dt>
+          <dd data-og7="preflight-quarantined">
+            {{ count(snapshot().preflight.quarantined) }}
+          </dd>
+        </div>
+      }
+    </dl>
+    <p class="limit">{{ t('preflight.' + section() + '.limit') }}</p>
+    @if (section() === 'relay') {
+      <p class="limit">{{ t('preflight.scope') }}</p>
+    }
+    <section class="procedure">
+      <h3>{{ t('preflight.procedureTitle') }}</h3>
+      <p>{{ t('preflight.notWritable') }}</p>
+      <p>{{ t('preflight.procedure') }}</p>
+    </section>
+    <div class="actions">
+      <button
+        type="button"
+        [disabled]="busy()"
+        data-og7="preflight-reread"
+        (click)="action.emit({ kind: 'refresh' })"
+      >
+        {{ t('actions.refresh') }}
+      </button>
+      <button
+        type="button"
+        data-og7="preflight-open-workspace"
+        (click)="
+          action.emit({
+            kind: 'workspace',
+            workspace: 'preflight',
+            view: section() === 'relay' ? 'proposals' : 'desk'
+          })
+        "
+      >
+        {{ t('actions.preflight') }}
+      </button>
+    </div>
+  }
+</section>

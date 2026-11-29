@@ -171,6 +171,21 @@
     }
   },
   "preflight": {
+    "console": {
+      "enabled": "Activé dans la configuration",
+      "configurationOnly": "État configuré · fonctionnement non vérifié",
+      "nextStep": "Rejoignez le contrôle du connecteur pour examiner les prérequis et confirmer votre décision.",
+      "openingOnly": "L’ouverture du contrôle ne modifie aucun état.",
+      "observations": "Observations disponibles",
+      "reading": "Actualisation du relevé…",
+      "prerequisites": "Prérequis serveur",
+      "oauth": "Accès OAuth",
+      "remoteService": "Service Preflight distant",
+      "notVerified": "Non vérifié dans ce relevé",
+      "security": "Sécurité du réacteur",
+      "securityRule": "Toute modification exige le rôle propriétaire, une confirmation et la validation des prérequis côté serveur.",
+      "technicalDetails": "Détails techniques du raccordement"
+    },
     "manageConnector": "Activer ou suspendre le connecteur",
     "connectorProcedure": "Ouvrez le contrôle du connecteur pour activer ou suspendre le raccordement. Cette ouverture ne change aucun état. Le contrôle affiche les prérequis manquants; toute modification exige le rôle propriétaire et une confirmation.",
     "title": "Points de contrôle Preflight",

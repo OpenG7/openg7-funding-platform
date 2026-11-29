@@ -171,6 +171,21 @@
     }
   },
   "preflight": {
+    "console": {
+      "enabled": "Enabled in configuration",
+      "configurationOnly": "Configured state · operation not verified",
+      "nextStep": "Open the connector control to review prerequisites and confirm your decision.",
+      "openingOnly": "Opening the control changes no state.",
+      "observations": "Available observations",
+      "reading": "Refreshing the snapshot…",
+      "prerequisites": "Server prerequisites",
+      "oauth": "OAuth access",
+      "remoteService": "Remote Preflight service",
+      "notVerified": "Not verified in this snapshot",
+      "security": "Reactor security",
+      "securityRule": "Every change requires the owner role, confirmation and server-side prerequisite validation.",
+      "technicalDetails": "Connection technical details"
+    },
     "manageConnector": "Activate or suspend the connector",
     "connectorProcedure": "Open the connector control to activate or suspend the connection. Opening it changes no state. The control shows any missing prerequisites; a change requires the owner role and confirmation.",
     "title": "Preflight checkpoints",

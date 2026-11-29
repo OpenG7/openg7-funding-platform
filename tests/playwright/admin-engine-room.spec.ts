@@ -3113,6 +3113,170 @@ for (const scenario of [
   });
 }
 
+for (const scenario of [
+  {
+    locale: 'fr-CA',
+    width: 390,
+    enabled: false,
+    age: 0,
+    tone: 'off',
+    label: 'Désactivé'
+  },
+  {
+    locale: 'en',
+    width: 1440,
+    enabled: true,
+    age: 0,
+    tone: 'configured',
+    label: 'Enabled in configuration'
+  },
+  {
+    locale: 'fr-CA',
+    width: 1440,
+    enabled: true,
+    age: 240000,
+    tone: 'unknown',
+    label: 'Observation ancienne ou non datée'
+  }
+] as const) {
+  test(`Preflight industrial connection console reports ${scenario.tone} honestly in ${scenario.locale} at ${scenario.width}`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date(Date.now() - scenario.age).toISOString(),
+      preflight: {
+        ...options.snapshot.preflight,
+        connectorEnabled: scenario.enabled
+      }
+    };
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      scenario.locale
+    );
+    await page.setViewportSize({ width: scenario.width, height: 1200 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path + '?engine=preflight');
+    await configurationNode(page, 'connector').click();
+    const console = page.locator('[data-og7="engine-preflight-diagnostics"]');
+    const dialog = page.getByRole('dialog').filter({ has: console });
+    await expect(dialog).toHaveAttribute('data-og7-appearance', 'industrial');
+    await expect(console).toHaveAttribute('data-tone', scenario.tone);
+    await expect(
+      console.locator('[data-og7="preflight-observed-state"]')
+    ).toHaveText(scenario.label);
+    await expect(
+      console.locator('[data-og7="connector-mechanism"]')
+    ).toHaveAttribute('data-state', scenario.tone);
+    await expect(
+      console.locator('[data-og7="connector-state-ring"]')
+    ).toHaveCSS('animation-name', 'none');
+    const unverified =
+      scenario.locale === 'en'
+        ? 'Not verified in this snapshot'
+        : 'Non vérifié dans ce relevé';
+    await expect(console.getByText(unverified, { exact: true })).toHaveCount(3);
+    const command = console.locator(
+      '[data-og7="preflight-open-connector-control"]'
+    );
+    await expect(command).toBeVisible();
+    await expect(command).toHaveCSS('display', 'flex');
+    const primaryBox = (await command.boundingBox())!;
+    const secondaryBox = (await console
+      .locator('[data-og7="preflight-reread"]')
+      .boundingBox())!;
+    expect(primaryBox.height).toBeGreaterThan(secondaryBox.height);
+    if (scenario.width >= 640)
+      expect(primaryBox.width).toBeGreaterThan(secondaryBox.width * 1.5);
+    await expect(
+      console.locator('[data-og7="preflight-technical-details"]')
+    ).not.toHaveAttribute('open', '');
+    await console
+      .locator('[data-og7="preflight-technical-details"] summary')
+      .click();
+    await expect(console).toContainText(
+      scenario.locale === 'en'
+        ? 'It verifies neither OAuth access'
+        : 'Il ne vérifie ni l’accès OAuth'
+    );
+    await console
+      .locator('[data-og7="preflight-technical-details"] summary')
+      .click();
+    await command.focus();
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="admin-drawer"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    ).toBe(true);
+    await dialog.locator('[data-og7="admin-drawer-content"]').evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await dialog.screenshot({
+      path: test
+        .info()
+        .outputPath(`preflight-console-${scenario.tone}-${scenario.width}.png`)
+    });
+    await page.keyboard.press('Escape');
+    await expect(configurationNode(page, 'connector')).toBeFocused();
+    await configurationNode(page, 'preparation').click();
+    await expect(
+      page.getByRole('dialog').filter({ has: console })
+    ).toHaveAttribute('data-og7-appearance', 'default');
+    await expect(
+      console.locator('[data-og7="connector-mechanism"]')
+    ).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+}
+
+test('Preflight industrial console distinguishes a Funding refresh from connector operation and respects reduced motion', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  let hold = false;
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route(/\/api\/admin\/engine-room(?:\?|$)/, async (route) => {
+    if (hold) await pending;
+    await route.fallback();
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'connector').click();
+  const panel = page.locator('[data-og7="engine-preflight-diagnostics"]');
+  hold = true;
+  try {
+    await panel.locator('[data-og7="preflight-reread"]').click();
+    await expect(panel).toHaveAttribute('data-tone', 'attention');
+    await expect(panel.getByRole('status')).toHaveText(
+      'Actualisation du relevé…'
+    );
+    await expect(panel.locator('[data-og7="connector-state-ring"]')).toHaveCSS(
+      'animation-name',
+      'none'
+    );
+  } finally {
+    finish();
+  }
+  await expect(panel).toHaveAttribute('data-tone', 'configured');
+  await expect(
+    panel.locator('[data-og7="preflight-observed-state"]')
+  ).toHaveText('Activé dans la configuration');
+  await expect(panel.locator('[data-og7="connector-state-ring"]')).toHaveCSS(
+    'animation-name',
+    'none'
+  );
+  expect(writes).toEqual([]);
+});
+
 test('Preflight connector presents provisioning and relay blockers without a mutation', async ({
   page
 }) => {

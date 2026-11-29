@@ -738,6 +738,9 @@
   </openg7-admin-drawer>
   <openg7-admin-drawer
     [opened]="!!preflightConfiguration()"
+    [appearance]="
+      preflightConfiguration() === 'connector' ? 'industrial' : 'default'
+    "
     [title]="preflightTitle()"
     [closeLabel]="t('configuration.close')"
     [busy]="loading()"

@@ -197,6 +197,17 @@ le bouton d’actualisation à côté des prérequis. Ce raccourci reste consult
 sans droit de modification et n’ouvre aucune confirmation ni mutation.
 L’activation et la suspension conservent leurs droits et confirmations propres.
 
+La fiche **Raccordement** seule utilise la présentation industrielle du panneau :
+en-tête métallique, noyau de connexion segmenté, commande dorée dominante et
+observations compactes. L’anneau reste éteint en gris pour un connecteur désactivé,
+cyan fixe pour une activation configurée et gris sans mouvement pour une observation
+ancienne ou non vérifiée. Seule l’actualisation du relevé Funding reçoit une
+impulsion ambre, supprimée en mouvement réduit. Aucun voyant ne transforme ce
+réglage en preuve de fonctionnement opérationnel. Prérequis, OAuth et service
+distant restent explicitement non vérifiés dans ce relevé; aucune télémétrie
+simulée n’est ajoutée. Les explications complètes restent dans les détails
+techniques repliables. Atelier et Relais conservent leur présentation précédente.
+
 | Point                                         | Source réelle                                                                                              | Modification et limite                                                                                                                                                                                                    |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Raccordement                                  | `preflight.connectorEnabled`, état persistant en mode piloté ou défaut serveur `PREFLIGHT_ENABLED`         | Le raccourci rejoint le contrôle propriétaire selon le [connecteur](preflight-connector.md). Le diagnostic seul ne vérifie pas OAuth, la boîte distante ou la santé du service.                                           |
