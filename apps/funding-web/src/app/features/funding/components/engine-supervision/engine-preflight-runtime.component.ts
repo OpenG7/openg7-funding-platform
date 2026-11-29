@@ -19,112 +19,19 @@ import type { PreflightRuntimeStatus } from '@openg7/funding-core';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import {
+  AdminStatusLightComponent,
+  type AdminStatusLightTone
+} from '../admin-ui/admin-status-light.component.js';
 
 /** Operational control, separate from editorial preparation and publication. */
 @Component({
   selector: 'openg7-engine-preflight-runtime',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <section data-og7="preflight-runtime" [attr.aria-busy]="busy()">
-      <h3>{{ t('title') }}</h3>
-      @if (status(); as current) {
-        <p>{{ t(current.environment) }} · {{ t(current.target) }}</p>
-        <p role="status">{{ t(current.state) }}</p>
-        <p>
-          {{ t('observedAt') }}
-          <time [attr.datetime]="current.observedAt">{{
-            current.observedAt
-          }}</time>
-        </p>
-        @if (current.operation; as operation) {
-          <p role="status">{{ t(operation.state) }}</p>
-          <small>{{ t('reference') }} {{ operation.requestId }}</small>
-        }
-      }
-      @if (error()) {
-        <p role="alert">{{ t('unavailable') }}</p>
-      }
-      @if (pendingId() && !status()?.operation) {
-        <p role="status">{{ t('uncertain') }}</p>
-      }
-      <p>{{ t('scope') }}</p>
-      <div class="actions">
-        <button
-          type="button"
-          #refreshButton
-          (click)="refresh()"
-          [disabled]="busy()"
-          data-og7="preflight-runtime-refresh"
-        >
-          {{ t('refresh') }}
-        </button>
-        @if (canStart()) {
-          <button
-            type="button"
-            #startButton
-            (click)="confirming.set(true)"
-            [disabled]="busy() || !startable()"
-            data-og7="preflight-runtime-start"
-          >
-            {{ t('start') }}
-          </button>
-        }
-      </div>
-      @if (confirming()) {
-        <div
-          role="group"
-          [attr.aria-label]="t('confirmation')"
-          (keydown.escape)="cancel()"
-        >
-          <p>{{ t('confirmation') }}</p>
-          <button
-            type="button"
-            (click)="start()"
-            [disabled]="busy()"
-            data-og7="preflight-runtime-confirm"
-          >
-            {{ t('confirm') }}
-          </button>
-          <button type="button" (click)="cancel()" [disabled]="busy()">
-            {{ t('cancel') }}
-          </button>
-        </div>
-      }
-    </section>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    :host([hidden]) {
-      display: none;
-    }
-    section {
-      padding: 1rem;
-      border: 1px solid var(--admin-border, #64748b);
-      border-radius: 0.75rem;
-    }
-    .actions {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    button {
-      padding: 0.5rem 0.75rem;
-      border: 1px solid currentColor;
-      border-radius: 0.4rem;
-    }
-    button:focus-visible {
-      outline: 3px solid #38bdf8;
-      outline-offset: 3px;
-    }
-    button:disabled {
-      opacity: 0.5;
-    }
-    small {
-      overflow-wrap: anywhere;
-    }
-  `
+  imports: [AdminIconComponent, AdminStatusLightComponent],
+  templateUrl: './engine-preflight-runtime.component.html',
+  styleUrl: './engine-preflight-runtime.component.css'
 })
 export class EnginePreflightRuntimeComponent {
   private readonly admin = inject(FundingAdminService);
@@ -168,6 +75,41 @@ export class EnginePreflightRuntimeComponent {
   }
   t(key: string): string {
     return this.i18n.t('admin.engineRoom.cockpit.runtime.' + key);
+  }
+  healthTone(current: PreflightRuntimeStatus): AdminStatusLightTone {
+    return current.state === 'running'
+      ? 'ready'
+      : current.state === 'stopped'
+        ? 'configured'
+        : 'unknown';
+  }
+  operationTone(state: string): AdminStatusLightTone {
+    return state === 'starting'
+      ? 'running'
+      : state === 'failed'
+        ? 'error'
+        : state === 'uncertain'
+          ? 'attention'
+          : 'configured';
+  }
+  date(value: string): string {
+    const time = Date.parse(value);
+    return Number.isFinite(time)
+      ? new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        }).format(time)
+      : this.t('dateUnknown');
+  }
+  zone(value: string): string {
+    const time = Date.parse(value);
+    return Number.isFinite(time)
+      ? (new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+          timeZoneName: 'shortOffset'
+        })
+          .formatToParts(time)
+          .find((part) => part.type === 'timeZoneName')?.value ?? '')
+      : '';
   }
   canStart(): boolean {
     return !this.admin.identity() || this.admin.identity()?.role === 'owner';

@@ -1,0 +1,177 @@
+<section
+  class="service-control"
+  data-og7="preflight-runtime"
+  [attr.aria-busy]="busy()"
+>
+  <svg
+    class="service-chassis"
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 400 600"
+    preserveAspectRatio="none"
+  >
+    <defs>
+      <linearGradient id="preflight-service-metal" x2="0" y2="1">
+        <stop stop-color="#7895a3" />
+        <stop offset="0.15" stop-color="#1e3c4b" />
+        <stop offset="0.8" stop-color="#0b2637" />
+        <stop offset="1" stop-color="#6b8592" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M22 3H378L397 22V578L378 597H22L3 578V22Z"
+      fill="url(#preflight-service-metal)"
+      stroke="#6c94a7"
+      vector-effect="non-scaling-stroke"
+    />
+    <path
+      d="M25 12H375L387 27V573L375 588H25L13 573V27Z"
+      fill="#0b2231"
+      stroke="#628c9d"
+      vector-effect="non-scaling-stroke"
+    />
+    <path
+      d="M100 8H300M100 592H300"
+      stroke="#72d6e8"
+      stroke-width="2"
+      vector-effect="non-scaling-stroke"
+    />
+  </svg>
+  <header class="service-heading">
+    <openg7-admin-icon name="settings" />
+    <h3>{{ t('title') }}</h3>
+  </header>
+  @if (status(); as current) {
+    <div class="service-environment" data-og7="preflight-runtime-environment">
+      <openg7-admin-icon name="cloud" />
+      <div>
+        <small>{{ t('environmentLabel') }}</small
+        ><strong>{{ t(current.environment) }}</strong
+        ><span>{{ t(current.target) }}</span>
+      </div>
+    </div>
+    <div
+      class="service-health"
+      data-og7="preflight-runtime-health"
+      [attr.data-state]="current.state"
+      role="status"
+    >
+      <openg7-status-light [tone]="healthTone(current)" size="motor" />
+      <openg7-admin-icon
+        [name]="
+          current.state === 'running'
+            ? 'check'
+            : current.state === 'stopped'
+              ? 'logout'
+              : 'info'
+        "
+      />
+      <strong>{{ t(current.state) }}</strong>
+    </div>
+    <div class="service-observation">
+      <openg7-admin-icon name="calendar" />
+      <div>
+        <small>{{ t('observedAt') }}</small
+        ><time
+          data-og7="preflight-runtime-observed"
+          [attr.datetime]="current.observedAt"
+          [attr.title]="current.observedAt"
+          >{{ date(current.observedAt) }}</time
+        >
+      </div>
+      <span class="zone">{{ zone(current.observedAt) }}</span>
+    </div>
+    @if (current.operation; as operation) {
+      <div
+        class="operation-receipt"
+        data-og7="preflight-runtime-operation"
+        [attr.data-state]="operation.state"
+      >
+        <p role="status">
+          <openg7-status-light [tone]="operationTone(operation.state)" />{{
+            t(operation.state)
+          }}
+        </p>
+        <small>{{ t('reference') }} {{ operation.requestId }}</small>
+      </div>
+    }
+  }
+  @if (error()) {
+    <p class="service-feedback" role="alert">{{ t('unavailable') }}</p>
+  }
+  @if (pendingId() && !status()?.operation) {
+    <p class="service-feedback" role="status">{{ t('uncertain') }}</p>
+  }
+  <aside class="service-scope" id="preflight-runtime-scope">
+    <openg7-admin-icon name="info" />
+    <p>{{ t('scope') }}</p>
+  </aside>
+  <footer class="service-commands" [attr.data-busy]="busy()">
+    <button
+      type="button"
+      #refreshButton
+      (click)="refresh()"
+      [disabled]="busy()"
+      data-og7="preflight-runtime-refresh"
+      class="refresh-command"
+    >
+      <openg7-admin-icon name="refresh" />{{ t('refresh') }}
+    </button>
+    @if (canStart()) {
+      <button
+        type="button"
+        #startButton
+        (click)="confirming.set(true)"
+        [disabled]="busy() || !startable()"
+        [attr.aria-describedby]="
+          busy()
+            ? 'preflight-runtime-working'
+            : !startable()
+              ? 'preflight-runtime-start-reason'
+              : 'preflight-runtime-scope'
+        "
+        data-og7="preflight-runtime-start"
+      >
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+          <path
+            d="m8 5 11 7-11 7Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          /></svg
+        >{{ t('start') }}
+      </button>
+      @if (!busy() && !startable()) {
+        <p id="preflight-runtime-start-reason" class="command-reason">
+          {{ t('startUnavailable') }}
+        </p>
+      }
+    }
+    @if (busy()) {
+      <p id="preflight-runtime-working" class="working-status" role="status">
+        {{ t('working') }}
+      </p>
+    }
+    @if (confirming()) {
+      <div
+        class="service-confirmation"
+        role="group"
+        [attr.aria-label]="t('confirmation')"
+        (keydown.escape)="cancel()"
+      >
+        <p>{{ t('confirmation') }}</p>
+        <button
+          type="button"
+          (click)="start()"
+          [disabled]="busy()"
+          data-og7="preflight-runtime-confirm"
+        >
+          {{ t('confirm') }}
+        </button>
+        <button type="button" (click)="cancel()" [disabled]="busy()">
+          {{ t('cancel') }}
+        </button>
+      </div>
+    }
+  </footer>
+</section>
