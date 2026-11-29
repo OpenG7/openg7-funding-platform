@@ -388,9 +388,7 @@
                       ><span class="machine-state"
                         ><openg7-status-light
                           [tone]="preflightMotorState()"
-                        />{{
-                          stale() ? t('staleState') : preflightState()
-                        }}</span
+                        />{{ preflightState() }}</span
                       ></span
                     >
                     <span class="machine-foundation" aria-hidden="true"></span>
@@ -427,9 +425,10 @@
             @if (selected() === 'preflight' && !snapshot.preflight.available) {
               <p class="alert" role="status">{{ t('preflightUnavailable') }}</p>
             }
-            @if (selected() === 'preflight') {
-              <openg7-engine-preflight-runtime />
-            }
+            <openg7-engine-preflight-runtime
+              [hidden]="selected() !== 'preflight'"
+              (observed)="preflightRuntime.set($event)"
+            />
             @if (supervision(); as observations) {
               <openg7-engine-supervision [model]="observations" />
             }

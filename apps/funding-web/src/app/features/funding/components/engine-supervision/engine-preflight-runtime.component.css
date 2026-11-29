@@ -1,0 +1,298 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #e2edf5;
+}
+:host([hidden]) {
+  display: none;
+}
+.service-control {
+  position: relative;
+  isolation: isolate;
+  padding: 1rem 1.15rem;
+  filter: drop-shadow(0 5px 8px #0006);
+  overflow-wrap: anywhere;
+}
+.service-chassis {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.service-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0 0.65rem;
+  border-bottom: 1px solid #618b9e;
+  color: #eef7ff;
+}
+.service-heading h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.service-heading > openg7-admin-icon {
+  color: #ffd27a;
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.service-environment,
+.service-observation,
+.service-scope {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border: 1px solid #3b6176;
+  background: linear-gradient(125deg, #173746, #0a2130);
+  border-radius: 0.2rem 0.65rem;
+  margin-top: 0.55rem;
+  min-width: 0;
+}
+.service-environment > div,
+.service-observation > div {
+  min-width: 0;
+  flex: 1;
+}
+.service-environment strong,
+.service-environment span {
+  display: block;
+}
+.service-environment strong {
+  font-size: 0.85rem;
+}
+.service-environment span {
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  color: #c6dce9;
+}
+.service-environment > openg7-admin-icon,
+.service-observation > openg7-admin-icon,
+.service-scope > openg7-admin-icon {
+  flex: 0 0 1.3rem;
+  color: #8ce5ff;
+}
+small {
+  display: block;
+  color: #bbcede;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+.service-health {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid #62808d;
+  border-radius: 0.2rem 0.65rem;
+  margin-top: 0.6rem;
+  background: #17313e;
+}
+.service-health > openg7-admin-icon {
+  flex: 0 0 1.2rem;
+}
+.service-health strong {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.service-health[data-state='running'] {
+  color: #ccf9da;
+  border-color: #459871;
+  background: linear-gradient(110deg, #0c3c2c, #0a2928);
+}
+.service-health[data-state='stopped'] {
+  color: #d1dce3;
+  border-color: #6e8796;
+  background: linear-gradient(#29404d, #152b38);
+}
+.service-observation {
+  flex-wrap: wrap;
+}
+time {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.zone {
+  font-size: 0.65rem;
+  color: #a7d8e7;
+  border: 1px solid #54778c;
+  border-radius: 1rem;
+  padding: 0.1rem 0.4rem;
+}
+.service-scope {
+  align-items: start;
+}
+p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.operation-receipt {
+  margin-top: 0.55rem;
+  padding: 0.5rem;
+  border-inline-start: 2px solid #65899a;
+  background: #102c3b;
+}
+.operation-receipt p {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.operation-receipt small {
+  margin-top: 0.2rem;
+}
+.operation-receipt[data-state='starting'] {
+  border-color: #8ce5ff;
+  animation: service-pending 1.8s ease-in-out infinite;
+}
+.operation-receipt[data-state='failed'] {
+  border-color: #ff9992;
+}
+.operation-receipt[data-state='uncertain'] {
+  border-color: #ffd175;
+}
+.service-feedback {
+  margin-top: 0.5rem;
+  padding: 0.6rem;
+  color: #ffd9bd;
+  background: #35292b;
+  border-inline-start: 2px solid #e3a977;
+}
+.service-commands {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  margin-top: 0.65rem;
+  border: 1px solid #587b8a;
+  border-radius: 0.2rem 0.7rem;
+  background: linear-gradient(125deg, #2b4858, #0a1e2b 25%, #102a39);
+  box-shadow:
+    inset 0 2px 5px #0008,
+    inset 0 -1px #73d9ec77;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0.6rem;
+  color: #e2edf5;
+  background: linear-gradient(#295064, #143345);
+  border: 1px solid #6e9bb0;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow:
+    inset 0 1px #b4dfed44,
+    0 2px #061722;
+  transition: transform 100ms;
+}
+button svg,
+button openg7-admin-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 1.25rem;
+}
+.refresh-command,
+[data-og7='preflight-runtime-confirm'] {
+  color: #172938;
+  background: linear-gradient(#ffe7a4, #efc567 25%, #c59134);
+  border-color: #f5d78b;
+  box-shadow:
+    inset 0 2px #fff0bd,
+    inset 0 -2px #80582166,
+    0 2px 3px #0008;
+}
+button:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+button:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px #0005;
+}
+button:focus-visible {
+  outline: 3px solid #ffd175;
+  outline-offset: 3px;
+}
+button:disabled {
+  color: #a6bdcb;
+  border-color: #456477;
+  background: #203c4d;
+  box-shadow: inset 0 2px 4px #06162188;
+  cursor: default;
+}
+.service-commands[data-busy='true'] .refresh-command openg7-admin-icon {
+  animation: service-refresh 1s linear infinite;
+}
+.command-reason,
+.working-status {
+  color: #c0d6e2;
+  font-size: 0.7rem;
+}
+.working-status {
+  color: #9ce0ef;
+}
+.service-confirmation {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid #caa45b;
+  background: #142d3b;
+}
+@keyframes service-refresh {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes service-pending {
+  50% {
+    box-shadow: inset 3px 0 #73d5e955;
+  }
+}
+@media (max-width: 460px) {
+  .service-control {
+    padding: 0.8rem 1rem;
+  }
+  .service-heading h3 {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-commands[data-busy='true'] .refresh-command openg7-admin-icon,
+  .operation-receipt[data-state='starting'] {
+    animation: none;
+  }
+  button {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .service-chassis {
+    display: none;
+  }
+  .service-control {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .service-health,
+  button {
+    border-color: CanvasText;
+  }
+  button,
+  .refresh-command,
+  [data-og7='preflight-runtime-confirm'] {
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}

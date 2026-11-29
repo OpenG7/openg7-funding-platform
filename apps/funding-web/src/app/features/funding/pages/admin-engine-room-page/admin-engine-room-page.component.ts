@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   EngineRoomScope,
   EngineRoomSnapshot,
+  PreflightRuntimeStatus,
   PublicationFeed,
   PublicationFeedId
 } from '@openg7/funding-core';
@@ -83,6 +84,17 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminEngineRoomPageComponent {
+  readonly preflightRuntime = signal<PreflightRuntimeStatus | null>(null);
+  private readonly runtimeControl = viewChild(EnginePreflightRuntimeComponent);
+  readonly observedPreflightRuntime = computed(() => {
+    const status = this.preflightRuntime();
+    const age = status
+      ? Math.max(this.clock(), Date.now()) - Date.parse(status.observedAt)
+      : Infinity;
+    return status?.target === 'preflight' && age >= -5000 && age <= 45000
+      ? status
+      : null;
+  });
   private readonly editor = viewChild(AdminDestinationSettingsComponent);
   readonly configuration = signal<{
     feedId: PublicationFeedId;
@@ -456,6 +468,9 @@ export class AdminEngineRoomPageComponent {
     return this.t(data.workerEnabled ? 'enabled' : 'disabled');
   };
   readonly preflightState = (): string => {
+    const runtime = this.observedPreflightRuntime();
+    if (runtime) return this.ct('runtime.' + runtime.state);
+    if (this.stale()) return this.t('staleState');
     const data = this.data()?.preflight;
     if (!data?.available) return this.t('unknown');
     return this.t(
@@ -467,13 +482,15 @@ export class AdminEngineRoomPageComponent {
     );
   };
   readonly inspectionState = (): string =>
-    this.stale()
-      ? this.t('staleState')
-      : this.selectedFeed()
-        ? this.pt(engineFeedHealth(this.selectedFeed()!))
-        : this.selected() === 'publications'
-          ? this.publicationState()
-          : this.preflightState();
+    this.selected() === 'preflight'
+      ? this.preflightState()
+      : this.stale()
+        ? this.t('staleState')
+        : this.selectedFeed()
+          ? this.pt(engineFeedHealth(this.selectedFeed()!))
+          : this.selected() === 'publications'
+            ? this.publicationState()
+            : this.preflightState();
   readonly consequence = (): string => {
     if (this.stale()) return this.t('staleConsequence');
     if (this.selected() === 'preflight') return this.t('preflightAuthority');
@@ -526,7 +543,14 @@ export class AdminEngineRoomPageComponent {
     const state = this.motorState(feed);
     return state === 'verified' ? 'ready' : state;
   }
-  preflightMotorState(): 'off' | 'unknown' {
+  preflightMotorState(): 'off' | 'unknown' | 'running' {
+    const runtime = this.observedPreflightRuntime();
+    if (runtime)
+      return runtime.state === 'running'
+        ? 'running'
+        : runtime.state === 'stopped'
+          ? 'off'
+          : 'unknown';
     const preflight = this.data()?.preflight;
     return this.stale() ||
       !preflight?.available ||
@@ -643,6 +667,7 @@ export class AdminEngineRoomPageComponent {
   }
   async load(preserveSnapshot = false): Promise<void> {
     if (this.destroyed) return;
+    void this.runtimeControl()?.refresh();
     // Re-reading observations is not a new selection or observed machine activity.
     this.motorSelection.set({ id: '', revision: 0 });
     const request = ++this.request;

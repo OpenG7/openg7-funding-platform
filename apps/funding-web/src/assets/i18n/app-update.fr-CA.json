@@ -1,6 +1,7 @@
 {
   "title": "Nouvelle version disponible",
-  "description": "Enregistrez vos modifications avant de rafraîchir la page.",
-  "refresh": "Rafraîchir",
-  "later": "Plus tard"
+  "description": "Une nouvelle version de la plateforme est disponible. Enregistrez vos modifications avant d’appliquer la mise à jour.",
+  "refresh": "Appliquer la mise à jour",
+  "later": "Plus tard",
+  "category": "OPENG7 · MISE À NIVEAU SYSTÈME"
 }

@@ -54,9 +54,10 @@ Pour une API dans Docker, rendre cette écoute accessible au réseau Docker via
 d’agent ne doit être routé publiquement par Traefik. Un hôte Linux peut aussi
 nécessiter le mapping `host.docker.internal:host-gateway` dans sa pile locale.
 
-L’API doit recevoir les deux variables via l’overlay
-[`docker-compose.preflight-runtime.yml`](../../docker-compose.preflight-runtime.yml),
-ajouté aux fichiers de la pile identité existante. Une API déjà démarrée doit
+La composition principale transmet les deux variables à l’API, avec des valeurs
+vides par défaut. L’overlay
+[`docker-compose.preflight-runtime.yml`](../../docker-compose.preflight-runtime.yml)
+reste disponible pour les compositions personnalisées. Une API déjà démarrée doit
 être relancée avec cette configuration par son opérateur. Charger `.env` dans
 l’agent ne reconfigure pas l’API.
 
@@ -115,9 +116,18 @@ stockage de journal protégé. L’accès au daemon Docker reste un privilège �
 le compte de l’API ne doit pas en hériter. Placer l’agent derrière un point HTTPS
 privé qui conserve l’en-tête Authorization, sans exposer le port d’écoute brut.
 L’API refuse HTTP en production. Propager URL et token uniquement à l’API avec
-l’overlay facultatif; ne pas transmettre le `.env` entier aux conteneurs.
+la composition principale ou l’overlay facultatif; ne pas transmettre le `.env`
+entier aux conteneurs.
 
 ## État, idempotence et reprise
+
+La turbine lit la même observation que le panneau des services, même lorsque
+l’inspecteur affiche une autre capacité. Une observation saine de la cible
+`preflight` anime le rotor et affiche le voyant d’exécution; une cible
+`funding-connector` ne qualifie pas le service Preflight. L’observation est relue
+toutes les quinze secondes et expire après quarante-cinq secondes. Une erreur
+retire immédiatement le signal d’exécution. Les fiches de raccordement, d’Atelier
+et de relais conservent leurs observations propres et leurs dates distinctes.
 
 L’agent lit `docker compose ps --all --format json`. Il confirme **En service**
 uniquement lorsque tous les services sélectionnés sont présents, démarrés et

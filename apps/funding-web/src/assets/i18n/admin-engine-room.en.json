@@ -203,6 +203,10 @@
     "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
   },
   "runtime": {
+    "environmentLabel": "Environment and services",
+    "dateUnknown": "Undated or unusable observation",
+    "working": "Command or refresh in progress…",
+    "startUnavailable": "Starting is available only for services observed as stopped, after reconciling any ongoing operation.",
     "title": "Preflight services",
     "development": "Local development",
     "production": "Production",

@@ -19,6 +19,127 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`Preflight turbine follows healthy service observations with ${reducedMotion} motion`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    options.snapshot.observedAt = new Date(Date.now() - 600_000).toISOString();
+    await page.emulateMedia({ reducedMotion });
+    await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
+      route.fulfill({
+        json: {
+          environment: 'development',
+          target: 'preflight',
+          state: 'running',
+          observedAt: new Date().toISOString(),
+          operation: null
+        }
+      })
+    );
+    await page.goto(path);
+    const turbine = page.locator('[data-og7="engine-preflight"]');
+    await expect(turbine.locator('openg7-engine-motor')).toHaveAttribute(
+      'data-state',
+      'running'
+    );
+    await expect(
+      turbine.locator('[data-og7="status-light"]').first()
+    ).toHaveAttribute('data-tone', 'running');
+    await expect(turbine).toContainText('En service');
+    await expect(page.locator('[data-og7="preflight-runtime"]')).toBeHidden();
+    const rotor = turbine.locator('[data-og7="motor-rotor"]');
+    if (reducedMotion === 'reduce')
+      await expect(rotor).toHaveCSS('animation-name', 'none');
+    else await expect(rotor).toHaveCSS('animation-duration', '2s');
+    expect(writes).toHaveLength(0);
+  });
+}
+
+test('Preflight turbine drops operational motion for stopped, uncertain, stale or unavailable services', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  let state = 'running';
+  let stale = false;
+  let unavailable = false;
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
+    route.fulfill(
+      unavailable
+        ? { status: 503, json: {} }
+        : {
+            json: {
+              environment: 'development',
+              target: 'preflight',
+              state,
+              observedAt: new Date(
+                Date.now() - (stale ? 120000 : 0)
+              ).toISOString(),
+              operation: null
+            }
+          }
+    )
+  );
+  await page.goto(path + '?engine=preflight');
+  const motor = page.locator(
+    '[data-og7="engine-preflight"] openg7-engine-motor'
+  );
+  const refresh = page.locator('[data-og7="preflight-runtime-refresh"]');
+  await expect(motor).toHaveAttribute('data-state', 'running');
+  for (const next of ['stopped', 'running', 'unknown']) {
+    state = next;
+    await refresh.click();
+    await expect(motor).toHaveAttribute(
+      'data-state',
+      next === 'stopped' ? 'off' : next
+    );
+  }
+  state = 'running';
+  stale = true;
+  await refresh.click();
+  await expect(motor).toHaveAttribute('data-state', 'unknown');
+  stale = false;
+  await refresh.click();
+  await expect(motor).toHaveAttribute('data-state', 'running');
+  unavailable = true;
+  await refresh.click();
+  await expect(motor).toHaveAttribute('data-state', 'unknown');
+  expect(writes).toHaveLength(0);
+});
+
+test('Preflight service polling recovers its turbine after a temporary agent outage without a start command', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.clock.install();
+  let unavailable = true;
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
+    route.fulfill(
+      unavailable
+        ? { status: 503, json: {} }
+        : {
+            json: {
+              environment: 'development',
+              target: 'preflight',
+              state: 'running',
+              observedAt: new Date().toISOString(),
+              operation: null
+            }
+          }
+    )
+  );
+  await page.goto(path + '?engine=preflight');
+  await expect(page.locator('[data-og7="preflight-runtime"]')).toContainText(
+    'Agent indisponible'
+  );
+  unavailable = false;
+  await page.clock.fastForward(15000);
+  await expect(
+    page.locator('[data-og7="engine-preflight"] openg7-engine-motor')
+  ).toHaveAttribute('data-state', 'running');
+  expect(writes).toHaveLength(0);
+});
+
 test('Preflight runtime confirms a local start once and displays the observed result', async ({
   page
 }) => {
@@ -134,6 +255,9 @@ for (const width of [390, 1440]) {
     const control = page.locator('[data-og7="preflight-runtime"]');
     await expect(control).toContainText('En service');
     await expect(control).toContainText('Relais Funding');
+    await expect(
+      page.locator('[data-og7="engine-preflight"] openg7-engine-motor')
+    ).not.toHaveAttribute('data-state', 'running');
     await expect(
       control.locator('[data-og7="preflight-runtime-start"]')
     ).toBeDisabled();
@@ -2700,3 +2824,113 @@ for (const width of [390, 1536]) {
     expect(writes).toEqual([]);
   });
 }
+
+test.describe('Preflight commissioning instrument', () => {
+  test.use({ timezoneId: 'America/Toronto' });
+  for (const language of ['fr-CA', 'en']) {
+    for (const width of [390, 1536]) {
+      test(`localizes observations and scopes healthy service feedback in ${language} at ${width}`, async ({
+        page
+      }, info) => {
+        const { options, writes } = await engineRoomFixture(page);
+        const observedAt = '2026-11-29T05:53:59.532Z';
+        await page.clock.install({ time: new Date('2026-11-29T05:54:00Z') });
+        options.snapshot = {
+          ...options.snapshot,
+          observedAt,
+          preflight: {
+            ...options.snapshot.preflight,
+            connectorEnabled: false,
+            localPreparationEnabled: true
+          }
+        };
+        await page.addInitScript(
+          (locale) => localStorage.setItem('openg7.language', locale),
+          language
+        );
+        await page.setViewportSize({ width, height: 1000 });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        let reads = 0;
+        let hold = false;
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        await page.route(
+          '**/api/admin/engine-room/preflight-runtime*',
+          async (route) => {
+            if (route.request().method() !== 'GET')
+              throw new Error('Unexpected runtime mutation');
+            reads++;
+            if (hold) await gate;
+            await route.fulfill({
+              json: {
+                environment: 'development',
+                target: 'preflight',
+                state: 'running',
+                observedAt,
+                operation: null
+              }
+            });
+          }
+        );
+        await page.goto(path + '?engine=preflight');
+        const control = page.locator('[data-og7="preflight-runtime"]');
+        const time = control.locator('[data-og7="preflight-runtime-observed"]');
+        await expect(time).toHaveAttribute('datetime', observedAt);
+        await expect(time).toHaveAttribute('title', observedAt);
+        await expect(time).toContainText(
+          language === 'fr-CA' ? '00 h 53' : '12:53 AM'
+        );
+        await expect(time).not.toHaveText(observedAt);
+        await expect(
+          control.locator(
+            '[data-og7="preflight-runtime-health"] [data-og7="status-light"]'
+          )
+        ).toHaveAttribute('data-tone', 'ready');
+        await expect(
+          configurationNode(page, 'connector').locator(
+            '[data-og7="status-light"]'
+          )
+        ).toHaveAttribute('data-tone', 'off');
+        await expect(
+          control.locator('[data-og7="preflight-runtime-start"]')
+        ).toBeDisabled();
+        await expect(
+          control.locator('[data-og7="preflight-runtime-start"]')
+        ).toHaveAttribute('aria-describedby', 'preflight-runtime-start-reason');
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="preflight-runtime"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1
+          )
+        ).toBe(true);
+        await page.screenshot({
+          path: info.outputPath('preflight-commissioning.png'),
+          fullPage: true
+        });
+        hold = true;
+        await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+        await expect(control).toHaveAttribute('aria-busy', 'true');
+        await expect(
+          control.locator('[data-og7="preflight-runtime-refresh"]')
+        ).toBeDisabled();
+        expect(
+          await control
+            .locator('[data-og7="preflight-runtime-refresh"] openg7-admin-icon')
+            .evaluate((el) => getComputedStyle(el).animationName)
+        ).toBe('none');
+        release();
+        await expect(control).toHaveAttribute('aria-busy', 'false');
+        expect(reads).toBe(2);
+        expect(writes).toEqual([]);
+      });
+    }
+  }
+});

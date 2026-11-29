@@ -263,7 +263,7 @@ export class EngineNextActionConsoleComponent {
   readonly symbol = input.required<string>();
   readonly selectionRevision = input(0);
   readonly motorState = input.required<
-    'off' | 'attention' | 'error' | 'verified' | 'unknown'
+    'off' | 'attention' | 'error' | 'verified' | 'running' | 'unknown'
   >();
   readonly stateTone = input.required<AdminStatusLightTone>();
   readonly stateLabel = input.required<string>();

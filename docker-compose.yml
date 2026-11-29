@@ -43,6 +43,8 @@ services:
       context: .
       dockerfile: apps/funding-api/Dockerfile
     environment:
+      PREFLIGHT_RUNTIME_AGENT_URL: ${PREFLIGHT_RUNTIME_AGENT_URL:-}
+      PREFLIGHT_RUNTIME_AGENT_TOKEN: ${PREFLIGHT_RUNTIME_AGENT_TOKEN:-}
       # Explicit API settings only: no bootstrap/migration, backup or SSH credentials.
       NODE_ENV: production
       FUNDING_PLATFORM_ENV: ${FUNDING_PLATFORM_ENV:-production}
