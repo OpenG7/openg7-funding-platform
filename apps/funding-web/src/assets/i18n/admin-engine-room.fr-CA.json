@@ -171,6 +171,8 @@
     }
   },
   "preflight": {
+    "manageConnector": "Activer ou suspendre le connecteur",
+    "connectorProcedure": "Ouvrez le contrôle du connecteur pour activer ou suspendre le raccordement. Cette ouverture ne change aucun état. Le contrôle affiche les prérequis manquants; toute modification exige le rôle propriétaire et une confirmation.",
     "title": "Points de contrôle Preflight",
     "observedAt": "Relevé Funding",
     "notWritable": "Le contrôle Connecteur Preflight permet au propriétaire d’activer ou de suspendre un raccordement préparé côté serveur.",

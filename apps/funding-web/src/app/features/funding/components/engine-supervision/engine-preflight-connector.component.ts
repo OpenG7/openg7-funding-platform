@@ -23,7 +23,12 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
   selector: 'openg7-engine-preflight-connector',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section data-og7="preflight-connector-control" [attr.aria-busy]="busy()">
+    <section
+      #panel
+      tabindex="-1"
+      data-og7="preflight-connector-control"
+      [attr.aria-busy]="busy()"
+    >
       <h3>{{ t('title') }}</h3>
       <p>{{ t('description') }}</p>
       <p role="status" data-og7="connector-control-status">
@@ -156,6 +161,7 @@ export class EnginePreflightConnectorComponent {
     viewChild<ElementRef<HTMLButtonElement>>('confirm');
   private readonly refreshButton =
     viewChild<ElementRef<HTMLButtonElement>>('refreshButton');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   readonly status = signal<PreflightConnectorControlStatus | null>(null);
   readonly busy = signal(false);
   readonly confirming = signal(false);
@@ -180,6 +186,15 @@ export class EnginePreflightConnectorComponent {
   }
   t(key: string) {
     return this.i18n.t('admin.engineRoom.cockpit.connectorControl.' + key);
+  }
+  focusControl(): void {
+    if (this.destroyRef.destroyed) return;
+    const button =
+      this.toggle()?.nativeElement ?? this.refreshButton()?.nativeElement;
+    const target =
+      button && !button.disabled ? button : this.panel()?.nativeElement;
+    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    target?.focus({ preventScroll: true });
   }
   begin() {
     this.confirming.set(true);

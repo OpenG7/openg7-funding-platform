@@ -3,7 +3,9 @@ import {
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -88,6 +90,10 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
 export class AdminEngineRoomPageComponent {
   readonly preflightRuntime = signal<PreflightRuntimeStatus | null>(null);
   private readonly runtimeControl = viewChild(EnginePreflightRuntimeComponent);
+  private readonly connectorControl = viewChild(
+    EnginePreflightConnectorComponent
+  );
+  private readonly injector = inject(Injector);
   readonly observedPreflightRuntime = computed(() => {
     const status = this.preflightRuntime();
     const age = status
@@ -347,6 +353,13 @@ export class AdminEngineRoomPageComponent {
     );
   });
   async followDiagnostic(action: EngineDiagnosticAction): Promise<void> {
+    if (action.kind === 'connector-control') {
+      this.preflightConfiguration.set(null);
+      afterNextRender(() => this.connectorControl()?.focusControl(), {
+        injector: this.injector
+      });
+      return;
+    }
     if (action.kind === 'refresh') {
       await this.load(!!this.preflightConfiguration());
       return;

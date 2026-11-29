@@ -171,6 +171,8 @@
     }
   },
   "preflight": {
+    "manageConnector": "Activate or suspend the connector",
+    "connectorProcedure": "Open the connector control to activate or suspend the connection. Opening it changes no state. The control shows any missing prerequisites; a change requires the owner role and confirmation.",
     "title": "Preflight checkpoints",
     "observedAt": "Funding snapshot",
     "notWritable": "The Preflight connector control lets an owner activate or suspend a server-provisioned connection.",

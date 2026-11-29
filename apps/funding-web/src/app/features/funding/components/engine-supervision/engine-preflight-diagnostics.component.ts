@@ -73,9 +73,26 @@ import {
       <section class="procedure">
         <h3>{{ t('preflight.procedureTitle') }}</h3>
         <p>{{ t('preflight.notWritable') }}</p>
-        <p>{{ t('preflight.procedure') }}</p>
+        <p>
+          {{
+            t(
+              section() === 'connector'
+                ? 'preflight.connectorProcedure'
+                : 'preflight.procedure'
+            )
+          }}
+        </p>
       </section>
       <div class="actions">
+        @if (section() === 'connector') {
+          <button
+            type="button"
+            data-og7="preflight-open-connector-control"
+            (click)="action.emit({ kind: 'connector-control' })"
+          >
+            {{ t('preflight.manageConnector') }}
+          </button>
+        }
         <button
           type="button"
           [disabled]="busy()"

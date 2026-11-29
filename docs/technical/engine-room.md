@@ -190,9 +190,16 @@ de navigation `engine=preflight` conserve cette sélection au rechargement; il n
 pas envoyé à l’API. Les liens rejoignent les vues natives du
 [workspace Preflight](preflight-workspace.md), sans nouvelle commande.
 
+Dans **Raccordement**, **Activer ou suspendre le connecteur** ferme le diagnostic
+et rejoint le contrôle **Connecteur Preflight** dans l’inspecteur. Le défilement
+et le focus ciblent la commande disponible ou, si le raccordement est bloqué,
+le bouton d’actualisation à côté des prérequis. Ce raccourci reste consultable
+sans droit de modification et n’ouvre aucune confirmation ni mutation.
+L’activation et la suspension conservent leurs droits et confirmations propres.
+
 | Point                                         | Source réelle                                                                                              | Modification et limite                                                                                                                                                                                                    |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Raccordement                                  | `preflight.connectorEnabled`, issu de `PREFLIGHT_ENABLED`                                                  | Administration serveur selon le [connecteur](preflight-connector.md). Ce réglage ne vérifie pas OAuth, la boîte distante ou la santé du service.                                                                          |
+| Raccordement                                  | `preflight.connectorEnabled`, état persistant en mode piloté ou défaut serveur `PREFLIGHT_ENABLED`         | Le raccourci rejoint le contrôle propriétaire selon le [connecteur](preflight-connector.md). Le diagnostic seul ne vérifie pas OAuth, la boîte distante ou la santé du service.                                           |
 | Atelier Funding                               | `preflight.localPreparationEnabled`, issu de la présence de `publicationWorkshop` dans la composition HTTP | Signale la disponibilité du service Funding, pas l’activation du producteur `PREFLIGHT_WORKSHOP_ENABLED`. Le [parcours propriétaire](publication-workshop.md) conserve ses préconditions. Aucun commutateur n’est ajouté. |
 | Relais et attente                             | `lastWorkerSeenAt`, `pending`, `quarantined` du statut natif du connecteur                                 | Diagnostic seulement. Signal récent à 45 secondes au plus; absence ou date inexploitable reste inconnue. Les compteurs sont globaux au tenant, même depuis un dossier.                                                    |
 | Fournisseur, modèle, paramètres et limites IA | Non exposés par `EngineRoomSnapshot`                                                                       | Aucun champ inventé; configuration et secrets restent dans leurs propriétaires serveur.                                                                                                                                   |

@@ -3030,6 +3030,89 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   ).toBe(true);
 });
 
+for (const scenario of [
+  {
+    locale: 'fr-CA',
+    width: 390,
+    enabled: false,
+    canChange: true,
+    blockers: []
+  },
+  { locale: 'en', width: 1440, enabled: true, canChange: true, blockers: [] },
+  { locale: 'en', width: 1440, enabled: false, canChange: false, blockers: [] },
+  {
+    locale: 'fr-CA',
+    width: 390,
+    enabled: false,
+    canChange: false,
+    blockers: ['not_configured']
+  }
+] as const) {
+  test(`Preflight connection diagnostic opens its control without mutation in ${scenario.locale} at ${scenario.width}, writable ${scenario.canChange}`, async ({
+    page
+  }) => {
+    const { writes } = await engineRoomFixture(page);
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      scenario.locale
+    );
+    await page.setViewportSize({ width: scenario.width, height: 1000 });
+    await page.route('**/api/admin/engine-room/preflight-connector*', (route) =>
+      route.fulfill({
+        json: {
+          enabled: scenario.enabled,
+          version: 0,
+          target: 'synthetic-tenant',
+          observedAt: new Date().toISOString(),
+          canChange: scenario.canChange,
+          blockers: scenario.blockers,
+          receipt: null
+        }
+      })
+    );
+    await page.goto(path + '?engine=preflight');
+    const panel = page.locator('[data-og7="preflight-connector-control"]');
+    await expect(panel.locator('[data-og7="connector-refresh"]')).toBeEnabled();
+    await configurationNode(page, 'connector').click();
+    const diagnostics = page.locator(
+      '[data-og7="engine-preflight-diagnostics"]'
+    );
+    await expect(diagnostics).toBeVisible();
+    const jump = diagnostics.locator(
+      '[data-og7="preflight-open-connector-control"]'
+    );
+    await expect(jump).toHaveText(
+      scenario.locale === 'en'
+        ? 'Activate or suspend the connector'
+        : 'Activer ou suspendre le connecteur'
+    );
+    await jump.focus();
+    await page.keyboard.press('Enter');
+    await expect(diagnostics).toHaveCount(0);
+    const target = panel.locator(
+      scenario.canChange
+        ? '[data-og7="connector-toggle"]'
+        : '[data-og7="connector-refresh"]'
+    );
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport();
+    await expect(panel.locator('[data-og7="connector-confirm"]')).toHaveCount(
+      0
+    );
+    if (scenario.canChange)
+      await expect(target).toHaveText(
+        scenario.enabled ? 'Suspend connector' : 'Activer le connecteur'
+      );
+    else
+      await expect(panel).toContainText(
+        scenario.blockers.length
+          ? 'Le pilotage doit être autorisé'
+          : 'Activation requires an owner'
+      );
+    expect(writes).toEqual([]);
+  });
+}
+
 test('Preflight connector presents provisioning and relay blockers without a mutation', async ({
   page
 }) => {
