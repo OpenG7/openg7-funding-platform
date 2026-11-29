@@ -373,9 +373,9 @@ test('preflight checkpoint rereads preserve selection and distinguish unknown co
       engineSponsorId +
       '&feedId=openg7:facebook'
   );
-  await expect(page.locator('[data-og7="engine-detail"] h2')).toContainText(
-    'Preflight'
-  );
+  await expect(
+    page.locator('[data-og7="engine-console-identity"] h2')
+  ).toContainText('Preflight');
   await expect(
     page.locator('[data-og7="engine-feed"][aria-pressed="true"]')
   ).toHaveCount(0);
@@ -1981,9 +1981,9 @@ for (const language of ['fr-CA', 'en'])
         );
       await facebook.click();
       await expect(facebook).toHaveAttribute('aria-pressed', 'true');
-      await expect(inspector.getByRole('heading', { level: 2 })).toHaveText(
-        'Facebook · OPENG7'
-      );
+      await expect(
+        page.locator('[data-og7="engine-console-identity"] h2')
+      ).toHaveText('Facebook · OPENG7');
       await page.locator('[data-og7="engine-diagnostic-tab"]').click();
       await expect(inspector).toContainText('sandbox-page');
       const settings = new URL(
@@ -2236,6 +2236,22 @@ for (const language of ['fr-CA', 'en']) {
       expect(
         await consolePanel.evaluate((el) => getComputedStyle(el).position)
       ).toBe('fixed');
+      await expect(
+        page.locator('[data-og7="engine-console-identity"]')
+      ).toHaveCount(1);
+      await expect(
+        page.locator(
+          '[data-og7="engine-detail"] [data-og7="engine-overview-tab"]'
+        )
+      ).toHaveCount(0);
+      await page.locator('[data-og7="engine-diagnostic-tab"]').click();
+      await expect(
+        page.locator('[data-og7="engine-diagnostics"]')
+      ).toBeVisible();
+      await page.locator('[data-og7="engine-overview-tab"]').click();
+      await expect(
+        page.locator('[data-og7="engine-diagnostics"]')
+      ).not.toBeVisible();
       const first = (await consolePanel.boundingBox())!;
       expect(Math.abs(first.x + first.width / 2 - width / 2)).toBeLessThan(2);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -2246,6 +2262,12 @@ for (const language of ['fr-CA', 'en']) {
       await toggle.focus();
       await page.keyboard.press('Enter');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        page.locator('[data-og7="engine-console-identity"] h2')
+      ).toBeVisible();
+      await expect(
+        page.locator('[data-og7="engine-console-identity"]')
+      ).toHaveCount(1);
       await expect(
         page.locator('[data-og7="engine-guidance-action"]')
       ).not.toBeVisible();
@@ -2262,6 +2284,12 @@ for (const language of ['fr-CA', 'en']) {
       await expect(
         page.locator('[data-og7="engine-guidance-primary"]')
       ).toHaveAttribute('data-og7-id', 'connectorOff');
+      await expect(
+        page.locator('[data-og7="engine-console-miniature"]')
+      ).toHaveAttribute('data-symbol', 'PF');
+      await expect(
+        page.locator('[data-og7="engine-console-identity"]')
+      ).toContainText('Preflight');
       await toggle.focus();
       await page.keyboard.press('Enter');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -2304,4 +2332,40 @@ for (const language of ['fr-CA', 'en']) {
       expect(writes).toEqual([]);
     });
   }
+}
+
+for (const width of [390, 1536]) {
+  test(`command console reuses destination identity and inspector selection at ${width}`, async ({
+    page
+  }) => {
+    const { state, commands } = await destinationFixture(page);
+    Object.assign(state.feeds[0], { mode: 'disabled', configured: false });
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(path + '?feedId=openg7:facebook');
+    const identity = page.locator('[data-og7="engine-console-identity"]');
+    await expect(identity.locator('h2')).toContainText('Facebook');
+    await expect(
+      page.locator('[data-og7="engine-console-miniature"]')
+    ).toHaveAttribute('data-symbol', 'f');
+    await expect(
+      page.locator('[data-og7="engine-console-miniature"]')
+    ).toHaveAttribute('data-state', 'off');
+    await expect(
+      page.locator('[data-og7="engine-overview-tab"]')
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-og7="engine-diagnostic-tab"]').click();
+    await expect(page.locator('[data-og7="engine-diagnostics"]')).toBeVisible();
+    await page
+      .locator('[data-og7="engine-feed"][data-og7-id="openg7:linkedin"]')
+      .click();
+    await expect(identity.locator('h2')).toContainText('LinkedIn');
+    await expect(
+      page.locator('[data-og7="engine-console-miniature"]')
+    ).toHaveAttribute('data-symbol', 'in');
+    await expect(
+      page.locator('[data-og7="engine-overview-tab"]')
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-og7="engine-detail"] h2')).toHaveCount(0);
+    expect(commands).toEqual([]);
+  });
 }

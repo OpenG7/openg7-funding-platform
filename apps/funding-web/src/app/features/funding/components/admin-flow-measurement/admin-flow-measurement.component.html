@@ -1,15 +1,18 @@
 <section class="flow" data-og7="flow-measurement">
-  <h2>{{ t('title') }}</h2>
+  <h2>
+    <span class="instrument-mark" aria-hidden="true"></span
+    >{{ t('telemetryTitle') }}
+  </h2>
   @if (measurement(); as m) {
     @if (m.status === 'available' && m.totals; as totals) {
       <div class="flow-overview">
         <div class="aggregate-chart" data-og7="flow-comparison">
-          <p class="chart-caption">{{ t('aggregateHelp') }}</p>
           <div class="chart-row">
             <span>{{ t('entries') }}</span
             ><strong data-og7="flow-entries">{{
               value(totals.entries)
             }}</strong>
+            <small>{{ t('periodBasis') }}</small>
             <div class="bar-track" aria-hidden="true">
               <i
                 [style.width.%]="
@@ -18,11 +21,17 @@
               ></i>
             </div>
           </div>
+          <div class="engagement-chamber" data-og7="flow-engagements">
+            <span>{{ t('open') }}</span
+            ><strong data-og7="flow-open">{{ value(totals.open) }}</strong>
+            <small>{{ t('snapshotBasis') }}</small>
+          </div>
           <div class="chart-row exits">
             <span>{{ t('exits') }}</span
             ><strong data-og7="flow-exits">{{
               value(totals.qualifiedExits)
             }}</strong>
+            <small>{{ t('periodBasis') }}</small>
             <div class="bar-track" aria-hidden="true">
               <i
                 [style.width.%]="
@@ -53,9 +62,7 @@
             <dd>
               {{ totals.population
               }}<small
-                >{{ t('open') }}
-                <span data-og7="flow-open">{{ value(totals.open) }}</span>
-                &middot; {{ t('qualified') }} {{ totals.qualified }} &middot;
+                >{{ t('qualified') }} {{ totals.qualified }} &middot;
                 {{ t('adjusted') }} {{ totals.adjusted }}</small
               >
             </dd>
@@ -72,156 +79,163 @@
           </div>
         </dl>
       </div>
-      <details>
-        <summary>{{ t('cohorts') }}</summary>
-        <div
-          class="table-scroll"
-          tabindex="0"
-          role="region"
-          [attr.aria-label]="t('cohorts')"
-        >
-          <table>
-            <caption>
-              {{
-                t('cohortHelp')
-              }}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">{{ t('channel') }}</th>
-                <th scope="col">{{ t('target') }}</th>
-                <th scope="col">{{ t('format') }}</th>
-                <th scope="col">{{ t('mode') }}</th>
-                <th scope="col">{{ t('deadline') }}</th>
-                <th scope="col">{{ t('entries') }}</th>
-                <th scope="col">{{ t('exits') }}</th>
-                <th scope="col">{{ t('open') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of m.cohorts; track $index) {
-                <tr>
-                  <td>{{ c.channel }}</td>
-                  <td>{{ c.target }}</td>
-                  <td>{{ c.format }}</td>
-                  <td>{{ t('modes.' + c.mode) }}</td>
-                  <td>{{ t('deadlines.' + c.deadline) }}</td>
-                  <td>{{ c.entries }}</td>
-                  <td>{{ c.qualifiedExits }}</td>
-                  <td>{{ c.open }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </details>
-
-      <details>
-        <summary>{{ t('sources') }}</summary>
-        <p class="note">{{ t('definition') }}</p>
-        <p>{{ m.definition }} · {{ m.observedAt }}</p>
-        <p>{{ t('window') }} {{ m.window.from }} → {{ m.window.to }} (UTC)</p>
-        <dl class="source-values">
-          <div>
-            <dt>{{ t('age') }} · {{ t('seconds') }}</dt>
-            <dd>
-              {{ value(totals.medianAgeSeconds) }} /
-              {{ value(totals.p95AgeSeconds) }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t('oldest') }} · {{ t('seconds') }}</dt>
-            <dd>{{ value(totals.oldestAgeSeconds) }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('cycle') }} · {{ t('seconds') }}</dt>
-            <dd>
-              {{ value(totals.medianCycleSeconds) }} /
-              {{ value(totals.p95CycleSeconds) }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ t('unknownAge') }}</dt>
-            <dd>{{ totals.unknownAge }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('excluded') }}</dt>
-            <dd>{{ m.excludedDossiers }}</dd>
-          </div>
-          <div>
-            <dt>{{ t('overdue') }}</dt>
-            <dd>{{ totals.overdue }}</dd>
-          </div>
-        </dl>
-        <ul>
-          @for (source of m.sources; track source) {
-            <li>{{ source }}</li>
-          }
-        </ul>
-      </details>
     } @else {
       <p role="status" data-og7="flow-unavailable">{{ t('unavailable') }}</p>
     }
   } @else {
     <p role="status" data-og7="flow-unavailable">{{ t('unavailable') }}</p>
   }
-  <details data-og7="human-work-sample">
-    <summary>{{ t('humanTitle') }}</summary>
-    <p>{{ t('humanHelp') }}</p>
-    <label
-      ><input
-        type="checkbox"
-        [checked]="consent()"
-        (change)="consentChanged($event)"
-        data-og7="human-consent"
-      />
-      {{ t('consent') }}</label
-    >
-    <label
-      >{{ t('category') }}
-      <select
-        [value]="category()"
-        (change)="categoryChanged($event)"
-        [disabled]="running()"
-        data-og7="human-category"
-      >
-        @for (c of categories; track c) {
-          <option [value]="c">{{ t('categories.' + c) }}</option>
-        }
-      </select></label
-    >
-    <div class="buttons">
-      <button
-        type="button"
-        (click)="start()"
-        [disabled]="!consent() || running()"
-        data-og7="human-start"
-      >
-        {{ t('start') }}</button
-      ><button
-        type="button"
-        (click)="pause()"
-        [disabled]="!running()"
-        data-og7="human-pause"
-      >
-        {{ t('pause') }}</button
-      ><button type="button" (click)="clear(true)" data-og7="human-clear">
-        {{ t('clear') }}
-      </button>
-    </div>
-    <p role="status">{{ t(running() ? 'running' : 'paused') }}</p>
-    <dl>
-      @for (c of categories; track c) {
-        <div>
-          <dt>{{ t('categories.' + c) }}</dt>
-          <dd>{{ samples()[c] }} {{ t('seconds') }}</dd>
-        </div>
+  <div class="methodology" data-og7="flow-methodology">
+    @if (measurement(); as m) {
+      @if (m.status === 'available' && m.totals; as totals) {
+        <details>
+          <summary>{{ t('cohorts') }}</summary>
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="t('cohorts')"
+          >
+            <table>
+              <caption>
+                {{
+                  t('cohortHelp')
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('channel') }}</th>
+                  <th scope="col">{{ t('target') }}</th>
+                  <th scope="col">{{ t('format') }}</th>
+                  <th scope="col">{{ t('mode') }}</th>
+                  <th scope="col">{{ t('deadline') }}</th>
+                  <th scope="col">{{ t('entries') }}</th>
+                  <th scope="col">{{ t('exits') }}</th>
+                  <th scope="col">{{ t('open') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of m.cohorts; track $index) {
+                  <tr>
+                    <td>{{ c.channel }}</td>
+                    <td>{{ c.target }}</td>
+                    <td>{{ c.format }}</td>
+                    <td>{{ t('modes.' + c.mode) }}</td>
+                    <td>{{ t('deadlines.' + c.deadline) }}</td>
+                    <td>{{ c.entries }}</td>
+                    <td>{{ c.qualifiedExits }}</td>
+                    <td>{{ c.open }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <details>
+          <summary>{{ t('sources') }}</summary>
+          <p class="note">{{ t('definition') }}</p>
+          <p>{{ t('aggregateHelp') }}</p>
+          <p>{{ m.definition }} · {{ m.observedAt }}</p>
+          <p>{{ t('window') }} {{ m.window.from }} → {{ m.window.to }} (UTC)</p>
+          <dl class="source-values">
+            <div>
+              <dt>{{ t('age') }} · {{ t('seconds') }}</dt>
+              <dd>
+                {{ value(totals.medianAgeSeconds) }} /
+                {{ value(totals.p95AgeSeconds) }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('oldest') }} · {{ t('seconds') }}</dt>
+              <dd>{{ value(totals.oldestAgeSeconds) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('cycle') }} · {{ t('seconds') }}</dt>
+              <dd>
+                {{ value(totals.medianCycleSeconds) }} /
+                {{ value(totals.p95CycleSeconds) }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('unknownAge') }}</dt>
+              <dd>{{ totals.unknownAge }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('excluded') }}</dt>
+              <dd>{{ m.excludedDossiers }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('overdue') }}</dt>
+              <dd>{{ totals.overdue }}</dd>
+            </div>
+          </dl>
+          <ul>
+            @for (source of m.sources; track source) {
+              <li>{{ source }}</li>
+            }
+          </ul>
+        </details>
       }
-    </dl>
-    <p>
-      {{ t('total') }} <span data-og7="human-total">{{ total() }}</span>
-      {{ t('seconds') }}
-    </p>
-    <p class="note">{{ t('humanLimits') }}</p>
-  </details>
+    }
+    <details data-og7="human-work-sample">
+      <summary>{{ t('humanTitle') }}</summary>
+      <p>{{ t('humanHelp') }}</p>
+      <label
+        ><input
+          type="checkbox"
+          [checked]="consent()"
+          (change)="consentChanged($event)"
+          data-og7="human-consent"
+        />
+        {{ t('consent') }}</label
+      >
+      <label
+        >{{ t('category') }}
+        <select
+          [value]="category()"
+          (change)="categoryChanged($event)"
+          [disabled]="running()"
+          data-og7="human-category"
+        >
+          @for (c of categories; track c) {
+            <option [value]="c">{{ t('categories.' + c) }}</option>
+          }
+        </select></label
+      >
+      <div class="buttons">
+        <button
+          type="button"
+          (click)="start()"
+          [disabled]="!consent() || running()"
+          data-og7="human-start"
+        >
+          {{ t('start') }}</button
+        ><button
+          type="button"
+          (click)="pause()"
+          [disabled]="!running()"
+          data-og7="human-pause"
+        >
+          {{ t('pause') }}</button
+        ><button type="button" (click)="clear(true)" data-og7="human-clear">
+          {{ t('clear') }}
+        </button>
+      </div>
+      <p role="status">{{ t(running() ? 'running' : 'paused') }}</p>
+      <dl>
+        @for (c of categories; track c) {
+          <div>
+            <dt>{{ t('categories.' + c) }}</dt>
+            <dd>{{ samples()[c] }} {{ t('seconds') }}</dd>
+          </div>
+        }
+      </dl>
+      <p>
+        {{ t('total') }} <span data-og7="human-total">{{ total() }}</span>
+        {{ t('seconds') }}
+      </p>
+      <p class="note">{{ t('humanLimits') }}</p>
+    </details>
+  </div>
 </section>

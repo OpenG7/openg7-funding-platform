@@ -1,4 +1,7 @@
 {
+  "telemetryTitle": "Telemetry · Service flows and observed workload",
+  "periodBasis": "Observed period",
+  "snapshotBasis": "Current snapshot",
   "title": "Service flows and observed workload",
   "window": "Entry and exit window: seven rolling days, start included and end excluded.",
   "entries": "Services created",

@@ -1,4 +1,7 @@
 {
+  "telemetryTitle": "Télémétrie · Flux des prestations et charge observée",
+  "periodBasis": "Période observée",
+  "snapshotBasis": "Photographie actuelle",
   "title": "Flux des prestations et charge observée",
   "window": "Fenêtre des entrées et sorties : sept jours glissants, début inclus et fin exclue.",
   "entries": "Prestations créées",
