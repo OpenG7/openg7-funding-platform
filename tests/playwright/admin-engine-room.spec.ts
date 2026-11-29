@@ -24,7 +24,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     page
   }) => {
     const { options, writes } = await engineRoomFixture(page);
-    options.snapshot.observedAt = new Date(Date.now() - 600_000).toISOString();
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date(Date.now() - 600_000).toISOString()
+    };
     await page.emulateMedia({ reducedMotion });
     await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
       route.fulfill({
@@ -2460,7 +2463,10 @@ test('partial owner failure keeps Preflight visible and a failed refresh clears 
   };
   await page.goto(path);
   await expect(
-    page.locator('[data-og7="engine-detail"] [role="status"]')
+    page
+      .locator('[data-og7="engine-detail"]')
+      .getByRole('status')
+      .filter({ hasText: 'Les publications sont indisponibles.' })
   ).toBeVisible();
   await page.locator('[data-og7="engine-preflight"]').click();
   await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
