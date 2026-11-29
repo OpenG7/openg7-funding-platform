@@ -1,0 +1,201 @@
+{
+  "console": {
+    "collapse": "Réduire la console d’action",
+    "expand": "Ouvrir la console d’action"
+  },
+  "evidenceTitle": "Repères opérationnels",
+  "guidanceTitle": "Prochaine action utile",
+  "otherObservations": "Autres points à examiner",
+  "noMeasurement": "Aucune mesure datée",
+  "evidenceLimitTitle": "Ce que ces repères confirment",
+  "evidenceLimit": "Les dates de configuration correspondent au relevé Funding. La date du contrôle de compte et le signal du relais ont leurs propres sources. Une configuration, un contrôle réussi ou un signal récent ne prouvent pas l’exécution d’un traitement. Les résultats et preuves restent dans leur espace propriétaire.",
+  "readOnly": "Consultation : les modifications et contrôles de connexion exigent le rôle propriétaire.",
+  "serverManaged": "Réglage administré côté serveur",
+  "diagnosticOnly": "Diagnostic en lecture seule",
+  "selectionHelp": "Sélectionnez une machine pour déployer ses commandes. Un voyant ouvre son panneau; aucune opération ne démarre à la sélection.",
+  "legendTitle": "Lire les voyants",
+  "checking": "Vérification de connexion en cours",
+  "legend": {
+    "configured": "Gris · réglage présent, fonctionnement non vérifié",
+    "ready": "Vert · fonctionnement vérifié dans le périmètre indiqué",
+    "running": "Bleu électrique · traitement observé en cours",
+    "attention": "Ambre · examen nécessaire",
+    "error": "Rouge · configuration manquante ou erreur signalée",
+    "off": "Rouge · capacité à l’arrêt ou bloquée",
+    "unknown": "Gris · état inconnu ou fonctionnement non vérifié"
+  },
+  "dimensions": {
+    "configuration": "Configuration du compte",
+    "verification": "Vérification du fournisseur",
+    "activation": "Activation dans les réglages",
+    "execution": "Exécution du processus",
+    "connector": "Connecteur Preflight",
+    "preparation": "Atelier Funding",
+    "relay": "Signal du relais Funding"
+  },
+  "states": {
+    "recorded": "Configuration enregistrée",
+    "missing": "Configuration manquante",
+    "unchecked": "Non vérifiée par une observation datée",
+    "ready": "Contrôle de compte enregistré",
+    "expired": "Accès déclaré expiré",
+    "error": "Erreur de connexion signalée",
+    "simulated": "Contrôle en simulation",
+    "disabled": "Désactivé",
+    "paused": "En pause",
+    "enabled": "Activé dans les réglages",
+    "unmeasured": "Fonctionnement non mesuré",
+    "available": "Service disponible dans Funding",
+    "notAvailable": "Service non disponible dans Funding",
+    "unavailable": "Observation indisponible",
+    "recent": "Signal récent · 45 secondes maximum",
+    "stale": "Observation ancienne ou non datée",
+    "unknown": "État inconnu"
+  },
+  "actions": {
+    "rules": "Ouvrir la planification",
+    "access": "Examiner la connexion et les accès",
+    "activation": "Examiner la pause et la reprise",
+    "connector": "Examiner le raccordement Preflight",
+    "preparation": "Examiner l’Atelier Funding",
+    "relay": "Examiner le signal du relais",
+    "select": "Sélectionner la destination concernée",
+    "refresh": "Relire les observations",
+    "publications": "Ouvrir les opérations de publication",
+    "preflight": "Ouvrir l’espace Preflight"
+  },
+  "issues": {
+    "stale": {
+      "title": "Actualiser avant de conclure",
+      "impact": "Le relevé est ancien ou sa date n’est pas exploitable. Il ne décrit pas nécessairement la situation actuelle.",
+      "next": "Relisez les observations avant de choisir une correction. Cette lecture ne teste pas le fournisseur."
+    },
+    "unavailable": {
+      "title": "Une source ne répond pas",
+      "impact": "Les observations de cette capacité sont indisponibles; cela ne confirme ni son arrêt ni une panne distante.",
+      "next": "Relisez le relevé. Si l’absence persiste, faites examiner les accès et la source par la personne responsable."
+    },
+    "uncertain": {
+      "title": "Résultat de livraison incertain",
+      "impact": "Funding ne peut pas confirmer l’issue de cette livraison. Un nouvel envoi pourrait créer un doublon.",
+      "next": "Examinez la livraison exacte et ses traces dans les opérations. Réconciliez le résultat avant toute nouvelle autorisation; aucune relance n’est proposée ici."
+    },
+    "blocked": {
+      "title": "Une livraison signale un blocage",
+      "impact": "Le service propriétaire a retourné une publication bloquée dans ce périmètre.",
+      "next": "Ouvrez cette livraison pour lire son motif et les actions autorisées. Les validations métier restent applicables."
+    },
+    "disabled": {
+      "title": "Fournisseur désactivé",
+      "impact": "Le mode serveur empêche la diffusion sur cette destination, même si des réglages sont enregistrés.",
+      "next": "Consultez les accès et le mode. Un changement de mode relève de la procédure d’exploitation; enregistrer une planification ne l’active pas."
+    },
+    "missing": {
+      "title": "Configuration du compte à compléter",
+      "impact": "Le relevé ne confirme pas la présence des prérequis du compte de destination.",
+      "next": "Ouvrez les accès pour consulter l’état et la procédure. Les identifiants et secrets sont administrés côté serveur."
+    },
+    "expired": {
+      "title": "Accès au compte expiré",
+      "impact": "Le dernier état retourné par Funding indique un accès expiré.",
+      "next": "Faites renouveler les accès par la personne autorisée, puis lancez explicitement un contrôle de connexion. Une relecture seule ne renouvelle rien."
+    },
+    "connectionError": {
+      "title": "Connexion à examiner",
+      "impact": "Le dernier contrôle enregistré signale une erreur; son résultat ne prouve pas une panne générale.",
+      "next": "Consultez les détails du compte et la portée du contrôle avant de lancer une nouvelle vérification autorisée."
+    },
+    "unchecked": {
+      "title": "Connexion non vérifiée",
+      "impact": "Aucun contrôle daté exploitable ne confirme la connexion du compte. La présence d’identifiants ne suffit pas.",
+      "next": "Ouvrez les accès. Le propriétaire peut lancer le contrôle existant, séparément de l’enregistrement et de l’activation."
+    },
+    "paused": {
+      "title": "Destination en pause",
+      "impact": "La pause retient les envois de cette destination; elle ne retire pas les autorisations déjà enregistrées.",
+      "next": "Examinez les publications dues avant de décider d’une reprise. La reprise conserve sa confirmation explicite."
+    },
+    "workerOff": {
+      "title": "Traitement automatique désactivé",
+      "impact": "Le réglage global du moteur de publication est désactivé. Une destination configurée ne le démarre pas.",
+      "next": "Examinez les réglages globaux dans les opérations de publication avant une éventuelle activation autorisée."
+    },
+    "destination": {
+      "title": "Une dépendance mérite un examen",
+      "impact": "Une destination retournée dans ce périmètre est désactivée, incomplète, non vérifiée ou en pause.",
+      "next": "Sélectionnez cette destination pour afficher ses observations et son parcours de correction."
+    },
+    "simulation": {
+      "title": "Destination en simulation",
+      "impact": "Les contrôles et résultats de cette destination ne qualifient pas un fournisseur réel.",
+      "next": "Consultez le mode et les limites du contrôle. Le passage en réel exige la procédure et l’autorisation correspondantes."
+    },
+    "partial": {
+      "title": "Couverture du relevé limitée",
+      "impact": "Toutes les publications ou préparations du périmètre ne sont pas présentes dans cette lecture.",
+      "next": "Poursuivez l’examen dans les opérations propriétaires. L’absence de ligne ne prouve pas l’absence de travail ou d’incident."
+    },
+    "review": {
+      "title": "Examiner le travail et ses résultats",
+      "impact": "Aucun blocage de configuration n’est identifié par ces seules observations. Le fonctionnement du processus reste non mesuré.",
+      "next": "Consultez les publications, leurs autorisations et leurs résultats dans l’espace propriétaire."
+    },
+    "connectorOff": {
+      "title": "Connecteur externe non activé",
+      "impact": "Le raccordement durable à Preflight est désactivé dans le relevé. La disponibilité de l’Atelier Funding reste un repère distinct.",
+      "next": "Consultez la fiche du raccordement pour connaître sa portée et la procédure d’administration serveur."
+    },
+    "relayUnknown": {
+      "title": "Aucun signal exploitable du relais",
+      "impact": "La lecture ne fournit pas de signal daté valable du relais Funding. Elle ne permet pas de conclure sur le service Preflight distant.",
+      "next": "Examinez la fiche du relais et sa dernière observation, puis faites contrôler le processus propriétaire si nécessaire."
+    },
+    "relayStale": {
+      "title": "Signal du relais ancien",
+      "impact": "Le dernier signal du relais Funding dépasse 45 secondes. Il ne constitue pas une mesure de santé du fournisseur IA.",
+      "next": "Relisez les observations et examinez le processus du relais avec la personne responsable, sans renvoyer automatiquement les missions."
+    },
+    "quarantine": {
+      "title": "Éléments du connecteur en quarantaine",
+      "impact": "Le compteur global du connecteur contient des éléments à examiner. Il ne permet pas d’attribuer ces éléments au dossier sélectionné.",
+      "next": "Consultez les propositions et les diagnostics propriétaires pour identifier les éléments concernés avant toute reprise autorisée."
+    },
+    "preflightReview": {
+      "title": "Examiner les préparations",
+      "impact": "Les observations disponibles décrivent le raccordement Funding; elles ne confirment pas la santé distante ni l’exécution d’un modèle IA.",
+      "next": "Ouvrez le comptoir Preflight pour examiner les prestations et les propositions, avec leurs contrôles et preuves propres."
+    }
+  },
+  "preflight": {
+    "title": "Points de contrôle Preflight",
+    "observedAt": "Relevé Funding",
+    "notWritable": "Ce point ne dispose pas d’un formulaire de modification dans Funding.",
+    "scope": "Les compteurs concernent le tenant global du connecteur, même lorsqu’un dossier est sélectionné.",
+    "procedureTitle": "Prochaine étape autorisée",
+    "procedure": "Transmettez le constat à la personne responsable de la configuration serveur. Elle vérifie le mode de raccordement, les accès et les préconditions dans la procédure propriétaire avant toute activation. Relisez ensuite les observations; la salle ne change ni secret ni service.",
+    "connector": {
+      "title": "Raccordement",
+      "description": "Ce point décrit l’activation configurée du connecteur durable. Il ne vérifie ni l’accès OAuth ni le service Preflight distant.",
+      "limit": "La boîte de propositions et l’Atelier possèdent leurs propres activations. Le connecteur durable et le producteur de l’Atelier ne doivent pas être activés ensemble."
+    },
+    "preparation": {
+      "title": "Atelier Funding",
+      "description": "Ce repère décrit la disponibilité du service d’Atelier dans Funding. Il ne renseigne pas l’activation de son producteur ou l’état de ses missions.",
+      "limit": "Les fournisseurs, modèles, limites et identifiants IA ne sont pas exposés par ce relevé. Les propositions restent soumises à l’examen humain."
+    },
+    "relay": {
+      "title": "Relais et attente",
+      "description": "Ce signal provient du relais Funding. Un signal récent date de 45 secondes au plus; une date absente, invalide ou future reste inconnue.",
+      "limit": "Ni le signal ni les compteurs ne prouvent une mission exécutée, une santé distante ou une prestation livrée. Aucune mission n’est relancée depuis cette fiche."
+    }
+  },
+  "business": {
+    "title": "Funding — capacité économique essentielle",
+    "required": "Requise pour l’écosystème",
+    "validation": "Validation indispensable",
+    "scope": "La viabilité économique exige Funding. Ce relevé des publications et de Preflight ne mesure pas la capacité économique complète : son fonctionnement reste à valider.",
+    "dependencies": "Dépendances et parcours de préparation",
+    "paths": "Les publications Funding sont une capacité distincte du socle économique. Pour la préparation, le connecteur Preflight et l’atelier Funding sont deux chemins possibles. La présence de l’atelier ne confirme pas l’activation de son producteur ; le chemin retenu et sa disponibilité doivent être vérifiés côté serveur.",
+    "rule": "Une capacité requise confirmée indisponible, sans alternative validée, constitue un écart métier rouge. Une capacité requise non vérifiée appelle une validation ambre. Un composant optionnel inactif ne constitue pas, à lui seul, une panne de l’écosystème."
+  }
+}

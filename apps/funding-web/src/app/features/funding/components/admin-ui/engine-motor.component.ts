@@ -1,13 +1,26 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input
+} from '@angular/core';
+
+import { AdminStatusLightComponent } from './admin-status-light.component.js';
 
 /** Decorative motor illustration. No animation or operational state is inferred. */
 @Component({
   selector: 'openg7-engine-motor',
   standalone: true,
+  imports: [AdminStatusLightComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.data-state]': 'state()', 'aria-hidden': 'true' },
   template: `
     <div class="motor-shell">
+      <openg7-status-light
+        class="motor-indicator"
+        [tone]="lightTone()"
+        size="motor"
+      />
       <div class="motor-housing"></div>
       <div class="motor-face">
         <div class="motor-blades">
@@ -48,6 +61,16 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       :host([data-state='verified']) {
         --motor-light: #4ee1de;
         --motor-shadow: #074d56;
+      }
+      :host([data-state='error']) {
+        --motor-light: #ff827c;
+        --motor-shadow: #632b2c;
+      }
+      .motor-indicator {
+        position: absolute;
+        top: 16%;
+        right: 12%;
+        z-index: 2;
       }
       .motor-shell {
         position: relative;
@@ -180,8 +203,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 })
 export class EngineMotorComponent {
   readonly symbol = input('G7');
-  readonly state = input<'off' | 'attention' | 'verified' | 'unknown'>(
-    'unknown'
-  );
+  readonly state = input<
+    'off' | 'attention' | 'error' | 'verified' | 'unknown'
+  >('unknown');
+  readonly lightTone = computed(() => {
+    const state = this.state();
+    return state === 'verified' ? 'ready' : state;
+  });
   readonly blades = Array.from({ length: 12 }, (_, index) => index);
 }

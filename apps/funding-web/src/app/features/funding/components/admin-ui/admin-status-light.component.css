@@ -1,0 +1,76 @@
+:host {
+  --lens-color: #a9bfce;
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  pointer-events: none;
+}
+:host([data-size='motor']) {
+  width: clamp(0.85rem, 9%, 1.4rem);
+  height: auto;
+  aspect-ratio: 1;
+}
+:host([data-tone='configured']) {
+  --lens-color: #8797a5;
+}
+:host([data-tone='ready']) {
+  --lens-color: #70f294;
+}
+:host([data-tone='running']) {
+  --lens-color: #8585ff;
+}
+:host([data-tone='attention']) {
+  --lens-color: #ffd175;
+}
+:host([data-tone='error']) {
+  --lens-color: #ff827c;
+}
+:host([data-tone='off']) {
+  --lens-color: #ff827c;
+}
+.bezel {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  padding: 2px;
+  border: 1px solid #6b8597;
+  background: linear-gradient(135deg, #b1c4cf, #0b1a28 45%, #385365);
+  box-shadow: 0 1px 3px #000b;
+}
+.lens {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    #f3fcff 0 8%,
+    var(--lens-color) 30%,
+    color-mix(in srgb, var(--lens-color), #071522 45%) 85%
+  );
+  box-shadow:
+    0 0 5px var(--lens-color),
+    0 0 12px color-mix(in srgb, var(--lens-color), transparent 35%);
+}
+:host([data-tone='configured']) .lens {
+  background: radial-gradient(circle at 35% 30%, #a6b5c1, #4d606f 50%, #1e303e);
+  box-shadow: none;
+}
+:host([data-tone='unknown']) .lens {
+  background: #071522;
+  border: 1px solid #a9bfce;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .bezel {
+    border-color: CanvasText;
+  }
+  .lens {
+    forced-color-adjust: none;
+  }
+}

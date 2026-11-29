@@ -2,6 +2,13 @@
 @import './styles/admin-typography.css';
 @reference './styles/tailwind.css';
 
+/* Keep focused/scrolled cockpit controls above its viewport-bound action console. */
+html:has(openg7-engine-next-action-console) {
+  scroll-padding-block-end: calc(
+    min(22rem, 40dvh) + 7rem + env(safe-area-inset-bottom)
+  );
+}
+
 [data-og7-controller-focus='true'] {
   outline: 3px solid var(--admin-focus, var(--color-primary)) !important;
   outline-offset: 4px;

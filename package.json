@@ -24,6 +24,7 @@
     "4": "yarn docker:rebuild",
     "0": "yarn test:e2e:acceptance",
     "menu": "node scripts/menu.mjs",
+    "11": "yarn db:migrate && yarn 1",
     "dev": "concurrently \"yarn dev:api\" \"yarn dev:web\"",
     "dev:preflight": "node scripts/docker-ready.mjs -- docker compose --project-directory ../openg7-preflight --project-name openg7-preflight --env-file ../openg7-preflight/.local/identity-local.env -f ../openg7-preflight/docker-compose.yml -f ../openg7-preflight/compose.identity.local.yml --profile identity-local up -d --wait preflight-web preflight-worker",
     "dev:web": "yarn workspace @openg7/funding-web start --proxy-config apps/funding-web/proxy.conf.json",

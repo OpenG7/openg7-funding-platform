@@ -1,6 +1,14 @@
 {
   "admin": {
     "engineRoom": {
+      "configuration": {
+        "label": "Configuration de la destination",
+        "schedule": "Planification",
+        "connection": "Connexion et acc\u00e8s",
+        "pause": "Pause et reprise",
+        "saved": "R\u00e9glages enregistr\u00e9s",
+        "close": "Fermer la configuration"
+      },
       "goldenPathLink": "Observer le cycle de reconnaissance",
       "platformScope": "Périmètre : plateforme",
       "collectiveScope": "Périmètre : publication sélectionnée",
@@ -70,6 +78,8 @@
       "autoPrepare": "Préparation automatique",
       "noDestinations": "Aucune destination n’a été retournée pour ce périmètre. Aucun état de connexion ne peut être déduit.",
       "activity": "Publications et résultats",
+      "publishedAt": "Résultat enregistré le",
+      "scheduledAt": "Planifié pour le",
       "activityScope": "Jusqu’à 200 publications retournées par le service propriétaire. Les états de livraison ne constituent pas une mesure de santé du processus.",
       "partial": "Ce relevé est partiel : la limite de publications ou de préparations est atteinte. Consultez l’espace propriétaire pour poursuivre l’examen.",
       "noPublications": "Aucune publication retournée pour ce périmètre.",
@@ -78,7 +88,7 @@
       "preflightMission": "Préparer des résultats et propositions vérifiables pour les dossiers, sous contrôle humain.",
       "preflightOwner": "Préparation · Preflight / décisions métier · Funding",
       "connectorConfigured": "Connecteur externe configuré",
-      "localPreparation": "Préparation locale configurée",
+      "localPreparation": "Atelier Funding disponible",
       "notConnected": "Connecteur externe non activé",
       "preflightAuthority": "Les propositions ne valent ni approbation métier ni publication. La salle ne démarre aucune mission.",
       "preflightUnavailable": "Le relevé du connecteur est indisponible. Son absence ne prouve pas une panne du service distant.",

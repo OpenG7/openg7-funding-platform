@@ -30,13 +30,13 @@ import { PublicationDeliveryController } from '../../components/admin-publicatio
 import { PublicationDeliveryDrawerComponent } from '../../components/admin-publications/publication-delivery-drawer.component.js';
 import { AdminPublicationAutomationCommandWorkflow } from '../../components/admin-publications/admin-publication-automation-command-workflow.js';
 import type { PublicationAutomationCommandRunner } from '../../components/admin-publications/publication-automation.ports.js';
+import { PublicationAutomationReadController } from '../../components/admin-publications/publication-automation-read-controller.js';
 
 import { PublicationAutomationSettingsController } from './publication-automation-settings.controller.js';
 import { AdminPublicationAutomationSettingsComponent } from './admin-publication-automation-settings.component.js';
 import { PublicationSourceQueueComponent } from './publication-source-queue.component.js';
 import { PublicationReliabilityPanelComponent } from './publication-reliability-panel.component.js';
 import { PublicationReliabilityController } from './publication-reliability-controller.js';
-import { PublicationAutomationReadController } from './publication-automation-read-controller.js';
 
 @Component({
   selector: 'openg7-admin-publication-automation-page',

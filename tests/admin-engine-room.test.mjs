@@ -6,7 +6,7 @@ import { adminRoleAllows } from '../dist/apps/funding-api/src/admin-identity.js'
 import {
   engineFeedHealth,
   heartbeatState
-} from '../dist/apps/funding-web/src/app/features/funding/pages/admin-engine-room-page/engine-room-view.js';
+} from '../dist/apps/funding-web/src/app/features/funding/components/engine-supervision/engine-room-view.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';

@@ -31,6 +31,7 @@ export class AdminOperationalQueueComponent {
   readonly loading = input(false);
   readonly stale = input(false);
   readonly compact = input(false);
+  readonly carousel = input(false);
   readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);
   readonly recommendations = computed(() =>
