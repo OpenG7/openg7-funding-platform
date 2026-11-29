@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  input
+  input,
+  afterRenderEffect,
+  viewChild,
+  ElementRef
 } from '@angular/core';
 
 import { AdminStatusLightComponent } from './admin-status-light.component.js';
 
-/** Decorative motor illustration. No animation or operational state is inferred. */
+/** Decorative motor: finite selection feedback is separate from observed operational motion. */
 @Component({
   selector: 'openg7-engine-motor',
   standalone: true,
@@ -21,9 +24,9 @@ import { AdminStatusLightComponent } from './admin-status-light.component.js';
         [tone]="lightTone()"
         size="motor"
       />
-      <div class="motor-housing"></div>
+      <div class="motor-housing" data-og7="motor-housing"></div>
       <div class="motor-face">
-        <div class="motor-blades">
+        <div #rotor class="motor-blades" data-og7="motor-rotor">
           @for (blade of blades; track blade) {
             <i
               [style.transform]="
@@ -35,7 +38,7 @@ import { AdminStatusLightComponent } from './admin-status-light.component.js';
             ></i>
           }
         </div>
-        <div class="motor-hub">
+        <div class="motor-hub" data-og7="motor-hub">
           <span>{{ symbol() }}</span>
         </div>
       </div>
@@ -118,6 +121,22 @@ import { AdminStatusLightComponent } from './admin-status-light.component.js';
         border-radius: 50%;
         border: 1px solid var(--motor-light);
         background: radial-gradient(circle, #071521, var(--motor-shadow));
+      }
+      :host([data-state='verified']) .motor-blades {
+        animation: engine-rotation 8s linear infinite;
+      }
+      :host([data-state='running']) .motor-blades {
+        animation: engine-rotation 2s linear infinite;
+      }
+      @keyframes engine-rotation {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .motor-blades {
+          animation: none !important;
+        }
       }
       i {
         position: absolute;
@@ -203,8 +222,36 @@ import { AdminStatusLightComponent } from './admin-status-light.component.js';
 })
 export class EngineMotorComponent {
   readonly symbol = input('G7');
+  readonly selectionRevision = input(0);
+  private readonly rotor = viewChild<ElementRef<HTMLElement>>('rotor');
+  constructor() {
+    afterRenderEffect((onCleanup) => {
+      const revision = this.selectionRevision();
+      const rotor = this.rotor()?.nativeElement;
+      if (!revision || !rotor || typeof rotor.animate !== 'function') return;
+      const reduced = rotor.ownerDocument.defaultView?.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      );
+      if (!reduced || reduced.matches) return;
+      const animation = rotor.animate(
+        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+        {
+          duration: 1000,
+          easing: 'cubic-bezier(0.2, 0.65, 0.2, 1)',
+          iterations: 1
+        }
+      );
+      const cancel = () => animation.cancel();
+      reduced.addEventListener('change', cancel);
+      onCleanup(() => {
+        animation.cancel();
+        reduced.removeEventListener('change', cancel);
+      });
+    });
+  }
+
   readonly state = input<
-    'off' | 'attention' | 'error' | 'verified' | 'unknown'
+    'off' | 'attention' | 'error' | 'verified' | 'running' | 'unknown'
   >('unknown');
   readonly lightTone = computed(() => {
     const state = this.state();

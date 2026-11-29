@@ -1,4 +1,8 @@
 {
+  "fronton": {
+    "paths": "Happy Paths · Golden Paths",
+    "autonomy": "Autonomie supervisée"
+  },
   "console": {
     "collapse": "Réduire la console d’action",
     "expand": "Ouvrir la console d’action"

@@ -2205,7 +2205,7 @@ test('stale and partial observations remain explicit and do not animate a false 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(path);
   await expect(
-    page.locator('[data-og7="engine-room-summary"] [role="status"]')
+    page.locator('[data-og7="engine-consultation"] [role="status"]')
   ).toBeVisible();
   const blade = page.locator('openg7-engine-motor i').first();
   expect(
@@ -2542,5 +2542,161 @@ for (const width of [390, 1536]) {
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-og7="engine-detail"] h2')).toHaveCount(0);
     expect(commands).toEqual([]);
+  });
+}
+
+for (const width of [390, 1536]) {
+  test(`industrial console exposes real accents and keyboard secondary commands at ${width}`, async ({
+    page
+  }, info) => {
+    const { options, writes } = await engineRoomFixture(page);
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date(Date.now() - 181000).toISOString(),
+      preflight: { ...options.snapshot.preflight, connectorEnabled: false }
+    };
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path + '?engine=preflight');
+    const consolePanel = page.locator('[data-og7="engine-action-console"]');
+    const frame = page.locator('[data-og7="engine-guidance"]');
+    await expect(frame).toHaveAttribute('data-tone', 'attention');
+    await expect(
+      page.locator('[data-og7="engine-console-chassis"]')
+    ).toHaveAttribute('aria-hidden', 'true');
+    await expect(
+      page.locator('[data-og7="engine-guidance-primary"]')
+    ).toHaveAttribute('data-og7-id', 'stale');
+    const more = page.locator('[data-og7="engine-guidance-more"]');
+    await more.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('open', '');
+    await more.getByRole('button').last().click({ trial: true });
+    expect((await consolePanel.boundingBox())!.height).toBeLessThan(550);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="engine-action-console"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    await more.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(more).not.toHaveAttribute('open', '');
+    await page.screenshot({
+      path: info.outputPath('industrial-console.png'),
+      fullPage: true
+    });
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date().toISOString()
+    };
+    await page.locator('[data-og7="engine-guidance-action"]').click();
+    await expect(
+      page.locator('[data-og7="engine-guidance-primary"]')
+    ).toHaveAttribute('data-og7-id', 'connectorOff');
+    await expect(frame).toHaveAttribute('data-tone', 'off');
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const width of [390, 1536]) {
+  test(`turbine selection rotates only blades once and respects reduced motion at ${width}`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    options.snapshot = {
+      ...options.snapshot,
+      preflight: {
+        ...options.snapshot.preflight,
+        connectorEnabled: false,
+        localPreparationEnabled: false
+      }
+    };
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(path);
+    const motor = page.locator(
+      '[data-og7="engine-preflight"] openg7-engine-motor'
+    );
+    const rotor = motor.locator('[data-og7="motor-rotor"]');
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(0);
+    await page
+      .locator(
+        width < 768
+          ? '[data-og7="engine-switch-preflight"]'
+          : '[data-og7="engine-preflight"]'
+      )
+      .click();
+    await expect
+      .poll(() =>
+        rotor.evaluate((el) =>
+          el.getAnimations().some((a) => a.playState === 'running')
+        )
+      )
+      .toBe(true);
+    expect(
+      await rotor.evaluate(
+        (el) => el.getAnimations()[0].effect!.getTiming().iterations
+      )
+    ).toBe(1);
+    expect(
+      await motor
+        .locator('[data-og7="motor-hub"]')
+        .evaluate((el) => el.getAnimations().length)
+    ).toBe(0);
+    expect(
+      await motor
+        .locator('[data-og7="motor-housing"]')
+        .evaluate((el) => el.getAnimations().length)
+    ).toBe(0);
+    await expect(motor).toHaveAttribute('data-state', 'off');
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(0);
+    await page.locator('[data-og7="engine-room-refresh"]').click();
+    await expect(motor).toBeVisible();
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(0);
+    await expect
+      .poll(() =>
+        page
+          .locator(
+            '[data-og7="engine-console-miniature"] [data-og7="motor-rotor"]'
+          )
+          .evaluate((el) => el.getAnimations().length)
+      )
+      .toBe(0);
+    // Re-selecting restarts finite feedback, never a background process.
+    await page
+      .locator(
+        width < 768
+          ? '[data-og7="engine-switch-preflight"]'
+          : '[data-og7="engine-preflight"]'
+      )
+      .click();
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(0);
+    await page
+      .locator(
+        width < 768
+          ? '[data-og7="engine-switch-preflight"]'
+          : '[data-og7="engine-preflight"]'
+      )
+      .focus();
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(() => rotor.evaluate((el) => el.getAnimations().length))
+      .toBe(0);
+    await expect(motor).toHaveAttribute('data-state', 'off');
+    expect(writes).toEqual([]);
   });
 }

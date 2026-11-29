@@ -78,6 +78,17 @@ for (const language of ['fr-CA', 'en'])
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
       const panel = page.locator('[data-og7="flow-measurement"]');
+      await expect(
+        page.locator('header [data-og7="engine-room-summary"]')
+      ).toHaveCount(1);
+      await expect(
+        page.locator('[data-og7="engine-scene"] [data-og7="engine-paths"]')
+      ).toHaveCount(1);
+      await expect(page.locator('[data-og7="engine-paths"]')).toHaveCount(1);
+      await expect(
+        page.locator('[data-og7="engine-consultation"]')
+      ).toContainText(language === 'en' ? 'Viewing' : 'Consultation');
+
       await expect(panel.locator('[data-og7="flow-entries"]')).toHaveText('3');
       await expect(panel.locator('[data-og7="flow-exits"]')).toHaveText('1');
       await expect(panel.locator('[data-og7="flow-open"]')).toHaveText('4');
@@ -110,7 +121,7 @@ for (const language of ['fr-CA', 'en'])
           .boundingBox();
         expect(inspector!.x).toBeGreaterThan(scene!.x);
         expect(telemetry!.y + telemetry!.height).toBeLessThanOrEqual(scene!.y);
-        expect(rail!.y).toBeGreaterThanOrEqual(scene!.y + scene!.height);
+        expect(rail!.y + rail!.height).toBeLessThanOrEqual(telemetry!.y);
         expect(rail!.height).toBeLessThan(160);
         expect(Math.abs(inspector!.y - scene!.y)).toBeLessThan(2);
         // Selecting a turbine must not reflow the telemetry instrument.

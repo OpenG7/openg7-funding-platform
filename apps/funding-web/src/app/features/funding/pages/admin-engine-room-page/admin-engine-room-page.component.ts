@@ -552,7 +552,12 @@ export class AdminEngineRoomPageComponent {
         ? 'attention'
         : 'unknown';
   }
+  readonly motorSelection = signal({ id: '', revision: 0 });
   selectEngine(engine: 'publications' | 'preflight'): void {
+    this.motorSelection.update((previous) => ({
+      id: engine,
+      revision: previous.revision + 1
+    }));
     this.selected.set(engine);
     this.selectedFeedId.set(null);
     this.inspectorView.set('overview');
@@ -567,6 +572,10 @@ export class AdminEngineRoomPageComponent {
     });
   }
   selectFeed(feed: PublicationFeed): void {
+    this.motorSelection.update((previous) => ({
+      id: feed.id,
+      revision: previous.revision + 1
+    }));
     this.selected.set('publications');
     this.selectedFeedId.set(feed.id);
     this.inspectorView.set('overview');
@@ -634,6 +643,8 @@ export class AdminEngineRoomPageComponent {
   }
   async load(preserveSnapshot = false): Promise<void> {
     if (this.destroyed) return;
+    // Re-reading observations is not a new selection or observed machine activity.
+    this.motorSelection.set({ id: '', revision: 0 });
     const request = ++this.request;
     this.loading.set(true);
     this.failed.set(false);
