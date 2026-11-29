@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   PLATFORM_ID,
+  computed,
   effect,
   inject,
   output,
@@ -31,19 +32,27 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
     >
       <h3>{{ t('title') }}</h3>
       <p>{{ t('description') }}</p>
-      <p role="status" data-og7="connector-control-status">
-        {{
-          t(
-            busy()
-              ? 'loading'
-              : status() && status()!.enabled !== null
-                ? status()!.enabled
-                  ? 'enabled'
-                  : 'disabled'
-                : 'unknown'
-          )
-        }}
-      </p>
+      <div
+        class="connector-status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-og7="connector-control-status"
+        [attr.data-state]="phase()"
+      >
+        <span
+          class="connector-lamp"
+          aria-hidden="true"
+          data-og7="connector-control-light"
+          [attr.data-state]="phase()"
+        ></span>
+        <strong>{{
+          t(phase() === 'uncertain' ? 'uncertainStatus' : phase())
+        }}</strong>
+      </div>
+      @if (phase() === 'enabled') {
+        <p class="status-scope">{{ t('activationScope') }}</p>
+      }
       @if (status(); as current) {
         @for (blocker of current.blockers; track blocker) {
           <p>{{ t('blockers.' + blocker) }}</p>
@@ -129,6 +138,80 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
       h3 {
         margin: 0 0 0.6rem;
       }
+      .connector-status {
+        --indicator-color: #9aafbc;
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        min-height: 3.5rem;
+        padding: 0.8rem 1rem;
+        margin: 1rem 0;
+        border: 1px solid #527385;
+        border-radius: 0.45rem;
+        background: linear-gradient(120deg, #1a3646, #0b2230);
+        font-size: 1.05rem;
+      }
+      .connector-status[data-state='enabled'] {
+        --indicator-color: #73e9f9;
+        border-color: #56c4d6;
+        box-shadow: inset 0 0 15px #45dcf019;
+      }
+      .connector-status:is(
+        [data-state='activating'],
+        [data-state='suspending'],
+        [data-state='loading'],
+        [data-state='uncertain'],
+        [data-state='confirmationRequired']
+      ) {
+        --indicator-color: #ffd078;
+        border-color: #b79755;
+      }
+      .connector-lamp {
+        flex: 0 0 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 3px solid #507083;
+        border-radius: 50%;
+        background-color: var(--indicator-color);
+        box-shadow: 0 0 0 2px #071a26;
+        transition:
+          background-color 250ms ease,
+          box-shadow 250ms ease;
+      }
+      .connector-lamp[data-state='enabled'] {
+        box-shadow:
+          0 0 0 2px #071a26,
+          0 0 18px #73e9f999;
+      }
+      .connector-lamp:is(
+        [data-state='activating'],
+        [data-state='suspending'],
+        [data-state='loading']
+      ) {
+        animation: connector-request 1.4s ease-in-out infinite;
+      }
+      @keyframes connector-request {
+        50% {
+          box-shadow:
+            0 0 0 2px #071a26,
+            0 0 16px #ffd07899;
+        }
+      }
+      .status-scope {
+        color: #c4dde7;
+        font-size: 0.85rem;
+      }
+      [role='alert'] {
+        border-left: 3px solid #ff9b91;
+        padding-left: 0.7rem;
+        color: #ffd2cb;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .connector-lamp {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
       p {
         line-height: 1.5;
       }
@@ -167,6 +250,19 @@ export class EnginePreflightConnectorComponent {
   readonly confirming = signal(false);
   readonly pending = signal<string | null>(null);
   readonly error = signal('');
+  readonly operation = signal<'activating' | 'suspending' | null>(null);
+  readonly phase = computed(() => {
+    if (this.operation()) return this.operation()!;
+    if (this.busy()) return 'loading';
+    if (this.pending()) return 'uncertain';
+    if (this.confirming()) return 'confirmationRequired';
+    const enabled = this.status()?.enabled;
+    return enabled === true
+      ? 'enabled'
+      : enabled === false
+        ? 'disabled'
+        : 'unknown';
+  });
   readonly changed = output<void>();
   private generation = 0;
   constructor() {
@@ -180,6 +276,7 @@ export class EnginePreflightConnectorComponent {
         this.confirming.set(false);
         this.pending.set(null);
         this.error.set('');
+        this.operation.set(null);
         if (browser) void this.refresh();
       });
     });
@@ -247,6 +344,7 @@ export class EnginePreflightConnectorComponent {
     const generation = this.generation;
     const requestId = crypto.randomUUID();
     this.pending.set(requestId);
+    this.operation.set(current.enabled ? 'suspending' : 'activating');
     this.busy.set(true);
     this.confirming.set(false);
     this.error.set('');
@@ -288,6 +386,8 @@ export class EnginePreflightConnectorComponent {
       if (!this.destroyRef.destroyed && generation === this.generation) {
         this.busy.set(false);
         await this.refresh(false);
+        if (this.destroyRef.destroyed || generation !== this.generation) return;
+        this.operation.set(null);
         setTimeout(() =>
           (this.toggle() ?? this.refreshButton())?.nativeElement.focus()
         );

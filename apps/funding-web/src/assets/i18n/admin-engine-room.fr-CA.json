@@ -247,6 +247,11 @@
     "cancel": "Annuler"
   },
   "connectorControl": {
+    "activating": "Activation en cours…",
+    "suspending": "Suspension en cours…",
+    "confirmationRequired": "Confirmation requise",
+    "uncertainStatus": "Résultat à vérifier",
+    "activationScope": "Activation configurée confirmée côté serveur. Le fonctionnement du service distant reste à vérifier.",
     "title": "Connecteur Preflight",
     "description": "Pilote les missions de préparation privée et la récupération des propositions. Aucune approbation ni publication.",
     "loading": "Vérification…",

@@ -197,6 +197,13 @@ le bouton d’actualisation à côté des prérequis. Ce raccourci reste consult
 sans droit de modification et n’ouvre aucune confirmation ni mutation.
 L’activation et la suspension conservent leurs droits et confirmations propres.
 
+Le contrôle affiche un voyant et un statut annoncés aux technologies d’assistance :
+gris pour un état désactivé ou inconnu, ambre pour la confirmation, une demande en
+cours ou un résultat à réconcilier, cyan pour une activation confirmée par le
+serveur. La réception du clic ne suffit pas à allumer le voyant cyan. Une suspension
+confirmée le remet au gris. Ce retour décrit l’activation configurée, pas le
+fonctionnement du service distant; les erreurs conservent leur message explicite.
+
 La fiche **Raccordement** seule utilise la présentation industrielle du panneau :
 en-tête métallique, noyau de connexion segmenté, commande dorée dominante et
 observations compactes. L’anneau reste éteint en gris pour un connecteur désactivé,

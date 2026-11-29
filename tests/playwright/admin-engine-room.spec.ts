@@ -2988,7 +2988,10 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   const panel = page.locator('[data-og7="preflight-connector-control"]');
   const toggle = panel.locator('[data-og7="connector-toggle"]');
   await expect(toggle).toHaveText('Activer le connecteur');
+  const light = panel.locator('[data-og7="connector-control-light"]');
+  await expect(light).toHaveAttribute('data-state', 'disabled');
   await toggle.click();
+  await expect(light).toHaveAttribute('data-state', 'confirmationRequired');
   await expect(panel.locator('[data-og7="connector-confirm"]')).toBeFocused();
   expect(commands).toHaveLength(0);
   await page.keyboard.press('Escape');
@@ -2996,6 +2999,10 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(toggle).toHaveText('Suspendre le connecteur');
+  await expect(light).toHaveAttribute('data-state', 'enabled');
+  await expect(
+    panel.locator('[data-og7="connector-control-status"]')
+  ).toHaveText('Activé');
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({
     enabled: true,
@@ -3017,6 +3024,7 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(toggle).toHaveText('Activer le connecteur');
+  await expect(light).toHaveAttribute('data-state', 'disabled');
   expect(commands).toHaveLength(2);
   expect(commands[1]).toMatchObject({
     enabled: false,
@@ -3277,6 +3285,66 @@ test('Preflight industrial console distinguishes a Funding refresh from connecto
   expect(writes).toEqual([]);
 });
 
+test('Preflight connector lamp waits for server confirmation before illuminating', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  let enabled = false;
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route(
+    '**/api/admin/engine-room/preflight-connector*',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        await pending;
+        enabled = true;
+        const input = route.request().postDataJSON();
+        return route.fulfill({
+          json: { receipt: { requestId: input.requestId, enabled, version: 1 } }
+        });
+      }
+      return route.fulfill({
+        json: {
+          enabled,
+          version: enabled ? 1 : 0,
+          target: 'synthetic-tenant',
+          observedAt: new Date().toISOString(),
+          canChange: true,
+          blockers: [],
+          receipt: null
+        }
+      });
+    }
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  const light = panel.locator('[data-og7="connector-control-light"]');
+  await expect(light).toHaveAttribute('data-state', 'disabled');
+  await panel.locator('[data-og7="connector-toggle"]').click();
+  try {
+    await panel.locator('[data-og7="connector-confirm"]').click();
+    await expect(light).toHaveAttribute('data-state', 'activating');
+    await expect(
+      panel.locator('[data-og7="connector-control-status"]')
+    ).toHaveText('Activation en cours…');
+    await expect(light).toHaveCSS('animation-name', 'none');
+    expect(enabled).toBe(false);
+  } finally {
+    finish();
+  }
+  await expect(light).toHaveAttribute('data-state', 'enabled');
+  await expect(light).toHaveCSS('background-color', 'rgb(115, 233, 249)');
+  await expect(
+    panel.locator('[data-og7="connector-control-status"]')
+  ).toHaveText('Activé');
+  await expect(panel).toContainText(
+    'Activation configurée confirmée côté serveur'
+  );
+});
+
 test('Preflight connector presents provisioning and relay blockers without a mutation', async ({
   page
 }) => {
@@ -3346,12 +3414,18 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   await expect(panel.getByRole('alert')).toContainText(
     'Preflight access verification failed'
   );
+  await expect(
+    panel.locator('[data-og7="connector-control-light"]')
+  ).toHaveAttribute('data-state', 'disabled');
   await expect(toggle).toBeEnabled();
   await expect(toggle).toBeFocused();
   expect(posts).toBe(1);
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
+  await expect(
+    panel.locator('[data-og7="connector-control-light"]')
+  ).toHaveAttribute('data-state', 'uncertain');
   await expect(toggle).toHaveCount(0);
   await panel.locator('[data-og7="connector-refresh"]').click();
   await expect(panel).toContainText('Result requires reconciliation');

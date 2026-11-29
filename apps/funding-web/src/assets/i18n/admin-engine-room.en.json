@@ -247,6 +247,11 @@
     "cancel": "Cancel"
   },
   "connectorControl": {
+    "activating": "Activating…",
+    "suspending": "Suspending…",
+    "confirmationRequired": "Confirmation required",
+    "uncertainStatus": "Result needs verification",
+    "activationScope": "Configured activation confirmed by the server. Remote service operation still needs verification.",
     "title": "Preflight connector",
     "description": "Controls private preparation missions and proposal retrieval. No approval or publication.",
     "loading": "Checking…",
