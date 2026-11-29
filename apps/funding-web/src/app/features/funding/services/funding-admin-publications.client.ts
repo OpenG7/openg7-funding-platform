@@ -34,6 +34,27 @@ import { errorMessageFromResponse } from './funding-admin-response.js';
 export class FundingAdminPublicationsClient {
   constructor(private readonly session: FundingAdminSession) {}
 
+  async preflightRuntime(
+    input?: import('@openg7/funding-core').PreflightRuntimeStartRequest,
+    requestId?: string
+  ): Promise<import('@openg7/funding-core').PreflightRuntimeStatus> {
+    const response = await this.session.requestAdminJson(
+      '/admin/engine-room/preflight-runtime' +
+        (requestId ? '?requestId=' + encodeURIComponent(requestId) : ''),
+      {
+        auth: 'saved',
+        cache: 'no-store',
+        ...(input ? { method: 'POST' as const, body: input } : {})
+      }
+    );
+    if (!response.ok)
+      throw new AdminDashboardRequestError(
+        response.status,
+        'PREFLIGHT_RUNTIME_UNAVAILABLE'
+      );
+    return response.json();
+  }
+
   async engineRoom(
     scope: import('@openg7/funding-core').EngineRoomScope = {}
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {

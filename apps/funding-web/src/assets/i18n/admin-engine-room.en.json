@@ -197,5 +197,28 @@
     "dependencies": "Dependencies and preparation paths",
     "paths": "Funding publications are distinct from the economic foundation. The Preflight connector and Funding workshop are alternative preparation paths. Workshop presence does not confirm producer activation; the selected path and its availability require server-side verification.",
     "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
+  },
+  "runtime": {
+    "title": "Preflight services",
+    "development": "Local development",
+    "production": "Production",
+    "preflight": "Preflight service and worker",
+    "funding-connector": "Funding relay to Preflight",
+    "running": "Running — container health confirmed",
+    "stopped": "Services stopped",
+    "unknown": "Unknown state or partially available services",
+    "observedAt": "Last observation:",
+    "reference": "Reference:",
+    "starting": "Starting services",
+    "succeeded": "Operation complete — services available",
+    "failed": "Start failed",
+    "uncertain": "Uncertain result: refresh to reconcile before another attempt.",
+    "unavailable": "Agent unavailable, not configured or access denied. Refresh to check the result.",
+    "scope": "This control starts the configured services. Check the Funding connection and publication permissions separately.",
+    "refresh": "Refresh services",
+    "start": "Start services",
+    "confirmation": "Confirm startup on the displayed target and environment? Previously configured processing may resume.",
+    "confirm": "Confirm startup",
+    "cancel": "Cancel"
   }
 }

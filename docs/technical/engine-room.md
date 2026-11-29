@@ -158,6 +158,13 @@ Aucun clignotement, tracé de signal ou effet d’exécution n’est simulé.
 
 ### Couronne Preflight et inventaire des capacités
 
+Un contrôle **Services Preflight** distinct des fiches de diagnostic permet
+au propriétaire de confirmer le démarrage d’une cible d’exploitation fixe.
+Il nécessite un agent facultatif, configuré séparément en local ou en production;
+voir le [runbook de démarrage](../operations/preflight-runtime.md).
+Il affiche l’état observé des conteneurs et le reçu de commande, sans déduire
+la disponibilité du raccordement ou une autorisation éditoriale.
+
 La turbine Preflight ouvre **Raccordement**, **Atelier Funding** et **Relais et
 attente** dans le même panneau modal accessible que les destinations. Les fiches
 lisent uniquement le snapshot de la salle. Leur ouverture ne consulte pas le service

@@ -197,5 +197,28 @@
     "dependencies": "Dépendances et parcours de préparation",
     "paths": "Les publications Funding sont une capacité distincte du socle économique. Pour la préparation, le connecteur Preflight et l’atelier Funding sont deux chemins possibles. La présence de l’atelier ne confirme pas l’activation de son producteur ; le chemin retenu et sa disponibilité doivent être vérifiés côté serveur.",
     "rule": "Une capacité requise confirmée indisponible, sans alternative validée, constitue un écart métier rouge. Une capacité requise non vérifiée appelle une validation ambre. Un composant optionnel inactif ne constitue pas, à lui seul, une panne de l’écosystème."
+  },
+  "runtime": {
+    "title": "Services Preflight",
+    "development": "Développement local",
+    "production": "Production",
+    "preflight": "Service Preflight et worker",
+    "funding-connector": "Relais Funding vers Preflight",
+    "running": "En service — santé des conteneurs confirmée",
+    "stopped": "Services arrêtés",
+    "unknown": "État inconnu ou services partiellement disponibles",
+    "observedAt": "Dernière observation :",
+    "reference": "Référence :",
+    "starting": "Démarrage en cours",
+    "succeeded": "Opération terminée — services disponibles",
+    "failed": "Échec du démarrage",
+    "uncertain": "Résultat incertain : actualisez pour réconcilier avant toute nouvelle tentative.",
+    "unavailable": "Agent indisponible, non configuré ou accès refusé. Actualisez pour vérifier le résultat.",
+    "scope": "Ce contrôle démarre les services configurés. Le raccordement Funding et les autorisations de publication se vérifient séparément.",
+    "refresh": "Actualiser les services",
+    "start": "Démarrer les services",
+    "confirmation": "Confirmer le démarrage sur la cible et dans l’environnement affichés ? Les traitements déjà configurés peuvent reprendre.",
+    "confirm": "Confirmer le démarrage",
+    "cancel": "Annuler"
   }
 }
