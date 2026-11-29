@@ -130,3 +130,4 @@ aws-credentials*
 *.agekey
 strapi/types/generated/contentTypes.d.ts
 /.local/blueprints/
+/.local/preflight-runtime/

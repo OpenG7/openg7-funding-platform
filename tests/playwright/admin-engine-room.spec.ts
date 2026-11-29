@@ -19,6 +19,181 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 
+test('Preflight runtime confirms a local start once and displays the observed result', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  const commands: Record<string, unknown>[] = [];
+  await page.route(
+    '**/api/admin/engine-room/preflight-runtime*',
+    async (route) => {
+      if (route.request().method() === 'POST')
+        commands.push(route.request().postDataJSON());
+      const command = commands.at(-1);
+      return route.fulfill({
+        json: {
+          environment: 'development',
+          target: 'preflight',
+          state: command ? 'running' : 'stopped',
+          observedAt: new Date().toISOString(),
+          operation: command
+            ? {
+                requestId: command.requestId,
+                state: 'succeeded',
+                startedAt: new Date().toISOString(),
+                finishedAt: new Date().toISOString()
+              }
+            : null
+        }
+      });
+    }
+  );
+  await page.goto(path + '?engine=preflight');
+  const control = page.locator('[data-og7="preflight-runtime"]');
+  await expect(control).toContainText('Développement local');
+  await control.locator('[data-og7="preflight-runtime-start"]').click();
+  expect(commands).toHaveLength(0);
+  await control.locator('[data-og7="preflight-runtime-confirm"]').focus();
+  await page.keyboard.press('Escape');
+  await expect(
+    control.locator('[data-og7="preflight-runtime-start"]')
+  ).toBeFocused();
+  await control.locator('[data-og7="preflight-runtime-start"]').click();
+  await control
+    .locator('[data-og7="preflight-runtime-confirm"]')
+    .press('Enter');
+  await expect(control).toContainText('En service');
+  await expect(
+    control.locator('[data-og7="preflight-runtime-start"]')
+  ).toBeDisabled();
+  expect(commands).toHaveLength(1);
+  await expect(
+    control.locator('[data-og7="preflight-runtime-refresh"]')
+  ).toBeFocused();
+  expect(commands[0]).toMatchObject({
+    confirmation: 'START_PREFLIGHT',
+    environment: 'development',
+    target: 'preflight'
+  });
+});
+
+test('Preflight runtime remains read-only for readers and clears an unavailable observation', async ({
+  page
+}) => {
+  const { writes } = await destinationFixture(page, true);
+  let unavailable = false;
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
+    route.fulfill(
+      unavailable
+        ? {
+            status: 503,
+            json: { code: 'PREFLIGHT_RUNTIME_NOT_CONFIGURED' }
+          }
+        : {
+            json: {
+              environment: 'production',
+              target: 'funding-connector',
+              state: 'stopped',
+              observedAt: new Date().toISOString(),
+              operation: null
+            }
+          }
+    )
+  );
+  await page.goto(path + '?engine=preflight');
+  const control = page.locator('[data-og7="preflight-runtime"]');
+  await expect(control).toContainText('Services arrêtés');
+  await expect(
+    control.locator('[data-og7="preflight-runtime-start"]')
+  ).toHaveCount(0);
+  unavailable = true;
+  await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect(control.getByRole('alert')).toContainText('Agent indisponible');
+  await expect(control).not.toContainText('Services arrêtés');
+  expect(writes).toHaveLength(0);
+});
+
+for (const width of [390, 1440]) {
+  test(`Preflight already running remains read-only and accessible at ${width}`, async ({
+    page
+  }) => {
+    const { writes } = await engineRoomFixture(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.route('**/api/admin/engine-room/preflight-runtime*', (route) =>
+      route.fulfill({
+        json: {
+          environment: 'production',
+          target: 'funding-connector',
+          state: 'running',
+          observedAt: new Date().toISOString(),
+          operation: null
+        }
+      })
+    );
+    await page.goto(path + '?engine=preflight');
+    const control = page.locator('[data-og7="preflight-runtime"]');
+    await expect(control).toContainText('En service');
+    await expect(control).toContainText('Relais Funding');
+    await expect(
+      control.locator('[data-og7="preflight-runtime-start"]')
+    ).toBeDisabled();
+    await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+    await expect(control).toHaveAttribute('aria-busy', 'false');
+    expect(writes).toHaveLength(0);
+    const accessibility = await new AxeBuilder({ page })
+      .include('[data-og7="preflight-runtime"]')
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+  });
+}
+
+test('Preflight reconciles a lost response without replaying the start', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  let command: Record<string, unknown> | null = null;
+  let posts = 0;
+  let recovered = false;
+  await page.route(
+    '**/api/admin/engine-room/preflight-runtime*',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        command = route.request().postDataJSON();
+        posts++;
+        return route.abort();
+      }
+      return route.fulfill({
+        json: {
+          environment: 'development',
+          target: 'preflight',
+          state: recovered ? 'running' : 'stopped',
+          observedAt: new Date().toISOString(),
+          operation: command
+            ? {
+                requestId: command.requestId,
+                state: recovered ? 'succeeded' : 'uncertain',
+                startedAt: new Date().toISOString(),
+                finishedAt: null
+              }
+            : null
+        }
+      });
+    }
+  );
+  await page.goto(path + '?engine=preflight');
+  const control = page.locator('[data-og7="preflight-runtime"]');
+  await control.locator('[data-og7="preflight-runtime-start"]').click();
+  await control.locator('[data-og7="preflight-runtime-confirm"]').click();
+  await expect(control).toContainText('Résultat incertain');
+  await expect(
+    control.locator('[data-og7="preflight-runtime-start"]')
+  ).toBeDisabled();
+  recovered = true;
+  await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect(control).toContainText('En service');
+  expect(posts).toBe(1);
+});
+
 test('electric blue means an actual pending check and green stays scoped to its dated result', async ({
   page
 }) => {

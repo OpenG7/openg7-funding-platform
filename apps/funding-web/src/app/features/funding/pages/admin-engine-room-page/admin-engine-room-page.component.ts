@@ -54,6 +54,7 @@ import {
 import { EngineSupervisionComponent } from '../../components/engine-supervision/engine-supervision.component.js';
 import { EngineNextActionConsoleComponent } from '../../components/engine-supervision/engine-next-action-console.component.js';
 import { EnginePreflightDiagnosticsComponent } from '../../components/engine-supervision/engine-preflight-diagnostics.component.js';
+import { EnginePreflightRuntimeComponent } from '../../components/engine-supervision/engine-preflight-runtime.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 
 /** Funding supervision with contextual access to the shared destination editor. */
@@ -74,7 +75,8 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
     EngineConfigurationRingComponent,
     EngineSupervisionComponent,
     EngineNextActionConsoleComponent,
-    EnginePreflightDiagnosticsComponent
+    EnginePreflightDiagnosticsComponent,
+    EnginePreflightRuntimeComponent
   ],
   templateUrl: './admin-engine-room-page.component.html',
   styleUrl: './admin-engine-room-page.component.css',

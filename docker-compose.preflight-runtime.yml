@@ -1,0 +1,7 @@
+# Optional API-to-agent access; the agent and its Docker privileges stay outside the API.
+# Layer onto the existing identity/application stack after explicit agent provisioning.
+services:
+  api:
+    environment:
+      PREFLIGHT_RUNTIME_AGENT_URL: ${PREFLIGHT_RUNTIME_AGENT_URL:-}
+      PREFLIGHT_RUNTIME_AGENT_TOKEN: ${PREFLIGHT_RUNTIME_AGENT_TOKEN:-}

@@ -358,6 +358,9 @@
             @if (selected() === 'preflight' && !snapshot.preflight.available) {
               <p class="alert" role="status">{{ t('preflightUnavailable') }}</p>
             }
+            @if (selected() === 'preflight') {
+              <openg7-engine-preflight-runtime />
+            }
             @if (supervision(); as observations) {
               <openg7-engine-supervision [model]="observations" />
             }

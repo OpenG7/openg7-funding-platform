@@ -36,6 +36,7 @@ import { createAdminEmailHttpHandler } from '../admin-email.http.js';
 import { createAdminInsightsHttpHandler } from '../admin-insights.http.js';
 import { createAdminPilotageHttpHandler } from '../admin-pilotage.http.js';
 import { createAdminEngineRoomHttpHandler } from '../admin-engine-room.http.js';
+import { createPreflightRuntimeHttpHandler } from '../preflight-runtime.http.js';
 import { readEngineRoom } from '../admin-engine-room.service.js';
 import { readSponsorshipGoldenPath } from '../sponsorship-golden-path.service.js';
 import { createAdminAutomaticRunsHttpHandler } from '../admin-automatic-runs.http.js';
@@ -901,7 +902,33 @@ export const createAdminHttpHandlers = ({
       console.error(JSON.stringify(diagnostic))
   });
 
-  const handleAdminEngineRoomRequest = createAdminEngineRoomHttpHandler({
+  const handlePreflightRuntimeRequest = createPreflightRuntimeHttpHandler({
+    publicBaseOrigin,
+    isProduction,
+    ensureAdminAccess,
+    isOwner: (request) =>
+      adminIdentity
+        ? adminIdentity.identity(request)?.role === 'owner'
+        : !isProduction &&
+          resolveAdminAuthorization(request)?.source === 'session',
+    actor: getAdminAuditActor,
+    readBody,
+    writeJson,
+    audit: (actor, requestId) =>
+      insertAdminAuditLog(dbPool, {
+        actor,
+        action: 'preflight.runtime.start.requested',
+        entityType: 'preflight_runtime',
+        entityId: null,
+        summary: 'Preflight runtime start requested',
+        metadata: {
+          requestId,
+          environment: isProduction ? 'production' : 'development',
+          result: 'requested'
+        }
+      })
+  });
+  const readAdminEngineRoomRequest = createAdminEngineRoomHttpHandler({
     publicBaseOrigin,
     ensureAdminAccess,
     writeJson,
@@ -1088,7 +1115,9 @@ export const createAdminHttpHandlers = ({
     handleAdminAutomaticRunsRequest,
     handleAdminCampaignsRequest,
     handleAdminPublicationAutomationRequest,
-    handleAdminEngineRoomRequest,
+    handleAdminEngineRoomRequest: async (request, response) =>
+      (await handlePreflightRuntimeRequest(request, response)) ||
+      (await readAdminEngineRoomRequest(request, response)),
     handleAdminSponsorshipRefundRequest,
     handleAdminStripeBackfillRequest,
     handleAdminContributionActivityRequest,
