@@ -173,7 +173,7 @@
   "preflight": {
     "title": "Points de contrôle Preflight",
     "observedAt": "Relevé Funding",
-    "notWritable": "Ce point ne dispose pas d’un formulaire de modification dans Funding.",
+    "notWritable": "Le contrôle Connecteur Preflight permet au propriétaire d’activer ou de suspendre un raccordement préparé côté serveur.",
     "scope": "Les compteurs concernent le tenant global du connecteur, même lorsqu’un dossier est sélectionné.",
     "procedureTitle": "Prochaine étape autorisée",
     "procedure": "Transmettez le constat à la personne responsable de la configuration serveur. Elle vérifie le mode de raccordement, les accès et les préconditions dans la procédure propriétaire avant toute activation. Relisez ensuite les observations; la salle ne change ni secret ni service.",
@@ -228,5 +228,34 @@
     "confirmation": "Confirmer le démarrage sur la cible et dans l’environnement affichés ? Les traitements déjà configurés peuvent reprendre.",
     "confirm": "Confirmer le démarrage",
     "cancel": "Annuler"
+  },
+  "connectorControl": {
+    "title": "Connecteur Preflight",
+    "description": "Pilote les missions de préparation privée et la récupération des propositions. Aucune approbation ni publication.",
+    "loading": "Vérification…",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "unknown": "État inconnu",
+    "ownerOrSetup": "L’activation exige un propriétaire et une configuration serveur prête.",
+    "activate": "Activer le connecteur",
+    "suspend": "Suspendre le connecteur",
+    "confirmation": "Confirmer le changement du connecteur",
+    "activateHelp": "Activer les nouvelles missions et reprendre les missions en attente ? Des coûts de préparation peuvent être engagés selon le budget serveur. Aucun rattrapage historique automatique.",
+    "suspendHelp": "Suspendre les nouveaux traitements ? Les missions sont conservées. Un appel déjà parti peut se terminer; les missions distantes ne sont pas annulées.",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "refresh": "Actualiser l’état",
+    "uncertain": "Résultat à réconcilier. Actualisez l’état avant toute nouvelle commande.",
+    "blockers": {
+      "not_configured": "Le pilotage doit être autorisé et les accès Preflight configurés côté serveur.",
+      "schema_required": "La base, la migration 074 et les droits du connecteur doivent être préparés.",
+      "relay_unavailable": "Aucun signal récent du relais. Démarrez le relais Funding configuré, puis actualisez.",
+      "connection_unavailable": "La connexion authentifiée à Preflight est indisponible."
+    },
+    "errors": {
+      "unavailable": "Impossible de confirmer le résultat. Actualisez l’état pour vérifier la demande.",
+      "connection": "La vérification des accès Preflight a échoué. Faites vérifier la connexion, puis actualisez.",
+      "conflict": "L’état ou les prérequis ont changé. Vérifiez l’état actualisé avant de confirmer à nouveau."
+    }
   }
 }

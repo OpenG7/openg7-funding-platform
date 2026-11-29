@@ -21,6 +21,7 @@ import type {
   PublicationFeedId
 } from '@openg7/funding-core';
 
+import { EnginePreflightConnectorComponent } from '../../components/engine-supervision/engine-preflight-connector.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminGoldenPathComponent } from '../../components/admin-golden-path/admin-golden-path.component.js';
 import { AdminOperationalQueueComponent } from '../../components/admin-operational-queue/admin-operational-queue.component.js';
@@ -77,7 +78,8 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
     EngineSupervisionComponent,
     EngineNextActionConsoleComponent,
     EnginePreflightDiagnosticsComponent,
-    EnginePreflightRuntimeComponent
+    EnginePreflightRuntimeComponent,
+    EnginePreflightConnectorComponent
   ],
   templateUrl: './admin-engine-room-page.component.html',
   styleUrl: './admin-engine-room-page.component.css',

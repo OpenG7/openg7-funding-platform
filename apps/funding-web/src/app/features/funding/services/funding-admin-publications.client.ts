@@ -28,11 +28,45 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
-import { errorMessageFromResponse } from './funding-admin-response.js';
+import {
+  errorDetailsFromResponse,
+  errorMessageFromResponse
+} from './funding-admin-response.js';
 
 /** Funding admin publication preparation and delivery endpoints; authentication belongs to the shared session. */
 export class FundingAdminPublicationsClient {
   constructor(private readonly session: FundingAdminSession) {}
+
+  async preflightConnector(
+    input?: import('@openg7/funding-core').PreflightConnectorControlRequest,
+    requestId?: string
+  ): Promise<
+    | import('@openg7/funding-core').PreflightConnectorControlStatus
+    | {
+        receipt: NonNullable<
+          import('@openg7/funding-core').PreflightConnectorControlStatus['receipt']
+        >;
+      }
+  > {
+    const response = await this.session.requestAdminJson(
+      '/admin/engine-room/preflight-connector' +
+        (requestId ? '?requestId=' + encodeURIComponent(requestId) : ''),
+      {
+        auth: 'saved',
+        cache: 'no-store',
+        ...(input ? { method: 'POST' as const, body: input } : {})
+      }
+    );
+    if (!response.ok) {
+      const { code } = await errorDetailsFromResponse(response);
+      throw new AdminDashboardRequestError(
+        response.status,
+        code ?? 'PREFLIGHT_CONTROL_UNAVAILABLE',
+        code
+      );
+    }
+    return response.json();
+  }
 
   async preflightRuntime(
     input?: import('@openg7/funding-core').PreflightRuntimeStartRequest,

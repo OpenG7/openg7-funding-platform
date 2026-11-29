@@ -1,3 +1,6 @@
+import { createConnectorControl } from '../preflight/activation.js';
+import { createConnectorControlHttpHandler } from '../preflight/activation-http.js';
+import { PreflightClient } from '../preflight/client.js';
 import { readFlowMeasurement } from '../admin-flow-measurement.repository.js';
 import { reconcileEmailDelivery } from '../email-delivery-reconciliation.repository.js';
 import { createAdminAccountingHttpHandler } from '../admin-accounting.http.js';
@@ -496,9 +499,31 @@ export const createAdminHttpHandlers = ({
       reportFailure: (message, error) => console.error(message, error)
     });
 
+  const connectorControl = createConnectorControl(
+    dbPool,
+    preflightConfig ?? { enabled: false },
+    async () => {
+      if (!preflightConfig?.enabled)
+        throw new Error('PREFLIGHT_NOT_CONFIGURED');
+      await new PreflightClient(preflightConfig).listProposals(1, 1);
+    }
+  );
+  const handleConnectorControl = createConnectorControlHttpHandler({
+    publicBaseOrigin,
+    ensureAdminAccess,
+    readBody,
+    writeJson,
+    actor: getAdminAuditActor,
+    isOwner: (request) =>
+      adminIdentity
+        ? adminIdentity.identity(request)?.role === 'owner'
+        : !isProduction &&
+          resolveAdminAuthorization(request)?.source === 'session',
+    control: connectorControl
+  });
   const handlePreflightRequest = createPreflightHttpHandler({
     publicBaseOrigin,
-    enabled: preflightConfig?.enabled === true,
+    enabled: () => connectorControl.enabled(),
     ensureAdminAccess,
     writeJson,
     listPreparations: (id) => {
@@ -932,13 +957,13 @@ export const createAdminHttpHandlers = ({
     publicBaseOrigin,
     ensureAdminAccess,
     writeJson,
-    read: (scope) =>
+    read: async (scope) =>
       readEngineRoom(
         {
           publications: publicationAutomation
             ? (filter) => publicationAutomation.state(undefined, filter)
             : null,
-          connectorEnabled: preflightConfig?.enabled === true,
+          connectorEnabled: await connectorControl.enabled(),
           localPreparationEnabled: !!publicationWorkshop,
           goldenPath: (id) => readSponsorshipGoldenPath(dbPool, id),
           flowMeasurement: (scope) => readFlowMeasurement(dbPool, scope),
@@ -1116,6 +1141,7 @@ export const createAdminHttpHandlers = ({
     handleAdminCampaignsRequest,
     handleAdminPublicationAutomationRequest,
     handleAdminEngineRoomRequest: async (request, response) =>
+      (await handleConnectorControl(request, response)) ||
       (await handlePreflightRuntimeRequest(request, response)) ||
       (await readAdminEngineRoomRequest(request, response)),
     handleAdminSponsorshipRefundRequest,

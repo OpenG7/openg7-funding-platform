@@ -470,6 +470,13 @@ export class FundingAdminService {
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {
     return this.publicationsClient.engineRoom(scope);
   }
+  preflightConnector(
+    input?: import('@openg7/funding-core').PreflightConnectorControlRequest,
+    requestId?: string
+  ) {
+    return this.publicationsClient.preflightConnector(input, requestId);
+  }
+
   preflightRuntime(
     input?: import('@openg7/funding-core').PreflightRuntimeStartRequest,
     requestId?: string

@@ -429,6 +429,10 @@
               [hidden]="selected() !== 'preflight'"
               (observed)="preflightRuntime.set($event)"
             />
+            <openg7-engine-preflight-connector
+              [hidden]="selected() !== 'preflight'"
+              (changed)="load(true)"
+            />
             @if (supervision(); as observations) {
               <openg7-engine-supervision [model]="observations" />
             }

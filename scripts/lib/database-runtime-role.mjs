@@ -89,7 +89,7 @@ BEGIN
         'sponsor_media_analysis_suggestions','sponsor_media_analysis_reviews',
         'sponsor_media_analysis_requests','sponsorship_information_request_receipts',
         'expense_creation_receipts','admin_sponsorship_consent_records',
-        'preflight_workshop_proposals','preflight_workshop_requests','preflight_workshop_adoptions') THEN
+        'preflight_connector_commands','preflight_workshop_proposals','preflight_workshop_requests','preflight_workshop_adoptions') THEN
         EXECUTE format('GRANT UPDATE ON TABLE public.%I TO %I', item.relname, runtime_name);
       END IF;
     END IF;

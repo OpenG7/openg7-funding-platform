@@ -51,6 +51,10 @@ export async function runPreflightWorker(
       (env.FUNDING_PLATFORM_ENV ?? env.NODE_ENV) === 'production'
     );
     await assertPreflightSchema(pool);
+    if (config.administrativeControl)
+      await pool.query(
+        'SELECT tenant_id,enabled,version FROM preflight_connector_settings LIMIT 0'
+      );
     console.info(JSON.stringify({ event: 'preflight.worker_started' }));
     while (!stopping) {
       await worker.tick();

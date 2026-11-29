@@ -582,7 +582,9 @@ for (const [locale, width] of [
       await expect(content).toHaveAttribute('data-og7-id', section);
       await expect(content.locator('input, select, textarea')).toHaveCount(0);
       await expect(content).toContainText(
-        locale === 'en' ? 'no editing form' : 'pas d’un formulaire'
+        locale === 'en'
+          ? 'server-provisioned connection'
+          : 'raccordement préparé côté serveur'
       );
       if (section === 'relay') {
         await expect(
@@ -2933,4 +2935,172 @@ test.describe('Preflight commissioning instrument', () => {
       });
     }
   }
+});
+
+test('Preflight connector activates only after confirmation, suspends and reconciles a lost response', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  let enabled = false;
+  let version = 0;
+  let receipt: { requestId: string; enabled: boolean; version: number } | null =
+    null;
+  const commands: Record<string, unknown>[] = [];
+  let loseResponse = false;
+  await page.route(
+    '**/api/admin/engine-room/preflight-connector*',
+    async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        const input = request.postDataJSON();
+        commands.push(input);
+        enabled = input.enabled;
+        version++;
+        receipt = { requestId: input.requestId, enabled, version };
+        if (loseResponse) return route.abort('failed');
+        return route.fulfill({ json: { receipt } });
+      }
+      return route.fulfill({
+        json: {
+          enabled,
+          version,
+          target: 'synthetic-tenant',
+          observedAt: new Date().toISOString(),
+          canChange: true,
+          blockers: [],
+          receipt:
+            new URL(request.url()).searchParams.get('requestId') ===
+            receipt?.requestId
+              ? receipt
+              : null
+        }
+      });
+    }
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  const toggle = panel.locator('[data-og7="connector-toggle"]');
+  await expect(toggle).toHaveText('Activer le connecteur');
+  await toggle.click();
+  await expect(panel.locator('[data-og7="connector-confirm"]')).toBeFocused();
+  expect(commands).toHaveLength(0);
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(toggle).toHaveText('Suspendre le connecteur');
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({
+    enabled: true,
+    expectedVersion: 0,
+    target: 'synthetic-tenant',
+    confirmation: 'ACTIVATE_PREFLIGHT_CONNECTOR'
+  });
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .include('[data-og7="preflight-connector-control"]')
+        .analyze()
+    ).violations
+  ).toEqual([]);
+  await page.screenshot({
+    path: test.info().outputPath('preflight-connector-mobile.png')
+  });
+  loseResponse = true;
+  await toggle.click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(toggle).toHaveText('Activer le connecteur');
+  expect(commands).toHaveLength(2);
+  expect(commands[1]).toMatchObject({
+    enabled: false,
+    expectedVersion: 1,
+    confirmation: 'SUSPEND_PREFLIGHT_CONNECTOR'
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+});
+
+test('Preflight connector presents provisioning and relay blockers without a mutation', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  let blockers = ['not_configured'];
+  let canChange = false;
+  await page.route('**/api/admin/engine-room/preflight-connector*', (route) =>
+    route.fulfill({
+      json: {
+        enabled: false,
+        version: 0,
+        target: 'synthetic-tenant',
+        canChange,
+        blockers,
+        receipt: null,
+        observedAt: new Date().toISOString()
+      }
+    })
+  );
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  await expect(panel).toContainText('Le pilotage doit être autorisé');
+  await expect(panel.locator('[data-og7="connector-toggle"]')).toHaveCount(0);
+  canChange = true;
+  blockers = ['relay_unavailable'];
+  await panel.locator('[data-og7="connector-refresh"]').click();
+  await expect(panel).toContainText('Aucun signal récent du relais');
+  await expect(panel.locator('[data-og7="connector-toggle"]')).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+});
+
+test('Preflight connector keeps an OAuth failure actionable and an unresolved response blocked in English', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  await page.addInitScript(() => localStorage.setItem('openg7.language', 'en'));
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let posts = 0;
+  await page.route('**/api/admin/engine-room/preflight-connector*', (route) => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      return posts === 1
+        ? route.fulfill({
+            status: 503,
+            json: { code: 'PREFLIGHT_CONTROL_CONNECTION_UNAVAILABLE' }
+          })
+        : route.abort('failed');
+    }
+    return route.fulfill({
+      json: {
+        enabled: false,
+        version: 0,
+        target: 'synthetic-tenant',
+        observedAt: new Date().toISOString(),
+        canChange: true,
+        blockers: [],
+        receipt: null
+      }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  const toggle = panel.locator('[data-og7="connector-toggle"]');
+  await expect(toggle).toHaveText('Activate connector');
+  await toggle.click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(panel.getByRole('alert')).toContainText(
+    'Preflight access verification failed'
+  );
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toBeFocused();
+  expect(posts).toBe(1);
+  await toggle.click();
+  await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(panel).toContainText('Result requires reconciliation');
+  await expect(toggle).toHaveCount(0);
+  await panel.locator('[data-og7="connector-refresh"]').click();
+  await expect(panel).toContainText('Result requires reconciliation');
+  expect(posts).toBe(2);
 });

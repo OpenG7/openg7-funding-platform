@@ -173,7 +173,7 @@
   "preflight": {
     "title": "Preflight checkpoints",
     "observedAt": "Funding snapshot",
-    "notWritable": "This checkpoint has no editing form in Funding.",
+    "notWritable": "The Preflight connector control lets an owner activate or suspend a server-provisioned connection.",
     "scope": "Counters cover the connector's global tenant, including when a dossier is selected.",
     "procedureTitle": "Next authorized step",
     "procedure": "Share the observation with the person responsible for server configuration. They review connection mode, access and prerequisites in the owning procedure before any activation. Reread observations afterwards; this room changes no secrets or services.",
@@ -228,5 +228,34 @@
     "confirmation": "Confirm startup on the displayed target and environment? Previously configured processing may resume.",
     "confirm": "Confirm startup",
     "cancel": "Cancel"
+  },
+  "connectorControl": {
+    "title": "Preflight connector",
+    "description": "Controls private preparation missions and proposal retrieval. No approval or publication.",
+    "loading": "Checking…",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "unknown": "Unknown state",
+    "ownerOrSetup": "Activation requires an owner and a ready server configuration.",
+    "activate": "Activate connector",
+    "suspend": "Suspend connector",
+    "confirmation": "Confirm connector change",
+    "activateHelp": "Enable new missions and resume pending missions? Preparation costs may be incurred within the server budget. No automatic historical backfill.",
+    "suspendHelp": "Suspend new processing? Missions are retained. An in-flight call may finish; remote missions are not cancelled.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "refresh": "Refresh status",
+    "uncertain": "Result requires reconciliation. Refresh status before issuing another command.",
+    "blockers": {
+      "not_configured": "Control must be permitted and Preflight access configured on the server.",
+      "schema_required": "Prepare the database, migration 074 and connector privileges.",
+      "relay_unavailable": "No recent relay signal. Start the configured Funding relay, then refresh.",
+      "connection_unavailable": "Authenticated access to Preflight is unavailable."
+    },
+    "errors": {
+      "unavailable": "Unable to confirm the result. Refresh status to reconcile the request.",
+      "connection": "Preflight access verification failed. Have the connection checked, then refresh.",
+      "conflict": "The state or prerequisites changed. Review the refreshed status before confirming again."
+    }
   }
 }

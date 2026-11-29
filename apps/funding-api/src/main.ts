@@ -515,6 +515,10 @@ try {
     await publicationWorkshop?.ready();
     if (preflightConfig.enabled) {
       await assertPreflightSchema(dbPool);
+      if (preflightConfig.administrativeControl)
+        await dbPool.query(
+          'SELECT tenant_id,enabled,version FROM preflight_connector_settings LIMIT 0'
+        );
     }
     await assertPreparationReadiness(dbPool, 'approve');
     await assertPreparationAssistanceReadiness(dbPool);

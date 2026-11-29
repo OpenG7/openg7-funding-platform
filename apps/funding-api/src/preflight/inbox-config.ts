@@ -84,6 +84,8 @@ export function loadPreflightInboxConfig(
     connection: loadPreflightConfig({
       ...env,
       PREFLIGHT_ENABLED: enabled === 'true' ? 'true' : 'false',
+      PREFLIGHT_CONTROL_ENABLED: 'false',
+      PREFLIGHT_WORKSHOP_ENABLED: 'false',
       ...(enabled === 'true'
         ? { PREFLIGHT_CLIENT_SECRET: clientSecret(env) }
         : {})
@@ -99,6 +101,8 @@ export function loadPreflightWorkshopConfig(
   return loadPreflightConfig({
     ...env,
     PREFLIGHT_ENABLED: env.PREFLIGHT_WORKSHOP_ENABLED,
+    PREFLIGHT_CONTROL_ENABLED: 'false',
+    PREFLIGHT_WORKSHOP_ENABLED: 'false',
     ...(env.PREFLIGHT_WORKSHOP_ENABLED === 'true'
       ? { PREFLIGHT_CLIENT_SECRET: clientSecret(env) }
       : {})

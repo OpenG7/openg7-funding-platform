@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 export interface ProducerSettings {
   readonly enabled: boolean;
+  readonly administrativeControl?: boolean;
+  readonly initiallyEnabled?: boolean;
   readonly tenantId: string;
   readonly maxCostUsd: number;
 }
@@ -9,7 +11,10 @@ export interface ProducerSettings {
 export function producerSettingsFromEnv(
   env: NodeJS.ProcessEnv = process.env
 ): ProducerSettings {
-  if (env.PREFLIGHT_ENABLED !== 'true')
+  if (
+    env.PREFLIGHT_ENABLED !== 'true' &&
+    env.PREFLIGHT_CONTROL_ENABLED !== 'true'
+  )
     return { enabled: false, tenantId: '', maxCostUsd: 0 };
   const tenantId = (env.PREFLIGHT_TENANT_ID ?? '').trim();
   const maxCostUsd = Number(env.PREFLIGHT_MAX_COST_USD ?? '0.5');
@@ -21,7 +26,17 @@ export function producerSettingsFromEnv(
     maxCostUsd > 100
   )
     throw new Error('PREFLIGHT_SOURCE_CONFIGURATION_INVALID');
-  return { enabled: true, tenantId, maxCostUsd };
+  return {
+    enabled: true,
+    tenantId,
+    maxCostUsd,
+    ...(env.PREFLIGHT_CONTROL_ENABLED === 'true'
+      ? {
+          administrativeControl: true,
+          initiallyEnabled: env.PREFLIGHT_ENABLED === 'true'
+        }
+      : {})
+  };
 }
 
 export function stableJson(value: unknown): string {
