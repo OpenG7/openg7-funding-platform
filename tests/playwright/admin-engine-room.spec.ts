@@ -194,7 +194,6 @@ test('Preflight reconciles a lost response without replaying the start', async (
   expect(posts).toBe(1);
 });
 
-
 test('electric blue means an actual pending check and green stays scoped to its dated result', async ({
   page
 }) => {
