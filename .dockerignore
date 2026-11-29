@@ -18,6 +18,7 @@ var
 *.log
 *.tsbuildinfo
 .codex-logs
+.local/preflight-runtime
 backups
 traefik/acme
 traefik/certs

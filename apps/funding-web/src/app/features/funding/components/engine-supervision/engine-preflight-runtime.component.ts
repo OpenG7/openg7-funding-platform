@@ -9,6 +9,7 @@ import {
   afterNextRender,
   effect,
   inject,
+  output,
   signal,
   untracked,
   viewChild
@@ -17,6 +18,7 @@ import type { PreflightRuntimeStatus } from '@openg7/funding-core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 
 /** Operational control, separate from editorial preparation and publication. */
 @Component({
@@ -94,6 +96,9 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     :host {
       display: block;
     }
+    :host([hidden]) {
+      display: none;
+    }
     section {
       padding: 1rem;
       border: 1px solid var(--admin-border, #64748b);
@@ -131,6 +136,7 @@ export class EnginePreflightRuntimeComponent {
   private readonly startButton =
     viewChild<ElementRef<HTMLButtonElement>>('startButton');
   readonly status = signal<PreflightRuntimeStatus | null>(null);
+  readonly observed = output<PreflightRuntimeStatus | null>();
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly confirming = signal(false);
@@ -142,6 +148,7 @@ export class EnginePreflightRuntimeComponent {
     this.destroyRef.onDestroy(() => {
       this.generation++;
       clearTimeout(this.timer);
+      this.observed.emit(null);
     });
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
     effect(() => {
@@ -150,6 +157,7 @@ export class EnginePreflightRuntimeComponent {
         this.generation++;
         clearTimeout(this.timer);
         this.status.set(null);
+        this.observed.emit(null);
         this.pendingId.set(null);
         this.confirming.set(false);
         this.busy.set(false);
@@ -186,6 +194,7 @@ export class EnginePreflightRuntimeComponent {
       );
       if (this.destroyRef.destroyed || generation !== this.generation) return;
       this.status.set(current);
+      this.observed.emit(current);
       this.error.set(false);
       if (
         current.operation?.state === 'succeeded' ||
@@ -194,10 +203,18 @@ export class EnginePreflightRuntimeComponent {
         this.pendingId.set(null);
       if (current.operation?.state === 'starting' && this.polls++ < 40)
         this.timer = setTimeout(() => void this.refresh(), 4000);
-    } catch {
+      else if (current.operation?.state !== 'starting')
+        this.timer = setTimeout(() => void this.refresh(), 15000);
+    } catch (error) {
       if (!this.destroyRef.destroyed && generation === this.generation) {
         this.status.set(null);
+        this.observed.emit(null);
         this.error.set(true);
+        if (
+          !(error instanceof AdminDashboardRequestError) ||
+          ![401, 403].includes(error.status)
+        )
+          this.timer = setTimeout(() => void this.refresh(), 15000);
       }
     } finally {
       if (!this.destroyRef.destroyed && generation === this.generation)

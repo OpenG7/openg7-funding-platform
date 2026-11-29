@@ -170,6 +170,10 @@ Il nécessite un agent facultatif, configuré séparément en local ou en produc
 voir le [runbook de démarrage](../operations/preflight-runtime.md).
 Il affiche l’état observé des conteneurs et le reçu de commande, sans déduire
 la disponibilité du raccordement ou une autorisation éditoriale.
+La turbine utilise cette même observation datée pour son voyant d’exécution et
+sa rotation : uniquement la cible `preflight` saine, relue toutes les quinze
+secondes et valable quarante-cinq secondes. Une erreur efface ce signal; la
+réduction des animations conserve le voyant et le texte sans rotation.
 
 La turbine Preflight ouvre **Raccordement**, **Atelier Funding** et **Relais et
 attente** dans le même panneau modal accessible que les destinations. Les fiches
