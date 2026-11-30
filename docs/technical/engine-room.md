@@ -258,6 +258,14 @@ relecture simple ne supprime pas ce bilan; un reçu serveur correspondant le mar
 réconcilié sans renvoyer la commande. Le bilan est remplacé à la tentative suivante
 et effacé au changement de session. Il ne constitue ni une preuve de santé distante
 ni un historique persistant des commandes.
+Le bilan donne aussi une marche à suivre par cause : vérifications des accès
+OAuth et du service, audit/base, configuration serveur, relais Funding, conflit
+d’état, autorisation ou requête invalide. Chaque cas précise quoi vérifier, vers
+quel responsable ou contrôle se diriger, et ce qui doit être établi avant une
+nouvelle tentative. Le bouton d’actualisation intégré reste une lecture seule.
+Une réponse incertaine impose d’abord la recherche du reçu; un incident réconcilié
+ne propose pas de réparer ou de rejouer une commande déjà confirmée. Les causes
+non diagnostiquées restent explicites et orientent vers une investigation serveur.
 
 Le contrôle affiche un voyant et un statut annoncés aux technologies d’assistance :
 gris pour un état désactivé ou inconnu, ambre pour la confirmation, une demande en

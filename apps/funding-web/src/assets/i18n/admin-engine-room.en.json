@@ -262,6 +262,61 @@
   "connectorControl": {
     "report": {
       "title": "Attempt report",
+      "repairTitle": "How to repair or investigate",
+      "directionTitle": "Where to go and who can help",
+      "verifyTitle": "Before another attempt",
+      "guidance": {
+        "connection": {
+          "repair": "Have the Preflight service address, its reachability from Funding and OAuth access checked: client validity, permissions and credential expiry. This report cannot determine which of these checks failed.",
+          "direction": "Contact the owner of the Funding → Preflight server connection with the attempt reference above. Access is repaired on the server; no secret should be entered in this modal.",
+          "verify": "After correction, refresh the state and review prerequisites. Confirm another command only once its blockers are cleared."
+        },
+        "audit": {
+          "repair": "Have Funding database access and audit write permissions checked. The server rejected the command because it could not record the audit; do not disable auditing to bypass the rejection.",
+          "direction": "Funding operations owner: inspect API and database logs using the attempt reference, then restore audit recording.",
+          "verify": "Refresh the state after intervention. The next command must be auditable before another confirmation."
+        },
+        "setup": {
+          "repair": "Have administrative control authorization, Preflight access and connector database preparation checked. Missing configuration must be prepared on the server.",
+          "direction": "Funding server configuration owner: follow the connection procedure, including required permissions and migrations. This modal does not change that configuration.",
+          "verify": "Refresh the state: displayed prerequisites must be satisfied and the command available before confirming again."
+        },
+        "relay": {
+          "repair": "Have the configured Funding relay checked for a recent signal compatible with connector control. Starting only the remote Preflight service does not restore that signal.",
+          "direction": "Funding relay process owner: check its configuration and logs. Also consult Relay and queue to review the last observed signal.",
+          "verify": "Return to Connection and refresh the state. The relay blocker must be cleared before confirming activation."
+        },
+        "conflict": {
+          "repair": "Refresh the state: another decision or changed prerequisites may have made your confirmation outdated. Compare the last known state with your intended action.",
+          "direction": "Stay in this control and use Refresh state below. If a prerequisite is blocked, have the responsible owner address that blocker.",
+          "verify": "If the intended state is already reached, no new command is needed. Otherwise review the state and prerequisites, then confirm a new decision."
+        },
+        "denied": {
+          "repair": "Check that you are using an authorized owner session. Sign in again if your session or permissions changed; a reader role cannot issue this command.",
+          "direction": "An owner can review your role in Access and sessions. If the role is correct and rejection persists, the API owner should inspect access checks using the attempt reference.",
+          "verify": "A valid session and server authorization must be confirmed. Refresh the state before another confirmation."
+        },
+        "invalid": {
+          "repair": "Reload the application to use its current version. If rejection persists, have UI/API compatibility and request format checked.",
+          "direction": "Funding application maintainer: provide the attempt reference and requested action. Do not manually edit a request to bypass validation.",
+          "verify": "After correction, refresh the state and review prerequisites before preparing another confirmation."
+        },
+        "unavailable": {
+          "repair": "The exact cause is unknown. First refresh the state to look for the receipt; a missing response does not prove the command failed.",
+          "direction": "Use Refresh state below. If reading remains unavailable, the Funding API owner should inspect service availability and logs using the attempt reference.",
+          "verify": "Do not resend the command until its result is established. A receipt check or server investigation must resolve uncertainty."
+        },
+        "uncertain": {
+          "repair": "Do not try to activate or suspend again. Refresh the state to find the receipt for this same attempt; the command may already have been applied.",
+          "direction": "Use Refresh state below. If no receipt establishes the result, provide the reference to the Funding API owner for server reconciliation.",
+          "verify": "Wait for a definite result. A recovered receipt updates this report without resending the command; no automatic retry is issued."
+        },
+        "reconciled": {
+          "repair": "This command needs no repair: its server receipt was recovered after the response incident.",
+          "direction": "Review the last known state above and use Refresh state if needed. Remote health and missions have their own diagnostics.",
+          "verify": "Do not replay this attempt. A different decision requires a new confirmation based on the current state."
+        }
+      },
       "rejected": "Command rejected",
       "uncertain": "Result not confirmed",
       "reconciled": "Incident reconciled · command confirmed by server receipt",
@@ -273,6 +328,7 @@
       "scope": "This report describes the command and configured state. It confirms neither remote health nor mission execution.",
       "reasons": {
         "connection": "Preflight access verification failed.",
+        "relay": "The Funding relay does not provide the signal required for this activation.",
         "audit": "The server could not record the required audit.",
         "setup": "The required server configuration is not ready.",
         "conflict": "The state or prerequisites changed since confirmation.",

@@ -173,7 +173,22 @@ import { TurbineSound } from './turbine-sound.js';
               </dd>
             </div>
           </dl>
-          <p>{{ t('report.next.' + report.outcome) }}</p>
+          <div data-og7="connector-repair-plan">
+            <h5>{{ t('report.repairTitle') }}</h5>
+            <p>{{ t('report.guidance.' + repairKey() + '.repair') }}</p>
+            <h5>{{ t('report.directionTitle') }}</h5>
+            <p>{{ t('report.guidance.' + repairKey() + '.direction') }}</p>
+            <h5>{{ t('report.verifyTitle') }}</h5>
+            <p>{{ t('report.guidance.' + repairKey() + '.verify') }}</p>
+            <button
+              type="button"
+              data-og7="connector-report-refresh"
+              [disabled]="busy()"
+              (click)="refresh()"
+            >
+              {{ t('refresh') }}
+            </button>
+          </div>
           <p class="status-scope">{{ t('report.scope') }}</p>
         </section>
       }
@@ -223,6 +238,11 @@ import { TurbineSound } from './turbine-sound.js';
       }
       .attempt-report dd {
         margin: 0.2rem 0 0;
+      }
+      .attempt-report h5 {
+        margin: 1rem 0 0.3rem;
+        font-size: 0.9rem;
+        color: #ffe2a3;
       }
       .attempt-report code {
         font-size: 0.8rem;
@@ -374,6 +394,12 @@ export class EnginePreflightConnectorComponent {
     reason: string;
     outcome: 'rejected' | 'uncertain' | 'reconciled';
   } | null>(null);
+  readonly repairKey = computed(() => {
+    const report = this.attemptReport();
+    return report?.outcome === 'rejected'
+      ? report.reason
+      : (report?.outcome ?? 'unavailable');
+  });
   readonly operation = signal<'activating' | 'suspending' | null>(null);
   readonly phase = computed(() => {
     if (this.operation()) return this.operation()!;
@@ -439,6 +465,7 @@ export class EnginePreflightConnectorComponent {
     if (error.message.includes('CONNECTION_UNAVAILABLE')) return 'connection';
     if (error.message.includes('AUDIT_UNAVAILABLE')) return 'audit';
     if (error.message.includes('NOT_CONFIGURED')) return 'setup';
+    if (error.message.includes('RELAY_UNAVAILABLE')) return 'relay';
     if (error.status === 409) return 'conflict';
     if (error.status === 403) return 'denied';
     if ([400, 415].includes(error.status)) return 'invalid';
@@ -626,7 +653,7 @@ export class EnginePreflightConnectorComponent {
           if (this.destroyRef.destroyed || !this.active()) return;
           const summary = this.attemptSummary()?.nativeElement;
           if (summary) {
-            summary.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            summary.scrollIntoView({ block: 'start', behavior: 'instant' });
             summary.focus({ preventScroll: true });
           } else (this.toggle() ?? this.refreshButton())?.nativeElement.focus();
         });

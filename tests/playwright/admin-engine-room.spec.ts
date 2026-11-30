@@ -3923,7 +3923,14 @@ for (const scenario of [
     await expect(report.locator('time')).toHaveAttribute('datetime', /^\d{4}-/);
     await expect(report.locator('code')).toHaveText(/^[a-f0-9-]{36}$/);
     const reference = await report.locator('code').textContent();
-    await panel.locator('[data-og7="connector-refresh"]').click();
+    await expect(
+      report.locator('[data-og7="connector-repair-plan"]')
+    ).toContainText(
+      scenario.locale === 'en'
+        ? 'If the intended state is already reached'
+        : 'Si l’état souhaité est déjà atteint'
+    );
+    await report.locator('[data-og7="connector-report-refresh"]').click();
     await expect(report.locator('code')).toHaveText(reference!);
     await expect(dialog).toBeVisible();
     expect(
@@ -3939,6 +3946,75 @@ for (const scenario of [
     expect(posts).toBe(1);
   });
 }
+
+test('connector repair directions identify the responsible owner without issuing repair commands', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  const failures = [
+    {
+      code: 'PREFLIGHT_CONTROL_AUDIT_UNAVAILABLE',
+      status: 503,
+      advice: 'droits d’écriture de l’audit'
+    },
+    {
+      code: 'PREFLIGHT_CONTROL_NOT_CONFIGURED',
+      status: 503,
+      advice: 'pilotage administratif'
+    },
+    {
+      code: 'PREFLIGHT_CONTROL_RELAY_UNAVAILABLE',
+      status: 409,
+      advice: 'Responsable du processus relais Funding'
+    },
+    { code: 'FORBIDDEN', status: 403, advice: 'Accès et sessions' },
+    {
+      code: 'INVALID_REQUEST',
+      status: 400,
+      advice: 'compatibilité de l’interface et de l’API'
+    }
+  ];
+  let failure = failures[0];
+  let posts = 0;
+  await page.route('**/api/admin/engine-room/preflight-connector*', (route) => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      return route.fulfill({
+        status: failure.status,
+        json: { code: failure.code }
+      });
+    }
+    return route.fulfill({
+      json: {
+        enabled: false,
+        version: 1,
+        target: 'synthetic-tenant',
+        observedAt: new Date().toISOString(),
+        canChange: true,
+        blockers: [],
+        receipt: null
+      }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'connector').click();
+  await page.locator('[data-og7="preflight-open-connector-control"]').click();
+  const panel = page
+    .getByRole('dialog')
+    .locator('[data-og7="preflight-connector-control"]');
+  const report = panel.locator('[data-og7="connector-attempt-report"]');
+  for (const [index, item] of failures.entries()) {
+    failure = item;
+    await panel.locator('[data-og7="connector-toggle"]').click();
+    await panel.locator('[data-og7="connector-confirm"]').click();
+    await expect(report).toHaveAttribute('data-outcome', 'rejected');
+    await expect(
+      report.locator('[data-og7="connector-repair-plan"]')
+    ).toContainText(item.advice);
+    await report.locator('[data-og7="connector-report-refresh"]').click();
+    expect(posts).toBe(index + 1);
+  }
+});
 
 test('Preflight connector keeps an OAuth failure actionable and an unresolved response blocked in English', async ({
   page
@@ -4002,6 +4078,9 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   const report = panel.locator('[data-og7="connector-attempt-report"]');
   await expect(report).toHaveAttribute('data-outcome', 'rejected');
   await expect(report).toContainText('Preflight access verification failed');
+  await expect(
+    report.locator('[data-og7="connector-repair-plan"]')
+  ).toContainText('OAuth');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
@@ -4013,6 +4092,9 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
   await expect(report).toHaveAttribute('data-outcome', 'uncertain');
+  await expect(
+    report.locator('[data-og7="connector-repair-plan"]')
+  ).toContainText('Do not try to activate or suspend again');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
