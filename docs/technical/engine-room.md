@@ -167,6 +167,25 @@ réservé aux anneaux et au décor. Les voyants sont décoratifs et masqués aux
 lecteurs d’écran : les textes voisins restent la source accessible de l’état.
 Aucun clignotement, tracé de signal ou effet d’exécution n’est simulé.
 
+Le composant graphique partagé des turbines utilise un SVG en couches : socle
+biseauté, corps arrière à ailettes et conduits, couronnes métalliques concentriques,
+segments lumineux, chambre sombre, douze pales courbes et noyau vitré fixe. Chaque
+instance possède ses propres identifiants de dégradés et de géométrie, alloués par
+application sans accès navigateur au rendu initial. Les dimensions et contrôles
+existants sont conservés, y compris dans la miniature.
+
+La mécanique distingue son éclairage architectural discret (or pour G7, cyan pour
+les autres identifiants) de l’énergie observée. Arrêt et état inconnu restent gris
+atténué; attention utilise l’ambre et erreur le rouge. Les signaux vérifiés éclairent
+l’énergie en cyan; une exécution observée ajoute un diagnostic vert. Cette palette
+locale ne modifie pas celle des cartes et voyants voisins. L’entrée dans l’état
+d’exécution observée répartit les transitions lumineuses de la couronne au socle
+sur moins d’une seconde; elle ne commande aucun service et ne crée aucun état de
+démarrage. Seul le groupe des pales tourne; le noyau et les couronnes restent fixes.
+La sélection conserve son bref retour visuel existant, distinct du fonctionnement
+continu. Le mouvement réduit supprime rotations, respiration du noyau et pulsation
+du diagnostic d’erreur.
+
 ### Couronne Preflight et inventaire des capacités
 
 Un contrôle **Services Preflight** distinct des fiches de diagnostic permet

@@ -125,6 +125,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     if (reducedMotion === 'reduce')
       await expect(rotor).toHaveCSS('animation-name', 'none');
     else await expect(rotor).toHaveCSS('animation-duration', '2s');
+    if (reducedMotion === 'reduce') {
+      await turbine.locator('openg7-engine-motor').screenshot({
+        path: '.codex-logs/turbine-svg-running.png'
+      });
+    }
     expect(writes).toHaveLength(0);
   });
 }
@@ -2822,6 +2827,29 @@ for (const width of [390, 1536]) {
       '[data-og7="engine-preflight"] openg7-engine-motor'
     );
     const rotor = motor.locator('[data-og7="motor-rotor"]');
+    await expect(motor.locator('svg')).toHaveAttribute(
+      'viewBox',
+      '0 0 320 224'
+    );
+    expect(await motor.locator('use').count()).toBe(24);
+    const svgReferences = await page
+      .locator('openg7-engine-motor svg')
+      .evaluateAll((svgs) => {
+        const ids = svgs.flatMap((svg) =>
+          Array.from(svg.querySelectorAll('[id]'), (el) => el.id)
+        );
+        const references = svgs.flatMap((svg) =>
+          Array.from(svg.querySelectorAll('use'), (el) =>
+            el.getAttribute('href')?.slice(1)
+          )
+        );
+        return {
+          unique: new Set(ids).size === ids.length,
+          resolved: references.every((id) => !!id && ids.includes(id))
+        };
+      });
+    expect(svgReferences).toEqual({ unique: true, resolved: true });
+    await expect(motor).toHaveCSS('--motor-intensity', /^0?\.16$/);
     await expect
       .poll(() => rotor.evaluate((el) => el.getAnimations().length))
       .toBe(0);
@@ -2899,6 +2927,9 @@ for (const width of [390, 1536]) {
       .poll(() => rotor.evaluate((el) => el.getAnimations().length))
       .toBe(0);
     await expect(motor).toHaveAttribute('data-state', 'off');
+    await motor.screenshot({
+      path: `.codex-logs/turbine-svg-off-${width}.png`
+    });
     expect(writes).toEqual([]);
   });
 }
