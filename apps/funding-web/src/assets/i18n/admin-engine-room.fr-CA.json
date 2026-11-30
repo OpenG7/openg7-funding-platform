@@ -176,6 +176,7 @@
       "configurationOnly": "État configuré · fonctionnement non vérifié",
       "nextStep": "Rejoignez le contrôle du connecteur pour examiner les prérequis et confirmer votre décision.",
       "openingOnly": "L’ouverture du contrôle ne modifie aucun état.",
+      "clickFeedback": "Commande reçue · ouverture du contrôle, activation non confirmée.",
       "observations": "Observations disponibles",
       "reading": "Actualisation du relevé…",
       "prerequisites": "Prérequis serveur",

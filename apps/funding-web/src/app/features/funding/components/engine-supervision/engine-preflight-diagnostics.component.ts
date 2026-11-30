@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
-  output
+  output,
+  signal
 } from '@angular/core';
 import type { EngineRoomSnapshot } from '@openg7/funding-core';
 
@@ -33,6 +35,21 @@ export class EnginePreflightDiagnosticsComponent {
   readonly now = input.required<number>();
   readonly busy = input(false);
   readonly action = output<EngineDiagnosticAction>();
+  readonly connectorFeedback = signal(false);
+  private feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.feedbackTimer));
+  }
+  openConnectorControl(): void {
+    if (this.connectorFeedback()) return;
+    this.connectorFeedback.set(true);
+    // Let the click feedback be seen before the drawer hands focus to the control.
+    // This timer never changes or predicts the connector's configured state.
+    this.feedbackTimer = setTimeout(() => {
+      this.connectorFeedback.set(false);
+      this.action.emit({ kind: 'connector-control' });
+    }, 1200);
+  }
   private readonly i18n = inject(FundingI18nService);
   readonly t = (key: string) => this.i18n.t('admin.engineRoom.cockpit.' + key);
   readonly et = (key: string) => this.i18n.t('admin.engineRoom.' + key);

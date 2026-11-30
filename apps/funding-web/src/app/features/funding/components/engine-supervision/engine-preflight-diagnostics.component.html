@@ -15,6 +15,7 @@
           aria-hidden="true"
           data-og7="connector-mechanism"
           [attr.data-state]="connectorTone()"
+          [attr.data-feedback]="connectorFeedback() ? 'opening' : null"
         >
           <div class="connector-housing">
             <div class="connector-ring" data-og7="connector-state-ring">
@@ -77,14 +78,24 @@
           type="button"
           class="reactor-main-action"
           data-og7="preflight-open-connector-control"
-          (click)="action.emit({ kind: 'connector-control' })"
+          [disabled]="connectorFeedback()"
+          [attr.aria-busy]="connectorFeedback()"
+          (click)="openConnectorControl()"
         >
           <openg7-admin-icon name="plug" /><span>{{
             t('preflight.manageConnector')
           }}</span
           ><openg7-admin-icon class="command-arrow" name="arrow" />
         </button>
-        <p class="command-caption">{{ t('preflight.console.openingOnly') }}</p>
+        <p class="command-caption" role="status">
+          {{
+            t(
+              connectorFeedback()
+                ? 'preflight.console.clickFeedback'
+                : 'preflight.console.openingOnly'
+            )
+          }}
+        </p>
       </section>
 
       <section

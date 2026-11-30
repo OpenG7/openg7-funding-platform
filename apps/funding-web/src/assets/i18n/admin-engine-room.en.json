@@ -176,6 +176,7 @@
       "configurationOnly": "Configured state · operation not verified",
       "nextStep": "Open the connector control to review prerequisites and confirm your decision.",
       "openingOnly": "Opening the control changes no state.",
+      "clickFeedback": "Command received · opening control, activation not confirmed.",
       "observations": "Available observations",
       "reading": "Refreshing the snapshot…",
       "prerequisites": "Server prerequisites",

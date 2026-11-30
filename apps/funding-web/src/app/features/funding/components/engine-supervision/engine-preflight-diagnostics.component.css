@@ -132,6 +132,31 @@ button:focus-visible {
   margin: auto;
   isolation: isolate;
 }
+.reactor-connector-status__visual[data-feedback='opening'] {
+  --connector-light: #ffe0a0;
+  --connector-halo: #ffbd4388;
+  --connector-ring: #edb447;
+}
+.reactor-connector-status__visual[data-feedback='opening'] .connector-ring {
+  animation: connector-click-feedback 1.2s ease-out both;
+}
+.reactor-connector-status__visual[data-feedback='opening']
+  .connector-pedestal
+  span {
+  background: #ffe0a0;
+  box-shadow: 0 0 12px #ffbd43;
+}
+@keyframes connector-click-feedback {
+  0% {
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(1.65);
+  }
+  100% {
+    filter: brightness(1.1);
+  }
+}
 .connector-housing {
   position: absolute;
   width: 11.8rem;

@@ -188,6 +188,13 @@ du diagnostic d’erreur.
 
 ### Couronne Preflight et inventaire des capacités
 
+Dans le diagnostic Raccordement, le bouton d’accès au contrôle allume le réacteur
+en ambre pendant 1,2 seconde avant de fermer le panneau. Ce retour de clic reste
+visible même si les prérequis bloquent ensuite la commande ou si celle-ci échoue.
+Il ne change ni le statut configuré ni son voyant; un texte annonce que l’activation
+n’est pas confirmée. Le mouvement réduit conserve l’éclairage fixe. Fermer le
+panneau annule son temporisateur et n’ouvre aucun contrôle ultérieurement.
+
 Un contrôle **Services Preflight** distinct des fiches de diagnostic permet
 au propriétaire de confirmer le démarrage d’une cible d’exploitation fixe.
 Il nécessite un agent facultatif, configuré séparément en local ou en production;

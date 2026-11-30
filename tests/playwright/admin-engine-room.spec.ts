@@ -2411,7 +2411,7 @@ test('stale and partial observations remain explicit and do not animate a false 
   await expect(
     page.locator('[data-og7="engine-consultation"] [role="status"]')
   ).toBeVisible();
-  const blade = page.locator('openg7-engine-motor i').first();
+  const blade = page.locator('[data-og7="motor-rotor"]').first();
   expect(
     await blade.evaluate((element) => getComputedStyle(element).animationName)
   ).toBe('none');
@@ -3166,6 +3166,7 @@ for (const scenario of [
       scenario.locale
     );
     await page.setViewportSize({ width: scenario.width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route('**/api/admin/engine-room/preflight-connector*', (route) =>
       route.fulfill({
         json: {
@@ -3197,6 +3198,14 @@ for (const scenario of [
     );
     await jump.focus();
     await page.keyboard.press('Enter');
+    await expect(
+      diagnostics.locator('[data-og7="connector-mechanism"]')
+    ).toHaveAttribute('data-feedback', 'opening');
+    await expect(jump).toBeDisabled();
+    await expect(
+      diagnostics.locator('[data-og7="connector-state-ring"]')
+    ).toHaveCSS('animation-name', 'none');
+    expect(writes).toEqual([]);
     await expect(diagnostics).toHaveCount(0);
     const target = panel.locator(
       scenario.canChange
@@ -3221,6 +3230,28 @@ for (const scenario of [
     expect(writes).toEqual([]);
   });
 }
+
+test('closing connector click feedback cancels the deferred control opening', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'connector').click();
+  const diagnostics = page.locator('[data-og7="engine-preflight-diagnostics"]');
+  await expect(diagnostics).toBeVisible();
+  await page.clock.install();
+  await diagnostics
+    .locator('[data-og7="preflight-open-connector-control"]')
+    .click();
+  await expect(
+    diagnostics.locator('[data-og7="connector-mechanism"]')
+  ).toHaveAttribute('data-feedback', 'opening');
+  await page.keyboard.press('Escape');
+  await expect(diagnostics).toHaveCount(0);
+  await page.clock.runFor(1500);
+  await expect(configurationNode(page, 'connector')).toBeFocused();
+  expect(writes).toEqual([]);
+});
 
 for (const scenario of [
   {
@@ -3660,7 +3691,11 @@ test('Preflight connector presents provisioning and relay blockers without a mut
 test('Preflight connector keeps an OAuth failure actionable and an unresolved response blocked in English', async ({
   page
 }) => {
-  await engineRoomFixture(page);
+  const { options } = await engineRoomFixture(page);
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: { ...options.snapshot.preflight, connectorEnabled: false }
+  };
   await page.addInitScript(() => localStorage.setItem('openg7.language', 'en'));
   await page.setViewportSize({ width: 1440, height: 1000 });
   let posts = 0;
@@ -3690,6 +3725,19 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   const panel = page.locator('[data-og7="preflight-connector-control"]');
   const toggle = panel.locator('[data-og7="connector-toggle"]');
   await expect(toggle).toHaveText('Activate connector');
+  await configurationNode(page, 'connector').click();
+  const diagnostics = page.locator('[data-og7="engine-preflight-diagnostics"]');
+  await diagnostics
+    .locator('[data-og7="preflight-open-connector-control"]')
+    .click();
+  await expect(
+    diagnostics.locator('[data-og7="connector-mechanism"]')
+  ).toHaveAttribute('data-feedback', 'opening');
+  await expect(
+    diagnostics.locator('[data-og7="preflight-observed-state"]')
+  ).toHaveText('Disabled');
+  expect(posts).toBe(0);
+  await expect(diagnostics).toHaveCount(0);
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel.getByRole('alert')).toContainText(
