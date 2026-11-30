@@ -260,6 +260,32 @@
     "cancel": "Cancel"
   },
   "connectorControl": {
+    "report": {
+      "title": "Attempt report",
+      "rejected": "Command rejected",
+      "uncertain": "Result not confirmed",
+      "reconciled": "Incident reconciled · command confirmed by server receipt",
+      "action": "Attempted action",
+      "at": "Attempt time",
+      "reason": "Incident reason",
+      "state": "Last known connector state",
+      "reference": "Attempt reference",
+      "scope": "This report describes the command and configured state. It confirms neither remote health nor mission execution.",
+      "reasons": {
+        "connection": "Preflight access verification failed.",
+        "audit": "The server could not record the required audit.",
+        "setup": "The required server configuration is not ready.",
+        "conflict": "The state or prerequisites changed since confirmation.",
+        "denied": "The server denied authorization for this command.",
+        "invalid": "The server rejected the command format or parameters.",
+        "unavailable": "The server response did not confirm the result."
+      },
+      "next": {
+        "rejected": "Have the stated cause addressed, then refresh the state and prerequisites before confirming again. There is no automatic retry.",
+        "uncertain": "Refresh the state to look for this attempt’s receipt. Do not resend the command while the result remains uncertain.",
+        "reconciled": "The receipt for this attempt was found. Review the state above; no command was resent."
+      }
+    },
     "soundOn": "Enable sound effects",
     "soundOff": "Mute sound effects",
     "soundScope": "Interface effects: turbine startup and shutdown on confirmation. Off by default.",

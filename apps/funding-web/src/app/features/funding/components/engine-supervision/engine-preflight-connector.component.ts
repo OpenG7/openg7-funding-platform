@@ -122,6 +122,61 @@ import { TurbineSound } from './turbine-sound.js';
           {{ t('errors.' + error()) }}
         </p>
       }
+      @if (attemptReport(); as report) {
+        <section
+          #attemptSummary
+          tabindex="-1"
+          class="attempt-report"
+          data-og7="connector-attempt-report"
+          [attr.data-outcome]="report.outcome"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <h4>{{ t('report.title') }}</h4>
+          <strong>{{ t('report.' + report.outcome) }}</strong>
+          <dl>
+            <div>
+              <dt>{{ t('report.action') }}</dt>
+              <dd>{{ t(report.enabled ? 'activate' : 'suspend') }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('report.at') }}</dt>
+              <dd>
+                <time [attr.datetime]="report.at">{{
+                  reportDate(report.at)
+                }}</time>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('report.reason') }}</dt>
+              <dd>{{ t('report.reasons.' + report.reason) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('report.state') }}</dt>
+              <dd>
+                {{
+                  t(
+                    status()?.enabled === true
+                      ? 'enabled'
+                      : status()?.enabled === false
+                        ? 'disabled'
+                        : 'unknown'
+                  )
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('report.reference') }}</dt>
+              <dd>
+                <code>{{ report.requestId }}</code>
+              </dd>
+            </div>
+          </dl>
+          <p>{{ t('report.next.' + report.outcome) }}</p>
+          <p class="status-scope">{{ t('report.scope') }}</p>
+        </section>
+      }
       @if (pending()) {
         <p role="status">{{ t('uncertain') }}</p>
       }
@@ -144,6 +199,34 @@ import { TurbineSound } from './turbine-sound.js';
       }
       :host([hidden]) {
         display: none;
+      }
+      .attempt-report {
+        border: 1px solid #dfb65e;
+        border-left-width: 4px;
+        background: linear-gradient(125deg, #463b2244, #081e2b);
+      }
+      .attempt-report h4 {
+        margin: 0 0 0.6rem;
+        color: #ffe2a3;
+      }
+      .attempt-report:focus {
+        outline: 2px solid #ffd27a;
+        outline-offset: 3px;
+      }
+      .attempt-report dl {
+        display: grid;
+        gap: 0.7rem;
+      }
+      .attempt-report dt {
+        color: #b7cedb;
+        font-size: 0.85rem;
+      }
+      .attempt-report dd {
+        margin: 0.2rem 0 0;
+      }
+      .attempt-report code {
+        font-size: 0.8rem;
+        overflow-wrap: anywhere;
       }
       section {
         padding: 1rem;
@@ -277,11 +360,20 @@ export class EnginePreflightConnectorComponent {
   private readonly refreshButton =
     viewChild<ElementRef<HTMLButtonElement>>('refreshButton');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly attemptSummary =
+    viewChild<ElementRef<HTMLElement>>('attemptSummary');
   readonly status = signal<PreflightConnectorControlStatus | null>(null);
   readonly busy = signal(false);
   readonly confirming = signal(false);
   readonly pending = signal<string | null>(null);
   readonly error = signal('');
+  readonly attemptReport = signal<{
+    enabled: boolean;
+    at: string;
+    requestId: string;
+    reason: string;
+    outcome: 'rejected' | 'uncertain' | 'reconciled';
+  } | null>(null);
   readonly operation = signal<'activating' | 'suspending' | null>(null);
   readonly phase = computed(() => {
     if (this.operation()) return this.operation()!;
@@ -325,6 +417,7 @@ export class EnginePreflightConnectorComponent {
         this.confirming.set(false);
         this.pending.set(null);
         this.error.set('');
+        this.attemptReport.set(null);
         this.operation.set(null);
         this.muteSound();
         this.soundUnavailable.set(false);
@@ -334,6 +427,22 @@ export class EnginePreflightConnectorComponent {
   }
   t(key: string) {
     return this.i18n.t('admin.engineRoom.cockpit.connectorControl.' + key);
+  }
+  reportDate(at: string): string {
+    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      dateStyle: 'medium',
+      timeStyle: 'medium'
+    }).format(new Date(at));
+  }
+  private reportReason(error: unknown): string {
+    if (!(error instanceof AdminDashboardRequestError)) return 'unavailable';
+    if (error.message.includes('CONNECTION_UNAVAILABLE')) return 'connection';
+    if (error.message.includes('AUDIT_UNAVAILABLE')) return 'audit';
+    if (error.message.includes('NOT_CONFIGURED')) return 'setup';
+    if (error.status === 409) return 'conflict';
+    if (error.status === 403) return 'denied';
+    if ([400, 415].includes(error.status)) return 'invalid';
+    return 'unavailable';
   }
   private muteSound(): void {
     this.soundGeneration++;
@@ -418,6 +527,11 @@ export class EnginePreflightConnectorComponent {
       this.status.set(result);
       if (clearError) this.error.set('');
       if (result.receipt?.requestId === this.pending()) {
+        this.attemptReport.update((report) =>
+          report && report.requestId === result.receipt?.requestId
+            ? { ...report, outcome: 'reconciled' }
+            : report
+        );
         if (this.soundRequest?.id === result.receipt.requestId)
           this.soundRequest.acknowledged = true;
         this.pending.set(null);
@@ -448,6 +562,8 @@ export class EnginePreflightConnectorComponent {
       return;
     const generation = this.generation;
     const requestId = crypto.randomUUID();
+    const attemptedAt = new Date().toISOString();
+    this.attemptReport.set(null);
     this.soundRequest = this.soundEnabled()
       ? { id: requestId, enabled: !current.enabled, acknowledged: false }
       : null;
@@ -483,6 +599,13 @@ export class EnginePreflightConnectorComponent {
         )
           this.pending.set(null);
         if (!this.pending()) this.soundRequest = null;
+        this.attemptReport.set({
+          enabled: !current.enabled,
+          at: attemptedAt,
+          requestId,
+          reason: this.reportReason(error),
+          outcome: this.pending() ? 'uncertain' : 'rejected'
+        });
         this.error.set(
           error instanceof AdminDashboardRequestError &&
             error.message.includes('CONNECTION_UNAVAILABLE')
@@ -499,9 +622,14 @@ export class EnginePreflightConnectorComponent {
         await this.refresh(false);
         if (this.destroyRef.destroyed || generation !== this.generation) return;
         this.operation.set(null);
-        setTimeout(() =>
-          (this.toggle() ?? this.refreshButton())?.nativeElement.focus()
-        );
+        setTimeout(() => {
+          if (this.destroyRef.destroyed || !this.active()) return;
+          const summary = this.attemptSummary()?.nativeElement;
+          if (summary) {
+            summary.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+            summary.focus({ preventScroll: true });
+          } else (this.toggle() ?? this.refreshButton())?.nativeElement.focus();
+        });
       }
     }
   }

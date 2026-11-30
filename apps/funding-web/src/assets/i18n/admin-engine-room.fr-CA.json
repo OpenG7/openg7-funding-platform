@@ -260,6 +260,32 @@
     "cancel": "Annuler"
   },
   "connectorControl": {
+    "report": {
+      "title": "Bilan de la tentative",
+      "rejected": "Commande refusée",
+      "uncertain": "Résultat non confirmé",
+      "reconciled": "Incident réconcilié · commande confirmée par reçu serveur",
+      "action": "Action tentée",
+      "at": "Date de la tentative",
+      "reason": "Motif de l’incident",
+      "state": "Dernier état connu du connecteur",
+      "reference": "Référence de la tentative",
+      "scope": "Ce bilan décrit la commande et l’état configuré. Il ne confirme ni la santé distante ni l’exécution d’une mission.",
+      "reasons": {
+        "connection": "La vérification des accès Preflight a échoué.",
+        "audit": "Le serveur n’a pas pu enregistrer l’audit requis.",
+        "setup": "La configuration serveur requise n’est pas prête.",
+        "conflict": "L’état ou les prérequis ont changé depuis la confirmation.",
+        "denied": "Le serveur a refusé l’autorisation de cette commande.",
+        "invalid": "Le serveur a refusé le format ou les paramètres de la commande.",
+        "unavailable": "La réponse du serveur n’a pas permis de confirmer le résultat."
+      },
+      "next": {
+        "rejected": "Faites corriger le motif indiqué, puis actualisez l’état et les prérequis avant une nouvelle confirmation. Aucune nouvelle tentative automatique.",
+        "uncertain": "Actualisez l’état pour rechercher le reçu de cette tentative. Ne relancez pas la commande tant que le résultat reste incertain.",
+        "reconciled": "Le reçu de cette tentative a été retrouvé. Consultez l’état relu ci-dessus; aucune commande n’a été renvoyée."
+      }
+    },
     "soundOn": "Activer les effets sonores",
     "soundOff": "Couper les effets sonores",
     "soundScope": "Effets d’interface : démarrage et arrêt de turbine sur confirmation. Désactivés par défaut.",

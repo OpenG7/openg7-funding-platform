@@ -251,6 +251,14 @@ le bouton d’actualisation à côté des prérequis. Ce raccourci reste consult
 sans droit de modification et n’ouvre aucune confirmation ni mutation.
 L’activation et la suspension conservent leurs droits et confirmations propres.
 
+Après une erreur de commande, un bilan local conserve l’action tentée, sa date,
+sa référence de corrélation, le motif connu, le dernier état relu et la prochaine
+étape autorisée. Un refus certain est distinct d’une réponse incertaine. Une
+relecture simple ne supprime pas ce bilan; un reçu serveur correspondant le marque
+réconcilié sans renvoyer la commande. Le bilan est remplacé à la tentative suivante
+et effacé au changement de session. Il ne constitue ni une preuve de santé distante
+ni un historique persistant des commandes.
+
 Le contrôle affiche un voyant et un statut annoncés aux technologies d’assistance :
 gris pour un état désactivé ou inconnu, ambre pour la confirmation, une demande en
 cours ou un résultat à réconcilier, cyan pour une activation confirmée par le

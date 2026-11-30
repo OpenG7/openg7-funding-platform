@@ -3299,6 +3299,9 @@ test('Preflight connector activates only after confirmation, suspends and reconc
     expectedVersion: 1,
     confirmation: 'SUSPEND_PREFLIGHT_CONNECTOR'
   });
+  await expect(
+    panel.locator('[data-og7="connector-attempt-report"]')
+  ).toHaveAttribute('data-outcome', 'reconciled');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth
@@ -3859,6 +3862,84 @@ test('Preflight connector presents provisioning and relay blockers without a mut
   expect(writes).toHaveLength(0);
 });
 
+for (const scenario of [
+  { enabled: true, locale: 'fr-CA' },
+  { enabled: false, locale: 'en' }
+]) {
+  test(`connector attempt report explains a rejected ${scenario.enabled ? 'suspension' : 'activation'} in ${scenario.locale}`, async ({
+    page
+  }) => {
+    await engineRoomFixture(page);
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      scenario.locale
+    );
+    await page.setViewportSize({ width: 390, height: 1000 });
+    let posts = 0;
+    await page.route(
+      '**/api/admin/engine-room/preflight-connector*',
+      (route) => {
+        if (route.request().method() === 'POST') {
+          posts++;
+          return route.fulfill({
+            status: 409,
+            json: { code: 'PREFLIGHT_CONTROL_VERSION_CONFLICT' }
+          });
+        }
+        return route.fulfill({
+          json: {
+            enabled: scenario.enabled,
+            version: 1,
+            target: 'synthetic-tenant',
+            observedAt: new Date().toISOString(),
+            canChange: true,
+            blockers: [],
+            receipt: null
+          }
+        });
+      }
+    );
+    await page.goto(path + '?engine=preflight');
+    await configurationNode(page, 'connector').click();
+    await page.locator('[data-og7="preflight-open-connector-control"]').click();
+    const dialog = page.getByRole('dialog');
+    const panel = dialog.locator('[data-og7="preflight-connector-control"]');
+    const report = panel.locator('[data-og7="connector-attempt-report"]');
+    await expect(report).toHaveCount(0);
+    await panel.locator('[data-og7="connector-toggle"]').click();
+    await panel.locator('[data-og7="connector-confirm"]').click();
+    await expect(report).toHaveAttribute('data-outcome', 'rejected');
+    await expect(report).toContainText(
+      scenario.enabled ? 'Suspendre le connecteur' : 'Activate connector'
+    );
+    await expect(report).toContainText(
+      scenario.enabled ? 'Activé' : 'Disabled'
+    );
+    await expect(report).toContainText(
+      scenario.locale === 'en'
+        ? 'prerequisites changed'
+        : 'prérequis ont changé'
+    );
+    await expect(report.locator('time')).toHaveAttribute('datetime', /^\d{4}-/);
+    await expect(report.locator('code')).toHaveText(/^[a-f0-9-]{36}$/);
+    const reference = await report.locator('code').textContent();
+    await panel.locator('[data-og7="connector-refresh"]').click();
+    await expect(report.locator('code')).toHaveText(reference!);
+    await expect(dialog).toBeVisible();
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="admin-drawer"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    await report.screenshot({
+      path: test.info().outputPath('connector-attempt-report.png')
+    });
+    expect(posts).toBe(1);
+  });
+}
+
 test('Preflight connector keeps an OAuth failure actionable and an unresolved response blocked in English', async ({
   page
 }) => {
@@ -3918,16 +3999,20 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   await expect(panel.getByRole('alert')).toContainText(
     'Preflight access verification failed'
   );
+  const report = panel.locator('[data-og7="connector-attempt-report"]');
+  await expect(report).toHaveAttribute('data-outcome', 'rejected');
+  await expect(report).toContainText('Preflight access verification failed');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
   ).toHaveAttribute('data-state', 'disabled');
   await expect(toggle).toBeEnabled();
-  await expect(toggle).toBeFocused();
+  await expect(report).toBeFocused();
   expect(posts).toBe(1);
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
+  await expect(report).toHaveAttribute('data-outcome', 'uncertain');
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
@@ -3939,6 +4024,7 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   await expect(panel).toBeHidden();
   await page.locator('[data-og7="connector-reopen"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
+  await expect(report).toHaveAttribute('data-outcome', 'uncertain');
   await expect(toggle).toHaveCount(0);
   expect(posts).toBe(2);
 });
