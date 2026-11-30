@@ -25,6 +25,70 @@ type TurbineAudioTrace = {
   pitches: { from: number; to: number }[];
 };
 
+for (const input of ['pointer', 'keyboard'] as const) {
+  test(`turbine and destination selection retains scroll and URL scope with ${input}`, async ({
+    page
+  }) => {
+    const { writes } = await engineRoomFixture(page);
+    await page.setViewportSize({ width: 1536, height: 700 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path + '?sponsorshipId=' + engineSponsorId);
+    const collapse = page.locator('[data-og7="engine-console-toggle"]');
+    if ((await collapse.getAttribute('aria-expanded')) === 'true')
+      await collapse.click();
+    for (const selection of [
+      {
+        selector: '[data-og7="engine-preflight"]',
+        key: 'engine',
+        value: 'preflight'
+      },
+      {
+        selector: '[data-og7="engine-publications"]',
+        key: 'engine',
+        value: null
+      },
+      {
+        selector: '[data-og7="engine-feed"][data-og7-id="openg7:facebook"]',
+        key: 'feedId',
+        value: 'openg7:facebook'
+      }
+    ]) {
+      const target = page.locator(selection.selector);
+      await target.evaluate((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        (el as HTMLElement).focus({ preventScroll: true });
+      });
+      const before = await page.evaluate(() => window.scrollY);
+      expect(before).toBeGreaterThan(100);
+      if (input === 'pointer') await target.click();
+      else await page.keyboard.press('Enter');
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get(selection.key))
+        .toBe(selection.value);
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
+      );
+      const after = await page.evaluate(() => ({
+        scroll: window.scrollY,
+        maximum: document.documentElement.scrollHeight - window.innerHeight
+      }));
+      expect(
+        Math.abs(after.scroll - Math.min(before, after.maximum)),
+        selection.selector
+      ).toBeLessThan(3);
+      await expect(target).toBeFocused();
+      await expect(target).toHaveAttribute('aria-pressed', 'true');
+      expect(new URL(page.url()).searchParams.get('sponsorshipId')).toBe(
+        engineSponsorId
+      );
+    }
+    expect(writes).toEqual([]);
+  });
+}
+
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`Preflight turbine follows healthy service observations with ${reducedMotion} motion`, async ({
     page

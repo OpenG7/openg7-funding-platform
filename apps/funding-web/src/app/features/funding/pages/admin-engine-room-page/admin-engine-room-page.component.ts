@@ -607,6 +607,7 @@ export class AdminEngineRoomPageComponent {
         engine: engine === 'preflight' ? 'preflight' : null
       },
       queryParamsHandling: 'merge',
+      scroll: 'manual',
       replaceUrl: true
     });
   }
@@ -622,6 +623,7 @@ export class AdminEngineRoomPageComponent {
       relativeTo: this.route,
       queryParams: { feedId: feed.id, engine: null },
       queryParamsHandling: 'merge',
+      scroll: 'manual',
       replaceUrl: true
     });
   }

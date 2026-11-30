@@ -60,6 +60,11 @@ reste inchangée. Le panneau du moteur reste à proximité sans navigation lors
 d'une sélection. Funding, Preflight et les modules Facebook/LinkedIn conservent
 leurs relations ; Assistant, Audit et Transparence ne deviennent pas des moteurs.
 
+Sélectionner une turbine ou une destination conserve la position de défilement
+et le focus. Seuls ses paramètres d’URL sont mis à jour, sans nouvelle entrée
+d’historique ni retour en haut. Les navigations vers d’autres pages gardent la
+restauration de défilement générale du routeur.
+
 Les flux comparent les deux agrégats d'entrées et sorties avec des barres, sans
 série quotidienne ni tendance inventée. Les âges et cycles sont affichés en
 jours/heures ou minutes/secondes ; une durée non mesurée reste distincte de zéro.
