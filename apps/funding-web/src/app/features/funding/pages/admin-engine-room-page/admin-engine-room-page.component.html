@@ -430,10 +430,24 @@
               (observed)="preflightRuntime.set($event)"
             />
             <openg7-engine-preflight-connector
-              [active]="selected() === 'preflight'"
-              [hidden]="selected() !== 'preflight'"
+              [active]="
+                selected() === 'preflight' &&
+                !preflightConfiguration() &&
+                !modalConnectorOpened()
+              "
+              [hidden]="selected() !== 'preflight' || modalConnectorOpened()"
               (changed)="load(true)"
             />
+            @if (selected() === 'preflight' && modalConnectorOpened()) {
+              <button
+                type="button"
+                class="admin-button"
+                data-og7="connector-reopen"
+                (click)="openConfiguration('connector')"
+              >
+                {{ ct('preflight.manageConnector') }}
+              </button>
+            }
             @if (supervision(); as observations) {
               <openg7-engine-supervision [model]="observations" />
             }
@@ -744,8 +758,11 @@
     "
     [title]="preflightTitle()"
     [closeLabel]="t('configuration.close')"
-    [busy]="loading()"
-    (closed)="preflightConfiguration.set(null)"
+    [busy]="
+      loading() ||
+      (!!preflightConfiguration() && !!modalConnectorControl()?.busy())
+    "
+    (closed)="closePreflightConfiguration()"
   >
     @if (preflightConfiguration(); as point) {
       @if (data(); as snapshot) {
@@ -757,6 +774,14 @@
           (action)="followDiagnostic($event)"
         />
       }
+    }
+    @if (modalConnectorOpened()) {
+      <openg7-engine-preflight-connector
+        #modalConnector
+        [active]="preflightConfiguration() === 'connector'"
+        [hidden]="preflightConfiguration() !== 'connector'"
+        (changed)="load(true)"
+      />
     }
   </openg7-admin-drawer>
 </openg7-admin-layout>

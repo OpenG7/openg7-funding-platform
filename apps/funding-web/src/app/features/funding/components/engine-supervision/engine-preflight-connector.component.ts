@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   PLATFORM_ID,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -95,7 +96,9 @@ import { TurbineSound } from './turbine-sound.js';
             <div
               role="group"
               [attr.aria-label]="t('confirmation')"
-              (keydown.escape)="cancel()"
+              (keydown.escape)="
+                cancel(); $event.preventDefault(); $event.stopPropagation()
+              "
             >
               <p>{{ t(current.enabled ? 'suspendHelp' : 'activateHelp') }}</p>
               <button
@@ -252,6 +255,7 @@ import { TurbineSound } from './turbine-sound.js';
   ]
 })
 export class EnginePreflightConnectorComponent {
+  private readonly focusPending = signal(false);
   readonly active = input(true);
   readonly soundEnabled = signal(false);
   readonly soundBusy = signal(false);
@@ -294,6 +298,12 @@ export class EnginePreflightConnectorComponent {
   readonly changed = output<void>();
   private generation = 0;
   constructor() {
+    afterRenderEffect(() => {
+      if (this.focusPending() && !this.busy()) {
+        this.focusPending.set(false);
+        this.focusControl();
+      }
+    });
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
     const hideSound = () => {
       if (this.document.hidden) this.muteSound();
@@ -374,6 +384,10 @@ export class EnginePreflightConnectorComponent {
   }
   focusControl(): void {
     if (this.destroyRef.destroyed) return;
+    if (this.busy()) {
+      this.focusPending.set(true);
+      return;
+    }
     const button =
       this.toggle()?.nativeElement ?? this.refreshButton()?.nativeElement;
     const target =

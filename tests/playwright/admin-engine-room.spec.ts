@@ -3044,7 +3044,7 @@ test.describe('Preflight commissioning instrument', () => {
   }
 });
 
-test('Preflight connector activates only after confirmation, suspends and reconciles a lost response', async ({
+test('Preflight connector activates only after confirmation, suspends and reconciles a lost response inside the connection modal', async ({
   page
 }) => {
   await engineRoomFixture(page);
@@ -3086,7 +3086,11 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(path + '?engine=preflight');
-  const panel = page.locator('[data-og7="preflight-connector-control"]');
+  await configurationNode(page, 'connector').click();
+  await page.locator('[data-og7="preflight-open-connector-control"]').click();
+  const panel = page
+    .getByRole('dialog')
+    .locator('[data-og7="preflight-connector-control"]');
   const toggle = panel.locator('[data-og7="connector-toggle"]');
   await expect(toggle).toHaveText('Activer le connecteur');
   const light = panel.locator('[data-og7="connector-control-light"]');
@@ -3099,6 +3103,7 @@ test('Preflight connector activates only after confirmation, suspends and reconc
   await expect(toggle).toBeFocused();
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(toggle).toHaveText('Suspendre le connecteur');
   await expect(light).toHaveAttribute('data-state', 'enabled');
   await expect(
@@ -3181,7 +3186,7 @@ for (const scenario of [
       })
     );
     await page.goto(path + '?engine=preflight');
-    const panel = page.locator('[data-og7="preflight-connector-control"]');
+    let panel = page.locator('[data-og7="preflight-connector-control"]');
     await expect(panel.locator('[data-og7="connector-refresh"]')).toBeEnabled();
     await configurationNode(page, 'connector').click();
     const diagnostics = page.locator(
@@ -3206,7 +3211,11 @@ for (const scenario of [
       diagnostics.locator('[data-og7="connector-state-ring"]')
     ).toHaveCSS('animation-name', 'none');
     expect(writes).toEqual([]);
-    await expect(diagnostics).toHaveCount(0);
+    await expect(diagnostics).toBeVisible();
+    panel = page
+      .getByRole('dialog')
+      .locator('[data-og7="preflight-connector-control"]');
+    await expect(panel).toBeVisible();
     const target = panel.locator(
       scenario.canChange
         ? '[data-og7="connector-toggle"]'
@@ -3722,8 +3731,8 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
     });
   });
   await page.goto(path + '?engine=preflight');
-  const panel = page.locator('[data-og7="preflight-connector-control"]');
-  const toggle = panel.locator('[data-og7="connector-toggle"]');
+  let panel = page.locator('[data-og7="preflight-connector-control"]');
+  let toggle = panel.locator('[data-og7="connector-toggle"]');
   await expect(toggle).toHaveText('Activate connector');
   await configurationNode(page, 'connector').click();
   const diagnostics = page.locator('[data-og7="engine-preflight-diagnostics"]');
@@ -3737,12 +3746,17 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
     diagnostics.locator('[data-og7="preflight-observed-state"]')
   ).toHaveText('Disabled');
   expect(posts).toBe(0);
-  await expect(diagnostics).toHaveCount(0);
+  await expect(diagnostics).toBeVisible();
+  panel = page
+    .getByRole('dialog')
+    .locator('[data-og7="preflight-connector-control"]');
+  toggle = panel.locator('[data-og7="connector-toggle"]');
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel.getByRole('alert')).toContainText(
     'Preflight access verification failed'
   );
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
   ).toHaveAttribute('data-state', 'disabled');
@@ -3752,11 +3766,17 @@ test('Preflight connector keeps an OAuth failure actionable and an unresolved re
   await toggle.click();
   await panel.locator('[data-og7="connector-confirm"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
+  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(
     panel.locator('[data-og7="connector-control-light"]')
   ).toHaveAttribute('data-state', 'uncertain');
   await expect(toggle).toHaveCount(0);
   await panel.locator('[data-og7="connector-refresh"]').click();
   await expect(panel).toContainText('Result requires reconciliation');
+  await page.getByRole('dialog').locator('header button').click();
+  await expect(panel).toBeHidden();
+  await page.locator('[data-og7="connector-reopen"]').click();
+  await expect(panel).toContainText('Result requires reconciliation');
+  await expect(toggle).toHaveCount(0);
   expect(posts).toBe(2);
 });

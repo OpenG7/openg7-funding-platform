@@ -189,7 +189,12 @@ du diagnostic d’erreur.
 ### Couronne Preflight et inventaire des capacités
 
 Dans le diagnostic Raccordement, le bouton d’accès au contrôle allume le réacteur
-en ambre pendant 1,2 seconde avant de fermer le panneau. Ce retour de clic reste
+en ambre pendant 1,2 seconde avant d’afficher le contrôle dans la même modale. Elle
+reste ouverte pour la confirmation, le résultat et les erreurs. Le contrôle est
+conservé après fermeture pour préserver les reçus incertains; le contrôle de la
+page est relu à la fermeture. Après la première ouverture, son accès dans l’inspecteur
+rouvre ce même contrôle modal, pour éviter une seconde commande depuis un autre
+contrôle en cas de reçu incertain. La fermeture est bloquée pendant une requête. Ce retour de clic reste
 visible même si les prérequis bloquent ensuite la commande ou si celle-ci échoue.
 Il ne change ni le statut configuré ni son voyant; un texte annonce que l’activation
 n’est pas confirmée. Le mouvement réduit conserve l’éclairage fixe. Fermer le
@@ -221,8 +226,8 @@ de navigation `engine=preflight` conserve cette sélection au rechargement; il n
 pas envoyé à l’API. Les liens rejoignent les vues natives du
 [workspace Preflight](preflight-workspace.md), sans nouvelle commande.
 
-Dans **Raccordement**, **Activer ou suspendre le connecteur** ferme le diagnostic
-et rejoint le contrôle **Connecteur Preflight** dans l’inspecteur. Le défilement
+Dans **Raccordement**, **Activer ou suspendre le connecteur** conserve le diagnostic
+ouvert et affiche le contrôle **Connecteur Preflight** dans la même modale. Le défilement
 et le focus ciblent la commande disponible ou, si le raccordement est bloqué,
 le bouton d’actualisation à côté des prérequis. Ce raccourci reste consultable
 sans droit de modification et n’ouvre aucune confirmation ni mutation.

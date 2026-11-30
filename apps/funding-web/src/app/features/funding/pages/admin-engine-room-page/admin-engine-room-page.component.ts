@@ -88,6 +88,13 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminEngineRoomPageComponent {
+  readonly modalConnectorOpened = signal(false);
+  readonly modalConnectorControl =
+    viewChild<EnginePreflightConnectorComponent>('modalConnector');
+  closePreflightConfiguration(): void {
+    this.preflightConfiguration.set(null);
+    void this.connectorControl()?.refresh();
+  }
   readonly preflightRuntime = signal<PreflightRuntimeStatus | null>(null);
   private readonly runtimeControl = viewChild(EnginePreflightRuntimeComponent);
   private readonly connectorControl = viewChild(
@@ -354,10 +361,17 @@ export class AdminEngineRoomPageComponent {
   });
   async followDiagnostic(action: EngineDiagnosticAction): Promise<void> {
     if (action.kind === 'connector-control') {
-      this.preflightConfiguration.set(null);
-      afterNextRender(() => this.connectorControl()?.focusControl(), {
-        injector: this.injector
-      });
+      this.modalConnectorOpened.set(true);
+      afterNextRender(
+        () => {
+          const control = this.modalConnectorControl();
+          void control?.refresh();
+          control?.focusControl();
+        },
+        {
+          injector: this.injector
+        }
+      );
       return;
     }
     if (action.kind === 'refresh') {
