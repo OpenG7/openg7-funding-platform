@@ -578,3 +578,369 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+.reactor-relay-panel {
+  @apply tw:grid tw:gap-5;
+  color: #dcecf3;
+  --relay-architecture: #63d3e4;
+}
+.reactor-relay-panel h3 {
+  color: #c3eff7;
+}
+.relay-station-heading,
+.relay-observation-mode,
+.relay-processing-circuits > header,
+.relay-processing-circuits h3,
+.relay-circuit h4,
+.reactor-relay-panel dt,
+.reactor-relay-panel button {
+  @apply tw:flex tw:items-center tw:gap-3;
+}
+.relay-station-heading {
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid #4d9eb2;
+  color: #a8e8f2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.relay-station-heading h3 {
+  font-size: 0.9rem;
+}
+.relay-station-heading > openg7-admin-icon {
+  margin-left: auto;
+  width: 2rem;
+  height: 2rem;
+}
+.relay-mode-badge {
+  @apply tw:inline-flex tw:items-center tw:gap-2;
+  flex-shrink: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #426d80;
+  border-radius: 0.6rem;
+  background: #123647;
+  color: #cff6ff;
+  font-size: 0.8rem;
+}
+.relay-observation-mode p {
+  font-size: 0.9rem;
+}
+.relay-signal-station,
+.relay-processing-circuits,
+.relay-observation-scope,
+.relay-technical-details {
+  border: 1px solid #3c798e;
+  border-radius: 1rem 0.35rem;
+  background: linear-gradient(125deg, #0b2c3b, #051923 80%);
+  box-shadow:
+    inset 0 1px 0 #a0eaff22,
+    0 2px 8px #0003;
+}
+.relay-signal-station {
+  @apply tw:grid tw:items-center tw:gap-4;
+  grid-template-columns: minmax(12rem, 0.95fr) minmax(0, 1.25fr);
+  padding: 1rem;
+  --relay-signal: #8197a3;
+  --relay-signal-glow: transparent;
+}
+.relay-signal-station[data-state='recent'] {
+  --relay-signal: #7aefa5;
+  --relay-signal-glow: #64ed9b44;
+}
+.relay-signal-station[data-state='stale'] {
+  --relay-signal: #edbd65;
+  --relay-signal-glow: #edbd6522;
+}
+.relay-radar {
+  background-image:
+    linear-gradient(#4d9db00d 1px, transparent 1px),
+    linear-gradient(90deg, #4d9db00d 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+}
+.relay-radar__instrument {
+  display: block;
+  width: 100%;
+  max-width: 25rem;
+  margin: auto;
+}
+.radar-architecture {
+  fill: none;
+  stroke: var(--relay-architecture);
+  opacity: 0.7;
+}
+.radar-grid {
+  fill: none;
+  stroke: #46a3b5;
+  stroke-width: 0.7;
+  opacity: 0.5;
+}
+.radar-signal {
+  stroke: var(--relay-signal);
+  transition: stroke 500ms ease;
+}
+.radar-lamp {
+  fill: var(--relay-signal);
+}
+.relay-reception-wave {
+  fill: none;
+  stroke: #bef8ff;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 160px 137px;
+}
+.relay-signal-status {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #4b8ca0;
+  border-radius: 0.7rem;
+  background: #061e2c88;
+}
+.relay-signal-status h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.relay-signal-reading {
+  @apply tw:flex tw:items-center tw:gap-3;
+  padding: 0.8rem;
+  margin: 0.8rem 0;
+  border: 1px solid #537a8a;
+  border-radius: 0.6rem;
+  background: #21435455;
+}
+.relay-status-dot {
+  flex: 0 0 1.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 1px solid #c8dbe5;
+  background: var(--relay-signal);
+  box-shadow: 0 0 10px var(--relay-signal-glow);
+}
+.reactor-relay-panel .relay-signal-metadata {
+  display: block;
+}
+.relay-signal-metadata > div {
+  @apply tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid #2b5366;
+}
+.relay-signal-metadata > div:last-child {
+  border-bottom: 0;
+}
+.reactor-relay-panel dd {
+  margin: 0;
+  color: #f0f8fc;
+}
+.reactor-relay-panel dt {
+  font-size: 0.88rem;
+}
+.relay-threshold {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #b99a53;
+  border-radius: 0.5rem;
+  background: #54411e55;
+}
+.relay-processing-circuits {
+  padding: 0.8rem;
+}
+.relay-processing-circuits > header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.relay-processing-circuits h3 {
+  font-size: 1rem;
+}
+.relay-scope-tag {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #426e80;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+}
+.relay-processing-circuits__grid {
+  @apply tw:grid tw:grid-cols-2 tw:gap-3;
+}
+.relay-circuit {
+  padding: 1rem;
+  border: 1px solid #356b7d;
+  border-radius: 0.6rem;
+  background: radial-gradient(ellipse at 50% 100%, #1d536355, transparent 80%);
+  --circuit-light: #778c97;
+}
+.relay-circuit[data-count-state='positive'] {
+  --circuit-light: #65e2f7;
+}
+.relay-quarantine-module[data-count-state='positive'] {
+  --circuit-light: #f5c15d;
+}
+.relay-circuit h4 {
+  margin: 0 0 0.8rem;
+  font-size: 0.95rem;
+}
+.relay-chamber {
+  position: relative;
+  isolation: isolate;
+  min-height: 8rem;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  border: 0.5rem ridge #416174;
+  border-radius: 1rem 0.4rem;
+  background: linear-gradient(130deg, #365261, #061520 18% 80%, #2e4c5d);
+  box-shadow:
+    inset 0 0 0 2px #06131d,
+    0 4px 0 #020c14;
+}
+.relay-chamber::before,
+.relay-chamber::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  height: 3px;
+  background: var(--circuit-light);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--circuit-light), transparent 65%);
+}
+.relay-chamber::before {
+  top: 0.4rem;
+}
+.relay-chamber::after {
+  bottom: 0.4rem;
+}
+.relay-chamber__slots {
+  position: absolute;
+  inset: 1rem 0.7rem;
+  display: flex;
+  justify-content: space-between;
+  z-index: -1;
+}
+.relay-chamber__slots i {
+  width: 20%;
+  border: 1px solid #466777;
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(#152e3d 0 1rem, #061722 1rem 1.1rem);
+}
+.relay-counter {
+  display: grid;
+  place-items: center;
+  gap: 0.3rem;
+  min-width: 6rem;
+  padding: 0.65rem 1rem;
+  background: linear-gradient(135deg, #18394a, #04131e);
+  border: 1px solid #7095a5;
+  border-radius: 0.6rem;
+}
+.relay-counter strong {
+  color: #f1fbff;
+  font:
+    700 2.1rem/1.2 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.relay-counter span {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: #bed8e4;
+}
+.relay-quarantine-module .relay-chamber {
+  border-bottom-color: #7b7152;
+}
+.relay-quarantine-module[data-count-state='positive'] .relay-chamber {
+  border-bottom-color: #c6a45a;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #17313e 0 0.5rem,
+    #15232b 0.5rem 1rem
+  );
+}
+.relay-observation-scope {
+  @apply tw:flex tw:items-start tw:gap-4;
+  padding: 1rem;
+}
+.relay-observation-scope > openg7-admin-icon {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  color: #83e7f3;
+}
+.relay-observation-scope h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.relay-observation-scope p {
+  font-size: 0.9rem;
+}
+.relay-authorized-action {
+  @apply tw:grid tw:grid-cols-2 tw:items-center tw:gap-5;
+  padding: 1rem;
+  border: 1px solid #d8b15d;
+  border-radius: 0.8rem;
+  background: linear-gradient(110deg, #54432233, #071e2b);
+}
+.relay-authorized-action h3 {
+  @apply tw:flex tw:items-center tw:gap-3;
+  color: #f3cc7c;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.reactor-relay-panel .relay-control-action {
+  width: 100%;
+  justify-content: center;
+  padding: 0.9rem;
+  border: 1px solid #e5bf6b;
+  background: linear-gradient(135deg, #70501b, #122432 75%);
+  color: #fff1c9;
+  box-shadow:
+    inset 0 0 0 2px #eac76a33,
+    0 0 8px #ebc46a22;
+}
+.relay-action-caption {
+  text-align: center;
+  font-size: 0.8rem;
+  margin-top: 0.6rem;
+  color: #cadbe3;
+}
+.relay-technical-details {
+  padding: 0.8rem 1rem;
+}
+.relay-technical-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.relay-technical-details p {
+  margin-top: 0.7rem;
+  font-size: 0.9rem;
+}
+.reactor-relay-panel__footer {
+  @apply tw:flex tw:flex-wrap tw:gap-3;
+  border-top: 1px solid #356b7d;
+  padding-top: 1rem;
+}
+.reactor-relay-panel__footer button {
+  padding: 0.7rem 1rem;
+}
+@media (max-width: 680px) {
+  .relay-observation-mode {
+    flex-wrap: wrap;
+  }
+  .relay-signal-station,
+  .relay-processing-circuits__grid,
+  .relay-authorized-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .relay-signal-station {
+    padding: 0.6rem;
+  }
+  .relay-signal-status {
+    padding: 0.7rem;
+  }
+  .reactor-relay-panel__footer {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reactor-relay-panel * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

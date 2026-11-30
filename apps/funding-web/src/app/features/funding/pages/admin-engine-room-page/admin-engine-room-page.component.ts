@@ -361,6 +361,8 @@ export class AdminEngineRoomPageComponent {
   });
   async followDiagnostic(action: EngineDiagnosticAction): Promise<void> {
     if (action.kind === 'connector-control') {
+      if (this.preflightConfiguration() === 'relay')
+        this.preflightConfiguration.set('connector');
       this.modalConnectorOpened.set(true);
       afterNextRender(
         () => {

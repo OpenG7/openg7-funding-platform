@@ -207,6 +207,18 @@
     },
     "relay": {
       "title": "Relay and queue",
+      "station": "Preflight · monitoring station",
+      "signalTitle": "Funding relay signal",
+      "freshness": "Freshness threshold",
+      "threshold": "45 seconds",
+      "circuits": "Processing circuits",
+      "global": "Global scope",
+      "scopeTitle": "Observation scope",
+      "pending": "Queued work",
+      "quarantined": "Quarantined items",
+      "unknownCount": "Unknown",
+      "observedCount": "Observed count",
+      "technical": "Relay technical details",
       "description": "This signal comes from the Funding relay. A recent signal is at most 45 seconds old; missing, invalid or future dates remain unknown.",
       "limit": "Neither the signal nor counters prove an executed mission, remote health or a delivered service. This panel retries no missions."
     }

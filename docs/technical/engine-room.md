@@ -188,6 +188,24 @@ du diagnostic d’erreur.
 
 ### Couronne Preflight et inventaire des capacités
 
+La fiche **Relais et attente** est une station de surveillance en lecture seule :
+radar SVG mécanique, signal daté, seuil de 45 secondes et relevé Funding distinct.
+Le radar reprend les états du modèle de supervision existant : vert pour récent,
+ambre pour ancien, gris pour inconnu ou désactivé. Il ne mesure ni santé distante
+ni exécution. Aucun balayage ou polling graphique n’est ajouté. Une onde finie
+apparaît uniquement lorsqu’un nouvel horodatage valide remplace l’observation
+affichée; ouverture, relecture inchangée et dates invalides/futures ne l’animent
+pas. Le mouvement réduit supprime cette onde.
+
+Deux chambres présentent les compteurs globaux du connecteur : tiret accompagné
+du libellé Inconnu pour une valeur absente, zéro explicite, cyan pour les travaux
+présents et ambre pour la quarantaine positive. Leurs compartiments ne mesurent
+aucune capacité ou occupation et ne s’animent pas comme des missions exécutées.
+Le périmètre global reste explicite même avec un dossier sélectionné. Les limites
+du diagnostic restent visibles et complétées par des détails repliables. L’accès
+au contrôle ouvre Raccordement dans la même modale, sans mutation; les liens
+vers les propositions et la relecture gardent leur comportement existant.
+
 Dans le diagnostic Raccordement, le bouton d’accès au contrôle allume le réacteur
 en ambre pendant 1,2 seconde avant d’afficher le contrôle dans la même modale. Elle
 reste ouverte pour la confirmation, le résultat et les erreurs. Le contrôle est

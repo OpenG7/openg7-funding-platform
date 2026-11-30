@@ -754,7 +754,10 @@
   <openg7-admin-drawer
     [opened]="!!preflightConfiguration()"
     [appearance]="
-      preflightConfiguration() === 'connector' ? 'industrial' : 'default'
+      preflightConfiguration() === 'connector' ||
+      preflightConfiguration() === 'relay'
+        ? 'industrial'
+        : 'default'
     "
     [title]="preflightTitle()"
     [closeLabel]="t('configuration.close')"

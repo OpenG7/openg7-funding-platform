@@ -207,6 +207,18 @@
     },
     "relay": {
       "title": "Relais et attente",
+      "station": "Preflight · station de surveillance",
+      "signalTitle": "Signal du relais Funding",
+      "freshness": "Seuil de fraîcheur",
+      "threshold": "45 secondes",
+      "circuits": "État des circuits de traitement",
+      "global": "Périmètre global",
+      "scopeTitle": "Périmètre d’observation",
+      "pending": "Travaux en attente",
+      "quarantined": "Éléments en quarantaine",
+      "unknownCount": "Inconnu",
+      "observedCount": "Nombre observé",
+      "technical": "Détails techniques du relais",
       "description": "Ce signal provient du relais Funding. Un signal récent date de 45 secondes au plus; une date absente, invalide ou future reste inconnue.",
       "limit": "Ni le signal ni les compteurs ne prouvent une mission exécutée, une santé distante ou une prestation livrée. Aucune mission n’est relancée depuis cette fiche."
     }

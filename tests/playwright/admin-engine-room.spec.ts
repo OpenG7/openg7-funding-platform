@@ -763,7 +763,7 @@ test('preflight checkpoint rereads preserve selection and distinguish unknown co
     .getByRole('dialog')
     .filter({ has: page.locator('[data-og7="engine-preflight-diagnostics"]') });
   await expect(dialog.locator('[data-og7="preflight-pending"]')).toHaveText(
-    'Inconnu'
+    '—'
   );
   await expect(dialog.locator('[data-og7="preflight-relay-date"]')).toHaveText(
     'Aucune observation disponible'
@@ -787,6 +787,168 @@ test('preflight checkpoint rereads preserve selection and distinguish unknown co
   await expect(page).toHaveURL(/engine=preflight.*sponsorshipId=/);
   await page.keyboard.press('Escape');
   await expect(configurationNode(page, 'relay')).toBeFocused();
+  expect(writes).toEqual([]);
+});
+
+for (const scenario of [
+  { locale: 'fr-CA', width: 390 },
+  { locale: 'en', width: 1440 }
+]) {
+  test(`relay surveillance station preserves evidence and scope in ${scenario.locale} at ${scenario.width}`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.setFixedTime(now);
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      scenario.locale
+    );
+    await page.setViewportSize({ width: scenario.width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt: new Date(now).toISOString(),
+      preflight: {
+        ...options.snapshot.preflight,
+        connectorEnabled: true,
+        lastWorkerSeenAt: null,
+        pending: null,
+        quarantined: null
+      }
+    };
+    await page.goto(
+      path + '?engine=preflight&sponsorshipId=' + engineSponsorId
+    );
+    await configurationNode(page, 'relay').click();
+    const dialog = page.getByRole('dialog');
+    const station = dialog.locator('[data-og7="relay-signal-station"]');
+    const pulse = dialog.locator('[data-og7="relay-reception-pulse"]');
+    await expect(station).toHaveAttribute('data-state', 'unknown');
+    await expect(dialog.locator('[data-og7="preflight-pending"]')).toHaveText(
+      '—'
+    );
+    for (const state of [
+      { at: 'invalid-date', tone: 'unknown', value: null },
+      { at: new Date(now + 60000).toISOString(), tone: 'unknown', value: null },
+      { at: new Date(now - 45001).toISOString(), tone: 'stale', value: 0 },
+      { at: new Date(now - 45000).toISOString(), tone: 'recent', value: 4 }
+    ]) {
+      options.snapshot = {
+        ...options.snapshot,
+        preflight: {
+          ...options.snapshot.preflight,
+          lastWorkerSeenAt: state.at,
+          pending: state.value,
+          quarantined: state.value
+        }
+      };
+      await dialog.locator('[data-og7="preflight-reread"]').click();
+      await expect(station).toHaveAttribute('data-state', state.tone);
+      await expect(dialog.locator('[data-og7="preflight-pending"]')).toHaveText(
+        state.value === null ? '—' : String(state.value)
+      );
+      await expect(
+        dialog.locator('[data-og7="relay-quarantined-module"]')
+      ).toHaveAttribute(
+        'data-count-state',
+        state.value === null
+          ? 'unknown'
+          : state.value === 0
+            ? 'empty'
+            : 'positive'
+      );
+      expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
+    }
+    await expect(dialog).toContainText(
+      scenario.locale === 'en' ? 'Global scope' : 'Périmètre global'
+    );
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="admin-drawer"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    await dialog.screenshot({
+      path: test.info().outputPath('relay-station.png')
+    });
+    await station.screenshot({
+      path: test.info().outputPath('relay-radar.png')
+    });
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    ).toBe(true);
+    options.snapshot = {
+      ...options.snapshot,
+      preflight: { ...options.snapshot.preflight, connectorEnabled: false }
+    };
+    await dialog.locator('[data-og7="preflight-reread"]').click();
+    await expect(station).toHaveAttribute('data-state', 'unknown');
+    await dialog.locator('[data-og7="relay-open-connector-control"]').click();
+    await expect(
+      dialog.locator('[data-og7="engine-preflight-diagnostics"]')
+    ).toHaveAttribute('data-og7-id', 'connector');
+    await expect(
+      dialog.locator('[data-og7="preflight-connector-control"]')
+    ).toBeVisible();
+    expect(writes).toEqual([]);
+  });
+}
+
+test('relay radar pulses only for a changed valid observation', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  const now = Date.now();
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: { ...options.snapshot.preflight, lastWorkerSeenAt: null }
+  };
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(path + '?engine=preflight');
+  await configurationNode(page, 'relay').click();
+  const dialog = page.getByRole('dialog');
+  const pulse = dialog.locator('[data-og7="relay-reception-pulse"]');
+  expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
+  for (const at of ['invalid-date', new Date(now + 60000).toISOString()]) {
+    options.snapshot = {
+      ...options.snapshot,
+      preflight: { ...options.snapshot.preflight, lastWorkerSeenAt: at }
+    };
+    await dialog.locator('[data-og7="preflight-reread"]').click();
+    expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
+  }
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      lastWorkerSeenAt: new Date(now).toISOString()
+    }
+  };
+  await dialog.locator('[data-og7="preflight-reread"]').click();
+  await expect
+    .poll(() => pulse.evaluate((el) => el.getAnimations().length))
+    .toBe(1);
+  await expect
+    .poll(() => pulse.evaluate((el) => el.getAnimations().length))
+    .toBe(0);
+  await dialog.locator('[data-og7="preflight-reread"]').click();
+  expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
+  options.snapshot = {
+    ...options.snapshot,
+    preflight: {
+      ...options.snapshot.preflight,
+      connectorEnabled: false,
+      lastWorkerSeenAt: new Date(now - 1000).toISOString()
+    }
+  };
+  await dialog.locator('[data-og7="preflight-reread"]').click();
+  expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
+  await page.keyboard.press('Escape');
+  await configurationNode(page, 'relay').click();
+  expect(await pulse.evaluate((el) => el.getAnimations().length)).toBe(0);
   expect(writes).toEqual([]);
 });
 
