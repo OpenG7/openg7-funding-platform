@@ -1978,6 +1978,9 @@ test('bottom deck owns Xbox focus, returns to radial with B and preserves bumper
   const decision = page.locator('[data-og7="pilot-decision"]');
   const previous = page.locator('[data-og7="pilot-previous"]');
   const next = page.locator('[data-og7="pilot-next"]');
+  // Initial loading can reset controller input and replace the focused control.
+  await expect(decision).toHaveAttribute('data-og7-id', state.decisions[0]!.id);
+  await expect(previous).toBeEnabled();
   await previous.focus();
   await tap(page, 15);
   await expect(next).toBeFocused();

@@ -3356,8 +3356,11 @@ for (const scenario of [
           panel.locator('[data-og7="connector-toggle"]')
         ).toHaveCount(0);
         await panel.locator('[data-og7="connector-refresh"]').click();
+        // The drawer intentionally refuses to close while the read is pending.
+        await expect(panel).toHaveAttribute('aria-busy', 'false');
         expect(posts).toBe(1);
         await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).not.toBeVisible();
         await configurationNode(page, 'connector').click();
         await expect(
           panel.locator('[data-og7="connector-toggle"]')
