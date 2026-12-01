@@ -2,6 +2,7 @@
 
 :host {
   display: block;
+  overflow-anchor: none;
   color: #e2edf5;
 }
 p {
@@ -943,4 +944,96 @@ button:focus-visible {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.connector-result {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid #618b9e;
+  border-left: 3px solid #87e6ff;
+  border-radius: 0.5rem;
+  background: #0b2330;
+  scroll-margin-block: 1rem;
+}
+.connector-result h3 {
+  margin: 0;
+  color: #87e6ff;
+}
+.connector-result__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+}
+.connector-result__text.is-typing::after {
+  content: '\258d';
+  color: #ffd27a;
+}
+
+.connector-result__text a {
+  color: #87e6ff;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.connector-result__text a:focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 3px;
+}
+
+.connector-developer-attention {
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #dfb65e;
+  border-radius: 0.5rem;
+  background: #463b2244;
+  color: #ffe2a3;
+}
+.connector-developer-attention p {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+.connector-developer-attention ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.connector-developer-attention li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #b79755;
+  border-radius: 0.35rem;
+}
+
+.connector-developer-prompt {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #618b9e;
+}
+.connector-developer-prompt label {
+  display: block;
+  font-weight: 600;
+  color: #ffe2a3;
+}
+.connector-developer-prompt textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 0.75rem;
+  border: 1px solid #618b9e;
+  border-radius: 0.4rem;
+  color: #e2edf5;
+  background: #081e2b;
+  font:
+    0.85rem/1.6 ui-monospace,
+    monospace;
+}
+.connector-developer-prompt textarea:focus-visible {
+  outline: 2px solid #ffd27a;
+  outline-offset: 3px;
 }

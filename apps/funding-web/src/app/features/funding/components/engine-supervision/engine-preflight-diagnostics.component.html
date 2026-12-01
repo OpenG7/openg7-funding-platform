@@ -69,6 +69,114 @@
         </div>
       </section>
 
+      @if (displayedSummary()) {
+        <section
+          #summaryPanel
+          class="connector-result"
+          data-og7="connector-result-summary"
+        >
+          @if (attentionBadges().length) {
+            <div
+              class="connector-developer-attention"
+              data-og7="connector-developer-attention"
+            >
+              <p>{{ t('connectorControl.summary.attentionTitle') }}</p>
+              <ul>
+                @for (badge of attentionBadges(); track badge.module) {
+                  <li
+                    data-og7="connector-attention-module"
+                    [attr.data-og7-id]="badge.module"
+                  >
+                    <openg7-admin-icon [name]="badge.icon" />
+                    <span>{{
+                      t('connectorControl.summary.attention.' + badge.module)
+                    }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+          <h3>{{ t('connectorControl.summaryTitle') }}</h3>
+          <p
+            class="sr-only"
+            role="status"
+            aria-atomic="true"
+            data-og7="connector-summary-status"
+          >
+            {{ displayedSummary() }}
+          </p>
+          <p
+            class="connector-result__text"
+            data-og7="connector-summary-copy"
+            aria-live="off"
+            [class.is-typing]="typedSummary() !== displayedSummary()"
+          >
+            @for (paragraph of typedSummary().split('\n\n'); track $index) {
+              @if (!$first) {
+                {{ '\n\n' }}
+              }
+              @if (isSummaryHeading(paragraph)) {
+                <strong>{{ paragraph }}</strong>
+              } @else {
+                @for (part of summaryParts(paragraph); track $index) {
+                  @if (part.url; as url) {
+                    <a
+                      (click)="focusSummaryAnchor(url)"
+                      [routerLink]="url.startsWith('#') ? [] : url"
+                      [fragment]="
+                        url.startsWith('#') ? url.slice(1) : undefined
+                      "
+                      [queryParamsHandling]="
+                        url.startsWith('#') ? 'preserve' : ''
+                      "
+                      [textContent]="part.text"
+                    ></a>
+                  } @else {
+                    <span [textContent]="part.text"></span>
+                  }
+                }
+              }
+            }
+          </p>
+          @if (developerPrompt()) {
+            <div
+              class="connector-developer-prompt"
+              data-og7="connector-developer-prompt"
+            >
+              <label for="connector-developer-prompt-text">{{
+                t('connectorControl.summary.prompt.title')
+              }}</label>
+              <p>{{ t('connectorControl.summary.prompt.description') }}</p>
+              <textarea
+                #promptField
+                id="connector-developer-prompt-text"
+                data-og7="connector-developer-prompt-text"
+                readonly
+                rows="10"
+                [value]="developerPrompt()"
+              ></textarea>
+              <button
+                type="button"
+                data-og7="connector-developer-prompt-copy"
+                [disabled]="copyingPrompt()"
+                (click)="copyDeveloperPrompt()"
+              >
+                {{ t('connectorControl.summary.prompt.copy') }}
+              </button>
+              <p
+                role="status"
+                data-og7="connector-developer-prompt-copy-status"
+              >
+                {{ promptCopyMessage() }}
+              </p>
+            </div>
+          }
+          @if (attentionBadges().length) {
+            <openg7-engine-preflight-repair />
+          }
+        </section>
+      }
+
       <section class="reactor-primary-command">
         <h3>
           <span class="industrial-stripes" aria-hidden="true"></span

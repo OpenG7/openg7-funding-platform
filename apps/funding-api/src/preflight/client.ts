@@ -41,6 +41,54 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 /** Authenticated wire-v1 client. Retries are owned by the durable source worker. */
 export class PreflightClient {
+  async repairObservationReceipt(
+    requestId: string
+  ): Promise<{ id: string; state: string }> {
+    const body = record(
+      await this.api(
+        'GET',
+        '/repair-cases/observation-receipts/' + uuid(requestId)
+      )
+    );
+    if (
+      body.tenantId !== this.config.tenantId ||
+      body.application !== 'funding-platform'
+    )
+      throw new PreflightClientError('preflight_repair_scope_mismatch');
+    return { id: uuid(body.id), state: text(body.state, 40) };
+  }
+  async observeRepair(input: {
+    schemaVersion: '1.0';
+    requestId: string;
+    application: 'funding-platform';
+    module: 'configuration' | 'connection' | 'relay' | 'database';
+    codes: readonly string[];
+    sourceRevision: string;
+  }): Promise<{ id: string; state: string }> {
+    const body = record(await this.api('POST', '/repair-cases', input));
+    const id = uuid(body.id);
+    const state = text(body.state, 40);
+    if (
+      body.tenantId !== this.config.tenantId ||
+      body.application !== 'funding-platform' ||
+      body.sourceRevision !== input.sourceRevision ||
+      body.module !== input.module ||
+      ![
+        'awaiting_authorization',
+        'authorized',
+        'running',
+        'stop_requested',
+        'cancelled',
+        'needs_human',
+        'failed',
+        'review_ready',
+        'accepted',
+        'changes_requested'
+      ].includes(state)
+    )
+      throw new PreflightClientError('preflight_repair_scope_mismatch');
+    return { id, state };
+  }
   private token?: Token;
   private tokenFlight?: Promise<string>;
   private readonly fetcher: typeof fetch;

@@ -260,12 +260,116 @@
     "cancel": "Cancel"
   },
   "connectorControl": {
+    "summary": {
+      "repair": {
+        "title": "Prepare a repair with Preflight",
+        "scope": "Send observed issue codes and the code revision. Preflight prepares a plan for human authorization; this step does not launch a development agent.",
+        "prepare": "Prepare a diagnostic case",
+        "confirmation": "Send the technical observations to Preflight? No secrets or contribution data will be sent.",
+        "confirm": "Confirm preparation",
+        "cancel": "Cancel",
+        "owner": "An owner must prepare this case.",
+        "prepared": "The case is available in Preflight. Review its plan before authorizing isolated execution there.",
+        "open": "Open repairs in Preflight",
+        "uncertain": "The response is missing. Look up the existing case before preparing another one.",
+        "reconcile": "Find the existing case",
+        "error": "The result could not be confirmed. The usual diagnostic remains available."
+      },
+      "prompt": {
+        "title": "Developer prompt",
+        "description": "Copy this text into your development assistant to start investigating.",
+        "copy": "Copy prompt",
+        "copied": "Prompt copied.",
+        "failed": "Automatic copying is unavailable. The text is selected: copy it manually.",
+        "introduction": "Help me investigate the OpenG7 Funding → Preflight connector and prepare the necessary local fixes.",
+        "context": "These items come from the interface summary. They are investigation leads, not all confirmed causes:",
+        "instructions": "Read the applicable AGENTS.md files and check git status before making changes. Compare the expected configuration with existing Funding code and contracts and, if available, Preflight. Distinguish missing settings from missing features. PREFLIGHT_CONTROL_ENABLED authorizes control on the Funding side: the connector must not grant itself this permission. Do not expose secrets. Start with read-only checks; do not run migrations, restarts, activation, real missions, deployments or publication without explicit instructions. If a request outcome is unknown, look up its receipt before proposing another attempt.",
+        "references": "In Funding, start with docs/technical/preflight-connector.md, apps/funding-api/src/preflight/config.ts and apps/funding-api/src/preflight/activation.ts. Tracking is available at /admin/fundraiser/preflight and control at /admin/fundraiser/engine-room?engine=preflight. These pages do not replace server configuration.",
+        "expected": "Explain the established cause or remaining uncertainties, the precise next step and the files to change. Prepare justified local fixes, then run appropriate checks. List operations still requiring authorization separately; do not claim the real connection works without evidence."
+      },
+      "developer": {
+        "ready": "This reading reports no blockers; wait for an authorized person to decide.",
+        "confirmed": "Check the relay and tasks separately to see whether processing is working.",
+        "reconciled": "Check the current state without resending the confirmed request.",
+        "connection": "Check the Funding → Preflight connection and OAuth access, then refresh the status.",
+        "audit": "Check that Funding can save the audit record in the database, then refresh the status.",
+        "setup": "Check control settings and Preflight access on the Funding side, then refresh the status. Preflight tracking: /admin/fundraiser/preflight. Configuration and access are managed on the server, not on this page.",
+        "schema": "Check migration 074 and connector database permissions before continuing.",
+        "relay": "Check the Funding relay process and its latest signal, then refresh the status.",
+        "conflict": "Reload the state and its version before preparing another confirmation.",
+        "denied": "Check that the session has the owner role and the required API permissions.",
+        "invalid": "Check that the interface and API use the same request format.",
+        "unavailable": "Check API availability and look up any request result before retrying.",
+        "uncertain": "Look up this request’s receipt using its reference before trying again."
+      },
+      "loading": "One moment, I’m checking whether everything is ready…",
+      "enabled": "State: enabled",
+      "disabled": "State: disabled",
+      "opening": "You opened the settings, but you have not changed anything yet.",
+      "next": "To change this setting:\n1. Find “Activate connector” or “Suspend connector” below.\n2. Click it.\n3. Read the message, then click “Confirm” if you agree.",
+      "owner": "This setting cannot be changed here.",
+      "refreshAfterHelp": "Once the problem is fixed, click “Refresh status” below. Then check whether you can continue.",
+      "unavailable": "I cannot see the switch’s state. Click “Refresh status” below. If it still does not work, ask the person who looks after the site for help.",
+      "activate": "You asked to turn the connector on.",
+      "suspend": "You asked to pause the connector.",
+      "confirmed": "Done: your change has been applied.",
+      "rejected": "Your change was refused.",
+      "uncertain": "I do not know yet whether your change was applied.",
+      "reconciled": "The answer has arrived: your change was applied.",
+      "scope": "This summary only shows the connector state. It does not confirm that tasks are working and does not authorize publication.",
+      "help": {
+        "confirmed": "There is nothing to fix for this request.",
+        "connection": "The site cannot talk to Preflight. Ask the person who looks after the site to check the link. Once they say it is fixed, click “Refresh status”.",
+        "audit": "The site could not keep a record of your request, so it refused it. Ask the person who looks after the site for help. Once it is fixed, click “Refresh status”.",
+        "setup": "Some settings are missing. Ask the person who looks after the site to finish them. Then click “Refresh status”.",
+        "relay": "The site is no longer hearing from the tool that passes tasks along. Ask the person who looks after the site to check it. Then click “Refresh status”.",
+        "conflict": "Something changed while you were making your request. Click “Refresh status”. If the switch is already how you want it, you are done. Otherwise, choose what you want to do again.",
+        "denied": "Your account is not allowed to do this. Ask the person who manages access to the site to check your account.",
+        "invalid": "The site did not understand your request. Reload the page. If it happens again, ask the person who looks after the site for help.",
+        "unavailable": "The answer did not arrive. Your change may already have been applied. Do not try again. Click “Refresh status”. If the result is still unknown, ask the person who looks after the site for help.",
+        "uncertain": "Do not try again: your change may already have been applied. Click “Refresh status” to check. If the result is still unknown, ask the person who looks after the site for help.",
+        "reconciled": "You do not need to make this request again. Check the switch’s state before choosing anything else."
+      },
+      "headings": {
+        "missing": "What is missing?",
+        "action": "What should you do?",
+        "developer": "For the developer",
+        "scope": "What you should know"
+      },
+      "setupAction": "Ask the developer to finish the configuration. Then click ?Refresh status?. Go to the button: #preflight-connector-refresh.",
+      "cause": {
+        "setup": "The connector needs more settings before it can work.",
+        "connection": "The connection to Preflight is unavailable.",
+        "relay": "The Funding relay is no longer sending updates.",
+        "unavailable": "The connector state cannot be checked right now."
+      },
+      "attentionTitle": "Items for the developer to check",
+      "attention": {
+        "setup": "Configuration to finish",
+        "schema": "Database to prepare",
+        "connection": "Preflight connection to check",
+        "relay": "Funding relay to check",
+        "audit": "Audit recording to restore",
+        "denied": "Access to check",
+        "invalid": "Request to check",
+        "uncertain": "Result to check",
+        "unavailable": "Cause to investigate"
+      }
+    },
+    "summaryTitle": "Connector summary",
+    "summaryNextStep": "Review the control below, then confirm the activation or suspension you want.",
     "report": {
+      "confirmed": "Command confirmed by server receipt",
       "title": "Attempt report",
       "repairTitle": "How to repair or investigate",
       "directionTitle": "Where to go and who can help",
       "verifyTitle": "Before another attempt",
       "guidance": {
+        "confirmed": {
+          "repair": "No repair needed: the server confirmed the command.",
+          "direction": "Review the latest known connector state.",
+          "verify": "Check remote health and tasks separately. This command does not authorize publication."
+        },
         "connection": {
           "repair": "Have the Preflight service address, its reachability from Funding and OAuth access checked: client validity, permissions and credential expiry. This report cannot determine which of these checks failed.",
           "direction": "Contact the owner of the Funding → Preflight server connection with the attempt reference above. Access is repaired on the server; no secret should be entered in this modal.",
@@ -288,7 +392,7 @@
         },
         "conflict": {
           "repair": "Refresh the state: another decision or changed prerequisites may have made your confirmation outdated. Compare the last known state with your intended action.",
-          "direction": "Stay in this control and use Refresh state below. If a prerequisite is blocked, have the responsible owner address that blocker.",
+          "direction": "Stay in this control and use Refresh status below. If a prerequisite is blocked, have the responsible owner address that blocker.",
           "verify": "If the intended state is already reached, no new command is needed. Otherwise review the state and prerequisites, then confirm a new decision."
         },
         "denied": {
@@ -303,17 +407,17 @@
         },
         "unavailable": {
           "repair": "The exact cause is unknown. First refresh the state to look for the receipt; a missing response does not prove the command failed.",
-          "direction": "Use Refresh state below. If reading remains unavailable, the Funding API owner should inspect service availability and logs using the attempt reference.",
+          "direction": "Use Refresh status below. If reading remains unavailable, the Funding API owner should inspect service availability and logs using the attempt reference.",
           "verify": "Do not resend the command until its result is established. A receipt check or server investigation must resolve uncertainty."
         },
         "uncertain": {
           "repair": "Do not try to activate or suspend again. Refresh the state to find the receipt for this same attempt; the command may already have been applied.",
-          "direction": "Use Refresh state below. If no receipt establishes the result, provide the reference to the Funding API owner for server reconciliation.",
+          "direction": "Use Refresh status below. If no receipt establishes the result, provide the reference to the Funding API owner for server reconciliation.",
           "verify": "Wait for a definite result. A recovered receipt updates this report without resending the command; no automatic retry is issued."
         },
         "reconciled": {
           "repair": "This command needs no repair: its server receipt was recovered after the response incident.",
-          "direction": "Review the last known state above and use Refresh state if needed. Remote health and missions have their own diagnostics.",
+          "direction": "Review the last known state above and use Refresh status if needed. Remote health and missions have their own diagnostics.",
           "verify": "Do not replay this attempt. A different decision requires a new confirmation based on the current state."
         }
       },
@@ -327,6 +431,7 @@
       "reference": "Attempt reference",
       "scope": "This report describes the command and configured state. It confirms neither remote health nor mission execution.",
       "reasons": {
+        "confirmed": "Command confirmed by server receipt",
         "connection": "Preflight access verification failed.",
         "relay": "The Funding relay does not provide the signal required for this activation.",
         "audit": "The server could not record the required audit.",
@@ -377,6 +482,19 @@
       "unavailable": "Unable to confirm the result. Refresh status to reconcile the request.",
       "connection": "Preflight access verification failed. Have the connection checked, then refresh.",
       "conflict": "The state or prerequisites changed. Review the refreshed status before confirming again."
+    },
+    "console": {
+      "subtitle": "PREFLIGHT · COMMAND CONSOLE",
+      "lastAttempt": "Last attempt",
+      "diagnostic": "Developer diagnostic",
+      "fullReport": "View full report",
+      "noAttempt": "No command submitted in this session.",
+      "tools": "Tools and diagnostic",
+      "back": "Close diagnostic",
+      "showPrompt": "Show developer prompt",
+      "observationUnavailable": "The current state could not be read. This does not change the recorded result of the command.",
+      "result": "Result",
+      "unverified": "Not verified"
     }
   }
 }

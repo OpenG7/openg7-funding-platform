@@ -49,7 +49,7 @@ function changedAsset(html: string, asset: 'main' | 'styles', version: string) {
 async function checkOnEvent(
   page: Page,
   state: { checks: number },
-  event: 'online' | 'visibilitychange' = 'online'
+  event: 'online' | 'visibilitychange' | 'focus' = 'online'
 ) {
   const previousChecks = state.checks;
   await page.evaluate((name) => {
@@ -98,28 +98,30 @@ test('unchanged, unavailable and invalid versions stay silent, then checks recov
   expect(errors).toEqual([]);
 });
 
-test('returning to a visible tab detects a new main bundle without navigating or taking focus', async ({
-  page
-}) => {
-  const { state, originalHtml } = await installUpdateFixture(page);
-  let navigations = 0;
-  page.on('framenavigated', (frame) => {
-    if (frame === page.mainFrame()) navigations++;
-  });
-  await page.goto('/support?draft=synthetic#keep-draft');
-  await expect.poll(() => state.checks).toBe(1);
-  const focusedLink = page.locator('main a[href]').first();
-  await focusedLink.focus();
-  await expect(focusedLink).toBeFocused();
-  const previousNavigations = navigations;
-  state.html = changedAsset(originalHtml, 'main', 'SYNTHETICB');
+for (const event of ['visibilitychange', 'focus'] as const) {
+  test(`returning through ${event} detects a new main bundle without navigating or taking focus`, async ({
+    page
+  }) => {
+    const { state, originalHtml } = await installUpdateFixture(page);
+    let navigations = 0;
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) navigations++;
+    });
+    await page.goto('/support?draft=synthetic#keep-draft');
+    await expect.poll(() => state.checks).toBe(1);
+    const focusedLink = page.locator('main a[href]').first();
+    await focusedLink.focus();
+    await expect(focusedLink).toBeFocused();
+    const previousNavigations = navigations;
+    state.html = changedAsset(originalHtml, 'main', 'SYNTHETICB');
 
-  await checkOnEvent(page, state, 'visibilitychange');
-  await expect(page.locator(noticeSelector)).toBeVisible();
-  await expect(focusedLink).toBeFocused();
-  await expect(page).toHaveURL(/\/support\?draft=synthetic#keep-draft$/);
-  expect(navigations).toBe(previousNavigations);
-});
+    await checkOnEvent(page, state, event);
+    await expect(page.locator(noticeSelector)).toBeVisible();
+    await expect(focusedLink).toBeFocused();
+    await expect(page).toHaveURL(/\/support\?draft=synthetic#keep-draft$/);
+    expect(navigations).toBe(previousNavigations);
+  });
+}
 
 test('periodic checks detect a stylesheet deployment without a main bundle change', async ({
   page
@@ -151,6 +153,7 @@ test('hidden and offline tabs defer checks and repeated events share a pending r
     });
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('focus'));
   });
   await sampledFrames(page);
   expect(state.checks).toBe(1);
@@ -161,6 +164,7 @@ test('hidden and offline tabs defer checks and repeated events share a pending r
   await page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('focus'));
   });
   await sampledFrames(page);
   expect(state.checks).toBe(1);
@@ -176,6 +180,7 @@ test('hidden and offline tabs defer checks and repeated events share a pending r
   await page.evaluate(() => {
     for (let index = 0; index < 3; index++) {
       window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('focus'));
       document.dispatchEvent(new Event('visibilitychange'));
     }
   });

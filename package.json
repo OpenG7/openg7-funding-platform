@@ -35,6 +35,7 @@
     "dev:api": "yarn workspace @openg7/funding-api start",
     "preflight:worker": "node --env-file=.env dist/apps/funding-api/src/preflight-worker.js",
     "preflight:health": "node --env-file=.env dist/apps/funding-api/src/preflight-health.js",
+    "preflight:repair:prepare": "node scripts/prepare-preflight-repair.mjs",
     "docker:up": "node scripts/docker-up.mjs",
     "docker:up:dev": "node scripts/docker-up.mjs --environment local",
     "docker:up:dev:token": "node scripts/docker-up.mjs --environment local --auth token",

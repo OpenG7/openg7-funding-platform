@@ -1,3 +1,12 @@
+import {
+  constants,
+  openSync,
+  closeSync,
+  fstatSync,
+  lstatSync,
+  readSync
+} from 'node:fs';
+
 /** Private backend configuration. Disabled means no network calls and no secrets required. */
 export interface DisabledPreflightConfig {
   readonly enabled: false;
@@ -21,6 +30,41 @@ export class PreflightConfigurationError extends Error {
   constructor(readonly code: string) {
     super(code);
     this.name = 'PreflightConfigurationError';
+  }
+}
+
+/** Read a bounded regular secret file; failures disclose neither its path nor its contents. */
+function readPreflightClientSecret(env: NodeJS.ProcessEnv): string | undefined {
+  const path = env.PREFLIGHT_CLIENT_SECRET_FILE;
+  if (!path) return env.PREFLIGHT_CLIENT_SECRET;
+  if (env.PREFLIGHT_CLIENT_SECRET)
+    throw new PreflightConfigurationError('preflight_client_secret_ambiguous');
+  let descriptor: number | undefined;
+  try {
+    if (lstatSync(path).isSymbolicLink()) throw new Error();
+    descriptor = openSync(
+      path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)
+    );
+    const stat = fstatSync(descriptor);
+    if (
+      !stat.isFile() ||
+      stat.size > 4096 ||
+      (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)
+    )
+      throw new Error();
+    const buffer = Buffer.alloc(4097);
+    const length = readSync(descriptor, buffer, 0, buffer.length, 0);
+    if (length > 4096) throw new Error();
+    const value = buffer.subarray(0, length).toString('utf8').trim();
+    if (!value || /[\r\n\u0000]/.test(value)) throw new Error();
+    return value;
+  } catch {
+    throw new PreflightConfigurationError(
+      'preflight_client_secret_file_invalid'
+    );
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
   }
 }
 
@@ -112,7 +156,7 @@ export function loadPreflightConfig(
     256
   ).trim();
   const clientSecret = required(
-    env.PREFLIGHT_CLIENT_SECRET,
+    readPreflightClientSecret(env),
     'preflight_client_secret'
   );
   const timeout = Number(env.PREFLIGHT_REQUEST_TIMEOUT_MS ?? '10000');

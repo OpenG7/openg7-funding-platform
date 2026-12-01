@@ -1,0 +1,26 @@
+# Optional local HTTPS transport for the durable connector's Funding relay.
+# Layer after preflight-inbox.yml and preflight.yml; API secret staging is owned
+# by the inbox transport. Never enables control or processing on its own.
+services:
+  preflight-connector:
+    environment:
+      PREFLIGHT_CLIENT_SECRET: ''
+      PREFLIGHT_CLIENT_SECRET_FILE: /run/preflight-connector/client-secret
+      NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
+    volumes:
+      - ./traefik/certs/rootCA.pem:/certs/rootCA.pem:ro
+    tmpfs:
+      - /run/preflight-connector:rw,noexec,nosuid,nodev,size=16k,uid=1000,gid=1000,mode=0700
+    secrets:
+      - source: funding-preflight-inbox-client
+        target: funding-preflight-inbox-client
+    command:
+      - /bin/sh
+      - -ec
+      - >-
+        if [ "$${PREFLIGHT_CONTROL_ENABLED:-false}" = "true" ] || [ "$${PREFLIGHT_ENABLED:-false}" = "true" ]; then
+        umask 077;
+        cp /run/secrets/funding-preflight-inbox-client /run/preflight-connector/client-secret;
+        chmod 0400 /run/preflight-connector/client-secret;
+        fi;
+        exec node dist/apps/funding-api/src/preflight-worker.js

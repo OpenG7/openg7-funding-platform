@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -27,6 +30,55 @@ const env = {
   PREFLIGHT_CLIENT_SECRET: 'synthetic-secret',
   NODE_ENV: 'test'
 };
+
+test('durable connector reads a protected secret file without enabling processing', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'funding-connector-secret-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, 'client-secret');
+  writeFileSync(path, 'synthetic-protected-secret\n', { mode: 0o600 });
+  const fileEnv = {
+    ...env,
+    PREFLIGHT_CLIENT_SECRET: '',
+    PREFLIGHT_CLIENT_SECRET_FILE: path
+  };
+  const config = loadPreflightConfig(fileEnv);
+  assert.equal(config.clientSecret, 'synthetic-protected-secret');
+  assert.equal(config.administrativeControl, true);
+  assert.equal(config.initiallyEnabled, false);
+  assert.equal(
+    loadPreflightConfig({ ...fileEnv, PREFLIGHT_ENABLED: 'true' })
+      .initiallyEnabled,
+    true
+  );
+  assert.deepEqual(
+    loadPreflightConfig({
+      PREFLIGHT_CLIENT_SECRET_FILE: join(directory, 'missing')
+    }),
+    { enabled: false }
+  );
+  assert.throws(
+    () =>
+      loadPreflightConfig({
+        ...fileEnv,
+        PREFLIGHT_CLIENT_SECRET: 'synthetic-inline-secret'
+      }),
+    { message: 'preflight_client_secret_ambiguous' }
+  );
+  for (const value of ['', 'synthetic\nsecond-line', 'x'.repeat(4097)]) {
+    writeFileSync(path, value);
+    assert.throws(() => loadPreflightConfig(fileEnv), {
+      message: 'preflight_client_secret_file_invalid'
+    });
+  }
+  assert.throws(
+    () =>
+      loadPreflightConfig({
+        ...fileEnv,
+        PREFLIGHT_CLIENT_SECRET_FILE: join(directory, 'missing')
+      }),
+    { message: 'preflight_client_secret_file_invalid' }
+  );
+});
 
 test('turbine permission provisions a paused connector; missing credentials or conflicting producers fail closed', () => {
   assert.deepEqual(loadPreflightConfig({}), { enabled: false });
