@@ -476,6 +476,12 @@ export class FundingAdminService {
   ) {
     return this.publicationsClient.preflightConnector(input, requestId);
   }
+  preflightRepair(
+    input?: { requestId: string; confirmation: 'PREPARE_REPAIR_DIAGNOSIS' },
+    requestId?: string
+  ) {
+    return this.publicationsClient.preflightRepair(input, requestId);
+  }
 
   preflightRuntime(
     input?: import('@openg7/funding-core').PreflightRuntimeStartRequest,

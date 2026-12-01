@@ -1,5 +1,9 @@
 import { createConnectorControl } from '../preflight/activation.js';
 import { createConnectorControlHttpHandler } from '../preflight/activation-http.js';
+import {
+  createPreflightRepairHttpHandler,
+  repairPreparationConfiguration
+} from '../preflight/repair-http.js';
 import { PreflightClient } from '../preflight/client.js';
 import { readFlowMeasurement } from '../admin-flow-measurement.repository.js';
 import { reconcileEmailDelivery } from '../email-delivery-reconciliation.repository.js';
@@ -521,6 +525,36 @@ export const createAdminHttpHandlers = ({
           resolveAdminAuthorization(request)?.source === 'session',
     control: connectorControl
   });
+  const handlePreflightRepair = createPreflightRepairHttpHandler(
+    {
+      publicBaseOrigin,
+      ensureAdminAccess,
+      readBody,
+      writeJson,
+      readStatus: () => connectorControl.read(),
+      isOwner: (request) =>
+        adminIdentity
+          ? adminIdentity.identity(request)?.role === 'owner'
+          : !isProduction &&
+            resolveAdminAuthorization(request)?.source === 'session',
+      audit: (request, requestId, result) =>
+        insertAdminAuditLog(dbPool, {
+          actor: getAdminAuditActor(request),
+          action: 'preflight.repair.' + result,
+          entityType: 'preflight_repair',
+          entityId: null,
+          summary: null,
+          metadata: { requestId, result }
+        })
+    },
+    repairPreparationConfiguration(
+      process.env,
+      preflightConfig?.enabled
+        ? preflightConfig
+        : (preflightInboxConfig?.connection ?? { enabled: false }),
+      preflightInboxConfig?.consoleUrl ?? null
+    )
+  );
   const handlePreflightRequest = createPreflightHttpHandler({
     publicBaseOrigin,
     enabled: () => connectorControl.enabled(),
@@ -1141,6 +1175,7 @@ export const createAdminHttpHandlers = ({
     handleAdminCampaignsRequest,
     handleAdminPublicationAutomationRequest,
     handleAdminEngineRoomRequest: async (request, response) =>
+      (await handlePreflightRepair(request, response)) ||
       (await handleConnectorControl(request, response)) ||
       (await handlePreflightRuntimeRequest(request, response)) ||
       (await readAdminEngineRoomRequest(request, response)),

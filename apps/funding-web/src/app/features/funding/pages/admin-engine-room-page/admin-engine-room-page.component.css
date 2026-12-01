@@ -1520,3 +1520,32 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
     border-color: CanvasText;
   }
 }
+.connector-console-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #4b8b9d;
+  background: #09222f;
+}
+.connector-console-footer button,
+[adminDrawerHeaderActions] {
+  background: #10303e;
+  color: #e2f4fa;
+  border: 1px solid #70b0c3;
+  border-radius: 0.45rem;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+}
+.connector-console-footer button:focus-visible,
+[adminDrawerHeaderActions]:focus-visible {
+  outline: 3px solid #ffd17a;
+  outline-offset: 3px;
+}
+[adminDrawerHeaderActions] {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}

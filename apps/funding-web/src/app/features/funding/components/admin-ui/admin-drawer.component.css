@@ -82,6 +82,9 @@ dialog.industrial[open] {
   display: flex;
   flex-direction: column;
 }
+dialog.industrial.wide {
+  width: min(90rem, calc(100% - 2rem));
+}
 .industrial > header {
   position: relative;
   flex-shrink: 0;

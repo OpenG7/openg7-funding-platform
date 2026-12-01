@@ -42,8 +42,14 @@ const configurationError = () =>
 export function readDockerConfiguration({
   env = process.env,
   cwd = process.cwd(),
+  additionalNames = [],
   runCompose = spawnSync
 } = {}) {
+  if (additionalNames.some((name) => !/^[A-Z][A-Z0-9_]*$/.test(name)))
+    throw configurationError();
+  const namesToResolve = [
+    ...new Set([...configurationNames, ...additionalNames])
+  ];
   if (
     !existsSync(resolve(cwd, '.env')) &&
     !env.COMPOSE_ENV_FILES &&
@@ -93,7 +99,7 @@ export function readDockerConfiguration({
         // by a JSON probe next; presence markers discard spurious line names.
         return [
           ...new Set([
-            ...configurationNames,
+            ...namesToResolve,
             ...Array.from(
               result.stdout.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)=/gm),
               (match) => match[1]
@@ -121,13 +127,13 @@ export function readDockerConfiguration({
   };
   const configurationFrom = (values) => {
     const resolved = { ...env };
-    for (const name of configurationNames) {
+    for (const name of namesToResolve) {
       if (Object.hasOwn(values, name)) resolved[name] = values[name];
       else delete resolved[name];
     }
     return resolved;
   };
-  const configuration = configurationFrom(probe(configurationNames));
+  const configuration = configurationFrom(probe(namesToResolve));
   if (!configuration.COMPOSE_FILE) return configuration;
   const separator = configuration.COMPOSE_PATH_SEPARATOR || delimiter;
   const firstFile = configuration.COMPOSE_FILE.split(separator)[0];
@@ -137,9 +143,9 @@ export function readDockerConfiguration({
   // COMPOSE_FILE may move the project and add its lower-priority .env. Preserve
   // every root value here, including aliases referenced by that second file.
   // They exist only for this read; runtime children still get the original shell.
-  const rootValues = probe(probe(configurationNames, { listNames: true }));
+  const rootValues = probe(probe(namesToResolve, { listNames: true }));
   return configurationFrom(
-    probe(configurationNames, {
+    probe(namesToResolve, {
       projectDirectory,
       probeEnv: { ...rootValues, ...env }
     })

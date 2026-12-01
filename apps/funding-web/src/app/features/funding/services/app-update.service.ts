@@ -38,10 +38,12 @@ export class AppUpdateService {
         const check = () => void this.check();
         const interval = window.setInterval(check, 60_000);
         this.document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
         window.addEventListener('online', check);
         this.destroyRef.onDestroy(() => {
           window.clearInterval(interval);
           this.document.removeEventListener('visibilitychange', check);
+          window.removeEventListener('focus', check);
           window.removeEventListener('online', check);
           this.request?.abort();
         });

@@ -21,196 +21,22 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 
+import { EnginePreflightRepairComponent } from './engine-preflight-repair.component.js';
 import { TurbineSound } from './turbine-sound.js';
 
 /** Owner control of private preparation; separate from service startup and publication. */
 @Component({
   selector: 'openg7-engine-preflight-connector',
+  imports: [EnginePreflightRepairComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <section
-      #panel
-      tabindex="-1"
-      data-og7="preflight-connector-control"
-      [attr.aria-busy]="busy()"
-    >
-      <h3>{{ t('title') }}</h3>
-      <p>{{ t('description') }}</p>
-      <button
-        type="button"
-        data-og7="connector-sound-toggle"
-        [attr.aria-pressed]="soundEnabled()"
-        [disabled]="soundBusy()"
-        (click)="toggleSound()"
-      >
-        {{ t(soundEnabled() ? 'soundOff' : 'soundOn') }}
-      </button>
-      <p class="status-scope">{{ t('soundScope') }}</p>
-      @if (soundUnavailable()) {
-        <p role="status">{{ t('soundUnavailable') }}</p>
-      }
-      <div
-        class="connector-status"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        data-og7="connector-control-status"
-        [attr.data-state]="phase()"
-      >
-        <span
-          class="connector-lamp"
-          aria-hidden="true"
-          data-og7="connector-control-light"
-          [attr.data-state]="phase()"
-        ></span>
-        <strong>{{
-          t(phase() === 'uncertain' ? 'uncertainStatus' : phase())
-        }}</strong>
-      </div>
-      @if (phase() === 'enabled') {
-        <p class="status-scope">{{ t('activationScope') }}</p>
-      }
-      @if (status(); as current) {
-        @for (blocker of current.blockers; track blocker) {
-          <p>{{ t('blockers.' + blocker) }}</p>
-        }
-        @if (!current.canChange) {
-          <p>{{ t('ownerOrSetup') }}</p>
-        }
-        @if (
-          current.canChange &&
-          (current.enabled || !current.blockers.length) &&
-          !pending()
-        ) {
-          @if (!confirming()) {
-            <button
-              #toggle
-              type="button"
-              data-og7="connector-toggle"
-              [disabled]="busy()"
-              (click)="begin()"
-            >
-              {{ t(current.enabled ? 'suspend' : 'activate') }}
-            </button>
-          } @else {
-            <div
-              role="group"
-              [attr.aria-label]="t('confirmation')"
-              (keydown.escape)="
-                cancel(); $event.preventDefault(); $event.stopPropagation()
-              "
-            >
-              <p>{{ t(current.enabled ? 'suspendHelp' : 'activateHelp') }}</p>
-              <button
-                #confirm
-                type="button"
-                data-og7="connector-confirm"
-                [disabled]="busy()"
-                (click)="change()"
-              >
-                {{ t('confirm') }}
-              </button>
-              <button type="button" [disabled]="busy()" (click)="cancel()">
-                {{ t('cancel') }}
-              </button>
-            </div>
-          }
-        }
-      }
-      @if (error()) {
-        <p role="alert" data-og7="connector-control-error">
-          {{ t('errors.' + error()) }}
-        </p>
-      }
-      @if (attemptReport(); as report) {
-        <section
-          #attemptSummary
-          tabindex="-1"
-          class="attempt-report"
-          data-og7="connector-attempt-report"
-          [attr.data-outcome]="report.outcome"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <h4>{{ t('report.title') }}</h4>
-          <strong>{{ t('report.' + report.outcome) }}</strong>
-          <dl>
-            <div>
-              <dt>{{ t('report.action') }}</dt>
-              <dd>{{ t(report.enabled ? 'activate' : 'suspend') }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('report.at') }}</dt>
-              <dd>
-                <time [attr.datetime]="report.at">{{
-                  reportDate(report.at)
-                }}</time>
-              </dd>
-            </div>
-            <div>
-              <dt>{{ t('report.reason') }}</dt>
-              <dd>{{ t('report.reasons.' + report.reason) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('report.state') }}</dt>
-              <dd>
-                {{
-                  t(
-                    status()?.enabled === true
-                      ? 'enabled'
-                      : status()?.enabled === false
-                        ? 'disabled'
-                        : 'unknown'
-                  )
-                }}
-              </dd>
-            </div>
-            <div>
-              <dt>{{ t('report.reference') }}</dt>
-              <dd>
-                <code>{{ report.requestId }}</code>
-              </dd>
-            </div>
-          </dl>
-          <div data-og7="connector-repair-plan">
-            <h5>{{ t('report.repairTitle') }}</h5>
-            <p>{{ t('report.guidance.' + repairKey() + '.repair') }}</p>
-            <h5>{{ t('report.directionTitle') }}</h5>
-            <p>{{ t('report.guidance.' + repairKey() + '.direction') }}</p>
-            <h5>{{ t('report.verifyTitle') }}</h5>
-            <p>{{ t('report.guidance.' + repairKey() + '.verify') }}</p>
-            <button
-              type="button"
-              data-og7="connector-report-refresh"
-              [disabled]="busy()"
-              (click)="refresh()"
-            >
-              {{ t('refresh') }}
-            </button>
-          </div>
-          <p class="status-scope">{{ t('report.scope') }}</p>
-        </section>
-      }
-      @if (pending()) {
-        <p role="status">{{ t('uncertain') }}</p>
-      }
-      <button
-        type="button"
-        #refreshButton
-        data-og7="connector-refresh"
-        [disabled]="busy()"
-        (click)="refresh()"
-      >
-        {{ t('refresh') }}
-      </button>
-    </section>
-  `,
+  templateUrl: './engine-preflight-connector.component.html',
+  styleUrls: ['./engine-preflight-console.component.css'],
   styles: [
     `
       :host {
         display: block;
         min-width: 0;
+        overflow-anchor: none;
       }
       :host([hidden]) {
         display: none;
@@ -359,7 +185,92 @@ import { TurbineSound } from './turbine-sound.js';
 })
 export class EnginePreflightConnectorComponent {
   private readonly focusPending = signal(false);
+  readonly consoleMode = input(false);
+  readonly observedAt = input<string | null>(null);
+  readonly maintenance = signal(false);
+  readonly consoleLightState = computed(
+    () =>
+      this.operation() ??
+      (this.pending()
+        ? 'uncertain'
+        : this.status()?.enabled === true
+          ? 'enabled'
+          : this.status()?.enabled === false
+            ? 'disabled'
+            : 'unknown')
+  );
+  readonly copyingPrompt = signal(false);
+  private readonly consolePromptField =
+    viewChild<ElementRef<HTMLTextAreaElement>>('consolePromptField');
+  private readonly copiedConsolePrompt = signal<{
+    text: string;
+    state: 'copied' | 'failed';
+  } | null>(null);
+  readonly promptCopyMessage = computed(() => {
+    const copy = this.copiedConsolePrompt();
+    return copy?.text === this.developerPrompt()
+      ? this.t('summary.prompt.' + copy.state)
+      : '';
+  });
+  private readonly maintenancePanel =
+    viewChild<ElementRef<HTMLElement>>('maintenancePanel');
+  readonly consoleView = computed(() =>
+    this.maintenance()
+      ? 'maintenance'
+      : this.pending() ||
+          this.error() ||
+          ['rejected', 'uncertain'].includes(
+            this.attemptReport()?.outcome ?? ''
+          )
+        ? 'recovery'
+        : 'command'
+  );
+  readonly consoleFeedback = computed(() => {
+    if (this.pending()) return this.t('uncertain');
+    const report = this.attemptReport();
+    if (report?.outcome === 'rejected')
+      return this.t('report.reasons.' + report.reason);
+    if (this.error()) return this.t('console.observationUnavailable');
+    return '';
+  });
+  et(key: string): string {
+    return this.i18n.t('admin.engineRoom.cockpit.' + key);
+  }
+  private maintenanceOpener: HTMLElement | null = null;
+  openMaintenance(): void {
+    this.maintenanceOpener = this.document.activeElement as HTMLElement | null;
+    this.maintenance.set(true);
+    setTimeout(() => {
+      const el = this.maintenancePanel()?.nativeElement;
+      el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      el?.focus({ preventScroll: true });
+    });
+  }
+  closeMaintenance(): void {
+    this.maintenance.set(false);
+    if (this.active() && this.maintenanceOpener?.isConnected)
+      this.maintenanceOpener.focus({ preventScroll: true });
+  }
+  async copyConsolePrompt(): Promise<void> {
+    if (this.copyingPrompt()) return;
+    const text = this.developerPrompt();
+    this.copyingPrompt.set(true);
+    try {
+      await this.document.defaultView!.navigator.clipboard.writeText(text);
+      this.copiedConsolePrompt.set({ text, state: 'copied' });
+    } catch {
+      this.copiedConsolePrompt.set({ text, state: 'failed' });
+      const field = this.consolePromptField()?.nativeElement;
+      const details = field?.closest('details');
+      if (details) details.open = true;
+      field?.focus({ preventScroll: true });
+      field?.select();
+    } finally {
+      this.copyingPrompt.set(false);
+    }
+  }
   readonly active = input(true);
+  readonly refreshAnchor = input('');
   readonly soundEnabled = signal(false);
   readonly soundBusy = signal(false);
   readonly soundUnavailable = signal(false);
@@ -392,13 +303,109 @@ export class EnginePreflightConnectorComponent {
     at: string;
     requestId: string;
     reason: string;
-    outcome: 'rejected' | 'uncertain' | 'reconciled';
+    outcome: 'rejected' | 'uncertain' | 'reconciled' | 'confirmed';
   } | null>(null);
   readonly repairKey = computed(() => {
     const report = this.attemptReport();
     return report?.outcome === 'rejected'
       ? report.reason
       : (report?.outcome ?? 'unavailable');
+  });
+  readonly developerAttention = computed(() => {
+    const modules: Record<string, string> = {
+      not_configured: 'setup',
+      schema_required: 'schema',
+      relay_unavailable: 'relay',
+      connection_unavailable: 'connection'
+    };
+    const attention = (this.status()?.blockers ?? []).map(
+      (blocker) => modules[blocker] ?? 'unavailable'
+    );
+    const report = this.attemptReport();
+    if (report?.outcome === 'uncertain') attention.push('uncertain');
+    else if (report?.outcome === 'rejected' && report.reason !== 'conflict')
+      attention.push(report.reason);
+    return [...new Set(attention)];
+  });
+  readonly developerPrompt = computed(() => {
+    const report = this.attemptReport();
+    if (!report && (this.busy() || (!this.status() && !this.error())))
+      return '';
+    const keys = this.developerAttention();
+    const checks = keys.length
+      ? keys
+      : [report ? this.repairKey() : this.status() ? 'ready' : 'unavailable'];
+    return [
+      this.t('summary.prompt.introduction'),
+      this.t('summary.prompt.context'),
+      ...checks.map((key) => this.t('summary.developer.' + key)),
+      ...(report
+        ? [
+            this.t(report.enabled ? 'summary.activate' : 'summary.suspend'),
+            this.t('summary.' + report.outcome)
+          ]
+        : []),
+      this.t('summary.prompt.instructions'),
+      this.t('summary.prompt.references'),
+      this.t('summary.prompt.expected')
+    ].join('\n\n');
+  });
+  readonly resultSummary = computed(() => {
+    const say = (key: string) => this.t('summary.' + key);
+    const report = this.attemptReport();
+    if (report) {
+      return [
+        say(report.enabled ? 'activate' : 'suspend'),
+        say(report.outcome),
+        say('headings.action'),
+        say('help.' + this.repairKey()),
+        say('headings.developer'),
+        say('developer.' + this.repairKey()),
+        say('headings.scope'),
+        say('scope')
+      ].join('\n\n');
+    }
+    if (this.busy()) return say('loading');
+    const status = this.status();
+    if (!status)
+      return [say('unavailable'), say('developer.unavailable')].join('\n\n');
+    const remedies: Record<string, string> = {
+      not_configured: 'setup',
+      schema_required: 'setup',
+      relay_unavailable: 'relay',
+      connection_unavailable: 'connection'
+    };
+    const guidance = [
+      ...new Set(
+        status.blockers.map((blocker) => remedies[blocker] ?? 'unavailable')
+      )
+    ];
+    return [
+      say(status.enabled ? 'enabled' : 'disabled'),
+      say('opening'),
+      ...(guidance.length
+        ? [
+            say('headings.missing'),
+            ...guidance.map((key) => say('cause.' + key))
+          ]
+        : []),
+      say('headings.action'),
+      guidance.includes('setup')
+        ? say('setupAction')
+        : guidance.length
+          ? guidance.map((key) => say('help.' + key)).join('\n\n')
+          : say(!status.canChange ? 'help.denied' : 'next'),
+      say('headings.developer'),
+      say(
+        'developer.' +
+          (status.blockers[0] === 'schema_required'
+            ? 'schema'
+            : (guidance[0] ?? (!status.canChange ? 'denied' : 'ready')))
+      ),
+      say('headings.scope'),
+      ...(!status.canChange ? [say('owner')] : []),
+      say('scope')
+    ].join('\n\n');
   });
   readonly operation = signal<'activating' | 'suspending' | null>(null);
   readonly phase = computed(() => {
@@ -415,11 +422,14 @@ export class EnginePreflightConnectorComponent {
   });
   readonly changed = output<void>();
   private generation = 0;
+  private revealPending = false;
   constructor() {
     afterRenderEffect(() => {
       if (this.focusPending() && !this.busy()) {
         this.focusPending.set(false);
-        this.focusControl();
+        const reveal = this.revealPending;
+        this.revealPending = false;
+        this.focusControl(reveal);
       }
     });
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -455,6 +465,7 @@ export class EnginePreflightConnectorComponent {
     return this.i18n.t('admin.engineRoom.cockpit.connectorControl.' + key);
   }
   reportDate(at: string): string {
+    if (!Number.isFinite(Date.parse(at))) return this.t('unknown');
     return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
       dateStyle: 'medium',
       timeStyle: 'medium'
@@ -518,26 +529,41 @@ export class EnginePreflightConnectorComponent {
       this.soundUnavailable.set(true);
     }
   }
-  focusControl(): void {
+  focusControl(reveal = false): void {
     if (this.destroyRef.destroyed) return;
     if (this.busy()) {
       this.focusPending.set(true);
+      this.revealPending ||= reveal;
       return;
     }
     const button =
       this.toggle()?.nativeElement ?? this.refreshButton()?.nativeElement;
     const target =
       button && !button.disabled ? button : this.panel()?.nativeElement;
-    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    // Explicit navigation must reveal the actual command in the drawer.
+    // Refreshes and activation results keep their existing scroll position.
+    if (reveal)
+      target?.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: 'instant'
+      });
     target?.focus({ preventScroll: true });
   }
   begin() {
     this.confirming.set(true);
-    setTimeout(() => this.confirm()?.nativeElement.focus());
+    setTimeout(() => {
+      const button = this.confirm()?.nativeElement;
+      if (this.consoleMode())
+        button?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      button?.focus({ preventScroll: true });
+    });
   }
   cancel() {
     this.confirming.set(false);
-    setTimeout(() => this.toggle()?.nativeElement.focus());
+    setTimeout(() =>
+      this.toggle()?.nativeElement.focus({ preventScroll: true })
+    );
   }
   async refresh(clearError = true) {
     if (this.busy()) return;
@@ -590,6 +616,15 @@ export class EnginePreflightConnectorComponent {
     const generation = this.generation;
     const requestId = crypto.randomUUID();
     const attemptedAt = new Date().toISOString();
+    // Keep the drawer position even if removing confirmation briefly shrinks it.
+    const scrollPositions: { element: HTMLElement; top: number }[] = [];
+    for (
+      let element = this.panel()?.nativeElement.parentElement;
+      element;
+      element = element.parentElement
+    ) {
+      scrollPositions.push({ element, top: element.scrollTop });
+    }
     this.attemptReport.set(null);
     this.soundRequest = this.soundEnabled()
       ? { id: requestId, enabled: !current.enabled, acknowledged: false }
@@ -614,6 +649,13 @@ export class EnginePreflightConnectorComponent {
       if (this.soundRequest?.id === requestId)
         this.soundRequest.acknowledged = true;
       this.pending.set(null);
+      this.attemptReport.set({
+        enabled: !current.enabled,
+        at: attemptedAt,
+        requestId,
+        reason: 'confirmed',
+        outcome: 'confirmed'
+      });
       this.changed.emit();
     } catch (error) {
       if (!this.destroyRef.destroyed && generation === this.generation) {
@@ -653,9 +695,13 @@ export class EnginePreflightConnectorComponent {
           if (this.destroyRef.destroyed || !this.active()) return;
           const summary = this.attemptSummary()?.nativeElement;
           if (summary) {
-            summary.scrollIntoView({ block: 'start', behavior: 'instant' });
             summary.focus({ preventScroll: true });
-          } else (this.toggle() ?? this.refreshButton())?.nativeElement.focus();
+          } else
+            (this.toggle() ?? this.refreshButton())?.nativeElement.focus({
+              preventScroll: true
+            });
+          for (const { element, top } of scrollPositions)
+            element.scrollTop = top;
         });
       }
     }

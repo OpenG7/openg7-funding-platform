@@ -1,0 +1,464 @@
+@if (consoleMode()) {
+  <section
+    #panel
+    class="console"
+    data-og7="preflight-connector-control"
+    [attr.data-mode]="consoleView()"
+    [attr.aria-busy]="busy()"
+    tabindex="-1"
+  >
+    <div class="console-heading">
+      <strong>OpenG7 <span aria-hidden="true">///</span></strong
+      ><span>{{ t('console.subtitle') }}</span>
+    </div>
+    @if (soundUnavailable()) {
+      <p role="status">{{ t('soundUnavailable') }}</p>
+    }
+    <div class="command-deck">
+      <div
+        class="reactor"
+        aria-hidden="true"
+        [attr.data-state]="consoleLightState()"
+        data-og7="connector-mechanism"
+      >
+        <div class="rotor">
+          <div class="rotor-inner">
+            <svg viewBox="0 0 100 100">
+              <path
+                d="M37 18v20m26-20v20M29 38h42v13c0 13-9 22-21 22S29 64 29 51Zm21 35v15"
+              />
+              @if (!status()?.enabled) {
+                <path d="M18 84 83 17" />
+              }
+            </svg>
+          </div>
+        </div>
+        <div class="pedestal"><i></i><i></i><i></i></div>
+      </div>
+      <div class="command-information">
+        <p class="eyebrow">{{ et('dimensions.connector') }}</p>
+        <div
+          class="console-state"
+          role="status"
+          data-og7="connector-control-status"
+          [attr.data-state]="phase()"
+        >
+          <span
+            class="connector-lamp"
+            data-og7="connector-control-light"
+            [attr.data-state]="consoleLightState()"
+            aria-hidden="true"
+          ></span
+          ><strong>{{
+            t(
+              status()?.enabled === true
+                ? 'enabled'
+                : status()?.enabled === false
+                  ? 'disabled'
+                  : 'unknown'
+            )
+          }}</strong>
+        </div>
+        <p class="status-scope">
+          {{ et('preflight.console.configurationOnly') }}
+        </p>
+        <div class="reading">
+          <span
+            >{{ et('preflight.observedAt') }}
+            <time>{{
+              reportDate(observedAt() || status()?.observedAt || '')
+            }}</time></span
+          >
+          @if (attemptReport(); as report) {
+            <span
+              >{{ t('console.lastAttempt') }}
+              <b>{{ t('report.' + report.outcome) }}</b></span
+            >
+          }
+        </div>
+        @if (consoleFeedback()) {
+          <p
+            class="console-feedback"
+            role="status"
+            data-og7="connector-control-error"
+          >
+            {{ consoleFeedback() }}
+          </p>
+        }
+        @if (attemptReport()?.outcome === 'rejected' && !status() && error()) {
+          <p role="status">{{ t('console.observationUnavailable') }}</p>
+        }
+        <div class="primary-action" data-og7="connector-primary-action">
+          <h3>{{ et('preflight.procedureTitle') }}</h3>
+          @if (busy()) {
+            <button type="button" disabled>
+              {{ t(operation() || 'loading') }}
+            </button>
+          } @else if (pending() || !status()) {
+            <button
+              #refreshButton
+              type="button"
+              data-og7="connector-refresh"
+              [attr.id]="refreshAnchor()"
+              (click)="refresh()"
+            >
+              ↻ {{ t('refresh') }}
+            </button>
+          } @else if (confirming()) {
+            <div
+              role="group"
+              [attr.aria-label]="t('confirmation')"
+              (keydown.escape)="
+                cancel(); $event.preventDefault(); $event.stopPropagation()
+              "
+            >
+              <p>{{ t(status()?.enabled ? 'suspendHelp' : 'activateHelp') }}</p>
+              <button
+                #confirm
+                type="button"
+                data-og7="connector-confirm"
+                (click)="change()"
+              >
+                {{ t('confirm') }}</button
+              ><button type="button" class="secondary" (click)="cancel()">
+                {{ t('cancel') }}
+              </button>
+            </div>
+          } @else if (status()?.blockers?.length && !status()?.enabled) {
+            <button type="button" (click)="openMaintenance()">
+              {{ t('console.diagnostic') }}
+            </button>
+          } @else if (!status()?.canChange) {
+            <p>{{ t('ownerOrSetup') }}</p>
+          } @else if (status()?.enabled || !status()?.blockers?.length) {
+            <button
+              #toggle
+              type="button"
+              data-og7="connector-toggle"
+              (click)="begin()"
+            >
+              {{ status()?.enabled ? '⏸' : '⏻' }}
+              {{ t(status()?.enabled ? 'suspend' : 'activate') }}
+              <span aria-hidden="true">→</span>
+            </button>
+          } @else {
+            <button type="button" (click)="openMaintenance()">
+              {{ t('console.diagnostic') }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="diagnostics-grid">
+      <article>
+        <h4>{{ et('preflight.console.observations') }}</h4>
+        <dl class="observations">
+          @for (key of ['prerequisites', 'oauth', 'remoteService']; track key) {
+            <div>
+              <dt>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                >
+                  @if (key === 'prerequisites') {
+                    <path d="M4 4h16v6H4Zm0 10h16v6H4ZM7 7h2m-2 10h2" />
+                  } @else if (key === 'oauth') {
+                    <path d="M12 10a4 4 0 1 0 0 4h9v-4Zm3 4v4m3-4v3" />
+                  } @else {
+                    <path
+                      d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13-1 5 5 0 0 1 0 11Z"
+                    />
+                  }
+                </svg>
+                <span class="unverified-dot" aria-hidden="true"></span
+                >{{ et('preflight.console.' + key) }}
+              </dt>
+              <dd>{{ t('console.unverified') }}</dd>
+            </div>
+          }
+        </dl>
+      </article>
+      <article
+        data-og7="connector-attempt-report"
+        [attr.data-outcome]="attemptReport()?.outcome"
+      >
+        <h4>{{ t('report.title') }}</h4>
+        @if (attemptReport(); as report) {
+          <dl>
+            <dt>{{ t('report.action') }}</dt>
+            <dd>{{ t(report.enabled ? 'activate' : 'suspend') }}</dd>
+            <dt>{{ t('console.result') }}</dt>
+            <dd>{{ t('report.' + report.outcome) }}</dd>
+            <dt>{{ t('report.at') }}</dt>
+            <dd>{{ reportDate(report.at) }}</dd>
+            <dt>{{ t('report.reference') }}</dt>
+            <dd>
+              <code>{{ report.requestId }}</code>
+            </dd>
+          </dl>
+          <button class="secondary" type="button" (click)="openMaintenance()">
+            {{ t('console.fullReport') }}
+          </button>
+        } @else {
+          <p>{{ t('console.noAttempt') }}</p>
+        }
+      </article>
+      <article>
+        <h4>{{ t('console.tools') }}</h4>
+        <button
+          type="button"
+          class="tool"
+          [attr.aria-expanded]="maintenance()"
+          (click)="openMaintenance()"
+        >
+          ⌘ {{ t('console.diagnostic') }} →
+        </button>
+        <details>
+          <summary>{{ et('preflight.console.technicalDetails') }}</summary>
+          <p>{{ et('preflight.connector.description') }}</p>
+          <p>{{ et('preflight.notWritable') }}</p>
+          <p>{{ t('soundScope') }}</p>
+        </details>
+      </article>
+    </div>
+    @if (maintenance()) {
+      <section
+        #maintenancePanel
+        class="maintenance"
+        tabindex="-1"
+        data-og7="connector-maintenance"
+      >
+        <div class="maintenance-heading">
+          <h3>{{ t('console.diagnostic') }}</h3>
+          <button type="button" class="secondary" (click)="closeMaintenance()">
+            {{ t('console.back') }}
+          </button>
+        </div>
+        @if (attemptReport(); as report) {
+          <p>
+            {{ t('report.reference') }} : <code>{{ report.requestId }}</code>
+          </p>
+        }
+        <p class="maintenance-report" data-og7="connector-result-summary">
+          {{ resultSummary() }}
+        </p>
+        @if (developerAttention().length) {
+          <openg7-engine-preflight-repair />
+        }
+        <button
+          type="button"
+          class="secondary"
+          data-og7="connector-developer-prompt-copy"
+          [disabled]="copyingPrompt()"
+          (click)="copyConsolePrompt()"
+        >
+          {{ t('summary.prompt.copy') }}
+        </button>
+        <p role="status">{{ promptCopyMessage() }}</p>
+        <details>
+          <summary>{{ t('console.showPrompt') }}</summary>
+          <textarea
+            #consolePromptField
+            readonly
+            rows="8"
+            [value]="developerPrompt()"
+            data-og7="connector-developer-prompt-text"
+            [attr.aria-label]="t('summary.prompt.title')"
+          ></textarea>
+        </details>
+      </section>
+    }
+    <aside class="safety">
+      <span aria-hidden="true">⛨</span
+      ><strong>{{ et('preflight.console.security') }}</strong>
+      <p>
+        {{ et('preflight.console.securityRule') }}
+        {{ et('preflight.connector.limit') }}
+      </p>
+    </aside>
+  </section>
+} @else {
+  <section
+    #panel
+    tabindex="-1"
+    data-og7="preflight-connector-control"
+    [attr.aria-busy]="busy()"
+  >
+    <h3>{{ t('title') }}</h3>
+    <p>{{ t('description') }}</p>
+    <button
+      type="button"
+      data-og7="connector-sound-toggle"
+      [attr.aria-pressed]="soundEnabled()"
+      [disabled]="soundBusy()"
+      (click)="toggleSound()"
+    >
+      {{ t(soundEnabled() ? 'soundOff' : 'soundOn') }}
+    </button>
+    <p class="status-scope">{{ t('soundScope') }}</p>
+    @if (soundUnavailable()) {
+      <p role="status">{{ t('soundUnavailable') }}</p>
+    }
+    <div
+      class="connector-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-og7="connector-control-status"
+      [attr.data-state]="phase()"
+    >
+      <span
+        class="connector-lamp"
+        aria-hidden="true"
+        data-og7="connector-control-light"
+        [attr.data-state]="phase()"
+      ></span>
+      <strong>{{
+        t(phase() === 'uncertain' ? 'uncertainStatus' : phase())
+      }}</strong>
+    </div>
+    @if (phase() === 'enabled') {
+      <p class="status-scope">{{ t('activationScope') }}</p>
+    }
+    @if (status(); as current) {
+      @for (blocker of current.blockers; track blocker) {
+        <p>{{ t('blockers.' + blocker) }}</p>
+      }
+      @if (!current.canChange) {
+        <p>{{ t('ownerOrSetup') }}</p>
+      }
+      @if (
+        current.canChange &&
+        (current.enabled || !current.blockers.length) &&
+        !pending()
+      ) {
+        @if (!confirming()) {
+          <button
+            #toggle
+            type="button"
+            data-og7="connector-toggle"
+            [disabled]="busy()"
+            (click)="begin()"
+          >
+            {{ t(current.enabled ? 'suspend' : 'activate') }}
+          </button>
+        } @else {
+          <div
+            role="group"
+            [attr.aria-label]="t('confirmation')"
+            (keydown.escape)="
+              cancel(); $event.preventDefault(); $event.stopPropagation()
+            "
+          >
+            <p>{{ t(current.enabled ? 'suspendHelp' : 'activateHelp') }}</p>
+            <button
+              #confirm
+              type="button"
+              data-og7="connector-confirm"
+              [disabled]="busy()"
+              (click)="change()"
+            >
+              {{ t('confirm') }}
+            </button>
+            <button type="button" [disabled]="busy()" (click)="cancel()">
+              {{ t('cancel') }}
+            </button>
+          </div>
+        }
+      }
+    }
+    @if (error()) {
+      <p role="alert" data-og7="connector-control-error">
+        {{ t('errors.' + error()) }}
+      </p>
+    }
+    @if (attemptReport(); as report) {
+      <section
+        #attemptSummary
+        tabindex="-1"
+        class="attempt-report"
+        data-og7="connector-attempt-report"
+        [attr.data-outcome]="report.outcome"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <h4>{{ t('report.title') }}</h4>
+        <strong>{{ t('report.' + report.outcome) }}</strong>
+        <dl>
+          <div>
+            <dt>{{ t('report.action') }}</dt>
+            <dd>{{ t(report.enabled ? 'activate' : 'suspend') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('report.at') }}</dt>
+            <dd>
+              <time [attr.datetime]="report.at">{{
+                reportDate(report.at)
+              }}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('report.reason') }}</dt>
+            <dd>{{ t('report.reasons.' + report.reason) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('report.state') }}</dt>
+            <dd>
+              {{
+                t(
+                  status()?.enabled === true
+                    ? 'enabled'
+                    : status()?.enabled === false
+                      ? 'disabled'
+                      : 'unknown'
+                )
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t('report.reference') }}</dt>
+            <dd>
+              <code>{{ report.requestId }}</code>
+            </dd>
+          </div>
+        </dl>
+        <div data-og7="connector-repair-plan">
+          <h5>{{ t('report.repairTitle') }}</h5>
+          <p>{{ t('report.guidance.' + repairKey() + '.repair') }}</p>
+          <h5>{{ t('report.directionTitle') }}</h5>
+          <p>{{ t('report.guidance.' + repairKey() + '.direction') }}</p>
+          <h5>{{ t('report.verifyTitle') }}</h5>
+          <p>{{ t('report.guidance.' + repairKey() + '.verify') }}</p>
+          <button
+            type="button"
+            data-og7="connector-report-refresh"
+            [disabled]="busy()"
+            (click)="refresh()"
+          >
+            {{ t('refresh') }}
+          </button>
+        </div>
+        <p class="status-scope">{{ t('report.scope') }}</p>
+      </section>
+    }
+    @if (pending()) {
+      <p role="status">{{ t('uncertain') }}</p>
+    }
+    <button
+      type="button"
+      #refreshButton
+      [attr.id]="refreshAnchor() || null"
+      data-og7="connector-refresh"
+      [disabled]="busy()"
+      (click)="refresh()"
+    >
+      {{ t('refresh') }}
+    </button>
+  </section>
+}
