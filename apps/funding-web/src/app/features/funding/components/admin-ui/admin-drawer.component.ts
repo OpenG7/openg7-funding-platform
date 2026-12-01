@@ -30,6 +30,7 @@ import {
     >
       <header>
         <h2>{{ title() }}</h2>
+        <ng-content select="[adminDrawerHeaderActions]" />
         <button
           #close
           type="button"

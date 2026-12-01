@@ -418,3 +418,4 @@ export * from './admin-preparation-plan.js';
 export * from './sponsorship-golden-path.js';
 
 export * from './preflight-connector-control.js';
+export * from './preflight-repair.js';

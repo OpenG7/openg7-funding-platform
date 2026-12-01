@@ -295,8 +295,13 @@ export class AdminEngineRoomPageComponent {
       section === 'preparation' ||
       section === 'relay'
     ) {
-      if (this.selected() === 'preflight' && this.data())
+      if (this.selected() === 'preflight' && this.data()) {
+        if (section === 'connector') {
+          this.modalConnectorOpened.set(true);
+          void this.modalConnectorControl()?.refresh();
+        }
         this.preflightConfiguration.set(section);
+      }
       return;
     }
     const feed = this.selectedFeed();
@@ -368,7 +373,7 @@ export class AdminEngineRoomPageComponent {
         () => {
           const control = this.modalConnectorControl();
           void control?.refresh();
-          control?.focusControl();
+          control?.focusControl(true);
         },
         {
           injector: this.injector

@@ -37,6 +37,16 @@ Il est incompatible avec `PREFLIGHT_WORKSHOP_ENABLED=true`, même en pause.
 Avec `PREFLIGHT_ENABLED=false`, le relais reste démarré en attente et émet son
 heartbeat sans envoyer de mission ni consulter le fournisseur.
 
+Le panneau de raccordement affiche directement l’état configuré et une seule
+commande principale : activation/suspension avec confirmation, consultation du
+diagnostic en cas de blocage, ou lecture du reçu si le résultat demeure inconnu.
+L’ouverture ne démarre aucun traitement. Les observations distantes non vérifiées
+restent grises; un reçu d’activation ne certifie pas la santé du service distant.
+Le bilan synthétique distingue refus de commande et lecture d’état indisponible.
+Le diagnostic et le prompt replié sont accessibles à la demande; le prompt peut
+être copié sans le déplier. La préférence sonore, désactivée par défaut, est
+accessible dans l’en-tête et conserve les règles de confirmation existantes.
+
 Dans la turbine Preflight, **Activer le connecteur** exige une session propriétaire,
 l’origine Funding exacte et une confirmation. L’API vérifie schéma et droits,
 signal de moins de 45 secondes d’un relais compatible avec ce pilotage, puis une lecture OAuth bornée des
@@ -107,7 +117,106 @@ Funding existants. Ils exposent GET /api/admin/preflight/preparations avec
 sponsorshipId UUID et GET /api/admin/preflight/status. Ces lectures ne permettent
 aucune approbation; désactivé, le connecteur retourne une liste vide explicite.
 
+## Raccordement HTTPS local avec secret fichier
+
+Le connecteur durable, la boîte de propositions et l’Atelier réutilisent le même
+lecteur de `PREFLIGHT_CLIENT_SECRET_FILE`. Ce chemin privé remplace
+`PREFLIGHT_CLIENT_SECRET`; renseigner les deux est refusé. Le lecteur contrôle
+le type de fichier, sa taille, ses permissions et l’absence de lien symbolique.
+Désactivé, le connecteur ne lit pas ce fichier.
+
+Dans la pile HTTPS locale existante, superposer dans cet ordre
+`docker-compose.preflight-inbox.yml`, `docker-compose.preflight.yml`, puis
+[docker-compose.preflight-connector.identity.local.yml](../../docker-compose.preflight-connector.identity.local.yml).
+Le premier prépare le secret privé de l’API; le dernier prépare celui du relais
+avec la même protection et ajoute la CA locale existante. Aucun port de base
+n’est ajouté et aucune validation TLS n’est désactivée.
+
+Préparer un fichier privé ignoré par Git, par exemple
+`.env.preflight-connector.local`, avec les endpoints HTTPS locaux, le tenant,
+le client et le chemin du secret déjà provisionné. Garder
+`PREFLIGHT_ENABLED=false`, `PREFLIGHT_CONTROL_ENABLED=true` et
+`PREFLIGHT_WORKSHOP_ENABLED=false` pour préparer le pilotage en pause.
+Ces fichiers seuls ne modifient aucun processus démarré. Sans décision persistée,
+ce réglage ne lance aucune mission; vérifier aussi l’état enregistré avant
+un démarrage, car une décision existante reste prioritaire.
+
+Valider uniquement la composition, sans démarrer ni migrer :
+
+```sh
+docker compose --env-file .env --env-file .env.preflight-connector.local -f docker-compose.yml -f docker-compose.local-tls.yml -f docker-compose.identity.yml -f docker-compose.identity.local.yml -f docker-compose.preflight-inbox.yml -f docker-compose.preflight.yml -f docker-compose.preflight-connector.identity.local.yml --profile preflight config --quiet
+```
+
+Le démarrage du relais, la recréation de l’API et l’activation restent des étapes
+séparées. `yarn 5` reconstruit uniquement le Web et ne transmet pas ces paramètres
+à l’API. La présence du worker Preflight distant ne remplace pas le relais Funding.
+
+Le raccourci **`yarn 4`** reconstruit Web/API et prend désormais en compte ce
+profil en HTTPS local géré si `PREFLIGHT_CONTROL_ENABLED=true` (ou
+`PREFLIGHT_ENABLED=true`) est déjà déclaré dans `.env` ou le shell. Il charge
+`.env.preflight-connector.local` après les fichiers d’environnement habituels,
+ajoute les trois overlays Preflight ci-dessus et recrée aussi `preflight-connector`.
+Les dépendances existantes ne sont pas recréées; la commande attend la santé
+des services sélectionnés. Le profil ne peut contenir que des clés `PREFLIGHT_`.
+Un profil absent, invalide ou incompatible avec l’Atelier fait échouer la
+préparation. Un fichier présent seul n’accorde aucune autorisation de pilotage;
+le shell conserve sa priorité. Aucun profil n’est ajouté automatiquement en
+production. `yarn 4 --dry-run` affiche le plan sans démarrer de service.
+Avec `PREFLIGHT_ENABLED=false` et sans décision persistée, le relais attend en
+pause; une décision existante garde sa priorité. Aucune décision d’activation
+n’est créée par le raccourci. Les raccourcis `1`, `2` et `3` restent inchangés.
+
 ## Livraison Docker préparée
+
+### Préparation de réparations supervisées
+
+Le bilan peut proposer un dossier de réparation lorsque
+`PREFLIGHT_REPAIR_ENABLED=true` et `PREFLIGHT_REPAIR_SOURCE_REVISION` désigne
+les quarante caractères d’une révision Git revue. Le défaut est désactivé.
+Pour obtenir cette révision automatiquement après revue et commit :
+
+```sh
+yarn preflight:repair:prepare
+```
+
+Cette commande exige une copie propre, nouveaux fichiers compris, et génère
+`.env.preflight-repair.local` ignoré par Git. Elle met à jour uniquement son
+propre fichier généré; aucun réglage d’activation ou secret n’y est ajouté.
+Ajouter `--env-file .env.preflight-repair.local` après les autres fichiers
+`--env-file` de la commande Compose destinée à Funding. Relancer la préparation
+après chaque nouveau commit; `yarn preflight:repair:prepare --check` vérifie sans
+écrire et refuse un fichier généré périmé. La commande n’effectue ni commit,
+construction d’image, migration, recréation de service, ni démarrage d’agent.
+L’image de tests devra utiliser cette même révision dans `SOURCE_REVISION`;
+le runner vérifie déjà son label, la révision du plan et le HEAD propre.
+L’identifiant Git ne constitue pas une preuve de revue humaine.
+
+L’API doit disposer d’un transport Preflight configuré, durable ou boîte de
+propositions; une absence totale d’accès ne peut pas être réparée par ce canal.
+Dans ce cas, un opérateur peut signaler manuellement le problème dans la console
+Preflight, sans donner d’autorisation d’exécution.
+
+`GET /api/admin/engine-room/preflight-repair` expose la disponibilité et les droits.
+Un propriétaire confirme `POST` avec `requestId` et
+`confirmation=PREPARE_REPAIR_DIAGNOSIS`. Le serveur observe les blocages du
+connecteur; le navigateur ne choisit ni commandes, ni dépôt, ni fichiers. Si les
+prérequis locaux sont satisfaits, une lecture authentifiée bornée vérifie la
+connexion, sans soumettre de mission. Seuls module, codes et révision sont
+transmis à `POST /api/repair-cases` dans Preflight. L’audit Funding précède l’envoi;
+Preflight persiste dossier et audit atomiquement. Une réponse perdue se réconcilie
+par `GET` avec le même `requestId`, sans nouvelle préparation.
+
+L’interface ouvre ensuite la console Preflight à `#repairs`. Un administrateur
+humain Preflight y relit le plan, les fichiers et limites avant autorisation.
+Funding n’autorise et ne lance aucun agent de code. Le runner Preflight séparé
+utilise une image de tests immuable construite depuis une révision Funding propre
+avec [infrastructure/repair/Dockerfile](../../infrastructure/repair/Dockerfile).
+Son [point d’entrée](../../infrastructure/repair/entrypoint.mjs) sépare parent de
+confiance et tests sans réseau. Les corrections restent une proposition de diff;
+aucune intégration, publication ou opération sur les services n’est automatique.
+Les résultats simulés restent explicitement distincts d’une exécution qualifiée.
+
+### Composition du connecteur
 
 L’overlay [docker-compose.preflight.yml](../../docker-compose.preflight.yml)
 propage la configuration à l’API et ajoute un relais sans port entrant, Stripe,

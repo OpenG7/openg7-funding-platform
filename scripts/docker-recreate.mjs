@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { dockerComposeFileArgs } from './lib/docker-config.mjs';
 import {
   dockerCommandEnvironment,
@@ -17,6 +18,8 @@ const help = `Usage: yarn docker:recreate [--build] [--dry-run] [--help]
 Recree Web/API avec la configuration .env/shell et les overlays actifs.
 Conserve les profils Compose existants, les images et les volumes.
 --build reconstruit les images Web/API avant recreation (yarn docker:rebuild).
+En HTTPS local, le pilotage Preflight autorise charge .env.preflight-connector.local
+et recree aussi son relais; aucune decision d'activation n'est prise.
 Avec .env, --dry-run exige Compose, sans contacter le daemon Docker.
 `;
 
@@ -32,7 +35,15 @@ try {
   else {
     process.chdir(root);
     const shellEnv = { ...process.env };
-    const configurationEnv = readDockerConfiguration({ env: shellEnv });
+    const preflightNames = [
+      'PREFLIGHT_CONTROL_ENABLED',
+      'PREFLIGHT_ENABLED',
+      'PREFLIGHT_WORKSHOP_ENABLED'
+    ];
+    let configurationEnv = readDockerConfiguration({
+      env: shellEnv,
+      additionalNames: preflightNames
+    });
     const compose = [
       'compose',
       ...dockerComposeFileArgs(configurationEnv, {
@@ -43,6 +54,72 @@ try {
       })
     ];
     const localIdentity = compose.includes('docker-compose.identity.local.yml');
+    if (
+      localIdentity &&
+      preflightNames.some(
+        (name) =>
+          configurationEnv[name] !== undefined &&
+          !['true', 'false'].includes(configurationEnv[name])
+      )
+    )
+      throw new Error('Preflight switches must be true or false.');
+    const connector =
+      localIdentity &&
+      (configurationEnv.PREFLIGHT_CONTROL_ENABLED === 'true' ||
+        configurationEnv.PREFLIGHT_ENABLED === 'true');
+    if (connector) {
+      if (configurationEnv.PREFLIGHT_WORKSHOP_ENABLED === 'true')
+        throw new Error(
+          'Preflight connector and workshop cannot be enabled together.'
+        );
+      const profile = '.env.preflight-connector.local';
+      if (!existsSync(profile))
+        throw new Error(
+          'Preflight local profile required: .env.preflight-connector.local.'
+        );
+      const stat = lstatSync(profile);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 16384)
+        throw new Error('Invalid Preflight local profile.');
+      let names;
+      try {
+        names = Object.keys(parseEnv(readFileSync(profile, 'utf8')));
+      } catch {
+        throw new Error('Invalid Preflight local profile.');
+      }
+      if (names.some((name) => !name.startsWith('PREFLIGHT_')))
+        throw new Error(
+          'Preflight local profile may contain only PREFLIGHT_ settings.'
+        );
+      const envFiles = [
+        ...(shellEnv.COMPOSE_ENV_FILES
+          ? shellEnv.COMPOSE_ENV_FILES.split(',')
+          : ['.env']),
+        profile
+      ];
+      configurationEnv = readDockerConfiguration({
+        env: { ...shellEnv, COMPOSE_ENV_FILES: envFiles.join(',') },
+        additionalNames: preflightNames
+      });
+      if (
+        configurationEnv.PREFLIGHT_WORKSHOP_ENABLED === 'true' ||
+        (configurationEnv.PREFLIGHT_CONTROL_ENABLED !== 'true' &&
+          configurationEnv.PREFLIGHT_ENABLED !== 'true')
+      )
+        throw new Error(
+          'Preflight local profile conflicts with the requested connector configuration.'
+        );
+      compose.splice(1, 0, ...envFiles.flatMap((file) => ['--env-file', file]));
+      compose.push(
+        '-f',
+        'docker-compose.preflight-inbox.yml',
+        '-f',
+        'docker-compose.preflight.yml',
+        '-f',
+        'docker-compose.preflight-connector.identity.local.yml',
+        '--profile',
+        'preflight'
+      );
+    }
     const commands = [
       [...compose, 'config', '--quiet'],
       [
@@ -51,11 +128,14 @@ try {
         '-d',
         ...(options.includes('--build') ? ['--build'] : []),
         '--force-recreate',
-        ...(configurationEnv.FUNDING_KEYCLOAK_PROVISION_USER === 'true'
+        ...(connector ||
+        configurationEnv.FUNDING_KEYCLOAK_PROVISION_USER === 'true'
           ? ['--no-deps']
           : []),
+        ...(connector ? ['--wait'] : []),
         'api',
-        'web'
+        'web',
+        ...(connector ? ['preflight-connector'] : [])
       ]
     ];
     if (options.includes('--dry-run')) {

@@ -260,12 +260,116 @@
     "cancel": "Annuler"
   },
   "connectorControl": {
+    "summary": {
+      "repair": {
+        "title": "Préparer une réparation avec Preflight",
+        "scope": "Transmettez les codes du problème observé et la version du code. Preflight prépare un plan à autoriser; aucun agent de développement n’est lancé par cette étape.",
+        "prepare": "Préparer le dossier de diagnostic",
+        "confirmation": "Confirmer l’envoi des observations techniques à Preflight ? Aucun secret ni donnée de contribution ne sera transmis.",
+        "confirm": "Confirmer la préparation",
+        "cancel": "Annuler",
+        "owner": "Un propriétaire doit préparer ce dossier.",
+        "prepared": "Le dossier est disponible dans Preflight. Relisez le plan avant d’y autoriser une exécution isolée.",
+        "open": "Ouvrir les réparations dans Preflight",
+        "uncertain": "La réponse manque. Recherchez le dossier avant toute nouvelle préparation.",
+        "reconcile": "Rechercher le dossier existant",
+        "error": "Le résultat n’a pas pu être confirmé. Le diagnostic habituel reste disponible."
+      },
+      "prompt": {
+        "title": "Prompt pour le développeur",
+        "description": "Copiez ce texte dans votre assistant de développement pour commencer le diagnostic.",
+        "copy": "Copier le prompt",
+        "copied": "Prompt copié.",
+        "failed": "La copie automatique est indisponible. Le texte est sélectionné : copiez-le manuellement.",
+        "introduction": "Aide-moi à diagnostiquer le connecteur OpenG7 Funding → Preflight et à préparer les corrections locales nécessaires.",
+        "context": "Voici les points à vérifier d’après le bilan de l’interface. Ce sont des pistes de diagnostic, pas des causes toutes confirmées :",
+        "instructions": "Lis les AGENTS.md applicables et vérifie git status avant toute modification. Compare la configuration attendue avec le code et les contrats existants dans Funding et, si disponible, Preflight. Distingue un réglage manquant d’un développement manquant. PREFLIGHT_CONTROL_ENABLED autorise le pilotage côté Funding : le connecteur ne doit pas pouvoir s’accorder cette autorisation lui-même. Ne révèle aucun secret. Commence par des contrôles en lecture seule; ne lance ni migration, ni redémarrage, ni activation, ni mission réelle, ni déploiement ou publication sans instruction explicite. Si le résultat d’une demande reste inconnu, recherche son reçu avant de proposer une nouvelle tentative.",
+        "references": "Dans Funding, commence par docs/technical/preflight-connector.md, apps/funding-api/src/preflight/config.ts et apps/funding-api/src/preflight/activation.ts. Le suivi est accessible à /admin/fundraiser/preflight et le contrôle à /admin/fundraiser/engine-room?engine=preflight. Ces pages ne remplacent pas la configuration serveur.",
+        "expected": "Présente la cause établie ou les incertitudes restantes, la prochaine étape précise et les fichiers à modifier. Prépare les corrections locales justifiées, puis exécute les vérifications adaptées. Indique séparément les opérations qui demandent encore une autorisation; ne prétends pas que le raccordement réel fonctionne sans preuve."
+      },
+      "developer": {
+        "ready": "Aucun blocage n’est signalé dans ce relevé; attendez la décision de la personne autorisée.",
+        "confirmed": "Vérifiez séparément le relais et les tâches pour savoir si le traitement fonctionne.",
+        "reconciled": "Vérifiez l’état actuel sans renvoyer la demande déjà confirmée.",
+        "connection": "Vérifiez la liaison Funding → Preflight et les accès OAuth, puis actualisez l’état.",
+        "audit": "Vérifiez que Funding peut enregistrer l’audit en base, puis actualisez l’état.",
+        "setup": "Vérifiez la configuration du pilotage et les accès Preflight côté Funding, puis actualisez l'état. Suivi Preflight : /admin/fundraiser/preflight. La configuration et les accès se règlent côté serveur, pas sur cette page.",
+        "schema": "Vérifiez la migration 074 et les droits de la base du connecteur avant de continuer.",
+        "relay": "Vérifiez le processus relais Funding et son dernier signal, puis actualisez l’état.",
+        "conflict": "Rechargez l’état et sa version avant de préparer une nouvelle confirmation.",
+        "denied": "Vérifiez que la session possède le rôle propriétaire et les droits requis côté API.",
+        "invalid": "Vérifiez que l’interface et l’API utilisent le même format de demande.",
+        "unavailable": "Vérifiez la disponibilité de l’API et recherchez le résultat de la demande éventuelle avant de la relancer.",
+        "uncertain": "Recherchez le reçu de cette demande avec sa référence avant toute nouvelle tentative."
+      },
+      "loading": "Un instant, je regarde si tout est prêt…",
+      "enabled": "État : activé",
+      "disabled": "État : désactivé",
+      "opening": "Vous avez ouvert les réglages, mais vous n'avez encore rien changé.",
+      "next": "Pour changer ce réglage :\n1. Trouvez le bouton « Activer le connecteur » ou « Suspendre le connecteur » plus bas.\n2. Cliquez dessus.\n3. Lisez le message, puis cliquez sur « Confirmer » si vous êtes d’accord.",
+      "owner": "Ce réglage ne peut pas être modifié ici.",
+      "refreshAfterHelp": "Quand le problème est réparé, cliquez sur « Actualiser l’état » plus bas. Regardez ensuite si vous pouvez continuer.",
+      "unavailable": "Je n’arrive pas à voir l’état du bouton. Cliquez sur « Actualiser l’état » plus bas. Si cela ne marche toujours pas, demandez de l’aide à la personne qui s’occupe du site.",
+      "activate": "Vous avez demandé d’activer le connecteur.",
+      "suspend": "Vous avez demandé de suspendre le connecteur.",
+      "confirmed": "C’est fait : votre demande a été appliquée.",
+      "rejected": "Votre demande a été refusée.",
+      "uncertain": "Je ne sais pas encore si votre demande a été appliquée.",
+      "reconciled": "La réponse est arrivée : votre demande a bien été appliquée.",
+      "scope": "Ce bilan indique seulement l'état du connecteur. Il ne confirme pas que les tâches fonctionnent et n'autorise aucune publication.",
+      "help": {
+        "confirmed": "Vous n’avez rien à réparer pour cette demande.",
+        "connection": "Le site n’arrive pas à parler à Preflight. Demandez à la personne qui s’occupe du site de vérifier la liaison. Quand elle vous dit que c’est réparé, cliquez sur « Actualiser l’état ».",
+        "audit": "Le site n’a pas pu garder une trace de votre demande. Il l’a donc refusée. Demandez de l’aide à la personne qui s’occupe du site. Quand c’est réparé, cliquez sur « Actualiser l’état ».",
+        "setup": "Il manque des réglages pour continuer. Demandez à la personne qui s’occupe du site de les terminer. Cliquez ensuite sur « Actualiser l’état ».",
+        "relay": "Le site ne reçoit plus de nouvelles de l’outil qui transmet les tâches. Demandez à la personne qui s’occupe du site de le vérifier. Cliquez ensuite sur « Actualiser l’état ».",
+        "conflict": "Quelque chose a changé pendant votre demande. Cliquez sur « Actualiser l’état ». Si le bouton est déjà comme vous le voulez, vous n’avez plus rien à faire. Sinon, choisissez à nouveau ce que vous voulez faire.",
+        "denied": "Votre compte n’a pas la permission de faire cela. Demandez à la personne qui gère les accès au site de vérifier votre compte.",
+        "invalid": "Le site n’a pas compris votre demande. Rechargez la page. Si cela se reproduit, demandez de l’aide à la personne qui s’occupe du site.",
+        "unavailable": "La réponse n’est pas arrivée. Votre demande a peut-être déjà été appliquée. Ne recommencez pas. Cliquez sur « Actualiser l’état ». Si le résultat reste inconnu, demandez de l’aide à la personne qui s’occupe du site.",
+        "uncertain": "Ne recommencez pas : votre demande a peut-être déjà été appliquée. Cliquez sur « Actualiser l’état » pour vérifier. Si le résultat reste inconnu, demandez de l’aide à la personne qui s’occupe du site.",
+        "reconciled": "Vous n’avez pas besoin de refaire cette demande. Regardez l’état du bouton avant de décider autre chose."
+      },
+      "headings": {
+        "missing": "Que manque-t-il ?",
+        "action": "Que devez-vous faire ?",
+        "developer": "Pour le développeur",
+        "scope": "Ce qu’il faut savoir"
+      },
+      "setupAction": "Demandez au développeur de terminer la configuration. Cliquez ensuite sur « Actualiser l'état ». Accès au bouton : #preflight-connector-refresh.",
+      "cause": {
+        "setup": "Le connecteur a besoin de réglages supplémentaires pour fonctionner.",
+        "connection": "La liaison avec Preflight est indisponible.",
+        "relay": "Le relais Funding ne donne plus de nouvelles.",
+        "unavailable": "L'état du connecteur ne peut pas être vérifié pour le moment."
+      },
+      "attentionTitle": "Points à faire vérifier par le développeur",
+      "attention": {
+        "setup": "Configuration à terminer",
+        "schema": "Base de données à préparer",
+        "connection": "Liaison Preflight à vérifier",
+        "relay": "Relais Funding à vérifier",
+        "audit": "Enregistrement du suivi à rétablir",
+        "denied": "Accès à vérifier",
+        "invalid": "Demande à vérifier",
+        "uncertain": "Résultat à vérifier",
+        "unavailable": "Cause à rechercher"
+      }
+    },
+    "summaryTitle": "Bilan du connecteur",
+    "summaryNextStep": "Examinez le contrôle ci-dessous, puis confirmez l’activation ou la suspension souhaitée.",
     "report": {
+      "confirmed": "Commande confirmée par reçu serveur",
       "title": "Bilan de la tentative",
       "repairTitle": "Comment réparer ou vérifier",
       "directionTitle": "Où aller et qui peut intervenir",
       "verifyTitle": "Avant toute nouvelle tentative",
       "guidance": {
+        "confirmed": {
+          "repair": "Aucune réparation nécessaire : le serveur a confirmé la commande.",
+          "direction": "Consultez le dernier état connu du connecteur.",
+          "verify": "Vérifiez séparément la santé distante et les missions. Aucune publication n’est autorisée par cette commande."
+        },
         "connection": {
           "repair": "Faites vérifier l’adresse du service Preflight, son accès depuis le serveur Funding et les accès OAuth : validité du client, autorisations et expiration des identifiants. Ce bilan ne permet pas de savoir lequel de ces points a échoué.",
           "direction": "Responsable de la connexion serveur Funding → Preflight : transmettez-lui la référence de tentative ci-dessus. Les accès se corrigent côté serveur; aucun secret n’est à saisir dans cette modale.",
@@ -327,6 +431,7 @@
       "reference": "Référence de la tentative",
       "scope": "Ce bilan décrit la commande et l’état configuré. Il ne confirme ni la santé distante ni l’exécution d’une mission.",
       "reasons": {
+        "confirmed": "Commande confirmée par reçu serveur",
         "connection": "La vérification des accès Preflight a échoué.",
         "relay": "Le relais Funding ne fournit pas le signal requis pour cette activation.",
         "audit": "Le serveur n’a pas pu enregistrer l’audit requis.",
@@ -377,6 +482,19 @@
       "unavailable": "Impossible de confirmer le résultat. Actualisez l’état pour vérifier la demande.",
       "connection": "La vérification des accès Preflight a échoué. Faites vérifier la connexion, puis actualisez.",
       "conflict": "L’état ou les prérequis ont changé. Vérifiez l’état actualisé avant de confirmer à nouveau."
+    },
+    "console": {
+      "subtitle": "PREFLIGHT · CONSOLE DE COMMANDE",
+      "lastAttempt": "Dernière tentative",
+      "diagnostic": "Diagnostic développeur",
+      "fullReport": "Voir le bilan complet",
+      "noAttempt": "Aucune commande envoyée dans cette session.",
+      "tools": "Outils et diagnostic",
+      "back": "Fermer le diagnostic",
+      "showPrompt": "Afficher le prompt développeur",
+      "observationUnavailable": "L’état actuel n’a pas pu être relu. Cela ne change pas le résultat enregistré de la commande.",
+      "result": "Résultat",
+      "unverified": "Non vérifié"
     }
   }
 }

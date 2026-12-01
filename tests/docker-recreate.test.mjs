@@ -65,6 +65,9 @@ const fixture = (t, changes = {}) => {
     'docker-compose.local-tls.yml',
     'docker-compose.identity.yml',
     'docker-compose.identity.local.yml',
+    'docker-compose.preflight-inbox.yml',
+    'docker-compose.preflight.yml',
+    'docker-compose.preflight-connector.identity.local.yml',
     'traefik/traefik.yml',
     'traefik/dynamic.yml',
     'traefik/keycloak.yml',
@@ -409,5 +412,126 @@ test(
     assert.equal(preview.status, 0, preview.stderr);
     assert.deepEqual(preview.calls, []);
     assert.match(preview.stdout, /up -d --build --force-recreate api web/);
+  }
+);
+
+function connectorProfile(root, extra = '') {
+  writeFileSync(
+    join(root, 'synthetic-client-secret'),
+    'private-canary-preflight-secret',
+    { mode: 0o600 }
+  );
+  writeFileSync(
+    join(root, '.env.preflight-connector.local'),
+    'PREFLIGHT_CONTROL_ENABLED=true\nPREFLIGHT_ENABLED=false\nPREFLIGHT_WORKSHOP_ENABLED=false\n' +
+      'PREFLIGHT_INBOX_ENABLED=false\nPREFLIGHT_URL=https://preflight.example.test\n' +
+      'PREFLIGHT_TOKEN_URL=https://identity.example.test/realms/synthetic/protocol/openid-connect/token\n' +
+      'PREFLIGHT_TENANT_ID=synthetic\nPREFLIGHT_CLIENT_ID=synthetic-client\n' +
+      'PREFLIGHT_CLIENT_SECRET_FILE=./synthetic-client-secret\nPREFLIGHT_CLIENT_SECRET=\n' +
+      extra
+  );
+}
+
+test(
+  'yarn 4 loads the authorized local connector profile and rebuilds its relay without activating it',
+  { skip: !composeAvailable },
+  (t) => {
+    const root = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'true' });
+    createLocalTlsFixture(root);
+    connectorProfile(root);
+    const result = cli(root, ['--build']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.probes, 2);
+    assert.equal(result.calls.length, 2);
+    assert.deepEqual(result.calls[1].args.slice(-9), [
+      'up',
+      '-d',
+      '--build',
+      '--force-recreate',
+      '--no-deps',
+      '--wait',
+      'api',
+      'web',
+      'preflight-connector'
+    ]);
+    assert.ok(
+      result.calls[1].args.includes(
+        'docker-compose.preflight-connector.identity.local.yml'
+      )
+    );
+    assert.ok(result.calls[1].args.includes('--profile'));
+    assert.ok(
+      result.calls.every((call) => call.exportedPrivateNames.length === 0)
+    );
+    const model = render(root, result.calls[0].args);
+    for (const name of ['api', 'preflight-connector']) {
+      assert.equal(
+        model.services[name].environment.PREFLIGHT_CONTROL_ENABLED,
+        'true'
+      );
+      assert.equal(model.services[name].environment.PREFLIGHT_ENABLED, 'false');
+      assert.equal(
+        model.services[name].environment.PREFLIGHT_CLIENT_SECRET,
+        ''
+      );
+      assert.ok(model.services[name].environment.PREFLIGHT_CLIENT_SECRET_FILE);
+      assert.equal(
+        model.services[name].environment.NODE_EXTRA_CA_CERTS,
+        '/certs/rootCA.pem'
+      );
+    }
+    const preview = cli(root, ['--build', '--dry-run']);
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.deepEqual(preview.calls, []);
+    assert.match(
+      preview.stdout,
+      /--env-file .env --env-file .env.preflight-connector.local/
+    );
+    assert.match(
+      preview.stdout,
+      /--no-deps --wait api web preflight-connector/
+    );
+  }
+);
+
+test(
+  'a profile file never grants control by itself and an explicit shell refusal wins',
+  { skip: !composeAvailable },
+  (t) => {
+    const root = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'false' });
+    createLocalTlsFixture(root);
+    connectorProfile(root);
+    const result = cli(root, ['--build', '--dry-run']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /preflight-connector/);
+    const authorizedRoot = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'true' });
+    createLocalTlsFixture(authorizedRoot);
+    connectorProfile(authorizedRoot);
+    const refused = cli(authorizedRoot, ['--dry-run'], {
+      env: { PREFLIGHT_CONTROL_ENABLED: 'false' }
+    });
+    assert.equal(refused.status, 0, refused.stderr);
+    assert.doesNotMatch(refused.stdout, /preflight-connector/);
+  }
+);
+
+test(
+  'missing, conflicting and unrelated profile settings stop before any service recreation',
+  { skip: !composeAvailable },
+  (t) => {
+    for (const extra of [
+      null,
+      'DATABASE_URL=private-canary-foreign-db\n',
+      'PREFLIGHT_WORKSHOP_ENABLED=true\n',
+      'PREFLIGHT_CONTROL_ENABLED=false\n'
+    ]) {
+      const root = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'true' });
+      createLocalTlsFixture(root);
+      if (extra !== null) connectorProfile(root, extra);
+      const result = cli(root, ['--build']);
+      assert.equal(result.status, 1);
+      assert.deepEqual(result.calls, []);
+      assert.equal(existsSync(join(root, 'traefik/local')), false);
+    }
   }
 );

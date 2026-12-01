@@ -35,6 +35,31 @@ import {
 
 /** Funding admin publication preparation and delivery endpoints; authentication belongs to the shared session. */
 export class FundingAdminPublicationsClient {
+  async preflightRepair(
+    input?: { requestId: string; confirmation: 'PREPARE_REPAIR_DIAGNOSIS' },
+    requestId?: string
+  ): Promise<
+    | import('@openg7/funding-core').PreflightRepairCapability
+    | import('@openg7/funding-core').PreflightRepairPreparation
+  > {
+    const response = await this.session.requestAdminJson(
+      '/admin/engine-room/preflight-repair' +
+        (requestId ? '?requestId=' + encodeURIComponent(requestId) : ''),
+      {
+        auth: 'saved',
+        cache: 'no-store',
+        ...(input ? { method: 'POST' as const, body: input } : {})
+      }
+    );
+    if (!response.ok) {
+      const { code } = await errorDetailsFromResponse(response);
+      throw new AdminDashboardRequestError(
+        response.status,
+        code ?? 'PREFLIGHT_REPAIR_UNAVAILABLE'
+      );
+    }
+    return await response.json();
+  }
   constructor(private readonly session: FundingAdminSession) {}
 
   async preflightConnector(
