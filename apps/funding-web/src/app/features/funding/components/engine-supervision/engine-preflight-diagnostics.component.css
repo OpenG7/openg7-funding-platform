@@ -1,3 +1,5 @@
+@reference '../../../../../styles/tailwind.css';
+
 :host {
   display: block;
   color: #e2edf5;
@@ -64,4 +66,881 @@ button:disabled {
 button:focus-visible {
   outline: 3px solid #ffd27a;
   outline-offset: 3px;
+}
+
+.reactor-control-panel {
+  --connector-light: #91a7b3;
+  --connector-halo: transparent;
+  --connector-ring: #3b4c58;
+  min-width: 0;
+  color: #e2edf5;
+}
+.reactor-control-panel__body {
+  @apply tw:grid tw:gap-5;
+}
+.connector-status-lens {
+  display: inline-block;
+  flex: 0 0 1.1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 3px solid #567281;
+  border-radius: 50%;
+  background-color: var(--connector-light);
+  background-image: radial-gradient(
+    circle at 30% 25%,
+    #e3f1f577,
+    transparent 45%
+  );
+  box-shadow:
+    0 0 0 2px #081924,
+    0 0 14px var(--connector-halo);
+  transition:
+    background-color 400ms ease,
+    box-shadow 400ms ease;
+}
+.reactor-control-panel[data-tone='configured'] {
+  --connector-light: #8cf1ff;
+  --connector-halo: #42dbef66;
+  --connector-ring: #44c9e0;
+}
+.reactor-control-panel[data-tone='attention'] {
+  --connector-light: #ffe0a0;
+  --connector-halo: #ffbd4355;
+  --connector-ring: #edb447;
+}
+.reactor-control-panel[data-tone='unknown'] {
+  --connector-light: #9eb1bb;
+  --connector-ring: #495b67;
+}
+.reactor-connector-status {
+  @apply tw:grid tw:items-center tw:gap-5;
+  grid-template-columns: minmax(12rem, 0.85fr) minmax(0, 1.35fr);
+  padding: 1rem;
+  border: 1px solid #376679;
+  border-radius: 1.3rem 0.35rem;
+  background:
+    radial-gradient(ellipse at 20% 95%, #103e4c88, transparent 60%),
+    linear-gradient(125deg, #0b2735, #081923);
+  box-shadow:
+    inset 0 1px 0 #84ddeb33,
+    inset 0 -1px 0 #7bb5c122;
+}
+.reactor-connector-status__visual {
+  position: relative;
+  width: min(100%, 16rem);
+  height: 14rem;
+  margin: auto;
+  isolation: isolate;
+}
+.reactor-connector-status__visual[data-feedback='opening'] {
+  --connector-light: #ffe0a0;
+  --connector-halo: #ffbd4388;
+  --connector-ring: #edb447;
+}
+.reactor-connector-status__visual[data-feedback='opening'] .connector-ring {
+  animation: connector-click-feedback 1.2s ease-out both;
+}
+.reactor-connector-status__visual[data-feedback='opening']
+  .connector-pedestal
+  span {
+  background: #ffe0a0;
+  box-shadow: 0 0 12px #ffbd43;
+}
+@keyframes connector-click-feedback {
+  0% {
+    filter: brightness(1);
+  }
+  35% {
+    filter: brightness(1.65);
+  }
+  100% {
+    filter: brightness(1.1);
+  }
+}
+.connector-housing {
+  position: absolute;
+  width: 11.8rem;
+  height: 11.8rem;
+  left: 50%;
+  top: 0.4rem;
+  transform: translateX(-50%);
+  border: 2px solid #7f9ba9;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 2deg,
+    #0b1b27 0deg 8deg,
+    #6b8c9a 9deg 11deg,
+    #162b39 12deg 20deg
+  );
+  box-shadow:
+    6px 8px 0 #03101a,
+    9px 10px 14px #000a,
+    inset 2px 2px 4px #b9d9e088;
+}
+.connector-housing::before {
+  content: '';
+  position: absolute;
+  inset: 0.7rem;
+  border-radius: 50%;
+  border: 1px solid #91abb4;
+  background: linear-gradient(
+    135deg,
+    #c5dae2,
+    #284353 35%,
+    #0a1c29 62%,
+    #678794
+  );
+  box-shadow: inset 0 1px 3px #edfbff99;
+}
+.connector-ring {
+  position: absolute;
+  inset: 1.2rem;
+  border: 1px solid #07131c;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    var(--connector-ring) 0deg 18deg,
+    #05121c 19deg 23deg
+  );
+  box-shadow:
+    0 0 18px var(--connector-halo),
+    inset 0 0 14px #000a;
+  transition:
+    background-color 400ms ease,
+    box-shadow 400ms ease;
+}
+.connector-core {
+  position: absolute;
+  inset: 1.25rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid #78929f;
+  color: var(--connector-light);
+  background: radial-gradient(circle at 40% 30%, #284653, #091a26 75%);
+  box-shadow:
+    0 0 0 4px #05131c,
+    inset 0 1px 5px #a8d4e14d,
+    0 0 12px var(--connector-halo);
+}
+.connector-core openg7-admin-icon {
+  width: 3.6rem;
+  height: 3.6rem;
+  filter: drop-shadow(0 0 8px var(--connector-halo));
+}
+.reactor-control-panel[data-tone='off'] .connector-core::after {
+  content: '';
+  position: absolute;
+  width: 4.2rem;
+  height: 2px;
+  transform: rotate(-48deg);
+  background: #92a4ad;
+  box-shadow: 0 0 0 3px #10232e;
+}
+.connector-indicator {
+  position: absolute;
+  right: 0.6rem;
+  top: 2rem;
+  z-index: 1;
+}
+.connector-pedestal {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 0.6rem;
+  height: 2.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+  background: linear-gradient(
+    #5b7c8d,
+    #132b39 25%,
+    #355568 38%,
+    #081c2a 75%,
+    #647c86
+  );
+  border-bottom: 3px solid #cfa65d;
+}
+.connector-pedestal span {
+  width: 14%;
+  height: 0.18rem;
+  background: #d8b46a;
+  box-shadow: 0 0 6px #f4b85933;
+}
+.connector-floor {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 1.3rem;
+  border: 1px solid #436578;
+  border-radius: 50%;
+  z-index: -1;
+  background: #06151f;
+  box-shadow: 0 4px 12px #0008;
+}
+.reactor-connector-status__details {
+  padding: 1.1rem;
+  border: 1px solid #5c9bb0;
+  border-radius: 0.85rem 0.25rem;
+  background: linear-gradient(130deg, #163443, #071924);
+  box-shadow:
+    inset 0 1px 0 #b3ecfb33,
+    0 0 16px #28bbdb16;
+}
+.reactor-connector-status__details .eyebrow {
+  margin: 0 0 1rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.connector-state {
+  @apply tw:flex tw:items-center tw:gap-3;
+  font-size: clamp(1.2rem, 2.8vw, 1.85rem);
+  line-height: 1.3;
+  color: #f0f7fc;
+}
+.configuration-only {
+  color: #bad1df;
+  font-size: 0.82rem;
+}
+.reactor-control-panel .connector-reading {
+  display: block;
+  padding: 0.8rem 0 0;
+  margin: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid #3f7186;
+  border-radius: 0;
+  background: transparent;
+}
+.connector-reading dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.connector-reading time {
+  font-weight: 650;
+}
+.reactor-primary-command {
+  padding: 1.15rem;
+  border-left: 3px solid #f5c263;
+  border-radius: 0.2rem 0.65rem;
+  background: linear-gradient(115deg, #292c26, #10222d 75%);
+}
+.reactor-control-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.industrial-stripes {
+  width: 1.7rem;
+  height: 0.65rem;
+  flex-shrink: 0;
+  transform: skewX(-30deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #ffcf73 0 5px,
+    transparent 5px 9px
+  );
+}
+.reactor-primary-command > p {
+  font-size: 0.9rem;
+}
+.reactor-control-panel .reactor-main-action {
+  @apply tw:flex tw:w-full tw:items-center tw:justify-center tw:gap-4;
+  position: relative;
+  min-height: 5rem;
+  padding: 1.1rem 1.25rem;
+  margin-top: 1rem;
+  font-size: clamp(1rem, 2.6vw, 1.4rem);
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: left;
+  color: #fff2cf;
+  border: 1px solid #ffd479;
+  border-radius: 0.8rem 0.2rem;
+  background: linear-gradient(135deg, #6b4a17, #322818 38%, #17212a 80%);
+  box-shadow:
+    0 0 0 3px #f4c86b22,
+    0 0 22px #ffc55b30,
+    inset 0 2px 0 #ffe3a077,
+    inset 0 -2px 0 #efb64144;
+  transition:
+    box-shadow 180ms ease,
+    background-color 180ms ease,
+    transform 120ms ease;
+}
+.reactor-main-action::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #dbb26466;
+  border-radius: 0.5rem 0.15rem;
+  pointer-events: none;
+}
+.reactor-main-action > openg7-admin-icon:first-child {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  color: #ffe3a1;
+}
+.reactor-main-action > span {
+  flex: 1;
+}
+.reactor-main-action .command-arrow {
+  flex-shrink: 0;
+}
+.reactor-main-action:hover {
+  box-shadow:
+    0 0 0 3px #f4c86b44,
+    0 0 30px #ffc55b66,
+    inset 0 2px 0 #ffe3a0bb;
+}
+.reactor-main-action:active {
+  transform: translateY(1px);
+}
+.reactor-main-action:focus-visible {
+  outline: 3px solid #a6f3ff;
+  outline-offset: 5px;
+}
+.reactor-primary-command .command-caption {
+  margin-bottom: 0;
+  font-size: 0.8rem;
+  color: #d1dce0;
+  text-align: center;
+}
+.reactor-telemetry {
+  padding: 1rem;
+  border: 1px solid #386e83;
+  border-radius: 0.75rem 0.25rem;
+  background: #0b2331;
+}
+.section-heading h3 {
+  color: #b6e9f2;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+}
+.section-heading {
+  @apply tw:flex tw:items-center tw:justify-between tw:gap-3;
+}
+.section-heading > span {
+  font-size: 0.75rem;
+  color: #ffdb8e;
+}
+.reactor-control-panel .telemetry-facts {
+  @apply tw:grid tw:gap-3;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.telemetry-facts > div {
+  border-left: 2px solid #35586b;
+  padding-left: 0.65rem;
+}
+.telemetry-facts dt {
+  font-size: 0.8rem;
+}
+.telemetry-facts dd {
+  font-size: 0.83rem;
+  color: #cfdae0;
+}
+.reactor-security {
+  @apply tw:flex tw:items-start tw:gap-3;
+  position: relative;
+  padding: 1rem;
+  border: 1px solid #a48a4d;
+  border-radius: 0.6rem 0.15rem;
+  background: linear-gradient(110deg, #302e21, #0c202c);
+  overflow: hidden;
+}
+.reactor-security::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2.4rem;
+  background: repeating-linear-gradient(
+    -55deg,
+    #a17e3026 0 9px,
+    transparent 9px 18px
+  );
+  pointer-events: none;
+}
+.reactor-security > openg7-admin-icon {
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: #ffcf71;
+}
+.reactor-security p {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: #dae2e5;
+}
+.reactor-security p:last-child {
+  color: #c2d0d8;
+}
+.reactor-technical-details {
+  border-bottom: 1px solid #2e5365;
+  padding: 0.1rem 0 0.8rem;
+}
+.reactor-technical-details summary {
+  cursor: pointer;
+  padding: 0.3rem 0;
+  color: #b3dae9;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+.reactor-technical-details summary:focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 3px;
+}
+.reactor-technical-details p {
+  font-size: 0.9rem;
+}
+.reactor-control-panel__footer {
+  @apply tw:grid tw:gap-3;
+  margin-top: 1.2rem;
+}
+@media (min-width: 640px) {
+  .reactor-control-panel .telemetry-facts {
+    @apply tw:grid-cols-3;
+  }
+  .reactor-control-panel__footer {
+    @apply tw:grid-cols-2;
+  }
+}
+.reactor-control-panel__footer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: linear-gradient(#153443, #0a202d);
+  border-color: #4c8196;
+  font-size: 0.85rem;
+}
+.reactor-control-panel__footer button:hover {
+  background: #1b4253;
+}
+.reactor-control-panel[data-tone='attention'] .connector-ring {
+  animation: connector-reading 1.8s ease-in-out infinite;
+}
+@keyframes connector-reading {
+  50% {
+    box-shadow:
+      0 0 24px #ffbc5966,
+      inset 0 0 14px #000a;
+  }
+}
+@media (max-width: 640px) {
+  .reactor-connector-status {
+    grid-template-columns: 1fr;
+    padding: 0.8rem;
+    gap: 0.5rem;
+  }
+  .reactor-connector-status__visual {
+    height: 11.5rem;
+    width: 13rem;
+  }
+  .connector-housing {
+    width: 9.6rem;
+    height: 9.6rem;
+  }
+  .connector-ring {
+    inset: 1rem;
+  }
+  .connector-core {
+    inset: 1rem;
+  }
+  .connector-core openg7-admin-icon {
+    width: 2.7rem;
+    height: 2.7rem;
+  }
+  .reactor-primary-command {
+    padding: 1rem;
+  }
+  .reactor-control-panel .reactor-main-action {
+    padding: 1rem;
+    gap: 0.7rem;
+  }
+  .reactor-main-action .command-arrow {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reactor-control-panel *,
+  .reactor-control-panel *::before,
+  .reactor-control-panel *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.reactor-relay-panel {
+  @apply tw:grid tw:gap-5;
+  color: #dcecf3;
+  --relay-architecture: #63d3e4;
+}
+.reactor-relay-panel h3 {
+  color: #c3eff7;
+}
+.relay-station-heading,
+.relay-observation-mode,
+.relay-processing-circuits > header,
+.relay-processing-circuits h3,
+.relay-circuit h4,
+.reactor-relay-panel dt,
+.reactor-relay-panel button {
+  @apply tw:flex tw:items-center tw:gap-3;
+}
+.relay-station-heading {
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid #4d9eb2;
+  color: #a8e8f2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.relay-station-heading h3 {
+  font-size: 0.9rem;
+}
+.relay-station-heading > openg7-admin-icon {
+  margin-left: auto;
+  width: 2rem;
+  height: 2rem;
+}
+.relay-mode-badge {
+  @apply tw:inline-flex tw:items-center tw:gap-2;
+  flex-shrink: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #426d80;
+  border-radius: 0.6rem;
+  background: #123647;
+  color: #cff6ff;
+  font-size: 0.8rem;
+}
+.relay-observation-mode p {
+  font-size: 0.9rem;
+}
+.relay-signal-station,
+.relay-processing-circuits,
+.relay-observation-scope,
+.relay-technical-details {
+  border: 1px solid #3c798e;
+  border-radius: 1rem 0.35rem;
+  background: linear-gradient(125deg, #0b2c3b, #051923 80%);
+  box-shadow:
+    inset 0 1px 0 #a0eaff22,
+    0 2px 8px #0003;
+}
+.relay-signal-station {
+  @apply tw:grid tw:items-center tw:gap-4;
+  grid-template-columns: minmax(12rem, 0.95fr) minmax(0, 1.25fr);
+  padding: 1rem;
+  --relay-signal: #8197a3;
+  --relay-signal-glow: transparent;
+}
+.relay-signal-station[data-state='recent'] {
+  --relay-signal: #7aefa5;
+  --relay-signal-glow: #64ed9b44;
+}
+.relay-signal-station[data-state='stale'] {
+  --relay-signal: #edbd65;
+  --relay-signal-glow: #edbd6522;
+}
+.relay-radar {
+  background-image:
+    linear-gradient(#4d9db00d 1px, transparent 1px),
+    linear-gradient(90deg, #4d9db00d 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+}
+.relay-radar__instrument {
+  display: block;
+  width: 100%;
+  max-width: 25rem;
+  margin: auto;
+}
+.radar-architecture {
+  fill: none;
+  stroke: var(--relay-architecture);
+  opacity: 0.7;
+}
+.radar-grid {
+  fill: none;
+  stroke: #46a3b5;
+  stroke-width: 0.7;
+  opacity: 0.5;
+}
+.radar-signal {
+  stroke: var(--relay-signal);
+  transition: stroke 500ms ease;
+}
+.radar-lamp {
+  fill: var(--relay-signal);
+}
+.relay-reception-wave {
+  fill: none;
+  stroke: #bef8ff;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 160px 137px;
+}
+.relay-signal-status {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #4b8ca0;
+  border-radius: 0.7rem;
+  background: #061e2c88;
+}
+.relay-signal-status h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.relay-signal-reading {
+  @apply tw:flex tw:items-center tw:gap-3;
+  padding: 0.8rem;
+  margin: 0.8rem 0;
+  border: 1px solid #537a8a;
+  border-radius: 0.6rem;
+  background: #21435455;
+}
+.relay-status-dot {
+  flex: 0 0 1.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 1px solid #c8dbe5;
+  background: var(--relay-signal);
+  box-shadow: 0 0 10px var(--relay-signal-glow);
+}
+.reactor-relay-panel .relay-signal-metadata {
+  display: block;
+}
+.relay-signal-metadata > div {
+  @apply tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid #2b5366;
+}
+.relay-signal-metadata > div:last-child {
+  border-bottom: 0;
+}
+.reactor-relay-panel dd {
+  margin: 0;
+  color: #f0f8fc;
+}
+.reactor-relay-panel dt {
+  font-size: 0.88rem;
+}
+.relay-threshold {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #b99a53;
+  border-radius: 0.5rem;
+  background: #54411e55;
+}
+.relay-processing-circuits {
+  padding: 0.8rem;
+}
+.relay-processing-circuits > header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.relay-processing-circuits h3 {
+  font-size: 1rem;
+}
+.relay-scope-tag {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #426e80;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+}
+.relay-processing-circuits__grid {
+  @apply tw:grid tw:grid-cols-2 tw:gap-3;
+}
+.relay-circuit {
+  padding: 1rem;
+  border: 1px solid #356b7d;
+  border-radius: 0.6rem;
+  background: radial-gradient(ellipse at 50% 100%, #1d536355, transparent 80%);
+  --circuit-light: #778c97;
+}
+.relay-circuit[data-count-state='positive'] {
+  --circuit-light: #65e2f7;
+}
+.relay-quarantine-module[data-count-state='positive'] {
+  --circuit-light: #f5c15d;
+}
+.relay-circuit h4 {
+  margin: 0 0 0.8rem;
+  font-size: 0.95rem;
+}
+.relay-chamber {
+  position: relative;
+  isolation: isolate;
+  min-height: 8rem;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  border: 0.5rem ridge #416174;
+  border-radius: 1rem 0.4rem;
+  background: linear-gradient(130deg, #365261, #061520 18% 80%, #2e4c5d);
+  box-shadow:
+    inset 0 0 0 2px #06131d,
+    0 4px 0 #020c14;
+}
+.relay-chamber::before,
+.relay-chamber::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  height: 3px;
+  background: var(--circuit-light);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--circuit-light), transparent 65%);
+}
+.relay-chamber::before {
+  top: 0.4rem;
+}
+.relay-chamber::after {
+  bottom: 0.4rem;
+}
+.relay-chamber__slots {
+  position: absolute;
+  inset: 1rem 0.7rem;
+  display: flex;
+  justify-content: space-between;
+  z-index: -1;
+}
+.relay-chamber__slots i {
+  width: 20%;
+  border: 1px solid #466777;
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(#152e3d 0 1rem, #061722 1rem 1.1rem);
+}
+.relay-counter {
+  display: grid;
+  place-items: center;
+  gap: 0.3rem;
+  min-width: 6rem;
+  padding: 0.65rem 1rem;
+  background: linear-gradient(135deg, #18394a, #04131e);
+  border: 1px solid #7095a5;
+  border-radius: 0.6rem;
+}
+.relay-counter strong {
+  color: #f1fbff;
+  font:
+    700 2.1rem/1.2 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.relay-counter span {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: #bed8e4;
+}
+.relay-quarantine-module .relay-chamber {
+  border-bottom-color: #7b7152;
+}
+.relay-quarantine-module[data-count-state='positive'] .relay-chamber {
+  border-bottom-color: #c6a45a;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #17313e 0 0.5rem,
+    #15232b 0.5rem 1rem
+  );
+}
+.relay-observation-scope {
+  @apply tw:flex tw:items-start tw:gap-4;
+  padding: 1rem;
+}
+.relay-observation-scope > openg7-admin-icon {
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  color: #83e7f3;
+}
+.relay-observation-scope h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.relay-observation-scope p {
+  font-size: 0.9rem;
+}
+.relay-authorized-action {
+  @apply tw:grid tw:grid-cols-2 tw:items-center tw:gap-5;
+  padding: 1rem;
+  border: 1px solid #d8b15d;
+  border-radius: 0.8rem;
+  background: linear-gradient(110deg, #54432233, #071e2b);
+}
+.relay-authorized-action h3 {
+  @apply tw:flex tw:items-center tw:gap-3;
+  color: #f3cc7c;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.reactor-relay-panel .relay-control-action {
+  width: 100%;
+  justify-content: center;
+  padding: 0.9rem;
+  border: 1px solid #e5bf6b;
+  background: linear-gradient(135deg, #70501b, #122432 75%);
+  color: #fff1c9;
+  box-shadow:
+    inset 0 0 0 2px #eac76a33,
+    0 0 8px #ebc46a22;
+}
+.relay-action-caption {
+  text-align: center;
+  font-size: 0.8rem;
+  margin-top: 0.6rem;
+  color: #cadbe3;
+}
+.relay-technical-details {
+  padding: 0.8rem 1rem;
+}
+.relay-technical-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.relay-technical-details p {
+  margin-top: 0.7rem;
+  font-size: 0.9rem;
+}
+.reactor-relay-panel__footer {
+  @apply tw:flex tw:flex-wrap tw:gap-3;
+  border-top: 1px solid #356b7d;
+  padding-top: 1rem;
+}
+.reactor-relay-panel__footer button {
+  padding: 0.7rem 1rem;
+}
+@media (max-width: 680px) {
+  .relay-observation-mode {
+    flex-wrap: wrap;
+  }
+  .relay-signal-station,
+  .relay-processing-circuits__grid,
+  .relay-authorized-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .relay-signal-station {
+    padding: 0.6rem;
+  }
+  .relay-signal-status {
+    padding: 0.7rem;
+  }
+  .reactor-relay-panel__footer {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reactor-relay-panel * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool } from 'pg';
 
+import { readConnectorSetting } from './activation-settings.js';
 import { PreflightClientError } from './client.js';
 import type {
   PreflightMission,
@@ -99,7 +100,9 @@ export function createPreflightConnectorWorker(
   const log = options.log ?? (() => undefined);
   const heartbeat = () =>
     pool.query(
-      'INSERT INTO preflight_worker_heartbeats(worker_id,tenant_id) VALUES($1,$2) ON CONFLICT(worker_id) DO UPDATE SET seen_at=NOW()',
+      settings.administrativeControl
+        ? 'INSERT INTO preflight_worker_heartbeats(worker_id,tenant_id,administrative_control) VALUES($1,$2,TRUE) ON CONFLICT(worker_id) DO UPDATE SET seen_at=NOW(),administrative_control=TRUE'
+        : 'INSERT INTO preflight_worker_heartbeats(worker_id,tenant_id) VALUES($1,$2) ON CONFLICT(worker_id) DO UPDATE SET seen_at=NOW()',
       [workerId, settings.tenantId]
     );
 
@@ -203,6 +206,7 @@ export function createPreflightConnectorWorker(
       return selected;
     });
     for (const row of rows) {
+      if (!(await readConnectorSetting(pool, settings)).enabled) break;
       try {
         const detail = await client.getMission(row.mission_id);
         const preparation = parseValidatedPreparation(detail, {
@@ -289,15 +293,23 @@ export function createPreflightConnectorWorker(
   const run = async () => {
     if (!settings.enabled) return { delivered: 0, polled: 0 };
     await heartbeat();
+    if (!(await readConnectorSetting(pool, settings)).enabled)
+      return { delivered: 0, polled: 0 };
     await reconcileTrackedSources(pool, settings, batchSize);
     let delivered = 0;
     for (let index = 0; index < batchSize; index++) {
+      if (!(await readConnectorSetting(pool, settings)).enabled) break;
       const row = await claim();
       if (!row) break;
       if (await deliver(row)) delivered++;
       await heartbeat();
     }
-    return { delivered, polled: await poll() };
+    return {
+      delivered,
+      polled: (await readConnectorSetting(pool, settings)).enabled
+        ? await poll()
+        : 0
+    };
   };
   return {
     workerId,

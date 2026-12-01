@@ -21,6 +21,8 @@ import {
       #dialog
       [attr.aria-label]="title()"
       [class.wide]="wide()"
+      [class.industrial]="appearance() === 'industrial'"
+      [attr.data-og7-appearance]="appearance()"
       [class.fixed-footer]="fixedFooter()"
       (cancel)="requestClose($event)"
       (keydown)="keydown($event)"
@@ -64,6 +66,7 @@ export class AdminDrawerComponent {
   readonly closeLabel = input.required<string>();
   readonly busy = input(false);
   readonly wide = input(false);
+  readonly appearance = input<'default' | 'industrial'>('default');
   readonly fixedFooter = input(false);
   readonly closed = output<void>();
   private readonly document = inject(DOCUMENT);

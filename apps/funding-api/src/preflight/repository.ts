@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool, PoolClient } from 'pg';
 
+import { readConnectorSetting } from './activation-settings.js';
 import type { ImportedPreflightPreparation } from './result-import.js';
 import { PreflightContractError, type PreflightMission } from './contracts.js';
 import {
@@ -166,7 +167,11 @@ export async function enqueueActivatedPreflightMission(
   commitmentId: string,
   settings: ProducerSettings = producerSettingsFromEnv()
 ): Promise<string | null> {
-  if (!settings.enabled) return null;
+  if (
+    !settings.enabled ||
+    !(await readConnectorSetting(db, settings, true)).enabled
+  )
+    return null;
   const snapshot = await readFundingSource(db, commitmentId);
   if (!snapshot) return null;
   const digest = snapshotHash(snapshot);

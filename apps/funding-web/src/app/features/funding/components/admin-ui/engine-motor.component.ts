@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  Injectable,
+  inject,
   input,
   afterRenderEffect,
   viewChild,
@@ -9,6 +11,14 @@ import {
 } from '@angular/core';
 
 import { AdminStatusLightComponent } from './admin-status-light.component.js';
+
+@Injectable({ providedIn: 'root' })
+class MotorSvgIds {
+  private next = 0;
+  allocate(): string {
+    return `engine-motor-${this.next++}`;
+  }
+}
 
 /** Decorative motor: finite selection feedback is separate from observed operational motion. */
 @Component({
@@ -21,41 +31,17 @@ import { AdminStatusLightComponent } from './admin-status-light.component.js';
     '[attr.data-identity]': "symbol() === 'G7' ? 'funding' : 'platform'",
     'aria-hidden': 'true'
   },
-  template: `
-    <div class="motor-shell">
-      <openg7-status-light
-        class="motor-indicator"
-        [tone]="lightTone()"
-        size="motor"
-      />
-      <div class="motor-housing" data-og7="motor-housing"></div>
-      <div class="motor-face">
-        <div #rotor class="motor-blades" data-og7="motor-rotor">
-          @for (blade of blades; track blade) {
-            <i
-              [style.transform]="
-                'rotate(' +
-                blade * 30 +
-                'deg)' +
-                ' translateY(-30%) skewY(-22deg)'
-              "
-            ></i>
-          }
-        </div>
-        <div class="motor-hub" data-og7="motor-hub">
-          <span>{{ symbol() }}</span>
-        </div>
-      </div>
-      <div class="motor-base"><span></span><span></span><span></span></div>
-      <div class="motor-floor"></div>
-    </div>
-  `,
+  templateUrl: './engine-motor.component.html',
   styleUrl: './engine-motor.component.css'
 })
 export class EngineMotorComponent {
+  readonly svgId = inject(MotorSvgIds).allocate();
+  paint(name: string): string {
+    return `url(#${this.svgId}-${name})`;
+  }
   readonly symbol = input('G7');
   readonly selectionRevision = input(0);
-  private readonly rotor = viewChild<ElementRef<HTMLElement>>('rotor');
+  private readonly rotor = viewChild<ElementRef<SVGElement>>('rotor');
   constructor() {
     afterRenderEffect((onCleanup) => {
       const revision = this.selectionRevision();
@@ -89,5 +75,8 @@ export class EngineMotorComponent {
     const state = this.state();
     return state === 'verified' ? 'ready' : state;
   });
+  readonly bolts = Array.from({ length: 12 }, (_, index) => index);
+  readonly segments = Array.from({ length: 36 }, (_, index) => index);
+  readonly fins = Array.from({ length: 7 }, (_, index) => index);
   readonly blades = Array.from({ length: 12 }, (_, index) => index);
 }

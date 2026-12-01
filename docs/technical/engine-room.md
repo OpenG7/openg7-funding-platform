@@ -60,6 +60,11 @@ reste inchangée. Le panneau du moteur reste à proximité sans navigation lors
 d'une sélection. Funding, Preflight et les modules Facebook/LinkedIn conservent
 leurs relations ; Assistant, Audit et Transparence ne deviennent pas des moteurs.
 
+Sélectionner une turbine ou une destination conserve la position de défilement
+et le focus. Seuls ses paramètres d’URL sont mis à jour, sans nouvelle entrée
+d’historique ni retour en haut. Les navigations vers d’autres pages gardent la
+restauration de défilement générale du routeur.
+
 Les flux comparent les deux agrégats d'entrées et sorties avec des barres, sans
 série quotidienne ni tendance inventée. Les âges et cycles sont affichés en
 jours/heures ou minutes/secondes ; une durée non mesurée reste distincte de zéro.
@@ -162,7 +167,56 @@ réservé aux anneaux et au décor. Les voyants sont décoratifs et masqués aux
 lecteurs d’écran : les textes voisins restent la source accessible de l’état.
 Aucun clignotement, tracé de signal ou effet d’exécution n’est simulé.
 
+Le composant graphique partagé des turbines utilise un SVG en couches : socle
+biseauté, corps arrière à ailettes et conduits, couronnes métalliques concentriques,
+segments lumineux, chambre sombre, douze pales courbes et noyau vitré fixe. Chaque
+instance possède ses propres identifiants de dégradés et de géométrie, alloués par
+application sans accès navigateur au rendu initial. Les dimensions et contrôles
+existants sont conservés, y compris dans la miniature.
+
+La mécanique distingue son éclairage architectural discret (or pour G7, cyan pour
+les autres identifiants) de l’énergie observée. Arrêt et état inconnu restent gris
+atténué; attention utilise l’ambre et erreur le rouge. Les signaux vérifiés éclairent
+l’énergie en cyan; une exécution observée ajoute un diagnostic vert. Cette palette
+locale ne modifie pas celle des cartes et voyants voisins. L’entrée dans l’état
+d’exécution observée répartit les transitions lumineuses de la couronne au socle
+sur moins d’une seconde; elle ne commande aucun service et ne crée aucun état de
+démarrage. Seul le groupe des pales tourne; le noyau et les couronnes restent fixes.
+La sélection conserve son bref retour visuel existant, distinct du fonctionnement
+continu. Le mouvement réduit supprime rotations, respiration du noyau et pulsation
+du diagnostic d’erreur.
+
 ### Couronne Preflight et inventaire des capacités
+
+La fiche **Relais et attente** est une station de surveillance en lecture seule :
+radar SVG mécanique, signal daté, seuil de 45 secondes et relevé Funding distinct.
+Le radar reprend les états du modèle de supervision existant : vert pour récent,
+ambre pour ancien, gris pour inconnu ou désactivé. Il ne mesure ni santé distante
+ni exécution. Aucun balayage ou polling graphique n’est ajouté. Une onde finie
+apparaît uniquement lorsqu’un nouvel horodatage valide remplace l’observation
+affichée; ouverture, relecture inchangée et dates invalides/futures ne l’animent
+pas. Le mouvement réduit supprime cette onde.
+
+Deux chambres présentent les compteurs globaux du connecteur : tiret accompagné
+du libellé Inconnu pour une valeur absente, zéro explicite, cyan pour les travaux
+présents et ambre pour la quarantaine positive. Leurs compartiments ne mesurent
+aucune capacité ou occupation et ne s’animent pas comme des missions exécutées.
+Le périmètre global reste explicite même avec un dossier sélectionné. Les limites
+du diagnostic restent visibles et complétées par des détails repliables. L’accès
+au contrôle ouvre Raccordement dans la même modale, sans mutation; les liens
+vers les propositions et la relecture gardent leur comportement existant.
+
+Dans le diagnostic Raccordement, le bouton d’accès au contrôle allume le réacteur
+en ambre pendant 1,2 seconde avant d’afficher le contrôle dans la même modale. Elle
+reste ouverte pour la confirmation, le résultat et les erreurs. Le contrôle est
+conservé après fermeture pour préserver les reçus incertains; le contrôle de la
+page est relu à la fermeture. Après la première ouverture, son accès dans l’inspecteur
+rouvre ce même contrôle modal, pour éviter une seconde commande depuis un autre
+contrôle en cas de reçu incertain. La fermeture est bloquée pendant une requête. Ce retour de clic reste
+visible même si les prérequis bloquent ensuite la commande ou si celle-ci échoue.
+Il ne change ni le statut configuré ni son voyant; un texte annonce que l’activation
+n’est pas confirmée. Le mouvement réduit conserve l’éclairage fixe. Fermer le
+panneau annule son temporisateur et n’ouvre aucun contrôle ultérieurement.
 
 Un contrôle **Services Preflight** distinct des fiches de diagnostic permet
 au propriétaire de confirmer le démarrage d’une cible d’exploitation fixe.
@@ -190,9 +244,59 @@ de navigation `engine=preflight` conserve cette sélection au rechargement; il n
 pas envoyé à l’API. Les liens rejoignent les vues natives du
 [workspace Preflight](preflight-workspace.md), sans nouvelle commande.
 
+Dans **Raccordement**, **Activer ou suspendre le connecteur** conserve le diagnostic
+ouvert et affiche le contrôle **Connecteur Preflight** dans la même modale. Le défilement
+et le focus ciblent la commande disponible ou, si le raccordement est bloqué,
+le bouton d’actualisation à côté des prérequis. Ce raccourci reste consultable
+sans droit de modification et n’ouvre aucune confirmation ni mutation.
+L’activation et la suspension conservent leurs droits et confirmations propres.
+
+Après une erreur de commande, un bilan local conserve l’action tentée, sa date,
+sa référence de corrélation, le motif connu, le dernier état relu et la prochaine
+étape autorisée. Un refus certain est distinct d’une réponse incertaine. Une
+relecture simple ne supprime pas ce bilan; un reçu serveur correspondant le marque
+réconcilié sans renvoyer la commande. Le bilan est remplacé à la tentative suivante
+et effacé au changement de session. Il ne constitue ni une preuve de santé distante
+ni un historique persistant des commandes.
+Le bilan donne aussi une marche à suivre par cause : vérifications des accès
+OAuth et du service, audit/base, configuration serveur, relais Funding, conflit
+d’état, autorisation ou requête invalide. Chaque cas précise quoi vérifier, vers
+quel responsable ou contrôle se diriger, et ce qui doit être établi avant une
+nouvelle tentative. Le bouton d’actualisation intégré reste une lecture seule.
+Une réponse incertaine impose d’abord la recherche du reçu; un incident réconcilié
+ne propose pas de réparer ou de rejouer une commande déjà confirmée. Les causes
+non diagnostiquées restent explicites et orientent vers une investigation serveur.
+
+Le contrôle affiche un voyant et un statut annoncés aux technologies d’assistance :
+gris pour un état désactivé ou inconnu, ambre pour la confirmation, une demande en
+cours ou un résultat à réconcilier, cyan pour une activation confirmée par le
+serveur. La réception du clic ne suffit pas à allumer le voyant cyan. Une suspension
+confirmée le remet au gris. Ce retour décrit l’activation configurée, pas le
+fonctionnement du service distant; les erreurs conservent leur message explicite.
+
+Les effets sonores d’interface sont facultatifs et désactivés par défaut. Après
+activation explicite du son, une décision confirmée joue une courte montée en
+régime ou décélération synthétisée localement avec Web Audio, sans fichier ni appel
+externe. Aucun son de réussite n’est joué sur un simple clic, un refus ou un résultat
+incertain. Une réconciliation ne rejoue pas un effet déjà produit. Le son peut être
+coupé immédiatement; quitter la turbine, masquer l’onglet, changer de session ou
+quitter la page ferme son contexte audio. Son indisponible : commandes inchangées.
+Ces effets ne sont pas une mesure sonore du service distant.
+
+La fiche **Raccordement** seule utilise la présentation industrielle du panneau :
+en-tête métallique, noyau de connexion segmenté, commande dorée dominante et
+observations compactes. L’anneau reste éteint en gris pour un connecteur désactivé,
+cyan fixe pour une activation configurée et gris sans mouvement pour une observation
+ancienne ou non vérifiée. Seule l’actualisation du relevé Funding reçoit une
+impulsion ambre, supprimée en mouvement réduit. Aucun voyant ne transforme ce
+réglage en preuve de fonctionnement opérationnel. Prérequis, OAuth et service
+distant restent explicitement non vérifiés dans ce relevé; aucune télémétrie
+simulée n’est ajoutée. Les explications complètes restent dans les détails
+techniques repliables. Atelier et Relais conservent leur présentation précédente.
+
 | Point                                         | Source réelle                                                                                              | Modification et limite                                                                                                                                                                                                    |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Raccordement                                  | `preflight.connectorEnabled`, issu de `PREFLIGHT_ENABLED`                                                  | Administration serveur selon le [connecteur](preflight-connector.md). Ce réglage ne vérifie pas OAuth, la boîte distante ou la santé du service.                                                                          |
+| Raccordement                                  | `preflight.connectorEnabled`, état persistant en mode piloté ou défaut serveur `PREFLIGHT_ENABLED`         | Le raccourci rejoint le contrôle propriétaire selon le [connecteur](preflight-connector.md). Le diagnostic seul ne vérifie pas OAuth, la boîte distante ou la santé du service.                                           |
 | Atelier Funding                               | `preflight.localPreparationEnabled`, issu de la présence de `publicationWorkshop` dans la composition HTTP | Signale la disponibilité du service Funding, pas l’activation du producteur `PREFLIGHT_WORKSHOP_ENABLED`. Le [parcours propriétaire](publication-workshop.md) conserve ses préconditions. Aucun commutateur n’est ajouté. |
 | Relais et attente                             | `lastWorkerSeenAt`, `pending`, `quarantined` du statut natif du connecteur                                 | Diagnostic seulement. Signal récent à 45 secondes au plus; absence ou date inexploitable reste inconnue. Les compteurs sont globaux au tenant, même depuis un dossier.                                                    |
 | Fournisseur, modèle, paramètres et limites IA | Non exposés par `EngineRoomSnapshot`                                                                       | Aucun champ inventé; configuration et secrets restent dans leurs propriétaires serveur.                                                                                                                                   |

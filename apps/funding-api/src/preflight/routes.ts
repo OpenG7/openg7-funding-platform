@@ -5,7 +5,7 @@ import { isValidUuid } from '../business-helpers/request-validation.js';
 
 interface PreflightHttpDependencies {
   publicBaseOrigin: string;
-  enabled: boolean;
+  enabled: boolean | (() => Promise<boolean>);
   ensureAdminAccess: (
     request: IncomingMessage,
     response: ServerResponse
@@ -58,15 +58,19 @@ export function createPreflightHttpHandler(deps: PreflightHttpDependencies) {
       });
       return true;
     }
-    if (!deps.enabled) {
-      deps.writeJson(request, response, 200, {
-        enabled: false,
-        connectionState: 'disabled',
-        ...(path.endsWith('/preparations') ? { items: [] } : {})
-      });
-      return true;
-    }
     try {
+      const enabled =
+        typeof deps.enabled === 'function'
+          ? await deps.enabled()
+          : deps.enabled;
+      if (!enabled) {
+        deps.writeJson(request, response, 200, {
+          enabled: false,
+          connectionState: 'disabled',
+          ...(path.endsWith('/preparations') ? { items: [] } : {})
+        });
+        return true;
+      }
       const result = path.endsWith('/preparations')
         ? await deps.listPreparations(url.searchParams.get('sponsorshipId')!)
         : await deps.connectorStatus();

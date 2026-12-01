@@ -21,6 +21,11 @@ L’API vérifie l’environnement de l’agent avant le POST; l’agent revéri
 confirmée. Les lectures portent une date et ne prouvent ni OAuth, ni le
 raccordement Funding, ni une autorisation de publication.
 
+Le contrôle distinct **Connecteur Preflight** permet au propriétaire d’activer
+ou de suspendre le raccordement déjà provisionné, selon le
+[contrat du connecteur](../technical/preflight-connector.md#activation-depuis-la-turbine).
+Il ne modifie pas les fichiers d’environnement et ne démarre pas le relais.
+
 Le démarrage peut reprendre des missions déjà configurées. Il ne configure
 pas les producteurs, ne migre pas la base et ne publie pas de contenu par lui-même.
 Les contrôles et autorisations de publication restent ceux de Funding.

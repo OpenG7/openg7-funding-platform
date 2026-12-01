@@ -171,9 +171,27 @@
     }
   },
   "preflight": {
+    "console": {
+      "enabled": "Activé dans la configuration",
+      "configurationOnly": "État configuré · fonctionnement non vérifié",
+      "nextStep": "Rejoignez le contrôle du connecteur pour examiner les prérequis et confirmer votre décision.",
+      "openingOnly": "L’ouverture du contrôle ne modifie aucun état.",
+      "clickFeedback": "Commande reçue · ouverture du contrôle, activation non confirmée.",
+      "observations": "Observations disponibles",
+      "reading": "Actualisation du relevé…",
+      "prerequisites": "Prérequis serveur",
+      "oauth": "Accès OAuth",
+      "remoteService": "Service Preflight distant",
+      "notVerified": "Non vérifié dans ce relevé",
+      "security": "Sécurité du réacteur",
+      "securityRule": "Toute modification exige le rôle propriétaire, une confirmation et la validation des prérequis côté serveur.",
+      "technicalDetails": "Détails techniques du raccordement"
+    },
+    "manageConnector": "Activer ou suspendre le connecteur",
+    "connectorProcedure": "Ouvrez le contrôle du connecteur pour activer ou suspendre le raccordement. Cette ouverture ne change aucun état. Le contrôle affiche les prérequis manquants; toute modification exige le rôle propriétaire et une confirmation.",
     "title": "Points de contrôle Preflight",
     "observedAt": "Relevé Funding",
-    "notWritable": "Ce point ne dispose pas d’un formulaire de modification dans Funding.",
+    "notWritable": "Le contrôle Connecteur Preflight permet au propriétaire d’activer ou de suspendre un raccordement préparé côté serveur.",
     "scope": "Les compteurs concernent le tenant global du connecteur, même lorsqu’un dossier est sélectionné.",
     "procedureTitle": "Prochaine étape autorisée",
     "procedure": "Transmettez le constat à la personne responsable de la configuration serveur. Elle vérifie le mode de raccordement, les accès et les préconditions dans la procédure propriétaire avant toute activation. Relisez ensuite les observations; la salle ne change ni secret ni service.",
@@ -189,6 +207,18 @@
     },
     "relay": {
       "title": "Relais et attente",
+      "station": "Preflight · station de surveillance",
+      "signalTitle": "Signal du relais Funding",
+      "freshness": "Seuil de fraîcheur",
+      "threshold": "45 secondes",
+      "circuits": "État des circuits de traitement",
+      "global": "Périmètre global",
+      "scopeTitle": "Périmètre d’observation",
+      "pending": "Travaux en attente",
+      "quarantined": "Éléments en quarantaine",
+      "unknownCount": "Inconnu",
+      "observedCount": "Nombre observé",
+      "technical": "Détails techniques du relais",
       "description": "Ce signal provient du relais Funding. Un signal récent date de 45 secondes au plus; une date absente, invalide ou future reste inconnue.",
       "limit": "Ni le signal ni les compteurs ne prouvent une mission exécutée, une santé distante ou une prestation livrée. Aucune mission n’est relancée depuis cette fiche."
     }
@@ -228,5 +258,125 @@
     "confirmation": "Confirmer le démarrage sur la cible et dans l’environnement affichés ? Les traitements déjà configurés peuvent reprendre.",
     "confirm": "Confirmer le démarrage",
     "cancel": "Annuler"
+  },
+  "connectorControl": {
+    "report": {
+      "title": "Bilan de la tentative",
+      "repairTitle": "Comment réparer ou vérifier",
+      "directionTitle": "Où aller et qui peut intervenir",
+      "verifyTitle": "Avant toute nouvelle tentative",
+      "guidance": {
+        "connection": {
+          "repair": "Faites vérifier l’adresse du service Preflight, son accès depuis le serveur Funding et les accès OAuth : validité du client, autorisations et expiration des identifiants. Ce bilan ne permet pas de savoir lequel de ces points a échoué.",
+          "direction": "Responsable de la connexion serveur Funding → Preflight : transmettez-lui la référence de tentative ci-dessus. Les accès se corrigent côté serveur; aucun secret n’est à saisir dans cette modale.",
+          "verify": "Après correction, actualisez l’état et relisez les prérequis. Confirmez une nouvelle commande uniquement lorsque les blocages ont disparu."
+        },
+        "audit": {
+          "repair": "Faites vérifier l’accès à la base Funding et les droits d’écriture de l’audit. Le serveur a refusé la commande faute d’audit; ne désactivez pas ce contrôle pour contourner le refus.",
+          "direction": "Responsable de l’exploitation Funding : examiner les journaux de l’API et de la base avec la référence de tentative, puis rétablir l’enregistrement d’audit.",
+          "verify": "Actualisez l’état après l’intervention. La prochaine commande doit pouvoir être auditée avant une nouvelle confirmation."
+        },
+        "setup": {
+          "repair": "Faites vérifier l’autorisation du pilotage administratif, les accès Preflight et la préparation de la base du connecteur. Une configuration manquante doit être préparée côté serveur.",
+          "direction": "Responsable de la configuration serveur Funding : suivre la procédure de raccordement, y compris les droits et migrations nécessaires. Cette modale ne modifie pas cette configuration.",
+          "verify": "Actualisez l’état : les prérequis affichés doivent être satisfaits et la commande disponible avant de confirmer à nouveau."
+        },
+        "relay": {
+          "repair": "Faites vérifier que le relais Funding configuré fonctionne et émet un signal récent compatible avec le pilotage du connecteur. Démarrer seulement le service Preflight distant ne rétablit pas ce signal.",
+          "direction": "Responsable du processus relais Funding : vérifier sa configuration et ses journaux. Consultez aussi « Relais et attente » pour relire le dernier signal observé.",
+          "verify": "Revenez dans Raccordement et actualisez l’état. Le blocage du relais doit avoir disparu avant de confirmer une activation."
+        },
+        "conflict": {
+          "repair": "Actualisez l’état : une autre décision ou un changement de prérequis peut avoir rendu votre confirmation ancienne. Comparez le dernier état connu avec l’action que vous vouliez effectuer.",
+          "direction": "Restez dans ce contrôle et utilisez « Actualiser l’état » ci-dessous. Si un prérequis est bloqué, confiez sa correction au responsable indiqué par ce blocage.",
+          "verify": "Si l’état souhaité est déjà atteint, aucune nouvelle commande n’est nécessaire. Sinon, relisez l’état et les prérequis, puis confirmez une nouvelle décision."
+        },
+        "denied": {
+          "repair": "Vérifiez que vous utilisez une session propriétaire autorisée. Reconnectez-vous si votre session ou vos droits ont changé; un rôle lecteur ne permet pas cette commande.",
+          "direction": "Un propriétaire peut vérifier votre rôle dans « Accès et sessions ». Si le rôle est correct et le refus persiste, le responsable de l’API doit vérifier les contrôles d’accès avec la référence de tentative.",
+          "verify": "Une session valide et l’autorisation serveur doivent être confirmées. Actualisez l’état avant toute nouvelle confirmation."
+        },
+        "invalid": {
+          "repair": "Rechargez l’application pour utiliser sa version actuelle. Si la commande reste refusée, faites vérifier la compatibilité de l’interface et de l’API ainsi que le format de la requête.",
+          "direction": "Responsable de l’application Funding : transmettre la référence de tentative et l’action demandée. Ne modifiez pas manuellement une requête pour contourner la validation.",
+          "verify": "Après correction, actualisez l’état et relisez les prérequis avant de préparer une nouvelle confirmation."
+        },
+        "unavailable": {
+          "repair": "La cause exacte n’est pas connue. Actualisez d’abord l’état pour rechercher le reçu; une réponse absente ne prouve pas que la commande a échoué.",
+          "direction": "Utilisez « Actualiser l’état » ci-dessous. Si la lecture reste impossible, le responsable de l’API Funding doit examiner la disponibilité du service et les journaux avec la référence de tentative.",
+          "verify": "Ne renvoyez pas la commande tant que son résultat n’est pas établi. Une vérification du reçu ou une investigation serveur doit lever l’incertitude."
+        },
+        "uncertain": {
+          "repair": "Ne tentez pas d’activer ou de suspendre à nouveau. Actualisez l’état pour retrouver le reçu de cette même tentative; la commande peut déjà avoir été appliquée.",
+          "direction": "Utilisez « Actualiser l’état » ci-dessous. Si aucun reçu ne permet de conclure, transmettez la référence au responsable de l’API Funding pour réconcilier le résultat côté serveur.",
+          "verify": "Attendez un résultat certain. Un reçu retrouvé mettra ce bilan à jour sans renvoyer la commande; aucune nouvelle tentative automatique n’est lancée."
+        },
+        "reconciled": {
+          "repair": "Aucune réparation de cette commande n’est nécessaire : son reçu serveur a été retrouvé après l’incident de réponse.",
+          "direction": "Consultez le dernier état connu ci-dessus et utilisez « Actualiser l’état » si vous devez le relire. La santé distante et les missions se vérifient dans leurs propres diagnostics.",
+          "verify": "Ne rejouez pas cette tentative. Une décision différente exige une nouvelle confirmation à partir de l’état actuel."
+        }
+      },
+      "rejected": "Commande refusée",
+      "uncertain": "Résultat non confirmé",
+      "reconciled": "Incident réconcilié · commande confirmée par reçu serveur",
+      "action": "Action tentée",
+      "at": "Date de la tentative",
+      "reason": "Motif de l’incident",
+      "state": "Dernier état connu du connecteur",
+      "reference": "Référence de la tentative",
+      "scope": "Ce bilan décrit la commande et l’état configuré. Il ne confirme ni la santé distante ni l’exécution d’une mission.",
+      "reasons": {
+        "connection": "La vérification des accès Preflight a échoué.",
+        "relay": "Le relais Funding ne fournit pas le signal requis pour cette activation.",
+        "audit": "Le serveur n’a pas pu enregistrer l’audit requis.",
+        "setup": "La configuration serveur requise n’est pas prête.",
+        "conflict": "L’état ou les prérequis ont changé depuis la confirmation.",
+        "denied": "Le serveur a refusé l’autorisation de cette commande.",
+        "invalid": "Le serveur a refusé le format ou les paramètres de la commande.",
+        "unavailable": "La réponse du serveur n’a pas permis de confirmer le résultat."
+      },
+      "next": {
+        "rejected": "Faites corriger le motif indiqué, puis actualisez l’état et les prérequis avant une nouvelle confirmation. Aucune nouvelle tentative automatique.",
+        "uncertain": "Actualisez l’état pour rechercher le reçu de cette tentative. Ne relancez pas la commande tant que le résultat reste incertain.",
+        "reconciled": "Le reçu de cette tentative a été retrouvé. Consultez l’état relu ci-dessus; aucune commande n’a été renvoyée."
+      }
+    },
+    "soundOn": "Activer les effets sonores",
+    "soundOff": "Couper les effets sonores",
+    "soundScope": "Effets d’interface : démarrage et arrêt de turbine sur confirmation. Désactivés par défaut.",
+    "soundUnavailable": "Le son est indisponible. Les commandes du connecteur restent utilisables.",
+    "activating": "Activation en cours…",
+    "suspending": "Suspension en cours…",
+    "confirmationRequired": "Confirmation requise",
+    "uncertainStatus": "Résultat à vérifier",
+    "activationScope": "Activation configurée confirmée côté serveur. Le fonctionnement du service distant reste à vérifier.",
+    "title": "Connecteur Preflight",
+    "description": "Pilote les missions de préparation privée et la récupération des propositions. Aucune approbation ni publication.",
+    "loading": "Vérification…",
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "unknown": "État inconnu",
+    "ownerOrSetup": "L’activation exige un propriétaire et une configuration serveur prête.",
+    "activate": "Activer le connecteur",
+    "suspend": "Suspendre le connecteur",
+    "confirmation": "Confirmer le changement du connecteur",
+    "activateHelp": "Activer les nouvelles missions et reprendre les missions en attente ? Des coûts de préparation peuvent être engagés selon le budget serveur. Aucun rattrapage historique automatique.",
+    "suspendHelp": "Suspendre les nouveaux traitements ? Les missions sont conservées. Un appel déjà parti peut se terminer; les missions distantes ne sont pas annulées.",
+    "confirm": "Confirmer",
+    "cancel": "Annuler",
+    "refresh": "Actualiser l’état",
+    "uncertain": "Résultat à réconcilier. Actualisez l’état avant toute nouvelle commande.",
+    "blockers": {
+      "not_configured": "Le pilotage doit être autorisé et les accès Preflight configurés côté serveur.",
+      "schema_required": "La base, la migration 074 et les droits du connecteur doivent être préparés.",
+      "relay_unavailable": "Aucun signal récent du relais. Démarrez le relais Funding configuré, puis actualisez.",
+      "connection_unavailable": "La connexion authentifiée à Preflight est indisponible."
+    },
+    "errors": {
+      "unavailable": "Impossible de confirmer le résultat. Actualisez l’état pour vérifier la demande.",
+      "connection": "La vérification des accès Preflight a échoué. Faites vérifier la connexion, puis actualisez.",
+      "conflict": "L’état ou les prérequis ont changé. Vérifiez l’état actualisé avant de confirmer à nouveau."
+    }
   }
 }

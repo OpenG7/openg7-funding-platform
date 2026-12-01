@@ -4,6 +4,8 @@ export interface DisabledPreflightConfig {
 }
 export interface EnabledPreflightConfig {
   readonly enabled: true;
+  readonly administrativeControl?: boolean;
+  readonly initiallyEnabled?: boolean;
   readonly baseUrl: string;
   readonly tenantId: string;
   readonly tokenUrl: string;
@@ -32,7 +34,9 @@ function flag(value: string | undefined, name: string): boolean {
 export function assertPreflightProducerActivation(
   env: NodeJS.ProcessEnv = process.env
 ): void {
-  const connector = flag(env.PREFLIGHT_ENABLED, 'preflight_enabled');
+  const connector =
+    flag(env.PREFLIGHT_ENABLED, 'preflight_enabled') ||
+    flag(env.PREFLIGHT_CONTROL_ENABLED, 'preflight_control_enabled');
   const workshop = flag(
     env.PREFLIGHT_WORKSHOP_ENABLED,
     'preflight_workshop_enabled'
@@ -79,7 +83,12 @@ export function loadPreflightConfig(
   env: NodeJS.ProcessEnv = process.env
 ): PreflightConfig {
   const enabled = flag(env.PREFLIGHT_ENABLED, 'preflight_enabled');
-  if (!enabled) return { enabled: false };
+  const administrativeControl = flag(
+    env.PREFLIGHT_CONTROL_ENABLED,
+    'preflight_control_enabled'
+  );
+  if (!enabled && !administrativeControl) return { enabled: false };
+  assertPreflightProducerActivation(env);
   const platform = env.FUNDING_PLATFORM_ENV ?? env.NODE_ENV ?? 'development';
   if (!['development', 'test', 'production'].includes(platform))
     throw new PreflightConfigurationError('preflight_environment_invalid');
@@ -117,6 +126,9 @@ export function loadPreflightConfig(
     throw new PreflightConfigurationError('preflight_max_cost_invalid');
   return {
     enabled: true,
+    ...(administrativeControl
+      ? { administrativeControl, initiallyEnabled: enabled }
+      : {}),
     baseUrl: endpoint(
       env.PREFLIGHT_URL,
       'preflight_url',

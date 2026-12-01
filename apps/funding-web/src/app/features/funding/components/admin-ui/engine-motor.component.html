@@ -1,0 +1,324 @@
+<div class="motor-shell">
+  <openg7-status-light
+    class="motor-indicator"
+    [tone]="lightTone()"
+    size="motor"
+  />
+  <svg
+    class="reactor-turbine"
+    viewBox="0 0 320 224"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <defs>
+      <linearGradient [id]="svgId + '-metal'" x1="0" y1="0" x2=".8" y2="1">
+        <stop stop-color="#e0edf0" />
+        <stop offset=".16" stop-color="#667e8c" />
+        <stop offset=".32" stop-color="#203746" />
+        <stop offset=".49" stop-color="#a6bac5" />
+        <stop offset=".55" stop-color="#354c5b" />
+        <stop offset=".8" stop-color="#0d1b27" />
+        <stop offset="1" stop-color="#8da5b1" />
+      </linearGradient>
+      <linearGradient [id]="svgId + '-housing'" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#9fb7c4" />
+        <stop offset=".12" stop-color="#233e50" />
+        <stop offset=".36" stop-color="#0b1c29" />
+        <stop offset=".65" stop-color="#243f50" />
+        <stop offset="1" stop-color="#030b12" />
+      </linearGradient>
+      <linearGradient [id]="svgId + '-gold'" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#fff0af" />
+        <stop offset=".22" stop-color="#eeb84b" />
+        <stop offset=".48" stop-color="#795016" />
+        <stop offset=".7" stop-color="#ffd578" />
+        <stop offset="1" stop-color="#6a4718" />
+      </linearGradient>
+      <linearGradient [id]="svgId + '-blade'" x1="0" y1="0" x2="1" y2=".6">
+        <stop stop-color="#020a11" />
+        <stop offset=".28" stop-color="#152d3b" />
+        <stop offset=".48" stop-color="#718e9e" />
+        <stop offset=".56" stop-color="#c1d7df" />
+        <stop offset=".64" stop-color="#3e5c6c" />
+        <stop offset="1" stop-color="#06121d" />
+      </linearGradient>
+      <radialGradient [id]="svgId + '-chamber'">
+        <stop stop-color="#234454" />
+        <stop offset=".45" stop-color="#0a1b28" />
+        <stop offset=".8" stop-color="#02070d" />
+        <stop offset="1" stop-color="#162b39" />
+      </radialGradient>
+      <radialGradient [id]="svgId + '-glass'" cx=".34" cy=".25" r=".8">
+        <stop stop-color="#4a6c7e" />
+        <stop offset=".28" stop-color="#193344" />
+        <stop offset=".65" stop-color="#081724" />
+        <stop offset="1" stop-color="#020a12" />
+      </radialGradient>
+      <path
+        [id]="svgId + '-blade-shape'"
+        d="M125 88 C109 74 106 48 135 30 C160 31 178 43 185 61 C159 44 136 48 135 71 L143 91 Q135 101 125 88Z"
+      />
+    </defs>
+    <ellipse cx="164" cy="207" rx="133" ry="13" fill="#000" opacity=".45" />
+    <g class="turbine-pedestal">
+      <path
+        d="M67 164 L272 159 L297 200 L45 200Z"
+        [attr.fill]="paint('housing')"
+        stroke="#6f8794"
+      />
+      <path
+        d="M62 176 L278 174 L289 191 L52 193Z"
+        [attr.fill]="paint('metal')"
+      />
+      <path
+        d="M46 197 L297 197 L294 204 L45 204Z"
+        fill="#091824"
+        stroke="#738d9b"
+      />
+      <path
+        d="M67 177 L105 177 L100 189 L60 189Z M230 176 L273 176 L280 188 L232 188Z"
+        fill="#03101b"
+        stroke="#557180"
+      />
+      @for (fin of fins; track fin) {
+        <path
+          class="energy pedestal-energy"
+          [attr.d]="
+            'M' + (65 + fin * 5) + ' 181 v5 M' + (237 + fin * 5) + ' 180 v5'
+          "
+        />
+      }
+      <path class="architecture" d="M58 194 H112 M225 194 H283" />
+      <path d="M139 180 h55 v12 h-55Z" fill="#09131d" stroke="#415b6a" />
+      @for (fin of fins; track fin) {
+        <path
+          [attr.d]="'M' + (145 + fin * 7) + ' 183 v7'"
+          stroke="#8798a1"
+          stroke-width="2"
+        />
+      }
+      <path class="energy pedestal-energy" d="M166 196 v10 h33" />
+    </g>
+    <g class="turbine-housing" data-og7="motor-housing">
+      <path
+        d="M134 30 Q214 9 265 35 Q288 51 289 92 L283 147 Q269 170 216 177 L139 168Z"
+        [attr.fill]="paint('housing')"
+        stroke="#74909f"
+      />
+      <path
+        d="M229 27 Q261 23 277 46 L279 144 Q264 163 237 164Z"
+        fill="#102332"
+        stroke="#6e8592"
+      />
+      <path
+        d="M242 35 Q259 35 268 47 M244 151 L267 142"
+        fill="none"
+        stroke="#bdd0d7"
+        opacity=".5"
+      />
+      @for (fin of fins; track fin) {
+        <path
+          [attr.d]="
+            'M' +
+            (170 + fin * 10) +
+            ' 29 Q' +
+            (186 + fin * 10) +
+            ' 54 ' +
+            (181 + fin * 10) +
+            ' 91 L' +
+            (177 + fin * 10) +
+            ' 151 Q' +
+            (171 + fin * 10) +
+            ' 168 ' +
+            (158 + fin * 10) +
+            ' 173'
+          "
+          fill="none"
+          stroke="#030d16"
+          stroke-width="7"
+        />
+        <path
+          [attr.d]="
+            'M' +
+            (170 + fin * 10) +
+            ' 29 Q' +
+            (186 + fin * 10) +
+            ' 54 ' +
+            (181 + fin * 10) +
+            ' 91 L' +
+            (177 + fin * 10) +
+            ' 151'
+          "
+          fill="none"
+          stroke="#6c8696"
+          stroke-width="2"
+        />
+      }
+      <path
+        d="M221 50 l9 -2 v85 l-9 4Z M239 49 l8 -1 v79 l-8 4Z"
+        fill="#030c14"
+        stroke="#3d5869"
+      />
+      <path
+        class="energy housing-energy"
+        d="M225 56 v73 M243 56 v67"
+        stroke-width="3"
+      />
+      <path class="architecture" d="M258 91 h15 m-15 5 h15 m-15 5 h15" />
+      <text x="256" y="131" class="housing-mark">{{ symbol() }}</text>
+      <circle cx="263" cy="44" r="2" fill="#b3c5ce" />
+      <circle cx="266" cy="146" r="2" fill="#b3c5ce" />
+    </g>
+    <g class="motor-face">
+      <g class="turbine-outer-ring">
+        <circle
+          cx="128"
+          cy="105"
+          r="98"
+          fill="#07131e"
+          stroke="#162c3c"
+          stroke-width="5"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="96"
+          [attr.fill]="paint('metal')"
+          stroke="#d0e1e8"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="89"
+          fill="#06111a"
+          stroke="#0a1824"
+          stroke-width="2"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="86"
+          fill="none"
+          [attr.stroke]="paint('metal')"
+          stroke-width="4"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="79"
+          fill="none"
+          [attr.stroke]="paint('gold')"
+          stroke-width="3"
+        />
+        @for (bolt of bolts; track bolt) {
+          <g [attr.transform]="'rotate(' + bolt * 30 + ' 128 103)'">
+            <circle cx="128" cy="12" r="3.2" fill="#102431" stroke="#9cb2bf" />
+            <path d="M126.5 12 h3" stroke="#b7cbd4" />
+            <path d="M120 17 h4" stroke="#0c1b28" stroke-width="2" />
+          </g>
+        }
+      </g>
+      <g class="turbine-chamber">
+        <circle
+          cx="128"
+          cy="103"
+          r="76"
+          [attr.fill]="paint('chamber')"
+          stroke="#02070b"
+          stroke-width="4"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="71"
+          fill="none"
+          stroke="#526f80"
+          opacity=".25"
+        />
+      </g>
+      <g class="turbine-status-ring">
+        @for (segment of segments; track segment) {
+          <path
+            class="energy ring-energy"
+            d="M126 21 h5"
+            [attr.transform]="'rotate(' + segment * 10 + ' 128 103)'"
+            stroke-width="2"
+          />
+        }
+      </g>
+      <g #rotor class="motor-blades turbine-rotor" data-og7="motor-rotor">
+        @for (blade of blades; track blade) {
+          <g [attr.transform]="'rotate(' + blade * 30 + ' 128 103)'">
+            <use
+              [attr.href]="'#' + svgId + '-blade-shape'"
+              transform="translate(1 2)"
+              fill="#000"
+            />
+            <use
+              [attr.href]="'#' + svgId + '-blade-shape'"
+              [attr.fill]="paint('blade')"
+              stroke="#718d9d"
+              stroke-width=".35"
+            />
+            <path
+              class="energy blade-energy"
+              d="M131 87 C115 71 116 47 139 33"
+              fill="none"
+              stroke-width="1.2"
+            />
+          </g>
+        }
+      </g>
+      <g class="motor-hub turbine-core" data-og7="motor-hub">
+        <circle
+          cx="128"
+          cy="103"
+          r="33"
+          fill="#020a12"
+          stroke="#050e16"
+          stroke-width="5"
+        />
+        <circle cx="128" cy="103" r="31" [attr.fill]="paint('metal')" />
+        <circle
+          cx="128"
+          cy="103"
+          r="28"
+          [attr.fill]="paint('glass')"
+          [attr.stroke]="paint('gold')"
+          stroke-width="1.5"
+        />
+        <circle
+          class="energy core-energy"
+          cx="128"
+          cy="103"
+          r="25"
+          fill="none"
+          stroke-width="1"
+        />
+        <circle
+          cx="128"
+          cy="103"
+          r="22"
+          fill="none"
+          stroke="#9bb3c0"
+          stroke-dasharray="1 5"
+          opacity=".25"
+        />
+        <path
+          d="M111 89 Q127 76 143 89 Q127 84 111 96Z"
+          fill="#bfdce7"
+          opacity=".12"
+        />
+        <text x="128" y="111" class="core-label">{{ symbol() }}</text>
+      </g>
+    </g>
+    <g class="turbine-diagnostics">
+      <path d="M251 76 h22" stroke="#102534" stroke-width="4" />
+      <path
+        class="energy diagnostic-energy"
+        d="M253 76 h5 m3 0 h5 m3 0 h3"
+        stroke-width="2"
+      />
+    </g>
+  </svg>
+</div>

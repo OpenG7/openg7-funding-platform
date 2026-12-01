@@ -52,6 +52,14 @@ réglage serveur existant; elle n'active aucun traitement. Appliquer cette migra
 avant de démarrer l'API mise à jour. Le bouton On / Off, les droits et la reprise
 sont décrits dans le [runbook de publication](publication-automation.md).
 
+La migration [074](../../apps/funding-api/migrations/074_preflight_connector_control.sql)
+ajoute l’état d’activation du connecteur par tenant et les reçus immuables de la
+turbine. Appliquer avant l’API et le relais en mode piloté, puis rafraîchir les
+grants du rôle applicatif. Arrêter les anciens relais avant ce déploiement.
+Elle n’active aucun traitement, n’ajoute aucune mission
+et conserve les données existantes. Préconditions, reprise et retour vers une
+ancienne image : [connecteur](../technical/preflight-connector.md#activation-depuis-la-turbine).
+
 ## Première application locale
 
 La migration [073](../../apps/funding-api/migrations/073_admin_private_preparation_policy.sql)

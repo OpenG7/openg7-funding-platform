@@ -27,6 +27,47 @@ snapshot observé, pas à chaque événement intermédiaire entre deux passages.
 L’import relit les faits courants sous verrou avant de valider leur empreinte.
 Aucun backfill historique automatique n’est effectué.
 
+## Activation depuis la turbine
+
+`PREFLIGHT_CONTROL_ENABLED=true` autorise le pilotage administratif côté serveur.
+Ce paramètre backend non secret est transmis à l’API et au relais par l’overlay
+existant. Il exige les accès OAuth complets, la base, les grants et la migration
+additive [074](../../apps/funding-api/migrations/074_preflight_connector_control.sql).
+Il est incompatible avec `PREFLIGHT_WORKSHOP_ENABLED=true`, même en pause.
+Avec `PREFLIGHT_ENABLED=false`, le relais reste démarré en attente et émet son
+heartbeat sans envoyer de mission ni consulter le fournisseur.
+
+Dans la turbine Preflight, **Activer le connecteur** exige une session propriétaire,
+l’origine Funding exacte et une confirmation. L’API vérifie schéma et droits,
+signal de moins de 45 secondes d’un relais compatible avec ce pilotage, puis une lecture OAuth bornée des
+propositions Preflight, hors transaction. Décision, audit et reçu idempotent
+sont enregistrés ensemble. Cette lecture ne qualifie ni le fournisseur IA ni
+un déploiement de production.
+
+`GET /api/admin/engine-room/preflight-connector` donne état, version, cible,
+blocages et droits de présentation. `POST` exige `requestId` UUID, `target` égal
+au tenant observé, `expectedVersion`, `enabled` booléen et `confirmation`
+(`ACTIVATE_PREFLIGHT_CONNECTOR` ou `SUSPEND_PREFLIGHT_CONNECTOR`). Toute écriture
+vérifie le rôle côté API. Même requête/acteur/payload : même reçu; état périmé ou
+réutilisation incompatible : conflit. Après réponse perdue, le GET avec
+`requestId` réconcilie le reçu de cet acteur; aucun rejeu automatique.
+
+**Suspendre le connecteur** conserve sources, outbox et résultats. Producteurs
+et relais lisent l’état partagé, sans cache de processus. Un appel en cours
+peut finir; les missions déjà acceptées par Preflight ne sont pas annulées.
+Réactiver reprend les éléments en attente et les sources déjà suivies, sans
+backfill historique. Aucune commande n’approuve ni ne publie de contenu.
+
+Sans pilotage serveur autorisé, le comportement de `PREFLIGHT_ENABLED` est
+conservé. En mode piloté, l’absence de décision conserve ce défaut serveur;
+une décision persistée prévaut ensuite pour ce tenant. Retirer l’autorisation
+technique exige aussi l’arrêt/reconfiguration des processus concernés : modifier
+un fichier `.env` seul ne change pas les processus déjà lancés. Revenir à une
+ancienne image exige l’arrêt préalable du relais et la revue de son ancien
+réglage, car elle ne lit pas la décision persistée. Les données de 074 sont
+conservées. L’installation et l’activation en production restent des opérations
+séparément autorisées.
+
 ## Préconditions et configuration
 
 Appliquer la migration additive [068](../../apps/funding-api/migrations/068_create_preflight_connector.sql)

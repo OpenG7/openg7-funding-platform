@@ -3,7 +3,9 @@ import {
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -21,6 +23,7 @@ import type {
   PublicationFeedId
 } from '@openg7/funding-core';
 
+import { EnginePreflightConnectorComponent } from '../../components/engine-supervision/engine-preflight-connector.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminGoldenPathComponent } from '../../components/admin-golden-path/admin-golden-path.component.js';
 import { AdminOperationalQueueComponent } from '../../components/admin-operational-queue/admin-operational-queue.component.js';
@@ -77,15 +80,27 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
     EngineSupervisionComponent,
     EngineNextActionConsoleComponent,
     EnginePreflightDiagnosticsComponent,
-    EnginePreflightRuntimeComponent
+    EnginePreflightRuntimeComponent,
+    EnginePreflightConnectorComponent
   ],
   templateUrl: './admin-engine-room-page.component.html',
   styleUrl: './admin-engine-room-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminEngineRoomPageComponent {
+  readonly modalConnectorOpened = signal(false);
+  readonly modalConnectorControl =
+    viewChild<EnginePreflightConnectorComponent>('modalConnector');
+  closePreflightConfiguration(): void {
+    this.preflightConfiguration.set(null);
+    void this.connectorControl()?.refresh();
+  }
   readonly preflightRuntime = signal<PreflightRuntimeStatus | null>(null);
   private readonly runtimeControl = viewChild(EnginePreflightRuntimeComponent);
+  private readonly connectorControl = viewChild(
+    EnginePreflightConnectorComponent
+  );
+  private readonly injector = inject(Injector);
   readonly observedPreflightRuntime = computed(() => {
     const status = this.preflightRuntime();
     const age = status
@@ -345,6 +360,22 @@ export class AdminEngineRoomPageComponent {
     );
   });
   async followDiagnostic(action: EngineDiagnosticAction): Promise<void> {
+    if (action.kind === 'connector-control') {
+      if (this.preflightConfiguration() === 'relay')
+        this.preflightConfiguration.set('connector');
+      this.modalConnectorOpened.set(true);
+      afterNextRender(
+        () => {
+          const control = this.modalConnectorControl();
+          void control?.refresh();
+          control?.focusControl();
+        },
+        {
+          injector: this.injector
+        }
+      );
+      return;
+    }
     if (action.kind === 'refresh') {
       await this.load(!!this.preflightConfiguration());
       return;
@@ -592,6 +623,7 @@ export class AdminEngineRoomPageComponent {
         engine: engine === 'preflight' ? 'preflight' : null
       },
       queryParamsHandling: 'merge',
+      scroll: 'manual',
       replaceUrl: true
     });
   }
@@ -607,6 +639,7 @@ export class AdminEngineRoomPageComponent {
       relativeTo: this.route,
       queryParams: { feedId: feed.id, engine: null },
       queryParamsHandling: 'merge',
+      scroll: 'manual',
       replaceUrl: true
     });
   }

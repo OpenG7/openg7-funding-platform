@@ -13,6 +13,7 @@ import { heartbeatState } from './engine-room-view.js';
 
 export type EngineObservationTone = AdminStatusLightTone;
 export type EngineDiagnosticAction =
+  | { kind: 'connector-control' }
   | { kind: 'configure'; section: DestinationConfigurationSection }
   | { kind: 'preflight'; section: PreflightConfigurationSection }
   | { kind: 'select'; feedId: PublicationFeedId }

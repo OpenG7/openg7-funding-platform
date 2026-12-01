@@ -416,3 +416,5 @@ export * from './preflight-runtime.js';
 export * from './admin-flow-measurement.js';
 export * from './admin-preparation-plan.js';
 export * from './sponsorship-golden-path.js';
+
+export * from './preflight-connector-control.js';

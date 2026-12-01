@@ -1,0 +1,548 @@
+<section
+  data-og7="engine-preflight-diagnostics"
+  [attr.data-og7-id]="section()"
+  [class.reactor-control-panel]="section() === 'connector'"
+  [class.reactor-relay-panel]="section() === 'relay'"
+  [attr.data-tone]="section() === 'connector' ? connectorTone() : null"
+>
+  @if (section() === 'connector') {
+    <div class="reactor-control-panel__body">
+      <section
+        class="reactor-connector-status"
+        data-og7="reactor-connector-status"
+      >
+        <div
+          class="reactor-connector-status__visual"
+          aria-hidden="true"
+          data-og7="connector-mechanism"
+          [attr.data-state]="connectorTone()"
+          [attr.data-feedback]="connectorFeedback() ? 'opening' : null"
+        >
+          <div class="connector-housing">
+            <div class="connector-ring" data-og7="connector-state-ring">
+              <div class="connector-core">
+                <openg7-admin-icon name="plug" />
+              </div>
+            </div>
+          </div>
+          <span
+            class="connector-indicator connector-status-lens"
+            [attr.data-tone]="connectorTone()"
+          ></span>
+          <div class="connector-pedestal">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="connector-floor"></div>
+        </div>
+        <div class="reactor-connector-status__details">
+          <p class="eyebrow">{{ t('dimensions.connector') }}</p>
+          <div class="connector-state">
+            <span
+              class="connector-status-lens"
+              aria-hidden="true"
+              data-og7="connector-status-light"
+              [attr.data-tone]="connectorTone()"
+            ></span>
+            <strong data-og7="preflight-observed-state">{{
+              observation()?.state === 'recorded'
+                ? t('preflight.console.enabled')
+                : t('states.' + (observation()?.state ?? 'unknown'))
+            }}</strong>
+          </div>
+          <p class="configuration-only">
+            {{ t('preflight.console.configurationOnly') }}
+          </p>
+          <dl class="connector-reading">
+            <div>
+              <dt>
+                <openg7-admin-icon name="calendar" />{{
+                  t('preflight.observedAt')
+                }}
+              </dt>
+              <dd>
+                <time [attr.datetime]="snapshot().observedAt">{{
+                  date(snapshot().observedAt)
+                }}</time>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="reactor-primary-command">
+        <h3>
+          <span class="industrial-stripes" aria-hidden="true"></span
+          >{{ t('preflight.procedureTitle') }}
+        </h3>
+        <p>{{ t('preflight.console.nextStep') }}</p>
+        <button
+          type="button"
+          class="reactor-main-action"
+          data-og7="preflight-open-connector-control"
+          [disabled]="connectorFeedback()"
+          [attr.aria-busy]="connectorFeedback()"
+          (click)="openConnectorControl()"
+        >
+          <openg7-admin-icon name="plug" /><span>{{
+            t('preflight.manageConnector')
+          }}</span
+          ><openg7-admin-icon class="command-arrow" name="arrow" />
+        </button>
+        <p class="command-caption" role="status">
+          {{
+            t(
+              connectorFeedback()
+                ? 'preflight.console.clickFeedback'
+                : 'preflight.console.openingOnly'
+            )
+          }}
+        </p>
+      </section>
+
+      <section
+        class="reactor-telemetry"
+        [attr.aria-label]="t('preflight.console.observations')"
+      >
+        <div class="section-heading">
+          <h3>
+            <openg7-admin-icon name="dashboard" />{{
+              t('preflight.console.observations')
+            }}
+          </h3>
+          @if (busy()) {
+            <span role="status">{{ t('preflight.console.reading') }}</span>
+          }
+        </div>
+        <dl class="telemetry-facts">
+          <div>
+            <dt>{{ t('preflight.console.prerequisites') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('preflight.console.oauth') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('preflight.console.remoteService') }}</dt>
+            <dd>{{ t('preflight.console.notVerified') }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="reactor-security">
+        <openg7-admin-icon name="audit" />
+        <div>
+          <h3>{{ t('preflight.console.security') }}</h3>
+          <p>{{ t('preflight.console.securityRule') }}</p>
+          <p>{{ t('preflight.connector.limit') }}</p>
+        </div>
+      </section>
+
+      <details
+        class="reactor-technical-details"
+        data-og7="preflight-technical-details"
+      >
+        <summary>{{ t('preflight.console.technicalDetails') }}</summary>
+        <p class="eyebrow">{{ t('diagnosticOnly') }}</p>
+        <p>{{ t('preflight.connector.description') }}</p>
+        <p>{{ t('preflight.notWritable') }}</p>
+        <p>{{ t('preflight.connectorProcedure') }}</p>
+      </details>
+    </div>
+    <footer class="reactor-control-panel__footer">
+      <button
+        type="button"
+        [disabled]="busy()"
+        data-og7="preflight-reread"
+        (click)="action.emit({ kind: 'refresh' })"
+      >
+        <openg7-admin-icon name="refresh" />{{ t('actions.refresh') }}
+      </button>
+      <button
+        type="button"
+        data-og7="preflight-open-workspace"
+        (click)="
+          action.emit({
+            kind: 'workspace',
+            workspace: 'preflight',
+            view: 'desk'
+          })
+        "
+      >
+        <openg7-admin-icon name="external" />{{ t('actions.preflight') }}
+      </button>
+    </footer>
+  } @else if (section() === 'relay') {
+    <header class="relay-station-heading">
+      <span class="industrial-stripes" aria-hidden="true"></span>
+      <h3>{{ t('preflight.relay.station') }}</h3>
+      <openg7-admin-icon name="send" />
+    </header>
+    <section class="relay-observation-mode">
+      <span class="relay-mode-badge"
+        ><openg7-admin-icon name="info" />{{ t('diagnosticOnly') }}</span
+      >
+      <p>{{ t('preflight.relay.description') }}</p>
+    </section>
+    <section
+      class="relay-signal-station"
+      data-og7="relay-signal-station"
+      [attr.data-state]="relayTone()"
+    >
+      <div class="relay-radar" aria-hidden="true">
+        <svg
+          viewBox="0 0 320 280"
+          focusable="false"
+          class="relay-radar__instrument"
+        >
+          <g class="radar-housing">
+            <path
+              d="M29 126 L63 85 H257 L291 126 V190 L265 210 H55 L29 190Z"
+              fill="#152f3c"
+              stroke="#668b9b"
+              stroke-width="2"
+            />
+            <path
+              d="M44 143 H74 V186 H44Z M246 143 H276 V186 H246Z"
+              fill="#061824"
+              stroke="#456877"
+            />
+            <path
+              d="M48 154 h20 m-20 9 h20 m-20 9 h20 M252 154 h20 m-20 9 h20 m-20 9 h20"
+              class="radar-architecture"
+            />
+            <path
+              d="M76 239 H244 L263 266 H57Z"
+              fill="#3d5968"
+              stroke="#92a6af"
+            />
+            <path
+              d="M72 257 H112 M208 257 H248"
+              class="radar-architecture"
+              stroke-width="3"
+            />
+          </g>
+          <g class="radar-outer-ring">
+            <circle
+              cx="160"
+              cy="139"
+              r="119"
+              fill="#07141e"
+              stroke="#253e4d"
+              stroke-width="7"
+            />
+            <circle
+              cx="160"
+              cy="137"
+              r="118"
+              fill="#1e3645"
+              stroke="#93abb6"
+              stroke-width="3"
+            />
+            <path
+              d="M51 100 A116 116 0 0 1 239 51 M53 182 A116 116 0 0 0 246 214"
+              fill="none"
+              stroke="#c1d3db"
+              stroke-width="5"
+            />
+            <circle
+              cx="160"
+              cy="137"
+              r="109"
+              fill="#020e18"
+              stroke="#09131d"
+              stroke-width="6"
+            />
+            <circle
+              cx="160"
+              cy="137"
+              r="105"
+              fill="none"
+              stroke="#718c9c"
+              stroke-width="3"
+            />
+          </g>
+          <g #radarSegments class="radar-status-ring">
+            @for (tick of radarTicks; track tick) {
+              <path
+                d="M155 25 h10"
+                [attr.transform]="'rotate(' + tick * 10 + ' 160 137)'"
+                class="radar-signal"
+                stroke-width="3"
+              />
+            }
+          </g>
+          <g class="radar-screen">
+            <circle cx="160" cy="137" r="99" fill="#041b25" stroke="#2d6c7c" />
+            @for (ring of radarRings; track ring) {
+              <circle
+                cx="160"
+                cy="137"
+                [attr.r]="ring"
+                fill="none"
+                class="radar-grid"
+              />
+            }
+            @for (tick of radarTicks; track tick) {
+              <path
+                d="M160 42 v5"
+                [attr.transform]="'rotate(' + tick * 10 + ' 160 137)'"
+                class="radar-grid"
+              />
+            }
+            <path
+              d="M61 137 H259 M160 38 V236 M90 67 L230 207 M90 207 L230 67"
+              class="radar-grid"
+            />
+          </g>
+          <g class="radar-reception-pulse">
+            <circle
+              #receptionPulse
+              cx="160"
+              cy="137"
+              r="94"
+              class="relay-reception-wave"
+              data-og7="relay-reception-pulse"
+            />
+          </g>
+          <g
+            #radarCore
+            class="radar-core"
+            fill="none"
+            stroke="#8bd5e3"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <circle cx="160" cy="126" r="4" />
+            <path
+              d="M160 132 l-15 37 m15-37 15 37 m-23-17 h16 m-22 13 h28 M150 116 q-10 10 0 20 m20-20 q10 10 0 20 M143 109 q-17 17 0 34 m34-34 q17 17 0 34"
+            />
+          </g>
+          <g class="radar-diagnostics">
+            <circle
+              cx="104"
+              cy="37"
+              r="4"
+              fill="#a9bec7"
+              stroke="#06131e"
+              stroke-width="2"
+            />
+            <circle
+              cx="216"
+              cy="37"
+              r="4"
+              fill="#a9bec7"
+              stroke="#06131e"
+              stroke-width="2"
+            />
+            <circle cx="160" cy="249" r="4" class="radar-lamp" />
+          </g>
+        </svg>
+      </div>
+      <div class="relay-signal-status">
+        <h3>{{ t('preflight.relay.signalTitle') }}</h3>
+        <p class="relay-signal-reading" role="status">
+          <span class="relay-status-dot" aria-hidden="true"></span>
+          <strong data-og7="preflight-observed-state">{{
+            t('states.' + (observation()?.state ?? 'unknown'))
+          }}</strong>
+        </p>
+        <dl class="relay-signal-metadata">
+          <div>
+            <dt>
+              <openg7-admin-icon name="calendar" />{{ et('lastRelaySeen') }}
+            </dt>
+            <dd data-og7="preflight-relay-date">
+              @if (relayTimestamp(); as at) {
+                <time [attr.datetime]="at">{{ date(at) }}</time>
+              } @else {
+                {{ et('notObserved') }}
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <openg7-admin-icon name="clock" />{{
+                t('preflight.relay.freshness')
+              }}
+            </dt>
+            <dd class="relay-threshold">
+              {{ t('preflight.relay.threshold') }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <openg7-admin-icon name="database" />{{
+                t('preflight.observedAt')
+              }}
+            </dt>
+            <dd>
+              <time [attr.datetime]="snapshot().observedAt">{{
+                date(snapshot().observedAt)
+              }}</time>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+    <section class="relay-processing-circuits">
+      <header>
+        <h3>
+          <span class="industrial-stripes" aria-hidden="true"></span
+          >{{ t('preflight.relay.circuits') }}
+        </h3>
+        <span class="relay-scope-tag">{{ t('preflight.relay.global') }}</span>
+      </header>
+      <div class="relay-processing-circuits__grid">
+        @for (circuit of ['pending', 'quarantined']; track circuit) {
+          @let value =
+            circuit === 'pending'
+              ? snapshot().preflight.pending
+              : snapshot().preflight.quarantined;
+          <article
+            class="relay-circuit"
+            [class.relay-quarantine-module]="circuit === 'quarantined'"
+            [attr.data-count-state]="
+              value === null ? 'unknown' : value === 0 ? 'empty' : 'positive'
+            "
+            [attr.data-og7]="'relay-' + circuit + '-module'"
+          >
+            <h4>
+              <openg7-admin-icon
+                [name]="circuit === 'pending' ? 'database' : 'warning'"
+              />{{ t('preflight.relay.' + circuit) }}
+            </h4>
+            <div class="relay-chamber">
+              <div class="relay-chamber__slots" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div class="relay-counter">
+                <strong
+                  [attr.data-og7]="
+                    circuit === 'pending'
+                      ? 'preflight-pending'
+                      : 'preflight-quarantined'
+                  "
+                  >{{ value === null ? '—' : count(value) }}</strong
+                ><span>{{
+                  t(
+                    'preflight.relay.' +
+                      (value === null ? 'unknownCount' : 'observedCount')
+                  )
+                }}</span>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    </section>
+    <section class="relay-observation-scope">
+      <openg7-admin-icon name="info" />
+      <div>
+        <h3>{{ t('preflight.relay.scopeTitle') }}</h3>
+        <p>{{ t('preflight.scope') }}</p>
+        <p>{{ t('preflight.relay.limit') }}</p>
+      </div>
+    </section>
+    <section class="relay-authorized-action">
+      <div>
+        <h3>
+          <span class="industrial-stripes" aria-hidden="true"></span
+          >{{ t('preflight.procedureTitle') }}
+        </h3>
+        <p>{{ t('preflight.notWritable') }}</p>
+      </div>
+      <div>
+        <button
+          type="button"
+          class="relay-control-action"
+          data-og7="relay-open-connector-control"
+          (click)="action.emit({ kind: 'connector-control' })"
+        >
+          <openg7-admin-icon name="plug" />{{ t('preflight.manageConnector')
+          }}<openg7-admin-icon name="arrow" />
+        </button>
+        <p class="relay-action-caption">
+          {{ t('preflight.console.openingOnly') }}
+        </p>
+      </div>
+    </section>
+    <details class="relay-technical-details">
+      <summary>{{ t('preflight.relay.technical') }}</summary>
+      <p>{{ t('preflight.relay.description') }}</p>
+      <p>{{ t('preflight.relay.limit') }}</p>
+      <p>{{ t('preflight.procedure') }}</p>
+    </details>
+    <footer class="reactor-relay-panel__footer">
+      <button
+        type="button"
+        [disabled]="busy()"
+        data-og7="preflight-reread"
+        (click)="action.emit({ kind: 'refresh' })"
+      >
+        <openg7-admin-icon name="refresh" />{{ t('actions.refresh') }}
+      </button>
+      <button
+        type="button"
+        data-og7="preflight-open-workspace"
+        (click)="
+          action.emit({
+            kind: 'workspace',
+            workspace: 'preflight',
+            view: 'proposals'
+          })
+        "
+      >
+        <openg7-admin-icon name="external" />{{ t('actions.preflight') }}
+      </button>
+    </footer>
+  } @else {
+    <p class="eyebrow">{{ t('diagnosticOnly') }}</p>
+    <p>{{ t('preflight.' + section() + '.description') }}</p>
+    <dl>
+      <div>
+        <dt>{{ t('dimensions.' + section()) }}</dt>
+        <dd data-og7="preflight-observed-state">
+          {{ t('states.' + (observation()?.state ?? 'unknown')) }}
+        </dd>
+      </div>
+      <div>
+        <dt>{{ t('preflight.observedAt') }}</dt>
+        <dd>
+          <time [attr.datetime]="snapshot().observedAt">{{
+            date(snapshot().observedAt)
+          }}</time>
+        </dd>
+      </div>
+    </dl>
+    <p class="limit">{{ t('preflight.' + section() + '.limit') }}</p>
+    <section class="procedure">
+      <h3>{{ t('preflight.procedureTitle') }}</h3>
+      <p>{{ t('preflight.notWritable') }}</p>
+      <p>{{ t('preflight.procedure') }}</p>
+    </section>
+    <div class="actions">
+      <button
+        type="button"
+        [disabled]="busy()"
+        data-og7="preflight-reread"
+        (click)="action.emit({ kind: 'refresh' })"
+      >
+        {{ t('actions.refresh') }}
+      </button>
+      <button
+        type="button"
+        data-og7="preflight-open-workspace"
+        (click)="
+          action.emit({
+            kind: 'workspace',
+            workspace: 'preflight',
+            view: section() === 'relay' ? 'proposals' : 'desk'
+          })
+        "
+      >
+        {{ t('actions.preflight') }}
+      </button>
+    </div>
+  }
+</section>
