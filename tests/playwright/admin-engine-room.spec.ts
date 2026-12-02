@@ -445,9 +445,9 @@ test('electric blue means an actual pending check and green stays scoped to its 
   ).toHaveAttribute('data-tone', 'unknown');
   await page.locator('[data-og7="engine-light-legend"] summary').click();
   const legend = page.locator('[data-og7="engine-light-legend"]');
-  await expect(legend.locator('li')).toHaveCount(5);
+  await expect(legend.locator('li')).toHaveCount(6);
   await expect(legend).toContainText('Bleu électrique');
-  await expect(legend).not.toContainText('Cyan');
+  await expect(legend).toContainText('Cyan');
   expect(commands.map((command) => command.action)).toEqual(['check']);
 });
 
