@@ -21,6 +21,7 @@
   "checking": "Connection verification in progress",
   "legend": {
     "configured": "Grey · setting present, operation not verified",
+    "enabled": "Cyan · connector enabled in settings, remote operation not verified",
     "ready": "Green · operation verified within the stated scope",
     "running": "Electric blue · observed processing in progress",
     "attention": "Amber · review needed",

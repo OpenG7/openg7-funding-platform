@@ -182,7 +182,14 @@
       <summary>{{ ct('legendTitle') }}</summary>
       <ul>
         @for (
-          tone of ['off', 'ready', 'attention', 'running', 'unknown'];
+          tone of [
+            'off',
+            'enabled',
+            'ready',
+            'attention',
+            'running',
+            'unknown'
+          ];
           track tone
         ) {
           <li [attr.data-tone]="tone">

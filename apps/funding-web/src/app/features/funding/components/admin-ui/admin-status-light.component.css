@@ -15,6 +15,9 @@
 :host([data-tone='configured']) {
   --lens-color: #8797a5;
 }
+:host([data-tone='enabled']) {
+  --lens-color: #8cf1ff;
+}
 :host([data-tone='ready']) {
   --lens-color: #70f294;
 }

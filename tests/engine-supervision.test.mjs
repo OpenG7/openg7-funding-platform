@@ -160,7 +160,7 @@ test('independent source failures stay unknown and do not erase the other capabi
   assert.equal(project(data).observations[0].state, 'unmeasured');
   assert.equal(
     project(data, 'preflight', null).observations[0].state,
-    'recorded'
+    'enabled'
   );
   assert.equal(
     project(data, 'preflight', null).observations[1].state,
@@ -175,7 +175,7 @@ test('recent relay and workshop presence cannot prove remote verification, produ
   assert.deepEqual(
     model.observations.map(({ id, state }) => [id, state]),
     [
-      ['connector', 'recorded'],
+      ['connector', 'enabled'],
       ['preparation', 'available'],
       ['relay', 'recent'],
       ['verification', 'unchecked'],
@@ -188,6 +188,27 @@ test('recent relay and workshop presence cannot prove remote verification, produ
   assert.equal(off.issues[0].id, 'connectorOff');
   assert.equal(off.observations[1].state, 'available');
   assert.equal(off.observations[2].state, 'disabled');
+});
+
+test('connector activation lights only a fresh available setting, without remote verification', () => {
+  const data = snapshot();
+  data.preflight.lastWorkerSeenAt = null;
+  const enabled = project(data, 'preflight', null);
+  assert.equal(enabled.observations[0].tone, 'enabled');
+  assert.equal(enabled.observations[3].tone, 'unknown');
+  assert.equal(enabled.observations[4].tone, 'unknown');
+  const stale = project(data, 'preflight', null, now + 180_001);
+  assert.equal(stale.observations[0].state, 'stale');
+  assert.equal(stale.observations[0].tone, 'unknown');
+  data.preflight.available = false;
+  const unavailable = project(data, 'preflight', null);
+  assert.equal(unavailable.observations[0].state, 'unavailable');
+  assert.equal(unavailable.observations[0].tone, 'unknown');
+  data.preflight.available = true;
+  data.preflight.connectorEnabled = false;
+  const disabled = project(data, 'preflight', null);
+  assert.equal(disabled.observations[0].state, 'disabled');
+  assert.equal(disabled.observations[0].tone, 'off');
 });
 
 test('relay boundary, future dates and quarantine scope remain explicit without replaying missions', () => {

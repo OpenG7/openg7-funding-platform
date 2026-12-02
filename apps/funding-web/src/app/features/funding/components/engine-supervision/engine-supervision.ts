@@ -125,12 +125,12 @@ export function engineSupervision(
       state: !preflight.available
         ? 'unavailable'
         : preflight.connectorEnabled
-          ? 'recorded'
+          ? 'enabled'
           : 'disabled',
       tone: !preflight.available
         ? 'unknown'
         : preflight.connectorEnabled
-          ? 'configured'
+          ? 'enabled'
           : 'off',
       at: observedAt
     });

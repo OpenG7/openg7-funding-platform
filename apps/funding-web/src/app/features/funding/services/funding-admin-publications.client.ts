@@ -48,7 +48,13 @@ export class FundingAdminPublicationsClient {
       {
         auth: 'saved',
         cache: 'no-store',
-        ...(input ? { method: 'POST' as const, body: input } : {})
+        ...(input
+          ? {
+              method: 'POST' as const,
+              headers: { 'Content-Type': 'application/json' },
+              body: input
+            }
+          : {})
       }
     );
     if (!response.ok) {
@@ -79,7 +85,13 @@ export class FundingAdminPublicationsClient {
       {
         auth: 'saved',
         cache: 'no-store',
-        ...(input ? { method: 'POST' as const, body: input } : {})
+        ...(input
+          ? {
+              method: 'POST' as const,
+              headers: { 'Content-Type': 'application/json' },
+              body: input
+            }
+          : {})
       }
     );
     if (!response.ok) {
@@ -103,7 +115,13 @@ export class FundingAdminPublicationsClient {
       {
         auth: 'saved',
         cache: 'no-store',
-        ...(input ? { method: 'POST' as const, body: input } : {})
+        ...(input
+          ? {
+              method: 'POST' as const,
+              headers: { 'Content-Type': 'application/json' },
+              body: input
+            }
+          : {})
       }
     );
     if (!response.ok)

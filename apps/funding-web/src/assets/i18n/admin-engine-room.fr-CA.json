@@ -21,6 +21,7 @@
   "checking": "Vérification de connexion en cours",
   "legend": {
     "configured": "Gris · réglage présent, fonctionnement non vérifié",
+    "enabled": "Cyan · connecteur activé dans les réglages, fonctionnement distant non vérifié",
     "ready": "Vert · fonctionnement vérifié dans le périmètre indiqué",
     "running": "Bleu électrique · traitement observé en cours",
     "attention": "Ambre · examen nécessaire",
