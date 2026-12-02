@@ -46,11 +46,17 @@ export function loadPreflightInboxConfig(
   };
 }
 
-/** Workshop activation is separate from the connector and reuses the private secret reader. */
+/** Combined opt-ins select one connector-controlled editorial transport. */
 export function loadPreflightWorkshopConfig(
   env: NodeJS.ProcessEnv = process.env
 ): PreflightConfig {
   assertPreflightProducerActivation(env);
+  if (
+    env.PREFLIGHT_WORKSHOP_ENABLED === 'true' &&
+    (env.PREFLIGHT_ENABLED === 'true' ||
+      env.PREFLIGHT_CONTROL_ENABLED === 'true')
+  )
+    return loadPreflightConfig(env);
   return loadPreflightConfig({
     ...env,
     PREFLIGHT_ENABLED: env.PREFLIGHT_WORKSHOP_ENABLED,

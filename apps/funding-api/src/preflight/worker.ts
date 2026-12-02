@@ -48,6 +48,8 @@ export interface ConnectorWorkerOptions {
   pollIntervalMs?: number;
   batchSize?: number;
   log?: (record: Record<string, unknown>) => void;
+  /** Editorial work is drained by this same controlled relay, never the API timer. */
+  workshop?: { tick(): Promise<void> };
 }
 function failure(error: unknown): { code: string; retryable: boolean } {
   if (error instanceof PreflightClientError)
@@ -80,6 +82,7 @@ export function createPreflightConnectorWorker(
     pollInterval = options.pollIntervalMs ?? 5000,
     batchSize = options.batchSize ?? 20;
   if (
+    (settings.editorialConnector && !options.workshop) ||
     !Number.isInteger(maxAttempts) ||
     maxAttempts < 1 ||
     maxAttempts > 10 ||
@@ -296,6 +299,13 @@ export function createPreflightConnectorWorker(
     if (!(await readConnectorSetting(pool, settings)).enabled)
       return { delivered: 0, polled: 0 };
     await reconcileTrackedSources(pool, settings, batchSize);
+    if (
+      settings.editorialConnector &&
+      (await readConnectorSetting(pool, settings)).enabled
+    ) {
+      await options.workshop!.tick();
+      await heartbeat();
+    }
     let delivered = 0;
     for (let index = 0; index < batchSize; index++) {
       if (!(await readConnectorSetting(pool, settings)).enabled) break;

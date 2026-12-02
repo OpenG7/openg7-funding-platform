@@ -377,9 +377,11 @@ const backgroundWorkers = createApiBackgroundWorkers({
   buildSponsorshipReviewReminderAdminUrl,
   contributionActivity,
   publicationAutomation,
-  publicationWorkshop: preflightWorkshopConfig.enabled
-    ? publicationWorkshop
-    : null,
+  publicationWorkshop:
+    preflightWorkshopConfig.enabled &&
+    !preflightWorkshopConfig.editorialConnector
+      ? publicationWorkshop
+      : null,
   mediaAnalysis: dbPool
     ? new SponsorMediaAnalysisService(dbPool, sponsorMediaStorage)
     : null,

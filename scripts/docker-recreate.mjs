@@ -68,10 +68,6 @@ try {
       (configurationEnv.PREFLIGHT_CONTROL_ENABLED === 'true' ||
         configurationEnv.PREFLIGHT_ENABLED === 'true');
     if (connector) {
-      if (configurationEnv.PREFLIGHT_WORKSHOP_ENABLED === 'true')
-        throw new Error(
-          'Preflight connector and workshop cannot be enabled together.'
-        );
       const profile = '.env.preflight-connector.local';
       if (!existsSync(profile))
         throw new Error(
@@ -101,9 +97,8 @@ try {
         additionalNames: preflightNames
       });
       if (
-        configurationEnv.PREFLIGHT_WORKSHOP_ENABLED === 'true' ||
-        (configurationEnv.PREFLIGHT_CONTROL_ENABLED !== 'true' &&
-          configurationEnv.PREFLIGHT_ENABLED !== 'true')
+        configurationEnv.PREFLIGHT_CONTROL_ENABLED !== 'true' &&
+        configurationEnv.PREFLIGHT_ENABLED !== 'true'
       )
         throw new Error(
           'Preflight local profile conflicts with the requested connector configuration.'

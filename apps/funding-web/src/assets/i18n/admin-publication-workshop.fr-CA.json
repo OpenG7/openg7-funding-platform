@@ -5,6 +5,8 @@
   "regenerate": "Mettre à jour avec l’IA",
   "refresh": "Actualiser",
   "loading": "Chargement de la préparation…",
+  "connectorActive": "Le connecteur transmet les demandes de l’Atelier à Preflight. Les propositions restent à examiner avant toute publication.",
+  "connectorSuspended": "Le connecteur est en pause. Les nouvelles préparations attendent sa réactivation. Vous pouvez continuer à examiner les propositions déjà reçues.",
   "disabled": "La préparation distante Preflight n’est pas activée. Les contrôles et brouillons Funding restent disponibles ci-dessous.",
   "sourceVersion": "Révision source",
   "updatedAt": "Dernière mise à jour",
@@ -69,6 +71,8 @@
     "other": "Information à compléter : {{code}}"
   },
   "errors": {
+    "paused": "Le connecteur est en pause. Actualisez son état avant de demander une nouvelle préparation.",
+    "transport": "Les réglages d’envoi doivent être vérifiés côté serveur. Demandez au développeur de les vérifier, puis actualisez.",
     "forbidden": "Votre session ou vos droits ne permettent pas cette opération.",
     "conflict": "La source ou un brouillon a changé. Les modifications existantes sont préservées. Actualisez avant de poursuivre.",
     "unavailable": "La préparation ne peut pas être récupérée. Vous pouvez actualiser pour réessayer.",

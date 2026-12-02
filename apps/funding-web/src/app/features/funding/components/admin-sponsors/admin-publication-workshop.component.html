@@ -52,6 +52,17 @@
     @if (!state.enabled) {
       <p data-og7="workshop-disabled">{{ t('disabled') }}</p>
     } @else {
+      @if (state.transport?.mode === 'connector') {
+        <p role="status" data-og7="workshop-transport">
+          {{
+            t(
+              state.transport?.enabled
+                ? 'connectorActive'
+                : 'connectorSuspended'
+            )
+          }}
+        </p>
+      }
       <dl class="metadata" data-og7="workshop-mission">
         <div>
           <dt>{{ t('mission.title') }}</dt>

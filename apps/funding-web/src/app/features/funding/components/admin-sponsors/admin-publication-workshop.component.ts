@@ -358,14 +358,19 @@ export class AdminPublicationWorkshopComponent {
 
   private failure(error: unknown, mutation: boolean): void {
     const status = (error as { status?: number }).status;
+    const code = (error as { code?: string }).code;
     this.error.set(
       status === 401 || status === 403
         ? 'forbidden'
-        : status === 409
-          ? 'conflict'
-          : mutation
-            ? 'uncertain'
-            : 'unavailable'
+        : code === 'PUBLICATION_WORKSHOP_CONNECTOR_SUSPENDED'
+          ? 'paused'
+          : code === 'PUBLICATION_WORKSHOP_TRANSPORT_CONFLICT'
+            ? 'transport'
+            : status === 409
+              ? 'conflict'
+              : mutation
+                ? 'uncertain'
+                : 'unavailable'
     );
     if (status === 401 || status === 403) {
       this.data.set(null);

@@ -4,6 +4,7 @@ export interface ProducerSettings {
   readonly enabled: boolean;
   readonly administrativeControl?: boolean;
   readonly initiallyEnabled?: boolean;
+  readonly editorialConnector?: boolean;
   readonly tenantId: string;
   readonly maxCostUsd: number;
 }
@@ -30,6 +31,9 @@ export function producerSettingsFromEnv(
     enabled: true,
     tenantId,
     maxCostUsd,
+    ...(env.PREFLIGHT_WORKSHOP_ENABLED === 'true'
+      ? { editorialConnector: true }
+      : {}),
     ...(env.PREFLIGHT_CONTROL_ENABLED === 'true'
       ? {
           administrativeControl: true,

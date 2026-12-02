@@ -5,5 +5,6 @@ services:
   api:
     environment:
       PREFLIGHT_ENABLED: 'false'
+      PREFLIGHT_CONTROL_ENABLED: 'false'
       PREFLIGHT_WORKSHOP_ENABLED: ${PREFLIGHT_WORKSHOP_ENABLED:-false}
       PREFLIGHT_MAX_COST_USD: ${PREFLIGHT_MAX_COST_USD:-0.5}

@@ -662,9 +662,13 @@ for (const [locale, width] of [
       await expect(content).toHaveAttribute('data-og7-id', section);
       await expect(content.locator('input, select, textarea')).toHaveCount(0);
       await expect(content).toContainText(
-        locale === 'en'
-          ? 'server-provisioned connection'
-          : 'raccordement préparé côté serveur'
+        section === 'preparation'
+          ? locale === 'en'
+            ? 'review proposals'
+            : 'examiner les propositions'
+          : locale === 'en'
+            ? 'server-provisioned connection'
+            : 'raccordement préparé côté serveur'
       );
       if (section === 'relay') {
         await expect(
@@ -2681,6 +2685,52 @@ for (const language of ['fr-CA', 'en'] as const) {
           path: info.outputPath('connector-enabled.png')
         });
       }
+      expect(writes).toEqual([]);
+    });
+  }
+}
+
+for (const language of ['fr-CA', 'en'] as const) {
+  for (const active of [false, true]) {
+    test(`workshop checkpoint explains connector transport ${active} in ${language} without commands`, async ({
+      page
+    }) => {
+      const { options, writes } = await engineRoomFixture(page);
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        language
+      );
+      options.snapshot = {
+        ...options.snapshot,
+        preflight: {
+          ...options.snapshot.preflight,
+          localPreparationEnabled: true,
+          preparationTransport: 'connector',
+          connectorEnabled: active
+        }
+      };
+      await page.goto(path + '?engine=preflight');
+      await configurationNode(page, 'preparation').click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText(
+        language === 'fr-CA'
+          ? 'Le connecteur les transmet'
+          : 'The connector sends them'
+      );
+      await expect(
+        dialog.locator('[data-og7="workshop-connector-state"]')
+      ).toHaveText(
+        language === 'fr-CA'
+          ? active
+            ? 'Activé dans les réglages'
+            : 'En pause'
+          : active
+            ? 'Enabled in settings'
+            : 'Paused'
+      );
+      await expect(dialog).toContainText(
+        language === 'fr-CA' ? 'examiner les propositions' : 'review proposals'
+      );
       expect(writes).toEqual([]);
     });
   }

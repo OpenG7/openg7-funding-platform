@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
 import { readConnectorSetting } from './activation-settings.js';
+import { enqueueWorkshopMission } from './workshop-queue.js';
+import { loadWorkshopSource } from './workshop-source.js';
 import type { ImportedPreflightPreparation } from './result-import.js';
 import { PreflightContractError, type PreflightMission } from './contracts.js';
 import {
@@ -45,7 +47,9 @@ export interface SourceRow {
   source_version: number;
   source_hash: string;
   eligible: boolean;
-  snapshot: FundingSourceSnapshot;
+  snapshot:
+    | FundingSourceSnapshot
+    | { preparationMode: 'workshop' | 'connector-editorial' };
 }
 export interface TrackedMission {
   mission_id: string;
@@ -172,6 +176,21 @@ export async function enqueueActivatedPreflightMission(
     !(await readConnectorSetting(db, settings, true)).enabled
   )
     return null;
+  if (settings.editorialConnector) {
+    const relation = (
+      await db.query<{ contribution_id: string }>(
+        'SELECT contribution_id FROM sponsorship_commitments WHERE id=$1::uuid',
+        [commitmentId]
+      )
+    ).rows[0];
+    if (!relation) return null;
+    await db.query(
+      'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
+      [relation.contribution_id]
+    );
+    const source = await loadWorkshopSource(db, relation.contribution_id);
+    return enqueueWorkshopMission(db, source, settings);
+  }
   const snapshot = await readFundingSource(db, commitmentId);
   if (!snapshot) return null;
   const digest = snapshotHash(snapshot);
@@ -181,6 +200,8 @@ export async function enqueueActivatedPreflightMission(
       [settings.tenantId, commitmentId]
     )
   ).rows[0];
+  if (previous?.snapshot && 'preparationMode' in previous.snapshot)
+    throw new Error('PREFLIGHT_PREPARATION_MODE_CONFLICT');
   if (previous?.source_hash === digest) {
     await db.query(
       'UPDATE preflight_sources SET checked_at=NOW() WHERE tenant_id=$1 AND commitment_id=$2::uuid',
@@ -331,7 +352,11 @@ export async function listPreparations(
   };
 }
 
-export async function connectorStatus(db: Queryable, tenantId: string) {
+export async function connectorStatus(
+  db: Queryable,
+  tenantId: string,
+  editorialConnector = false
+) {
   const outbox = (
     await db.query<{ pending: string; quarantined: string }>(
       `SELECT count(*) FILTER(WHERE status IN ('pending','running')) AS pending,
@@ -351,10 +376,21 @@ export async function connectorStatus(db: Queryable, tenantId: string) {
       [tenantId]
     )
   ).rows[0];
+  const editorial = editorialConnector
+    ? (
+        await db.query<{ pending: string; quarantined: string; count: string }>(
+          `SELECT count(*) FILTER(WHERE mission_status NOT IN ('review_ready','completed','failed','cancelled','superseded')) AS pending,
+      count(*) FILTER(WHERE mission_status='failed' AND error_code IS NOT NULL) AS quarantined,count(*) AS count
+      FROM preflight_workshop_missions WHERE tenant_id=$1`,
+          [tenantId]
+        )
+      ).rows[0]
+    : null;
   return {
-    pending: Number(outbox.pending),
-    quarantined: Number(outbox.quarantined),
-    trackedMissions: Number(tracked.count),
+    pending: Number(outbox.pending) + Number(editorial?.pending ?? 0),
+    quarantined:
+      Number(outbox.quarantined) + Number(editorial?.quarantined ?? 0),
+    trackedMissions: Number(tracked.count) + Number(editorial?.count ?? 0),
     quarantinedImports: Number(tracked.import_quarantined),
     lastWorkerSeenAt: heartbeat?.seen_at?.toISOString() ?? null
   };

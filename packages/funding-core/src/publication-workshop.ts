@@ -58,6 +58,11 @@ export interface WorkshopProposal {
 export interface PublicationWorkshopState {
   readonly contributionId: string;
   readonly enabled: boolean;
+  /** Optional for older APIs; suspension stops new preparation only. */
+  readonly transport?: {
+    readonly mode: 'connector';
+    readonly enabled: boolean;
+  };
   readonly sourceVersion: number | null;
   readonly sourceSnapshotDigest: string | null;
   readonly mission: {

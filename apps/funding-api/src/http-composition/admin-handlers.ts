@@ -568,7 +568,11 @@ export const createAdminHttpHandlers = ({
     connectorStatus: () => {
       if (!dbPool || !preflightConfig?.enabled)
         throw new Error('preflight_unavailable');
-      return connectorStatus(dbPool, preflightConfig.tenantId);
+      return connectorStatus(
+        dbPool,
+        preflightConfig.tenantId,
+        preflightConfig.editorialConnector
+      );
     }
   });
   const handlePreflightInboxRequest = createPreflightInboxHttpHandler({
@@ -998,7 +1002,12 @@ export const createAdminHttpHandlers = ({
             ? (filter) => publicationAutomation.state(undefined, filter)
             : null,
           connectorEnabled: await connectorControl.enabled(),
-          localPreparationEnabled: !!publicationWorkshop,
+          localPreparationEnabled: publicationWorkshop?.config.enabled === true,
+          preparationTransport: !publicationWorkshop?.config.enabled
+            ? 'disabled'
+            : publicationWorkshop.config.editorialConnector
+              ? 'connector'
+              : 'standalone',
           goldenPath: (id) => readSponsorshipGoldenPath(dbPool, id),
           flowMeasurement: (scope) => readFlowMeasurement(dbPool, scope),
           workQueue: (scope) =>
@@ -1010,7 +1019,11 @@ export const createAdminHttpHandlers = ({
           connector: async () => {
             if (!dbPool || !preflightConfig?.enabled)
               throw new Error('PREFLIGHT_UNAVAILABLE');
-            return connectorStatus(dbPool, preflightConfig.tenantId);
+            return connectorStatus(
+              dbPool,
+              preflightConfig.tenantId,
+              preflightConfig.editorialConnector
+            );
           }
         },
         scope

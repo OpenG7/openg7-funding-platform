@@ -50,6 +50,18 @@ test('global supervision preserves independent facts and does not probe a disabl
   assert.equal(result.observedAt, now().toISOString());
 });
 
+test('workshop transport is explicit even while the connector is paused', async () => {
+  const result = await readEngineRoom(
+    ports({ localPreparationEnabled: true, preparationTransport: 'connector' }),
+    {},
+    now
+  );
+  assert.equal(result.preflight.localPreparationEnabled, true);
+  assert.equal(result.preflight.preparationTransport, 'connector');
+  assert.equal(result.preflight.connectorEnabled, false);
+  assert.equal(result.preflight.connection, 'disabled');
+});
+
 test('dossier scope excludes unrelated publications and includes planned destinations', async () => {
   let requested;
   const result = await readEngineRoom(

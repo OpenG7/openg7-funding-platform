@@ -62,7 +62,7 @@ export interface WorkshopSourceSnapshot {
 
 /** The private snapshot retains only presence flags for contacts, never their values. */
 export async function loadWorkshopSource(
-  db: PoolClient,
+  db: Pick<PoolClient, 'query'>,
   contributionId: string
 ): Promise<WorkshopSourceSnapshot> {
   const row = (
@@ -213,7 +213,7 @@ export async function loadWorkshopSource(
 
 /** This wire snapshot never includes contact details, unconsented identity, source media URLs or manual drafts. */
 export function buildWorkshopMission(
-  config: EnabledPreflightConfig,
+  config: Pick<EnabledPreflightConfig, 'tenantId' | 'maxCostUsd'>,
   snapshot: WorkshopSourceSnapshot,
   sourceVersion: number,
   missionId: string,

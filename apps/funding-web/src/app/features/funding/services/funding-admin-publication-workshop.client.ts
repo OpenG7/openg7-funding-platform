@@ -68,6 +68,11 @@ export class FundingAdminPublicationWorkshopClient {
       typeof result.enabled !== 'boolean' ||
       typeof result.canPrepare !== 'boolean' ||
       typeof result.canAdopt !== 'boolean' ||
+      (result.transport !== undefined &&
+        (!result.transport ||
+          result.transport.mode !== 'connector' ||
+          typeof result.transport.enabled !== 'boolean' ||
+          (!result.transport.enabled && result.canPrepare))) ||
       !(
         result.sourceVersion === null ||
         Number.isSafeInteger(result.sourceVersion)

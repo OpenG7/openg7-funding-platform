@@ -41,23 +41,36 @@ test('connector and workshop activate independently while inbox remains separate
     );
     assert.equal(loadPreflightInboxConfig(selected).connection.enabled, false);
   }
+  const combined = {
+    ...env,
+    PREFLIGHT_CONTROL_ENABLED: 'true',
+    PREFLIGHT_WORKSHOP_ENABLED: 'true'
+  };
+  assert.deepEqual(
+    loadPreflightWorkshopConfig(combined),
+    loadPreflightConfig(combined)
+  );
+  assert.equal(loadPreflightWorkshopConfig(combined).editorialConnector, true);
+  assert.equal(loadPreflightWorkshopConfig(combined).initiallyEnabled, false);
   assert.throws(
     () => loadPreflightWorkshopConfig({ PREFLIGHT_WORKSHOP_ENABLED: 'yes' }),
     { code: 'preflight_workshop_enabled_invalid' }
   );
 });
 
-test('dual producers are rejected before secret access, database or worker startup', async () => {
+test('combined opt-ins select the connector transport and still require valid credentials', async () => {
   const env = {
     PREFLIGHT_ENABLED: 'true',
     PREFLIGHT_WORKSHOP_ENABLED: 'true',
+    PREFLIGHT_TENANT_ID: 'synthetic-tenant',
+    PREFLIGHT_CLIENT_ID: 'synthetic-client',
     PREFLIGHT_CLIENT_SECRET_FILE: 'synthetic-missing-secret-file'
   };
   assert.throws(() => loadPreflightWorkshopConfig(env), {
-    code: 'preflight_producers_mutually_exclusive'
+    code: 'preflight_client_secret_file_invalid'
   });
   await assert.rejects(runPreflightWorker(env), {
-    code: 'preflight_producers_mutually_exclusive'
+    code: 'preflight_client_secret_file_invalid'
   });
 });
 const source = (consent = true) => ({

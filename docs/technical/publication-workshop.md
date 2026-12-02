@@ -11,9 +11,11 @@ un dossier n’est pas une étape obligatoire de préparation ou de livraison.
 
 Funding possède un [connecteur durable](preflight-connector.md), une boîte distante
 et une recette synthétique. L’Atelier ajoute la préparation éditoriale par dossier
-et son adoption privée. Le connecteur et l’Atelier conservent des registres de
-versions distincts pour la même source; leur activation simultanée est refusée
-avant le démarrage des traitements.
+et son adoption privée. Quand les deux options sont configurées, le connecteur
+porte le transport éditorial : préparation et adoption restent dans l’Atelier,
+les envois passent uniquement par son relais contrôlé et les versions utilisent
+la même autorité par source. Les anciens registres restent consultables.
+Transition, historique et retour : [transport commun](preflight-connector.md#transition-vers-le-transport-éditorial).
 
 | Responsabilité                   | Propriétaire et composants réutilisés                                                                      |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -208,9 +210,13 @@ migration [068 du connecteur](../../apps/funding-api/migrations/068_create_prefl
 et les grants API correspondants. Le fichier Atelier réel est
 `069_publication_workshop.sql`, et non `068_publication_workshop.sql`.
 La refonte du suivi ne modifie ces migrations ni n’en ajoute.
-`PREFLIGHT_WORKSHOP_ENABLED=false` reste la valeur initiale. Le connecteur conserve
-son flag `PREFLIGHT_ENABLED`; l’API et son worker refusent les deux flags à `true`
-avant tout traitement. La boîte
+`PREFLIGHT_WORKSHOP_ENABLED=false` reste la valeur initiale. Avec
+`PREFLIGHT_ENABLED=true` ou `PREFLIGHT_CONTROL_ENABLED=true`, activer cette option
+sélectionne le relais commun du connecteur; son état persistant commande les envois
+et le timer API de l’Atelier est désactivé. Sans connecteur ni pilotage, l’option
+conserve le chemin autonome historique et sa réconciliation des engagements actifs.
+Le mode commun ne parcourt que les sources déjà suivies et les nouveaux engagements.
+La boîte
 distante et la recette synthétique possèdent leurs propres flags et n’activent
 pas ce relais.
 
@@ -222,10 +228,13 @@ plus ancien doit refuser une destination inconnue; ce refus ne permet ni de
 supprimer LinkedIn de la mission, ni de la transformer en Facebook. La mission
 et son erreur restent visibles pour réconciliation après mise à niveau.
 
-L’overlay [workshop](../../docker-compose.preflight-workshop.yml) se place après
+Pour le chemin autonome historique, l’overlay [workshop](../../docker-compose.preflight-workshop.yml) se place après
 l’overlay [inbox](../../docker-compose.preflight-inbox.yml) et les overlays TLS et
 identité déjà utilisés. Il configure le flag Atelier et désactive le producteur
-du connecteur. Il réutilise le secret serveur monté en lecture seule et
+du connecteur ainsi que son autorisation de pilotage. Pour le mode commun, utiliser
+plutôt l’overlay du connecteur et son profil, comme décrit dans la
+[transition](preflight-connector.md#transition-vers-le-transport-éditorial).
+Le transport réutilise le secret serveur monté en lecture seule et
 sa copie privée en mémoire; aucun secret ne passe au navigateur. Les endpoints
 HTTPS, le tenant et le client limités à `funding-platform` restent configurés
 côté serveur. `PREFLIGHT_MAX_COST_USD` borne le budget demandé par mission sans

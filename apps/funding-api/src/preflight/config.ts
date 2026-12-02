@@ -15,6 +15,8 @@ export interface EnabledPreflightConfig {
   readonly enabled: true;
   readonly administrativeControl?: boolean;
   readonly initiallyEnabled?: boolean;
+  /** Editorial requests use the connector's shared control and source ledger. */
+  readonly editorialConnector?: boolean;
   readonly baseUrl: string;
   readonly tenantId: string;
   readonly tokenUrl: string;
@@ -74,21 +76,13 @@ function flag(value: string | undefined, name: string): boolean {
   throw new PreflightConfigurationError(`${name}_invalid`);
 }
 
-/** Both producers version the same source; only one may own preparation. */
+/** Validate opt-ins; when combined, the connector owns the editorial transport. */
 export function assertPreflightProducerActivation(
   env: NodeJS.ProcessEnv = process.env
 ): void {
-  const connector =
-    flag(env.PREFLIGHT_ENABLED, 'preflight_enabled') ||
-    flag(env.PREFLIGHT_CONTROL_ENABLED, 'preflight_control_enabled');
-  const workshop = flag(
-    env.PREFLIGHT_WORKSHOP_ENABLED,
-    'preflight_workshop_enabled'
-  );
-  if (connector && workshop)
-    throw new PreflightConfigurationError(
-      'preflight_producers_mutually_exclusive'
-    );
+  flag(env.PREFLIGHT_ENABLED, 'preflight_enabled');
+  flag(env.PREFLIGHT_CONTROL_ENABLED, 'preflight_control_enabled');
+  flag(env.PREFLIGHT_WORKSHOP_ENABLED, 'preflight_workshop_enabled');
 }
 function required(value: string | undefined, name: string, max = 4096): string {
   if (!value || !value.trim() || value.length > max)
@@ -170,6 +164,9 @@ export function loadPreflightConfig(
     throw new PreflightConfigurationError('preflight_max_cost_invalid');
   return {
     enabled: true,
+    ...(env.PREFLIGHT_WORKSHOP_ENABLED === 'true'
+      ? { editorialConnector: true }
+      : {}),
     ...(administrativeControl
       ? { administrativeControl, initiallyEnabled: enabled }
       : {}),
