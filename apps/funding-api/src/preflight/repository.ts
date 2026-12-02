@@ -171,11 +171,34 @@ export async function enqueueActivatedPreflightMission(
   commitmentId: string,
   settings: ProducerSettings = producerSettingsFromEnv()
 ): Promise<string | null> {
-  if (
-    !settings.enabled ||
-    !(await readConnectorSetting(db, settings, true)).enabled
-  )
+  if (!settings.enabled) return null;
+  const connectorEnabled = (await readConnectorSetting(db, settings, true))
+    .enabled;
+  if (!connectorEnabled) {
+    if (settings.editorialConnector) {
+      // Capture only a new, eligible source observed by this Funding event. This is
+      // a durable intent, not a mission: the relay remains paused and no history is scanned.
+      const source = await readFundingSource(db, commitmentId);
+      if (source?.eligible)
+        await db.query(
+          `INSERT INTO preflight_sources(tenant_id,commitment_id,contribution_id,source_version,source_hash,eligible,snapshot)
+          SELECT $1,$2::uuid,$3::uuid,1,$4,TRUE,$5::jsonb
+          WHERE NOT EXISTS(SELECT 1 FROM preflight_workshop_missions WHERE tenant_id=$1 AND contribution_id=$3::uuid)
+          ON CONFLICT(tenant_id,commitment_id) DO NOTHING`,
+          [
+            settings.tenantId,
+            commitmentId,
+            source.contributionId,
+            snapshotHash(source),
+            JSON.stringify({
+              preparationMode: 'connector-editorial',
+              pending: true
+            })
+          ]
+        );
+    }
     return null;
+  }
   if (settings.editorialConnector) {
     const relation = (
       await db.query<{ contribution_id: string }>(

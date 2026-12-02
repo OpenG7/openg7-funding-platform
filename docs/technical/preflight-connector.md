@@ -124,10 +124,16 @@ prévoir arrêt des producteurs, revue des reçus et procédure de reprise expli
 sans effacer les historiques ou les marqueurs. Aucun retour automatique n’est effectué.
 
 En mode unifié, seuls les dossiers déjà suivis et les nouveaux engagements observés
-après activation sont réconciliés. Aucun backfill des autres dossiers historiques
-n’est ajouté. La suspension conserve propositions et demandes; l’examen et
-l’adoption humaine privée restent possibles. Reprendre peut réconcilier les
-changements de sources intervenus pendant la pause, sans publication automatique.
+après autorisation serveur sont réconciliés. Pendant une pause, un nouvel engagement
+admissible conserve une intention durable dans `preflight_sources`, sans créer de
+mission ni contacter Preflight. Cette observation réserve une première révision;
+à la reprise, la mission reçoit une révision supérieure et relit l’admissibilité.
+Les rejeux ne créent aucune intention supplémentaire et ne remplacent pas une source
+ou une ancienne mission déjà suivie. Un dossier devenu inadmissible est invalidé,
+sans génération de contenu. Aucun backfill des autres dossiers historiques n’est ajouté.
+La suspension conserve propositions et demandes; l’examen et l’adoption humaine
+privée restent possibles. Reprendre réconcilie aussi les changements de sources
+intervenus pendant la pause, sans publication automatique.
 
 Les variables sont définies dans [.env.example](../../.env.example) et validées
 dans [config.ts](../../apps/funding-api/src/preflight/config.ts). PREFLIGHT_ENABLED,

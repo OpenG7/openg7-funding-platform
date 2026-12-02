@@ -227,12 +227,12 @@ export class PublicationWorkshopService {
     );
   }
 
-  /** Caller owns the source transaction. An identical automatic snapshot reuses its durable mission. */
+  /** Caller owns the transaction. Unknown inactive sources are skipped; unchanged missions are reused. */
   async enqueueOnConnection(
     db: PoolClient,
     source: WorkshopSourceSnapshot,
     force = false
-  ): Promise<string> {
+  ): Promise<string | null> {
     requireWorkshop(this.config.enabled, 'PUBLICATION_WORKSHOP_DISABLED');
     const id = await enqueueWorkshopMission(
       db,
@@ -240,7 +240,6 @@ export class PublicationWorkshopService {
       this.connectorSettings(),
       force
     );
-    requireWorkshop(id, 'PUBLICATION_WORKSHOP_SOURCE_INACTIVE');
     return id;
   }
 
@@ -345,9 +344,11 @@ export class PublicationWorkshopService {
         'PUBLICATION_WORKSHOP_SOURCE_INACTIVE'
       );
       let resultId: string;
-      if (action === 'prepare')
-        resultId = await this.enqueueOnConnection(db, source, true);
-      else {
+      if (action === 'prepare') {
+        const missionId = await this.enqueueOnConnection(db, source, true);
+        requireWorkshop(missionId, 'PUBLICATION_WORKSHOP_SOURCE_INACTIVE');
+        resultId = missionId;
+      } else {
         const state = await this.state(db, contributionId);
         requireWorkshop(
           state.proposal?.id === proposalId && state.canAdopt,

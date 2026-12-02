@@ -33,6 +33,288 @@ const config = {
   maxCostUsd: 0
 };
 
+async function regressionDossier(pool) {
+  const id = (
+    await pool.query(`INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,
+    sponsor_company_name,sponsor_contact_email,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held)
+    VALUES('sponsorship_interest',25000,'CAD','paid',NOW(),'Synthetic regression partner','private@example.invalid',
+      'Synthetic private preparation',TRUE,'approved',TRUE) RETURNING id`)
+  ).rows[0].id;
+  await recordFixtureSponsorshipAgreement(pool, id, {
+    channels: ['website', 'facebook']
+  });
+  const commitment = (
+    await pool.query(
+      'SELECT id FROM sponsorship_commitments WHERE contribution_id=$1',
+      [id]
+    )
+  ).rows[0].id;
+  return { id, commitment };
+}
+
+function regressionRemote() {
+  const missions = new Map(),
+    submitted = [],
+    invalidated = [];
+  return {
+    submitted,
+    invalidated,
+    client: {
+      async notifySourceUpdate(event) {
+        invalidated.push(event);
+        return { duplicate: false, invalidated: 0 };
+      },
+      async getMission(id) {
+        if (!missions.has(id))
+          throw new PreflightClientError('preflight_http_error', false, 404);
+        return missions.get(id);
+      },
+      async submit(mission) {
+        submitted.push(mission);
+        const detail = workshopRemoteDetail(mission);
+        missions.set(mission.missionId, detail);
+        return { mission: detail.mission, duplicate: false };
+      }
+    }
+  };
+}
+
+test(
+  'standalone relay skips inactive untracked sources and processes the next valid dossier',
+  { timeout: 240000 },
+  async (t) => {
+    const { pool, stop } = await startDisposablePostgres();
+    t.after(stop);
+    const inactive = await regressionDossier(pool);
+    await pool.query(
+      "UPDATE fund_contributions SET status='refunded' WHERE id=$1",
+      [inactive.id]
+    );
+    const active = await regressionDossier(pool);
+    const remote = regressionRemote();
+    const service = new PublicationWorkshopService(
+      pool,
+      { ...config, administrativeControl: false, editorialConnector: false },
+      { client: remote.client }
+    );
+    await service.tick();
+    const event = (
+      await pool.query(
+        'SELECT revision,processed_revision FROM preflight_workshop_events WHERE contribution_id=$1',
+        [inactive.id]
+      )
+    ).rows[0];
+    assert.equal(event.processed_revision, event.revision);
+    assert.equal((await service.read(inactive.id)).mission, null);
+    await assert.rejects(
+      service.prepare(
+        {
+          contributionId: inactive.id,
+          expectedSourceVersion: null,
+          requestId: randomUUID()
+        },
+        'synthetic-owner'
+      ),
+      { code: 'PUBLICATION_WORKSHOP_SOURCE_INACTIVE' }
+    );
+    assert.equal(
+      (await service.read(active.id)).mission.status,
+      'review_ready'
+    );
+    assert.deepEqual(
+      remote.submitted.map((mission) => mission.source.subjectId),
+      [active.commitment]
+    );
+    assert.equal(
+      remote.invalidated.some(
+        (event) => event.source.subjectId === inactive.commitment
+      ),
+      false
+    );
+    await service.tick();
+    assert.equal(
+      remote.submitted.length,
+      1,
+      'the skipped source cannot poison later passes or duplicate valid work'
+    );
+  }
+);
+
+test(
+  'new paid dossiers captured during a pause resume once without historical backfill',
+  { timeout: 240000 },
+  async (t) => {
+    const { pool, stop } = await startDisposablePostgres();
+    t.after(stop);
+    const historical = await regressionDossier(pool);
+    const disabled = await regressionDossier(pool);
+    assert.equal(
+      await withPostgresTransaction(pool, (db) =>
+        enqueueActivatedPreflightMission(db, disabled.commitment, {
+          enabled: false,
+          tenantId: '',
+          maxCostUsd: 0,
+          editorialConnector: true
+        })
+      ),
+      null
+    );
+    await pool.query(
+      'INSERT INTO preflight_connector_settings(tenant_id,enabled,version) VALUES($1,TRUE,1)',
+      [config.tenantId]
+    );
+    const remote = regressionRemote();
+    const service = new PublicationWorkshopService(pool, config, {
+      client: remote.client
+    });
+    const worker = createPreflightConnectorWorker({
+      pool,
+      settings: config,
+      client: remote.client,
+      workshop: service
+    });
+    t.after(() => worker.stop());
+    await worker.tick();
+    assert.equal(
+      remote.submitted.length,
+      0,
+      'enabling the relay alone must not backfill historical events'
+    );
+    await pool.query(
+      'UPDATE preflight_connector_settings SET enabled=FALSE,version=2 WHERE tenant_id=$1',
+      [config.tenantId]
+    );
+    // Existing standalone history without canonical metadata must not be reset by a replay during the pause.
+    const legacy = await regressionDossier(pool);
+    const oldService = new PublicationWorkshopService(
+      pool,
+      { ...config, administrativeControl: false, editorialConnector: false },
+      { client: remote.client }
+    );
+    let old = await oldService.prepare(
+      {
+        contributionId: legacy.id,
+        expectedSourceVersion: null,
+        requestId: randomUUID()
+      },
+      'synthetic-owner'
+    );
+    await pool.query(
+      "UPDATE preflight_workshop_missions SET mission_status='completed' WHERE id=$1",
+      [old.mission.id]
+    );
+    old = await oldService.prepare(
+      {
+        contributionId: legacy.id,
+        expectedSourceVersion: old.sourceVersion,
+        requestId: randomUUID()
+      },
+      'synthetic-owner'
+    );
+    await pool.query(
+      "UPDATE preflight_workshop_missions SET mission_status='completed' WHERE id=$1",
+      [old.mission.id]
+    );
+    await pool.query('DELETE FROM preflight_sources WHERE contribution_id=$1', [
+      legacy.id
+    ]);
+    await withPostgresTransaction(pool, (db) =>
+      enqueueActivatedPreflightMission(db, legacy.commitment, config)
+    );
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT count(*) FROM preflight_sources WHERE contribution_id=$1',
+          [legacy.id]
+        )
+      ).rows[0].count,
+      '0'
+    );
+    const pending = await regressionDossier(pool);
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        withPostgresTransaction(pool, (db) =>
+          enqueueActivatedPreflightMission(db, pending.commitment, config)
+        )
+      )
+    );
+    assert.ok(results.every((result) => result === null));
+    const intent = (
+      await pool.query(
+        'SELECT source_version,source_hash,snapshot FROM preflight_sources WHERE contribution_id=$1',
+        [pending.id]
+      )
+    ).rows[0];
+    assert.ok(
+      intent,
+      'a paused, provisioned connector must retain the new paid source'
+    );
+    assert.equal(intent.snapshot.preparationMode, 'connector-editorial');
+    assert.match(intent.source_hash, /^[a-f0-9]{64}$/);
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT count(*) FROM preflight_workshop_missions WHERE contribution_id=$1',
+          [pending.id]
+        )
+      ).rows[0].count,
+      '0'
+    );
+    await worker.tick();
+    assert.equal(remote.submitted.length, 0);
+    assert.equal(remote.invalidated.length, 0);
+    assert.equal((await service.read(pending.id)).canPrepare, false);
+    // If the dossier loses eligibility while paused, resume invalidates instead of generating content.
+    const withdrawn = await regressionDossier(pool);
+    await withPostgresTransaction(pool, (db) =>
+      enqueueActivatedPreflightMission(db, withdrawn.commitment, config)
+    );
+    await pool.query(
+      "UPDATE fund_contributions SET status='refunded' WHERE id=$1",
+      [withdrawn.id]
+    );
+    await pool.query(
+      'UPDATE preflight_connector_settings SET enabled=TRUE,version=3 WHERE tenant_id=$1',
+      [config.tenantId]
+    );
+    for (let index = 0; index < 3; index++) await worker.tick();
+    const resumed = await service.read(pending.id);
+    assert.equal(resumed.mission.status, 'review_ready');
+    assert.ok(resumed.sourceVersion > intent.source_version);
+    assert.deepEqual(
+      remote.submitted.map((mission) => mission.source.subjectId),
+      [pending.commitment]
+    );
+    const firstMissionId = resumed.mission.id;
+    await withPostgresTransaction(pool, (db) =>
+      enqueueActivatedPreflightMission(db, pending.commitment, config)
+    );
+    await worker.tick();
+    assert.equal((await service.read(pending.id)).mission.id, firstMissionId);
+    assert.equal(
+      (await service.read(legacy.id)).sourceVersion,
+      old.sourceVersion
+    );
+    assert.equal(remote.submitted.length, 1);
+    for (const untouched of [historical, disabled])
+      assert.equal(
+        (
+          await pool.query(
+            'SELECT count(*) FROM preflight_sources WHERE contribution_id=$1',
+            [untouched.id]
+          )
+        ).rows[0].count,
+        '0'
+      );
+    assert.equal((await service.read(withdrawn.id)).proposal, null);
+    assert.equal(
+      (await pool.query('SELECT count(*) FROM social_publication_jobs')).rows[0]
+        .count,
+      '0'
+    );
+  }
+);
+
 test(
   'connector owns editorial versions, pause, receipt recovery and private human adoption',
   { timeout: 240000 },

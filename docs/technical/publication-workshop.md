@@ -216,6 +216,9 @@ sélectionne le relais commun du connecteur; son état persistant commande les e
 et le timer API de l’Atelier est désactivé. Sans connecteur ni pilotage, l’option
 conserve le chemin autonome historique et sa réconciliation des engagements actifs.
 Le mode commun ne parcourt que les sources déjà suivies et les nouveaux engagements.
+Les engagements admissibles reçus pendant la pause conservent une intention sans
+mission; ils sont réévalués et préparés à la reprise. Une source inactive encore
+inconnue est ignorée sans bloquer la réconciliation des autres dossiers.
 La boîte
 distante et la recette synthétique possèdent leurs propres flags et n’activent
 pas ce relais.
