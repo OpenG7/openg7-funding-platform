@@ -162,8 +162,11 @@ relais), sans qualifier le fonctionnement global de la turbine. Le bleu électri
 indigo signale une vérification de connexion réellement en cours, pendant sa requête
 et sa relecture; il ne représente pas une publication. Les états inconnus ou non
 vérifiés restent gris; un simple réglage présent ne devient pas vert. Les turbines
-dont l’exécution reste non mesurée conservent donc un voyant neutre. Le cyan reste
-réservé aux anneaux et au décor. Les voyants sont décoratifs et masqués aux
+dont l’exécution reste non mesurée conservent donc un voyant neutre. Sur la carte
+**Raccordement**, le cyan fixe indique uniquement **Activé dans les réglages**,
+selon un relevé Funding récent et disponible; il ne confirme pas le fonctionnement
+distant. Un relevé ancien ou indisponible garde un voyant gris. Les voyants sont
+décoratifs et masqués aux
 lecteurs d’écran : les textes voisins restent la source accessible de l’état.
 Aucun clignotement, tracé de signal ou effet d’exécution n’est simulé.
 

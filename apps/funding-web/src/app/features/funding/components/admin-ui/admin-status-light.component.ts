@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type AdminStatusLightTone =
   | 'configured'
+  | 'enabled'
   | 'ready'
   | 'running'
   | 'attention'

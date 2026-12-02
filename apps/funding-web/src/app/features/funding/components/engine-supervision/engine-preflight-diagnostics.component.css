@@ -99,7 +99,7 @@ button:focus-visible {
     background-color 400ms ease,
     box-shadow 400ms ease;
 }
-.reactor-control-panel[data-tone='configured'] {
+.reactor-control-panel[data-tone='enabled'] {
   --connector-light: #8cf1ff;
   --connector-halo: #42dbef66;
   --connector-ring: #44c9e0;

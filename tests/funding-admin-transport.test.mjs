@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { registerHooks } from 'node:module';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+
+import { createConnectorControlHttpHandler } from '../dist/apps/funding-api/src/preflight/activation-http.js';
 
 const workspaceHook = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -131,6 +135,122 @@ const serviceFixture = (t, token = syntheticToken) => {
   });
   return { service: new FundingAdminService(), sessionStorage };
 };
+
+test('connector JSON transport passes the HTTP validator for activation, suspension and receipt lookup', async (t) => {
+  const { service } = serviceFixture(t);
+  const writes = [];
+  let receipt = null;
+  const handler = createConnectorControlHttpHandler({
+    publicBaseOrigin: new URL(baseUrl).origin,
+    ensureAdminAccess: (req) =>
+      req.headers.authorization === `Bearer ${syntheticToken}`,
+    isOwner: () => true,
+    actor: () => 'synthetic-owner',
+    readBody: async (req) => {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      return body;
+    },
+    writeJson: (_req, res, status, body) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    },
+    control: {
+      change: async (input) => {
+        writes.push(input);
+        receipt = {
+          requestId: input.requestId,
+          enabled: input.enabled,
+          version: input.expectedVersion + 1
+        };
+        return receipt;
+      },
+      read: async (requestId) => ({
+        enabled: receipt.enabled,
+        version: receipt.version,
+        target: 'synthetic-tenant',
+        canChange: true,
+        blockers: [],
+        receipt: receipt.requestId === requestId ? receipt : null
+      })
+    }
+  });
+  const server = createServer((req, res) => void handler(req, res));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(
+    () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      })
+  );
+  const nativeFetch = globalThis.fetch;
+  const fetchMock = t.mock.method(globalThis, 'fetch', (url, options) => {
+    const target = new URL(url);
+    return nativeFetch(
+      `http://127.0.0.1:${server.address().port}${target.pathname}${target.search}`,
+      {
+        ...options,
+        // Browsers supply Origin; Node fetch does not.
+        headers: { ...options.headers, Origin: target.origin }
+      }
+    );
+  });
+  for (const [version, enabled] of [true, false].entries()) {
+    const input = {
+      requestId: `11111111-1111-4111-8111-11111111111${version}`,
+      target: 'synthetic-tenant',
+      expectedVersion: version,
+      enabled,
+      confirmation: enabled
+        ? 'ACTIVATE_PREFLIGHT_CONNECTOR'
+        : 'SUSPEND_PREFLIGHT_CONNECTOR'
+    };
+    assert.deepEqual(await service.preflightConnector(input), {
+      receipt: { requestId: input.requestId, enabled, version: version + 1 }
+    });
+    assert.deepEqual(writes[version], input);
+  }
+  assert.deepEqual(
+    (await service.preflightConnector(undefined, receipt.requestId)).receipt,
+    receipt
+  );
+  assert.equal(writes.length, 2);
+  assert.equal(fetchMock.mock.callCount(), 3);
+});
+
+for (const [method, input] of [
+  [
+    'preflightRepair',
+    { requestId: 'synthetic-request', confirmation: 'PREPARE_REPAIR_DIAGNOSIS' }
+  ],
+  [
+    'preflightRuntime',
+    {
+      requestId: 'synthetic-request',
+      confirmation: 'START_PREFLIGHT',
+      environment: 'development',
+      target: 'preflight'
+    }
+  ]
+]) {
+  test(`${method} declares JSON and preserves refusal without retry`, async (t) => {
+    const { service } = serviceFixture(t);
+    const fetchMock = t.mock.method(
+      globalThis,
+      'fetch',
+      async (url, options) => {
+        const request = new Request(url, options);
+        assert.equal(request.headers.get('content-type'), 'application/json');
+        assert.deepEqual(await request.json(), input);
+        return Response.json({ code: 'OWNER_REQUIRED' }, { status: 403 });
+      }
+    );
+    await assert.rejects(service[method](input), { status: 403 });
+    assert.equal(fetchMock.mock.callCount(), 1);
+  });
+}
 
 test('sponsorship review decodes failure messages and codes once without replaying the approval', async (t) => {
   const command = {

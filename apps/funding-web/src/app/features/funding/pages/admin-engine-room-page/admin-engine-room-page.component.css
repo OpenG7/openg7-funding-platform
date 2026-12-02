@@ -1194,6 +1194,10 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
 .room-legend li[data-tone='configured'] span {
   color: #8797a5;
 }
+.room-legend li[data-tone='enabled'] span {
+  color: #8cf1ff;
+  background: currentColor;
+}
 .room-legend li[data-tone='ready'] span {
   color: #70f294;
 }

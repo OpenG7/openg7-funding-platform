@@ -44,7 +44,7 @@
               [attr.data-tone]="connectorTone()"
             ></span>
             <strong data-og7="preflight-observed-state">{{
-              observation()?.state === 'recorded'
+              observation()?.state === 'enabled'
                 ? t('preflight.console.enabled')
                 : t('states.' + (observation()?.state ?? 'unknown'))
             }}</strong>

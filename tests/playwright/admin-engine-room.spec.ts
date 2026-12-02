@@ -611,6 +611,9 @@ test('status lights on checkpoint cards and relay match the observed states with
   };
   await page.locator('[data-og7="engine-room-refresh"]').click();
   await expect(
+    configurationNode(page, 'connector').locator('[data-og7="status-light"]')
+  ).toHaveAttribute('data-tone', 'enabled');
+  await expect(
     page.locator('[data-og7="engine-relay"] [data-og7="status-light"]')
   ).toHaveAttribute('data-tone', 'ready');
   expect(writes).toEqual([]);
@@ -2617,6 +2620,72 @@ test('immersive mobile shell keeps global tools and language accessible without 
   expect(writes).toEqual([]);
 });
 
+for (const language of ['fr-CA', 'en'] as const) {
+  for (const state of [
+    'enabled',
+    'disabled',
+    'unavailable',
+    'stale'
+  ] as const) {
+    test(`connector card shows ${state} separately from remote operation in ${language}`, async ({
+      page
+    }, info) => {
+      const { options, writes } = await engineRoomFixture(page);
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        language
+      );
+      options.snapshot = {
+        ...options.snapshot,
+        observedAt:
+          state === 'stale'
+            ? new Date(Date.now() - 240_000).toISOString()
+            : options.snapshot.observedAt,
+        preflight: {
+          ...options.snapshot.preflight,
+          connectorEnabled: state !== 'disabled',
+          available: state !== 'unavailable'
+        }
+      };
+      await page.goto(path + '?engine=preflight');
+      const card = configurationNode(page, 'connector');
+      const tone =
+        state === 'enabled'
+          ? 'enabled'
+          : state === 'disabled'
+            ? 'off'
+            : 'unknown';
+      await expect(card.locator('[data-og7="status-light"]')).toHaveAttribute(
+        'data-tone',
+        tone
+      );
+      if (state === 'enabled') {
+        await expect(card).toContainText(
+          language === 'fr-CA'
+            ? 'Activé dans les réglages'
+            : 'Enabled in settings'
+        );
+        await expect(
+          page.locator(
+            '[data-og7="engine-preflight"] [data-og7="status-light"][data-tone="unknown"]'
+          )
+        ).toHaveCount(2);
+        const legend = page.locator('[data-og7="engine-light-legend"]');
+        await legend.locator('summary').click();
+        await expect(legend).toContainText(
+          language === 'fr-CA'
+            ? 'fonctionnement distant non vérifié'
+            : 'remote operation not verified'
+        );
+        await card.screenshot({
+          path: info.outputPath('connector-enabled.png')
+        });
+      }
+      expect(writes).toEqual([]);
+    });
+  }
+}
+
 test('disabled delivery modules and configured local preparation never become confirmed activity', async ({
   page
 }) => {
@@ -3225,6 +3294,7 @@ for (const width of [390, 1440]) {
         (route) => {
           const r = route.request();
           if (r.method() === 'POST') {
+            expect(r.headers()['content-type']).toBe('application/json');
             const input = r.postDataJSON();
             commands.push(input);
             enabled = input.enabled;

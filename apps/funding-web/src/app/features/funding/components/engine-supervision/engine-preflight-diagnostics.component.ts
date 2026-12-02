@@ -269,8 +269,8 @@ export class EnginePreflightDiagnosticsComponent {
   readonly connectorTone = computed<AdminStatusLightTone>(() => {
     if (this.busy()) return 'attention';
     const state = this.observation()?.state;
-    return state === 'recorded'
-      ? 'configured'
+    return state === 'enabled'
+      ? 'enabled'
       : state === 'disabled'
         ? 'off'
         : 'unknown';
