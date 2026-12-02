@@ -211,8 +211,8 @@ export async function handleDeliveryFailure(
     if (!failed.rowCount) return false;
     if (['PROVIDER_HTTP_401', 'PROVIDER_HTTP_403'].includes(safeCode(error))) {
       await db.query(
-        "UPDATE publication_feeds SET connection='error',checked_at=NOW() WHERE id=$1",
-        [row.feed_id]
+        "UPDATE publication_feeds SET connection='error',checked_at=NOW(),connection_failure_code=$2,connection_failure_at=NOW() WHERE id=$1",
+        [row.feed_id, safeCode(error)]
       );
     }
     await audit(db, 'publication-worker', status, row.id, {

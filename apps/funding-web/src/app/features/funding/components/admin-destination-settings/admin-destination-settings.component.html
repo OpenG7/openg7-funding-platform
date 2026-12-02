@@ -1,6 +1,7 @@
 <section
   class="destination-settings"
   [class.embedded]="embedded()"
+  [class.connection-panel]="tab() === 'access'"
   data-og7="destination-settings"
   [attr.aria-busy]="loading() || busy()"
 >
@@ -21,26 +22,40 @@
       {{ 'admin.engineRoom.cockpit.readOnly' | translate }}
     </p>
   }
-  <div class="observation-bar" data-og7="destination-observation">
-    <p role="status">
-      @if (readAt()) {
-        {{ t('readAt') }} {{ date(readAt()) }}
-        @if (stale()) {
-          <strong>{{ t('stale') }}</strong>
+  <ng-template #observation>
+    <div class="observation-bar" data-og7="destination-observation">
+      <openg7-admin-icon name="clock" />
+      <p role="status">
+        @if (readAt()) {
+          {{ t('readAt') }} {{ date(readAt()) }}
+          @if (stale()) {
+            <strong>{{ t('stale') }}</strong>
+          }
+        } @else {
+          {{ t('notRead') }}
         }
-      } @else {
-        {{ t('notRead') }}
+      </p>
+      @if (tab() !== 'access') {
+        <ng-container [ngTemplateOutlet]="refreshButton" />
       }
-    </p>
+    </div>
+  </ng-template>
+  <ng-template #refreshButton>
     <button
       type="button"
-      class="admin-button"
+      class="admin-button connection-refresh"
       data-og7="destination-refresh"
       [disabled]="busy() || loading() || form.dirty || !!writePending()"
       (click)="load()"
     >
-      {{ t('refresh') }}
+      <openg7-admin-icon name="refresh" />
+      {{ t(tab() === 'access' ? 'accessPanel.refresh' : 'refresh') }}
     </button>
+  </ng-template>
+  @if (tab() !== 'access') {
+    <ng-container [ngTemplateOutlet]="observation" />
+  }
+  <div class="reconciliation-actions">
     @if (writePending()) {
       <button
         type="button"
@@ -75,7 +90,7 @@
       </button>
     }
   </div>
-  @if (loading()) {
+  @if (loading() && (!feed() || tab() !== 'access')) {
     <p role="status">{{ t('loading') }}</p>
   } @else if (sessionLost()) {
     <h1>{{ t('sessionExpired') }}</h1>
@@ -143,6 +158,49 @@
       </nav>
     }
     <div class="destination-content" id="destination-content">
+      @if (tab() === 'access') {
+        <section
+          class="provider-instrument"
+          [attr.data-tone]="accessState().tone"
+          data-og7="destination-provider-status"
+          [attr.data-og7-id]="accessState().state"
+          aria-labelledby="provider-state-title"
+        >
+          <div class="provider-state">
+            <div class="provider-symbol" aria-hidden="true">
+              <openg7-admin-icon [name]="accessState().icon" />
+              <openg7-status-light [tone]="accessState().tone" size="motor" />
+            </div>
+            <div>
+              <p class="provider-label">{{ t('accessPanel.provider') }}</p>
+              <h2 id="provider-state-title">
+                {{ t('accessPanel.states.' + accessState().state + '.title') }}
+              </h2>
+              <p class="provider-explanation">
+                {{
+                  t(
+                    'accessPanel.states.' + accessState().state + '.explanation'
+                  )
+                }}
+              </p>
+              <p class="provider-mode">
+                {{ t('mode') }} :
+                {{
+                  'admin.publicationAutomation.modes.' + feed.mode | translate
+                }}
+              </p>
+            </div>
+          </div>
+          <div class="provider-next">
+            <h3>
+              <openg7-admin-icon name="arrow" />{{ t('accessPanel.next') }}
+            </h3>
+            <p>
+              {{ t('accessPanel.states.' + accessState().state + '.next') }}
+            </p>
+          </div>
+        </section>
+      }
       <form
         id="destination-form"
         [formGroup]="form"
@@ -166,62 +224,240 @@
           <p class="help">{{ t('immutable') }}</p>
         </section>
         <section
-          class="panel"
+          class="connection-layout"
           [hidden]="tab() !== 'configuration' && tab() !== 'access'"
+          data-og7="destination-connection-scope"
         >
-          <h2>{{ t('access') }}</h2>
-          <dl>
-            <dt>{{ t('connection') }}</dt>
-            <dd>
-              {{
-                'admin.publicationAutomation.connection.' + feed.connection
-                  | translate
-              }}
-            </dd>
-            <dt>{{ t('configuration') }}</dt>
-            <dd>{{ t(feed.configured ? 'configured' : 'notConfigured') }}</dd>
-            <dt>{{ t('accountId') }}</dt>
-            <dd>{{ feed.accountId ?? t('unknown') }}</dd>
-            <dt>{{ t('expiresAt') }}</dt>
-            <dd>{{ date(feed.expiresAt) }}</dd>
-            <dt>{{ t('checkedAt') }}</dt>
-            <dd>{{ date(feed.checkedAt) }}</dd>
-          </dl>
-          <p class="help">
-            {{ 'admin.publicationAutomation.connectionHelp' | translate }}
-          </p>
-          <p class="help">{{ t('credentialsHelp') }}</p>
-          <div data-og7="destination-connection-scope">
-            <p class="help">{{ t('serverAuthentication') }}</p>
-            <p class="help">
-              {{
-                t(
-                  feed.id.endsWith(':facebook')
-                    ? 'facebookCheckScope'
-                    : 'linkedinCheckScope'
-                )
-              }}
-            </p>
-            <p class="help">{{ t('permissionCheckLimit') }}</p>
-            <p class="help">{{ t('expirySource') }}</p>
-            @if (feed.mode === 'mock') {
-              <p role="status">{{ t('simulatedConnection') }}</p>
-            } @else if (feed.mode === 'disabled') {
-              <p role="status">{{ t('disabledConnection') }}</p>
+          <section
+            class="panel connection-checklist"
+            aria-labelledby="connection-checklist-title"
+          >
+            <h2 id="connection-checklist-title">
+              <openg7-admin-icon name="plug" />{{ t('access') }}
+            </h2>
+            <dl data-og7="destination-connection-checklist">
+              <div
+                data-og7="destination-connection-row"
+                data-og7-id="connection"
+              >
+                <dt><openg7-admin-icon name="globe" />{{ t('connection') }}</dt>
+                <dd>
+                  <openg7-status-light [tone]="connectionTone()" />
+                  <span
+                    class="connection-value"
+                    [attr.data-tone]="connectionTone()"
+                  >
+                    {{
+                      'admin.publicationAutomation.connection.' +
+                        feed.connection | translate
+                    }}
+                  </span>
+                </dd>
+              </div>
+              <div
+                data-og7="destination-connection-row"
+                data-og7-id="configuration"
+              >
+                <dt>
+                  <openg7-admin-icon name="settings" />{{ t('configuration') }}
+                </dt>
+                <dd>
+                  <openg7-status-light tone="unknown" /><span
+                    class="connection-value"
+                    >{{
+                      t(feed.configured ? 'configured' : 'notConfigured')
+                    }}</span
+                  >
+                </dd>
+              </div>
+              <div data-og7="destination-connection-row" data-og7-id="resource">
+                <dt>
+                  <openg7-admin-icon name="database" />{{ t('accountId') }}
+                </dt>
+                <dd>{{ feed.accountId ?? t('unknown') }}</dd>
+              </div>
+              <div
+                data-og7="destination-connection-row"
+                data-og7-id="expiration"
+              >
+                <dt>
+                  <openg7-admin-icon name="calendar" />{{ t('expiresAt') }}
+                </dt>
+                <dd>{{ date(feed.expiresAt) }}</dd>
+              </div>
+              <div data-og7="destination-connection-row" data-og7-id="checked">
+                <dt><openg7-admin-icon name="clock" />{{ t('checkedAt') }}</dt>
+                <dd>{{ date(feed.checkedAt) }}</dd>
+              </div>
+            </dl>
+            @if (connectionFailure(); as failure) {
+              <section
+                class="connection-failure"
+                data-og7="destination-connection-failure"
+                role="status"
+              >
+                <h3>
+                  <openg7-admin-icon name="warning" />{{
+                    t('accessPanel.failure.title')
+                  }}
+                </h3>
+                <p>
+                  {{
+                    t(
+                      'accessPanel.failure.codes.' +
+                        (failure.code ?? 'UNKNOWN') +
+                        '.explanation'
+                    )
+                  }}
+                </p>
+                <p>
+                  {{
+                    t(
+                      'accessPanel.failure.codes.' +
+                        (failure.code ?? 'UNKNOWN') +
+                        '.next'
+                    )
+                  }}
+                </p>
+                <p class="help">
+                  {{ t('checkedAt') }} : {{ date(failure.checkedAt) }}
+                </p>
+              </section>
             }
-          </div>
-          @if (canWrite()) {
-            <button
-              type="button"
-              class="admin-button"
-              [disabled]="
-                busy() || !!writePending() || feed.mode === 'disabled'
-              "
-              (click)="check()"
-              data-og7="destination-check"
+          </section>
+          <aside class="connection-guidance">
+            <section
+              class="panel developer-guidance"
+              data-og7="destination-developer-guidance"
             >
-              {{ 'admin.publicationAutomation.check' | translate }}
-            </button>
+              <h2>
+                <openg7-admin-icon name="settings" />{{
+                  t('accessPanel.developer')
+                }}
+              </h2>
+              <p>{{ t('accessPanel.developerHelp') }}</p>
+              <p>
+                {{
+                  t(
+                    feed.id.endsWith(':facebook')
+                      ? 'facebookCheckScope'
+                      : 'linkedinCheckScope'
+                  )
+                }}
+              </p>
+              <p class="help">{{ t('accessPanel.expirySource') }}</p>
+              @if (connectionFailure()?.code; as failureCode) {
+                <p class="help" data-og7="destination-connection-failure-code">
+                  {{ t('accessPanel.failure.code') }} :
+                  <code>{{ failureCode }}</code>
+                </p>
+              }
+              <h3>{{ t('accessPanel.developerConfig.variables') }}</h3>
+              <p class="help">
+                {{ t('accessPanel.developerConfig.uncertainty') }}
+              </p>
+              <dl
+                class="developer-variables"
+                data-og7="destination-developer-variables"
+              >
+                @for (variable of developerVariables(); track variable.id) {
+                  <div [attr.data-og7-id]="variable.id">
+                    <dt>
+                      {{ t('accessPanel.developerConfig.' + variable.label) }}
+                    </dt>
+                    <dd>
+                      <code>{{ variable.name }}</code>
+                      <p class="help">
+                        {{
+                          t(
+                            'accessPanel.developerConfig.' +
+                              variable.id +
+                              'Help'
+                          )
+                        }}
+                      </p>
+                    </dd>
+                  </div>
+                }
+              </dl>
+              <p class="help">
+                <code>checkedAt</code> —
+                {{ t('accessPanel.developerConfig.checkedAtHelp') }}
+              </p>
+              <details
+                class="developer-sources"
+                data-og7="destination-developer-sources"
+              >
+                <summary>
+                  {{ t('accessPanel.developerConfig.sources') }}
+                </summary>
+                <dl>
+                  <dt>
+                    {{ t('accessPanel.developerConfig.configurationSource') }}
+                  </dt>
+                  <dd>
+                    <code
+                      >apps/funding-api/src/publication-automation/policy.ts</code
+                    >
+                    · <code>feedConfig()</code>
+                  </dd>
+                  <dt>{{ t('accessPanel.developerConfig.checkSource') }}</dt>
+                  <dd>
+                    <code
+                      >apps/funding-api/src/publication-automation/provider.ts</code
+                    >
+                    · <code>checkConnection()</code>
+                  </dd>
+                  <dt>{{ t('accessPanel.developerConfig.resultSource') }}</dt>
+                  <dd>
+                    <code
+                      >apps/funding-api/src/publication-automation/commands.ts</code
+                    >
+                  </dd>
+                  <dt>{{ t('accessPanel.developerConfig.runbook') }}</dt>
+                  <dd>
+                    <code>docs/operations/publication-automation.md</code>
+                  </dd>
+                </dl>
+                @if (legacyDeveloperVariables().length) {
+                  <p class="help">
+                    {{ t('accessPanel.developerConfig.legacy') }}
+                  </p>
+                  <ul>
+                    @for (name of legacyDeveloperVariables(); track name) {
+                      <li>
+                        <code>{{ name }}</code>
+                      </li>
+                    }
+                  </ul>
+                }
+              </details>
+              <p class="developer-next" data-og7="destination-developer-next">
+                {{ t('accessPanel.developerConfig.next') }}
+              </p>
+            </section>
+            <section class="panel connection-scope">
+              <h2>
+                <openg7-admin-icon name="info" />{{ t('accessPanel.scope') }}
+              </h2>
+              <ul>
+                <li>{{ t('accessPanel.serverKeys') }}</li>
+                <li>{{ t('accessPanel.secretScope') }}</li>
+                <li>{{ t('accessPanel.checkScope') }}</li>
+                <li>{{ t('permissionCheckLimit') }}</li>
+                <li>{{ t('accessPanel.expiryLimit') }}</li>
+                <li>{{ t('serverAuthentication') }}</li>
+                <li>{{ t('accessPanel.scheduleScope') }}</li>
+              </ul>
+              @if (feed.mode === 'mock') {
+                <p role="status">{{ t('simulatedConnection') }}</p>
+              } @else if (feed.mode === 'disabled') {
+                <p role="status">{{ t('disabledConnection') }}</p>
+              }
+            </section>
+          </aside>
+          @if (tab() === 'configuration' && canWrite()) {
+            <ng-container [ngTemplateOutlet]="checkButton" />
           }
         </section>
         <section
@@ -428,6 +664,17 @@
         </section>
       }
     </div>
+    @if (tab() === 'access') {
+      <details
+        class="connection-details"
+        data-og7="destination-connection-details"
+      >
+        <summary>{{ t('accessPanel.details') }}</summary>
+        <ng-content />
+        <p>{{ t('credentialsHelp') }}</p>
+      </details>
+      <ng-container [ngTemplateOutlet]="observation" />
+    }
     @if (embedded() && tab() === 'activation') {
       <p>
         {{ t('preparation') }} :
@@ -441,7 +688,28 @@
       <p>{{ t('pauseConfirm') }}</p>
       <p class="help">{{ t('authorization') }}</p>
     }
-    <footer class="destination-actions">
+    <footer
+      class="destination-actions"
+      [class.connection-actions]="tab() === 'access'"
+      data-og7="destination-actions"
+    >
+      @if (tab() === 'access') {
+        <ng-container [ngTemplateOutlet]="refreshButton" />
+        <div class="connection-check-action">
+          @if (canWrite()) {
+            <ng-container [ngTemplateOutlet]="checkButton" />
+          }
+          @if (checkUnavailable(); as reason) {
+            <p
+              class="help"
+              id="connection-check-unavailable"
+              data-og7="destination-check-unavailable"
+            >
+              {{ t('accessPanel.unavailable.' + reason) }}
+            </p>
+          }
+        </div>
+      }
       @if (!embedded()) {
         <a
           class="admin-button"
@@ -451,7 +719,7 @@
         >
       }
       @if (canWrite()) {
-        @if (!embedded() || tab() === 'rules') {
+        @if ((!embedded() && tab() !== 'access') || tab() === 'rules') {
           <button
             type="button"
             class="admin-button"
@@ -476,7 +744,7 @@
             {{ t('save') }}
           </button>
         }
-        @if (!embedded() || tab() === 'activation') {
+        @if ((!embedded() && tab() !== 'access') || tab() === 'activation') {
           <button
             type="button"
             class="admin-button"
@@ -500,4 +768,30 @@
     <h1>{{ t('missing') }}</h1>
     <p>{{ t('missingHelp') }}</p>
   }
+  @if (tab() === 'access' && !feed()) {
+    <ng-container [ngTemplateOutlet]="observation" />
+    <div class="destination-actions connection-actions">
+      <ng-container [ngTemplateOutlet]="refreshButton" />
+    </div>
+  }
+  <ng-template #checkButton>
+    <button
+      type="button"
+      class="admin-button connection-check"
+      [disabled]="
+        busy() || loading() || !!writePending() || feed()?.mode === 'disabled'
+      "
+      [attr.aria-describedby]="
+        tab() === 'access' && checkUnavailable()
+          ? 'connection-check-unavailable'
+          : null
+      "
+      (click)="check()"
+      data-og7="destination-check"
+    >
+      <openg7-admin-icon name="globe" />{{
+        'admin.publicationAutomation.check' | translate
+      }}
+    </button>
+  </ng-template>
 </section>

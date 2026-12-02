@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type {
   PublicationAutomationCommand,
+  PublicationConnectionFailureCode,
   PublicationFeed
 } from '@openg7/funding-core';
 
@@ -52,6 +53,7 @@ import {
 } from './policy.js';
 import { ready } from './preflight.js';
 import { checkConnection } from './provider.js';
+import { connectionFailureCode } from './connection-diagnostic.js';
 import {
   reconcileDelivery,
   checkDeliveryVisibility
@@ -180,21 +182,30 @@ async function executeCommand(
     assert(isFeed(input.feedId), 'INVALID_FEED', 400);
     const c = feedConfig(input.feedId, context.env);
     const feed = (await context.feeds()).find((f) => f.id === input.feedId)!;
+    const expired =
+      c.expiresAt !== null &&
+      (!Number.isFinite(Date.parse(c.expiresAt)) ||
+        Date.parse(c.expiresAt) <= Date.now());
     let connection: PublicationFeed['connection'] = 'ready';
+    let failureCode: PublicationConnectionFailureCode | null = null;
     try {
+      assert(c.config.mode !== 'disabled', 'DISABLED');
       assert(feed.configured, 'CONNECTION_REQUIRED');
-      assert(feed.connection !== 'expired', 'TOKEN_EXPIRED');
+      // A previous expired result must not prevent checking corrected server settings.
+      assert(!expired, 'TOKEN_EXPIRED');
       await checkConnection(c.config, input.feedId.split(':')[1]!, c.accountId);
-    } catch {
-      connection = feed.connection === 'expired' ? 'expired' : 'error';
+    } catch (error) {
+      failureCode = connectionFailureCode(error);
+      connection = expired ? 'expired' : 'error';
     }
     await run(async (db) => {
       await db.query(
-        `UPDATE publication_feeds SET connection=$2,checked_at=NOW(),account_fingerprint=$3 WHERE id=$1`,
-        [input.feedId, connection, c.fingerprint]
+        `UPDATE publication_feeds SET connection=$2,checked_at=NOW(),account_fingerprint=$3,connection_failure_code=$4,connection_failure_at=CASE WHEN $4::text IS NULL THEN NULL ELSE NOW() END WHERE id=$1`,
+        [input.feedId, connection, c.fingerprint, failureCode]
       );
       await audit(db, actor, 'connection_check', input.feedId, {
-        connection
+        connection,
+        failureCode
       });
     });
     return {};

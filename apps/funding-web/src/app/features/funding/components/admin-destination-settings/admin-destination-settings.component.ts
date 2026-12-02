@@ -13,6 +13,7 @@ import {
   signal,
   untracked
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   FormControl,
   FormGroup,
@@ -30,6 +31,7 @@ import type {
 
 import {
   publicationFeedSettingsSnapshot,
+  isPublicationConnectionFailureCode,
   samePublicationFeedSettings
 } from '../../../../../../../../packages/funding-core/src/index.js';
 import { AdminPublicationAutomationCommandWorkflow } from '../admin-publications/admin-publication-automation-command-workflow.js';
@@ -38,6 +40,14 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
+import {
+  AdminIconComponent,
+  type AdminIconName
+} from '../admin-ui/admin-icon.component.js';
+import {
+  AdminStatusLightComponent,
+  type AdminStatusLightTone
+} from '../admin-ui/admin-status-light.component.js';
 import { PublicationAutomationReadController } from '../admin-publications/publication-automation-read-controller.js';
 
 type DestinationWriteContext = ReturnType<
@@ -57,7 +67,10 @@ type DestinationSettingsCommand = Extract<
     RouterLink,
     ReactiveFormsModule,
     TranslatePipe,
-    EngineMotorComponent
+    NgTemplateOutlet,
+    EngineMotorComponent,
+    AdminIconComponent,
+    AdminStatusLightComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-destination-settings.component.html',
@@ -176,6 +189,112 @@ export class AdminDestinationSettingsComponent {
     () =>
       this.reader.state()?.feeds.find((feed) => feed.id === this.id()) ?? null
   );
+  readonly developerVariables = computed(() => {
+    const feed = this.feed();
+    if (!feed) return [];
+    const [target, channel] = feed.id.split(':');
+    const prefix = `SOCIAL_PUBLICATION_${target.toUpperCase()}_${channel.toUpperCase()}`;
+    return [
+      { id: 'mode', label: 'mode', name: 'SOCIAL_PUBLICATION_MODE' },
+      {
+        id: 'account',
+        label: channel === 'facebook' ? 'facebookAccount' : 'linkedinAccount',
+        name: `${prefix}_ACCOUNT_ID`
+      },
+      { id: 'token', label: 'token', name: `${prefix}_ACCESS_TOKEN` },
+      { id: 'expiry', label: 'expiry', name: `${prefix}_EXPIRES_AT` }
+    ];
+  });
+  readonly legacyDeveloperVariables = computed(() => {
+    const feed = this.feed();
+    if (!feed?.id.startsWith('openg7:')) return [];
+    return feed.id.endsWith(':facebook')
+      ? [
+          'SOCIAL_PUBLICATION_FACEBOOK_PAGE_ID',
+          'SOCIAL_PUBLICATION_FACEBOOK_PAGE_ACCESS_TOKEN'
+        ]
+      : [
+          'SOCIAL_PUBLICATION_LINKEDIN_ORGANIZATION_ID',
+          'SOCIAL_PUBLICATION_LINKEDIN_ACCESS_TOKEN'
+        ];
+  });
+  readonly connectionTone = computed<AdminStatusLightTone>(() => {
+    const feed = this.feed();
+    if (!feed || this.stale() || feed.mode === 'disabled') return 'unknown';
+    if (this.busy() && !this.writePending()) return 'enabled';
+    if (feed.connection === 'error' || feed.connection === 'expired')
+      return 'error';
+    if (feed.connection === 'unchecked') return 'attention';
+    return feed.mode === 'live' && this.hasDatedCheck() ? 'ready' : 'unknown';
+  });
+  readonly connectionFailure = computed(() => {
+    const feed = this.feed();
+    if (!feed || (feed.connection !== 'error' && feed.connection !== 'expired'))
+      return null;
+    const checkedAt = Date.parse(feed.checkedAt ?? '');
+    const dated = Number.isFinite(checkedAt) && checkedAt <= this.clock();
+    return {
+      code:
+        dated && isPublicationConnectionFailureCode(feed.connectionFailureCode)
+          ? feed.connectionFailureCode
+          : null,
+      checkedAt: dated ? feed.checkedAt : null
+    };
+  });
+  readonly accessState = computed(() => {
+    const feed = this.feed();
+    let state: string;
+    let tone: AdminStatusLightTone = 'unknown';
+    let icon: AdminIconName = 'database';
+    if (this.loading()) {
+      state = 'reading';
+      tone = 'enabled';
+      icon = 'refresh';
+    } else if (this.busy() && !this.writePending()) {
+      state = 'checking';
+      tone = 'enabled';
+      icon = 'globe';
+    } else if (this.stale()) {
+      state = 'stale';
+      tone = 'attention';
+      icon = 'clock';
+    } else if (feed?.mode === 'disabled') {
+      state = 'disabled';
+    } else if (!feed?.configured) {
+      state = 'missing';
+      tone = 'attention';
+      icon = 'settings';
+    } else if (feed.mode === 'mock') {
+      state = 'simulation';
+      tone = 'attention';
+      icon = 'info';
+    } else if (feed.connection === 'expired' || feed.connection === 'error') {
+      state = feed.connection;
+      tone = 'error';
+      icon = 'warning';
+    } else if (feed.connection === 'ready' && this.hasDatedCheck()) {
+      state = 'ready';
+      tone = 'ready';
+      icon = 'check';
+    } else {
+      state = feed.connection === 'ready' ? 'undated' : 'unchecked';
+      tone = 'attention';
+      icon = 'globe';
+    }
+    return { state, tone, icon };
+  });
+  private hasDatedCheck(): boolean {
+    const checked = Date.parse(this.feed()?.checkedAt ?? '');
+    return Number.isFinite(checked) && checked <= this.clock();
+  }
+  readonly checkUnavailable = computed(() => {
+    if (!this.canWrite()) return 'readOnly';
+    if (this.feed()?.mode === 'disabled') return 'disabled';
+    if (this.writePending()) return 'pending';
+    if (this.loading()) return 'reading';
+    if (this.busy()) return 'checking';
+    return null;
+  });
   readonly executions = computed(
     () =>
       this.reader

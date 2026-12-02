@@ -11,10 +11,16 @@ import {
   viewChild
 } from '@angular/core';
 
+import {
+  AdminIconComponent,
+  type AdminIconName
+} from './admin-icon.component.js';
+
 /** Presentation molecule: accessible modal shell, with no router or business client. */
 @Component({
   selector: 'openg7-admin-drawer',
   standalone: true,
+  imports: [AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog
@@ -29,7 +35,12 @@ import {
       data-og7="admin-drawer"
     >
       <header>
-        <h2>{{ title() }}</h2>
+        <h2 [class.with-icon]="!!icon()">
+          @if (icon(); as icon) {
+            <openg7-admin-icon [name]="icon" />
+          }
+          {{ title() }}
+        </h2>
         <ng-content select="[adminDrawerHeaderActions]" />
         <button
           #close
@@ -64,6 +75,7 @@ import {
 export class AdminDrawerComponent {
   readonly opened = input(false);
   readonly title = input.required<string>();
+  readonly icon = input<AdminIconName | null>(null);
   readonly closeLabel = input.required<string>();
   readonly busy = input(false);
   readonly wide = input(false);

@@ -4403,7 +4403,169 @@
       "permissionCheckLimit": "A successful check does not verify every permission required to publish. It neither activates the destination nor authorizes a publication.",
       "expirySource": "The expiry date is supplied by the server configuration. An unavailable date does not mean the authorization never expires.",
       "simulatedConnection": "Simulation: this check does not establish access to a real Facebook page or LinkedIn organization.",
-      "disabledConnection": "Publication is disabled. Configure the provider mode on the server before checking its connection."
+      "disabledConnection": "Publishing is disabled. Provider mode is configured on the server.",
+      "accessPanel": {
+        "provider": "Provider status",
+        "next": "What should you do now?",
+        "developer": "For the developer",
+        "developerHelp": "Check the provider mode, server configuration and access required for this destination. Follow the operating procedure before changing mode.",
+        "failure": {
+          "title": "Last recorded access failure",
+          "code": "Check code",
+          "codes": {
+            "DISABLED": {
+              "explanation": "Server mode blocks this check.",
+              "next": "If this destination is intended for use, have the developer check the authorized mode, then refresh the status."
+            },
+            "CONNECTION_REQUIRED": {
+              "explanation": "The configuration needed for this check is incomplete or unavailable.",
+              "next": "Ask the developer to check this destination’s variables, then refresh the status."
+            },
+            "TOKEN_EXPIRED": {
+              "explanation": "The expiry date declared on the server has passed or is invalid.",
+              "next": "Have the date checked and access renewed on the server if needed. Refresh the status, then request a check."
+            },
+            "ACCOUNT_MISMATCH": {
+              "explanation": "The account identified by the token does not match the configured destination.",
+              "next": "Ask the developer to check the account ID and its token together, then have the connection checked."
+            },
+            "ACCOUNT_PERMISSION": {
+              "explanation": "The check did not find the expected role for this LinkedIn organization.",
+              "next": "Have the organization and its approved administrator or content administrator role checked, then request another check."
+            },
+            "PROVIDER_HTTP_401": {
+              "explanation": "The provider did not accept the credentials used for this check. This alone does not confirm expiry.",
+              "next": "Ask the developer to check the token and account associated with this destination."
+            },
+            "PROVIDER_HTTP_403": {
+              "explanation": "The provider denied the access requested by this check.",
+              "next": "Ask the developer to check the permissions and authorized access for this destination."
+            },
+            "PROVIDER_HTTP_429": {
+              "explanation": "The provider received too many requests and is limiting checks.",
+              "next": "Wait before another check. The developer can review the provider’s limits."
+            },
+            "PROVIDER_UNAVAILABLE": {
+              "explanation": "The service did not respond normally to the check.",
+              "next": "Have the provider’s availability checked. Wait before requesting another check."
+            },
+            "PROVIDER_UNREACHABLE": {
+              "explanation": "The check could not reach the service. This snapshot cannot establish whether the network or provider caused this.",
+              "next": "Ask the developer to check the API’s network access and the provider’s availability."
+            },
+            "PROVIDER_REJECTED": {
+              "explanation": "The provider rejected the check request. Its exact cause still needs checking.",
+              "next": "Ask the developer to check the destination and server request configuration."
+            },
+            "PROVIDER_INVALID_RESPONSE": {
+              "explanation": "The provider responded, but the returned data do not allow the check to finish.",
+              "next": "Ask the developer to check the response format and provider API version. This result does not establish an incorrect account or missing permission."
+            },
+            "CHECK_FAILED": {
+              "explanation": "The check failed, but this snapshot does not identify its cause.",
+              "next": "Ask the developer to review the check at the indicated time. Refresh status before another request."
+            },
+            "UNKNOWN": {
+              "explanation": "The precise reason for this failure is unavailable in this snapshot.",
+              "next": "Ask the developer to consult the server diagnostic. An explicit new check may provide a reason with an updated API."
+            }
+          }
+        },
+        "developerConfig": {
+          "variables": "Variables to check",
+          "uncertainty": "The snapshot does not identify a missing variable. These names show where to look in the environment loaded by the API.",
+          "mode": "Provider mode",
+          "modeHelp": "Possible values: disabled, mock or live. This setting is shared by destinations; any change must follow the authorized procedure.",
+          "facebookAccount": "Facebook page ID",
+          "linkedinAccount": "LinkedIn organization ID",
+          "accountHelp": "Check that the ID matches the selected destination.",
+          "token": "Access token",
+          "tokenHelp": "Check the token on the server. Its value is not displayed here.",
+          "expiry": "Expiry date",
+          "expiryHelp": "Date in ISO 8601 format. If absent, expiry remains unknown.",
+          "checkedAtHelp": "Last check date recorded by the server. No environment variable to fill in.",
+          "sources": "Where to look in the code",
+          "configurationSource": "Configuration loading",
+          "checkSource": "Connection check",
+          "resultSource": "Command result recording",
+          "runbook": "Operating procedure",
+          "legacy": "For OpenG7 only, these legacy global variables provide a fallback when the destination variables are not set:",
+          "next": "Check these variables in the environment loaded by the API. After applying authorized corrections, click “Refresh status”, then have the owner check the connection."
+        },
+        "expirySource": "The expiry date comes from server configuration.",
+        "scope": "What you need to know",
+        "serverKeys": "Keys are configured on the server.",
+        "secretScope": "This page does not show secrets. The displayed settings are not a list of keys.",
+        "checkScope": "Checking the connection checks account access without publishing anything.",
+        "expiryLimit": "An unknown expiry date does not mean access lasts forever.",
+        "scheduleScope": "Changing a schedule does not change provider mode on the server.",
+        "details": "Diagnostic details",
+        "refresh": "Refresh status",
+        "unavailable": {
+          "disabled": "This check is unavailable while the provider is disabled.",
+          "readOnly": "Only the owner can request a connection check. You can refresh the status.",
+          "pending": "First check the result of the pending settings change.",
+          "reading": "Reading status. Please wait a moment.",
+          "checking": "The check is in progress. Wait before making another request."
+        },
+        "states": {
+          "disabled": {
+            "title": "Disabled",
+            "explanation": "Publishing is blocked for this destination. Server mode prevents sending, even when settings have been saved.",
+            "next": "If you want to use this destination, ask the developer to check the authorized settings. Then click “Refresh status”."
+          },
+          "missing": {
+            "title": "Settings need checking",
+            "explanation": "Required settings are incomplete or unavailable. This snapshot cannot tell which setting is missing.",
+            "next": "Ask the developer to check the configuration. Then click “Refresh status”."
+          },
+          "simulation": {
+            "title": "Simulation",
+            "explanation": "This destination uses a test mode. Its check does not confirm access to a real account.",
+            "next": "You can check the test connection. For a real account, first have the authorized server mode checked."
+          },
+          "unchecked": {
+            "title": "Needs checking",
+            "explanation": "Account access has not yet been checked in this snapshot.",
+            "next": "The owner can click “Check connection”. This check publishes nothing."
+          },
+          "ready": {
+            "title": "Connection confirmed",
+            "explanation": "The last check confirmed access within the scope described below. It does not confirm every publishing permission.",
+            "next": "Look at the last check date. To check access again, the owner can click “Check connection”."
+          },
+          "undated": {
+            "title": "Undated check",
+            "explanation": "The snapshot reports a checked connection, but its date is missing or invalid. A dated result still needs confirmation.",
+            "next": "The owner can request another connection check."
+          },
+          "expired": {
+            "title": "Access expired",
+            "explanation": "The last status reports that account access has expired.",
+            "next": "Ask the developer to renew access on the server. Refresh the status, then have the connection checked."
+          },
+          "error": {
+            "title": "Connection error",
+            "explanation": "The last connection check failed. This snapshot alone does not establish the exact cause.",
+            "next": "Ask the developer to check access and the check result. Refresh the status before another connection check."
+          },
+          "stale": {
+            "title": "Old observation",
+            "explanation": "These data were read more than three minutes ago. The status may have changed.",
+            "next": "Click “Refresh status”. This rereads the data without running another connection check."
+          },
+          "reading": {
+            "title": "Reading status",
+            "explanation": "The latest data are being read. Displayed values come from the previous snapshot.",
+            "next": "Please wait a moment. Refreshing status does not check the connection again."
+          },
+          "checking": {
+            "title": "Checking connection",
+            "explanation": "The requested check and its confirming read are in progress.",
+            "next": "Wait for the result. This check publishes nothing."
+          }
+        }
+      }
     }
   }
 }

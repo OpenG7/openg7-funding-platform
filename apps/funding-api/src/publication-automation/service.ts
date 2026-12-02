@@ -10,6 +10,7 @@ import type {
 } from '@openg7/funding-core';
 
 import type { SponsorMediaStorage } from '../sponsor-media-storage.js';
+import { isPublicationConnectionFailureCode } from '../../../../packages/funding-core/src/index.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
 import { isSocialPublicationChannelConfigured } from '../social-publication.service.js';
 import { moderationApprovedSql } from '../moderation/policy.js';
@@ -99,7 +100,7 @@ export class PublicationAutomationService {
   }
   async feeds(db: Db = this.pool): Promise<PublicationFeed[]> {
     const result = await db.query(
-      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",connection,checked_at AS "checkedAt",account_fingerprint FROM publication_feeds ORDER BY id`
+      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",connection,checked_at AS "checkedAt",account_fingerprint,CASE WHEN connection_failure_at=checked_at THEN connection_failure_code ELSE NULL END AS connection_failure_code FROM publication_feeds ORDER BY id`
     );
     return result.rows.map((r) => {
       const credentials = feedConfig(r.id, this.env);
@@ -132,7 +133,15 @@ export class PublicationAutomationService {
           : r.account_fingerprint === credentials.fingerprint
             ? r.connection
             : 'unchecked',
-        checkedAt: r.checkedAt?.toISOString() ?? null
+        checkedAt: r.checkedAt?.toISOString() ?? null,
+        connectionFailureCode:
+          r.account_fingerprint === credentials.fingerprint &&
+          (r.connection === 'error' || r.connection === 'expired') &&
+          (!expired || r.connection === 'expired') &&
+          (r.connection_failure_code !== 'TOKEN_EXPIRED' || expired) &&
+          isPublicationConnectionFailureCode(r.connection_failure_code)
+            ? r.connection_failure_code
+            : null
       } as PublicationFeed;
     });
   }

@@ -131,6 +131,18 @@ dialog.industrial.wide {
   );
   filter: drop-shadow(0 0 5px #ffc65577);
 }
+.industrial h2.with-icon::before {
+  display: none;
+}
+.with-icon openg7-admin-icon {
+  padding: 0.3rem;
+  width: 2.8rem;
+  height: 2.8rem;
+  border: 1px solid #68b7d5;
+  border-radius: 0.65rem;
+  background: linear-gradient(145deg, #2389e8, #0742a1);
+  color: #fff;
+}
 .industrial > header button {
   min-width: 2.75rem;
   min-height: 2.75rem;

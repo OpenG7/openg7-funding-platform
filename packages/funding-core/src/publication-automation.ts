@@ -36,6 +36,33 @@ export interface PublicationFeedSettings {
   capacity: number;
   horizonDays: number;
 }
+/** Safe diagnostic codes only; provider bodies, URLs and tokens are never public. */
+export const PUBLICATION_CONNECTION_FAILURE_CODES = [
+  'DISABLED',
+  'CONNECTION_REQUIRED',
+  'TOKEN_EXPIRED',
+  'ACCOUNT_MISMATCH',
+  'ACCOUNT_PERMISSION',
+  'PROVIDER_HTTP_401',
+  'PROVIDER_HTTP_403',
+  'PROVIDER_HTTP_429',
+  'PROVIDER_UNAVAILABLE',
+  'PROVIDER_UNREACHABLE',
+  'PROVIDER_INVALID_RESPONSE',
+  'PROVIDER_REJECTED',
+  'CHECK_FAILED'
+] as const;
+export type PublicationConnectionFailureCode =
+  (typeof PUBLICATION_CONNECTION_FAILURE_CODES)[number];
+export function isPublicationConnectionFailureCode(
+  value: unknown
+): value is PublicationConnectionFailureCode {
+  return (
+    typeof value === 'string' &&
+    PUBLICATION_CONNECTION_FAILURE_CODES.some((code) => code === value)
+  );
+}
+
 export interface PublicationFeed extends PublicationFeedSettings {
   mode: 'disabled' | 'mock' | 'live';
   accountId: string | null;
@@ -43,6 +70,8 @@ export interface PublicationFeed extends PublicationFeedSettings {
   expiresAt: string | null;
   connection: 'unchecked' | 'ready' | 'expired' | 'error';
   checkedAt: string | null;
+  /** Absent with older APIs; null when no failure applies to the current credentials. */
+  connectionFailureCode?: PublicationConnectionFailureCode | null;
 }
 /** Only editable settings participate; provider credentials and observations never do. */
 export function publicationFeedSettingsSnapshot(

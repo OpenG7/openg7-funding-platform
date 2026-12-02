@@ -1301,9 +1301,14 @@ test('connection check contacts the provider before opening its write transactio
         .queries()
         .find((call) => call.sql.startsWith('UPDATE publication_feeds'));
       assert.equal(update.parameters[1], status === 200 ? 'ready' : 'error');
+      assert.equal(
+        update.parameters[3],
+        status === 200 ? null : 'PROVIDER_HTTP_403'
+      );
       assert.equal(f.audits[0][1], 'publication_automation.connection_check');
       assert.deepEqual(JSON.parse(f.audits[0][3]), {
-        connection: status === 200 ? 'ready' : 'error'
+        connection: status === 200 ? 'ready' : 'error',
+        failureCode: status === 200 ? null : 'PROVIDER_HTTP_403'
       });
       assert.deepEqual(f.lifecycle(), [
         'connect',

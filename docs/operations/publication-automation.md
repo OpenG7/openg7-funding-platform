@@ -559,8 +559,34 @@ The destination access panel describes the implemented server authentication,
 the check's scope and its limits. A simulation result is explicitly labelled and
 does not establish real provider access; disabled mode cannot run a page check.
 Expiry comes from server configuration, not token introspection. The current
-public feed contract has no remote display name, scope inventory or detailed
-connection failure code, so the panel does not invent those observations.
+public feed contract has no remote display name or scope inventory, so the panel
+does not invent those observations.
+
+The optional `PublicationFeed.connectionFailureCode` carries a safe diagnostic
+from the recorded access failure. Migration
+[`075_publication_connection_diagnostics.sql`](../../apps/funding-api/migrations/075_publication_connection_diagnostics.sql)
+must be applied before starting the updated API. Existing rows retain a null cause;
+older Web clients may ignore the new field, and the new Web treats an absent,
+unknown or undated code as an unavailable cause. It never displays arbitrary
+provider text. No existing observation is reconstructed as a precise diagnosis.
+
+Connection commands atomically save the code, `checkedAt`, credential fingerprint
+and audit result. Success clears the code. Changing account, token or provider mode
+invalidates its applicability. A publishing response of HTTP 401/403 also records
+the corresponding access failure with its date; it does not trigger another send.
+Raw provider bodies, error messages, URLs and tokens are never stored in this code.
+An internal diagnostic timestamp must match `checkedAt` exactly; an older API
+updating a newer observation without a code therefore cannot revive a previous cause.
+
+Codes distinguish `ACCOUNT_MISMATCH`, `ACCOUNT_PERMISSION`, HTTP 401/403/429,
+`PROVIDER_UNAVAILABLE` (HTTP 408/5xx), `PROVIDER_UNREACHABLE`,
+`PROVIDER_INVALID_RESPONSE` (missing account identity or role list),
+`PROVIDER_REJECTED` (other HTTP 4xx), `DISABLED`, `CONNECTION_REQUIRED`,
+`TOKEN_EXPIRED` and the conservative `CHECK_FAILED` fallback. HTTP 401 alone does
+not prove expiry. `TOKEN_EXPIRED` describes a past or invalid **configured** expiry,
+not provider token introspection. Correcting that date permits a new explicit
+check; its old expired result cannot permanently prevent verification. Publication
+still requires a confirmed connection and its separate existing authorization.
 
 | Provider | Implemented read-only check                                                                                       | Still requires external qualification                                             |
 | -------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
