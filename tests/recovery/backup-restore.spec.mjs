@@ -808,6 +808,12 @@ async function recoveryScenario(mediaDriver, { playwright }, info) {
       expect(second.code).not.toBe(0);
       expect(second.output).toContain('already has .env');
       expect(await snapshot(pool)).toEqual(before);
+      const restoredActivity = (
+        await pool.query(
+          'SELECT * FROM publication_worker_activity ORDER BY id'
+        )
+      ).rows;
+      expect(restoredActivity).toHaveLength(1);
       await target.startWeb();
       await target.startApi();
       const activeAudit = await target.audit('audit-active-refused');
@@ -940,7 +946,32 @@ async function recoveryScenario(mediaDriver, { playwright }, info) {
         await probe.query('ROLLBACK');
         probe.release();
       }
-      expect(await snapshot(pool)).toEqual(before);
+      // Starting the restored API legitimately advances its presence and paused-cycle
+      // timestamps. The complete table was compared byte-for-byte while stopped.
+      const resumedActivity = (
+        await pool.query(
+          'SELECT * FROM publication_worker_activity ORDER BY id'
+        )
+      ).rows;
+      expect(resumedActivity).toHaveLength(1);
+      const unchangedActivity = { ...resumedActivity[0] };
+      for (const field of [
+        'last_seen_at',
+        'last_cycle_started_at',
+        'last_paused_at'
+      ]) {
+        expect(resumedActivity[0][field]).toBeInstanceOf(Date);
+        expect(resumedActivity[0][field].getTime()).toBeGreaterThanOrEqual(
+          restoredActivity[0][field]?.getTime() ?? 0
+        );
+        unchangedActivity[field] = restoredActivity[0][field];
+      }
+      // Completed cycles, failures and every business table must remain unchanged.
+      expect(unchangedActivity).toEqual(restoredActivity[0]);
+      expect({
+        ...(await snapshot(pool)),
+        publication_worker_activity: before.publication_worker_activity
+      }).toEqual(before);
       expect(await snapshot(source.pool)).toEqual(before);
       await info.attach('restored-table-evidence', {
         body: Buffer.from(JSON.stringify(before, null, 2)),

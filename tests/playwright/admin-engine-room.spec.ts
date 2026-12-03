@@ -2956,6 +2956,10 @@ test('connection refresh keeps commands visible while reading and recovers after
   const { state, commands, failures } = await destinationFixture(page);
   state.feeds[0].mode = 'live';
   const dialog = await openRadialConfiguration(page, 'access');
+  // Age a confirmed read, rather than advancing time while the first read is pending.
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'unchecked');
   await page.clock.fastForward(240000);
   await expect(
     dialog.locator('[data-og7="destination-provider-status"]')
@@ -4385,8 +4389,8 @@ for (const language of ['fr-CA', 'en'] as const) {
         await legend.locator('summary').click();
         await expect(legend).toContainText(
           language === 'fr-CA'
-            ? 'fonctionnement distant non vérifié'
-            : 'remote operation not verified'
+            ? 'état inconnu ou fonctionnement non vérifié'
+            : 'unknown or unverified operation'
         );
         await card.screenshot({
           path: info.outputPath('connector-enabled.png')

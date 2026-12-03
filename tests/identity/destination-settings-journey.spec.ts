@@ -192,20 +192,41 @@ test('destination settings: mandatory references, concurrent editors, lost respo
     ).toHaveCount(0);
 
     const session = await editor.page.request.get('/api/admin/auth/current');
+    expect(session.status()).toBe(200);
     const { sessionId } = await session.json();
-    const revoked = await owner.page.request.post('/api/admin/access', {
-      headers,
-      data: { sessionId, confirmation: sessionId }
-    });
-    expect(revoked.status()).toBe(200);
+    await editor.page.unroute('**/api/admin/publication-automation');
     await editorCapacity.fill(String(second));
-    const refused = editor.page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === endpoint &&
-        response.request().method() === 'POST'
+    let revokedRequests = 0;
+    // Revoke after the browser submits, before the real API authorizes the write.
+    // A background read must not discover revocation before the click under test.
+    await editor.page.route(
+      '**/api/admin/publication-automation',
+      async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        expect(route.request().postDataJSON()).toMatchObject({
+          action: 'settings',
+          expectedSettings: { capacity: third },
+          settings: { capacity: second }
+        });
+        const revoked = await owner.page.request.post('/api/admin/access', {
+          headers,
+          data: { sessionId, confirmation: sessionId }
+        });
+        expect(revoked.status()).toBe(200);
+        revokedRequests++;
+        await route.continue();
+      }
     );
-    await editor.page.locator('[data-og7="destination-save"]').click();
-    expect((await refused).status()).toBe(401);
+    const [refused] = await Promise.all([
+      editor.page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === endpoint &&
+          response.request().method() === 'POST'
+      ),
+      editor.page.locator('[data-og7="destination-save"]').click()
+    ]);
+    expect(refused.status()).toBe(401);
+    expect(revokedRequests).toBe(1);
     await expect(editor.page).toHaveURL(/\/admin\/login\?/);
     expect(new URL(editor.page.url()).searchParams.get('returnUrl')).toBe(path);
     await expect(
