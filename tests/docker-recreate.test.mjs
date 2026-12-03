@@ -516,13 +516,40 @@ test(
 );
 
 test(
+  'editorial preparation uses the same authorized local connector relay',
+  { skip: !composeAvailable },
+  (t) => {
+    const root = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'true' });
+    createLocalTlsFixture(root);
+    connectorProfile(root, 'PREFLIGHT_WORKSHOP_ENABLED=true\n');
+    const result = cli(root, ['--build', '--dry-run']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /preflight-connector/);
+    assert.doesNotMatch(result.stdout, /preflight-workshop\.yml/);
+    assert.deepEqual(result.calls, []);
+    const captured = cli(root, ['--build']);
+    assert.equal(captured.status, 0, captured.stderr);
+    const model = render(root, captured.calls[0].args);
+    for (const service of ['api', 'preflight-connector']) {
+      assert.equal(
+        model.services[service].environment.PREFLIGHT_WORKSHOP_ENABLED,
+        'true'
+      );
+      assert.equal(
+        model.services[service].environment.PREFLIGHT_CONTROL_ENABLED,
+        'true'
+      );
+    }
+  }
+);
+
+test(
   'missing, conflicting and unrelated profile settings stop before any service recreation',
   { skip: !composeAvailable },
   (t) => {
     for (const extra of [
       null,
       'DATABASE_URL=private-canary-foreign-db\n',
-      'PREFLIGHT_WORKSHOP_ENABLED=true\n',
       'PREFLIGHT_CONTROL_ENABLED=false\n'
     ]) {
       const root = fixture(t, { PREFLIGHT_CONTROL_ENABLED: 'true' });

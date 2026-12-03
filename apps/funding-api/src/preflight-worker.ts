@@ -11,6 +11,7 @@ import {
 import { producerSettingsFromEnv } from './preflight/source.js';
 import { createPreflightConnectorWorker } from './preflight/worker.js';
 import { assertPreflightSchema } from './preflight/repository.js';
+import { PublicationWorkshopService } from './preflight/workshop.js';
 
 export async function runPreflightWorker(
   env: NodeJS.ProcessEnv = process.env
@@ -32,10 +33,15 @@ export async function runPreflightWorker(
   pool.on('error', () =>
     console.error(JSON.stringify({ event: 'preflight.database_pool_error' }))
   );
+  const client = new PreflightClient(config);
+  const workshop = config.editorialConnector
+    ? new PublicationWorkshopService(pool, config, { client })
+    : undefined;
   const worker = createPreflightConnectorWorker({
     pool,
     settings: producerSettingsFromEnv(env),
-    client: new PreflightClient(config),
+    client,
+    workshop,
     requestTimeoutMs: config.requestTimeoutMs,
     log: (record) => console.info(JSON.stringify(record))
   });
@@ -51,6 +57,7 @@ export async function runPreflightWorker(
       (env.FUNDING_PLATFORM_ENV ?? env.NODE_ENV) === 'production'
     );
     await assertPreflightSchema(pool);
+    await workshop?.ready();
     if (config.administrativeControl)
       await pool.query(
         'SELECT tenant_id,enabled,version FROM preflight_connector_settings LIMIT 0'

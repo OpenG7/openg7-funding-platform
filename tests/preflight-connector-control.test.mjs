@@ -80,7 +80,7 @@ test('durable connector reads a protected secret file without enabling processin
   );
 });
 
-test('turbine permission provisions a paused connector; missing credentials or conflicting producers fail closed', () => {
+test('turbine permission provisions a paused connector and editorial work shares its control', () => {
   assert.deepEqual(loadPreflightConfig({}), { enabled: false });
   const config = loadPreflightConfig(env);
   assert.equal(config.administrativeControl, true);
@@ -96,17 +96,22 @@ test('turbine permission provisions a paused connector; missing credentials or c
   assert.throws(() =>
     loadPreflightConfig({ ...env, PREFLIGHT_CONTROL_ENABLED: 'yes' })
   );
-  assert.throws(
-    () =>
-      assertPreflightProducerActivation({
-        ...env,
-        PREFLIGHT_WORKSHOP_ENABLED: 'true'
-      }),
-    /mutually_exclusive/
+  assert.doesNotThrow(() =>
+    assertPreflightProducerActivation({
+      ...env,
+      PREFLIGHT_WORKSHOP_ENABLED: 'true'
+    })
   );
-  assert.throws(
-    () => loadPreflightConfig({ ...env, PREFLIGHT_WORKSHOP_ENABLED: 'true' }),
-    /mutually_exclusive/
+  const editorial = loadPreflightConfig({
+    ...env,
+    PREFLIGHT_WORKSHOP_ENABLED: 'true'
+  });
+  assert.equal(editorial.editorialConnector, true);
+  assert.equal(editorial.initiallyEnabled, false);
+  assert.equal(
+    producerSettingsFromEnv({ ...env, PREFLIGHT_WORKSHOP_ENABLED: 'true' })
+      .editorialConnector,
+    true
   );
 });
 

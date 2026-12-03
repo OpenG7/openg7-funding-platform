@@ -41,6 +41,28 @@ test('publication workshop client uses the Funding session and a scoped uncached
   assert.equal(calls[0].options.abortBeforeFetch, true);
 });
 
+test('workshop transport preserves a paused connector and rejects contradictory or malformed states', async () => {
+  const paused = {
+    ...state(),
+    enabled: true,
+    transport: { mode: 'connector', enabled: false }
+  };
+  assert.deepEqual(await fixture(paused).client.read(id), paused);
+  for (const transport of [
+    null,
+    {},
+    { mode: 'unknown', enabled: true },
+    { mode: 'connector', enabled: 'false' }
+  ])
+    await assert.rejects(fixture({ ...paused, transport }).client.read(id), {
+      status: 502
+    });
+  await assert.rejects(
+    fixture({ ...paused, canPrepare: true }).client.read(id),
+    { status: 502 }
+  );
+});
+
 test('publication workshop client preserves explicit CAS and idempotency inputs without retrying commands', async () => {
   const { client, calls } = fixture();
   const request = {

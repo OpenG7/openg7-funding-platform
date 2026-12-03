@@ -11,13 +11,14 @@ import { withPostgresTransaction } from '../postgres-transaction.js';
 import { lockModerationDependencies } from '../moderation/content.js';
 
 import { PreflightClient, PreflightClientError } from './client.js';
+import { readConnectorSetting } from './activation-settings.js';
+import { enqueueWorkshopMission } from './workshop-queue.js';
 import type { PreflightConfig, EnabledPreflightConfig } from './config.js';
 import type { PreflightMission, RemoteMissionDetail } from './contracts.js';
 import { PreflightContractError } from './contracts.js';
 import { projectWorkshopProposals } from './workshop-proposal.js';
 import { adoptWorkshopContent } from './workshop-adoption.js';
 import {
-  buildWorkshopMission,
   loadWorkshopSource,
   workshopDigest,
   requireWorkshop,
@@ -50,6 +51,28 @@ interface MissionRow {
 /** Preparation transport and Funding adoption share no publication or approval port. */
 export class PublicationWorkshopService {
   private working = false;
+  private connectorSettings() {
+    const config = this.config;
+    return config.enabled
+      ? {
+          enabled: true,
+          tenantId: config.tenantId,
+          maxCostUsd: config.maxCostUsd,
+          administrativeControl: config.administrativeControl,
+          initiallyEnabled: config.initiallyEnabled,
+          editorialConnector: config.editorialConnector
+        }
+      : { enabled: false, tenantId: '', maxCostUsd: 0 };
+  }
+  private async transportEnabled(
+    db: Pick<PoolClient, 'query'>
+  ): Promise<boolean> {
+    return (
+      this.config.enabled &&
+      (!this.config.editorialConnector ||
+        (await readConnectorSetting(db, this.connectorSettings())).enabled)
+    );
+  }
   private readonly client: WorkshopClient | null;
   constructor(
     private readonly pool: Pool,
@@ -71,7 +94,8 @@ export class PublicationWorkshopService {
             ready: boolean;
           }>(`WITH expected(name,mutable) AS (VALUES
         ('preflight_workshop_events',true),('preflight_workshop_missions',true),('preflight_workshop_proposals',false),
-        ('preflight_workshop_requests',false),('preflight_workshop_adoptions',false))
+        ('preflight_workshop_requests',false),('preflight_workshop_adoptions',false),
+        ('preflight_sources',true),('preflight_missions',true),('preflight_preparations',true),('preflight_outbox',true))
         SELECT bool_and(COALESCE(c.oid IS NOT NULL AND has_table_privilege(current_user,c.oid,'SELECT')
           AND has_table_privilege(current_user,c.oid,'INSERT')
           AND (NOT expected.mutable OR has_table_privilege(current_user,c.oid,'UPDATE')),false)) AS ready
@@ -132,19 +156,32 @@ export class PublicationWorkshopService {
         [this.config.tenantId, contributionId]
       )
     ).rows;
+    const canonical = (
+      await db.query<{ source_version: number }>(
+        'SELECT source_version FROM preflight_sources WHERE tenant_id=$1 AND commitment_id=$2::uuid',
+        [this.config.tenantId, source.commitmentId]
+      )
+    ).rows[0];
     const history = rows.map((row) => ({
       ...row.proposal,
       obsolete:
         row.proposal.obsolete ||
+        (!!canonical && row.source_version !== canonical.source_version) ||
         !source.active ||
         row.source_version !== latest?.source_version ||
         row.snapshot_digest !== source.digest,
       adoptedAt: row.adopted_at?.toISOString() ?? null
     }));
     const proposal = history.find((p) => !p.obsolete) ?? null;
+    const transportEnabled = await this.transportEnabled(db);
     return {
       contributionId,
       enabled: true,
+      ...(this.config.editorialConnector
+        ? {
+            transport: { mode: 'connector' as const, enabled: transportEnabled }
+          }
+        : {}),
       sourceVersion: latest?.source_version ?? null,
       sourceSnapshotDigest: source.digest,
       mission: latest
@@ -159,7 +196,8 @@ export class PublicationWorkshopService {
         : null,
       proposal,
       history,
-      canPrepare: source.active && source.destinations.length > 0,
+      canPrepare:
+        source.active && source.destinations.length > 0 && transportEnabled,
       canAdopt:
         !!proposal &&
         !proposal.adoptedAt &&
@@ -189,57 +227,18 @@ export class PublicationWorkshopService {
     );
   }
 
-  /** Caller owns the source transaction. An identical automatic snapshot reuses its durable mission. */
+  /** Caller owns the transaction. Unknown inactive sources are skipped; unchanged missions are reused. */
   async enqueueOnConnection(
     db: PoolClient,
     source: WorkshopSourceSnapshot,
     force = false
-  ): Promise<string> {
+  ): Promise<string | null> {
     requireWorkshop(this.config.enabled, 'PUBLICATION_WORKSHOP_DISABLED');
-    const previous = await this.latest(db, source.contributionId);
-    if (
-      previous?.snapshot_digest === source.digest &&
-      (!force ||
-        ![
-          'review_ready',
-          'completed',
-          'failed',
-          'cancelled',
-          'superseded'
-        ].includes(previous.mission_status))
-    )
-      return previous.id;
-    const sourceVersion = (previous?.source_version ?? 0) + 1,
-      id = randomUUID(),
-      eventId = randomUUID();
-    const payload = buildWorkshopMission(
-      this.config,
+    const id = await enqueueWorkshopMission(
+      db,
       source,
-      sourceVersion,
-      id,
-      randomUUID()
-    );
-    await db.query(
-      `UPDATE preflight_workshop_missions SET delivery='failed',mission_status='superseded',error_code='SOURCE_UPDATED',updated_at=NOW()
-      WHERE tenant_id=$1 AND contribution_id=$2::uuid AND mission_status NOT IN ('completed','failed','cancelled','superseded')`,
-      [this.config.tenantId, source.contributionId]
-    );
-    await db.query(
-      `INSERT INTO preflight_workshop_missions(id,event_id,contribution_id,tenant_id,source_version,snapshot_digest,payload,draft_baseline,mission_status)
-      VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9)`,
-      [
-        id,
-        eventId,
-        source.contributionId,
-        this.config.tenantId,
-        sourceVersion,
-        source.digest,
-        JSON.stringify(payload),
-        JSON.stringify(source.draftBaseline),
-        source.active && source.destinations.length
-          ? 'queued'
-          : 'invalidate_only'
-      ]
+      this.connectorSettings(),
+      force
     );
     return id;
   }
@@ -345,9 +344,11 @@ export class PublicationWorkshopService {
         'PUBLICATION_WORKSHOP_SOURCE_INACTIVE'
       );
       let resultId: string;
-      if (action === 'prepare')
-        resultId = await this.enqueueOnConnection(db, source, true);
-      else {
+      if (action === 'prepare') {
+        const missionId = await this.enqueueOnConnection(db, source, true);
+        requireWorkshop(missionId, 'PUBLICATION_WORKSHOP_SOURCE_INACTIVE');
+        resultId = missionId;
+      } else {
         const state = await this.state(db, contributionId);
         requireWorkshop(
           state.proposal?.id === proposalId && state.canAdopt,
@@ -427,16 +428,45 @@ export class PublicationWorkshopService {
 
   /** Reconcile durable dirty sources before contacting Preflight. GET requests never call this path. */
   private async reconcile(): Promise<void> {
-    await this.pool
-      .query(`INSERT INTO preflight_workshop_events(contribution_id)
+    if (!this.config.enabled) return;
+    if (this.config.editorialConnector) {
+      // Claim existing workshop history without seeding unrelated historical dossiers.
+      const legacy = (
+        await this.pool.query<{ contribution_id: string }>(
+          `SELECT DISTINCT m.contribution_id FROM preflight_workshop_missions m
+        WHERE m.tenant_id=$1 AND NOT EXISTS(SELECT 1 FROM preflight_sources s
+          WHERE s.tenant_id=m.tenant_id AND s.contribution_id=m.contribution_id AND s.snapshot->>'preparationMode'='connector-editorial')
+        ORDER BY m.contribution_id LIMIT 20`,
+          [this.config.tenantId]
+        )
+      ).rows;
+      for (const row of legacy)
+        await withPostgresTransaction(this.pool, async (db) => {
+          await db.query(
+            'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
+            [row.contribution_id]
+          );
+          const source = await loadWorkshopSource(db, row.contribution_id);
+          await this.enqueueOnConnection(db, source);
+        });
+    }
+    if (!this.config.editorialConnector)
+      await this.pool
+        .query(`INSERT INTO preflight_workshop_events(contribution_id)
       SELECT c.id FROM fund_contributions c JOIN sponsorship_commitments a ON a.contribution_id=c.id
       WHERE c.status='paid' AND a.state='active' AND NOT EXISTS(SELECT 1 FROM preflight_workshop_events e WHERE e.contribution_id=c.id)
       ORDER BY c.id LIMIT 20 ON CONFLICT DO NOTHING`);
     const sources = (
       await this.pool.query<{
         contribution_id: string;
-      }>(`SELECT contribution_id FROM preflight_workshop_events
-      WHERE revision>processed_revision ORDER BY updated_at,contribution_id LIMIT 20`)
+      }>(
+        `SELECT contribution_id FROM preflight_workshop_events
+      WHERE revision>processed_revision AND ($1::boolean IS FALSE OR EXISTS (
+        SELECT 1 FROM preflight_sources s WHERE s.tenant_id=$2 AND s.contribution_id=preflight_workshop_events.contribution_id
+          AND s.snapshot->>'preparationMode'='connector-editorial'))
+      ORDER BY updated_at,contribution_id LIMIT 20`,
+        [this.config.editorialConnector === true, this.config.tenantId]
+      )
     ).rows;
     for (const row of sources)
       await withPostgresTransaction(this.pool, async (db) => {
@@ -485,12 +515,15 @@ export class PublicationWorkshopService {
       await this.pool.query<MissionRow>(
         `WITH candidate AS (SELECT id FROM preflight_workshop_missions
       WHERE tenant_id=$1 AND next_attempt_at<=NOW() AND attempts<10
+      AND ($3::boolean IS FALSE OR EXISTS(SELECT 1 FROM preflight_sources s
+        WHERE s.tenant_id=preflight_workshop_missions.tenant_id AND s.contribution_id=preflight_workshop_missions.contribution_id
+        AND s.source_version=preflight_workshop_missions.source_version AND s.snapshot->>'preparationMode'='connector-editorial'))
       AND ((delivery IN ('queued','uncertain','acknowledged') AND mission_status NOT IN ('review_ready','completed','failed','cancelled','superseded'))
         OR (delivery='sending' AND lease_until<NOW()))
       ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
       UPDATE preflight_workshop_missions m SET delivery='sending',claim_id=$2::uuid,attempts=attempts+1,
         lease_until=NOW()+INTERVAL '120 seconds',updated_at=NOW() FROM candidate c WHERE m.id=c.id RETURNING m.*`,
-        [config.tenantId, claimId]
+        [config.tenantId, claimId, config.editorialConnector === true]
       )
     ).rows[0];
     if (!row) return;
@@ -591,7 +624,20 @@ export class PublicationWorkshopService {
     this.working = true;
     try {
       await this.ready();
+      if (!(await this.transportEnabled(this.pool))) return;
+      if (!this.config.editorialConnector) {
+        const ownership = await this.pool.query<{ claimed: boolean }>(
+          `SELECT EXISTS(SELECT 1 FROM preflight_sources WHERE tenant_id=$1
+            AND snapshot->>'preparationMode'='connector-editorial') AS claimed`,
+          [this.config.tenantId]
+        );
+        requireWorkshop(
+          !ownership.rows[0]?.claimed,
+          'PUBLICATION_WORKSHOP_TRANSPORT_CONFLICT'
+        );
+      }
       await this.reconcile();
+      if (!(await this.transportEnabled(this.pool))) return;
       await this.relay(this.config);
     } finally {
       this.working = false;

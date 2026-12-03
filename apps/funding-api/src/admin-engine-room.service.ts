@@ -19,6 +19,7 @@ export interface EngineRoomReadPorts {
     ((scope: EngineRoomScope) => Promise<PublicationAutomationState>) | null;
   readonly connectorEnabled: boolean;
   readonly localPreparationEnabled: boolean;
+  readonly preparationTransport?: 'connector' | 'standalone' | 'disabled';
   readonly connector: () => Promise<{
     lastWorkerSeenAt: string | null;
     pending: number;
@@ -105,6 +106,9 @@ export async function readEngineRoom(
     preflight: {
       connectorEnabled: ports.connectorEnabled,
       localPreparationEnabled: ports.localPreparationEnabled,
+      ...(ports.preparationTransport
+        ? { preparationTransport: ports.preparationTransport }
+        : {}),
       available: !ports.connectorEnabled || status !== null,
       connection: !ports.connectorEnabled
         ? 'disabled'

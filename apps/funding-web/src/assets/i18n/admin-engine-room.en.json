@@ -199,10 +199,13 @@
     "connector": {
       "title": "Connection",
       "description": "This checkpoint describes the durable connector's activation setting. It verifies neither OAuth access nor the remote Preflight service.",
-      "limit": "The proposal inbox and workshop have separate activation settings. The durable connector and workshop producer must not be enabled together."
+      "limit": "The workshop can use the connector relay when configured on the server. Enabling the connector alone does not enable the workshop or authorize publication."
     },
     "preparation": {
       "title": "Funding workshop",
+      "transport": "Connector transport",
+      "connectedDescription": "The workshop prepares editorial requests. The connector sends them to Preflight and retrieves proposals. A person reviews them before publication.",
+      "procedure": "Refresh the observation, then open the Preflight workspace to review proposals. When the workshop uses the connector, pausing it stops new submissions. Missing settings must be completed on the server.",
       "description": "This observation reports the availability of Funding's workshop service. It does not report whether its producer is enabled or its missions are running.",
       "limit": "This snapshot exposes no AI provider, model, limits or credentials. Proposals remain subject to human review."
     },

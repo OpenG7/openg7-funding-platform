@@ -33,7 +33,8 @@ Aucun backfill historique automatique n’est effectué.
 Ce paramètre backend non secret est transmis à l’API et au relais par l’overlay
 existant. Il exige les accès OAuth complets, la base, les grants et la migration
 additive [074](../../apps/funding-api/migrations/074_preflight_connector_control.sql).
-Il est incompatible avec `PREFLIGHT_WORKSHOP_ENABLED=true`, même en pause.
+Avec `PREFLIGHT_WORKSHOP_ENABLED=true`, le même relais transporte aussi les
+demandes éditoriales de l’Atelier; sa mise en pause bloque les nouveaux envois.
 Avec `PREFLIGHT_ENABLED=false`, le relais reste démarré en attente et émet son
 heartbeat sans envoyer de mission ni consulter le fournisseur.
 
@@ -86,11 +87,53 @@ avec le runner habituel et rafraîchir les grants du rôle applicatif; lire la
 de démarrage refuse un connecteur activé sans base ou schéma/grants attendus.
 La migration n’active aucun envoi et ne crée aucune mission historique.
 
-Ce relais et l’[Atelier de publication](publication-workshop.md) possèdent des
-versions source indépendantes et s’activent séparément. Choisir un seul relais :
-`PREFLIGHT_ENABLED=true` pour le connecteur ou `PREFLIGHT_WORKSHOP_ENABLED=true`
-pour l’Atelier. L’API et le worker séparé refusent leur activation simultanée
-avant tout traitement; les deux overlays de relais ne se combinent pas.
+Le relais et l’[Atelier de publication](publication-workshop.md) partagent désormais
+une autorité de révision par tenant/engagement dans `preflight_sources`.
+`PREFLIGHT_WORKSHOP_ENABLED=true` avec le connecteur ou son pilotage autorisé
+sélectionne le transport éditorial unifié. L’API garde préparation, lecture et
+adoption privée; son timer Atelier ne relaie plus de missions. Le worker
+`preflight-connector` utilise le même client HTTP, le même contrôle persistant et
+le relais éditorial existant, qui recherche la mission avant tout nouvel envoi.
+Les nouvelles demandes automatiques et manuelles utilisent la même file Atelier.
+Les compteurs du connecteur incluent cette file lorsque ce mode est configuré.
+
+Sans option Atelier, le connecteur historique reste compatible. Sans connecteur
+ni pilotage, l’option Atelier conserve son producteur autonome historique.
+Aucun flag supplémentaire, secret navigateur ou droit de publication n’est ajouté.
+
+### Transition vers le transport éditorial
+
+Préparer les migrations existantes 068, 069 et, en mode piloté, 074, avec les
+grants API/relais; aucune nouvelle migration n’est nécessaire. Configurer
+`PREFLIGHT_WORKSHOP_ENABLED=true` dans le même profil privé que le connecteur,
+en conservant son autorisation serveur, ses accès et son état persisté.
+Arrêter tous les anciens producteurs puis recréer API et relais avec la même
+révision et le même profil fait partie d’une mise en service séparément autorisée.
+Ne pas superposer le profil autonome `docker-compose.preflight-workshop.yml`
+au mode unifié; `docker-compose.preflight.yml` transmet déjà les paramètres aux deux processus.
+
+Les missions historiques restent consultables. Les révisions éditoriales dépassent
+le maximum des historiques existants. Une demande Atelier inchangée, y compris
+avec réponse incertaine, conserve son identifiant et se réconcilie avant renvoi.
+Les anciennes soumissions encore en attente sont supersédées; un appel déjà parti
+peut finir mais ne redevient pas la préparation courante. Le marqueur de propriété
+dans `preflight_sources.snapshot` empêche les producteurs actuels configurés pour
+l’ancien chemin de reprendre la même source. Après cette prise en charge,
+retirer l’option Atelier ou redéployer une ancienne image n’est pas un retour sûr :
+prévoir arrêt des producteurs, revue des reçus et procédure de reprise explicite,
+sans effacer les historiques ou les marqueurs. Aucun retour automatique n’est effectué.
+
+En mode unifié, seuls les dossiers déjà suivis et les nouveaux engagements observés
+après autorisation serveur sont réconciliés. Pendant une pause, un nouvel engagement
+admissible conserve une intention durable dans `preflight_sources`, sans créer de
+mission ni contacter Preflight. Cette observation réserve une première révision;
+à la reprise, la mission reçoit une révision supérieure et relit l’admissibilité.
+Les rejeux ne créent aucune intention supplémentaire et ne remplacent pas une source
+ou une ancienne mission déjà suivie. Un dossier devenu inadmissible est invalidé,
+sans génération de contenu. Aucun backfill des autres dossiers historiques n’est ajouté.
+La suspension conserve propositions et demandes; l’examen et l’adoption humaine
+privée restent possibles. Reprendre réconcilie aussi les changements de sources
+intervenus pendant la pause, sans publication automatique.
 
 Les variables sont définies dans [.env.example](../../.env.example) et validées
 dans [config.ts](../../apps/funding-api/src/preflight/config.ts). PREFLIGHT_ENABLED,
@@ -158,7 +201,7 @@ profil en HTTPS local géré si `PREFLIGHT_CONTROL_ENABLED=true` (ou
 ajoute les trois overlays Preflight ci-dessus et recrée aussi `preflight-connector`.
 Les dépendances existantes ne sont pas recréées; la commande attend la santé
 des services sélectionnés. Le profil ne peut contenir que des clés `PREFLIGHT_`.
-Un profil absent, invalide ou incompatible avec l’Atelier fait échouer la
+Un profil absent, invalide ou retirant l’autorisation du connecteur fait échouer la
 préparation. Un fichier présent seul n’accorde aucune autorisation de pilotage;
 le shell conserve sa priorité. Aucun profil n’est ajouté automatiquement en
 production. `yarn 4 --dry-run` affiche le plan sans démarrer de service.

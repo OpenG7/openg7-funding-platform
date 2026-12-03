@@ -300,6 +300,40 @@ async function fixtures(
 }
 
 export function registerPublicationWorkshopTests(context: Context): void {
+  test('publication workshop explains connector suspension while retaining human review', async ({
+    page
+  }) => {
+    const { state, writes } = await fixtures(page, context, true);
+    state.value = {
+      ...state.value,
+      transport: { mode: 'connector', enabled: false },
+      canPrepare: false
+    };
+    await page.goto(operationsPath());
+    await expect(
+      workshop(page).locator('[data-og7="workshop-transport"]')
+    ).toContainText('connecteur est en pause');
+    await expect(
+      workshop(page).locator('[data-og7="workshop-prepare"]')
+    ).toBeDisabled();
+    await expect(
+      workshop(page).locator('[data-og7="workshop-adopt"]')
+    ).toBeEnabled();
+    expect(writes).toEqual([]);
+    state.value = {
+      ...state.value,
+      transport: { mode: 'connector', enabled: true },
+      canPrepare: true
+    };
+    await workshop(page).locator('[data-og7="workshop-refresh"]').click();
+    await expect(
+      workshop(page).locator('[data-og7="workshop-transport"]')
+    ).toContainText('connecteur transmet');
+    await expect(
+      workshop(page).locator('[data-og7="workshop-prepare"]')
+    ).toBeEnabled();
+    expect(writes).toEqual([]);
+  });
   test('publication workshop retries an uncertain preparation with the same request UUID after reconciliation', async ({
     page
   }) => {

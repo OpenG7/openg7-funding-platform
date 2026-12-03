@@ -1,5 +1,7 @@
 {
   "title": "Shared editorial preparation",
+  "connectorActive": "The connector sends workshop requests to Preflight. Proposals still require review before publication.",
+  "connectorSuspended": "The connector is paused. New preparations wait for reactivation. You can continue reviewing proposals already received.",
   "help": "Review the prepared content and its destination variants before making a publication decision.",
   "generate": "Generate with AI",
   "regenerate": "Update with AI",
@@ -69,6 +71,8 @@
     "other": "Information to complete: {{code}}"
   },
   "errors": {
+    "paused": "The connector is paused. Refresh its state before requesting another preparation.",
+    "transport": "The sending settings need a server-side check. Ask the developer to check them, then refresh.",
     "forbidden": "Your session or permissions do not allow this operation.",
     "conflict": "The source or a draft has changed. Existing edits are preserved. Refresh before continuing.",
     "unavailable": "Preparation could not be retrieved. Refresh to try again.",

@@ -606,7 +606,15 @@
     </footer>
   } @else {
     <p class="eyebrow">{{ t('diagnosticOnly') }}</p>
-    <p>{{ t('preflight.' + section() + '.description') }}</p>
+    <p>
+      {{
+        t(
+          snapshot().preflight.preparationTransport === 'connector'
+            ? 'preflight.preparation.connectedDescription'
+            : 'preflight.' + section() + '.description'
+        )
+      }}
+    </p>
     <dl>
       <div>
         <dt>{{ t('dimensions.' + section()) }}</dt>
@@ -614,6 +622,23 @@
           {{ t('states.' + (observation()?.state ?? 'unknown')) }}
         </dd>
       </div>
+      @if (snapshot().preflight.preparationTransport === 'connector') {
+        <div>
+          <dt>{{ t('preflight.preparation.transport') }}</dt>
+          <dd data-og7="workshop-connector-state">
+            {{
+              t(
+                'states.' +
+                  (observation()?.state === 'stale'
+                    ? 'stale'
+                    : snapshot().preflight.connectorEnabled
+                      ? 'enabled'
+                      : 'paused')
+              )
+            }}
+          </dd>
+        </div>
+      }
       <div>
         <dt>{{ t('preflight.observedAt') }}</dt>
         <dd>
@@ -626,8 +651,7 @@
     <p class="limit">{{ t('preflight.' + section() + '.limit') }}</p>
     <section class="procedure">
       <h3>{{ t('preflight.procedureTitle') }}</h3>
-      <p>{{ t('preflight.notWritable') }}</p>
-      <p>{{ t('preflight.procedure') }}</p>
+      <p>{{ t('preflight.preparation.procedure') }}</p>
     </section>
     <div class="actions">
       <button

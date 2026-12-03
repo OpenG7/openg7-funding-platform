@@ -30,6 +30,8 @@ export interface EngineRoomSnapshot {
   readonly preflight: {
     readonly connectorEnabled: boolean;
     readonly localPreparationEnabled: boolean;
+    /** Absent on older APIs. Editorial transport is distinct from remote health. */
+    readonly preparationTransport?: 'connector' | 'standalone' | 'disabled';
     readonly available: boolean;
     /** Connection to the remote Preflight service is not tested by this read. */
     readonly connection: 'disabled' | 'not_verified' | 'unavailable';

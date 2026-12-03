@@ -199,10 +199,13 @@
     "connector": {
       "title": "Raccordement",
       "description": "Ce point décrit l’activation configurée du connecteur durable. Il ne vérifie ni l’accès OAuth ni le service Preflight distant.",
-      "limit": "La boîte de propositions et l’Atelier possèdent leurs propres activations. Le connecteur durable et le producteur de l’Atelier ne doivent pas être activés ensemble."
+      "limit": "L’Atelier peut utiliser le relais du connecteur lorsque ce mode est configuré côté serveur. Activer le connecteur n’active pas à lui seul l’Atelier et n’autorise aucune publication."
     },
     "preparation": {
       "title": "Atelier Funding",
+      "transport": "Envoi par le connecteur",
+      "connectedDescription": "L’Atelier prépare les demandes éditoriales. Le connecteur les transmet à Preflight et récupère les propositions. Une personne les examine avant toute publication.",
+      "procedure": "Actualisez le relevé, puis ouvrez l’espace Preflight pour examiner les propositions. Si l’Atelier utilise le connecteur, sa mise en pause arrête les nouveaux envois. Un réglage manquant doit être complété côté serveur.",
       "description": "Ce repère décrit la disponibilité du service d’Atelier dans Funding. Il ne renseigne pas l’activation de son producteur ou l’état de ses missions.",
       "limit": "Les fournisseurs, modèles, limites et identifiants IA ne sont pas exposés par ce relevé. Les propositions restent soumises à l’examen humain."
     },
