@@ -2026,6 +2026,10 @@ test('connection refresh keeps commands visible while reading and recovers after
   const { state, commands, failures } = await destinationFixture(page);
   state.feeds[0].mode = 'live';
   const dialog = await openRadialConfiguration(page, 'access');
+  // Age a confirmed read, rather than advancing time while the first read is pending.
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'unchecked');
   await page.clock.fastForward(240000);
   await expect(
     dialog.locator('[data-og7="destination-provider-status"]')
