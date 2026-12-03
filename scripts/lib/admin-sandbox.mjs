@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { delimiter, isAbsolute, join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import {
@@ -32,17 +33,45 @@ export function listenForSandboxStop(input, requestStop) {
 }
 
 /** Public presentation capability only; it contains no credential or financial fact. */
-export function sandboxManifest() {
+export function sandboxManifest({ preflight = false } = {}) {
   return {
     version: 1,
     enabled: true,
-    stripeBasePath: '/__sandbox/stripe'
+    stripeBasePath: '/__sandbox/stripe',
+    ...(preflight ? { preflight: true } : {})
   };
+}
+
+/** Explicit local build context only; never selected by inherited environment. */
+export async function sandboxPreflightRoot(requested) {
+  if (typeof requested !== 'string' || !isAbsolute(requested))
+    throw new Error('--preflight-root requires an absolute local checkout.');
+  const root = resolve(requested);
+  const manifest = JSON.parse(
+    await readFile(join(root, 'package.json'), 'utf8')
+  );
+  if (manifest.name !== 'openg7-preflight')
+    throw new Error('The selected checkout is not OpenG7 Preflight.');
+  await readFile(join(root, 'Dockerfile'), 'utf8');
+  return root;
+}
+
+function sandboxComposeFiles(root, preflight) {
+  return [
+    join(root, 'docker-compose.acceptance.yml'),
+    ...(preflight
+      ? [join(root, 'docker-compose.acceptance-preflight.yml')]
+      : []),
+    join(root, 'docker-compose.sandbox.yml'),
+    ...(preflight ? [join(root, 'docker-compose.sandbox-preflight.yml')] : [])
+  ];
 }
 
 /** Reuse the sanitized acceptance environment, never a local application's .env. */
 export function sandboxEnvironment(options) {
-  const { manifestFile, nginxFile, ...acceptance } = options;
+  const { manifestFile, nginxFile, preflightRoot, ...acceptance } = options;
+  if (preflightRoot !== undefined && !isAbsolute(preflightRoot))
+    throw new Error('Preflight checkout must be absolute.');
   if (
     ![manifestFile, nginxFile].every(
       (path) => typeof path === 'string' && isAbsolute(path)
@@ -52,10 +81,15 @@ export function sandboxEnvironment(options) {
   const env = acceptanceEnvironment(acceptance);
   return {
     ...env,
-    COMPOSE_FILE: [
-      env.COMPOSE_FILE,
-      join(acceptance.root, 'docker-compose.sandbox.yml')
-    ].join(delimiter),
+    COMPOSE_FILE: sandboxComposeFiles(acceptance.root, !!preflightRoot).join(
+      delimiter
+    ),
+    ...(preflightRoot
+      ? {
+          ACCEPTANCE_PREFLIGHT_ROOT: preflightRoot,
+          OPENG7_PREFLIGHT_ACCEPTANCE: '1'
+        }
+      : {}),
     COMPOSE_PATH_SEPARATOR: delimiter,
     SANDBOX_MANIFEST_FILE: manifestFile,
     SANDBOX_NGINX_FILE: nginxFile,
@@ -67,7 +101,12 @@ export function sandboxEnvironment(options) {
 }
 
 /** Freeze explicit Compose targets, including during teardown after an interruption. */
-export function sandboxComposeArgs({ root, project, envFile }) {
+export function sandboxComposeArgs({
+  root,
+  project,
+  envFile,
+  preflight = false
+}) {
   if (!/^og7-acceptance-[a-f0-9-]+$/.test(project))
     throw new Error('Invalid sandbox project.');
   if (![root, envFile].every(isAbsolute))
@@ -78,10 +117,7 @@ export function sandboxComposeArgs({ root, project, envFile }) {
     project,
     '--env-file',
     envFile,
-    '--file',
-    join(root, 'docker-compose.acceptance.yml'),
-    '--file',
-    join(root, 'docker-compose.sandbox.yml')
+    ...sandboxComposeFiles(root, preflight).flatMap((file) => ['--file', file])
   ];
 }
 
@@ -179,6 +215,7 @@ export async function sandboxStages({
   waitForStop,
   cleanup,
   verify = false,
+  preflight = false,
   cli,
   diagnostics = async () => {}
 }) {
@@ -189,8 +226,31 @@ export async function sandboxStages({
       run,
       node,
       seed: false,
-      services: ['api', 'mailpit', 'stripe-stub', 'web-oidc']
+      services: [
+        'api',
+        'mailpit',
+        'stripe-stub',
+        'web-oidc',
+        ...(preflight
+          ? [
+              'preflight-api',
+              'preflight-worker',
+              'preflight-identity',
+              'postgres-preflight'
+            ]
+          : [])
+      ]
     });
+    if (preflight)
+      await run('docker', [
+        'compose',
+        'exec',
+        '-T',
+        'api',
+        'node',
+        '-e',
+        "Promise.all([fetch('http://127.0.0.1:3400/health/ready'),fetch('http://127.0.0.1:3401/health')]).then(r=>{if(r.some(v=>!v.ok))process.exit(1)}).catch(()=>process.exit(1))"
+      ]);
     await ready();
     if (verify) await run(node, [cli, 'test', ...sandboxBrowserArgs]);
     else await waitForStop();

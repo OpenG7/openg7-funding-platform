@@ -412,6 +412,46 @@
                 </div>
               </div>
             </div>
+            <div class="simulation-rig">
+              <button
+                type="button"
+                class="machine-button simulation-button"
+                data-og7="engine-simulation"
+                aria-haspopup="dialog"
+                (click)="simulationOpen.set(true)"
+              >
+                <openg7-engine-motor
+                  symbol="SIM"
+                  [state]="sandbox.busy() ? 'running' : 'unknown'"
+                />
+                <span class="simulation-plaque">
+                  <span class="machine-owner">{{
+                    ct('simulation.badge')
+                  }}</span>
+                  <strong>{{ ct('simulation.title') }}</strong>
+                  <span>{{ ct('simulation.subtitle') }}</span>
+                  <span class="machine-state">
+                    <openg7-status-light
+                      [tone]="
+                        sandbox.journey() && !sandbox.trackingFailed()
+                          ? 'ready'
+                          : 'unknown'
+                      "
+                    />
+                    {{
+                      ct(
+                        'simulation.' +
+                          (sandbox.journey() && !sandbox.trackingFailed()
+                            ? 'confirmed'
+                            : sandbox.available()
+                              ? 'available'
+                              : 'isolatedOnly')
+                      )
+                    }}
+                  </span>
+                </span>
+              </button>
+            </div>
             <p class="scene-caption">
               <openg7-admin-icon name="person" />{{ ct('selectionHelp') }}
             </p>
@@ -735,6 +775,19 @@
       }
     </div>
   </section>
+  <openg7-admin-drawer
+    [opened]="simulationOpen()"
+    [title]="ct('simulation.title')"
+    [closeLabel]="t('configuration.close')"
+    [wide]="true"
+    appearance="industrial"
+    [busy]="sandbox.busy() || sandbox.preparing()"
+    (closed)="simulationOpen.set(false)"
+  >
+    @if (simulationOpen()) {
+      <openg7-engine-simulation-lab />
+    }
+  </openg7-admin-drawer>
   <openg7-admin-drawer
     [opened]="!!configuration()"
     [title]="configurationTitle()"

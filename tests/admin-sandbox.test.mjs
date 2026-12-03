@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
@@ -14,6 +15,7 @@ import {
   sandboxEnvironment,
   sandboxLabel,
   sandboxManifest,
+  sandboxPreflightRoot,
   sandboxNginxConfiguration,
   sandboxStages
 } from '../scripts/lib/admin-sandbox.mjs';
@@ -45,6 +47,113 @@ const options = () => ({
   moderationNginxFile: join(temporary, 'nginx-oidc.conf'),
   manifestFile: join(temporary, 'openg7-sandbox.json'),
   nginxFile: join(temporary, 'nginx.conf')
+});
+
+test('optional Preflight stays in the same explicit disposable project with sanitized environment', async () => {
+  const preflightRoot = join(root, 'synthetic-preflight');
+  const input = options();
+  input.parent.ACCEPTANCE_PREFLIGHT_ROOT = 'forbidden-context';
+  input.parent.OPENG7_PREFLIGHT_ACCEPTANCE = '1';
+  assert.equal(sandboxEnvironment(input).ACCEPTANCE_PREFLIGHT_ROOT, undefined);
+  assert.equal(
+    sandboxEnvironment(input).OPENG7_PREFLIGHT_ACCEPTANCE,
+    undefined
+  );
+  const env = sandboxEnvironment({ ...input, preflightRoot });
+  const files = [
+    'acceptance',
+    'acceptance-preflight',
+    'sandbox',
+    'sandbox-preflight'
+  ].map((name) => join(root, `docker-compose.${name}.yml`));
+  assert.equal(env.COMPOSE_FILE, files.join(delimiter));
+  assert.equal(env.ACCEPTANCE_PREFLIGHT_ROOT, preflightRoot);
+  assert.equal(env.OPENG7_PREFLIGHT_ACCEPTANCE, '1');
+  const args = sandboxComposeArgs({ ...input, preflight: true });
+  assert.deepEqual(
+    args.filter((_, index) => args[index - 1] === '--file'),
+    files
+  );
+  assert.deepEqual(sandboxManifest({ preflight: true }), {
+    ...sandboxManifest(),
+    preflight: true
+  });
+  const overlay = await readFile(
+    join(root, 'docker-compose.sandbox-preflight.yml'),
+    'utf8'
+  );
+  for (const service of [
+    'postgres-preflight',
+    'preflight-identity',
+    'preflight-api',
+    'preflight-worker'
+  ])
+    assert.match(
+      overlay,
+      new RegExp(`${service}:\\s+labels:\\s+org.openg7.admin-sandbox: 'true'`)
+    );
+});
+
+test('Preflight checkout is explicitly validated before any Docker operation', async () => {
+  await assert.rejects(sandboxPreflightRoot('relative-path'), /absolute/);
+  await assert.rejects(sandboxPreflightRoot(''), /absolute/);
+  const checkout = await mkdtemp(
+    join(tmpdir(), 'og7-sandbox-preflight-validation-')
+  );
+  try {
+    await writeFile(
+      join(checkout, 'package.json'),
+      JSON.stringify({ name: 'foreign-project' })
+    );
+    await assert.rejects(
+      sandboxPreflightRoot(checkout),
+      /not OpenG7 Preflight/
+    );
+    await writeFile(
+      join(checkout, 'package.json'),
+      JSON.stringify({ name: 'openg7-preflight' })
+    );
+    await assert.rejects(sandboxPreflightRoot(checkout), /ENOENT/);
+    await writeFile(join(checkout, 'Dockerfile'), 'FROM scratch\n');
+    assert.equal(await sandboxPreflightRoot(checkout), checkout);
+  } finally {
+    // mkdtemp returns this exact owned directory, never a supplied checkout.
+    assert.ok(
+      checkout.startsWith(join(tmpdir(), 'og7-sandbox-preflight-validation-'))
+    );
+    await rm(checkout, { recursive: true, force: true });
+  }
+});
+
+test('optional Preflight readiness is checked before exposing the sandbox, with cleanup on failure', async () => {
+  const calls = [];
+  let ready = false;
+  let cleaned = false;
+  await assert.rejects(
+    sandboxStages({
+      node: 'node',
+      preflight: true,
+      run: async (command, args) => {
+        calls.push([command, ...args]);
+        if (args.includes('-e'))
+          throw new Error('Synthetic Preflight unavailable');
+      },
+      ready: async () => {
+        ready = true;
+      },
+      waitForStop: async () => {},
+      cleanup: async () => {
+        cleaned = true;
+      }
+    }),
+    /Synthetic Preflight unavailable/
+  );
+  assert.equal(ready, false);
+  assert.equal(cleaned, true);
+  const startup = calls.find((call) => call.includes('preflight-worker'));
+  assert.ok(startup.includes('preflight-api'));
+  assert.ok(startup.includes('postgres-preflight'));
+  assert.ok(!calls.some((call) => call.includes('scripts/e2e-seed.mjs')));
 });
 
 test('interactive sandbox ignores inherited applications and credentials and generates private local secrets', () => {
@@ -612,6 +721,25 @@ test('sandbox CLI help and rejected options run without a Docker daemon or inher
   );
   assert.match(stdout, /Ctrl\+C/);
   assert.match(stdout, /line stop/);
+  assert.match(stdout, /Relative checkout paths/);
+  for (const [args, expected] of [
+    [['--preflight-root'], /requires a local checkout path/],
+    [['--preflight-root', '--verify'], /requires a local checkout path/],
+    // A relative Funding path must resolve before manifest validation, without Docker.
+    [['--preflight-root', '.'], /not OpenG7 Preflight/],
+    [['--preflight-root', root], /not OpenG7 Preflight/]
+  ])
+    await assert.rejects(
+      execute(process.execPath, ['scripts/admin-sandbox.mjs', ...args], {
+        cwd: root,
+        windowsHide: true
+      }),
+      (error) => {
+        assert.equal(error.code, 1);
+        assert.match(error.stderr, expected);
+        return true;
+      }
+    );
   await assert.rejects(
     execute(process.execPath, ['scripts/admin-sandbox.mjs', '--production'], {
       cwd: root,

@@ -13,7 +13,13 @@ export async function sandboxRead<T = Record<string, unknown>>(
   const envFile = process.env.OPENG7_E2E_ENV_FILE;
   const files = [
     resolve('docker-compose.acceptance.yml'),
-    resolve('docker-compose.sandbox.yml')
+    ...(process.env.OPENG7_PREFLIGHT_ACCEPTANCE === '1'
+      ? [resolve('docker-compose.acceptance-preflight.yml')]
+      : []),
+    resolve('docker-compose.sandbox.yml'),
+    ...(process.env.OPENG7_PREFLIGHT_ACCEPTANCE === '1'
+      ? [resolve('docker-compose.sandbox-preflight.yml')]
+      : [])
   ];
   if (
     process.env.OPENG7_E2E_ISOLATED !== '1' ||
@@ -30,10 +36,7 @@ export async function sandboxRead<T = Record<string, unknown>>(
     project,
     '--env-file',
     envFile,
-    '--file',
-    files[0]!,
-    '--file',
-    files[1]!
+    ...files.flatMap((file) => ['--file', file])
   ];
   const options = { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 };
   const { stdout: found } = await execute(

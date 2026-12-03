@@ -1,0 +1,14 @@
+# Extends sandbox ownership checks to the optional, disposable Preflight services.
+services:
+  postgres-preflight:
+    labels:
+      org.openg7.admin-sandbox: 'true'
+  preflight-identity:
+    labels:
+      org.openg7.admin-sandbox: 'true'
+  preflight-api:
+    labels:
+      org.openg7.admin-sandbox: 'true'
+  preflight-worker:
+    labels:
+      org.openg7.admin-sandbox: 'true'

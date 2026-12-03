@@ -44,6 +44,130 @@ before(() =>
 );
 after(() => TestBed.resetTestEnvironment());
 
+test('retained orders read receipts before provider retry and refuse mismatched or unauthorized facts', async (t) => {
+  for (const outcome of [
+    'confirmed',
+    'unavailable',
+    'wrong-kind',
+    'wrong-currency',
+    'session-changed'
+  ]) {
+    await t.test(outcome, async () => {
+      const generation = signal(0);
+      const calls = [];
+      let receiptUnavailable = false;
+      const journey = {
+        contributionId: 'synthetic-contribution',
+        contributionType: 'personal_support',
+        paymentStatus: 'paid',
+        amountMinor: 2500,
+        currency: 'CAD',
+        steps: [],
+        reference: 'SYNTHETIC-1',
+        state: 'complete',
+        completed: 1,
+        total: 1,
+        next: null
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: FundingService,
+            useValue: {
+              startCheckout: async () => {
+                calls.push('checkout');
+                throw new Error('Unexpected Checkout');
+              }
+            }
+          },
+          {
+            provide: FundingAdminService,
+            useValue: {
+              identity: signal(null),
+              sessionGeneration: generation,
+              getSavedAdminToken: () => '',
+              getContributions: async () => {
+                calls.push('read');
+                if (outcome === 'unavailable')
+                  throw new Error('Synthetic authorization failure');
+                if (outcome === 'session-changed') generation.set(1);
+                return {
+                  contributions: [
+                    {
+                      id: journey.contributionId,
+                      stripe_session_id: 'cs_test_retained',
+                      payment_status: 'paid',
+                      currency: 'CAD'
+                    }
+                  ]
+                };
+              },
+              getPaymentJourney: async () => {
+                calls.push('receipt');
+                if (receiptUnavailable)
+                  throw new Error('Synthetic receipt unavailable');
+                return {
+                  status: 'ok',
+                  journey: {
+                    ...journey,
+                    ...(outcome === 'wrong-kind'
+                      ? { contributionType: 'sponsorship_interest' }
+                      : {}),
+                    ...(outcome === 'wrong-currency' ? { currency: 'USD' } : {})
+                  }
+                };
+              }
+            }
+          },
+          { provide: AdminGuidanceService, useValue: {} },
+          { provide: FundingI18nService, useValue: {} },
+          { provide: Router, useValue: {} }
+        ]
+      });
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async () => {
+        calls.push('provider');
+        throw new Error('Unexpected provider retry');
+      };
+      try {
+        const sandbox = TestBed.inject(AdminSandboxService);
+        sandbox.available.set(true);
+        sandbox.pending.set({
+          checkoutId: 'cs_test_retained',
+          kind: 'personal_support',
+          amountMinor: 2500,
+          publicConsent: true
+        });
+        sandbox.accepted.set(true);
+        await sandbox.create();
+        assert.equal(calls.includes('checkout'), false);
+        assert.equal(calls.includes('provider'), false);
+        assert.equal(
+          sandbox.journey()?.contributionId ?? null,
+          outcome === 'confirmed' ? journey.contributionId : null
+        );
+        assert.equal(sandbox.pending().checkoutId, 'cs_test_retained');
+        assert.equal(calls[0], 'read');
+        if (outcome === 'confirmed') {
+          receiptUnavailable = true;
+          await sandbox.refreshJourney();
+          assert.equal(sandbox.trackingFailed(), true);
+          assert.equal(sandbox.tracking(), false);
+          receiptUnavailable = false;
+          await sandbox.refreshJourney();
+          assert.equal(sandbox.trackingFailed(), false);
+          assert.equal(calls.filter((call) => call === 'read').length, 1);
+          assert.equal(calls.includes('provider'), false);
+          assert.equal(calls.includes('checkout'), false);
+        }
+      } finally {
+        globalThis.fetch = originalFetch;
+        TestBed.resetTestingModule();
+      }
+    });
+  }
+});
+
 test('sandbox sponsorship defaults and removed presets quote the displayed 5 CAD amount, while choosing 10 CAD revokes acceptance', async (t) => {
   const quotedAmounts = [];
   TestBed.configureTestingModule({

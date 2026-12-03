@@ -19,6 +19,242 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 
+for (const locale of ['fr-CA', 'en']) {
+  for (const width of [390, 1440]) {
+    test(`Simulation turbine explains isolation and restores focus in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page);
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        locale
+      );
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({ status: 404, json: {} })
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(
+        path + '?engine=preflight&sponsorshipId=' + engineSponsorId
+      );
+      const opener = page.locator('[data-og7="engine-simulation"]');
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', {
+        name: locale === 'en' ? 'Simulation turbine' : 'Turbine Simulation',
+        exact: true
+      });
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.locator('[data-og7="simulation-unavailable"]')
+      ).toBeVisible();
+      await expect(dialog.locator('code').first()).toHaveText(
+        'yarn sandbox:admin'
+      );
+      await expect(
+        dialog.locator('[data-og7="sandbox-payment-create"]')
+      ).toHaveCount(0);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="simulation-lab"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`simulation-${locale}-${width}.png`)
+      });
+      await page.keyboard.press('Escape');
+      await expect(dialog).not.toBeVisible();
+      await expect(opener).toBeFocused();
+      const bounds = await opener.boundingBox();
+      const motor = await opener
+        .locator('openg7-engine-motor svg')
+        .boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(motor).not.toBeNull();
+      expect(motor!.y + motor!.height).toBeLessThanOrEqual(
+        bounds!.y + bounds!.height + 1
+      );
+      await page.locator('[data-og7="engine-scene"]').screenshot({
+        path: info.outputPath(`simulation-room-${locale}-${width}.png`)
+      });
+      expect(new URL(page.url()).searchParams.get('engine')).toBe('preflight');
+      expect(writes).toEqual([]);
+    });
+
+    test(`Simulation turbine reconciles a retained order without recreating or replaying it in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page);
+      const checkoutId = 'cs_test_simulation_retained';
+      await page.addInitScript(
+        ({ language, checkoutId }) => {
+          localStorage.setItem('openg7.language', language);
+          sessionStorage.setItem(
+            'og7-admin-sandbox-checkout:v1',
+            JSON.stringify({
+              checkoutId,
+              kind: 'sponsorship_interest',
+              amountMinor: 1500,
+              publicConsent: true
+            })
+          );
+        },
+        { language: locale, checkoutId }
+      );
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: width === 1440
+          }
+        })
+      );
+      await page.route('**/api/admin/contributions*', (route) =>
+        route.fulfill({
+          json: {
+            contributions: [
+              {
+                id: engineSponsorId,
+                stripe_session_id: checkoutId,
+                currency: 'CAD',
+                payment_status: 'paid'
+              }
+            ]
+          }
+        })
+      );
+      let completed = 1;
+      let failJourney = false;
+      await page.route('**/api/admin/payment-journey*', (route) =>
+        route.fulfill({
+          status: failJourney ? 503 : 200,
+          json: {
+            status: 'ok',
+            generatedAt: new Date().toISOString(),
+            journey: {
+              contributionId: engineSponsorId,
+              reference: 'SYNTHETIC-SIM1',
+              contributionType: 'sponsorship_interest',
+              amountMinor: 1500,
+              currency: 'CAD',
+              paymentStatus: 'paid',
+              state: 'waiting',
+              completed,
+              total: 3,
+              steps: [
+                {
+                  id: 'payment',
+                  state: 'complete',
+                  reason: 'payment_complete',
+                  adminUrl: '/admin/fundraiser/contributions'
+                },
+                {
+                  id: 'identity',
+                  state: completed === 2 ? 'complete' : 'pending',
+                  reason:
+                    completed === 2 ? 'identity_complete' : 'identity_missing',
+                  adminUrl: '/admin/fundraiser/sponsors'
+                },
+                {
+                  id: 'publication',
+                  state: 'pending',
+                  reason: 'publication_scheduled',
+                  adminUrl: '/admin/fundraiser/publications/automation'
+                }
+              ],
+              next: null
+            }
+          }
+        })
+      );
+      const providerCalls: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.url().includes('/__sandbox/stripe/') &&
+          request.method() === 'POST'
+        )
+          providerCalls.push(request.url());
+      });
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      await page.locator('[data-og7="engine-simulation"]').click();
+      const lab = page.locator('[data-og7="simulation-lab"]');
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-kind"]')
+      ).toBeDisabled();
+      const create = lab.locator('[data-og7="sandbox-payment-create"]');
+      await expect(create).toBeDisabled();
+      await lab.locator('[data-og7="sandbox-payment-accept"]').check();
+      await create.click();
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-state"]')
+      ).toHaveAttribute('data-state', 'confirmed');
+      await expect(lab).toContainText('SYNTHETIC-SIM1');
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-open-journey"]')
+      ).toBeVisible();
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-open-supplier"]')
+      ).toHaveCount(1);
+      expect(writes).toEqual([]);
+      expect(providerCalls).toEqual([]);
+      const timeline = lab.locator('[data-og7="simulation-timeline"]');
+      await expect(timeline.locator('li')).toHaveCount(3);
+      await expect(lab.locator('progress')).toHaveAttribute('value', '1');
+      await expect(
+        lab.locator('[data-og7="simulation-tracker"]')
+      ).toContainText('33 %');
+      completed = 2;
+      // The automatic read updates the panel without any simulated provider call.
+      await expect(lab.locator('progress')).toHaveAttribute('value', '2', {
+        timeout: 10000
+      });
+      await expect(
+        lab.locator('[data-og7="simulation-tracker"]')
+      ).toContainText('66 %');
+      failJourney = true;
+      await lab.locator('[data-og7="simulation-refresh"]').click();
+      await expect(
+        lab.locator('[data-og7="simulation-tracking-error"]')
+      ).toBeVisible();
+      await expect(timeline).toHaveCount(0);
+      await expect(lab.locator('progress')).toHaveCount(0);
+      failJourney = false;
+      await lab.locator('[data-og7="simulation-refresh"]').click();
+      await expect(timeline.locator('li')).toHaveCount(3);
+      expect(writes).toEqual([]);
+      expect(providerCalls).toEqual([]);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="simulation-lab"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      await page.getByRole('dialog').screenshot({
+        path: info.outputPath(`simulation-tracking-${locale}-${width}.png`)
+      });
+      await lab.locator('[data-og7="sandbox-payment-new"]').click();
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-kind"]')
+      ).toBeEnabled();
+      await expect(create).toBeDisabled();
+      expect(
+        await page.evaluate(() =>
+          sessionStorage.getItem('og7-admin-sandbox-checkout:v1')
+        )
+      ).toBeNull();
+    });
+  }
+}
+
 for (const input of ['pointer', 'keyboard'] as const) {
   test(`turbine and destination selection retains scroll and URL scope with ${input}`, async ({
     page
@@ -1790,6 +2026,10 @@ test('connection refresh keeps commands visible while reading and recovers after
   const { state, commands, failures } = await destinationFixture(page);
   state.feeds[0].mode = 'live';
   const dialog = await openRadialConfiguration(page, 'access');
+  // Age a confirmed read, rather than advancing time while the first read is pending.
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'unchecked');
   await page.clock.fastForward(240000);
   await expect(
     dialog.locator('[data-og7="destination-provider-status"]')

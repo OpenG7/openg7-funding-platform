@@ -1553,3 +1553,41 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
   flex-shrink: 0;
   margin-left: auto;
 }
+.simulation-rig {
+  margin: 1rem auto 0;
+  max-width: 46rem;
+}
+.machine-button.simulation-button {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #538193;
+  border-radius: 1rem;
+  background: #0a2636;
+}
+.simulation-button openg7-engine-motor {
+  --motor-width: 8rem;
+  --motor-height: 6rem;
+  flex: 0 0 8rem;
+  width: 8rem;
+  height: 6rem;
+}
+.simulation-plaque {
+  display: grid;
+  gap: 0.45rem;
+  text-align: start;
+  min-width: 0;
+}
+.simulation-plaque strong {
+  font-size: 1.15rem;
+  color: #fff;
+}
+.simulation-plaque .machine-state {
+  justify-content: flex-start;
+}
+@media (max-width: 480px) {
+  .simulation-button {
+    flex-direction: column;
+  }
+}

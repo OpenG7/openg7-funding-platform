@@ -12,12 +12,19 @@ import { expectPaymentJourneyComplete } from './support/payment-journey.js';
 import { expect, test } from './support/test.js';
 import {
   virtualController,
-  virtualHook as hook
+  virtualHook
 } from './support/virtual-controller.js';
 
 test('isolated mouse controller: ordinary Checkout, signed confirmation, unique paid dossier and resumed admin completion', async ({
   page
 }, info) => {
+  let simulationLab = false;
+  const hook = (target: typeof page, name: string) =>
+    simulationLab && name.startsWith('sandbox-payment')
+      ? target
+          .locator('[data-og7="simulation-lab"]')
+          .locator(`[data-og7="${name}"]`)
+      : virtualHook(target, name);
   test.skip(
     process.env.OPENG7_E2E_ISOLATED !== '1',
     'Requires the dedicated disposable sandbox launcher.'
@@ -31,7 +38,10 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   expect(await capability.json()).toEqual({
     version: 1,
     enabled: true,
-    stripeBasePath: '/__sandbox/stripe'
+    stripeBasePath: '/__sandbox/stripe',
+    ...(process.env.OPENG7_PREFLIGHT_ACCEPTANCE === '1'
+      ? { preflight: true }
+      : {})
   });
   await page.addInitScript(() => localStorage.setItem('openg7.language', 'en'));
   await page.goto(
@@ -255,7 +265,10 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
     path: info.outputPath('sandbox-personal-admin-complete.png')
   });
   // A second real Checkout captures the cumulative company offer, without authorizing publication.
-  await hook(page, 'sandbox-payments-open').click();
+  await page.goto('/admin/fundraiser/engine-room');
+  await hook(page, 'engine-simulation').click();
+  simulationLab = true;
+  await expect(page.locator('[data-og7="simulation-lab"]')).toBeVisible();
   await hook(page, 'sandbox-payment-accept').check();
   // Reload retained the public first Checkout only; reconcile it before requesting a new scenario.
   await hook(page, 'sandbox-payment-create').click();
