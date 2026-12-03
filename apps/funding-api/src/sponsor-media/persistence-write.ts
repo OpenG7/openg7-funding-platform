@@ -102,8 +102,9 @@ export const createSponsorMediaAsset = async (
       readonly id: string;
       status: string;
       sponsor_review_status: string | null;
+      sponsor_logo_url: string | null;
     }>(
-      `SELECT id, status, sponsor_review_status
+      `SELECT id, status, sponsor_review_status, sponsor_logo_url
        FROM fund_contributions
        WHERE id = $1::uuid
          AND contribution_type = 'sponsorship_interest'
@@ -149,6 +150,23 @@ export const createSponsorMediaAsset = async (
     }
 
     let replaced: SponsorMediaStorageRecord | null = null;
+    if (input.fillOnly) {
+      // The dossier lock serializes native uploads too. Never replace a human's logo
+      // or add fixture photos once the user has supplied their own supporting images.
+      const occupied = await client.query<{ id: string }>(
+        `SELECT asset.id FROM sponsor_media_assets asset WHERE asset.contribution_id=$1::uuid AND asset.kind=$2 AND asset.deleted_at IS NULL
+         AND ($2='logo' OR asset.original_filename=$3 OR NOT EXISTS (
+           SELECT 1 FROM admin_audit_log audit WHERE audit.entity_type='sponsor_media_asset' AND audit.entity_id=asset.id::text
+             AND audit.action='sponsorship.media.upload' AND audit.metadata @> '{"sandboxFixture":true}'::jsonb
+         )) LIMIT 1`,
+        [input.contributionId, input.kind, input.originalFilename]
+      );
+      if (
+        occupied.rows.length ||
+        (input.kind === 'logo' && contribution.rows[0].sponsor_logo_url?.trim())
+      )
+        return { status: 'fixture_media_present' };
+    }
     if (input.kind === 'logo') {
       const existing = await client.query<SponsorMediaAssetRow>(
         `SELECT ${selectAssetColumns}
@@ -243,6 +261,7 @@ export const createSponsorMediaAsset = async (
         mimeType: input.originalMimeType,
         sizeBytes: input.originalSizeBytes,
         storageDriver: input.storageDriver,
+        ...(input.fillOnly ? { sandboxFixture: true } : {}),
         ...(input.requestId ? { requestId: input.requestId } : {}),
         ...(replaced ? { replacedAssetId: replaced.id } : {})
       }

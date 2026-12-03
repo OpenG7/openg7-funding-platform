@@ -163,6 +163,7 @@ test('actual Playwright discovery reserves the sandbox recipe for its dedicated 
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const sandboxFiles = [
     'tests/playwright/admin-sandbox-acceptance.spec.ts',
+    'tests/playwright/admin-sandbox-fixture.spec.ts',
     'tests/playwright/admin-sandbox-full-flow.spec.ts'
   ];
   for (const [config, isolated] of [

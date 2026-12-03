@@ -1,5 +1,7 @@
 import { createConnectorControl } from '../preflight/activation.js';
 import { sandboxSourceReview } from '../sandbox-flow-capability.js';
+import { SandboxFixtureService } from '../sandbox-fixture.service.js';
+import { createSandboxFixtureHttpHandler } from '../sandbox-fixture.http.js';
 import { createConnectorControlHttpHandler } from '../preflight/activation-http.js';
 import {
   createPreflightRepairHttpHandler,
@@ -780,6 +782,12 @@ export const createAdminHttpHandlers = ({
       ? new SponsorMediaAnalysisService(dbPool, sponsorMediaStorage)
       : null
   });
+  const nativeMediaUpload = dbPool
+    ? new SponsorMediaUploadService(dbPool, sponsorMediaStorage, {
+        maxUploadBytes: sponsorMediaMaxBytes,
+        maxSupportingImages: sponsorMediaMaxSupportingImages
+      })
+    : null;
   const handleMediaUpload = createSponsorMediaUploadHttpHandler({
     publicBaseOrigin,
     ensureAdminAccess,
@@ -788,13 +796,26 @@ export const createAdminHttpHandlers = ({
     readBodyBuffer,
     writeJson,
     sponsorMediaMaxBytes,
-    mediaUpload: dbPool
-      ? new SponsorMediaUploadService(dbPool, sponsorMediaStorage, {
-          maxUploadBytes: sponsorMediaMaxBytes,
-          maxSupportingImages: sponsorMediaMaxSupportingImages
-        })
-      : null
+    mediaUpload: nativeMediaUpload
   });
+  const handleSandboxFixture =
+    sandboxFlowEnabled &&
+    dbPool &&
+    nativeMediaUpload &&
+    sponsorMediaStorage.driver === 'local'
+      ? createSandboxFixtureHttpHandler({
+          publicBaseOrigin,
+          ensureAdminAccess,
+          isOwner: (request) =>
+            adminIdentity
+              ? adminIdentity.identity(request)?.role === 'owner'
+              : resolveAdminAuthorization(request)?.source === 'session',
+          actor: getAdminAuditActor,
+          readBody,
+          writeJson,
+          service: new SandboxFixtureService(dbPool, nativeMediaUpload)
+        })
+      : async () => false;
   const handleMediaExport = createSponsorMediaExportHttpHandler({
     publicBaseOrigin,
     service: dbPool
@@ -1228,6 +1249,7 @@ export const createAdminHttpHandlers = ({
     handleAdminCampaignsRequest,
     handleAdminPublicationAutomationRequest,
     handleAdminEngineRoomRequest: async (request, response) =>
+      (await handleSandboxFixture(request, response)) ||
       (await handlePreflightRepair(request, response)) ||
       (await handleConnectorControl(request, response)) ||
       (await handlePreflightRuntimeRequest(request, response)) ||

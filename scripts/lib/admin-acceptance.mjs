@@ -9,7 +9,7 @@ import {
 // Only toolchain variables cross into the runner. In particular, inherited
 // Compose files/projects, DATABASE_URL and provider credentials cannot do so.
 const toolchainKeys =
-  /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PLAYWRIGHT_BROWSERS_PATH)$/i;
+  /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PLAYWRIGHT_BROWSERS_PATH)$/i;
 
 export function acceptanceEnvironment({
   parent,
@@ -80,26 +80,37 @@ export function assertLocalDockerEndpoint(endpoint) {
   throw new Error('Acceptance requires a local Docker daemon.');
 }
 
-/** Prepare only this recipe's private services; interactive callers can omit test fixtures. */
+/** Custom builders load the requested images before returning; Compose must not rebuild them implicitly. */
 export async function prepareAcceptanceStack({
   run,
   node,
   seed = true,
-  services = []
+  services = [],
+  buildServices = [],
+  build
 }) {
   await run('docker', ['compose', 'config', '--quiet']);
-  await run('docker', ['compose', 'build']);
+  if (build) await build(buildServices);
+  else await run('docker', ['compose', 'build', ...buildServices]);
   await run('docker', [
     'compose',
     'up',
     '-d',
     '--wait',
+    ...(build ? ['--no-build'] : []),
     'postgres',
     'stripe-stub'
   ]);
   await run(node, ['scripts/db-migrate.mjs']);
   if (seed) await run(node, ['scripts/e2e-seed.mjs']);
-  await run('docker', ['compose', 'up', '-d', '--wait', ...services]);
+  await run('docker', [
+    'compose',
+    'up',
+    '-d',
+    '--wait',
+    ...(build ? ['--no-build'] : []),
+    ...services
+  ]);
   // A separate OIDC API process exercises decisions requiring two stable
   // identities. It shares the disposable database and local media only.
   await run('docker', [

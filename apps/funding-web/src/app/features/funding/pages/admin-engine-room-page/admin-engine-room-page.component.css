@@ -1591,3 +1591,35 @@ openg7-engine-configuration-ring[data-expanded='true'] .module-state {
     flex-direction: column;
   }
 }
+
+.simulation-footer-slot {
+  flex: 0 0 auto;
+}
+.simulation-header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #ffd36a;
+  border-radius: 0.5rem;
+  color: #ffd36a;
+  font-size: 0.75rem;
+  margin-left: auto;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.simulation-header-badge openg7-engine-motor {
+  width: 2.5rem;
+  --motor-width: 2.5rem;
+  --motor-height: 2rem;
+}
+@media (max-width: 600px) {
+  .simulation-header-badge {
+    font-size: 0.65rem;
+    padding: 0.35rem;
+  }
+  .simulation-header-badge openg7-engine-motor {
+    display: none;
+  }
+}

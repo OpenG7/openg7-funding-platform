@@ -1,5 +1,80 @@
 {
   "simulation": {
+    "fixture": {
+      "title": "Prepare a complete fictitious profile",
+      "scope": "Add a demonstration company, contact details and text, then a logo and two test visuals. Existing fields and media are preserved.",
+      "confirm": "I authorize filling empty fields with fictitious data and adding private test visuals for review. I retain approval of the content and each image.",
+      "fill": "Fill with fictitious data",
+      "refresh": "Read the receipt again",
+      "refreshTarget": "Refresh the profile",
+      "open": "Review the profile and media ↗",
+      "fields": "fields filled",
+      "assets": "private media added",
+      "skipped": "additions skipped to preserve existing data",
+      "limit": "These visuals are demonstration illustrations, not photos of real clients. They stay private; usage rights and moderation are never granted automatically. The public logo address may remain empty before approval. No payment, email or social delivery starts here.",
+      "states": {
+        "checking": "Checking profile preparation…",
+        "ready": "Ready. Confirm preparation; pause the guide first if it is active.",
+        "working": "Preparing the profile and media…",
+        "complete": "Preparation finished according to the server receipt. Review the content and images now.",
+        "incomplete": "Preparation is partial: some items were added. Review the profile, media and receipt before any other action. Nothing is automatically retried.",
+        "unknown": "The outcome is unknown. Read the receipt before any other action; the request will not be automatically resent.",
+        "stale": "The profile changed: nothing was added. Refresh it, then confirm preparation again.",
+        "unavailable": "Preparation unavailable. Use the Preflight sandbox with the owner account and a paid fictitious record."
+      }
+    },
+    "configuration": {
+      "title": "Scenario configuration",
+      "random": "Randomize",
+      "randomHelp": "Generate a random test configuration",
+      "generated": "New configuration generated",
+      "resource": "Resource type",
+      "amount": "Fictitious payment amount",
+      "authorizations": "Fictitious record permissions",
+      "resources": {
+        "personal_support": {
+          "title": "Personal contribution",
+          "description": "Support the ecosystem’s construction. No benefits in return."
+        },
+        "sponsorship_interest": {
+          "title": "Sponsorship",
+          "description": "Fund the ecosystem with eligible recognition services."
+        }
+      },
+      "publicConsent": "I grant public consent for this fictitious record.",
+      "consentHelp": "This choice does not replace any review or publication authorization.",
+      "noPublicConsent": "No public consent applies to this configuration.",
+      "charter": "Terms to confirm before launch",
+      "retained": "A previous request is retained. Its settings stay locked: resuming first checks its confirmation before any retry.",
+      "errorTitle": "Result needs checking",
+      "unconfirmed": "The requested record could not be confirmed. Check the result of this same request before creating another order.",
+      "conditionsError": "The terms for this scenario could not be loaded. Refresh them or choose another configuration before confirming.",
+      "reloadConditions": "Refresh terms",
+      "preview": "Resource preview",
+      "standby": "Waiting for injection",
+      "injecting": "Injection in progress",
+      "summary": "Resource to inject",
+      "publicLabel": "Public consent",
+      "publicYes": "Granted for this test",
+      "publicNo": "Not granted",
+      "mode": "Mode",
+      "modeValue": "Sandbox · simulated",
+      "benefits": "Projected services · server terms",
+      "projection": "Projected circuit · reference",
+      "stages": {
+        "resource": "Resource",
+        "payment": "Payment",
+        "preparation": "Preparation",
+        "review": "Verification",
+        "delivery": "Delivery",
+        "communications": "Captured emails"
+      },
+      "sponsorshipProjection": "General reference: exact steps and eligibility become known after the record is created. Nothing has run here; human decisions remain required.",
+      "personalProjection": "Expected journey for personal support, without sponsorship services. No step has run yet.",
+      "ready": "Configuration confirmed · ready to launch",
+      "awaitingConfirmation": "Confirm the terms to authorize launch.",
+      "launch": "Launch simulation"
+    },
     "fullFlow": {
       "title": "Guided journey through simulated delivery",
       "scope": "One 15 CAD text sponsorship, then one simulated individual delivery on OpenG7 Facebook and OpenG7 LinkedIn. Collective passages and website visibility are outside this scenario.",
@@ -51,6 +126,8 @@
     "trackingTitle": "Simulation · guided processing",
     "lastObserved": "Last observation:",
     "stepReasons": {
+      "personal_complete": "Personal support recorded. No benefits in return.",
+      "email_complete": "Communications processed by the server.",
       "publication_preparation_required": "The sponsorship content still needs preparation.",
       "publication_authorization_required": "An authorized person must review the content, destination and date before simulated delivery.",
       "publication_scheduled": "A time is assigned. The system is waiting for the scheduled delivery time.",
@@ -115,7 +192,71 @@
     "start": "Open a terminal in the Funding repository and start a separate test installation:",
     "startPreflight": "To include Preflight, provide the absolute path to its local repository:",
     "checkoutPath": "<absolute-preflight-checkout-path>",
-    "openSandbox": "Open the address printed in the terminal, sign in with the simulated owner account, then return to Engine room → Simulation turbine. Keep the terminal open."
+    "openSandbox": "Open the address printed in the terminal, sign in with the simulated owner account, then return to Engine room → Simulation turbine. Keep the terminal open.",
+    "console": {
+      "title": "Turbine / Simulation",
+      "badge": "SANDBOX",
+      "identity": "OpenG7 · Preflight Sandbox",
+      "safety": "Isolated environment · Fictitious data · No real payment or delivery",
+      "telemetry": "Record telemetry",
+      "observedScenario": "Observed scenario",
+      "scenarios": {
+        "personal_support": "Personal support",
+        "sponsorship_interest": "Sponsorship"
+      },
+      "amount": "Simulated payment",
+      "circuit": "Processing circuit",
+      "result": "Observed state",
+      "runningStep": "In progress",
+      "humanStep": "Your action needed",
+      "results": {
+        "ready": "Simulation ready",
+        "complete": "Journey finished",
+        "waiting": "Waiting for the system",
+        "action_required": "Human intervention required",
+        "blocked": "Journey blocked",
+        "error": "Result needs checking",
+        "running": "Processing observed",
+        "paused": "Guidance paused"
+      },
+      "evidence": "Scenario evidence",
+      "unproven": "This reading does not establish that every scenario objective was met.",
+      "unconfirmed": "The requested record could not be confirmed. Its type, amount and payment must match the retained request. Check the result before creating another order.",
+      "reference": "Process overview · reference",
+      "referenceHelp": "General reference: only the circuit steps above describe this record. Personal support does not follow the sponsorship journey.",
+      "overview": {
+        "payment": {
+          "title": "Payment",
+          "detail": "API confirmation"
+        },
+        "preparation": {
+          "title": "Preparation",
+          "detail": "Profile and media"
+        },
+        "review": {
+          "title": "Verification",
+          "detail": "Human decision"
+        },
+        "delivery": {
+          "title": "Delivery",
+          "detail": "Simulated results"
+        }
+      },
+      "help": "About this test",
+      "newHelp": "A new simulation keeps the previous record. Pause guidance before changing scenarios.",
+      "startTitle": "Open a sandbox",
+      "actions": "Simulation controls",
+      "openDossier": "Open the record",
+      "refresh": "Refresh",
+      "new": "New simulation",
+      "supplier": "Simulated provider access",
+      "sync": {
+        "offline": "Sandbox unavailable",
+        "error": "Synchronization unavailable",
+        "reading": "Reading the server…",
+        "auto": "Synchronization · every 5 seconds"
+      }
+    }
   },
   "fronton": {
     "paths": "Happy Paths · Golden Paths",

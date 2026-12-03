@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -68,6 +68,7 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
   selector: 'openg7-admin-engine-room-page',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     AdminGoldenPathComponent,
     AdminOperationalQueueComponent,
@@ -93,6 +94,7 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
 export class AdminEngineRoomPageComponent {
   readonly sandbox = inject(AdminSandboxService);
   readonly simulationOpen = signal(false);
+  readonly simulationLab = viewChild(EngineSimulationLabComponent);
   readonly modalConnectorOpened = signal(false);
   readonly modalConnectorControl =
     viewChild<EnginePreflightConnectorComponent>('modalConnector');

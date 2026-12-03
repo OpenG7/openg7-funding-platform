@@ -777,16 +777,25 @@
   </section>
   <openg7-admin-drawer
     [opened]="simulationOpen()"
-    [title]="ct('simulation.title')"
+    [title]="ct('simulation.console.title')"
     [closeLabel]="t('configuration.close')"
     [wide]="true"
     appearance="industrial"
+    [fixedFooter]="true"
     [busy]="sandbox.busy() || sandbox.preparing()"
     (closed)="simulationOpen.set(false)"
   >
+    <span adminDrawerHeaderActions class="simulation-header-badge">
+      <openg7-engine-motor symbol="SIM" state="unknown" />{{
+        ct('simulation.console.badge')
+      }}
+    </span>
     @if (simulationOpen()) {
       <openg7-engine-simulation-lab />
     }
+    <footer adminDrawerFooter class="simulation-footer-slot">
+      <ng-container [ngTemplateOutlet]="simulationLab()?.footer() ?? null" />
+    </footer>
   </openg7-admin-drawer>
   <openg7-admin-drawer
     [opened]="!!configuration()"

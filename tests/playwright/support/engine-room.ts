@@ -302,6 +302,12 @@ export async function engineRoomFixture(
   const options = { fail: false, snapshot: engineSnapshot() };
   const reads: string[] = [];
   const writes: string[] = [];
+  await page.route('**/api/admin/engine-room/sandbox-fixture?*', (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: 'NOT_AVAILABLE_IN_THIS_FIXTURE' }
+    })
+  );
   page.on('request', (request) => {
     if (request.url().includes('/api/') && request.method() !== 'GET')
       writes.push(request.method() + ' ' + request.url());

@@ -3,7 +3,9 @@ import {
   Component,
   ElementRef,
   afterRenderEffect,
+  computed,
   inject,
+  input,
   viewChild
 } from '@angular/core';
 
@@ -21,7 +23,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
   ],
   template: `
     <section
-      class="simulation-tracker"
+      class="simulation-guided-flow"
       data-og7="sandbox-full-flow"
       [attr.aria-label]="t('title')"
     >
@@ -34,6 +36,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
               type="checkbox"
               data-og7="sandbox-flow-accept"
               [checked]="flow.accepted()"
+              [disabled]="readFailed() || fixtureBusy()"
               (change)="accept($event)"
             />
             {{ t('confirm') }}</label
@@ -42,7 +45,9 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
             type="button"
             class="admin-button"
             data-og7="sandbox-flow-start"
-            [disabled]="!flow.accepted() || flow.busy()"
+            [disabled]="
+              readFailed() || fixtureBusy() || !flow.accepted() || flow.busy()
+            "
             (click)="flow.start()"
           >
             {{ t(flow.bound() ? 'resume' : 'start') }}
@@ -58,11 +63,15 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           class="simulation-flow-status"
           role="status"
           data-og7="sandbox-flow-state"
-          [attr.data-state]="flow.phase()"
+          [attr.data-state]="controlState()"
         >
-          {{ t('phases.' + flow.phase()) }}
+          {{ t('phases.' + controlState()) }}
         </p>
-        @if (flow.phase() !== 'uncertain' && flow.phase() !== 'unavailable') {
+        @if (
+          !readFailed() &&
+          flow.phase() !== 'uncertain' &&
+          flow.phase() !== 'unavailable'
+        ) {
           <ol
             class="simulation-timeline simulation-flow-timeline"
             data-og7="sandbox-flow-steps"
@@ -93,16 +102,6 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           }
         }
         <div class="simulation-actions">
-          @if (flow.nextUrl(); as url) {
-            <a
-              class="admin-button"
-              data-og7="sandbox-flow-human-action"
-              [href]="url"
-              target="_blank"
-              rel="noopener noreferrer"
-              >{{ t('humanAction') }}</a
-            >
-          }
           @if (flow.active()) {
             <button
               type="button"
@@ -121,11 +120,18 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 })
 export class EngineSandboxFlowComponent {
   readonly flow = inject(AdminSandboxFlowService);
+  readonly readFailed = input(false);
+  readonly fixtureBusy = input(false);
+  readonly controlState = computed(() =>
+    this.readFailed() && this.flow.phase() !== 'paused'
+      ? 'unavailable'
+      : this.flow.phase()
+  );
   private readonly i18n = inject(FundingI18nService);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
   constructor() {
     afterRenderEffect(() => {
-      this.flow.phase();
+      this.controlState();
       const status = this.status()?.nativeElement;
       if (
         status &&

@@ -5,6 +5,7 @@ services:
       org.openg7.admin-sandbox: 'true'
 
   stripe-stub:
+    image: '${COMPOSE_PROJECT_NAME:?}-stripe-stub'
     labels: *sandbox-labels
     environment:
       STUB_PUBLIC_BASE_URL: '${SANDBOX_PUBLIC_BASE_URL:?}/__sandbox/stripe'
@@ -13,7 +14,11 @@ services:
     labels: *sandbox-labels
 
   api:
+    image: '${COMPOSE_PROJECT_NAME:?}-api'
     labels: *sandbox-labels
+    build:
+      dockerfile: tests/sandbox/Dockerfile
+      target: api
     environment:
       FUNDING_PUBLIC_BASE_URL: '${SANDBOX_PUBLIC_BASE_URL:?}'
       FUNDING_ALLOWED_ORIGINS: '${SANDBOX_PUBLIC_BASE_URL:?}'
@@ -22,6 +27,9 @@ services:
 
   web:
     labels: *sandbox-labels
+    build:
+      dockerfile: tests/sandbox/Dockerfile
+      target: web
     volumes:
       - '${SANDBOX_NGINX_FILE:?}:/etc/nginx/conf.d/default.conf:ro'
       - '${SANDBOX_MANIFEST_FILE:?}:/usr/share/nginx/html/openg7-sandbox.json:ro'

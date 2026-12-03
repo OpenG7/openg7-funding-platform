@@ -9,6 +9,7 @@ import { samePublicationFeedSettings } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
 import { reliabilityFixture } from './publication-reliability.ui.js';
+import { sandboxPaymentFixtures } from './support/sandbox-payment.fixtures.js';
 import {
   engineRoomFixture,
   engineSponsorId,
@@ -72,8 +73,10 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
+      let failJourney = false;
       await page.route('**/api/admin/payment-journey*', (route) =>
         route.fulfill({
+          status: failJourney ? 503 : 200,
           json: {
             status: 'ok',
             generatedAt: new Date().toISOString(),
@@ -93,18 +96,31 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
-      await page.route('**/api/admin/engine-room/sandbox-flow*', (route) =>
-        route.fulfill({
-          json: {
-            enabled: true,
-            canRun: true,
-            scenario: 'sponsorship_text_v1',
-            amountMinor: 1500,
-            currency: 'CAD',
-            feeds: ['openg7:facebook', 'openg7:linkedin'],
-            reviewCurrent: false
+      let holdCapability = false;
+      let capabilityHeld = false;
+      let releaseCapability: (() => void) | undefined;
+      const heldCapability = new Promise<void>((resolve) => {
+        releaseCapability = resolve;
+      });
+      await page.route(
+        '**/api/admin/engine-room/sandbox-flow*',
+        async (route) => {
+          if (holdCapability) {
+            capabilityHeld = true;
+            await heldCapability;
           }
-        })
+          await route.fulfill({
+            json: {
+              enabled: true,
+              canRun: true,
+              scenario: 'sponsorship_text_v1',
+              amountMinor: 1500,
+              currency: 'CAD',
+              feeds: ['openg7:facebook', 'openg7:linkedin'],
+              reviewCurrent: false
+            }
+          });
+        }
       );
       await page.route(/\/api\/admin\/sponsorships(?:\?|$)/, (route) =>
         route.fulfill({
@@ -129,8 +145,16 @@ for (const locale of ['fr-CA', 'en'])
       await page.goto(path);
       await page.locator('[data-og7="engine-simulation"]').click();
       const lab = page.locator('[data-og7="simulation-lab"]');
-      await lab.locator('[data-og7="sandbox-payment-accept"]').check();
-      await lab.locator('[data-og7="sandbox-payment-create"]').click();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'
+        )
+        .check();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+        )
+        .click();
       const full = lab.locator('[data-og7="sandbox-full-flow"]');
       await expect(
         full.locator('[data-og7="sandbox-flow-start"]')
@@ -145,7 +169,9 @@ for (const locale of ['fr-CA', 'en'])
         full.locator('[data-og7="sandbox-flow-steps"] li')
       ).toHaveCount(7);
       await expect(
-        full.locator('[data-og7="sandbox-flow-human-action"]')
+        page.locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-flow-human-action"]'
+        )
       ).toHaveAttribute(
         'href',
         '/admin/fundraiser/sponsors?sponsorshipId=' +
@@ -153,7 +179,9 @@ for (const locale of ['fr-CA', 'en'])
           '&tab=publication'
       );
       await expect(
-        full.locator('[data-og7="sandbox-flow-human-action"]')
+        page.locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-flow-human-action"]'
+        )
       ).toHaveAttribute('target', '_blank');
       expect(writes).toEqual([]);
       expect(
@@ -166,12 +194,46 @@ for (const locale of ['fr-CA', 'en'])
       await full.screenshot({
         path: info.outputPath(`guided-flow-${locale}-${width}.png`)
       });
-      await full.locator('[data-og7="sandbox-flow-pause"]').click();
-      await expect(status).toHaveAttribute('data-state', 'paused');
-      await expect(status).toBeFocused();
+      // Hold a background read to prove the user can stop an in-flight guide
+      // even when the independent payment-journey read has failed.
+      holdCapability = true;
+      try {
+        await expect.poll(() => capabilityHeld, { timeout: 10000 }).toBe(true);
+        failJourney = true;
+        await page.locator('[data-og7="simulation-refresh"]').click();
+        await expect(
+          lab.locator('[data-og7="simulation-tracking-error"]')
+        ).toBeVisible();
+        await expect(status).toHaveAttribute('data-state', 'unavailable');
+        await expect(
+          full.locator('[data-og7="sandbox-flow-steps"]')
+        ).toHaveCount(0);
+        await expect(lab.locator('progress')).toHaveCount(0);
+        await expect(
+          page.locator('[data-og7="sandbox-flow-human-action"]')
+        ).toHaveCount(0);
+        const pause = full.locator('[data-og7="sandbox-flow-pause"]');
+        await expect(pause).toBeVisible();
+        await pause.focus();
+        await page.keyboard.press('Enter');
+        await expect(status).toHaveAttribute('data-state', 'paused');
+        await expect(status).toBeFocused();
+        await expect(
+          full.locator('[data-og7="sandbox-flow-start"]')
+        ).toBeDisabled();
+        await expect(
+          full.locator('[data-og7="sandbox-flow-accept"]')
+        ).toBeDisabled();
+      } finally {
+        releaseCapability?.();
+      }
+      failJourney = false;
+      await page.locator('[data-og7="simulation-refresh"]').click();
       await expect(
-        full.locator('[data-og7="sandbox-flow-start"]')
-      ).toBeDisabled();
+        lab.locator('[data-og7="simulation-tracking-error"]')
+      ).toHaveCount(0);
+      await expect(status).toHaveAttribute('data-state', 'paused');
+      expect(writes).toEqual([]);
       const retained = await page.evaluate(() =>
         sessionStorage.getItem('og7-sandbox-full-flow:v1')
       );
@@ -202,7 +264,7 @@ for (const locale of ['fr-CA', 'en']) {
       await opener.focus();
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('dialog', {
-        name: locale === 'en' ? 'Simulation turbine' : 'Turbine Simulation',
+        name: 'Turbine / Simulation',
         exact: true
       });
       await expect(dialog).toBeVisible();
@@ -293,6 +355,10 @@ for (const locale of ['fr-CA', 'en']) {
       );
       let completed = 1;
       let failJourney = false;
+      let publicationReason = 'publication_scheduled';
+      let publicationState = 'pending';
+      let responsibility = 'platform';
+      let humanNext = true;
       await page.route('**/api/admin/payment-journey*', (route) =>
         route.fulfill({
           status: failJourney ? 503 : 200,
@@ -306,14 +372,14 @@ for (const locale of ['fr-CA', 'en']) {
               amountMinor: 1500,
               currency: 'CAD',
               paymentStatus: 'paid',
-              state: 'waiting',
+              state: humanNext ? 'action_required' : 'waiting',
               completed,
               total: 3,
               steps: [
                 {
                   id: 'payment',
                   state: 'complete',
-                  reason: 'payment_complete',
+                  reason: 'payment_confirmed',
                   adminUrl: '/admin/fundraiser/contributions'
                 },
                 {
@@ -325,12 +391,18 @@ for (const locale of ['fr-CA', 'en']) {
                 },
                 {
                   id: 'publication',
-                  state: 'pending',
-                  reason: 'publication_scheduled',
+                  state: publicationState,
+                  reason: publicationReason,
+                  responsibility,
                   adminUrl: '/admin/fundraiser/publications/automation'
                 }
               ],
-              next: null
+              next: humanNext
+                ? {
+                    reason: 'identity_missing',
+                    adminUrl: '/admin/fundraiser/sponsors'
+                  }
+                : null
             }
           }
         })
@@ -348,21 +420,34 @@ for (const locale of ['fr-CA', 'en']) {
       await page.locator('[data-og7="engine-simulation"]').click();
       const lab = page.locator('[data-og7="simulation-lab"]');
       await expect(
-        lab.locator('[data-og7="sandbox-payment-kind"]')
+        lab.locator('[data-og7="simulation-resource-option"]').first()
       ).toBeDisabled();
-      const create = lab.locator('[data-og7="sandbox-payment-create"]');
+      await expect(
+        lab.locator('[data-og7="simulation-random"]')
+      ).toBeDisabled();
+      const create = page.locator(
+        '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+      );
       await expect(create).toBeDisabled();
-      await lab.locator('[data-og7="sandbox-payment-accept"]').check();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'
+        )
+        .check();
       await create.click();
       await expect(
         lab.locator('[data-og7="sandbox-payment-state"]')
       ).toHaveAttribute('data-state', 'confirmed');
       await expect(lab).toContainText('SYNTHETIC-SIM1');
       await expect(
-        lab.locator('[data-og7="sandbox-payment-open-journey"]')
+        page.locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-payment-open-journey"]'
+        )
       ).toBeVisible();
       await expect(
-        lab.locator('[data-og7="sandbox-payment-open-supplier"]')
+        page.locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-payment-open-supplier"]'
+        )
       ).toHaveCount(1);
       expect(writes).toEqual([]);
       expect(providerCalls).toEqual([]);
@@ -372,6 +457,19 @@ for (const locale of ['fr-CA', 'en']) {
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('33 %');
+      const identity = timeline.locator('li').nth(1);
+      await expect(identity).toHaveAttribute('data-activity', 'attention');
+      await expect(
+        identity.locator('[data-og7="status-light"]')
+      ).toHaveAttribute('data-tone', 'attention');
+      await expect(identity).toContainText(
+        locale === 'en' ? 'Your action needed' : 'À vous de jouer'
+      );
+      await expect(timeline.locator('[aria-current]')).toHaveCount(0);
+      // A pending step alone provides no proof of human work or active processing.
+      humanNext = false;
+      await page.locator('[data-og7="simulation-refresh"]').click();
+      await expect(identity).toHaveAttribute('data-activity', 'unknown');
       completed = 2;
       // The automatic read updates the panel without any simulated provider call.
       await expect(lab.locator('progress')).toHaveAttribute('value', '2', {
@@ -380,15 +478,48 @@ for (const locale of ['fr-CA', 'en']) {
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('66 %');
+      const publication = timeline.locator('li').last();
+      await expect(timeline.locator('[aria-current]')).toHaveCount(0);
+      await expect(publication).toHaveAttribute('data-activity', 'unknown');
+      publicationReason = 'publication_publishing';
+      await page.locator('[data-og7="simulation-refresh"]').click();
+      await expect(publication).toHaveAttribute('aria-current', 'step');
+      await expect(publication).toHaveAttribute('data-activity', 'running');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(
+        await publication
+          .locator('[data-og7="simulation-step-beacon"]')
+          .evaluate((el) => getComputedStyle(el).animationName)
+      ).toBe('none');
+      publicationReason = 'publication_authorization_required';
+      responsibility = 'admin';
+      await page.locator('[data-og7="simulation-refresh"]').click();
+      await expect(publication).toHaveAttribute('data-activity', 'attention');
+      await expect(timeline.locator('[aria-current]')).toHaveCount(0);
+      publicationState = 'error';
+      publicationReason = 'publication_failed';
+      await page.locator('[data-og7="simulation-refresh"]').click();
+      await expect(publication).toHaveAttribute('data-activity', 'error');
+      await expect(
+        lab.locator('[data-og7="simulation-result-title"]')
+      ).toHaveText(locale === 'en' ? 'Result needs checking' : /v.rifier/);
       failJourney = true;
-      await lab.locator('[data-og7="simulation-refresh"]').click();
+      await page
+        .locator(
+          '[data-og7="simulation-footer"] [data-og7="simulation-refresh"]'
+        )
+        .click();
       await expect(
         lab.locator('[data-og7="simulation-tracking-error"]')
       ).toBeVisible();
       await expect(timeline).toHaveCount(0);
       await expect(lab.locator('progress')).toHaveCount(0);
       failJourney = false;
-      await lab.locator('[data-og7="simulation-refresh"]').click();
+      await page
+        .locator(
+          '[data-og7="simulation-footer"] [data-og7="simulation-refresh"]'
+        )
+        .click();
       await expect(timeline.locator('li')).toHaveCount(3);
       expect(writes).toEqual([]);
       expect(providerCalls).toEqual([]);
@@ -402,9 +533,13 @@ for (const locale of ['fr-CA', 'en']) {
       await page.getByRole('dialog').screenshot({
         path: info.outputPath(`simulation-tracking-${locale}-${width}.png`)
       });
-      await lab.locator('[data-og7="sandbox-payment-new"]').click();
+      await page
+        .locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-payment-new"]'
+        )
+        .click();
       await expect(
-        lab.locator('[data-og7="sandbox-payment-kind"]')
+        lab.locator('[data-og7="simulation-resource-option"]').first()
       ).toBeEnabled();
       await expect(create).toBeDisabled();
       expect(
@@ -415,6 +550,640 @@ for (const locale of ['fr-CA', 'en']) {
     });
   }
 }
+
+for (const locale of ['fr-CA', 'en'])
+  for (const width of [390, 1440]) {
+    test(`Simulation console separates personal progress from scenario proof in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page);
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        sessionStorage.setItem(
+          'og7-admin-sandbox-checkout:v1',
+          JSON.stringify({
+            checkoutId: 'cs_test_console_personal',
+            kind: 'personal_support',
+            amountMinor: 2500,
+            publicConsent: false
+          })
+        );
+      }, locale);
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      await page.route('**/api/admin/contributions*', (route) =>
+        route.fulfill({
+          json: {
+            contributions: [
+              {
+                id: engineSponsorId,
+                stripe_session_id: 'cs_test_console_personal',
+                currency: 'CAD',
+                payment_status: 'paid'
+              }
+            ]
+          }
+        })
+      );
+      let mismatch = true;
+      await page.route('**/api/admin/payment-journey*', (route) =>
+        route.fulfill({
+          json: {
+            status: 'ok',
+            generatedAt: '2026-12-03T15:27:09Z',
+            journey: {
+              contributionId: engineSponsorId,
+              reference: 'SYNTHETIC-PERSONAL',
+              contributionType: mismatch
+                ? 'sponsorship_interest'
+                : 'personal_support',
+              amountMinor: mismatch ? 1500 : 2500,
+              currency: 'CAD',
+              paymentStatus: 'paid',
+              state: 'complete',
+              completed: 2,
+              total: 2,
+              steps: [
+                {
+                  id: 'payment',
+                  state: 'complete',
+                  reason: 'personal_complete',
+                  adminUrl: '/admin/fundraiser/contributions'
+                },
+                {
+                  id: 'communications',
+                  state: 'complete',
+                  reason: 'email_complete',
+                  adminUrl: '/admin/fundraiser/contributions'
+                }
+              ],
+              next: null
+            }
+          }
+        })
+      );
+      const providerCalls: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.url().includes('/__sandbox/stripe/') &&
+          request.method() === 'POST'
+        )
+          providerCalls.push(request.url());
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const opener = page.locator('[data-og7="engine-simulation"]');
+      await opener.click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Turbine / Simulation',
+        exact: true
+      });
+      expect(
+        (await dialog.locator(':scope > header').boundingBox())!.height
+      ).toBeLessThan(110);
+      const lab = dialog.locator('[data-og7="simulation-lab"]');
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'
+        )
+        .check();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+        )
+        .click();
+      await expect(
+        lab.locator('[data-og7="simulation-unconfirmed"]')
+      ).toBeVisible();
+      await expect(
+        lab.getByRole('heading', {
+          name:
+            locale === 'en' ? 'Result needs checking' : 'Résultat à vérifier'
+        })
+      ).toBeVisible();
+      await expect(lab.locator('[data-og7="simulation-tracker"]')).toHaveCount(
+        0
+      );
+      mismatch = false;
+      // Reconcile the same retained request, with no new Checkout or provider retry.
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+        )
+        .click();
+      await expect(lab.locator('[data-og7="simulation-scenario"]')).toHaveText(
+        locale === 'en' ? 'Personal support' : 'Soutien personnel'
+      );
+      await expect(lab.locator('progress')).toHaveAttribute('value', '2');
+      await expect(lab.locator('progress')).toHaveAttribute('max', '2');
+      await expect(
+        lab.locator('[data-og7="simulation-tracker"]')
+      ).toContainText('100 %');
+      await expect(
+        lab.locator('[data-og7="simulation-result-title"]')
+      ).toHaveText(locale === 'en' ? 'Journey finished' : 'Parcours terminé');
+      await expect(
+        lab.locator('[data-og7="simulation-scenario-evidence"]')
+      ).toContainText(locale === 'en' ? 'does not establish' : 'ne suffit pas');
+      await expect(
+        lab.locator('[data-og7="simulation-timeline"] li')
+      ).toHaveCount(2);
+      await expect(lab.locator('[data-og7="sandbox-full-flow"]')).toHaveCount(
+        0
+      );
+      await expect(lab.locator('[aria-current]')).toHaveCount(0);
+      const help = lab.locator('details').first();
+      await expect(help).not.toHaveAttribute('open', '');
+      await help.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      await expect(help).toHaveAttribute('open', '');
+      const content = dialog.locator('[data-og7="admin-drawer-content"]');
+      const footer = dialog.locator('[data-og7="simulation-footer"]');
+      const before = await footer.boundingBox();
+      await content.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      const after = await footer.boundingBox();
+      expect(Math.abs(before!.y - after!.y)).toBeLessThan(2);
+      expect(after!.y + after!.height).toBeLessThanOrEqual(901);
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
+      expect(
+        (await new AxeBuilder({ page }).include('dialog[open]').analyze())
+          .violations
+      ).toEqual([]);
+      await help.locator('summary').click();
+      await content.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      await dialog.screenshot({
+        path: info.outputPath(`simulation-console-${locale}-${width}.png`)
+      });
+      expect(writes).toEqual([]);
+      expect(providerCalls).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
+    });
+  }
+
+for (const locale of ['fr-CA', 'en'])
+  for (const width of [390, 1440]) {
+    test(`Simulation configuration randomizes admissible presets without confirming or injecting in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page);
+      const payment = await sandboxPaymentFixtures(page);
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        Math.random = () => 0.999999;
+      }, locale);
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      await page.route('**/api/sponsorship-charter', (route) =>
+        route.fulfill({
+          json: {
+            active: true,
+            policyVersion: 'synthetic-configuration-policy',
+            fingerprint: 'a'.repeat(64),
+            text: {
+              fr: 'Conditions fictives à examiner.',
+              en: 'Synthetic terms to review.'
+            }
+          }
+        })
+      );
+      let releaseOffer: (() => void) | undefined;
+      const heldOffer = new Promise<void>((resolve) => {
+        releaseOffer = resolve;
+      });
+      let holdOffer = true;
+      let failOffer = false;
+      await page.route('**/api/sponsorship-offer?*', async (route) => {
+        if (holdOffer) await heldOffer;
+        if (failOffer)
+          await route.fulfill({
+            status: 503,
+            json: { error: 'synthetic_unavailable' }
+          });
+        else await route.fallback();
+      });
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      const opener = page.locator('[data-og7="engine-simulation"]');
+      await opener.click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Turbine / Simulation',
+        exact: true
+      });
+      const configuration = dialog.locator(
+        '[data-og7="simulation-configuration"]'
+      );
+      const launch = dialog.locator('[data-og7="simulation-launch-panel"]');
+      const accept = launch.locator('[data-og7="sandbox-payment-accept"]');
+      const create = launch.locator('[data-og7="sandbox-payment-create"]');
+      const random = configuration.locator('[data-og7="simulation-random"]');
+      const resource = (kind: string) =>
+        configuration.locator(
+          '[data-og7="simulation-resource-option"][data-og7-id="' + kind + '"]'
+        );
+      const amount = (value: number) =>
+        configuration.locator(
+          '[data-og7="simulation-amount-option"][data-og7-id="' + value + '"]'
+        );
+      const summary = configuration.locator(
+        '[data-og7="simulation-resource-summary"]'
+      );
+      const circuit = configuration.locator(
+        '[data-og7="simulation-projected-circuit"]'
+      );
+      await expect(resource('personal_support')).toBeChecked();
+      await expect(amount(25)).toBeChecked();
+      await expect(create).toBeDisabled();
+      await expect(configuration.locator('select')).toHaveCount(0);
+      await expect(circuit.locator('li')).toHaveCount(3);
+      await accept.check();
+      await expect(create).toBeEnabled();
+      await amount(25).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(amount(50)).toBeChecked();
+      await expect(summary).toContainText('50');
+      await expect(accept).not.toBeChecked();
+      await accept.check();
+      await random.click();
+      try {
+        await expect(resource('sponsorship_interest')).toBeChecked();
+        await expect(amount(15)).toBeChecked();
+        await expect(summary).toContainText('15');
+        await expect(random).toBeDisabled();
+        await expect(resource('personal_support')).toBeDisabled();
+        await expect(accept).not.toBeChecked();
+        await expect(accept).toBeDisabled();
+        await expect(create).toBeDisabled();
+        expect(payment.attempts).toEqual([]);
+        expect(payment.providerCalls).toEqual([]);
+      } finally {
+        holdOffer = false;
+        releaseOffer?.();
+      }
+      await expect(random).toBeEnabled();
+      await expect(random).toBeFocused();
+      await expect(
+        configuration.locator('[data-og7="simulation-random-notice"]')
+      ).toContainText(
+        locale === 'en'
+          ? 'New configuration generated'
+          : 'Nouvelle configuration générée'
+      );
+      await expect(circuit.locator('li')).toHaveCount(5);
+      await expect(
+        configuration.locator('progress, [data-state="complete"]')
+      ).toHaveCount(0);
+      await expect(
+        configuration.locator('[data-og7="simulation-charter"]')
+      ).toContainText(
+        locale === 'en' ? 'Synthetic terms' : 'Conditions fictives'
+      );
+      await expect(
+        configuration.locator('[data-og7="simulation-projected-benefits"]')
+      ).toBeVisible();
+      await accept.check();
+      await amount(10).check();
+      await expect(accept).not.toBeChecked();
+      await expect(random).toBeEnabled();
+      failOffer = true;
+      await amount(5).check();
+      await expect(
+        configuration.locator('[data-og7="simulation-conditions-refresh"]')
+      ).toBeVisible();
+      await accept.check();
+      await expect(create).toBeDisabled();
+      await expect(
+        configuration.locator('[data-og7="simulation-projected-benefits"]')
+      ).toHaveCount(0);
+      failOffer = false;
+      await configuration
+        .locator('[data-og7="simulation-conditions-refresh"]')
+        .click();
+      await expect(random).toBeEnabled();
+      await expect(accept).not.toBeChecked();
+      await accept.check();
+      await configuration
+        .locator('[data-og7="sandbox-payment-public-consent"]')
+        .uncheck();
+      await expect(accept).not.toBeChecked();
+      await resource('personal_support').check();
+      await expect(circuit.locator('li')).toHaveCount(3);
+      await expect(
+        configuration.locator('[data-og7="simulation-projected-benefits"]')
+      ).toHaveCount(0);
+      await expect(
+        configuration.locator('[data-og7="simulation-charter"]')
+      ).toHaveCount(0);
+      await resource('sponsorship_interest').check();
+      await expect(random).toBeEnabled();
+      await amount(15).check();
+      await expect(random).toBeEnabled();
+      await configuration
+        .locator('[data-og7="sandbox-payment-public-consent"]')
+        .check();
+      await accept.check();
+      await expect(create).toBeEnabled();
+      const content = dialog.locator('[data-og7="admin-drawer-content"]');
+      await content.evaluate((el) => {
+        el.scrollTop = 0;
+      });
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
+      expect(
+        (await new AxeBuilder({ page }).include('dialog[open]').analyze())
+          .violations
+      ).toEqual([]);
+      await dialog.screenshot({
+        path: info.outputPath(`simulation-configuration-${locale}-${width}.png`)
+      });
+      expect(payment.attempts).toEqual([]);
+      expect(payment.providerCalls).toEqual([]);
+      expect(writes).toEqual([]);
+      let releaseProvider: (() => void) | undefined;
+      payment.providerGate = new Promise<void>((resolve) => {
+        releaseProvider = resolve;
+      });
+      await create.click();
+      try {
+        await expect(create).toBeDisabled();
+        await expect(random).toBeDisabled();
+        await expect(amount(10)).toBeDisabled();
+        await create.evaluate((el) => (el as HTMLButtonElement).click());
+        expect(payment.attempts).toHaveLength(1);
+        expect(payment.attempts[0].input).toMatchObject({
+          amount: 15,
+          contributionType: 'sponsorship_interest',
+          publicDisplayConsent: true,
+          nonCharityAcknowledged: true,
+          charterAcceptance: {
+            accepted: true,
+            policyVersion: 'synthetic-configuration-policy',
+            fingerprint: 'a'.repeat(64)
+          }
+        });
+      } finally {
+        releaseProvider?.();
+      }
+      await expect(
+        dialog.locator('[data-og7="simulation-tracker"]')
+      ).toBeVisible();
+      expect(payment.providerCalls).toHaveLength(1);
+      await dialog.locator('[data-og7="sandbox-payment-new"]').click();
+      await expect(random).toBeEnabled();
+      await expect(accept).not.toBeChecked();
+      expect(payment.attempts).toHaveLength(1);
+      expect(writes).toEqual([
+        'POST ' + new URL('/api/checkout-sessions', page.url()).href
+      ]);
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
+    });
+  }
+
+for (const locale of ['fr-CA', 'en'])
+  for (const width of [390, 1440]) {
+    test(`Sandbox fixture requires confirmation and reconciles a lost response without replay in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page, 'cookie');
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        sessionStorage.setItem(
+          'og7-admin-sandbox-checkout:v1',
+          JSON.stringify({
+            checkoutId: 'cs_test_fixture_ui',
+            kind: 'sponsorship_interest',
+            amountMinor: 1500,
+            publicConsent: true
+          })
+        );
+      }, locale);
+      await page.route('**/api/admin/auth/current', (route) =>
+        route.fulfill({
+          json: {
+            id: 'synthetic-owner',
+            sessionId: 'synthetic-session',
+            displayName: 'Synthetic owner',
+            role: 'owner',
+            expiresAt: '2099-01-01T00:00:00Z'
+          }
+        })
+      );
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      await page.route('**/api/admin/contributions*', (route) =>
+        route.fulfill({
+          json: {
+            contributions: [
+              {
+                id: engineSponsorId,
+                stripe_session_id: 'cs_test_fixture_ui',
+                currency: 'CAD',
+                payment_status: 'paid'
+              }
+            ]
+          }
+        })
+      );
+      await page.route('**/api/admin/payment-journey*', (route) =>
+        route.fulfill({
+          json: {
+            status: 'ok',
+            generatedAt: new Date().toISOString(),
+            journey: {
+              contributionId: engineSponsorId,
+              reference: 'SYNTHETIC-FIXTURE',
+              contributionType: 'sponsorship_interest',
+              amountMinor: 1500,
+              currency: 'CAD',
+              paymentStatus: 'paid',
+              state: 'action_required',
+              completed: 1,
+              total: 2,
+              steps: [],
+              next: null
+            }
+          }
+        })
+      );
+      let result: import('@openg7/funding-core').SandboxFixtureReceipt | null =
+        null;
+      let release: (() => void) | undefined;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let commands = 0;
+      let conflict = true;
+      let serverVersion = 'v1';
+      const requestIds = new Set<string>();
+      await page.route('**/api/admin/engine-room/sandbox-fixture?*', (route) =>
+        route.fulfill({
+          json: { canFill: true, version: serverVersion, receipt: result }
+        })
+      );
+      await page.route(
+        '**/api/admin/engine-room/sandbox-fixture',
+        async (route) => {
+          commands++;
+          const input = route.request().postDataJSON();
+          expect(input).toMatchObject({
+            contributionId: engineSponsorId,
+            confirmation: engineSponsorId,
+            expectedVersion: serverVersion
+          });
+          expect(input.requestId).toMatch(/^[0-9a-f-]{36}$/);
+          requestIds.add(input.requestId);
+          if (conflict) {
+            conflict = false;
+            serverVersion = 'v2';
+            await route.fulfill({
+              status: 409,
+              json: { code: 'SANDBOX_FIXTURE_VERSION_CONFLICT' }
+            });
+            return;
+          }
+          await pending;
+          result = {
+            contributionId: engineSponsorId,
+            requestId: input.requestId,
+            status: 'complete',
+            fields: ['sponsor_company_name'],
+            assets: [
+              { kind: 'logo', assetId: 'synthetic-logo' },
+              { kind: 'supporting_image', assetId: 'synthetic-photo1' },
+              { kind: 'supporting_image', assetId: 'synthetic-photo2' }
+            ],
+            skipped: 0
+          };
+          await route.abort('failed');
+        }
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      const opener = page.locator('[data-og7="engine-simulation"]');
+      await opener.click();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'
+        )
+        .check();
+      await page
+        .locator(
+          '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+        )
+        .click();
+      const fixture = page.locator('[data-og7="sandbox-fixture"]');
+      const state = fixture.locator('[data-og7="sandbox-fixture-state"]');
+      const fill = fixture.locator('[data-og7="sandbox-fixture-fill"]');
+      await expect(state).toHaveAttribute('data-state', 'ready');
+      await expect(fill).toBeDisabled();
+      await page.locator('[data-og7="sandbox-flow-accept"]').check();
+      await expect(
+        page.locator('[data-og7="sandbox-flow-start"]')
+      ).toBeEnabled();
+      await fixture.locator('[data-og7="sandbox-fixture-accept"]').check();
+      await fill.click();
+      await expect(state).toHaveAttribute('data-state', 'stale');
+      await expect(fill).toHaveCount(0);
+      await fixture.locator('[data-og7="sandbox-fixture-refresh"]').click();
+      await expect(state).toHaveAttribute('data-state', 'ready');
+      await expect(
+        fixture.locator('[data-og7="sandbox-fixture-accept"]')
+      ).not.toBeChecked();
+      await fixture.locator('[data-og7="sandbox-fixture-accept"]').check();
+      await fill.focus();
+      await page.keyboard.press('Enter');
+      try {
+        await expect(state).toHaveAttribute('data-state', 'working');
+        await expect(state).toBeFocused();
+        await expect(fill).toHaveCount(0);
+        await expect(
+          page.locator('[data-og7="sandbox-flow-start"]')
+        ).toBeDisabled();
+        await expect(
+          page.locator(
+            '[data-og7="simulation-footer"] [data-og7="sandbox-payment-new"]'
+          )
+        ).toBeDisabled();
+      } finally {
+        release?.();
+      }
+      await expect(state).toHaveAttribute('data-state', 'unknown');
+      await expect(fill).toHaveCount(0);
+      const read = fixture.locator('[data-og7="sandbox-fixture-refresh"]');
+      await read.click();
+      await expect(state).toHaveAttribute('data-state', 'complete');
+      await expect(state).toBeFocused();
+      await expect(
+        fixture.locator('[data-og7="sandbox-fixture-result"]')
+      ).toContainText('3');
+      await expect(
+        fixture.locator('[data-og7="sandbox-fixture-open-media"]')
+      ).toHaveAttribute(
+        'href',
+        '/admin/fundraiser/sponsors?sponsorshipId=' +
+          engineSponsorId +
+          '&tab=media'
+      );
+      await read.click();
+      await expect(state).toHaveAttribute('data-state', 'complete');
+      expect(commands).toBe(2);
+      expect(requestIds.size).toBe(2);
+      expect(writes).toEqual([
+        'POST ' +
+          new URL('/api/admin/engine-room/sandbox-fixture', page.url()).href,
+        'POST ' +
+          new URL('/api/admin/engine-room/sandbox-fixture', page.url()).href
+      ]);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="sandbox-fixture"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      await fixture.screenshot({
+        path: info.outputPath(`sandbox-fixture-${locale}-${width}.png`)
+      });
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
+      await opener.click();
+      await expect(state).toHaveAttribute('data-state', 'complete');
+      expect(commands).toBe(2);
+    });
+  }
 
 for (const input of ['pointer', 'keyboard'] as const) {
   test(`turbine and destination selection retains scroll and URL scope with ${input}`, async ({

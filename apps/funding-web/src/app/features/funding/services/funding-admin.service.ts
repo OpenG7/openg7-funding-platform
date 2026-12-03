@@ -468,6 +468,14 @@ export class FundingAdminService {
   sandboxFlowCapability(contributionId?: string) {
     return this.publicationsClient.sandboxFlowCapability(contributionId);
   }
+  sandboxFixture(contributionId: string, requestId?: string) {
+    return this.publicationsClient.sandboxFixture(contributionId, requestId);
+  }
+  fillSandboxFixture(
+    input: import('@openg7/funding-core').SandboxFixtureRequest
+  ) {
+    return this.publicationsClient.fillSandboxFixture(input);
+  }
   engineRoom(
     scope: import('@openg7/funding-core').EngineRoomScope = {}
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {

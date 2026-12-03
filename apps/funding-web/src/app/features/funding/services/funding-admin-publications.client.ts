@@ -35,6 +35,37 @@ import {
 
 /** Funding admin publication preparation and delivery endpoints; authentication belongs to the shared session. */
 export class FundingAdminPublicationsClient {
+  async sandboxFixture(
+    contributionId: string,
+    requestId?: string
+  ): Promise<import('@openg7/funding-core').SandboxFixtureObservation> {
+    return this.session.requestAdminData(
+      '/admin/engine-room/sandbox-fixture?' +
+        new URLSearchParams({
+          contributionId,
+          ...(requestId ? { requestId } : {})
+        }),
+      { auth: 'saved', cache: 'no-store' }
+    );
+  }
+  async fillSandboxFixture(
+    input: import('@openg7/funding-core').SandboxFixtureRequest
+  ): Promise<import('@openg7/funding-core').SandboxFixtureReceipt> {
+    const response = await this.session.requestAdminJson(
+      '/admin/engine-room/sandbox-fixture',
+      {
+        auth: 'saved',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: input
+      }
+    );
+    if (!response.ok) {
+      const { code } = await errorDetailsFromResponse(response);
+      throw new AdminDashboardRequestError(response.status, undefined, code);
+    }
+    return response.json();
+  }
   async sandboxFlowCapability(
     contributionId?: string
   ): Promise<import('@openg7/funding-core').SandboxFlowCapability> {

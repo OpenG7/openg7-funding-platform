@@ -33,12 +33,24 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
   await page.locator('[data-og7="engine-simulation"]').click();
   const lab = page.locator('[data-og7="simulation-lab"]');
   await lab
-    .locator('[data-og7="sandbox-payment-kind"]')
-    .selectOption('sponsorship_interest');
-  await lab.locator('[data-og7="sandbox-payment-amount"]').selectOption('15');
+    .locator(
+      '[data-og7="simulation-resource-option"][data-og7-id="sponsorship_interest"]'
+    )
+    .check();
+  await lab
+    .locator('[data-og7="simulation-amount-option"][data-og7-id="15"]')
+    .check();
   await lab.locator('[data-og7="sandbox-payment-public-consent"]').check();
-  await lab.locator('[data-og7="sandbox-payment-accept"]').check();
-  await lab.locator('[data-og7="sandbox-payment-create"]').click();
+  await page
+    .locator(
+      '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'
+    )
+    .check();
+  await page
+    .locator(
+      '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
+    )
+    .click();
   const payment = lab.locator('[data-og7="sandbox-payment-state"]');
   await expect(payment).toHaveAttribute('data-state', 'confirmed');
   const id = (await payment.getAttribute('data-contribution-id'))!;

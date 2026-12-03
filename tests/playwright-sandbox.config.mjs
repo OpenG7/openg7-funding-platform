@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: './playwright',
   testMatch: [
     'admin-sandbox-acceptance.spec.ts',
+    'admin-sandbox-fixture.spec.ts',
     'admin-sandbox-full-flow.spec.ts'
   ],
   outputDir: '../test-results/admin-sandbox/browser',

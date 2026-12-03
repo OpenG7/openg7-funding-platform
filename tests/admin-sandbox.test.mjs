@@ -9,6 +9,8 @@ import { promisify } from 'node:util';
 
 import {
   assertSandboxCleanupLabels,
+  assertSandboxBuilder,
+  sandboxBuildDefinition,
   cleanupSandboxResources,
   listenForSandboxStop,
   sandboxComposeArgs,
@@ -47,6 +49,199 @@ const options = () => ({
   moderationNginxFile: join(temporary, 'nginx-oidc.conf'),
   manifestFile: join(temporary, 'openg7-sandbox.json'),
   nginxFile: join(temporary, 'nginx.conf')
+});
+
+test('verification leaves stdin free for its browser runner instead of attaching a competing pipe reader', () => {
+  const input = new PassThrough();
+  let stops = 0;
+  const detach = listenForSandboxStop(
+    input,
+    () => {
+      stops++;
+    },
+    { enabled: false }
+  );
+  try {
+    assert.equal(input.listenerCount('data'), 0);
+    input.write('stop\n');
+    assert.equal(stops, 0);
+    assert.equal(input.read().toString(), 'stop\n');
+    detach();
+  } finally {
+    input.destroy();
+  }
+});
+
+test('sandbox caches cannot inherit a remote builder or disable BuildKit', () => {
+  const input = options();
+  Object.assign(input.parent, {
+    ProgramData: 'C:/ProgramData',
+    ProgramFiles: 'C:/Program Files',
+    BUILDX_BUILDER: 'remote-builder',
+    DOCKER_BUILDKIT: '0',
+    COMPOSE_BAKE: 'false'
+  });
+  const env = sandboxEnvironment(input);
+  assert.equal(env.ProgramData, input.parent.ProgramData);
+  assert.equal(env.ProgramFiles, input.parent.ProgramFiles);
+  assert.equal(env.BUILDX_BUILDER, undefined);
+  assert.equal(env.DOCKER_BUILDKIT, '1');
+  assert.equal(env.COMPOSE_BAKE, undefined);
+  const local = {
+    name: 'desktop-linux',
+    endpoint: 'npipe:////./pipe/docker_engine'
+  };
+  const description =
+    'Name: desktop-linux\nDriver: docker\nNodes:\nName: desktop-linux\nEndpoint: desktop-linux\n';
+  assert.doesNotThrow(() => assertSandboxBuilder(description, local));
+  assert.doesNotThrow(() =>
+    assertSandboxBuilder(
+      description.replace(
+        'Endpoint: desktop-linux',
+        'Endpoint: ' + local.endpoint
+      ),
+      local
+    )
+  );
+  for (const invalid of [
+    '',
+    description.replace('Name: desktop-linux', 'Name: remote-builder'),
+    description.replace('Driver: docker', 'Driver: remote'),
+    description.replace('Driver: docker', 'Driver: docker-container'),
+    description.replace(
+      'Endpoint: desktop-linux',
+      'Endpoint: ssh://external.example.test'
+    ),
+    description + 'Endpoint: desktop-linux\n'
+  ])
+    assert.throws(
+      () => assertSandboxBuilder(invalid, local),
+      /built-in Buildx/
+    );
+});
+
+test('sandbox builds only its required images while always migrating a fresh unseeded DB', async () => {
+  for (const preflight of [false, true]) {
+    const calls = [];
+    await sandboxStages({
+      preflight,
+      run: async (command, args) => calls.push([command, ...args]),
+      node: 'node',
+      ready: async () => {},
+      waitForStop: async () => {},
+      cleanup: async () => {}
+    });
+    const build = calls.findIndex((call) => call[2] === 'build');
+    assert.deepEqual(calls[build], [
+      'docker',
+      'compose',
+      'build',
+      'api',
+      'web',
+      'stripe-stub',
+      ...(preflight ? ['preflight-api'] : [])
+    ]);
+    assert.ok(
+      calls.findIndex((call) => call.includes('scripts/db-migrate.mjs')) > build
+    );
+    assert.equal(
+      calls.some((call) => call.includes('scripts/e2e-seed.mjs')),
+      false
+    );
+  }
+});
+
+test('the Bake graph has only explicit checkout inputs and project-owned image tags', () => {
+  for (const preflightRoot of [undefined, join(root, 'synthetic-preflight')]) {
+    const graph = sandboxBuildDefinition({ ...options(), preflightRoot });
+    const names = [
+      'api',
+      'web',
+      'stripe-stub',
+      ...(preflightRoot ? ['preflight-api'] : [])
+    ];
+    assert.deepEqual(graph.group.default.targets, names);
+    for (const name of names) {
+      const target = graph.target[name];
+      assert.equal(
+        target.context,
+        name === 'preflight-api' ? preflightRoot : root
+      );
+      assert.deepEqual(target.tags, [
+        project + '-' + (name === 'preflight-api' ? 'preflight' : name)
+      ]);
+      assert.deepEqual(
+        Object.keys(target).sort(),
+        [
+          'context',
+          'dockerfile',
+          'tags',
+          ...(['api', 'web'].includes(name) ? ['target'] : [])
+        ].sort()
+      );
+    }
+    assert.doesNotMatch(
+      JSON.stringify(graph),
+      /forbidden|SECRET|DATABASE_URL|\.env/
+    );
+  }
+  for (const invalid of [
+    { root: '.', project },
+    { root, project: 'production' },
+    { root, project, preflightRoot: '../preflight' }
+  ])
+    assert.throws(() => sandboxBuildDefinition(invalid));
+});
+
+test('custom sandbox builds load images before startup and Compose never implicitly rebuilds them', async () => {
+  const calls = [];
+  await sandboxStages({
+    preflight: true,
+    run: async (command, args) => calls.push([command, ...args]),
+    build: async (services) => calls.push(['bake', ...services]),
+    node: 'node',
+    ready: async () => {},
+    waitForStop: async () => {},
+    cleanup: async () => {}
+  });
+  assert.deepEqual(calls[0], ['docker', 'compose', 'config', '--quiet']);
+  assert.deepEqual(calls[1], [
+    'bake',
+    'api',
+    'web',
+    'stripe-stub',
+    'preflight-api'
+  ]);
+  for (const call of calls.filter((entry) => entry[2] === 'up'))
+    assert.ok(call.includes('--no-build'));
+  assert.equal(
+    calls.some((call) => call[2] === 'build'),
+    false
+  );
+  let cleaned = false;
+  const refused = [];
+  await assert.rejects(
+    sandboxStages({
+      run: async (command, args) => refused.push([command, ...args]),
+      build: async () => {
+        throw new Error('Synthetic builder failure');
+      },
+      node: 'node',
+      ready: async () => {
+        throw new Error('Unexpected readiness');
+      },
+      waitForStop: async () => {},
+      cleanup: async () => {
+        cleaned = true;
+      }
+    }),
+    /Synthetic builder failure/
+  );
+  assert.equal(cleaned, true);
+  assert.equal(
+    refused.some((call) => call.includes('scripts/db-migrate.mjs')),
+    false
+  );
 });
 
 test('optional Preflight stays in the same explicit disposable project with sanitized environment', async () => {

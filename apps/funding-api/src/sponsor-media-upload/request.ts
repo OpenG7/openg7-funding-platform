@@ -20,6 +20,8 @@ export class SponsorMediaUploadError extends Error {
   }
 }
 export interface SponsorMediaAdminUploadInput {
+  /** Internal sandbox preparation only; the HTTP uploader never accepts this field. */
+  readonly fillOnly?: boolean;
   readonly requestId: string;
   readonly contributionId: string;
   readonly kind: SponsorMediaKind;
@@ -34,6 +36,7 @@ export const sponsorMediaUploadFingerprint = (
     .update(
       JSON.stringify({
         action: 'upload',
+        ...(input.fillOnly ? { fillOnly: true } : {}),
         contributionId: input.contributionId.toLowerCase(),
         kind: input.kind,
         originalFilename: input.filename,

@@ -16,7 +16,12 @@ export const sandboxBrowserArgs = Object.freeze([
 ]);
 
 /** A terminal or a pipe can request the same local shutdown; EOF is not a stop command. */
-export function listenForSandboxStop(input, requestStop) {
+export function listenForSandboxStop(
+  input,
+  requestStop,
+  { enabled = true } = {}
+) {
+  if (!enabled) return () => {};
   const lines = createInterface({
     input,
     terminal: false,
@@ -81,6 +86,7 @@ export function sandboxEnvironment(options) {
   const env = acceptanceEnvironment(acceptance);
   return {
     ...env,
+    DOCKER_BUILDKIT: '1',
     COMPOSE_FILE: sandboxComposeFiles(acceptance.root, !!preflightRoot).join(
       delimiter
     ),
@@ -98,6 +104,61 @@ export function sandboxEnvironment(options) {
     FUNDING_ADMIN_TOKEN: randomBytes(32).toString('base64url'),
     FUNDING_ADMIN_SESSION_SECRET: randomBytes(32).toString('base64url')
   };
+}
+
+/** Use only the selected local Docker context's built-in builder, never a saved remote builder. */
+export function assertSandboxBuilder(description, { name, endpoint }) {
+  const actualName = /^Name:\s*([^\r\n]+)/m.exec(description)?.[1].trim();
+  const driver = /^Driver:\s*([^\r\n]+)/m.exec(description)?.[1].trim();
+  const endpoints = [...description.matchAll(/^Endpoint:\s*([^\r\n]+)/gm)].map(
+    (match) => match[1].trim()
+  );
+  if (
+    actualName !== name ||
+    driver !== 'docker' ||
+    endpoints.length !== 1 ||
+    ![name, endpoint].includes(endpoints[0])
+  )
+    throw new Error(
+      'Sandbox builds require the selected local Docker context built-in Buildx builder.'
+    );
+}
+
+/** Build-only inputs: no Compose interpolation, .env, runtime credentials or shared image tags. */
+export function sandboxBuildDefinition({ root, project, preflightRoot }) {
+  if (!isAbsolute(root) || !/^og7-acceptance-[a-f0-9-]+$/.test(project))
+    throw new Error('Invalid sandbox build scope.');
+  if (preflightRoot !== undefined && !isAbsolute(preflightRoot))
+    throw new Error('Preflight build context must be absolute.');
+  const target = {
+    api: {
+      context: root,
+      dockerfile: 'tests/sandbox/Dockerfile',
+      target: 'api',
+      tags: [project + '-api']
+    },
+    web: {
+      context: root,
+      dockerfile: 'tests/sandbox/Dockerfile',
+      target: 'web',
+      tags: [project + '-web']
+    },
+    'stripe-stub': {
+      context: root,
+      dockerfile: 'tests/stripe-stub/Dockerfile',
+      tags: [project + '-stripe-stub']
+    },
+    ...(preflightRoot
+      ? {
+          'preflight-api': {
+            context: preflightRoot,
+            dockerfile: 'Dockerfile',
+            tags: [project + '-preflight']
+          }
+        }
+      : {})
+  };
+  return { group: { default: { targets: Object.keys(target) } }, target };
 }
 
 /** Freeze explicit Compose targets, including during teardown after an interruption. */
@@ -210,6 +271,7 @@ export async function cleanupSandboxResources({ project, readDocker, run }) {
 /** Interactive lifetime: no browser runner or financial fixture seed is invoked. */
 export async function sandboxStages({
   run,
+  build,
   node,
   ready,
   waitForStop,
@@ -224,8 +286,15 @@ export async function sandboxStages({
       throw new Error('Missing sandbox browser runner.');
     await prepareAcceptanceStack({
       run,
+      build,
       node,
       seed: false,
+      buildServices: [
+        'api',
+        'web',
+        'stripe-stub',
+        ...(preflight ? ['preflight-api'] : [])
+      ],
       services: [
         'api',
         'mailpit',
