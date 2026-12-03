@@ -3455,8 +3455,8 @@ for (const language of ['fr-CA', 'en'] as const) {
         await legend.locator('summary').click();
         await expect(legend).toContainText(
           language === 'fr-CA'
-            ? 'fonctionnement distant non vérifié'
-            : 'remote operation not verified'
+            ? 'état inconnu ou fonctionnement non vérifié'
+            : 'unknown or unverified operation'
         );
         await card.screenshot({
           path: info.outputPath('connector-enabled.png')
