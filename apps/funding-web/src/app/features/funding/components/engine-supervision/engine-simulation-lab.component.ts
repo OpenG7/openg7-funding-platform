@@ -13,12 +13,19 @@ import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminSandboxScenariosComponent } from '../admin-controller/admin-sandbox-scenarios.component.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
+import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
+
+import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
 
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
   selector: 'openg7-engine-simulation-lab',
   standalone: true,
-  imports: [AdminSandboxScenariosComponent, AdminStatusLightComponent],
+  imports: [
+    AdminSandboxScenariosComponent,
+    AdminStatusLightComponent,
+    EngineSandboxFlowComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [
     '../admin-ui/admin-controls.css',
@@ -33,6 +40,7 @@ import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.compon
           <openg7-admin-sandbox-scenarios [expanded]="true" />
         }
         @if (sandbox.journey(); as journey) {
+          <openg7-engine-sandbox-flow />
           <section
             class="simulation-tracker"
             data-og7="simulation-tracker"
@@ -198,6 +206,7 @@ import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.compon
 })
 export class EngineSimulationLabComponent {
   readonly sandbox = inject(AdminSandboxService);
+  readonly flow = inject(AdminSandboxFlowService);
   private readonly i18n = inject(FundingI18nService);
   private readonly document = inject(DOCUMENT);
   readonly percent = computed(() => {
@@ -224,8 +233,10 @@ export class EngineSimulationLabComponent {
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
       const refresh = () => {
-        if (this.document.visibilityState !== 'hidden')
+        if (this.document.visibilityState !== 'hidden') {
           void this.sandbox.refreshJourney();
+          void this.flow.advance();
+        }
       };
       refresh();
       const timer = setInterval(refresh, 5000);

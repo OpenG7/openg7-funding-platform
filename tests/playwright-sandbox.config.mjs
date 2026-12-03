@@ -3,7 +3,10 @@ import { defineConfig } from '@playwright/test';
 // The isolated sandbox launcher owns startup and teardown. No existing site is adopted.
 export default defineConfig({
   testDir: './playwright',
-  testMatch: 'admin-sandbox-acceptance.spec.ts',
+  testMatch: [
+    'admin-sandbox-acceptance.spec.ts',
+    'admin-sandbox-full-flow.spec.ts'
+  ],
   outputDir: '../test-results/admin-sandbox/browser',
   workers: 1,
   retries: 0,

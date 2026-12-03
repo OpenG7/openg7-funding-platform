@@ -13,6 +13,10 @@ export interface EngineRoomHttpPorts {
   ) => boolean;
   readonly writeJson: ReturnType<typeof createHttpTransport>['writeJson'];
   readonly read: (scope: EngineRoomScope) => Promise<EngineRoomSnapshot>;
+  readonly sandboxFlow?: (
+    request: IncomingMessage,
+    contributionId?: string
+  ) => Promise<import('@openg7/funding-core').SandboxFlowCapability>;
 }
 export function createAdminEngineRoomHttpHandler(ports: EngineRoomHttpPorts) {
   return async (
@@ -20,6 +24,51 @@ export function createAdminEngineRoomHttpHandler(ports: EngineRoomHttpPorts) {
     res: ServerResponse
   ): Promise<boolean> => {
     const url = new URL(req.url ?? '/', ports.publicBaseOrigin);
+    if (
+      [
+        '/admin/engine-room/sandbox-flow',
+        '/api/admin/engine-room/sandbox-flow'
+      ].includes(url.pathname) &&
+      ports.sandboxFlow
+    ) {
+      if (!ports.ensureAdminAccess(req, res)) return true;
+      const headers = { 'Cache-Control': 'private, no-store' };
+      const contributionId = url.searchParams.get('contributionId');
+      if (
+        req.method !== 'GET' ||
+        [...url.searchParams.keys()].some((key) => key !== 'contributionId') ||
+        (contributionId !== null &&
+          (url.searchParams.getAll('contributionId').length !== 1 ||
+            !isValidUuid(contributionId)))
+      ) {
+        ports.writeJson(
+          req,
+          res,
+          req.method === 'GET' ? 400 : 405,
+          { code: 'INVALID_SANDBOX_FLOW_REQUEST' },
+          { ...headers, Allow: 'GET' }
+        );
+        return true;
+      }
+      try {
+        ports.writeJson(
+          req,
+          res,
+          200,
+          await ports.sandboxFlow(req, contributionId ?? undefined),
+          headers
+        );
+      } catch {
+        ports.writeJson(
+          req,
+          res,
+          503,
+          { code: 'SANDBOX_FLOW_UNAVAILABLE' },
+          headers
+        );
+      }
+      return true;
+    }
     if (
       !['/admin/engine-room', '/api/admin/engine-room'].includes(url.pathname)
     )

@@ -1,5 +1,53 @@
 {
   "simulation": {
+    "fullFlow": {
+      "title": "Guided journey through simulated delivery",
+      "scope": "One 15 CAD text sponsorship, then one simulated individual delivery on OpenG7 Facebook and OpenG7 LinkedIn. Collective passages and website visibility are outside this scenario.",
+      "requirements": "Create a 15 CAD sponsorship with public consent in the Preflight sandbox started by yarn 6. The owner account is required.",
+      "confirm": "I authorize this test: fill the fictitious profile, request simulated AI preparation, check the two simulated destinations, configure their schedule and enable the sandbox engine. I retain dossier review, text adoption and final delivery authorization.",
+      "start": "Start the complete journey",
+      "resume": "Reread and resume this scenario",
+      "pause": "Pause guidance",
+      "pauseHelp": "Pausing stops this guide’s next actions. Already authorized deliveries remain scheduled in the engine; pause their destination in its settings to stop them.",
+      "humanAction": "Open the step to review ↗",
+      "done": "Complete",
+      "waiting": "Waiting",
+      "progress": "Scenario progress:",
+      "receipt": "Simulated receipt:",
+      "steps": {
+        "payment": "Fictitious order confirmed",
+        "profile": "Fictitious profile ready",
+        "review": "Dossier reviewed by a person",
+        "preflight": "Preflight text prepared and adopted",
+        "schedule": "Two deliveries prepared and scheduled",
+        "authorization": "Deliveries authorized by a person",
+        "delivery": "Two simulated deliveries confirmed"
+      },
+      "phases": {
+        "idle": "Ready to start the scenario.",
+        "profile": "The system is filling the fictitious profile.",
+        "review": "Your turn: review and approve the dossier. Then return to this tab.",
+        "preparing": "Waiting for Preflight preparation. No publication authorization is granted.",
+        "adoption": "Your turn: review the Preflight proposal and adopt the text. Then return to this tab.",
+        "scheduling": "The engine is preparing simulated deliveries and their schedule. This may take a minute.",
+        "authorization": "Your turn: review each delivery’s content, destination and time, then authorize it in its usual screen.",
+        "sending": "The deliveries are authorized. The engine is waiting for their schedule and simulated confirmation.",
+        "complete": "Both individual simulated deliveries are confirmed. No real delivery or fulfillment of other commitments is proven.",
+        "paused": "Guidance is paused. Resuming starts by rereading facts.",
+        "uncertain": "A result remains unknown or blocked. The guide does not resend the request. Check its receipt and the record before resuming.",
+        "unavailable": "The scenario cannot continue: check the connection, permissions, sandbox configuration and dossier. Previous results are hidden."
+      },
+      "deliveryStates": {
+        "draft": "Awaiting authorization",
+        "approved": "Authorized",
+        "publishing": "Sending",
+        "published": "Simulated delivery confirmed",
+        "blocked": "Blocked",
+        "uncertain": "Unknown result",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      }
+    },
     "trackingTitle": "Simulation · guided processing",
     "lastObserved": "Last observation:",
     "stepReasons": {

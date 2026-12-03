@@ -465,6 +465,9 @@ export class FundingAdminService {
   ): Promise<PublicationAutomationState | { id?: string }> {
     return this.publicationsClient.publicationAutomation(command, filter);
   }
+  sandboxFlowCapability(contributionId?: string) {
+    return this.publicationsClient.sandboxFlowCapability(contributionId);
+  }
   engineRoom(
     scope: import('@openg7/funding-core').EngineRoomScope = {}
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {

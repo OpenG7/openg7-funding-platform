@@ -19,6 +19,167 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 
+for (const locale of ['fr-CA', 'en'])
+  for (const width of [390, 1440]) {
+    test(`Full sandbox flow waits for human review and remains keyboard accessible in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page, 'cookie');
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        sessionStorage.setItem(
+          'og7-admin-sandbox-checkout:v1',
+          JSON.stringify({
+            checkoutId: 'cs_test_full_flow',
+            kind: 'sponsorship_interest',
+            amountMinor: 1500,
+            publicConsent: true
+          })
+        );
+      }, locale);
+      await page.route('**/api/admin/auth/current', (route) =>
+        route.fulfill({
+          json: {
+            id: 'synthetic-owner',
+            sessionId: 'synthetic-session',
+            displayName: 'Synthetic owner',
+            role: 'owner',
+            expiresAt: '2099-01-01T00:00:00Z'
+          }
+        })
+      );
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      await page.route('**/api/admin/contributions*', (route) =>
+        route.fulfill({
+          json: {
+            contributions: [
+              {
+                id: engineSponsorId,
+                stripe_session_id: 'cs_test_full_flow',
+                currency: 'CAD',
+                payment_status: 'paid'
+              }
+            ]
+          }
+        })
+      );
+      await page.route('**/api/admin/payment-journey*', (route) =>
+        route.fulfill({
+          json: {
+            status: 'ok',
+            generatedAt: new Date().toISOString(),
+            journey: {
+              contributionId: engineSponsorId,
+              reference: 'SYNTHETIC-FULL',
+              contributionType: 'sponsorship_interest',
+              amountMinor: 1500,
+              currency: 'CAD',
+              paymentStatus: 'paid',
+              state: 'action_required',
+              completed: 2,
+              total: 7,
+              steps: [],
+              next: null
+            }
+          }
+        })
+      );
+      await page.route('**/api/admin/engine-room/sandbox-flow*', (route) =>
+        route.fulfill({
+          json: {
+            enabled: true,
+            canRun: true,
+            scenario: 'sponsorship_text_v1',
+            amountMinor: 1500,
+            currency: 'CAD',
+            feeds: ['openg7:facebook', 'openg7:linkedin'],
+            reviewCurrent: false
+          }
+        })
+      );
+      await page.route(/\/api\/admin\/sponsorships(?:\?|$)/, (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: engineSponsorId,
+                payment_status: 'paid',
+                amount: 15,
+                currency: 'CAD',
+                public_display_consent: true,
+                sponsor_details_admin_completed_at: 'synthetic-confirmation',
+                sponsor_public_summary: 'Synthetic presentation',
+                sponsor_public_slug: 'synthetic',
+                sponsor_review_status: 'pending_review'
+              }
+            ]
+          }
+        })
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      await page.locator('[data-og7="engine-simulation"]').click();
+      const lab = page.locator('[data-og7="simulation-lab"]');
+      await lab.locator('[data-og7="sandbox-payment-accept"]').check();
+      await lab.locator('[data-og7="sandbox-payment-create"]').click();
+      const full = lab.locator('[data-og7="sandbox-full-flow"]');
+      await expect(
+        full.locator('[data-og7="sandbox-flow-start"]')
+      ).toBeDisabled();
+      await full.locator('[data-og7="sandbox-flow-accept"]').check();
+      await full.locator('[data-og7="sandbox-flow-start"]').focus();
+      await page.keyboard.press('Enter');
+      const status = full.locator('[data-og7="sandbox-flow-state"]');
+      await expect(status).toHaveAttribute('data-state', 'review');
+      await expect(status).toBeFocused();
+      await expect(
+        full.locator('[data-og7="sandbox-flow-steps"] li')
+      ).toHaveCount(7);
+      await expect(
+        full.locator('[data-og7="sandbox-flow-human-action"]')
+      ).toHaveAttribute(
+        'href',
+        '/admin/fundraiser/sponsors?sponsorshipId=' +
+          engineSponsorId +
+          '&tab=publication'
+      );
+      await expect(
+        full.locator('[data-og7="sandbox-flow-human-action"]')
+      ).toHaveAttribute('target', '_blank');
+      expect(writes).toEqual([]);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="sandbox-full-flow"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      await full.screenshot({
+        path: info.outputPath(`guided-flow-${locale}-${width}.png`)
+      });
+      await full.locator('[data-og7="sandbox-flow-pause"]').click();
+      await expect(status).toHaveAttribute('data-state', 'paused');
+      await expect(status).toBeFocused();
+      await expect(
+        full.locator('[data-og7="sandbox-flow-start"]')
+      ).toBeDisabled();
+      const retained = await page.evaluate(() =>
+        sessionStorage.getItem('og7-sandbox-full-flow:v1')
+      );
+      expect(retained).toContain(engineSponsorId);
+      expect(retained).not.toMatch(/sessionToken|contactEmail|publicSummary/);
+    });
+  }
+
 for (const locale of ['fr-CA', 'en']) {
   for (const width of [390, 1440]) {
     test(`Simulation turbine explains isolation and restores focus in ${locale} at ${width}`, async ({

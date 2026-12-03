@@ -90,6 +90,7 @@ import { createRequestValidationHelpers } from './business-helpers/request-valid
 import { createSponsorshipFollowupHelpers } from './business-helpers/sponsorship-followup.js';
 import { createPublicHttpHandlers } from './http-composition/public-handlers.js';
 import { createAdminHttpHandlers } from './http-composition/admin-handlers.js';
+import { sandboxFlowEnabled } from './sandbox-flow-config.js';
 import { createHttpDispatcher } from './http-composition/dispatcher.js';
 import { createApiRequestListener } from './http-composition/request-listener.js';
 
@@ -435,6 +436,7 @@ const publicHandlers = createPublicHttpHandlers({
 });
 
 const adminHandlers = createAdminHttpHandlers({
+  sandboxFlowEnabled: sandboxFlowEnabled(process.env),
   preflightConfig,
   dbPool,
   preflightInboxConfig,

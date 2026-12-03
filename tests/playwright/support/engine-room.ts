@@ -283,17 +283,22 @@ export function engineSnapshot(): EngineRoomSnapshot {
   };
 }
 
-export async function engineRoomFixture(page: Page) {
-  await page.addInitScript(() => {
+export async function engineRoomFixture(
+  page: Page,
+  session: 'token' | 'cookie' = 'token'
+) {
+  await page.addInitScript((mode) => {
     sessionStorage.setItem(
       'openg7-admin-session-token',
-      'openg7-admin-session.ui-fixture'
+      mode === 'cookie'
+        ? 'openg7-admin-session.cookie'
+        : 'openg7-admin-session.ui-fixture'
     );
     sessionStorage.setItem(
       'openg7-admin-session-expires-at',
       '2099-01-01T00:00:00Z'
     );
-  });
+  }, session);
   const options = { fail: false, snapshot: engineSnapshot() };
   const reads: string[] = [];
   const writes: string[] = [];

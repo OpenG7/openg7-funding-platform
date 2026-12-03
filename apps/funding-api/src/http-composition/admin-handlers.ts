@@ -1,4 +1,5 @@
 import { createConnectorControl } from '../preflight/activation.js';
+import { sandboxSourceReview } from '../sandbox-flow-capability.js';
 import { createConnectorControlHttpHandler } from '../preflight/activation-http.js';
 import {
   createPreflightRepairHttpHandler,
@@ -236,6 +237,7 @@ import type {
 
 /** Bind existing admin ports without constructing services or starting work at import. */
 export const createAdminHttpHandlers = ({
+  sandboxFlowEnabled = false,
   dbPool,
   preflightConfig,
   preflightInboxConfig,
@@ -992,6 +994,41 @@ export const createAdminHttpHandlers = ({
       })
   });
   const readAdminEngineRoomRequest = createAdminEngineRoomHttpHandler({
+    ...(sandboxFlowEnabled
+      ? {
+          sandboxFlow: async (
+            request: import('node:http').IncomingMessage,
+            contributionId?: string
+          ) => {
+            const state = await publicationAutomation?.state();
+            const enabled =
+              !!state &&
+              state.feeds.length > 0 &&
+              state.feeds.every((feed) => feed.mode === 'mock') &&
+              publicationWorkshop?.config.enabled === true;
+            return {
+              enabled,
+              canRun:
+                enabled &&
+                (adminIdentity
+                  ? adminIdentity.identity(request)?.role === 'owner'
+                  : resolveAdminAuthorization(request)?.source === 'session'),
+              scenario: 'sponsorship_text_v1' as const,
+              amountMinor: 1500 as const,
+              currency: 'CAD' as const,
+              feeds: ['openg7:facebook', 'openg7:linkedin'] as const,
+              ...(contributionId
+                ? {
+                    reviewCurrent: await sandboxSourceReview(
+                      dbPool,
+                      contributionId
+                    )
+                  }
+                : {})
+            };
+          }
+        }
+      : {}),
     publicBaseOrigin,
     ensureAdminAccess,
     writeJson,
