@@ -6,6 +6,21 @@
   min-width: 0;
   color: #e2edf5;
 }
+.worker-activity .activity-scope {
+  color: #b5cbd9;
+  font-size: 0.8rem;
+  margin: 0.6rem 0;
+}
+.worker-activity code {
+  overflow-wrap: anywhere;
+  color: #ffc2bf;
+  font-size: 0.8rem;
+}
+@container (max-width: 24rem) {
+  .worker-activity dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @container (max-width: 18rem) {
   dl {
     grid-template-columns: minmax(0, 1fr);

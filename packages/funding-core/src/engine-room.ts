@@ -23,6 +23,9 @@ export interface EngineRoomSnapshot {
   readonly publications: {
     readonly available: boolean;
     readonly workerEnabled: boolean | null;
+    /** Absent on older APIs; independent of scoped destinations and publication reads. */
+    readonly workerActivity?:
+      import('./publication-automation.js').PublicationWorkerActivity | null;
     readonly feeds: readonly PublicationFeed[];
     readonly deliveries: readonly PublicationDelivery[];
     readonly partial: boolean;

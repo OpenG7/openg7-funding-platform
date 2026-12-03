@@ -9,11 +9,11 @@ export class PublicationDeliveryWorker {
 
   constructor(private readonly context: PublicationDeliveryWorkerContext) {}
 
-  async tick(now = new Date()): Promise<void> {
-    if (this.running) return;
+  async tick(now = new Date()): Promise<'completed' | 'paused' | 'skipped'> {
+    if (this.running) return 'skipped';
     this.running = true;
     try {
-      if (!(await this.context.workerSettings()).enabled) return;
+      if (!(await this.context.workerSettings()).enabled) return 'paused';
       await this.context.guardEligibility();
       await expireClaims(this.context, now);
       const feeds = await this.context.feeds();
@@ -24,14 +24,14 @@ export class PublicationDeliveryWorker {
           (!f.checkedAt ||
             Date.parse(f.checkedAt) < now.getTime() - 6 * 3600000)
       )) {
-        if (!(await this.context.workerSettings()).enabled) return;
+        if (!(await this.context.workerSettings()).enabled) return 'paused';
         await this.context.command(
           { action: 'check', feedId: f.id },
           'publication-worker'
         );
       }
       for (const f of feeds.filter((f) => f.autoPrepare)) {
-        if (!(await this.context.workerSettings()).enabled) return;
+        if (!(await this.context.workerSettings()).enabled) return 'paused';
         // Private preparation continues while sending is paused or unconfigured.
         // The persisted claim also bounds concurrent planners/restarts.
         const claim = await this.context.pool.query(
@@ -44,8 +44,10 @@ export class PublicationDeliveryWorker {
       for (let i = 0; i < 5; i++) {
         const row = await claimNextDelivery(this.context, now);
         if (!row) break;
-        if ((await executeDelivery(this.context, row)) === 'stop') return;
+        if ((await executeDelivery(this.context, row)) === 'stop')
+          return 'completed';
       }
+      return 'completed';
     } finally {
       this.running = false;
     }

@@ -30,10 +30,10 @@ export interface ApiBackgroundWorkersDependencies {
     ContributionActivityService,
     'tick'
   > | null;
-  readonly publicationAutomation: Pick<
-    PublicationAutomationService,
-    'tick'
-  > | null;
+  readonly publicationAutomation:
+    | (Pick<PublicationAutomationService, 'tick'> &
+        Partial<Pick<PublicationAutomationService, 'heartbeat'>>)
+    | null;
   readonly sponsorshipVisibility?: Pick<
     SponsorshipPublicVisibilityWorker,
     'tick'
@@ -175,6 +175,15 @@ export const createApiBackgroundWorkers = (
       );
     }
   };
+  const runPublicationHeartbeat = async (): Promise<void> => {
+    try {
+      await publicationAutomation?.heartbeat?.();
+    } catch {
+      logger.error(
+        'Publication activity signal unavailable; verify migration 076 and database access.'
+      );
+    }
+  };
 
   const runSponsorshipVisibilityWorker = async (): Promise<void> => {
     try {
@@ -247,6 +256,10 @@ export const createApiBackgroundWorkers = (
     );
     contributionTimer.unref();
     void runPublicationWorker();
+    if (publicationAutomation?.heartbeat) {
+      void runPublicationHeartbeat();
+      scheduleInterval(() => void runPublicationHeartbeat(), 15000).unref();
+    }
     const publicationTimer = scheduleInterval(
       () => void runPublicationWorker(),
       30000
@@ -270,6 +283,7 @@ export const createApiBackgroundWorkers = (
     runAdminSponsorshipReviewReminderWorker,
     runContributionActivity,
     runPublicationWorker,
+    runPublicationHeartbeat,
     runSponsorshipVisibilityWorker,
     runPreparationAssistanceWorker,
     runPublicationWorkshop,

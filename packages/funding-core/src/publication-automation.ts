@@ -17,6 +17,16 @@ export type PublicationFeedId =
   | 'openg7:linkedin'
   | 'openg20:facebook'
   | 'openg20:linkedin';
+/** Global Funding process observations; not evidence of a provider delivery. */
+export interface PublicationWorkerActivity {
+  readonly available: boolean;
+  readonly lastSeenAt: string | null;
+  readonly lastCycleStartedAt: string | null;
+  readonly lastCycleCompletedAt: string | null;
+  readonly lastPausedAt: string | null;
+  readonly lastErrorAt: string | null;
+  readonly lastErrorCode: 'WORKER_CYCLE_FAILED' | null;
+}
 export type PublicationDeliveryStatus =
   | 'draft'
   | 'approved'

@@ -7,6 +7,26 @@
     "collapse": "Collapse action console",
     "expand": "Expand action console"
   },
+  "workerActivity": {
+    "title": "Funding engine activity",
+    "scope": "Global publishing process measurements, across all destinations.",
+    "presence": "Process presence",
+    "signalAt": "Last process signal",
+    "completed": "Last completed cycle",
+    "started": "Last cycle start",
+    "paused": "Last waiting pass",
+    "error": "Last recorded error",
+    "failed": "A cycle was interrupted on",
+    "recovered": "A cycle completed after this error.",
+    "noError": "No dated error is available in this measurement.",
+    "limit": "A recent signal confirms that at least one process is present. A completed cycle does not prove publication. An old signal needs checking; it does not establish that the process has stopped.",
+    "states": {
+      "recent": "Process present · recent signal",
+      "stale": "Old signal · check presence",
+      "unknown": "No dated signal available",
+      "unavailable": "Measurement unavailable"
+    }
+  },
   "evidenceTitle": "Operational observations",
   "guidanceTitle": "Useful next action",
   "otherObservations": "Other items to review",
@@ -21,7 +41,7 @@
   "checking": "Connection verification in progress",
   "legend": {
     "configured": "Grey · setting present, operation not verified",
-    "enabled": "Cyan · connector enabled in settings, remote operation not verified",
+    "enabled": "Cyan · confirmed setting or process presence, as labelled",
     "ready": "Green · operation verified within the stated scope",
     "running": "Electric blue · observed processing in progress",
     "attention": "Amber · review needed",
@@ -70,6 +90,26 @@
     "preflight": "Open the Preflight workspace"
   },
   "issues": {
+    "workerSignalMissing": {
+      "title": "Engine presence not confirmed",
+      "impact": "The setting is enabled, but no dated process signal is available.",
+      "next": "Refresh observations. If the signal remains absent, ask the developer to check the Funding process and migration 076."
+    },
+    "workerSignalStale": {
+      "title": "Old engine signal",
+      "impact": "The last signal is more than 45 seconds old, or the snapshot is old. This does not establish that the process has stopped.",
+      "next": "Refresh observations, then have the process and its database access checked if the signal remains old."
+    },
+    "workerActivityUnavailable": {
+      "title": "Engine measurement unavailable",
+      "impact": "Process presence could not be read. No shutdown can be established.",
+      "next": "Refresh observations. The developer can check migration 076 and database access."
+    },
+    "workerCycleError": {
+      "title": "An engine cycle failed",
+      "impact": "A cycle interruption was recorded. No later completed cycle is observed in this snapshot.",
+      "next": "Check the error date and have the server logs examined. Refresh status before any intervention."
+    },
     "stale": {
       "title": "Refresh before drawing conclusions",
       "impact": "The snapshot is old or has no usable date. It may not describe the current situation.",
@@ -142,7 +182,7 @@
     },
     "review": {
       "title": "Review work and outcomes",
-      "impact": "These observations identify no configuration blocker. Process activity remains unmeasured.",
+      "impact": "These observations identify no configuration blocker. Consult the process measurements; they do not prove publication.",
       "next": "Review publications, authorizations and outcomes in their owning workspace."
     },
     "connectorOff": {

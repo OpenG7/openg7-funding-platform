@@ -6,6 +6,9 @@ import type {
 } from '@openg7/funding-core';
 
 export interface EngineRoomReadPorts {
+  readonly workerActivity?: () => Promise<
+    import('@openg7/funding-core').PublicationWorkerActivity
+  >;
   readonly flowMeasurement?: (
     scope: EngineRoomScope
   ) => Promise<import('@openg7/funding-core').AdminFlowMeasurement>;
@@ -43,20 +46,27 @@ export async function readEngineRoom(
       : {})
   };
   const observedAt = now().toISOString();
-  const [publication, connector, goldenPath, workQueue, flowMeasurement] =
-    await Promise.allSettled([
-      ports.publications
-        ? ports.publications(scope)
-        : Promise.reject(new Error('UNAVAILABLE')),
-      ports.connectorEnabled ? ports.connector() : Promise.resolve(null),
-      scope.sponsorshipId && !scope.deliveryId && ports.goldenPath
-        ? ports.goldenPath(scope.sponsorshipId)
-        : Promise.resolve(null),
-      ports.workQueue ? ports.workQueue(scope) : Promise.resolve(null),
-      ports.flowMeasurement
-        ? ports.flowMeasurement(scope)
-        : Promise.resolve(null)
-    ]);
+  const [
+    publication,
+    connector,
+    goldenPath,
+    workQueue,
+    flowMeasurement,
+    activity
+  ] = await Promise.allSettled([
+    ports.publications
+      ? ports.publications(scope)
+      : Promise.reject(new Error('UNAVAILABLE')),
+    ports.connectorEnabled ? ports.connector() : Promise.resolve(null),
+    scope.sponsorshipId && !scope.deliveryId && ports.goldenPath
+      ? ports.goldenPath(scope.sponsorshipId)
+      : Promise.resolve(null),
+    ports.workQueue ? ports.workQueue(scope) : Promise.resolve(null),
+    ports.flowMeasurement
+      ? ports.flowMeasurement(scope)
+      : Promise.resolve(null),
+    ports.workerActivity ? ports.workerActivity() : Promise.resolve(null)
+  ]);
   const data = publication.status === 'fulfilled' ? publication.value : null;
   const scoped = !!(scope.sponsorshipId || scope.deliveryId);
   // Retain only records matching the explicit scope, even if an upstream read widens.
@@ -96,6 +106,18 @@ export async function readEngineRoom(
     publications: {
       available: data !== null,
       workerEnabled: data?.workerEnabled ?? null,
+      workerActivity:
+        activity.status === 'fulfilled'
+          ? activity.value
+          : {
+              available: false,
+              lastSeenAt: null,
+              lastCycleStartedAt: null,
+              lastCycleCompletedAt: null,
+              lastPausedAt: null,
+              lastErrorAt: null,
+              lastErrorCode: null
+            },
       feeds:
         data?.feeds.filter((feed) => !scoped || feedIds.has(feed.id)) ?? [],
       deliveries,
