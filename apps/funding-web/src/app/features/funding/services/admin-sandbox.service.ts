@@ -48,6 +48,7 @@ const scenarioPresets = {
 @Injectable({ providedIn: 'root' })
 export class AdminSandboxService {
   readonly available = signal(false);
+  readonly preflightAvailable = signal(false);
   readonly virtualOpen = signal(false);
   readonly kind = signal<ContributionType>('personal_support');
   readonly amount = signal(scenarioPresets.personal_support.initialAmount);
@@ -58,6 +59,9 @@ export class AdminSandboxService {
   readonly preparing = signal(false);
   readonly busy = signal(false);
   readonly error = signal(false);
+  readonly tracking = signal(false);
+  readonly trackingFailed = signal(false);
+  readonly observedAt = signal<string | null>(null);
   private readonly journeyState = signal<AdminPaymentJourney | null>(null);
   readonly journey = this.journeyState.asReadonly();
   readonly pending = signal<SandboxAttempt | null>(null);
@@ -104,6 +108,9 @@ export class AdminSandboxService {
         this.accepted.set(false);
         this.error.set(false);
         this.busy.set(false);
+        this.tracking.set(false);
+        this.trackingFailed.set(false);
+        this.observedAt.set(null);
       }
       // The public synthetic Checkout ID remains a reconciliation checkpoint,
       // while private journey facts always require a fresh authorized read.
@@ -152,6 +159,7 @@ export class AdminSandboxService {
       )
         return;
       this.available.set(true);
+      this.preflightAvailable.set(config['preflight'] === true);
       const retained: unknown = JSON.parse(
         view.sessionStorage.getItem(attemptKey) ?? 'null'
       );
@@ -210,6 +218,15 @@ export class AdminSandboxService {
     this.busy.set(true);
     this.error.set(false);
     try {
+      // A previous provider response may have been lost. Read its receipt before replaying it.
+      const retained = this.pending();
+      if (retained) {
+        const confirmed = await this.findConfirmedJourney(retained, session);
+        if (confirmed) {
+          this.journeyState.set(confirmed);
+          return;
+        }
+      }
       const attempt = this.pending() ?? (await this.startAttempt(session));
       this.assertSession(session);
       this.pending.set(attempt);
@@ -305,32 +322,83 @@ export class AdminSandboxService {
     session: string
   ): Promise<AdminPaymentJourney> {
     for (let retry = 0; retry < 10; retry++) {
-      this.assertSession(session);
-      const data = await this.admin.getContributions(
-        this.admin.getSavedAdminToken()
-      );
-      this.assertSession(session);
-      const contribution = data.contributions.find(
-        (row) => row.stripe_session_id === attempt.checkoutId
-      );
-      if (
-        contribution?.payment_status === 'paid' &&
-        contribution.currency === 'CAD'
-      ) {
-        const result = await this.admin.getPaymentJourney(contribution.id);
-        this.assertSession(session);
-        if (
-          result.status !== 'ok' ||
-          result.journey?.contributionId !== contribution.id ||
-          result.journey.paymentStatus !== 'paid' ||
-          result.journey.amountMinor !== attempt.amountMinor
-        )
-          throw new Error('Unconfirmed payment');
-        return result.journey;
-      }
+      const confirmed = await this.findConfirmedJourney(attempt, session);
+      if (confirmed) return confirmed;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
     throw new Error('Payment not confirmed by API');
+  }
+
+  private async findConfirmedJourney(
+    attempt: SandboxAttempt,
+    session: string
+  ): Promise<AdminPaymentJourney | null> {
+    this.assertSession(session);
+    const data = await this.admin.getContributions(
+      this.admin.getSavedAdminToken()
+    );
+    this.assertSession(session);
+    const contribution = data.contributions.find(
+      (row) => row.stripe_session_id === attempt.checkoutId
+    );
+    if (contribution?.payment_status !== 'paid') return null;
+    if (contribution.currency !== 'CAD')
+      throw new Error('Unconfirmed currency');
+    return this.readJourney(contribution.id, attempt, session);
+  }
+
+  private async readJourney(
+    contributionId: string,
+    attempt: SandboxAttempt,
+    session: string
+  ): Promise<AdminPaymentJourney> {
+    const result = await this.admin.getPaymentJourney(contributionId);
+    this.assertSession(session);
+    if (
+      result.status !== 'ok' ||
+      result.journey?.contributionId !== contributionId ||
+      result.journey.paymentStatus !== 'paid' ||
+      result.journey.currency !== 'CAD' ||
+      result.journey.contributionType !== attempt.kind ||
+      result.journey.amountMinor !== attempt.amountMinor
+    )
+      throw new Error('Unconfirmed payment');
+    this.observedAt.set(
+      Number.isFinite(Date.parse(result.generatedAt))
+        ? result.generatedAt
+        : null
+    );
+    this.trackingFailed.set(false);
+    return result.journey;
+  }
+
+  /** Read-only live supervision; never repeats Checkout or a provider command. */
+  async refreshJourney(): Promise<void> {
+    const attempt = this.pending();
+    const current = this.journey();
+    if (
+      !this.available() ||
+      !attempt ||
+      !current ||
+      this.busy() ||
+      this.tracking()
+    )
+      return;
+    const session = this.sessionKey();
+    this.tracking.set(true);
+    try {
+      const journey = await this.readJourney(
+        current.contributionId,
+        attempt,
+        session
+      );
+      if (this.pending() === attempt) this.journeyState.set(journey);
+    } catch {
+      if (session === this.sessionKey() && this.pending() === attempt)
+        this.trackingFailed.set(true);
+    } finally {
+      if (session === this.sessionKey()) this.tracking.set(false);
+    }
   }
 
   async openJourney(): Promise<void> {
@@ -343,7 +411,8 @@ export class AdminSandboxService {
   }
 
   newPayment(): void {
-    if ((!this.journey() && !this.pending()) || this.busy()) return;
+    if ((!this.journey() && !this.pending()) || this.busy() || this.tracking())
+      return;
     try {
       this.document.defaultView?.sessionStorage.removeItem(attemptKey);
     } catch {
@@ -354,5 +423,7 @@ export class AdminSandboxService {
     this.journeyState.set(null);
     this.accepted.set(false);
     this.error.set(false);
+    this.trackingFailed.set(false);
+    this.observedAt.set(null);
   }
 }

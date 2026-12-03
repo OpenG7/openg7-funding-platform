@@ -60,6 +60,8 @@ import { EngineNextActionConsoleComponent } from '../../components/engine-superv
 import { EnginePreflightDiagnosticsComponent } from '../../components/engine-supervision/engine-preflight-diagnostics.component.js';
 import { EnginePreflightRuntimeComponent } from '../../components/engine-supervision/engine-preflight-runtime.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
+import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
+import { EngineSimulationLabComponent } from '../../components/engine-supervision/engine-simulation-lab.component.js';
 
 /** Funding supervision with contextual access to the shared destination editor. */
 @Component({
@@ -81,13 +83,16 @@ import { registerAdminEngineRoomTranslations } from '../../services/admin-engine
     EngineNextActionConsoleComponent,
     EnginePreflightDiagnosticsComponent,
     EnginePreflightRuntimeComponent,
-    EnginePreflightConnectorComponent
+    EnginePreflightConnectorComponent,
+    EngineSimulationLabComponent
   ],
   templateUrl: './admin-engine-room-page.component.html',
   styleUrl: './admin-engine-room-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminEngineRoomPageComponent {
+  readonly sandbox = inject(AdminSandboxService);
+  readonly simulationOpen = signal(false);
   readonly modalConnectorOpened = signal(false);
   readonly modalConnectorControl =
     viewChild<EnginePreflightConnectorComponent>('modalConnector');

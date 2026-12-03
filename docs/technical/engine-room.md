@@ -1,5 +1,24 @@
 # Salle des moteurs intelligents — supervision et configuration contextuelle
 
+La **Turbine Simulation** est un banc d’essai distinct des deux moteurs supervisés.
+Son panneau réutilise le service et les contrôles de la
+[sandbox administrative](../operations/admin-sandbox.md) : contribution ou
+commandite fictive, Checkout simulé signé, lecture du paiement serveur, puis
+guide du dossier et actions natives. Aucune donnée financière n’est inventée
+dans l’installation habituelle. Preflight peut être inclus explicitement avec
+`--preflight-root`; l’IA et les destinations sociales restent simulées. La lampe
+du banc confirme uniquement son paiement fictif, sans déclarer les autres étapes
+terminées. Les deux moteurs continuent d’être sélectionnés et observés séparément.
+
+Après confirmation, le panneau affiche les étapes réelles du `AdminPaymentJourney`
+du dossier et leur état, avec le motif et la prochaine étape mise en évidence.
+Le pourcentage correspond à `completed / total` (y compris les étapes sans action
+requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
+La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
+au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
+anciens résultats jusqu’à une lecture réussie. Préparation et autorisation restent
+dans le guide et les écrans propriétaires, avec leurs confirmations humaines.
+
 Route admin : `/admin/fundraiser/engine-room`. La supervision compose
 les lectures Funding existantes; elle ne crée ni orchestrateur ni commande moteur.
 La configuration contextuelle réutilise les commandes natives des destinations.

@@ -26,6 +26,37 @@ secret racine n'est fourni au navigateur ni inscrit dans le manifeste public.
 
 ## Créer un paiement et suivre ses actions
 
+La **Salle des moteurs → Turbine Simulation** ouvre aussi ces mêmes contrôles,
+sans nécessiter la manette virtuelle. La turbine reste visible dans l’installation
+habituelle, mais y affiche seulement la commande de lancement : les données
+fictives sont créées exclusivement dans le bac à sable séparé. Sa lampe indique
+uniquement la confirmation du paiement fictif, jamais la réussite des autres moteurs.
+
+Pour inclure la préparation Preflight dans ce bac à sable :
+
+```sh
+yarn 6
+```
+
+Ce raccourci utilise `../openg7-preflight`, le dépôt voisin de Funding. Pour un
+autre emplacement : `yarn sandbox:admin --preflight-root "C:/chemin/openg7-preflight"`.
+Les chemins relatifs sont résolus depuis le dépôt Funding; les chemins absolus
+restent acceptés. Sous Windows, utiliser `/` pour les chemins dans les scripts Yarn.
+Le dépôt choisi doit contenir son `package.json` OpenG7 Preflight et son `Dockerfile`.
+Le lanceur construit ce checkout
+sans le modifier et ajoute API, worker, identité signée locale et PostgreSQL privé
+Preflight au même projet jetable. L’IA est simulée, sans fournisseur IA externe.
+Ce mode réutilise l’Atelier et le relais de recette existants; il ne qualifie pas
+l’activation du connecteur durable. Les approbations et les publications simulées
+restent des décisions explicites dans leurs écrans propriétaires. Le mode sans
+Preflight indique cette limite; il ne prétend pas que la préparation IA a fonctionné.
+
+`yarn sandbox:admin --verify --preflight-root C:/GitHub/openg7-preflight` ajoute
+les contrôles de santé Preflight à la même recette navigateur. La recette confirme
+les paiements et leurs dossiers, pas une livraison éditoriale complète. Pour la
+recette complète de préparation et de diffusion, utiliser la recette Preflight
+existante du lanceur `admin-acceptance.mjs`, avec son identité de test dédiée.
+
 1. Dans l'administration, ouvrir **Manette virtuelle · Essais**, puis la rubrique
    des paiements de test **Simuler un paiement réussi**.
 2. Choisir contribution personnelle ou commandite et le montant. Régler le
@@ -53,6 +84,9 @@ et poursuivre le guide avec la manette. Cette consultation ne crée ni nouveau
 paiement ni nouveau dossier.
 
 Une interruption conserve le même identifiant de Checkout dans cet onglet.
+La reprise recherche d’abord le paiement confirmé et son parcours côté serveur.
+Si cette lecture échoue, elle conserve le checkpoint sans renvoyer la demande
+au fournisseur. Un paiement non encore confirmé utilise le même Checkout simulé.
 **Reprendre ce même paiement de test** poursuit ce dossier. **Autre scénario —
 conserver le dossier précédent** démarre un nouvel essai et garde l'ancien
 paiement et son historique dans la base de la sandbox.

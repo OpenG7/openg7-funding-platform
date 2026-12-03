@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input
+} from '@angular/core';
 import type { ContributionType } from '@openg7/funding-core';
 
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
@@ -13,7 +18,7 @@ import { SponsorshipOfferSummaryComponent } from '../sponsorship-offer-summary/s
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['../admin-ui/admin-controls.css'],
   template: `
-    <details data-og7="sandbox-payments">
+    <details data-og7="sandbox-payments" [open]="expanded()">
       <summary data-og7="sandbox-payments-open">{{ t('title') }}</summary>
       <p>{{ t('intro') }}</p>
       <fieldset [disabled]="sandbox.busy() || !!sandbox.pending()">
@@ -117,7 +122,7 @@ import { SponsorshipOfferSummaryComponent } from '../sponsorship-offer-summary/s
           type="button"
           class="admin-button"
           data-og7="sandbox-payment-new"
-          [disabled]="sandbox.busy()"
+          [disabled]="sandbox.busy() || sandbox.tracking()"
           (click)="sandbox.newPayment()"
         >
           {{ t('newPayment') }}
@@ -127,6 +132,7 @@ import { SponsorshipOfferSummaryComponent } from '../sponsorship-offer-summary/s
   `
 })
 export class AdminSandboxScenariosComponent {
+  readonly expanded = input(false);
   readonly sandbox = inject(AdminSandboxService);
   private readonly i18n = inject(FundingI18nService);
   t(key: string): string {

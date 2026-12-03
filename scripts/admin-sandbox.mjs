@@ -15,28 +15,50 @@ import {
   sandboxComposeArgs,
   sandboxEnvironment,
   sandboxManifest,
+  sandboxPreflightRoot,
   sandboxNginxConfiguration,
   sandboxStages
 } from './lib/admin-sandbox.mjs';
 
 const args = process.argv.slice(2);
+let preflightRequested;
+const preflightOption = args.indexOf('--preflight-root');
+if (preflightOption >= 0) {
+  preflightRequested = args[preflightOption + 1] ?? '';
+  args.splice(preflightOption, 2);
+}
 if (args.includes('--help')) {
   console.log(
-    'yarn sandbox:admin [--verify]\nStarts a separate disposable local sandbox. Choose the simulated owner account to sign in. Ctrl+C or the line stop removes only this sandbox. --verify runs the browser recipe and then removes the sandbox automatically.'
+    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>]\nRelative checkout paths are resolved from the Funding repository. Starts a separate disposable local sandbox. Optional Preflight uses simulated AI. Choose the simulated owner account to sign in. Ctrl+C or the line stop removes only this sandbox. --verify runs the browser recipe and then removes the sandbox automatically.'
   );
 } else if (args.some((arg) => arg !== '--verify') || args.length > 1) {
   console.error('Unknown sandbox option. Use --help.');
   process.exitCode = 1;
 } else {
   try {
-    await main({ verify: args.includes('--verify') });
+    if (
+      preflightRequested !== undefined &&
+      (!preflightRequested.trim() || preflightRequested.startsWith('--'))
+    )
+      throw new Error('--preflight-root requires a local checkout path.');
+    const preflightRoot =
+      preflightRequested === undefined
+        ? undefined
+        : await sandboxPreflightRoot(
+            resolve(
+              dirname(fileURLToPath(import.meta.url)),
+              '..',
+              preflightRequested
+            )
+          );
+    await main({ verify: args.includes('--verify'), preflightRoot });
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
   }
 }
 
-async function main({ verify }) {
+async function main({ verify, preflightRoot }) {
   if (Number(process.versions.node.split('.')[0]) < 22)
     throw new Error('The admin sandbox requires Node.js 22 or newer.');
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,9 +87,13 @@ async function main({ verify }) {
       'utf8'
     );
     await writeFile(envFile, '', { mode: 0o600 });
-    await writeFile(manifestFile, JSON.stringify(sandboxManifest()), {
-      mode: 0o644
-    });
+    await writeFile(
+      manifestFile,
+      JSON.stringify(sandboxManifest({ preflight: !!preflightRoot })),
+      {
+        mode: 0o644
+      }
+    );
     await writeFile(nginxFile, sandboxNginxConfiguration(nginx));
     await writeFile(
       moderationNginxFile,
@@ -107,9 +133,15 @@ async function main({ verify }) {
       oidcProviderPort: ports[3],
       moderationNginxFile,
       manifestFile,
-      nginxFile
+      nginxFile,
+      preflightRoot
     });
-    const composeArgs = sandboxComposeArgs({ root, project, envFile });
+    const composeArgs = sandboxComposeArgs({
+      root,
+      project,
+      envFile,
+      preflight: !!preflightRoot
+    });
     const artifacts = join(root, 'test-results', 'admin-sandbox');
     if (verify) {
       await mkdir(artifacts, { recursive: true });
@@ -184,6 +216,7 @@ async function main({ verify }) {
       node: process.execPath,
       cleanup,
       verify,
+      preflight: !!preflightRoot,
       cli: verify
         ? createRequire(import.meta.url).resolve('@playwright/test/cli')
         : undefined,
@@ -205,6 +238,13 @@ async function main({ verify }) {
         : undefined,
       ready: () => {
         console.log(`Sandbox: ${env.SANDBOX_PUBLIC_BASE_URL}/admin/fundraiser`);
+        console.log(
+          `Simulation turbine: ${env.SANDBOX_PUBLIC_BASE_URL}/admin/fundraiser/engine-room`
+        );
+        if (preflightRoot)
+          console.log(
+            'Preflight included with simulated AI. Human review is still required.'
+          );
         console.log(
           `Contribution form: ${env.SANDBOX_PUBLIC_BASE_URL}/fonds-des-batisseurs?intent=sponsorship#support`
         );

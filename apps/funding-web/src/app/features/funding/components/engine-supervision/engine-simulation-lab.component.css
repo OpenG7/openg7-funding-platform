@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+.simulation-notice {
+  border-left: 3px solid #ffd36a;
+  padding: 1rem;
+  background: #ffd36a14;
+}
+.simulation-stages {
+  margin-top: 1.5rem;
+  border: 1px solid #538193;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+li {
+  margin-block: 0.65rem;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid #538193;
+  padding: 1rem;
+  border-radius: 0.6rem;
+}
+.simulation-tracker {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #79d9ef;
+  border-radius: 1rem;
+  background: #071e2a;
+}
+.simulation-tracker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.simulation-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.simulation-tracker header > div {
+  display: grid;
+  gap: 0.4rem;
+}
+.simulation-tracker header h3,
+.simulation-tracker header p {
+  margin: 0;
+}
+.simulation-tracker-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(13rem, 1fr);
+  gap: 1rem;
+}
+.simulation-timeline {
+  padding: 0;
+  list-style: none;
+}
+.simulation-timeline li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.8rem;
+  border: 1px solid #466575;
+  border-radius: 0.7rem;
+  position: relative;
+}
+.simulation-timeline li[aria-current] {
+  border-color: #ffd36a;
+  background: #ffd36a0c;
+}
+.simulation-timeline li[data-state='complete'] {
+  border-color: #64d7a0;
+}
+.simulation-timeline li > div {
+  min-width: 0;
+  flex: 1;
+}
+.simulation-timeline li p {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+}
+.step-number {
+  color: #ffd36a;
+  font-weight: 700;
+}
+.step-state {
+  font-size: 0.8rem;
+}
+.simulation-progress {
+  padding: 1rem;
+  border: 1px solid #538193;
+  border-radius: 0.7rem;
+  align-self: start;
+}
+.simulation-percent {
+  display: block;
+  color: #ffd36a;
+  font-size: 2.5rem;
+}
+progress {
+  width: 100%;
+  accent-color: #68e1f5;
+}
+@media (max-width: 700px) {
+  .simulation-tracker-grid {
+    grid-template-columns: 1fr;
+  }
+  .simulation-timeline li {
+    flex-wrap: wrap;
+  }
+  .step-state {
+    margin-left: auto;
+  }
+}
