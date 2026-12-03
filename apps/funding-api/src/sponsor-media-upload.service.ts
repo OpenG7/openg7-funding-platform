@@ -102,6 +102,7 @@ export class SponsorMediaUploadService {
         height: image.height,
         altText: null,
         maxSupportingImages: this.limits.maxSupportingImages,
+        fillOnly: input.fillOnly,
         requestId: input.requestId,
         requestFingerprint: fingerprint
       });

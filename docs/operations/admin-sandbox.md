@@ -7,7 +7,42 @@ habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
 
 ## Démarrer et se connecter
 
-Prérequis : Node.js 22 ou ultérieur, dépendances du dépôt et Docker local disponible.
+### Préremplir une commandite fictive
+
+Dans **Turbine Simulation**, après confirmation du paiement fictif, le propriétaire
+peut confirmer **Remplir avec des données fictives**. Cette action est disponible
+dans le lancement avec Preflight (`yarn 6`) et le stockage local des médias.
+Elle remplit les champs vides : entreprise, coordonnées de test, site réservé,
+message, résumé et identifiant public. Elle conserve les valeurs humaines et
+n’accorde ni consentement, ni revue, ni visibilité, ni autorisation de diffusion.
+Le guide doit être en pause pendant cette préparation.
+
+Un logo et deux illustrations PNG marquées **SIMULATION** passent par le
+téléversement natif : décodage, transformation, quota, stockage privé et reçu.
+Un logo existant n’est jamais remplacé; des photos fournies par une personne
+empêchent l’ajout des photos de démonstration. Les droits restent à confirmer
+et chaque média reste à examiner. Aucune adresse publique n’est créée avant
+validation, même si la fiche indique encore « Adresse du logo : non renseigné ».
+
+La commande a un identifiant conservé avant son envoi. **Relire le reçu** ne
+renvoie aucune commande. Une réponse perdue ou une préparation partielle arrête
+les nouveaux ajouts; ouvrir la fiche et les médias pour constater le résultat.
+Les reçus et les médias restent soumis aux droits serveur. Aucun texte ni fichier
+de la fiche n’est conservé dans le stockage navigateur, et aucun fournisseur
+externe n’est contacté pour obtenir les illustrations.
+
+API privée : `GET /api/admin/engine-room/sandbox-fixture?contributionId=<uuid>`
+observe la disponibilité; ajouter `requestId=<uuid>` recherche le reçu.
+`POST` exige propriétaire, origine autorisée, JSON borné, version attendue,
+identifiant de demande et confirmation égale à l’identifiant du dossier.
+Le montage de cette route réutilise le garde-fou privé `FUNDING_SANDBOX_FLOW_ENABLED`;
+elle est absente des installations ordinaires. Le serveur exige un paiement CAD
+confirmé par le fournisseur Stripe simulé de la pile jetable.
+
+### Lancer la pile
+
+Prérequis : Node.js 22 ou ultérieur, dépendances du dépôt et Docker local avec
+Compose et Buildx disponibles (notamment Docker Desktop).
 Depuis la racine :
 
 ```sh
@@ -17,6 +52,34 @@ yarn sandbox:admin
 Le lanceur construit les images, crée un projet Compose unique, applique les
 migrations sur sa base neuve et affiche deux URL sur `127.0.0.1` : administration
 et formulaire de contribution. Garder ce terminal ouvert.
+
+### Relances et caches de construction
+
+`yarn 6` utilise une construction dédiée à la sandbox. Les manifestes et le
+lockfile sont installés avant les sources; API et Web ont des entrées de code
+séparées. Une modification de l’API seule ne recompile donc pas le Web, et
+inversement. Les dépendances téléchargées et le cache Angular sont conservés
+dans le BuildKit du daemon Docker local. Les couches valides sont réutilisées;
+un changement de source, de dépendance ou de configuration concernée les invalide.
+Le checkout Preflight garde son propre Dockerfile et ses couches Docker.
+Lors de l’ajout d’un workspace, ajouter son manifeste à la couche des dépendances
+de `tests/sandbox/Dockerfile`.
+
+Le lanceur sélectionne explicitement le builder intégré au contexte Docker local,
+sans reprendre un builder distant enregistré dans l’environnement ou dans Buildx.
+Buildx Bake reçoit un graphe JSON limité aux contextes, cibles et tags de cette
+session, sans lire le `.env` habituel ni recevoir les réglages et secrets runtime.
+L’accès de construction hors du dépôt est accordé seulement au checkout Preflight
+explicitement choisi et validé; aucun accès global n’est accordé à Bake.
+Il construit seulement les images nécessaires à la session, puis affiche le délai
+jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus long.
+Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
+la sandbox n’exécute aucune purge globale.
+
+Ces caches ne réutilisent ni les conteneurs, ni la base, ni les comptes ou paiements
+d’une session précédente. Les migrations sur une base neuve et les contrôles de
+santé restent exécutés à chaque lancement. Les fournisseurs restent simulés.
+Les Dockerfiles de l’installation habituelle et de production ne changent pas.
 
 Dans l'administration, choisir la connexion par identité, puis le compte de test
 `owner` chez le fournisseur **Identité simulée**. L'API crée le propriétaire
@@ -159,7 +222,8 @@ yarn test:e2e:sandbox
 Cette commande équivaut à `yarn sandbox:admin --verify` : elle prépare la même
 pile sans seed financier, lance la recette navigateur avec Chromium installé,
 puis nettoie la pile même si le test échoue. Elle ne reste pas en attente d'une
-commande d'arrêt. La recette utilise l'origine OIDC et les vrais endpoints de
+commande d'arrêt. Son lecteur interactif est désactivé pour laisser l’entrée
+standard au navigateur, notamment sous Windows. La recette utilise l'origine OIDC et les vrais endpoints de
 cette sandbox. Les preuves sont conservées sous `test-results/admin-sandbox/` ;
 le manifeste public et les réponses API ne sont pas remplacés par des fixtures UI.
 

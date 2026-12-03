@@ -43,6 +43,7 @@ export interface SponsorMediaStorageRecord extends SponsorMediaAsset {
 }
 
 export interface CreateSponsorMediaAssetInput {
+  readonly fillOnly?: boolean;
   readonly termsAcceptance?: import('@openg7/funding-core').SponsorMediaTermsAcceptance;
   readonly originalChecksumSha256?: string;
   readonly requestId?: string;
@@ -78,6 +79,7 @@ export type CreateSponsorMediaAssetResult =
         | 'contribution_not_found'
         | 'not_editable'
         | 'logo_locked'
+        | 'fixture_media_present'
         | 'supporting_image_limit_reached';
     };
 

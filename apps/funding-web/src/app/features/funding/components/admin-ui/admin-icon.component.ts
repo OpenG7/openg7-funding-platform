@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 const paths = {
+  shuffle:
+    'M3 5h3c5 0 7 14 12 14h3m-4-4 4 4-4 4M3 19h3c2 0 3-2 5-6m3-6c1-1 2-2 4-2h3m-4-4 4 4-4 4',
+  play: 'm8 4 13 8-13 8V4Z',
+  heartHandshake:
+    'M12 5c-4-6-13 0-9 6l9 10 9-10c4-6-5-12-9-6Zm0 0-5 5 3 3 4-4m-4 4 5 5m-2-7 5 5',
   plug: 'M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-10 0V8Zm5 9v4',
   send: 'm22 2-7 20-4-9-9-4L22 2ZM22 2 11 13',
   database:

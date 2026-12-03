@@ -1,208 +1,44 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  TemplateRef,
   afterNextRender,
   computed,
-  inject
+  inject,
+  viewChild
 } from '@angular/core';
 import type { AdminPaymentJourneyStep } from '@openg7/funding-core';
 
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
-import { AdminSandboxScenariosComponent } from '../admin-controller/admin-sandbox-scenarios.component.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 
 import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
+import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
+import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
 
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
   selector: 'openg7-engine-simulation-lab',
   standalone: true,
   imports: [
-    AdminSandboxScenariosComponent,
+    NgTemplateOutlet,
+    EngineSimulationConfigurationComponent,
     AdminStatusLightComponent,
-    EngineSandboxFlowComponent
+    AdminIconComponent,
+    EngineSandboxFlowComponent,
+    EngineSandboxFixtureComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [
     '../admin-ui/admin-controls.css',
     './engine-simulation-lab.component.css'
   ],
-  template: `
-    <section data-og7="simulation-lab">
-      <p class="simulation-notice">{{ t('boundary') }}</p>
-      @if (sandbox.available()) {
-        @if (!sandbox.journey()) {
-          <p>{{ t('instructions') }}</p>
-          <openg7-admin-sandbox-scenarios [expanded]="true" />
-        }
-        @if (sandbox.journey(); as journey) {
-          <openg7-engine-sandbox-flow />
-          <section
-            class="simulation-tracker"
-            data-og7="simulation-tracker"
-            [attr.aria-label]="t('trackingTitle')"
-          >
-            <header>
-              <div>
-                <h3>{{ t('trackingTitle') }}</h3>
-                <p>{{ journey.reference }}</p>
-              </div>
-              <button
-                type="button"
-                class="admin-button"
-                data-og7="simulation-refresh"
-                [disabled]="sandbox.tracking()"
-                (click)="sandbox.refreshJourney()"
-              >
-                {{ t('refresh') }}
-              </button>
-            </header>
-            <p
-              role="status"
-              data-og7="sandbox-payment-state"
-              data-state="confirmed"
-              [attr.data-contribution-id]="journey.contributionId"
-            >
-              {{ st('confirmed') }}
-            </p>
-            <nav
-              class="simulation-actions"
-              [attr.aria-label]="st('openJourney')"
-            >
-              <button
-                type="button"
-                class="admin-button"
-                data-og7="sandbox-payment-open-journey"
-                (click)="sandbox.openJourney()"
-              >
-                {{ st('openJourney') }}
-              </button>
-              @if (journey.contributionType === 'sponsorship_interest') {
-                <a
-                  class="admin-button"
-                  data-og7="sandbox-payment-open-supplier"
-                  [href]="sandbox.providerCheckoutUrl()"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >{{ st('openSupplier') }}</a
-                >
-              }
-              <button
-                type="button"
-                class="admin-button"
-                data-og7="sandbox-payment-new"
-                [disabled]="sandbox.tracking()"
-                (click)="sandbox.newPayment()"
-              >
-                {{ st('newPayment') }}
-              </button>
-            </nav>
-            @if (sandbox.trackingFailed()) {
-              <p role="status" data-og7="simulation-tracking-error">
-                {{ t('trackingError') }}
-              </p>
-            } @else {
-              <div class="simulation-tracker-grid">
-                <ol class="simulation-timeline" data-og7="simulation-timeline">
-                  @for (
-                    step of journey.steps;
-                    track step.id;
-                    let index = $index
-                  ) {
-                    <li
-                      [attr.data-state]="step.state"
-                      [attr.aria-current]="
-                        nextStep() === step.id ? 'step' : null
-                      "
-                    >
-                      <span class="step-number">{{ index + 1 }}</span>
-                      <openg7-status-light
-                        [tone]="
-                          step.state === 'complete'
-                            ? 'ready'
-                            : step.state === 'error'
-                              ? 'error'
-                              : step.state === 'blocked'
-                                ? 'attention'
-                                : 'unknown'
-                        "
-                      />
-                      <div>
-                        <strong>{{ stepTitle(step) }}</strong>
-                        <p>{{ reason(step.reason) }}</p>
-                      </div>
-                      <span class="step-state">{{
-                        t('stepStates.' + step.state)
-                      }}</span>
-                    </li>
-                  }
-                </ol>
-                <aside class="simulation-progress">
-                  <h4>{{ t('progress') }}</h4>
-                  @if (percent(); as percent) {
-                    <strong class="simulation-percent"
-                      >{{ percent.value }} %</strong
-                    >
-                    <progress
-                      [value]="journey.completed"
-                      [max]="journey.total"
-                      [attr.aria-label]="t('progress')"
-                    ></progress>
-                    <p>
-                      {{ journey.completed }} / {{ journey.total }} ·
-                      {{ t('settled') }}
-                    </p>
-                  }
-                  <p role="status" data-og7="simulation-situation">
-                    {{ t('situations.' + journey.state) }}
-                  </p>
-                  <p>{{ t('percentageHelp') }}</p>
-                  <p>{{ t('refreshHelp') }}</p>
-                  @if (sandbox.observedAt(); as observedAt) {
-                    <p>
-                      {{ t('lastObserved') }}
-                      <time [attr.datetime]="observedAt">{{
-                        date(observedAt)
-                      }}</time>
-                    </p>
-                  }
-                </aside>
-              </div>
-            }
-          </section>
-        }
-        <section class="simulation-stages" [attr.aria-label]="t('stages')">
-          <h3>{{ t('stages') }}</h3>
-          <ol>
-            <li>{{ t('payment') }}</li>
-            <li>{{ t('preparation') }}</li>
-            <li>{{ t('review') }}</li>
-            <li>{{ t('delivery') }}</li>
-          </ol>
-          <p>
-            {{
-              t(
-                sandbox.preflightAvailable()
-                  ? 'preflightIncluded'
-                  : 'preflightMissing'
-              )
-            }}
-          </p>
-          <p>{{ t('proof') }}</p>
-        </section>
-      } @else {
-        <p data-og7="simulation-unavailable">{{ t('start') }}</p>
-        <pre><code>yarn sandbox:admin</code></pre>
-        <p>{{ t('startPreflight') }}</p>
-        <pre><code>yarn sandbox:admin --preflight-root {{ t('checkoutPath') }}</code></pre>
-        <p>{{ t('openSandbox') }}</p>
-      }
-    </section>
-  `
+  templateUrl: './engine-simulation-lab.component.html'
 })
 export class EngineSimulationLabComponent {
   readonly sandbox = inject(AdminSandboxService);
@@ -220,14 +56,66 @@ export class EngineSimulationLabComponent {
         }
       : null;
   });
-  readonly nextStep = computed(
-    () =>
-      this.sandbox
-        .journey()
-        ?.steps.find(
-          (step) => !['complete', 'not_required'].includes(step.state)
-        )?.id
-  );
+  readonly footer = viewChild<TemplateRef<unknown>>('footer');
+  readonly configuration = viewChild(EngineSimulationConfigurationComponent);
+  readonly fixture = viewChild(EngineSandboxFixtureComponent);
+  readonly stages = [
+    { id: 'payment', icon: 'invoices' },
+    { id: 'preparation', icon: 'settings' },
+    { id: 'review', icon: 'audit' },
+    { id: 'delivery', icon: 'send' }
+  ] as const;
+  readonly resultState = computed(() => {
+    const journey = this.sandbox.journey();
+    if (!journey) return 'ready';
+    if (this.flow.bound()) {
+      const phase = this.flow.phase();
+      if (['uncertain', 'unavailable'].includes(phase)) return 'error';
+      if (['review', 'adoption', 'authorization'].includes(phase))
+        return 'action_required';
+      if (phase === 'paused') return 'paused';
+    }
+    if (journey.steps.some((step) => step.state === 'error')) return 'error';
+    if (journey.steps.some((step) => this.stepActivity(step) === 'running'))
+      return 'running';
+    return journey.state;
+  });
+  stepActivity(
+    step: AdminPaymentJourneyStep
+  ): 'ready' | 'running' | 'attention' | 'error' | 'unknown' {
+    if (step.state === 'complete') return 'ready';
+    if (step.state === 'error') return 'error';
+    if (step.state === 'blocked') return 'attention';
+    if (['pending', 'partial'].includes(step.state)) {
+      if (step.reason === 'publication_publishing') return 'running';
+      if (step.responsibility === 'admin') return 'attention';
+      // Legacy milestones omit responsibility; the server's next action is authoritative.
+      const journey = this.sandbox.journey();
+      const next = journey?.next;
+      if (
+        step.responsibility === undefined &&
+        journey?.state === 'action_required' &&
+        next &&
+        next.responsibility !== 'platform' &&
+        next.responsibility !== 'none' &&
+        next.reason === step.reason &&
+        next.adminUrl === step.adminUrl &&
+        next.target === step.target
+      )
+        return 'attention';
+    }
+    return 'unknown';
+  }
+  stepTone(step: AdminPaymentJourneyStep) {
+    return this.stepActivity(step);
+  }
+  amount(value: number, currency: string): string {
+    return new Intl.NumberFormat(this.i18n.currentLanguage(), {
+      style: 'currency',
+      currency,
+      currencyDisplay: 'code'
+    }).format(value / 100);
+  }
 
   constructor() {
     const destroy = inject(DestroyRef);

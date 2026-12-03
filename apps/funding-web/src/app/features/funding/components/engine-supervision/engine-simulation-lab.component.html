@@ -1,0 +1,330 @@
+<section class="turbine-simulation" data-og7="simulation-lab">
+  <div class="simulation-safety-strip">
+    <span><openg7-admin-icon name="audit" /> {{ t('console.safety') }}</span>
+    <small>{{
+      t(sandbox.journey() ? 'console.identity' : 'configuration.title')
+    }}</small>
+  </div>
+  <div class="simulation-workspace">
+    @if (sandbox.available()) {
+      @if (sandbox.journey(); as journey) {
+        <section
+          class="simulation-tracker"
+          data-og7="simulation-tracker"
+          [attr.aria-label]="t('trackingTitle')"
+        >
+          @if (!sandbox.trackingFailed()) {
+            <section
+              class="simulation-telemetry"
+              [attr.aria-label]="t('console.telemetry')"
+            >
+              <div class="simulation-scenario">
+                <span>{{ t('console.observedScenario') }}</span>
+                <strong data-og7="simulation-scenario">{{
+                  t('console.scenarios.' + journey.contributionType)
+                }}</strong>
+                <small>{{ journey.reference }}</small>
+              </div>
+              <div>
+                <span
+                  ><openg7-admin-icon name="contributions" />
+                  {{ t('console.amount') }}</span
+                ><strong>{{
+                  amount(journey.amountMinor, journey.currency)
+                }}</strong>
+              </div>
+              <div>
+                <span>{{ t('progress') }}</span
+                ><strong class="simulation-percent"
+                  >{{ percent()?.value ?? '—'
+                  }}{{ percent() ? ' %' : '' }}</strong
+                >
+              </div>
+              <div>
+                <span>{{ t('settled') }}</span
+                ><strong>{{ journey.completed }} / {{ journey.total }}</strong>
+              </div>
+              @if (percent()) {
+                <progress
+                  [value]="journey.completed"
+                  [max]="journey.total"
+                  [attr.aria-label]="t('progress')"
+                ></progress>
+              }
+            </section>
+            <div class="simulation-control-grid">
+              <section
+                class="simulation-circuit"
+                [attr.aria-label]="t('console.circuit')"
+              >
+                <h3>
+                  <openg7-admin-icon name="settings" />
+                  {{ t('console.circuit') }}
+                </h3>
+                <ol class="simulation-timeline" data-og7="simulation-timeline">
+                  @for (
+                    step of journey.steps;
+                    track step.id;
+                    let index = $index
+                  ) {
+                    <li
+                      [attr.data-state]="step.state"
+                      [attr.data-activity]="stepActivity(step)"
+                      [attr.aria-current]="
+                        stepActivity(step) === 'running' ? 'step' : null
+                      "
+                    >
+                      <span class="step-number">{{ index + 1 }}</span>
+                      <span
+                        class="step-beacon"
+                        data-og7="simulation-step-beacon"
+                        aria-hidden="true"
+                        ><openg7-status-light [tone]="stepTone(step)" /><span>{{
+                          step.state === 'complete'
+                            ? '✓'
+                            : step.state === 'error'
+                              ? '×'
+                              : stepActivity(step) === 'attention'
+                                ? '!'
+                                : '·'
+                        }}</span></span
+                      >
+                      <div>
+                        <strong>{{ stepTitle(step) }}</strong>
+                        <p>{{ reason(step.reason) }}</p>
+                      </div>
+                      <span class="step-state">{{
+                        stepActivity(step) === 'running'
+                          ? t('console.runningStep')
+                          : stepActivity(step) === 'attention' &&
+                              step.state !== 'blocked'
+                            ? t('console.humanStep')
+                            : t('stepStates.' + step.state)
+                      }}</span>
+                    </li>
+                  }
+                </ol>
+              </section>
+              <aside
+                class="simulation-result"
+                [attr.data-state]="resultState()"
+                [attr.aria-label]="t('console.result')"
+              >
+                <div class="result-beacon" aria-hidden="true">
+                  <openg7-admin-icon
+                    [name]="
+                      resultState() === 'complete'
+                        ? 'check'
+                        : resultState() === 'error' ||
+                            resultState() === 'blocked'
+                          ? 'warning'
+                          : resultState() === 'action_required'
+                            ? 'person'
+                            : 'clock'
+                    "
+                  />
+                </div>
+                <h3 data-og7="simulation-result-title">
+                  {{ t('console.results.' + resultState()) }}
+                </h3>
+                <p role="status" data-og7="simulation-situation">
+                  {{ t('situations.' + journey.state) }}
+                </p>
+                @if (flow.bound()) {
+                  <p>{{ t('fullFlow.phases.' + flow.phase()) }}</p>
+                }
+                <div
+                  class="simulation-evidence"
+                  data-og7="simulation-scenario-evidence"
+                >
+                  <strong>{{ t('console.evidence') }}</strong>
+                  <p>
+                    {{
+                      t(
+                        flow.bound() && flow.phase() === 'complete'
+                          ? 'fullFlow.phases.complete'
+                          : 'console.unproven'
+                      )
+                    }}
+                  </p>
+                </div>
+                <small
+                  data-og7="sandbox-payment-state"
+                  data-state="confirmed"
+                  [attr.data-contribution-id]="journey.contributionId"
+                  >{{ t('confirmed') }}</small
+                >
+              </aside>
+            </div>
+          } @else {
+            <p
+              class="simulation-alert"
+              role="status"
+              data-og7="simulation-tracking-error"
+            >
+              <openg7-admin-icon name="warning" /> {{ t('trackingError') }}
+            </p>
+          }
+          @if (journey.contributionType === 'sponsorship_interest') {
+            <openg7-engine-sandbox-fixture />
+            <openg7-engine-sandbox-flow
+              [readFailed]="sandbox.trackingFailed()"
+              [fixtureBusy]="fixture()?.commandPending() ?? false"
+            />
+          }
+        </section>
+      } @else {
+        <openg7-engine-simulation-configuration />
+      }
+      @if (sandbox.journey()) {
+        <section
+          class="simulation-process-overview"
+          [attr.aria-label]="t('console.reference')"
+        >
+          <h3>{{ t('console.reference') }}</h3>
+          <ol>
+            @for (stage of stages; track stage.id) {
+              <li>
+                <openg7-admin-icon [name]="stage.icon" />
+                <div>
+                  <strong>{{
+                    t('console.overview.' + stage.id + '.title')
+                  }}</strong
+                  ><small>{{
+                    t('console.overview.' + stage.id + '.detail')
+                  }}</small>
+                </div>
+              </li>
+            }
+          </ol>
+          <small>{{ t('console.referenceHelp') }}</small>
+        </section>
+      }
+    } @else {
+      <section class="simulation-setup">
+        <h3>{{ t('console.startTitle') }}</h3>
+        <p data-og7="simulation-unavailable">{{ t('start') }}</p>
+        <pre><code>yarn sandbox:admin</code></pre>
+        <p>{{ t('startPreflight') }}</p>
+        <pre><code>yarn sandbox:admin --preflight-root {{ t('checkoutPath') }}</code></pre>
+        <p>{{ t('openSandbox') }}</p>
+      </section>
+    }
+    <details class="simulation-documentation">
+      <summary>
+        <openg7-admin-icon name="info" /> {{ t('console.help') }}
+      </summary>
+      <p>{{ t('boundary') }}</p>
+      <p>{{ t('percentageHelp') }}</p>
+      <p>{{ t('proof') }}</p>
+      <p>{{ t('refreshHelp') }}</p>
+      <p>
+        {{
+          t(
+            sandbox.preflightAvailable()
+              ? 'preflightIncluded'
+              : 'preflightMissing'
+          )
+        }}
+      </p>
+      <p>{{ t('console.newHelp') }}</p>
+    </details>
+  </div>
+</section>
+<ng-template #footer>
+  <div class="simulation-footer" data-og7="simulation-footer">
+    @if (sandbox.journey()) {
+      <div class="simulation-sync" role="status">
+        <span
+          ><openg7-admin-icon name="refresh" />
+          {{
+            t(
+              !sandbox.available()
+                ? 'console.sync.offline'
+                : sandbox.trackingFailed()
+                  ? 'console.sync.error'
+                  : sandbox.tracking()
+                    ? 'console.sync.reading'
+                    : 'console.sync.auto'
+            )
+          }}</span
+        >
+        <span
+          ><openg7-admin-icon name="clock" /> {{ t('lastObserved') }}
+          @if (sandbox.observedAt(); as observedAt) {
+            <time [attr.datetime]="observedAt">{{ date(observedAt) }}</time>
+          } @else {
+            —
+          }
+        </span>
+      </div>
+    } @else if (sandbox.available()) {
+      <ng-container [ngTemplateOutlet]="configuration()?.launch() ?? null" />
+    }
+    @if (sandbox.available() && sandbox.journey()) {
+      <nav class="simulation-actions" [attr.aria-label]="t('console.actions')">
+        @if (!sandbox.trackingFailed()) {
+          @if (flow.bound() && flow.nextUrl()) {
+            <a
+              class="admin-button simulation-primary"
+              data-og7="sandbox-flow-human-action"
+              [href]="flow.nextUrl()"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><openg7-admin-icon name="external" />
+              {{ t('fullFlow.humanAction') }}</a
+            >
+          }
+          <button
+            type="button"
+            class="admin-button"
+            [class.simulation-primary]="!flow.bound() || !flow.nextUrl()"
+            data-og7="sandbox-payment-open-journey"
+            (click)="sandbox.openJourney()"
+          >
+            <openg7-admin-icon name="external" />
+            {{ t('console.openDossier') }}
+          </button>
+        }
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="simulation-refresh"
+          [disabled]="sandbox.tracking()"
+          (click)="sandbox.refreshJourney()"
+        >
+          <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
+        </button>
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="sandbox-payment-new"
+          [disabled]="
+            sandbox.tracking() ||
+            flow.active() ||
+            flow.busy() ||
+            fixture()?.commandPending()
+          "
+          (click)="sandbox.newPayment()"
+        >
+          <openg7-admin-icon name="assistant" /> {{ t('console.new') }}
+        </button>
+      </nav>
+      <small>{{ t('console.newHelp') }}</small>
+      @if (sandbox.journey()?.contributionType === 'sponsorship_interest') {
+        <details class="simulation-supplier">
+          <summary data-og7="sandbox-payment-supplier-toggle">
+            {{ t('console.supplier') }}
+          </summary>
+          <a
+            data-og7="sandbox-payment-open-supplier"
+            [href]="sandbox.providerCheckoutUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ st('openSupplier') }}</a
+          >
+        </details>
+      }
+    }
+  </div>
+</ng-template>

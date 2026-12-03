@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { assertLocalDockerEndpoint } from './lib/admin-acceptance.mjs';
 import {
   cleanupSandboxResources,
+  assertSandboxBuilder,
+  sandboxBuildDefinition,
   listenForSandboxStop,
   sandboxComposeArgs,
   sandboxEnvironment,
@@ -59,6 +61,7 @@ if (args.includes('--help')) {
 }
 
 async function main({ verify, preflightRoot }) {
+  const startedAt = performance.now();
   if (Number(process.versions.node.split('.')[0]) < 22)
     throw new Error('The admin sandbox requires Node.js 22 or newer.');
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,9 +79,13 @@ async function main({ verify, preflightRoot }) {
   };
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
-  const detachInput = listenForSandboxStop(process.stdin, interrupt);
+  // Windows cannot share a pending pipe read with Playwright's inherited stdin.
+  const detachInput = listenForSandboxStop(process.stdin, interrupt, {
+    enabled: !verify
+  });
   try {
     const envFile = join(temporary, 'empty.env');
+    const bakeFile = join(temporary, 'build.json');
     const manifestFile = join(temporary, 'openg7-sandbox.json');
     const nginxFile = join(temporary, 'nginx.conf');
     const moderationNginxFile = join(temporary, 'nginx-oidc.conf');
@@ -122,6 +129,11 @@ async function main({ verify, preflightRoot }) {
       );
     }
     const project = `og7-acceptance-${randomUUID()}`;
+    await writeFile(
+      bakeFile,
+      JSON.stringify(sandboxBuildDefinition({ root, project, preflightRoot })),
+      { mode: 0o600 }
+    );
     const env = sandboxEnvironment({
       parent: process.env,
       root,
@@ -159,8 +171,12 @@ async function main({ verify, preflightRoot }) {
         )
       );
     }
+    const dockerArguments = (arguments_) =>
+      env.DOCKER_CONTEXT
+        ? ['--context', env.DOCKER_CONTEXT, ...arguments_]
+        : arguments_;
     const readDocker = (arguments_) =>
-      execFileSync('docker', arguments_, {
+      execFileSync('docker', dockerArguments(arguments_), {
         cwd: root,
         env,
         encoding: 'utf8',
@@ -179,6 +195,21 @@ async function main({ verify, preflightRoot }) {
         ])
       );
     assertLocalDockerEndpoint(endpoint);
+    const builderName =
+      env.DOCKER_CONTEXT ||
+      (env.DOCKER_HOST ? 'default' : readDocker(['context', 'show']));
+    let builderDescription;
+    try {
+      builderDescription = readDocker(['buildx', 'inspect', builderName]);
+    } catch {
+      throw new Error(
+        'Docker Buildx is required for cached sandbox builds. Check your Docker Desktop or Buildx installation.'
+      );
+    }
+    assertSandboxBuilder(builderDescription, { name: builderName, endpoint });
+    env.BUILDX_BUILDER = builderName;
+    if (!env.DOCKER_HOST || env.DOCKER_CONTEXT)
+      env.DOCKER_CONTEXT = builderName;
     const run = (command, arguments_) =>
       new Promise((done, fail) => {
         if (interrupted && !cleaning)
@@ -187,12 +218,16 @@ async function main({ verify, preflightRoot }) {
           command === 'docker' && arguments_[0] === 'compose'
             ? [...composeArgs, ...arguments_.slice(1)]
             : arguments_;
-        activeChild = spawn(command, scoped, {
-          cwd: root,
-          env,
-          stdio: 'inherit',
-          windowsHide: true
-        });
+        activeChild = spawn(
+          command,
+          command === 'docker' ? dockerArguments(scoped) : scoped,
+          {
+            cwd: root,
+            env,
+            stdio: 'inherit',
+            windowsHide: true
+          }
+        );
         activeChild.once('error', fail);
         activeChild.once('exit', (code) => {
           activeChild = undefined;
@@ -213,6 +248,18 @@ async function main({ verify, preflightRoot }) {
     console.log(`Starting a separate disposable admin sandbox (${project}).`);
     await sandboxStages({
       run,
+      build: (services) =>
+        run('docker', [
+          'buildx',
+          'bake',
+          '--builder',
+          builderName,
+          '--load',
+          '--file',
+          bakeFile,
+          ...(preflightRoot ? ['--allow=fs.read=' + preflightRoot] : []),
+          ...services
+        ]),
       node: process.execPath,
       cleanup,
       verify,
@@ -224,7 +271,12 @@ async function main({ verify, preflightRoot }) {
         ? async () => {
             const logs = execFileSync(
               'docker',
-              [...composeArgs, 'logs', '--no-color', '--timestamps'],
+              dockerArguments([
+                ...composeArgs,
+                'logs',
+                '--no-color',
+                '--timestamps'
+              ]),
               {
                 cwd: root,
                 env,
@@ -237,6 +289,9 @@ async function main({ verify, preflightRoot }) {
           }
         : undefined,
       ready: () => {
+        console.log(
+          `Sandbox ready in ${((performance.now() - startedAt) / 1000).toFixed(1)} s.`
+        );
         console.log(`Sandbox: ${env.SANDBOX_PUBLIC_BASE_URL}/admin/fundraiser`);
         console.log(
           `Simulation turbine: ${env.SANDBOX_PUBLIC_BASE_URL}/admin/fundraiser/engine-room`

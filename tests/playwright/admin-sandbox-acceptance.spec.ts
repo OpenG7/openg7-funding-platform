@@ -22,7 +22,7 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   const hook = (target: typeof page, name: string) =>
     simulationLab && name.startsWith('sandbox-payment')
       ? target
-          .locator('[data-og7="simulation-lab"]')
+          .locator('[data-og7="admin-drawer"][open]')
           .locator(`[data-og7="${name}"]`)
       : virtualHook(target, name);
   test.skip(
@@ -277,8 +277,14 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
     'confirmed'
   );
   await hook(page, 'sandbox-payment-new').click();
-  await hook(page, 'sandbox-payment-kind').selectOption('sponsorship_interest');
-  await hook(page, 'sandbox-payment-amount').selectOption('15');
+  await page
+    .locator(
+      '[data-og7="simulation-resource-option"][data-og7-id="sponsorship_interest"]'
+    )
+    .check();
+  await page
+    .locator('[data-og7="simulation-amount-option"][data-og7-id="15"]')
+    .check();
   await hook(page, 'sandbox-payment-public-consent').uncheck();
   await expect(hook(page, 'sandbox-payment-state')).toHaveAttribute(
     'data-state',
@@ -363,9 +369,11 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
     'href',
     '/__sandbox/stripe/checkout/' + companyResult.checkoutId
   );
-  const popup = page.waitForEvent('popup');
-  await supplierLink.click();
-  const supplier = await popup;
+  await hook(page, 'sandbox-payment-supplier-toggle').click();
+  const [supplier] = await Promise.all([
+    page.waitForEvent('popup'),
+    supplierLink.click()
+  ]);
   try {
     await expect(supplier).toHaveURL(
       origin + '/__sandbox/stripe/checkout/' + companyResult.checkoutId

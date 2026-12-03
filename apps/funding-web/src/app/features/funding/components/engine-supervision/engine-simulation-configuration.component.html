@@ -1,0 +1,237 @@
+<div class="configuration-workspace" data-og7="simulation-configuration">
+  <section class="configuration-panel" [attr.aria-label]="t('title')">
+    <header class="configuration-header">
+      <h3>{{ t('title') }}</h3>
+      <button
+        class="admin-button configuration-random"
+        type="button"
+        data-og7="simulation-random"
+        [disabled]="locked()"
+        [title]="t('randomHelp')"
+        (click)="randomize()"
+      >
+        <openg7-admin-icon name="shuffle" />{{ t('random') }}
+      </button>
+    </header>
+    <span
+      class="random-notice"
+      role="status"
+      data-og7="simulation-random-notice"
+      >{{ randomized() ? t('generated') : '' }}</span
+    >
+    @if (sandbox.pending()) {
+      <p class="configuration-notice">{{ t('retained') }}</p>
+    }
+    <fieldset [disabled]="locked()" class="resource-selection">
+      <legend>{{ t('resource') }}</legend>
+      <div class="resource-options">
+        @for (option of options; track option.kind) {
+          <label class="resource-card">
+            <input
+              type="radio"
+              name="simulation-resource"
+              data-og7="simulation-resource-option"
+              [attr.data-og7-id]="option.kind"
+              [value]="option.kind"
+              [checked]="sandbox.kind() === option.kind"
+              (change)="choose(option.kind)"
+            />
+            <openg7-admin-icon
+              [name]="
+                option.kind === 'personal_support'
+                  ? 'heartHandshake'
+                  : 'building'
+              "
+            />
+            <span
+              ><strong>{{ t('resources.' + option.kind + '.title') }}</strong
+              ><small>{{
+                t('resources.' + option.kind + '.description')
+              }}</small></span
+            >
+          </label>
+        }
+      </div>
+    </fieldset>
+    <fieldset [disabled]="locked()" class="amount-selection">
+      <legend>{{ t('amount') }}</legend>
+      <div class="amount-options">
+        @for (value of sandbox.amounts(); track value) {
+          <label class="amount-option"
+            ><input
+              type="radio"
+              name="simulation-amount"
+              data-og7="simulation-amount-option"
+              [attr.data-og7-id]="value"
+              [value]="value"
+              [checked]="sandbox.amount() === value"
+              (change)="choose(sandbox.kind(), value)"
+            /><span>{{ amount(value) }}</span></label
+          >
+        }
+      </div>
+    </fieldset>
+    <fieldset [disabled]="locked()" class="authorization-selection">
+      <legend>{{ t('authorizations') }}</legend>
+      @if (consentOptions().length > 1 || sandbox.pending()) {
+        <label class="consent-control"
+          ><input
+            type="checkbox"
+            data-og7="sandbox-payment-public-consent"
+            [checked]="sandbox.publicConsent()"
+            (change)="consent($event)"
+          /><span
+            >{{ t('publicConsent') }}<small>{{ t('consentHelp') }}</small></span
+          ></label
+        >
+      } @else {
+        <p>{{ t('noPublicConsent') }}</p>
+      }
+    </fieldset>
+    @if (sandbox.charter()?.active) {
+      <section class="configuration-charter" data-og7="simulation-charter">
+        <h4>{{ t('charter') }}</h4>
+        <p>{{ charterText() }}</p>
+      </section>
+    }
+    @if (sandbox.error()) {
+      <h4>{{ t('errorTitle') }}</h4>
+      <p
+        class="configuration-error"
+        role="alert"
+        data-og7="simulation-unconfirmed"
+      >
+        {{ sandbox.pending() ? t('unconfirmed') : t('conditionsError') }}
+      </p>
+      @if (!sandbox.pending() && sandbox.kind() === 'sponsorship_interest') {
+        <button
+          class="admin-button"
+          type="button"
+          data-og7="simulation-conditions-refresh"
+          (click)="choose(sandbox.kind(), sandbox.amount())"
+          [disabled]="locked()"
+        >
+          {{ t('reloadConditions') }}
+        </button>
+      }
+    }
+  </section>
+  <aside class="configuration-preview" [attr.aria-label]="t('preview')">
+    <section class="configuration-turbine">
+      <openg7-engine-motor symbol="SIM" state="unknown" />
+      <p>
+        <span class="standby-dot" aria-hidden="true"></span
+        >{{ t(sandbox.busy() ? 'injecting' : 'standby') }}
+      </p>
+    </section>
+    <section class="resource-summary" data-og7="simulation-resource-summary">
+      <h3>{{ t('summary') }}</h3>
+      <strong class="resource-amount">{{ amount(sandbox.amount()) }}</strong>
+      <p>{{ t('resources.' + sandbox.kind() + '.title') }}</p>
+      <dl>
+        <div>
+          <dt>{{ t('publicLabel') }}</dt>
+          <dd>{{ t(sandbox.publicConsent() ? 'publicYes' : 'publicNo') }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('mode') }}</dt>
+          <dd>{{ t('modeValue') }}</dd>
+        </div>
+      </dl>
+      @if (sandbox.offer(); as offer) {
+        <details
+          class="projected-benefits"
+          data-og7="simulation-projected-benefits"
+        >
+          <summary>{{ t('benefits') }} · {{ offer.benefits.length }}</summary>
+          <openg7-sponsorship-offer-summary [offer]="offer" />
+        </details>
+      }
+    </section>
+    <section
+      class="projected-circuit"
+      data-og7="simulation-projected-circuit"
+      [attr.aria-label]="t('projection')"
+    >
+      <h3>{{ t('projection') }}</h3>
+      <ol>
+        <li>
+          <openg7-admin-icon name="contributions" />{{ t('stages.resource') }}
+        </li>
+        <li><openg7-admin-icon name="invoices" />{{ t('stages.payment') }}</li>
+        @if (sandbox.kind() === 'sponsorship_interest') {
+          <li>
+            <openg7-admin-icon name="settings" />{{ t('stages.preparation') }}
+          </li>
+          <li><openg7-admin-icon name="audit" />{{ t('stages.review') }}</li>
+          <li><openg7-admin-icon name="send" />{{ t('stages.delivery') }}</li>
+        } @else {
+          <li>
+            <openg7-admin-icon name="email" />{{ t('stages.communications') }}
+          </li>
+        }
+      </ol>
+      <small>{{
+        t(
+          sandbox.kind() === 'sponsorship_interest'
+            ? 'sponsorshipProjection'
+            : 'personalProjection'
+        )
+      }}</small>
+    </section>
+  </aside>
+</div>
+<ng-template #launch>
+  <div class="configuration-launch" data-og7="simulation-launch-panel">
+    <label class="launch-confirmation"
+      ><input
+        type="checkbox"
+        data-og7="sandbox-payment-accept"
+        [disabled]="sandbox.busy() || sandbox.preparing()"
+        [checked]="sandbox.accepted()"
+        (change)="accept($event)"
+      /><span>{{ st('accept') }}</span></label
+    >
+    <div class="launch-controls">
+      <p
+        role="status"
+        data-og7="sandbox-payment-state"
+        [attr.data-state]="sandbox.status()"
+      >
+        {{
+          sandbox.busy()
+            ? st('paying')
+            : sandbox.preparing()
+              ? st('preparing')
+              : sandbox.error()
+                ? st('error')
+                : sandbox.accepted()
+                  ? t('ready')
+                  : t('awaitingConfirmation')
+        }}
+      </p>
+      <button
+        class="admin-button launch-button"
+        type="button"
+        data-og7="sandbox-payment-create"
+        [disabled]="!sandbox.canCreate()"
+        (click)="sandbox.create()"
+      >
+        <openg7-admin-icon name="play" />{{
+          sandbox.pending() ? st('retry') : t('launch')
+        }}
+      </button>
+      @if (sandbox.pending()) {
+        <button
+          class="admin-button"
+          type="button"
+          data-og7="sandbox-payment-new"
+          [disabled]="sandbox.busy() || sandbox.tracking()"
+          (click)="sandbox.newPayment()"
+        >
+          {{ st('newPayment') }}
+        </button>
+      }
+    </div>
+  </div>
+</ng-template>

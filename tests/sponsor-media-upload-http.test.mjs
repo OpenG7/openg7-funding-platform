@@ -93,7 +93,13 @@ test('bounded multipart upload passes only the canonical schema and the server a
   assert.equal(f.calls[1][2], 'synthetic-operator');
 });
 test('duplicate, unknown, nonmultipart and overbudget bodies cannot reach upload persistence', async () => {
-  for (const extra of ['requestId', 'usage', 'confirmation', 'assetId']) {
+  for (const extra of [
+    'requestId',
+    'usage',
+    'confirmation',
+    'assetId',
+    'fillOnly'
+  ]) {
     const f = fixture({ readBodyBuffer: async () => multipart([extra]) });
     await f.run();
     assert.equal(f.output.status, 400);

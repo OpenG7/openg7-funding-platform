@@ -1,6 +1,18 @@
 # Salle des moteurs intelligents — supervision et configuration contextuelle
 
 La **Turbine Simulation** est un banc d’essai distinct des deux moteurs supervisés.
+Avant création, son pupitre propose les types et montants des réglages Funding,
+un récapitulatif et un circuit prévisionnel identifié comme référence.
+**Aléatoire** choisit une combinaison admissible différente lorsque possible;
+il ne crée aucun dossier et réinitialise toujours la confirmation de lancement.
+Le consentement public fictif reste distinct de cette confirmation. Une demande
+conservée verrouille les réglages et la génération aléatoire jusqu’à sa reprise
+ou au choix explicite d’un nouveau scénario. Le lancement, placé dans le pied
+fixe, conserve les lectures de reçu avant toute nouvelle tentative.
+Après paiement, **Remplir avec des données fictives** complète les champs vides
+et prépare des médias privés à examiner, sans autorisation de publication.
+Le [préremplissage et ses reçus](../operations/admin-sandbox.md#préremplir-une-commandite-fictive)
+restent réservés à la pile jetable avec Preflight et stockage local.
 Son panneau réutilise le service et les contrôles de la
 [sandbox administrative](../operations/admin-sandbox.md) : contribution ou
 commandite fictive, Checkout simulé signé, lecture du paiement serveur, puis
@@ -11,13 +23,22 @@ du banc confirme uniquement son paiement fictif, sans déclarer les autres étap
 terminées. Les deux moteurs continuent d’être sélectionnés et observés séparément.
 
 Après confirmation, le panneau affiche les étapes réelles du `AdminPaymentJourney`
-du dossier et leur état, avec le motif et la prochaine étape mise en évidence.
+du dossier et leur état, avec leur motif. La console sépare la télémétrie, le
+circuit observé et les preuves du scénario. Une étape n’est animée que si son
+motif confirme un traitement en cours; une simple attente ne l’active pas.
+Le guide de commandite n’apparaît pas pour un soutien personnel. Les commandes
+restent accessibles dans le pied fixe; l’aide et le processus de référence sont
+distincts du circuit réel. Une nouvelle simulation conserve le dossier précédent.
 Le pourcentage correspond à `completed / total` (y compris les étapes sans action
 requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
 au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
 anciens résultats jusqu’à une lecture réussie. Préparation et autorisation restent
 dans le guide et les écrans propriétaires, avec leurs confirmations humaines.
+La commande de pause reste disponible pendant une erreur de relecture; les
+résultats du guide sont alors masqués et sa reprise reste désactivée.
+Une prochaine action humaine indiquée par le serveur porte un voyant ambre,
+même si le jalon historique ne contient pas le champ `responsibility`.
 
 Route admin : `/admin/fundraiser/engine-room`. La supervision compose
 les lectures Funding existantes; elle ne crée ni orchestrateur ni commande moteur.

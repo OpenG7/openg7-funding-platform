@@ -1,5 +1,80 @@
 {
   "simulation": {
+    "fixture": {
+      "title": "Préparer une fiche fictive complète",
+      "scope": "Ajoutez une entreprise, des coordonnées et des textes de démonstration, puis un logo et deux visuels de test. Les champs déjà remplis et les médias existants sont conservés.",
+      "confirm": "J’autorise ce remplissage fictif des champs vides et l’ajout de visuels privés à examiner. Je garde la validation du contenu et de chaque image.",
+      "fill": "Remplir avec des données fictives",
+      "refresh": "Relire le reçu",
+      "refreshTarget": "Actualiser la fiche",
+      "open": "Examiner la fiche et les médias ↗",
+      "fields": "champs remplis",
+      "assets": "médias privés ajoutés",
+      "skipped": "ajouts évités pour préserver l’existant",
+      "limit": "Les visuels sont des illustrations de démonstration, pas des photos de vrais clients. Ils restent privés, sans droits d’utilisation ni modération accordés automatiquement. L’adresse publique du logo peut rester vide avant sa validation. Aucun paiement, courriel ou envoi social ne démarre ici.",
+      "states": {
+        "checking": "Vérification du préremplissage…",
+        "ready": "Prêt. Confirmez le remplissage; mettez d’abord le guide en pause s’il est actif.",
+        "working": "Préparation de la fiche et des médias en cours…",
+        "complete": "Préparation terminée selon le reçu serveur. Examinez maintenant le contenu et les images.",
+        "incomplete": "Préparation partielle : certains éléments ont été ajoutés. Examinez la fiche, les médias et le reçu avant toute autre action. Aucune relance automatique.",
+        "unknown": "Le résultat reste inconnu. Relisez le reçu avant toute autre action; la demande ne sera pas renvoyée automatiquement.",
+        "stale": "La fiche a changé : aucun ajout n’a été effectué. Actualisez la fiche, puis confirmez à nouveau le remplissage.",
+        "unavailable": "Préremplissage indisponible. Utilisez le bac à sable Preflight avec le compte propriétaire et un dossier fictif payé."
+      }
+    },
+    "configuration": {
+      "title": "Configuration du scénario",
+      "random": "Aléatoire",
+      "randomHelp": "Générer une configuration de test aléatoire",
+      "generated": "Nouvelle configuration générée",
+      "resource": "Type de ressource",
+      "amount": "Montant du paiement fictif",
+      "authorizations": "Autorisations du dossier fictif",
+      "resources": {
+        "personal_support": {
+          "title": "Contribution personnelle",
+          "description": "Soutenir la construction de l’écosystème. Aucune contrepartie."
+        },
+        "sponsorship_interest": {
+          "title": "Commandite",
+          "description": "Financer l’écosystème avec des prestations de reconnaissance admissibles."
+        }
+      },
+      "publicConsent": "J’accorde le consentement public pour ce dossier fictif.",
+      "consentHelp": "Ce choix ne remplace aucune vérification ni autorisation de publication.",
+      "noPublicConsent": "Aucun consentement public applicable à cette configuration.",
+      "charter": "Conditions à confirmer avant lancement",
+      "retained": "Une demande précédente est conservée. Ses réglages restent verrouillés : la reprise recherche d’abord sa confirmation, avant toute nouvelle tentative.",
+      "errorTitle": "Résultat à vérifier",
+      "unconfirmed": "Le dossier demandé ne peut pas être confirmé. Relisez le résultat de cette même demande avant de créer une autre commande.",
+      "conditionsError": "Les conditions de ce scénario n’ont pas pu être chargées. Actualisez-les ou choisissez une autre configuration avant de confirmer.",
+      "reloadConditions": "Actualiser les conditions",
+      "preview": "Aperçu de la ressource",
+      "standby": "En attente d’injection",
+      "injecting": "Injection en cours",
+      "summary": "Ressource à injecter",
+      "publicLabel": "Consentement public",
+      "publicYes": "Accordé pour cet essai",
+      "publicNo": "Non accordé",
+      "mode": "Mode",
+      "modeValue": "Bac à sable · simulé",
+      "benefits": "Prestations prévisionnelles · conditions serveur",
+      "projection": "Circuit prévisionnel · référence",
+      "stages": {
+        "resource": "Ressource",
+        "payment": "Paiement",
+        "preparation": "Préparation",
+        "review": "Vérification",
+        "delivery": "Diffusion",
+        "communications": "Courriels capturés"
+      },
+      "sponsorshipProjection": "Repère général : les étapes exactes et leur admissibilité seront connues après création du dossier. Aucune étape n’est exécutée ici; les décisions humaines restent requises.",
+      "personalProjection": "Parcours prévu pour un soutien personnel, sans prestation de commandite. Aucune étape n’est encore exécutée.",
+      "ready": "Configuration confirmée · prête à lancer",
+      "awaitingConfirmation": "Confirmez les conditions pour autoriser le lancement.",
+      "launch": "Lancer la simulation"
+    },
     "fullFlow": {
       "title": "Parcours guidé jusqu’à la diffusion simulée",
       "scope": "Une commandite texte de 15 CAD, puis un envoi individuel simulé sur Facebook OpenG7 et LinkedIn OpenG7. Les passages collectifs et la visibilité du site ne sont pas réalisés par ce scénario.",
@@ -51,6 +126,8 @@
     "trackingTitle": "Simulation · traitement guidé",
     "lastObserved": "Dernier relevé :",
     "stepReasons": {
+      "personal_complete": "Soutien personnel enregistré. Aucune contrepartie.",
+      "email_complete": "Communications traitées par le serveur.",
       "publication_preparation_required": "Le contenu de la commandite doit encore être préparé.",
       "publication_authorization_required": "Une personne autorisée doit vérifier le contenu, la destination et la date avant l’envoi simulé.",
       "publication_scheduled": "L’horaire est assigné. Le système attend le moment prévu pour envoyer.",
@@ -115,7 +192,71 @@
     "start": "Ouvrez un terminal dans le dépôt Funding et lancez une installation de test séparée :",
     "startPreflight": "Pour inclure Preflight, indiquez le chemin absolu de son dépôt local :",
     "checkoutPath": "<chemin-absolu-du-depot-preflight>",
-    "openSandbox": "Ouvrez l’adresse affichée dans le terminal, connectez-vous avec le compte de test propriétaire, puis revenez dans Salle des moteurs → Turbine Simulation. Gardez le terminal ouvert."
+    "openSandbox": "Ouvrez l’adresse affichée dans le terminal, connectez-vous avec le compte de test propriétaire, puis revenez dans Salle des moteurs → Turbine Simulation. Gardez le terminal ouvert.",
+    "console": {
+      "title": "Turbine / Simulation",
+      "badge": "BAC À SABLE",
+      "identity": "OpenG7 · Preflight Sandbox",
+      "safety": "Environnement isolé · Données fictives · Aucun paiement ni envoi réel",
+      "telemetry": "Télémétrie du dossier",
+      "observedScenario": "Scénario observé",
+      "scenarios": {
+        "personal_support": "Soutien personnel",
+        "sponsorship_interest": "Commandite"
+      },
+      "amount": "Paiement simulé",
+      "circuit": "Circuit de traitement",
+      "result": "État observable",
+      "runningStep": "En cours",
+      "humanStep": "À vous de jouer",
+      "results": {
+        "ready": "Simulation prête",
+        "complete": "Parcours terminé",
+        "waiting": "En attente du système",
+        "action_required": "Intervention humaine requise",
+        "blocked": "Parcours bloqué",
+        "error": "Résultat à vérifier",
+        "running": "Traitement observé en cours",
+        "paused": "Accompagnement en pause"
+      },
+      "evidence": "Preuves du scénario",
+      "unproven": "Ce relevé ne suffit pas à confirmer tous les objectifs du scénario.",
+      "unconfirmed": "Le dossier demandé ne peut pas être confirmé. Son type, son montant et le paiement doivent correspondre à la demande conservée. Relisez le résultat avant de créer une autre commande.",
+      "reference": "Aperçu du processus · référence",
+      "referenceHelp": "Repère général : seules les étapes du circuit ci-dessus décrivent ce dossier. Un soutien personnel ne suit pas le parcours de commandite.",
+      "overview": {
+        "payment": {
+          "title": "Paiement",
+          "detail": "Confirmation API"
+        },
+        "preparation": {
+          "title": "Préparation",
+          "detail": "Fiche et médias"
+        },
+        "review": {
+          "title": "Vérification",
+          "detail": "Décision humaine"
+        },
+        "delivery": {
+          "title": "Diffusion",
+          "detail": "Résultats simulés"
+        }
+      },
+      "help": "À savoir sur cet essai",
+      "newHelp": "Une nouvelle simulation conserve le dossier précédent. Mettez le guide en pause avant de changer de scénario.",
+      "startTitle": "Ouvrir un bac à sable",
+      "actions": "Commandes de la simulation",
+      "openDossier": "Ouvrir le dossier",
+      "refresh": "Actualiser",
+      "new": "Nouvelle simulation",
+      "supplier": "Accès au fournisseur simulé",
+      "sync": {
+        "offline": "Bac à sable non disponible",
+        "error": "Synchronisation impossible",
+        "reading": "Lecture du serveur…",
+        "auto": "Synchronisation · toutes les 5 secondes"
+      }
+    }
   },
   "fronton": {
     "paths": "Happy Paths · Golden Paths",
