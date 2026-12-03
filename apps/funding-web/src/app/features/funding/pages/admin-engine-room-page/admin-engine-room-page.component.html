@@ -495,7 +495,13 @@
                         {{ t('remoteNotVerified') }}</small
                       >
                     } @else if (selected() === 'publications') {
-                      <small>{{ t('activityNotMeasured') }}</small>
+                      <small>{{
+                        t(
+                          supervision()?.workerActivity
+                            ? 'workerActivityScope'
+                            : 'activityNotMeasured'
+                        )
+                      }}</small>
                     } @else {
                       <p>{{ preflightState() }}</p>
                     }
@@ -581,7 +587,15 @@
                       )
                     }}
                   </p>
-                  <p>{{ t('workerUnknown') }}</p>
+                  <p>
+                    {{
+                      t(
+                        supervision()?.workerActivity
+                          ? 'workerActivityScope'
+                          : 'workerUnknown'
+                      )
+                    }}
+                  </p>
                   <p>{{ t('approvalBoundary') }}</p>
                 } @else {
                   <p class="diagnostic-origin">{{ t('preflightOwner') }}</p>

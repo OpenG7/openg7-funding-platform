@@ -35,6 +35,7 @@
       "staleState": "Observation ancienne",
       "staleConsequence": "Actualisez les observations avant de conclure sur la disponibilité de ce moteur ou module.",
       "activityNotMeasured": "L’activité du processus de publication n’est pas mesurée ici.",
+      "workerActivityScope": "Les mesures ci-dessus concernent le processus Funding, pour toutes les destinations. Elles ne remplacent pas les résultats de publication.",
       "moduleMission": "Diffuser les publications approuvées sur cette destination, selon les réglages Funding.",
       "moduleDisabledConsequence": "La diffusion est désactivée pour cette destination.",
       "moduleConnectionConsequence": "Les prérequis du compte ou de sa connexion doivent être examinés pour cette destination.",

@@ -18,6 +18,107 @@ import type { EngineSupervision } from './engine-supervision.js';
   imports: [AdminIconComponent, AdminStatusLightComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (model().workerActivity; as activity) {
+      <section
+        class="evidence-panel worker-activity"
+        data-og7="engine-worker-activity"
+        [attr.aria-label]="t('workerActivity.title')"
+      >
+        <h3>
+          <openg7-admin-icon name="clock" />{{ t('workerActivity.title') }}
+        </h3>
+        <p class="activity-scope">{{ t('workerActivity.scope') }}</p>
+        <dl>
+          <div
+            data-og7="engine-worker-presence"
+            [attr.data-og7-id]="activity.presence"
+          >
+            <dt>{{ t('workerActivity.presence') }}</dt>
+            <dd>
+              <span class="fact-state"
+                ><openg7-status-light
+                  [tone]="
+                    activity.presence === 'recent'
+                      ? 'enabled'
+                      : activity.presence === 'stale'
+                        ? 'attention'
+                        : 'unknown'
+                  "
+                />{{ t('workerActivity.states.' + activity.presence) }}</span
+              >
+              @if (activity.lastSeenAt) {
+                <small
+                  ><time [attr.datetime]="activity.lastSeenAt">{{
+                    date(activity.lastSeenAt, true)
+                  }}</time></small
+                >
+              }
+            </dd>
+          </div>
+          <div data-og7="engine-worker-completed">
+            <dt>{{ t('workerActivity.completed') }}</dt>
+            <dd>
+              @if (activity.lastCycleCompletedAt) {
+                <time [attr.datetime]="activity.lastCycleCompletedAt">{{
+                  date(activity.lastCycleCompletedAt, true)
+                }}</time>
+              } @else {
+                {{ t('noMeasurement') }}
+              }
+            </dd>
+          </div>
+          <div data-og7="engine-worker-started">
+            <dt>{{ t('workerActivity.started') }}</dt>
+            <dd>
+              @if (activity.lastCycleStartedAt) {
+                <time [attr.datetime]="activity.lastCycleStartedAt">{{
+                  date(activity.lastCycleStartedAt, true)
+                }}</time>
+              } @else {
+                {{ t('noMeasurement') }}
+              }
+            </dd>
+          </div>
+          <div data-og7="engine-worker-paused">
+            <dt>{{ t('workerActivity.paused') }}</dt>
+            <dd>
+              @if (activity.lastPausedAt) {
+                <time [attr.datetime]="activity.lastPausedAt">{{
+                  date(activity.lastPausedAt, true)
+                }}</time>
+              } @else {
+                {{ t('noMeasurement') }}
+              }
+            </dd>
+          </div>
+        </dl>
+        <article
+          data-og7="engine-worker-error"
+          [attr.data-tone]="
+            activity.lastErrorAt && !activity.recovered ? 'error' : 'configured'
+          "
+        >
+          <h4>{{ t('workerActivity.error') }}</h4>
+          @if (activity.lastErrorAt) {
+            <p>
+              {{ t('workerActivity.failed') }}
+              <time [attr.datetime]="activity.lastErrorAt">{{
+                date(activity.lastErrorAt, true)
+              }}</time>
+            </p>
+            @if (activity.lastErrorCode) {
+              <code>{{ activity.lastErrorCode }}</code>
+            }
+            @if (activity.recovered) {
+              <p>{{ t('workerActivity.recovered') }}</p>
+            }
+          } @else {
+            <p>{{ t('workerActivity.noError') }}</p>
+          }
+        </article>
+        <p class="activity-scope">{{ t('workerActivity.limit') }}</p>
+      </section>
+    }
     <section
       class="evidence-panel"
       data-og7="engine-evidence"
@@ -65,6 +166,7 @@ export class EngineSupervisionComponent {
   private readonly i18n = inject(FundingI18nService);
   readonly t = (key: string) => this.i18n.t('admin.engineRoom.cockpit.' + key);
   timeLabel(id: string): string {
+    if (id === 'execution') return this.t('workerActivity.signalAt');
     return this.i18n.t(
       id === 'verification'
         ? 'admin.destinationSettings.checkedAt'
@@ -73,10 +175,10 @@ export class EngineSupervisionComponent {
           : 'admin.engineRoom.observedAt'
     );
   }
-  date(value: string): string {
+  date(value: string, seconds = false): string {
     return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
       dateStyle: 'medium',
-      timeStyle: 'short'
+      timeStyle: seconds ? 'medium' : 'short'
     }).format(new Date(value));
   }
 }

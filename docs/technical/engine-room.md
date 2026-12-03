@@ -9,7 +9,7 @@ Elle dépend de la branche de clarification de l’admin (PR #424).
 
 | Capacité                        | Propriétaire                                                     | Observation                                                                                            | Limite                                                                                                                               |
 | ------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Publications des commanditaires | Funding                                                          | Réglage du worker, destinations, comptes, connexions, pauses, préparation et livraisons                | Aucune mesure de présence du processus de publication; réglage activé distinct de fonctionnement confirmé                            |
+| Publications des commanditaires | Funding                                                          | Réglage du worker, présence du processus, cycles terminés, dernière erreur, destinations et livraisons | Mesure globale, sans preuve de publication; ancienne API ou mesure indisponible distinctes d’un arrêt du processus                   |
 | Préparation Preflight           | Preflight pour les propositions; Funding pour la décision métier | Activation du connecteur ou de la préparation locale, signal du relais Funding, attente et quarantaine | Le service Preflight distant n’est pas contacté par cette consultation; les compteurs concernent le tenant du connecteur globalement |
 
 Facebook et LinkedIn sont des dépendances du moteur de publications. Leur mode
@@ -162,8 +162,8 @@ L’inspecteur présente séparément configuration du compte, contrôle fournis
 activation dans les réglages et exécution du processus. Les dates viennent du
 relevé Funding ou du dernier contrôle, selon le repère; une date absente, invalide
 ou future ne devient pas une vérification datée. Un mode simulation reste explicite.
-L’activité du processus reste non mesurée, même avec une connexion vérifiée et un
-réglage activé. Les résultats de publication conservent leurs statuts natifs; une
+L’activité du processus est lue séparément des réglages et de la connexion :
+sans mesure disponible, elle reste inconnue. Les résultats de publication conservent leurs statuts natifs; une
 date planifiée est étiquetée séparément d’un résultat enregistré.
 
 La **Prochaine action utile** décrit le constat, sa conséquence et l’intervention
@@ -415,6 +415,34 @@ snapshot transactionnel commun. Connexion et signal de présence ont leurs dates
 propres.
 
 ## Contexte, fraîcheur et parcours
+
+### Présence et cycles du moteur Funding
+
+Après la migration 076, le processus API signale sa présence toutes les 15 secondes,
+indépendamment du cycle de publication existant (30 secondes). La lecture de la
+salle n’écrit aucun signal et ne lance aucun cycle. Le relevé inclut les derniers
+début de cycle, cycle terminé, passage désactivé/en attente et échec inattendu.
+Un passage désactivé ne devient pas un cycle de traitement terminé. Une erreur
+traitée nativement sur une livraison ne devient pas une interruption du processus.
+
+Le tableau singleton `publication_worker_activity` agrège les processus Funding,
+sans identifiant d’instance, hôte, secret ni historique croissant. Les dates sont
+celles de PostgreSQL et ne reculent pas lors d’écritures concurrentes. Le dernier
+échec reste visible après un cycle terminé ultérieur : cela ne prouve pas sa
+résolution sur chaque instance. Le seul code exposé est `WORKER_CYCLE_FAILED`;
+aucun message d’exception brut n’est enregistré dans cette mesure.
+
+Le signal est récent pendant 45 secondes. Une date future/invalide, un signal
+absent, une ancienne API ou une lecture indisponible ne prouvent pas un arrêt.
+Le cyan confirme une présence datée, sans rendre la turbine globalement saine ni
+animer une publication. Les réglages, l’accès fournisseur et les preuves de
+publication conservent leurs sources et leurs contrôles distincts. L’indisponibilité
+de la mesure n’autorise, ne rejoue et ne bloque aucune commande métier.
+Ses transactions ont une attente de verrou limitée à une seconde et une limite
+de requête de deux secondes, sans modifier les paramètres des transactions métier.
+
+La mesure est globale même lorsqu’un dossier ou une destination est sélectionné;
+elle peut rester disponible si la lecture des publications échoue, et inversement.
 
 - Vue globale : destinations et publications retournées par le service natif.
 - Dossier : publications du commanditaire et destinations des sources/préparations

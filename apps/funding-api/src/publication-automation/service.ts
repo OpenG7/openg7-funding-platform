@@ -35,6 +35,10 @@ import {
   guardEligibility
 } from './planning.js';
 import { complete, PublicationDeliveryWorker } from './delivery-worker.js';
+import {
+  recordPublicationWorkerActivity,
+  readPublicationWorkerActivity
+} from './worker-activity.js';
 import { preparationQueue } from './preparation-queue.js';
 import { preparationCandidateOpportunities } from './preparation-candidate-opportunities.js';
 import { createPreparationOpportunityPlanner } from './preparation-opportunity.js';
@@ -61,6 +65,7 @@ export class PublicationAutomationService {
     PublicationPlanningContext &
     PublicationDeliveryWorkerContext;
   private readonly worker: PublicationDeliveryWorker;
+  private tickRunning = false;
 
   constructor(
     private readonly pool: Pool,
@@ -312,6 +317,29 @@ export class PublicationAutomationService {
   }
 
   async tick(now = new Date()): Promise<void> {
-    return this.worker.tick(now);
+    if (this.tickRunning) return;
+    this.tickRunning = true;
+    const record = async (
+      event: 'started' | 'completed' | 'paused' | 'failed'
+    ) => {
+      // Measurement failures must not authorize, prevent or replay business work.
+      await recordPublicationWorkerActivity(this.pool, event).catch(() => {});
+    };
+    try {
+      await record('started');
+      const outcome = await this.worker.tick(now);
+      if (outcome !== 'skipped') await record(outcome);
+    } catch (error) {
+      await record('failed');
+      throw error;
+    } finally {
+      this.tickRunning = false;
+    }
+  }
+  heartbeat(): Promise<void> {
+    return recordPublicationWorkerActivity(this.pool, 'heartbeat');
+  }
+  workerActivity() {
+    return readPublicationWorkerActivity(this.pool);
   }
 }

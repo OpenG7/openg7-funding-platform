@@ -481,6 +481,15 @@ behaviour. Preparation never authorizes the resulting publication.
 
 ## Configuration and activation
 
+Migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)
+adds the global process measurement table. Apply it and refresh runtime role grants
+before starting the updated API. Background presence signals run every 15 seconds,
+even when publishing is disabled, independently of the existing 30-second work cycle.
+Cycle completion, disabled passes and unexpected cycle failures are recorded separately.
+Observation failures do not authorize, replay or prevent business work; absence or
+staleness is not proof that the process stopped. See
+[Funding process measurements](../technical/engine-room.md#présence-et-cycles-du-moteur-funding).
+
 Apply the missing additive migrations through
 `026_create_publication_worker_settings.sql` to the intended
 environment using the repository migration procedure. Production migration and

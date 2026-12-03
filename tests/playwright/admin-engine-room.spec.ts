@@ -1532,6 +1532,114 @@ for (const scenario of [
   });
 }
 
+for (const [locale, width] of [
+  ['fr-CA', 1440],
+  ['en', 390]
+] as const) {
+  for (const scenario of [
+    'present',
+    'paused',
+    'stale',
+    'unavailable',
+    'failed',
+    'recovered'
+  ] as const) {
+    test(`Funding process activity ${scenario} is scoped and read-only in ${locale}`, async ({
+      page
+    }) => {
+      const { options, writes } = await engineRoomFixture(page);
+      const now = Date.now();
+      const date = (offset: number) => new Date(now + offset).toISOString();
+      options.snapshot = {
+        ...options.snapshot,
+        observedAt: date(0),
+        publications: {
+          ...options.snapshot.publications,
+          workerEnabled: scenario !== 'paused',
+          workerActivity: {
+            available: scenario !== 'unavailable',
+            lastSeenAt: date(scenario === 'stale' ? -60000 : -1000),
+            lastCycleStartedAt: date(-15000),
+            lastCycleCompletedAt:
+              scenario === 'paused'
+                ? null
+                : date(scenario === 'recovered' ? -1000 : -10000),
+            lastPausedAt: scenario === 'paused' ? date(-5000) : null,
+            lastErrorAt:
+              scenario === 'failed' || scenario === 'recovered'
+                ? date(-5000)
+                : null,
+            lastErrorCode:
+              scenario === 'failed' || scenario === 'recovered'
+                ? 'WORKER_CYCLE_FAILED'
+                : null
+          }
+        }
+      };
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        locale
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      const panel = page.locator('[data-og7="engine-worker-activity"]');
+      await expect(panel).toBeVisible();
+      await expect(
+        panel.locator('[data-og7="engine-worker-presence"]')
+      ).toHaveAttribute(
+        'data-og7-id',
+        scenario === 'stale'
+          ? 'stale'
+          : scenario === 'unavailable'
+            ? 'unavailable'
+            : 'recent'
+      );
+      await expect(panel).toContainText(
+        locale === 'en' ? 'across all destinations' : 'toutes les destinations'
+      );
+      if (scenario === 'paused' || scenario === 'unavailable')
+        await expect(
+          panel.locator('[data-og7="engine-worker-completed"] time')
+        ).toHaveCount(0);
+      else
+        await expect(
+          panel.locator('[data-og7="engine-worker-completed"] time')
+        ).toHaveCount(1);
+      const error = panel.locator('[data-og7="engine-worker-error"]');
+      if (scenario === 'failed' || scenario === 'recovered')
+        await expect(error).toContainText('WORKER_CYCLE_FAILED');
+      else await expect(error.locator('code')).toHaveCount(0);
+      if (scenario === 'recovered')
+        await expect(error).toContainText(
+          locale === 'en'
+            ? 'completed after this error'
+            : 'terminé depuis cette erreur'
+        );
+      if (scenario === 'present') {
+        const issues = await new AxeBuilder({ page })
+          .include('[data-og7="engine-worker-activity"]')
+          .analyze();
+        expect(issues.violations).toEqual([]);
+        await panel.screenshot({
+          path: `test-results/funding-worker-activity-${locale}.png`
+        });
+        await page.locator('[data-og7="engine-feed"]').first().click();
+        await expect(panel).toContainText(
+          locale === 'en'
+            ? 'across all destinations'
+            : 'toutes les destinations'
+        );
+      }
+      expect(
+        await panel.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1
+        )
+      ).toBe(true);
+      expect(writes).toEqual([]);
+    });
+  }
+}
+
 for (const [code, fragmentFr, fragmentEn] of [
   [
     'CONNECTION_REQUIRED',

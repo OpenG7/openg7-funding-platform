@@ -50,6 +50,47 @@ test('global supervision preserves independent facts and does not probe a disabl
   assert.equal(result.observedAt, now().toISOString());
 });
 
+test('global process measurements survive a scoped publication read failure and never erase independent facts', async () => {
+  const activity = {
+    available: true,
+    lastSeenAt: date,
+    lastCycleStartedAt: date,
+    lastCycleCompletedAt: null,
+    lastPausedAt: null,
+    lastErrorAt: null,
+    lastErrorCode: null
+  };
+  const result = await readEngineRoom(
+    ports({
+      publications: async () => {
+        throw new Error('synthetic-private-error');
+      },
+      workerActivity: async () => activity
+    }),
+    { sponsorshipId: id },
+    now
+  );
+  assert.equal(result.publications.available, false);
+  assert.deepEqual(result.publications.workerActivity, activity);
+  const unavailable = await readEngineRoom(
+    ports({
+      workerActivity: async () => {
+        throw new Error('synthetic-private-error');
+      }
+    }),
+    {},
+    now
+  );
+  assert.equal(unavailable.publications.available, true);
+  assert.equal(unavailable.publications.workerEnabled, true);
+  assert.equal(unavailable.publications.workerActivity.available, false);
+  assert.equal(unavailable.publications.workerActivity.lastSeenAt, null);
+  assert.equal(
+    JSON.stringify(unavailable).includes('synthetic-private-error'),
+    false
+  );
+});
+
 test('workshop transport is explicit even while the connector is paused', async () => {
   const result = await readEngineRoom(
     ports({ localPreparationEnabled: true, preparationTransport: 'connector' }),

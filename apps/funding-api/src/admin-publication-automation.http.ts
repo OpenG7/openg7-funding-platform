@@ -16,7 +16,10 @@ export type AdminPublicationAutomationHttpPort = Pick<
   'state' | 'mediaOptions' | 'command'
 > &
   Partial<
-    Pick<PublicationAutomationService, 'imagePreview' | 'reliabilityIncidents'>
+    Pick<
+      PublicationAutomationService,
+      'imagePreview' | 'reliabilityIncidents' | 'workerActivity'
+    >
   >;
 
 export interface AdminPublicationAutomationHttpDependencies {

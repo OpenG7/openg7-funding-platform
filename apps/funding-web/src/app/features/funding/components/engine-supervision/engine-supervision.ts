@@ -55,6 +55,10 @@ export interface EngineObservation {
   at: string | null;
 }
 export type EngineIssueId =
+  | 'workerSignalMissing'
+  | 'workerSignalStale'
+  | 'workerActivityUnavailable'
+  | 'workerCycleError'
   | 'stale'
   | 'unavailable'
   | 'uncertain'
@@ -83,6 +87,17 @@ export interface EngineDiagnosticIssue {
 export interface EngineSupervision {
   observations: EngineObservation[];
   issues: EngineDiagnosticIssue[];
+  workerActivity?: EngineWorkerActivity | null;
+}
+export interface EngineWorkerActivity {
+  presence: 'recent' | 'stale' | 'unknown' | 'unavailable';
+  lastSeenAt: string | null;
+  lastCycleStartedAt: string | null;
+  lastCycleCompletedAt: string | null;
+  lastPausedAt: string | null;
+  lastErrorAt: string | null;
+  lastErrorCode: 'WORKER_CYCLE_FAILED' | null;
+  recovered: boolean;
 }
 
 /** Reject malformed/future timestamps as evidence, while retaining the original snapshot elsewhere. */
@@ -193,6 +208,52 @@ export function engineSupervision(
   }
 
   const publications = snapshot.publications;
+  const rawActivity = publications.workerActivity;
+  const validTime = (value: string | null) => observedTimestamp(value, now);
+  const completedAt = validTime(rawActivity?.lastCycleCompletedAt ?? null);
+  const errorAt = validTime(rawActivity?.lastErrorAt ?? null);
+  const seenAt = validTime(rawActivity?.lastSeenAt ?? null);
+  const workerActivity: EngineWorkerActivity | null = rawActivity
+    ? {
+        presence: !rawActivity.available
+          ? 'unavailable'
+          : stale
+            ? 'stale'
+            : heartbeatState(seenAt, now),
+        lastSeenAt: rawActivity.available ? seenAt : null,
+        lastCycleStartedAt: rawActivity.available
+          ? validTime(rawActivity.lastCycleStartedAt)
+          : null,
+        lastCycleCompletedAt: rawActivity.available ? completedAt : null,
+        lastPausedAt: rawActivity.available
+          ? validTime(rawActivity.lastPausedAt)
+          : null,
+        lastErrorAt: rawActivity.available ? errorAt : null,
+        lastErrorCode:
+          rawActivity.available &&
+          errorAt &&
+          rawActivity.lastErrorCode === 'WORKER_CYCLE_FAILED'
+            ? 'WORKER_CYCLE_FAILED'
+            : null,
+        recovered: !!(
+          rawActivity.available &&
+          completedAt &&
+          errorAt &&
+          Date.parse(completedAt) > Date.parse(errorAt)
+        )
+      }
+    : null;
+  const execution: EngineObservation = {
+    id: 'execution',
+    state: workerActivity?.presence ?? 'unmeasured',
+    tone:
+      workerActivity?.presence === 'recent'
+        ? 'enabled'
+        : workerActivity?.presence === 'stale'
+          ? 'attention'
+          : 'unknown',
+    at: workerActivity?.lastSeenAt ?? null
+  };
   if (!publications.available) {
     issues.push({
       id: 'unavailable',
@@ -200,10 +261,9 @@ export function engineSupervision(
       action: { kind: 'refresh' }
     });
     return {
-      observations: [
-        { id: 'execution', state: 'unmeasured', tone: 'unknown', at: null }
-      ],
-      issues
+      observations: [execution],
+      issues,
+      workerActivity
     };
   }
   const feed = publications.feeds.find((item) => item.id === feedId);
@@ -275,7 +335,7 @@ export function engineSupervision(
       tone: feed.mode === 'disabled' || feed.paused ? 'off' : 'configured',
       at: observedAt
     });
-    add({ id: 'execution', state: 'unmeasured', tone: 'unknown', at: null });
+    add(execution);
     if (feed.mode === 'disabled')
       issues.push({
         id: 'disabled',
@@ -331,7 +391,7 @@ export function engineSupervision(
             : 'off',
       at: observedAt
     });
-    add({ id: 'execution', state: 'unmeasured', tone: 'unknown', at: null });
+    add(execution);
     const dependency = publications.feeds.find(
       (item) =>
         item.mode === 'disabled' ||
@@ -358,11 +418,29 @@ export function engineSupervision(
       tone: 'attention',
       action: { kind: 'workspace', workspace: 'publications' }
     });
+  if (publications.workerEnabled === true && workerActivity) {
+    const id =
+      workerActivity.presence === 'unavailable'
+        ? 'workerActivityUnavailable'
+        : workerActivity.presence === 'stale'
+          ? 'workerSignalStale'
+          : workerActivity.presence === 'unknown'
+            ? 'workerSignalMissing'
+            : workerActivity.lastErrorAt && !workerActivity.recovered
+              ? 'workerCycleError'
+              : null;
+    if (id)
+      issues.push({
+        id,
+        tone: id === 'workerCycleError' ? 'error' : 'attention',
+        action: { kind: 'refresh' }
+      });
+  }
   if (!issues.length)
     issues.push({
       id: 'review',
       tone: 'configured',
       action: { kind: 'workspace', workspace: 'publications' }
     });
-  return { observations, issues };
+  return { observations, issues, workerActivity };
 }

@@ -7,6 +7,26 @@
     "collapse": "Réduire la console d’action",
     "expand": "Ouvrir la console d’action"
   },
+  "workerActivity": {
+    "title": "Activité du moteur Funding",
+    "scope": "Mesure globale du processus de publication, pour toutes les destinations.",
+    "presence": "Présence du processus",
+    "signalAt": "Dernier signal du processus",
+    "completed": "Dernier cycle terminé",
+    "started": "Dernier début de cycle",
+    "paused": "Dernier passage en attente",
+    "error": "Dernière erreur enregistrée",
+    "failed": "Un cycle s’est interrompu le",
+    "recovered": "Un cycle s’est terminé depuis cette erreur.",
+    "noError": "Aucune erreur datée disponible dans cette mesure.",
+    "limit": "Un signal récent confirme la présence d’au moins un processus. Un cycle terminé ne prouve pas une publication. Un signal ancien demande une vérification; il ne confirme pas un arrêt.",
+    "states": {
+      "recent": "Processus présent · signal récent",
+      "stale": "Signal ancien · présence à vérifier",
+      "unknown": "Aucun signal daté disponible",
+      "unavailable": "Mesure indisponible"
+    }
+  },
   "evidenceTitle": "Repères opérationnels",
   "guidanceTitle": "Prochaine action utile",
   "otherObservations": "Autres points à examiner",
@@ -21,7 +41,7 @@
   "checking": "Vérification de connexion en cours",
   "legend": {
     "configured": "Gris · réglage présent, fonctionnement non vérifié",
-    "enabled": "Cyan · connecteur activé dans les réglages, fonctionnement distant non vérifié",
+    "enabled": "Cyan · activation ou présence confirmée, selon le libellé",
     "ready": "Vert · fonctionnement vérifié dans le périmètre indiqué",
     "running": "Bleu électrique · traitement observé en cours",
     "attention": "Ambre · examen nécessaire",
@@ -70,6 +90,26 @@
     "preflight": "Ouvrir l’espace Preflight"
   },
   "issues": {
+    "workerSignalMissing": {
+      "title": "Présence du moteur non confirmée",
+      "impact": "Le réglage est activé, mais aucun signal daté du processus n’est disponible.",
+      "next": "Relisez les observations. Si le signal reste absent, demandez au développeur de vérifier le processus Funding et la migration 076."
+    },
+    "workerSignalStale": {
+      "title": "Signal du moteur ancien",
+      "impact": "Le dernier signal a plus de 45 secondes, ou le relevé est ancien. Cela ne prouve pas que le processus est arrêté.",
+      "next": "Actualisez les observations, puis faites vérifier le processus et son accès à la base si le signal reste ancien."
+    },
+    "workerActivityUnavailable": {
+      "title": "Mesure du moteur indisponible",
+      "impact": "La présence du processus n’a pas pu être relue. Aucun arrêt ne peut être confirmé.",
+      "next": "Relisez les observations. Le développeur peut vérifier la migration 076 et l’accès à la base."
+    },
+    "workerCycleError": {
+      "title": "Un cycle du moteur a échoué",
+      "impact": "Une interruption de cycle est enregistrée. Aucun cycle terminé plus récent n’est observé dans ce relevé.",
+      "next": "Consultez la date de l’erreur et faites vérifier les journaux serveur. Relisez l’état avant toute intervention."
+    },
     "stale": {
       "title": "Actualiser avant de conclure",
       "impact": "Le relevé est ancien ou sa date n’est pas exploitable. Il ne décrit pas nécessairement la situation actuelle.",
@@ -142,7 +182,7 @@
     },
     "review": {
       "title": "Examiner le travail et ses résultats",
-      "impact": "Aucun blocage de configuration n’est identifié par ces seules observations. Le fonctionnement du processus reste non mesuré.",
+      "impact": "Aucun blocage de configuration n’est identifié par ces seules observations. Consultez les mesures du processus; elles ne prouvent pas une publication.",
       "next": "Consultez les publications, leurs autorisations et leurs résultats dans l’espace propriétaire."
     },
     "connectorOff": {

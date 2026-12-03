@@ -1001,6 +1001,9 @@ export const createAdminHttpHandlers = ({
           publications: publicationAutomation
             ? (filter) => publicationAutomation.state(undefined, filter)
             : null,
+          workerActivity: publicationAutomation?.workerActivity?.bind(
+            publicationAutomation
+          ),
           connectorEnabled: await connectorControl.enabled(),
           localPreparationEnabled: publicationWorkshop?.config.enabled === true,
           preparationTransport: !publicationWorkshop?.config.enabled

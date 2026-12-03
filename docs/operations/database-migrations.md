@@ -62,6 +62,12 @@ ancienne image : [connecteur](../technical/preflight-connector.md#activation-dep
 
 ## Première application locale
 
+La migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)
+ajoute la mesure globale du processus de publication Funding, sans signal initial,
+activation ni publication. Appliquer avant l’API mise à jour et rafraîchir les
+grants du rôle applicatif sur cette nouvelle table. Contrat :
+[présence et cycles Funding](../technical/engine-room.md#présence-et-cycles-du-moteur-funding).
+
 La migration [075](../../apps/funding-api/migrations/075_publication_connection_diagnostics.sql)
 ajoute le code sûr du dernier échec d’accès aux destinations de publication.
 Les lignes existantes conservent un motif inconnu (`NULL`), sans réécriture de

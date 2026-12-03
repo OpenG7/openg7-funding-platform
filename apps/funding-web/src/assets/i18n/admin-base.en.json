@@ -35,6 +35,7 @@
       "staleState": "Old observation",
       "staleConsequence": "Refresh observations before drawing conclusions about this engine or module’s availability.",
       "activityNotMeasured": "The publication process’s activity is not measured here.",
+      "workerActivityScope": "The measurements above concern the Funding process across all destinations. They do not replace publication results.",
       "moduleMission": "Deliver approved publications to this destination according to Funding settings.",
       "moduleDisabledConsequence": "Delivery is disabled for this destination.",
       "moduleConnectionConsequence": "Review the publishing account or its connection prerequisites for this destination.",

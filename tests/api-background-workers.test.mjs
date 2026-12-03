@@ -101,6 +101,41 @@ const fixture = (overrides = {}) => {
   };
 };
 
+test('publication presence keeps signalling while a work cycle is waiting, without relaying private errors', async () => {
+  const gate = deferred();
+  let signals = 0;
+  const app = fixture({
+    publicationAutomation: {
+      tick: () => gate.promise,
+      heartbeat: async () => {
+        signals++;
+      }
+    }
+  });
+  app.workers.start();
+  await setImmediate();
+  assert.equal(signals, 1);
+  const timer = app.timers.find((entry) => entry.intervalMs === 15000);
+  assert.equal(timer.unrefCalls, 1);
+  timer.callback();
+  await setImmediate();
+  assert.equal(signals, 2);
+  gate.resolve();
+  await setImmediate();
+  app.dependencies.publicationAutomation.heartbeat = async () => {
+    throw new Error('synthetic-private-database-token');
+  };
+  await app.workers.runPublicationHeartbeat();
+  assert.equal(
+    JSON.stringify(app.logs).includes('synthetic-private-database-token'),
+    false
+  );
+  assert.equal(
+    app.logs.at(-1)[1],
+    'Publication activity signal unavailable; verify migration 076 and database access.'
+  );
+});
+
 test('Preflight connector runs without a browser and retries with safe failure logs', async () => {
   let attempts = 0;
   const app = fixture({
