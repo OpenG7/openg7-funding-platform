@@ -4,9 +4,9 @@
       "configuration": {
         "label": "Configuration de la destination",
         "schedule": "Planification",
-        "connection": "Connexion et acc\u00e8s",
+        "connection": "Connexion et accès",
         "pause": "Pause et reprise",
-        "saved": "R\u00e9glages enregistr\u00e9s",
+        "saved": "Réglages enregistrés",
         "close": "Fermer la configuration"
       },
       "goldenPathLink": "Observer le cycle de reconnaissance",
@@ -4399,7 +4399,169 @@
       "permissionCheckLimit": "Un contrôle réussi ne vérifie pas toutes les permissions nécessaires à la publication. Il n’active pas la destination et n’autorise aucune publication.",
       "expirySource": "La date d’expiration provient de la configuration serveur. Une date indisponible ne signifie pas que l’autorisation est illimitée.",
       "simulatedConnection": "Simulation : ce contrôle ne prouve aucun accès à une page Facebook ou à une organisation LinkedIn réelle.",
-      "disabledConnection": "La publication est désactivée. Configurez le mode du fournisseur côté serveur avant de vérifier sa connexion."
+      "disabledConnection": "La publication est désactivée. Le mode du fournisseur se règle côté serveur.",
+      "accessPanel": {
+        "provider": "État du fournisseur",
+        "next": "Que faire maintenant ?",
+        "developer": "Pour le développeur",
+        "developerHelp": "Vérifiez le mode du fournisseur, la configuration serveur et les accès nécessaires à cette destination. Suivez la procédure d’exploitation avant tout changement de mode.",
+        "failure": {
+          "title": "Dernier échec d’accès enregistré",
+          "code": "Code du contrôle",
+          "codes": {
+            "DISABLED": {
+              "explanation": "Le mode du serveur bloque ce contrôle.",
+              "next": "Si cette destination doit être utilisée, faites vérifier le mode autorisé par le développeur, puis actualisez l’état."
+            },
+            "CONNECTION_REQUIRED": {
+              "explanation": "La configuration nécessaire au contrôle est incomplète ou indisponible.",
+              "next": "Demandez au développeur de vérifier les variables de cette destination, puis actualisez l’état."
+            },
+            "TOKEN_EXPIRED": {
+              "explanation": "La date d’expiration déclarée sur le serveur est dépassée ou invalide.",
+              "next": "Faites vérifier la date et renouveler les accès si nécessaire côté serveur. Actualisez l’état, puis demandez un contrôle."
+            },
+            "ACCOUNT_MISMATCH": {
+              "explanation": "Le compte reconnu par le jeton ne correspond pas à la destination configurée.",
+              "next": "Demandez au développeur de vérifier ensemble l’identifiant du compte et son jeton, puis faites contrôler la connexion."
+            },
+            "ACCOUNT_PERMISSION": {
+              "explanation": "Le contrôle n’a pas trouvé le rôle attendu pour cette organisation LinkedIn.",
+              "next": "Faites vérifier l’organisation et le rôle approuvé d’administrateur ou d’administrateur de contenu, puis demandez un nouveau contrôle."
+            },
+            "PROVIDER_HTTP_401": {
+              "explanation": "Le fournisseur n’a pas accepté les accès utilisés pour ce contrôle. Cela ne suffit pas à confirmer une expiration.",
+              "next": "Demandez au développeur de vérifier le jeton et le compte associés à cette destination."
+            },
+            "PROVIDER_HTTP_403": {
+              "explanation": "Le fournisseur a refusé l’accès demandé par ce contrôle.",
+              "next": "Demandez au développeur de vérifier les permissions et les accès autorisés pour cette destination."
+            },
+            "PROVIDER_HTTP_429": {
+              "explanation": "Le fournisseur a reçu trop de demandes et limite les contrôles.",
+              "next": "Attendez avant un nouveau contrôle. Le développeur peut vérifier les limites du fournisseur."
+            },
+            "PROVIDER_UNAVAILABLE": {
+              "explanation": "Le service n’a pas répondu normalement au contrôle.",
+              "next": "Faites vérifier la disponibilité du fournisseur. Attendez avant de demander un autre contrôle."
+            },
+            "PROVIDER_UNREACHABLE": {
+              "explanation": "Le contrôle n’a pas pu joindre le service. Ce relevé ne permet pas de dire si cela vient du réseau ou du fournisseur.",
+              "next": "Demandez au développeur de vérifier l’accès réseau de l’API et la disponibilité du fournisseur."
+            },
+            "PROVIDER_REJECTED": {
+              "explanation": "Le fournisseur a refusé la demande de contrôle. La cause exacte reste à vérifier.",
+              "next": "Demandez au développeur de vérifier la destination et la configuration de la demande côté serveur."
+            },
+            "PROVIDER_INVALID_RESPONSE": {
+              "explanation": "Le fournisseur a répondu, mais les données reçues ne permettent pas de terminer le contrôle.",
+              "next": "Demandez au développeur de vérifier le format de réponse et la version de l’API du fournisseur. Aucun compte incorrect ni manque de permission n’est confirmé par ce résultat."
+            },
+            "CHECK_FAILED": {
+              "explanation": "Le contrôle a échoué, mais sa cause n’est pas identifiée dans ce relevé.",
+              "next": "Demandez au développeur d’examiner le contrôle à la date indiquée. Actualisez l’état avant une nouvelle demande."
+            },
+            "UNKNOWN": {
+              "explanation": "Le motif précis de cet échec n’est pas disponible dans ce relevé.",
+              "next": "Demandez au développeur de consulter le diagnostic serveur. Un nouveau contrôle explicite peut fournir un motif avec une API à jour."
+            }
+          }
+        },
+        "developerConfig": {
+          "variables": "Variables à vérifier",
+          "uncertainty": "Le relevé ne précise pas quelle variable manque. Ces noms vous indiquent où chercher dans l’environnement chargé par l’API.",
+          "mode": "Mode du fournisseur",
+          "modeHelp": "Valeurs possibles : disabled, mock ou live. Ce réglage est commun aux destinations; tout changement doit suivre la procédure autorisée.",
+          "facebookAccount": "Identifiant de la page Facebook",
+          "linkedinAccount": "Identifiant de l’organisation LinkedIn",
+          "accountHelp": "Vérifiez que l’identifiant correspond à la destination sélectionnée.",
+          "token": "Jeton d’accès",
+          "tokenHelp": "Vérifiez le jeton côté serveur. Sa valeur n’est pas affichée ici.",
+          "expiry": "Date d’expiration",
+          "expiryHelp": "Date au format ISO 8601. Si elle est absente, l’expiration reste inconnue.",
+          "checkedAtHelp": "Date du dernier contrôle enregistrée par le serveur. Aucune variable d’environnement à remplir.",
+          "sources": "Où chercher dans le code",
+          "configurationSource": "Lecture de la configuration",
+          "checkSource": "Contrôle de connexion",
+          "resultSource": "Enregistrement du résultat de la commande",
+          "runbook": "Procédure d’exploitation",
+          "legacy": "Pour OpenG7 uniquement, ces anciennes variables globales servent de repli lorsque les variables de cette destination ne sont pas définies :",
+          "next": "Vérifiez ces variables dans l’environnement chargé par l’API. Après application des corrections autorisées, cliquez sur « Actualiser l’état », puis faites vérifier la connexion par le propriétaire."
+        },
+        "expirySource": "La date d’expiration vient de la configuration serveur.",
+        "scope": "Ce qu’il faut savoir",
+        "serverKeys": "Les clés sont configurées sur le serveur.",
+        "secretScope": "Cette page ne montre pas les secrets. Les réglages affichés ne sont pas une liste des clés.",
+        "checkScope": "Vérifier la connexion contrôle l’accès au compte, sans rien publier.",
+        "expiryLimit": "Une date d’expiration inconnue ne signifie pas que l’accès est illimité.",
+        "scheduleScope": "Changer un horaire ne change pas le mode du fournisseur sur le serveur.",
+        "details": "Détails du diagnostic",
+        "refresh": "Actualiser l’état",
+        "unavailable": {
+          "disabled": "Cette vérification est indisponible tant que le fournisseur est désactivé.",
+          "readOnly": "Seul le propriétaire peut demander une vérification. Vous pouvez relire l’état.",
+          "pending": "Vérifiez d’abord le résultat du changement en attente.",
+          "reading": "Lecture de l’état en cours. Patientez un instant.",
+          "checking": "La vérification est en cours. Patientez avant une nouvelle demande."
+        },
+        "states": {
+          "disabled": {
+            "title": "Désactivé",
+            "explanation": "La publication est bloquée sur cette destination. Le mode serveur empêche l’envoi, même si des réglages sont enregistrés.",
+            "next": "Si vous souhaitez utiliser cette destination, demandez au développeur de vérifier les réglages autorisés. Cliquez ensuite sur « Actualiser l’état »."
+          },
+          "missing": {
+            "title": "Réglages à vérifier",
+            "explanation": "Les réglages nécessaires sont incomplets ou indisponibles. Ce relevé ne permet pas de dire ce qui manque.",
+            "next": "Demandez au développeur de vérifier la configuration. Cliquez ensuite sur « Actualiser l’état »."
+          },
+          "simulation": {
+            "title": "Simulation",
+            "explanation": "Cette destination utilise un mode de test. Son contrôle ne confirme aucun accès à un compte réel.",
+            "next": "Vous pouvez vérifier la connexion de test. Pour un compte réel, faites d’abord vérifier le mode autorisé côté serveur."
+          },
+          "unchecked": {
+            "title": "À vérifier",
+            "explanation": "La connexion au compte n’a pas encore été vérifiée dans ce relevé.",
+            "next": "Le propriétaire peut cliquer sur « Vérifier la connexion ». Ce contrôle ne publie rien."
+          },
+          "ready": {
+            "title": "Connexion confirmée",
+            "explanation": "Le dernier contrôle a confirmé l’accès dans le périmètre décrit ci-dessous. Il ne confirme pas tous les droits de publication.",
+            "next": "Consultez la date de la dernière vérification. Pour contrôler à nouveau l’accès, le propriétaire peut cliquer sur « Vérifier la connexion »."
+          },
+          "undated": {
+            "title": "Vérification non datée",
+            "explanation": "Le relevé indique une connexion vérifiée, mais sa date est absente ou invalide. Un résultat daté reste à confirmer.",
+            "next": "Le propriétaire peut demander une nouvelle vérification de connexion."
+          },
+          "expired": {
+            "title": "Accès expiré",
+            "explanation": "Le dernier état indique que l’accès au compte a expiré.",
+            "next": "Demandez au développeur de renouveler les accès côté serveur. Actualisez l’état, puis faites vérifier la connexion."
+          },
+          "error": {
+            "title": "Connexion en erreur",
+            "explanation": "Le dernier contrôle de connexion a échoué. Ce relevé ne donne pas à lui seul la cause exacte.",
+            "next": "Demandez au développeur de vérifier les accès et le résultat du contrôle. Actualisez l’état avant une nouvelle vérification."
+          },
+          "stale": {
+            "title": "Observation ancienne",
+            "explanation": "Ces données ont été relues il y a plus de trois minutes. L’état a pu changer.",
+            "next": "Cliquez sur « Actualiser l’état ». Cela relit les données sans lancer un nouveau contrôle de connexion."
+          },
+          "reading": {
+            "title": "Lecture en cours",
+            "explanation": "Les dernières données sont en cours de lecture. Les valeurs affichées viennent du relevé précédent.",
+            "next": "Patientez un instant. Relire l’état ne vérifie pas à nouveau la connexion."
+          },
+          "checking": {
+            "title": "Vérification en cours",
+            "explanation": "Le contrôle demandé et la lecture de son résultat sont en cours.",
+            "next": "Attendez le résultat. Ce contrôle ne publie rien."
+          }
+        }
+      }
     }
   }
 }

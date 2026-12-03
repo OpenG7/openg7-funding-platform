@@ -112,6 +112,35 @@ ses limites; la pause/reprise conserve sa confirmation native. Les droits d’é
 restent propriétaires côté API; les autres rôles consultent les réglages.
 Les identifiants et secrets restent administrés côté serveur, sans champ de saisie.
 
+Le panneau **Connexion et accès** partage la même composition pour Facebook et
+LinkedIn, OpenG7 et OpenG20 : identité du fournisseur, instrument d’état dominant,
+prochaine action, lignes compactes **Clés et connexion**, compartiments **Pour le
+développeur** et **Ce qu’il faut savoir**. Les colonnes se superposent sur mobile.
+Les diagnostics contextuels restent dépliables. **Actualiser l’état** relit les
+données Funding; **Vérifier la connexion** reste une commande explicite du
+propriétaire, indisponible en mode désactivé. Son motif est affiché à proximité.
+Le pied reste visible pendant le défilement sur grand écran; sur mobile il suit
+le contenu pour ne pas le recouvrir. La date de relecture reste distincte de celle
+du contrôle fournisseur. Une configuration disponible, une simulation ou un
+résultat sans date valide ne reçoit pas de voyant vert; une configuration
+incomplète ou indisponible conserve cette incertitude, sans erreur inventée.
+
+Le compartiment développeur présente les noms des variables serveur à vérifier,
+adaptés à la destination : `SOCIAL_PUBLICATION_MODE` (commun), puis
+`SOCIAL_PUBLICATION_<CIBLE>_<CANAL>_ACCOUNT_ID`, `_ACCESS_TOKEN` et `_EXPIRES_AT`.
+Il indique la portée du contrôle fournisseur, les fichiers de configuration et de
+contrôle, la procédure d’exploitation et les replis historiques propres à OpenG7.
+Ces noms sont des repères, sans valeur secrète ni diagnostic de variable absente.
+`checkedAt` reste un résultat serveur, distinct d’une variable à renseigner.
+
+En cas d’échec d’accès enregistré, le panneau affiche le motif sûr transmis par
+l’API, une prochaine étape et la date du contrôle. Le code technique est réservé
+au compartiment développeur. Une ancienne API, un code inconnu ou une date non
+valide conservent un motif indisponible, sans restitution de texte fournisseur.
+Une réponse HTTP 401 ne devient pas une expiration certaine. La migration 075
+et les limites du contrat sont décrites dans la
+[qualification des connexions](../operations/publication-automation.md#destination-connection-qualification).
+
 Un enregistrement est suivi d’une relecture de supervision; la sélection et la
 couronne restent ouvertes, puis le dialogue se ferme et restitue le focus au voyant.
 Le message distingue un succès confirmé de réglages seulement observés après une

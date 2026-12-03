@@ -1019,6 +1019,9 @@ for (const reason of [
     await expect(
       dialog.locator('[data-og7="destination-connection-scope"]')
     ).toBeVisible();
+    await dialog
+      .locator('[data-og7="destination-connection-details"] summary')
+      .click();
     await expect(
       dialog.locator('[data-og7="engine-configuration-guidance"]')
     ).toBeVisible();
@@ -1289,16 +1292,446 @@ async function destinationFixture(page: Page, reader = false) {
 const configurationNode = (page: Page, id: string) =>
   page.locator(`[data-og7="engine-configuration-node"][data-og7-id="${id}"]`);
 
-async function openRadialConfiguration(page: Page, section = 'rules') {
+async function openRadialConfiguration(
+  page: Page,
+  section = 'rules',
+  feedId: PublicationFeedId = 'openg7:facebook'
+) {
   await page.goto(path);
   await page
-    .locator('[data-og7="engine-feed"][data-og7-id="openg7:facebook"]')
+    .locator(`[data-og7="engine-feed"][data-og7-id="${feedId}"]`)
     .click();
   await configurationNode(page, section).click();
   return page
     .getByRole('dialog')
     .filter({ has: page.locator('[data-og7="destination-settings"]') });
 }
+
+for (const [locale, width] of [
+  ['fr-CA', 1440],
+  ['en', 390]
+] as const) {
+  test(`connection instruments share provider identity and safe commands in ${locale} at ${width}`, async ({
+    page
+  }) => {
+    const { commands, state } = await destinationFixture(page);
+    state.feeds.forEach((feed) =>
+      Object.assign(feed, { mode: 'disabled', configured: false })
+    );
+    await page.addInitScript(
+      (language) => localStorage.setItem('openg7.language', language),
+      locale
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(path);
+    for (const feed of state.feeds) {
+      await page
+        .locator(`[data-og7="engine-feed"][data-og7-id="${feed.id}"]`)
+        .click();
+      await configurationNode(page, 'access').click();
+      const dialog = page
+        .getByRole('dialog')
+        .filter({ has: page.locator('[data-og7="destination-settings"]') });
+      const platform = feed.id.endsWith('facebook') ? 'Facebook' : 'LinkedIn';
+      await expect(dialog).toHaveAccessibleName(
+        new RegExp(`${platform} · ${feed.id.split(':')[0].toUpperCase()}`)
+      );
+      await expect(
+        dialog.locator('[data-og7="destination-provider-status"]')
+      ).toHaveAttribute('data-og7-id', 'disabled');
+      await expect(
+        dialog.locator(
+          '[data-og7="destination-connection-row"][data-og7-id="configuration"]'
+        )
+      ).toContainText(
+        locale === 'en'
+          ? 'Incomplete or unavailable'
+          : 'Incomplète ou indisponible'
+      );
+      await expect(
+        dialog.getByRole('heading', {
+          name: locale === 'en' ? 'For the developer' : 'Pour le développeur'
+        })
+      ).toBeVisible();
+      const developerGuidance = dialog.locator(
+        '[data-og7="destination-developer-guidance"]'
+      );
+      const expectedPrefix = {
+        'openg7:facebook': 'SOCIAL_PUBLICATION_OPENG7_FACEBOOK',
+        'openg7:linkedin': 'SOCIAL_PUBLICATION_OPENG7_LINKEDIN',
+        'openg20:facebook': 'SOCIAL_PUBLICATION_OPENG20_FACEBOOK',
+        'openg20:linkedin': 'SOCIAL_PUBLICATION_OPENG20_LINKEDIN'
+      }[feed.id];
+      await expect(
+        developerGuidance.locator(
+          '[data-og7="destination-developer-variables"] code'
+        )
+      ).toHaveText([
+        'SOCIAL_PUBLICATION_MODE',
+        `${expectedPrefix}_ACCOUNT_ID`,
+        `${expectedPrefix}_ACCESS_TOKEN`,
+        `${expectedPrefix}_EXPIRES_AT`
+      ]);
+      await expect(developerGuidance).toContainText(
+        locale === 'en'
+          ? 'does not identify a missing variable'
+          : 'ne précise pas quelle variable manque'
+      );
+      await expect(developerGuidance).toContainText(
+        locale === 'en' ? 'shared by destinations' : 'commun aux destinations'
+      );
+      await expect(developerGuidance).toContainText(
+        locale === 'en'
+          ? 'No environment variable to fill in'
+          : 'Aucune variable d’environnement à remplir'
+      );
+      await expect(
+        developerGuidance.getByText('checkedAt', { exact: true })
+      ).toBeVisible();
+      await expect(
+        dialog.locator('[data-og7="destination-developer-next"]')
+      ).toContainText(
+        locale === 'en' ? 'authorized corrections' : 'corrections autorisées'
+      );
+      const sources = developerGuidance.locator(
+        '[data-og7="destination-developer-sources"]'
+      );
+      await sources.locator('summary').click();
+      await expect(sources).toContainText(
+        'apps/funding-api/src/publication-automation/policy.ts'
+      );
+      await expect(sources).toContainText(
+        'apps/funding-api/src/publication-automation/provider.ts'
+      );
+      const legacyNames = sources.locator('li code');
+      if (feed.id === 'openg7:facebook') {
+        await expect(legacyNames).toHaveText([
+          'SOCIAL_PUBLICATION_FACEBOOK_PAGE_ID',
+          'SOCIAL_PUBLICATION_FACEBOOK_PAGE_ACCESS_TOKEN'
+        ]);
+      } else if (feed.id === 'openg7:linkedin') {
+        await expect(legacyNames).toHaveText([
+          'SOCIAL_PUBLICATION_LINKEDIN_ORGANIZATION_ID',
+          'SOCIAL_PUBLICATION_LINKEDIN_ACCESS_TOKEN'
+        ]);
+      } else {
+        await expect(legacyNames).toHaveCount(0);
+      }
+      await sources.locator('summary').click();
+      await dialog
+        .locator('[data-og7="admin-drawer-content"]')
+        .evaluate((element) => (element.scrollTop = 0));
+      await expect(
+        dialog.locator('[data-og7="destination-check"]')
+      ).toBeDisabled();
+      await expect(
+        dialog.locator('[data-og7="destination-check-unavailable"]')
+      ).toContainText(locale === 'en' ? 'disabled' : 'désactivé');
+      await expect(
+        dialog.locator('[data-og7="destination-refresh"]')
+      ).toBeEnabled();
+      const checklist = await dialog
+        .locator('[data-og7="destination-connection-checklist"]')
+        .boundingBox();
+      const developer = await dialog
+        .getByRole('heading', {
+          name: locale === 'en' ? 'For the developer' : 'Pour le développeur'
+        })
+        .boundingBox();
+      expect(checklist).not.toBeNull();
+      expect(developer).not.toBeNull();
+      if (width > 760)
+        expect(developer!.x).toBeGreaterThan(checklist!.x + checklist!.width);
+      else
+        expect(developer!.y).toBeGreaterThan(checklist!.y + checklist!.height);
+      expect(
+        await dialog.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1
+        )
+      ).toBe(true);
+      if (width > 760) {
+        const actions = await dialog
+          .locator('[data-og7="destination-actions"]')
+          .boundingBox();
+        const bounds = await dialog.boundingBox();
+        expect(actions!.y + actions!.height).toBeLessThanOrEqual(
+          bounds!.y + bounds!.height
+        );
+      }
+      if (feed.id === 'openg20:facebook') {
+        await dialog
+          .locator('[data-og7="admin-drawer-content"]')
+          .evaluate((element) => (element.scrollTop = 0));
+        await dialog.screenshot({
+          path: `test-results/connection-panel-${locale}.png`
+        });
+      }
+      await dialog
+        .locator('[data-og7="destination-refresh"]')
+        .scrollIntoViewIfNeeded();
+      await page.keyboard.press('Escape');
+      await expect(configurationNode(page, 'access')).toBeFocused();
+    }
+    expect(commands).toEqual([]);
+    await configurationNode(page, 'access').click();
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.locator('[data-og7="destination-settings"]') });
+    await dialog
+      .locator('[data-og7="admin-drawer-content"]')
+      .evaluate((element) => (element.scrollTop = 0));
+    const axe = await new AxeBuilder({ page })
+      .include('[data-og7="admin-drawer"][open]')
+      .analyze();
+    expect(axe.violations).toEqual([]);
+  });
+}
+
+for (const scenario of [
+  'missing',
+  'unchecked',
+  'ready',
+  'error',
+  'expired',
+  'undated'
+] as const) {
+  test(`connection instrument preserves the ${scenario} diagnosis without an implicit check`, async ({
+    page
+  }) => {
+    const { state, commands } = await destinationFixture(page);
+    Object.assign(state.feeds[0], {
+      mode: 'live',
+      configured: scenario !== 'missing',
+      connection:
+        scenario === 'missing'
+          ? 'unchecked'
+          : scenario === 'undated'
+            ? 'ready'
+            : scenario,
+      checkedAt: scenario === 'ready' ? new Date().toISOString() : null
+    });
+    const dialog = await openRadialConfiguration(page, 'access');
+    const instrument = dialog.locator(
+      '[data-og7="destination-provider-status"]'
+    );
+    await expect(instrument).toHaveAttribute('data-og7-id', scenario);
+    await expect(instrument).toHaveAttribute(
+      'data-tone',
+      scenario === 'ready'
+        ? 'ready'
+        : ['error', 'expired'].includes(scenario)
+          ? 'error'
+          : 'attention'
+    );
+    await expect(
+      dialog.locator('[data-og7="destination-check"]')
+    ).toBeEnabled();
+    await dialog.locator('[data-og7="destination-refresh"]').click();
+    await expect(instrument).toHaveAttribute('data-og7-id', scenario);
+    expect(commands).toEqual([]);
+  });
+}
+
+for (const [code, fragmentFr, fragmentEn] of [
+  [
+    'CONNECTION_REQUIRED',
+    'incomplète ou indisponible',
+    'incomplete or unavailable'
+  ],
+  ['ACCOUNT_MISMATCH', 'ne correspond pas', 'does not match'],
+  ['ACCOUNT_PERMISSION', 'rôle attendu', 'expected role'],
+  [
+    'PROVIDER_HTTP_401',
+    'ne suffit pas à confirmer une expiration',
+    'does not confirm expiry'
+  ],
+  [
+    'PROVIDER_HTTP_403',
+    'refusé l’accès demandé',
+    'denied the access requested'
+  ],
+  ['PROVIDER_HTTP_429', 'trop de demandes', 'too many requests'],
+  [
+    'PROVIDER_UNAVAILABLE',
+    'pas répondu normalement',
+    'did not respond normally'
+  ],
+  ['PROVIDER_UNREACHABLE', 'réseau ou du fournisseur', 'network or provider'],
+  ['PROVIDER_INVALID_RESPONSE', 'données reçues', 'returned data'],
+  [
+    'PROVIDER_REJECTED',
+    'cause exacte reste à vérifier',
+    'exact cause still needs checking'
+  ],
+  ['TOKEN_EXPIRED', 'déclarée sur le serveur', 'declared on the server'],
+  ['CHECK_FAILED', 'cause n’est pas identifiée', 'does not identify its cause'],
+  [undefined, 'motif précis', 'precise reason'],
+  ['synthetic-private-error-token', 'motif précis', 'precise reason']
+] as const) {
+  const locale =
+    code === 'PROVIDER_HTTP_403' ||
+    code === 'PROVIDER_UNREACHABLE' ||
+    code === undefined
+      ? 'en'
+      : 'fr-CA';
+  test(`connection failure ${code ?? 'older API'} gives safe guidance in ${locale}`, async ({
+    page
+  }) => {
+    const { state, commands } = await destinationFixture(page);
+    const feedId =
+      code === 'ACCOUNT_PERMISSION' ? 'openg7:linkedin' : 'openg7:facebook';
+    Object.assign(
+      state.feeds.find((feed) => feed.id === feedId)!,
+      {
+        mode: 'live',
+        configured: code !== 'CONNECTION_REQUIRED',
+        connection: code === 'TOKEN_EXPIRED' ? 'expired' : 'error',
+        checkedAt: new Date().toISOString(),
+        connectionFailureCode: code
+      }
+    );
+    await page.addInitScript(
+      (language) => localStorage.setItem('openg7.language', language),
+      locale
+    );
+    const dialog = await openRadialConfiguration(page, 'access', feedId);
+    const failure = dialog.locator(
+      '[data-og7="destination-connection-failure"]'
+    );
+    await expect(failure).toContainText(
+      locale === 'en' ? fragmentEn : fragmentFr
+    );
+    if (code && code !== 'synthetic-private-error-token') {
+      await expect(
+        dialog.locator('[data-og7="destination-connection-failure-code"] code')
+      ).toHaveText(code);
+    } else {
+      await expect(
+        dialog.locator('[data-og7="destination-connection-failure-code"]')
+      ).toHaveCount(0);
+    }
+    await expect(dialog).not.toContainText('synthetic-private-error-token');
+    expect(commands).toEqual([]);
+  });
+}
+
+test('a new confirmed check removes an old failure, while refreshing only rereads it', async ({
+  page
+}) => {
+  const { state, commands } = await destinationFixture(page);
+  Object.assign(state.feeds[0], {
+    mode: 'live',
+    configured: true,
+    connection: 'error',
+    checkedAt: new Date().toISOString(),
+    connectionFailureCode: 'ACCOUNT_MISMATCH'
+  });
+  const dialog = await openRadialConfiguration(page, 'access');
+  const failure = dialog.locator('[data-og7="destination-connection-failure"]');
+  await expect(failure).toBeVisible();
+  await dialog.locator('[data-og7="destination-refresh"]').click();
+  await expect(failure).toBeVisible();
+  expect(commands).toEqual([]);
+  await page.route(
+    /\/api\/admin\/publication-automation(?:\?|$)/,
+    async (route) => {
+      if (route.request().method() === 'POST')
+        Object.assign(state.feeds[0], {
+          connection: 'ready',
+          checkedAt: new Date().toISOString(),
+          connectionFailureCode: null
+        });
+      await route.fallback();
+    }
+  );
+  await dialog.locator('[data-og7="destination-check"]').click();
+  await expect(failure).toHaveCount(0);
+  await expect(
+    dialog.locator('[data-og7="destination-connection-failure-code"]')
+  ).toHaveCount(0);
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'ready');
+  expect(commands.map((entry) => entry.action)).toEqual(['check']);
+});
+
+test('undated failures never turn a code into an established cause', async ({
+  page
+}) => {
+  const { state, commands } = await destinationFixture(page);
+  Object.assign(state.feeds[0], {
+    mode: 'live',
+    connection: 'error',
+    checkedAt: null,
+    connectionFailureCode: 'ACCOUNT_MISMATCH'
+  });
+  const dialog = await openRadialConfiguration(page, 'access');
+  await expect(
+    dialog.locator('[data-og7="destination-connection-failure"]')
+  ).toContainText('motif précis');
+  await expect(
+    dialog.locator('[data-og7="destination-connection-failure-code"]')
+  ).toHaveCount(0);
+  expect(commands).toEqual([]);
+});
+
+test('connection refresh keeps commands visible while reading and recovers after a failed read', async ({
+  page
+}) => {
+  await page.clock.install();
+  const { state, commands, failures } = await destinationFixture(page);
+  state.feeds[0].mode = 'live';
+  const dialog = await openRadialConfiguration(page, 'access');
+  await page.clock.fastForward(240000);
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'stale');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    /\/api\/admin\/publication-automation(?:\?|$)/,
+    async (route) => {
+      if (route.request().method() === 'GET') await gate;
+      await route.fallback();
+    }
+  );
+  await dialog.locator('[data-og7="destination-refresh"]').click();
+  await expect(
+    dialog.locator('[data-og7="destination-refresh"]')
+  ).toBeVisible();
+  await expect(
+    dialog.locator('[data-og7="destination-refresh"]')
+  ).toBeDisabled();
+  await expect(dialog.locator('[data-og7="destination-check"]')).toBeDisabled();
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'reading');
+  release();
+  await expect(
+    dialog.locator('[data-og7="destination-refresh"]')
+  ).toBeEnabled();
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).not.toHaveAttribute('data-og7-id', 'stale');
+  expect(state.feeds[0].checkedAt).toBeNull();
+  failures.read = true;
+  await dialog.locator('[data-og7="destination-refresh"]').click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(
+    dialog.locator('[data-og7="destination-observation"]')
+  ).toContainText('Aucune relecture confirmée');
+  await expect(
+    dialog.locator('[data-og7="destination-refresh"]')
+  ).toBeEnabled();
+  failures.read = false;
+  await dialog.locator('[data-og7="destination-refresh"]').click();
+  await expect(
+    dialog.locator('[data-og7="destination-provider-status"]')
+  ).toHaveAttribute('data-og7-id', 'unchecked');
+  expect(commands).toEqual([]);
+});
 
 for (const [locale, width] of [
   ['fr-CA', 1920],

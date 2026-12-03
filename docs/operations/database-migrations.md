@@ -62,6 +62,13 @@ ancienne image : [connecteur](../technical/preflight-connector.md#activation-dep
 
 ## Première application locale
 
+La migration [075](../../apps/funding-api/migrations/075_publication_connection_diagnostics.sql)
+ajoute le code sûr du dernier échec d’accès aux destinations de publication.
+Les lignes existantes conservent un motif inconnu (`NULL`), sans réécriture de
+leurs observations ni activation. Appliquer cette migration avant l’API mise à
+jour; le champ du contrat Web reste optionnel. Contrat et limites :
+[qualification des connexions](publication-automation.md#destination-connection-qualification).
+
 La migration [073](../../apps/funding-api/migrations/073_admin_private_preparation_policy.sql)
 ajoute une politique nullable et immuable au portefeuille administratif. Les lots
 existants restent manuels, sans autorisation implicite. Appliquer avant la nouvelle

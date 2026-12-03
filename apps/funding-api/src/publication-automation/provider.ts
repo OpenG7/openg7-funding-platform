@@ -86,6 +86,10 @@ export async function checkConnection(
         `${c.mockBaseUrl}/accounts/${encodeURIComponent(accountId)}`,
         {}
       );
+      assert(
+        typeof data.id === 'string' && data.id.length > 0,
+        'PROVIDER_INVALID_RESPONSE'
+      );
       assert(data.id === accountId, 'ACCOUNT_MISMATCH');
     }
     return;
@@ -94,15 +98,18 @@ export async function checkConnection(
     const { data } = await call(`${c.facebook.graphBaseUrl}/me?fields=id`, {
       headers: { Authorization: `Bearer ${c.facebook.pageAccessToken}` }
     });
+    assert(
+      typeof data.id === 'string' && data.id.length > 0,
+      'PROVIDER_INVALID_RESPONSE'
+    );
     assert(string(data.id) === accountId, 'ACCOUNT_MISMATCH');
   } else {
     const { data } = await call(
       `${c.linkedin.apiBaseUrl}/organizationAcls?q=roleAssignee&state=APPROVED`,
       { headers: headers(c) }
     );
-    const entries = Array.isArray(data.elements)
-      ? data.elements.map(object)
-      : [];
+    assert(Array.isArray(data.elements), 'PROVIDER_INVALID_RESPONSE');
+    const entries = data.elements.map(object);
     assert(
       entries.some(
         (e) =>
