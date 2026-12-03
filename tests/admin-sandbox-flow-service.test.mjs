@@ -1,0 +1,369 @@
+import '@angular/compiler';
+import { DOCUMENT } from '@angular/common';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule } from '@angular/platform-browser/testing';
+import { platformServer, ServerModule } from '@angular/platform-server';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { after, before, test } from 'node:test';
+
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (['@openg7/funding-core', '@openg7/funding-i18n'].includes(specifier))
+      return {
+        url: new URL(
+          `../dist/packages/${specifier.slice('@openg7/'.length)}/src/index.js`,
+          import.meta.url
+        ).href,
+        shortCircuit: true
+      };
+    return next(specifier, context);
+  }
+});
+const { AdminSandboxFlowService } =
+  await import('../dist/apps/funding-web/src/app/features/funding/services/admin-sandbox-flow.service.js');
+const { AdminSandboxService } =
+  await import('../dist/apps/funding-web/src/app/features/funding/services/admin-sandbox.service.js');
+const { FundingAdminService } =
+  await import('../dist/apps/funding-web/src/app/features/funding/services/funding-admin.service.js');
+hook.deregister();
+before(() =>
+  TestBed.initTestEnvironment(
+    [BrowserTestingModule, ServerModule],
+    platformServer()
+  )
+);
+after(() => TestBed.resetTestEnvironment());
+const id = '22222222-2222-4222-8222-222222222222';
+
+function fixture() {
+  const stored = new Map(),
+    calls = [],
+    generation = signal(0);
+  const record = {
+    id,
+    payment_status: 'paid',
+    amount: 15,
+    currency: 'CAD',
+    public_display_consent: true,
+    version: 'v1',
+    sponsor_review_status: 'pending_review'
+  };
+  const workshop = {
+    enabled: true,
+    canPrepare: true,
+    sourceVersion: 1,
+    mission: null,
+    proposal: null
+  };
+  const state = {
+    feeds: ['openg7:facebook', 'openg7:linkedin'].map((id) => ({
+      id,
+      configured: true,
+      mode: 'mock',
+      connection: 'ready',
+      paused: false,
+      autoPrepare: true
+    })),
+    workerEnabled: false,
+    workerVersion: 1,
+    deliveries: []
+  };
+  const sandbox = {
+    available: signal(true),
+    preflightAvailable: signal(true),
+    journey: signal({
+      contributionId: id,
+      contributionType: 'sponsorship_interest',
+      amountMinor: 1500,
+      currency: 'CAD',
+      completed: 0,
+      total: 7
+    }),
+    pending: signal({ publicConsent: true }),
+    trackingFailed: signal(false),
+    refreshJourney: async () => {}
+  };
+  const options = {
+    enabled: true,
+    canRun: true,
+    commitBeforeThrow: false,
+    throwProfile: false,
+    reviewCurrent: null
+  };
+  const admin = {
+    identity: signal({ id: 'synthetic-owner', role: 'owner' }),
+    sessionGeneration: generation,
+    getSavedAdminToken: () => '',
+    sandboxFlowCapability: async () => ({
+      ...options,
+      reviewCurrent:
+        options.reviewCurrent ?? record.sponsor_review_status === 'approved',
+      scenario: 'sponsorship_text_v1',
+      amountMinor: 1500,
+      currency: 'CAD',
+      feeds: state.feeds.map((f) => f.id)
+    }),
+    getSponsorships: async () => ({ items: [record] }),
+    updateSponsorshipDetails: async (_token, input) => {
+      calls.push(['profile', input]);
+      if (!options.throwProfile || options.commitBeforeThrow)
+        Object.assign(record, {
+          sponsor_details_admin_completed_at: 'synthetic-confirmation',
+          version: 'v2'
+        });
+      if (options.throwProfile) throw new Error('Synthetic lost response');
+    },
+    updateSponsorshipPublication: async (_token, input) => {
+      calls.push(['presentation', input]);
+      Object.assign(record, {
+        sponsor_public_summary: input.publicSummary,
+        sponsor_public_slug: input.publicSlug,
+        version: 'v3'
+      });
+    },
+    publicationWorkshop: {
+      read: async () => structuredClone(workshop),
+      prepare: async (input) => {
+        calls.push(['preflight', input]);
+        workshop.mission = {
+          id: 'synthetic-mission',
+          delivery: 'acknowledged',
+          status: 'queued'
+        };
+        return workshop;
+      },
+      adopt: async () => {
+        throw new Error('The controller must not adopt');
+      }
+    },
+    publicationAutomation: async (input) => {
+      if (!input) return structuredClone(state);
+      calls.push(['automation', input]);
+      assert.equal(input.action, 'worker');
+      state.workerEnabled = true;
+      return {};
+    }
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: DOCUMENT,
+        useValue: {
+          defaultView: {
+            sessionStorage: {
+              getItem: (k) => stored.get(k) ?? null,
+              setItem: (k, v) => stored.set(k, v)
+            }
+          }
+        }
+      },
+      { provide: FundingAdminService, useValue: admin },
+      { provide: AdminSandboxService, useValue: sandbox }
+    ]
+  });
+  const flow = TestBed.inject(AdminSandboxFlowService);
+  TestBed.tick();
+  return {
+    flow,
+    sandbox,
+    admin,
+    generation,
+    record,
+    workshop,
+    state,
+    calls,
+    stored,
+    options
+  };
+}
+
+test('complete recipe stops at each human decision and only finishes after two mock delivery receipts', async (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  f.flow.accepted.set(true);
+  await f.flow.start();
+  assert.equal(f.calls[0][0], 'profile');
+  assert.equal(f.calls[0][1].confirmed, true);
+  await f.flow.advance();
+  assert.equal(f.calls[1][0], 'presentation');
+  assert.equal(f.calls[1][1].feedStatus, 'planned');
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'review');
+  assert.equal(f.calls.length, 2);
+  f.record.sponsor_review_status = 'approved';
+  await f.flow.advance();
+  assert.equal(f.calls[2][0], 'preflight');
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'preparing');
+  f.workshop.proposal = {
+    adoptedAt: null,
+    provenance: { simulated: true, provider: 'mock' }
+  };
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'adoption');
+  assert.equal(f.calls.length, 3);
+  f.workshop.proposal.adoptedAt = 'synthetic-human-adoption';
+  await f.flow.advance();
+  assert.equal(f.calls[3][1].action, 'worker');
+  f.state.deliveries = f.state.feeds.map((feed, index) => ({
+    id: 'job-' + index,
+    feedId: feed.id,
+    publicationFormat: 'individual_text',
+    status: 'draft',
+    mode: 'mock',
+    sponsors: [{ id }],
+    scheduledAt: new Date(Date.now() + 60000).toISOString(),
+    externalPostId: null
+  }));
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'authorization');
+  const before = f.calls.length;
+  await f.flow.advance();
+  assert.equal(f.calls.length, before);
+  for (const job of f.state.deliveries) job.status = 'approved';
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'sending');
+  f.state.deliveries[0].status = 'published';
+  f.state.deliveries[0].externalPostId = 'mock-receipt-1';
+  await f.flow.advance();
+  assert.equal(f.flow.percent(), 85);
+  f.state.deliveries[1].status = 'published';
+  await f.flow.advance();
+  assert.notEqual(
+    f.flow.phase(),
+    'complete',
+    'Published without its receipt is insufficient'
+  );
+  f.state.deliveries[1].externalPostId = 'mock-receipt-2';
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'complete');
+  assert.equal(f.flow.percent(), 100);
+  assert.equal(f.flow.active(), false);
+  assert.equal(
+    f.sandbox.journey().completed,
+    0,
+    'A simulated journey must not fulfill the business commitments'
+  );
+  assert.ok(
+    !/simulation.example|publicSummary|sessionToken/.test(
+      [...f.stored.values()].join('')
+    )
+  );
+});
+
+test('unknown profile result is reconciled from facts before continuing, without replaying the mutation', async (t) => {
+  for (const committed of [false, true])
+    await t.test(String(committed), async () => {
+      const f = fixture();
+      try {
+        f.options.throwProfile = true;
+        f.options.commitBeforeThrow = committed;
+        f.flow.accepted.set(true);
+        await f.flow.start();
+        assert.equal(f.flow.active(), false);
+        f.flow.accepted.set(true);
+        await f.flow.start();
+        assert.equal(
+          f.calls.filter(([action]) => action === 'profile').length,
+          1
+        );
+        assert.equal(f.flow.phase(), committed ? 'profile' : 'uncertain');
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
+});
+
+test('an obsolete source review or a live destination cannot start the delivery engine', async (t) => {
+  for (const failure of ['review', 'live'])
+    await t.test(failure, async () => {
+      const f = fixture();
+      try {
+        Object.assign(f.record, {
+          sponsor_details_admin_completed_at: 'synthetic',
+          sponsor_public_summary: 'synthetic',
+          sponsor_public_slug: 'synthetic',
+          sponsor_review_status: 'approved'
+        });
+        f.workshop.proposal = {
+          adoptedAt: 'synthetic-human-adoption',
+          provenance: { provider: 'mock', simulated: true }
+        };
+        if (failure === 'review') f.options.reviewCurrent = false;
+        else f.state.feeds[0].mode = 'live';
+        f.flow.accepted.set(true);
+        await f.flow.start();
+        assert.equal(
+          f.flow.phase(),
+          failure === 'review' ? 'review' : 'unavailable'
+        );
+        assert.deepEqual(f.calls, []);
+        assert.equal(f.state.workerEnabled, false);
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
+});
+
+test('a revoked session during the source read cannot cause a later mutation', async (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  let resolveRead, entered;
+  const reading = new Promise((resolve) => {
+    entered = resolve;
+  });
+  f.admin.getSponsorships = async () => {
+    entered();
+    return new Promise((resolve) => {
+      resolveRead = resolve;
+    });
+  };
+  f.flow.accepted.set(true);
+  const started = f.flow.start();
+  await reading;
+  f.generation.set(1);
+  TestBed.tick();
+  resolveRead({ items: [f.record] });
+  await started;
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.flow.active(), false);
+  assert.equal(f.flow.workshop(), null);
+});
+
+test('missing confirmation, a reader, server refusal, a pause and changed session prevent automatic actions', async (t) => {
+  for (const failure of [
+    'confirmation',
+    'reader',
+    'capability',
+    'pause',
+    'session'
+  ])
+    await t.test(failure, async () => {
+      const f = fixture();
+      try {
+        if (failure === 'reader')
+          f.admin.identity.set({ id: 'synthetic-owner', role: 'reader' });
+        if (failure === 'capability') f.options.enabled = false;
+        if (failure !== 'confirmation') f.flow.accepted.set(true);
+        if (failure === 'pause' || failure === 'session') {
+          await f.flow.start();
+          const before = f.calls.length;
+          if (failure === 'pause') f.flow.pause();
+          else {
+            f.generation.set(1);
+            TestBed.tick();
+          }
+          await f.flow.advance();
+          assert.equal(f.calls.length, before);
+          assert.equal(f.flow.active(), false);
+        } else {
+          await f.flow.start();
+          assert.equal(f.calls.length, 0);
+        }
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
+});

@@ -1,5 +1,8 @@
 # Extends sandbox ownership checks to the optional, disposable Preflight services.
 services:
+  api:
+    environment:
+      FUNDING_SANDBOX_FLOW_ENABLED: 'true'
   postgres-preflight:
     labels:
       org.openg7.admin-sandbox: 'true'

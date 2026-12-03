@@ -53,9 +53,57 @@ Preflight indique cette limite; il ne prétend pas que la préparation IA a fonc
 
 `yarn sandbox:admin --verify --preflight-root C:/GitHub/openg7-preflight` ajoute
 les contrôles de santé Preflight à la même recette navigateur. La recette confirme
-les paiements et leurs dossiers, pas une livraison éditoriale complète. Pour la
-recette complète de préparation et de diffusion, utiliser la recette Preflight
-existante du lanceur `admin-acceptance.mjs`, avec son identité de test dédiée.
+les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
+
+### Parcours guidé jusqu’aux deux diffusions individuelles simulées
+
+Dans la turbine, créer une **commandite de 15 CAD**, avec consentement public.
+Le propriétaire coche l’autorisation détaillée puis choisit **Lancer le parcours
+complet**. Le guide complète la fiche fictive et sa présentation privée, puis
+s’arrête pour la revue du dossier. **Ouvrir l’étape à vérifier** rejoint l’écran
+propriétaire dans un nouvel onglet; revenir à la turbine pour poursuivre.
+
+Après revue, le guide observe ou demande la préparation Preflight. La personne
+examine et adopte la proposition dans l’Atelier. Si cette adoption change le texte
+source, une nouvelle revue du contenu est exigée par la politique native. Le guide
+vérifie ensuite les destinations Facebook et LinkedIn OpenG7, configure leur
+cadence en UTC, permet la préparation automatique et active le worker du bac à
+sable. Le planificateur existant crée les envois; seuls leurs horaires encore en
+brouillon peuvent être rapprochés pour la recette. Chaque contenu, destination et
+date doit être examiné et autorisé dans son écran habituel avant envoi.
+
+Le checkout Preflight utilisé doit accepter les trois destinations du contrat
+éditorial Funding : site, Facebook et LinkedIn. Les textes sociaux restent limités
+à 2 500 caractères et chaque média conserve ses autorisations par destination.
+Un ancien contrat qui refuse LinkedIn bloque la préparation; le guide n’enlève
+pas silencieusement cette destination pour poursuivre.
+
+Les sept étapes du scénario atteignent 100 % seulement après deux livraisons
+individuelles en mode `mock`, finalisées avec leur référence fournisseur. Ce
+pourcentage reste distinct du parcours métier : publications collectives et
+visibilité du site ne sont pas réalisées par ce scénario, et les engagements
+sociaux ne deviennent pas `fulfilled` grâce à des preuves simulées.
+
+La pause arrête l’accompagnement, sans annuler les envois déjà autorisés. Fermer
+le panneau suspend ses prochaines actions; le retour reprend les lectures. Un
+rechargement ou changement de session impose une reprise explicite. Le checkpoint
+de cet onglet contient seulement des identifiants et les commandes déjà tentées,
+sans contact, texte privé ou jeton. Un résultat incertain est recherché dans les
+faits serveur avant la suite; le guide ne rejoue pas aveuglément une mutation.
+
+La capacité `/api/admin/engine-room/sandbox-flow` est une lecture authentifiée,
+absente des installations habituelles. Le flag privé
+`FUNDING_SANDBOX_FLOW_ENABLED=true` est fourni uniquement par l’overlay sandbox
+Preflight. Le démarrage refuse ce flag sans le projet jetable, sa base privée,
+Stripe simulé, SMTP/SMS capturés et les adresses Preflight locales attendues.
+La capacité vérifie les modes des destinations et la revue native du contenu
+source, y compris son empreinte et les recours. Elle ne confère aucun nouveau
+droit : chaque mutation utilise son endpoint habituel et son contrôle propriétaire.
+
+`yarn 6 --verify` joue ce parcours avec de vraies API/DB/worker jetables et des
+clics explicites tenant lieu des décisions humaines de recette. Il exige les
+arrêts de revue/adoption/autorisation avant de vérifier les deux reçus simulés,
+puis nettoie sa pile. Sans Preflight, cette recette complémentaire est ignorée.
 
 1. Dans l'administration, ouvrir **Manette virtuelle · Essais**, puis la rubrique
    des paiements de test **Simuler un paiement réussi**.

@@ -161,7 +161,10 @@ test('sandbox verification discovery follows the dedicated runner contract witho
 test('actual Playwright discovery reserves the sandbox recipe for its dedicated stack', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
-  const sandboxFile = 'tests/playwright/admin-sandbox-acceptance.spec.ts';
+  const sandboxFiles = [
+    'tests/playwright/admin-sandbox-acceptance.spec.ts',
+    'tests/playwright/admin-sandbox-full-flow.spec.ts'
+  ];
   for (const [config, isolated] of [
     ['playwright.config.ts', '0'],
     ['playwright.config.ts', '1'],
@@ -185,13 +188,14 @@ test('actual Playwright discovery reserves the sandbox recipe for its dedicated 
     const { files } = selectedE2eFiles(report, root);
     if (config === 'playwright.config.ts') {
       assert.ok(files.has('tests/playwright/admin-contributions.spec.ts'));
-      assert.equal(
-        files.has(sandboxFile),
-        false,
-        `ordinary stack: ${isolated}`
-      );
+      for (const sandboxFile of sandboxFiles)
+        assert.equal(
+          files.has(sandboxFile),
+          false,
+          `ordinary stack: ${isolated}`
+        );
     } else {
-      assert.deepEqual([...files], [sandboxFile]);
+      assert.deepEqual([...files].sort(), sandboxFiles);
     }
   }
 });

@@ -35,6 +35,22 @@ import {
 
 /** Funding admin publication preparation and delivery endpoints; authentication belongs to the shared session. */
 export class FundingAdminPublicationsClient {
+  async sandboxFlowCapability(
+    contributionId?: string
+  ): Promise<import('@openg7/funding-core').SandboxFlowCapability> {
+    const response = await this.session.requestAdminJson(
+      '/admin/engine-room/sandbox-flow' +
+        (contributionId ? '?' + new URLSearchParams({ contributionId }) : ''),
+      { auth: 'saved', cache: 'no-store' }
+    );
+    if (!response.ok)
+      throw new AdminDashboardRequestError(
+        response.status,
+        undefined,
+        'SANDBOX_FLOW_UNAVAILABLE'
+      );
+    return response.json();
+  }
   async preflightRepair(
     input?: { requestId: string; confirmation: 'PREPARE_REPAIR_DIAGNOSIS' },
     requestId?: string

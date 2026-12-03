@@ -1,6 +1,11 @@
 :host {
   display: block;
 }
+.simulation-flow-status:focus {
+  outline: 2px solid #ffd36a;
+  outline-offset: 4px;
+  border-radius: 0.3rem;
+}
 .simulation-notice {
   border-left: 3px solid #ffd36a;
   padding: 1rem;
@@ -79,6 +84,11 @@ pre {
   min-width: 0;
   flex: 1;
 }
+.simulation-flow-timeline li {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
+  align-items: start;
+}
 .simulation-timeline li p {
   margin: 0.4rem 0 0;
   font-size: 0.9rem;
@@ -114,5 +124,11 @@ progress {
   }
   .step-state {
     margin-left: auto;
+  }
+  .simulation-flow-timeline li {
+    grid-template-columns: 1.2rem minmax(0, 1fr);
+  }
+  .simulation-flow-timeline .step-state {
+    grid-column: 2;
   }
 }
