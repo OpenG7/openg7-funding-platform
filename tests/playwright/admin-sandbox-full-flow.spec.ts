@@ -4,9 +4,7 @@ import type {
   PublicationWorkshopState
 } from '@openg7/funding-core';
 
-import { completePublicationModeration } from './support/acceptance-moderation.js';
 import { completeModeration } from './support/moderation.js';
-import { openSponsorshipModeration } from './support/sponsorship-dossier.js';
 import { sandboxRead } from './support/sandbox-database.js';
 import { expect, test } from './support/test.js';
 
@@ -83,26 +81,13 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     path: info.outputPath('source-review-required.png')
   });
 
-  const reviewSource = async (initial: boolean) => {
-    const human = await context.newPage();
-    try {
-      await human.goto(
-        '/admin/fundraiser/sponsors?sponsorshipId=' + id + '&tab=publication'
-      );
-      if (initial)
-        await human.locator('[data-og7="sponsorship-approve"]').click();
-      else {
-        const controls = await openSponsorshipModeration(human);
-        await controls.getByRole('combobox').first().selectOption('N0');
-        await controls.locator('[data-og7="moderation-open"]').click();
-      }
-      await completeModeration(human);
-    } finally {
-      await human.close();
-      await page.bringToFront();
-    }
+  const reviewSource = async () => {
+    await lab.locator('[data-og7="sandbox-source-review"]').click();
+    await completeModeration(page);
+    expect(context.pages()).toHaveLength(1);
+    await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room(?:[?#]|$)/);
   };
-  await reviewSource(true);
+  await reviewSource();
   await expect(state).toHaveAttribute('data-state', 'adoption', {
     timeout: 120000
   });
@@ -118,36 +103,23 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     false
   );
   expect((await native()).deliveries).toEqual([]);
-  const human = await context.newPage();
-  try {
-    await human.goto(
-      '/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=' +
-        id +
-        '&publicationReturn=' +
-        id
-    );
-    const panel = human.locator('[data-og7="publication-workshop"]');
-    await panel.locator('[data-og7="workshop-preview"]').click();
-    await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(3);
-    await panel.locator('[data-og7="workshop-adopt"]').click();
-    await human.locator('[data-og7="confirm-action"]').click();
-    await expect
-      .poll(async () => {
-        const data = await get<PublicationWorkshopState>(
-          '/api/admin/sponsorships/publication-workshop?contributionId=' + id
-        );
-        return data.history.some((proposal) => !!proposal.adoptedAt);
-      })
-      .toBe(true);
-  } finally {
-    await human.close();
-    await page.bringToFront();
-  }
+  const panel = lab.locator('[data-og7="publication-workshop"]');
+  await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(3);
+  await panel.locator('[data-og7="workshop-adopt"]').click();
+  await page.locator('[data-og7="confirm-action"]').click();
+  await expect
+    .poll(async () => {
+      const data = await get<PublicationWorkshopState>(
+        '/api/admin/sponsorships/publication-workshop?contributionId=' + id
+      );
+      return data.history.some((proposal) => !!proposal.adoptedAt);
+    })
+    .toBe(true);
   // Adopting changed source text never replaces the native source-content review.
   await expect(state).toHaveAttribute('data-state', 'review', {
     timeout: 30000
   });
-  await reviewSource(false);
+  await reviewSource();
   await expect(state).toHaveAttribute('data-state', 'authorization', {
     timeout: 120000
   });
@@ -169,24 +141,18 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     path: info.outputPath('delivery-authorizations-required.png')
   });
   for (const job of jobs) {
-    const reviewer = await context.newPage();
-    try {
-      await reviewer.goto(
-        '/admin/fundraiser/publications/automation?deliveryId=' + job.id
-      );
-      const dialog = reviewer.getByRole('dialog', {
-        name: 'Publication finale'
-      });
-      await dialog.getByRole('checkbox', { name: /J’approuve/ }).check();
-      await dialog
-        .getByRole('button', { name: 'Accepter et programmer' })
-        .click();
-      await completePublicationModeration(reviewer);
-      await expect(dialog).toContainText('Autorisée');
-    } finally {
-      await reviewer.close();
-      await page.bringToFront();
-    }
+    const preview = lab.locator('[data-og7="sandbox-delivery-preview"]');
+    await expect(preview).toHaveAttribute('data-delivery-id', job.id);
+    await lab.locator('[data-og7="sandbox-delivery-accept"]').check();
+    await lab.locator('[data-og7="sandbox-delivery-approve"]').click();
+    await completeModeration(page);
+    await expect
+      .poll(
+        async () =>
+          (await native()).deliveries.find((item) => item.id === job.id)?.status
+      )
+      .toMatch(/approved|publishing|published/);
+    expect(context.pages()).toHaveLength(1);
   }
   await expect(state).toHaveAttribute('data-state', 'complete', {
     timeout: 180000

@@ -123,17 +123,23 @@ les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
 Dans la turbine, créer une **commandite de 15 CAD**, avec consentement public.
 Le propriétaire coche l’autorisation détaillée puis choisit **Lancer le parcours
 complet**. Le guide complète la fiche fictive et sa présentation privée, puis
-s’arrête pour la revue du dossier. **Ouvrir l’étape à vérifier** rejoint l’écran
-propriétaire dans un nouvel onglet; revenir à la turbine pour poursuivre.
+s’arrête pour la revue du dossier. **Vérifier la fiche ici** rejoint la décision
+dans la même fenêtre Simulation. La personne examine le contenu dans le panneau
+de modération natif, sans chercher parmi les prestations de l’onglet Publication.
 
 Après revue, le guide observe ou demande la préparation Preflight. La personne
-examine et adopte la proposition dans l’Atelier. Si cette adoption change le texte
+examine les trois textes et adopte la proposition directement dans Simulation,
+avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
 source, une nouvelle revue du contenu est exigée par la politique native. Le guide
 vérifie ensuite les destinations Facebook et LinkedIn OpenG7, configure leur
 cadence en UTC, permet la préparation automatique et active le worker du bac à
 sable. Le planificateur existant crée les envois; seuls leurs horaires encore en
 brouillon peuvent être rapprochés pour la recette. Chaque contenu, destination et
-date doit être examiné et autorisé dans son écran habituel avant envoi.
+date doit être examiné et autorisé avant envoi. Simulation présente un seul envoi
+à la fois, Facebook puis LinkedIn, avec son texte exact, sa destination et sa date.
+Une case propre à cet envoi et la modération native restent nécessaires; le passage
+à l’envoi suivant remet la confirmation à zéro. Les écrans complets restent
+accessibles depuis les liens secondaires du dossier.
 
 Le checkout Preflight utilisé doit accepter les trois destinations du contrat
 éditorial Funding : site, Facebook et LinkedIn. Les textes sociaux restent limités

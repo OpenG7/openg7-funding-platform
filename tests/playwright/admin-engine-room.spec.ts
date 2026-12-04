@@ -172,22 +172,38 @@ for (const locale of ['fr-CA', 'en'])
         page.locator(
           '[data-og7="simulation-footer"] [data-og7="sandbox-flow-human-action"]'
         )
-      ).toHaveAttribute(
-        'href',
-        '/admin/fundraiser/sponsors?sponsorshipId=' +
-          engineSponsorId +
-          '&tab=publication'
-      );
+      ).toHaveAttribute('type', 'button');
       await expect(
         page.locator(
           '[data-og7="simulation-footer"] [data-og7="sandbox-flow-human-action"]'
         )
-      ).toHaveAttribute('target', '_blank');
+      ).not.toHaveAttribute('href');
+      const decision = lab.locator('[data-og7="sandbox-decision"]');
+      await expect(decision).toHaveAttribute('data-stage', 'review');
+      await expect(
+        decision.locator('[data-og7="sandbox-source-review"]')
+      ).toBeEnabled();
+      await decision.locator('[data-og7="sandbox-decision-refresh"]').click();
+      await expect(
+        decision.locator('[data-og7="sandbox-source-review"]')
+      ).toBeEnabled();
+      const simulationUrl = page.url();
+      await page.locator('[data-og7="sandbox-flow-human-action"]').click();
+      await expect(decision).toBeFocused();
+      await expect(page).toHaveURL(simulationUrl);
+      await expect(
+        full.locator('[data-og7="sandbox-flow-summary"]')
+      ).not.toHaveAttribute('open');
+      await expect(lab.locator('[data-og7="sandbox-fixture"]')).toHaveCount(0);
+      await decision.screenshot({
+        path: info.outputPath(`inline-decision-${locale}-${width}.png`)
+      });
       expect(writes).toEqual([]);
       expect(
         (
           await new AxeBuilder({ page })
             .include('[data-og7="sandbox-full-flow"]')
+            .include('[data-og7="sandbox-decision"]')
             .analyze()
         ).violations
       ).toEqual([]);

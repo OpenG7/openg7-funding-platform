@@ -1,0 +1,125 @@
+@if (stage(); as stage) {
+  <section
+    #panel
+    tabindex="-1"
+    class="decision"
+    data-og7="sandbox-decision"
+    [attr.data-stage]="stage"
+    [attr.aria-label]="t('title.' + stage)"
+    [attr.aria-busy]="loading() || busy()"
+  >
+    <header>
+      <span class="eyebrow">{{ t('eyebrow') }}</span>
+      <h3>{{ t('title.' + stage) }}</h3>
+      <p>{{ t('help.' + stage) }}</p>
+      @if (stage !== 'adoption' && !error() && !uncertain()) {
+        <button
+          class="admin-button"
+          type="button"
+          data-og7="sandbox-decision-refresh"
+          [disabled]="loading() || busy()"
+          (click)="load()"
+        >
+          {{ t('refresh') }}
+        </button>
+      }
+    </header>
+    @if (loading()) {
+      <p role="status">{{ t('loading') }}</p>
+    }
+    @if (error() || uncertain()) {
+      <p role="alert">{{ t(uncertain() ? 'uncertain' : 'unavailable') }}</p>
+      <button
+        class="admin-button"
+        type="button"
+        data-og7="sandbox-decision-refresh"
+        [disabled]="loading() || busy()"
+        (click)="load()"
+      >
+        {{ t('refresh') }}
+      </button>
+    }
+    @if (!loading() && !error()) {
+      @if (stage === 'review') {
+        @if (record(); as record) {
+          <article class="preview" data-og7="sandbox-source-preview">
+            <h4>
+              {{
+                record.sponsor_company_name ||
+                  record.public_name ||
+                  t('title.review')
+              }}
+            </h4>
+            <p>{{ record.sponsor_public_summary }}</p>
+            <p>{{ record.sponsor_message }}</p>
+          </article>
+          <p class="limit">{{ t('sourceLimit') }}</p>
+          <button
+            class="admin-button admin-button--primary"
+            type="button"
+            data-og7="sandbox-source-review"
+            [disabled]="!canAct()"
+            (click)="review()"
+          >
+            {{ t('review') }}
+          </button>
+        }
+      } @else if (stage === 'adoption') {
+        @if (dossier(); as dossier) {
+          <openg7-admin-publication-workshop
+            [dossier]="dossier"
+            [compact]="true"
+            (changed)="changed()"
+          />
+        }
+      } @else if (stage === 'authorization') {
+        @if (scheduling.delivery.selected(); as job) {
+          <article
+            class="preview"
+            data-og7="sandbox-delivery-preview"
+            [attr.data-delivery-id]="job.id"
+          >
+            <div class="delivery-meta">
+              <h4>
+                {{ job.feedId.endsWith(':facebook') ? 'Facebook' : 'LinkedIn' }}
+                · OpenG7
+              </h4>
+              <span>{{ t('simulated') }}</span>
+            </div>
+            <p>
+              {{ t('scheduled') }}
+              <time [attr.datetime]="job.scheduledAt">{{
+                date(job.scheduledAt)
+              }}</time>
+            </p>
+            <p class="message">{{ job.message }}</p>
+          </article>
+          @if (scheduling.error()) {
+            <p role="alert">{{ t('authorizationFailed') }}</p>
+          }
+          <label class="confirmation"
+            ><input
+              type="checkbox"
+              data-og7="sandbox-delivery-accept"
+              [checked]="confirmed()"
+              [disabled]="!canAct()"
+              (change)="accept($event)"
+            />
+            {{ t('confirm') }}</label
+          >
+          <button
+            class="admin-button admin-button--primary"
+            type="button"
+            data-og7="sandbox-delivery-approve"
+            [disabled]="!canAct() || !confirmed()"
+            (click)="approve()"
+          >
+            {{ t('approve') }}
+          </button>
+          <p class="limit">{{ t('deliveryLimit') }}</p>
+        }
+      }
+    }
+    <p class="next">{{ t('next.' + stage) }}</p>
+  </section>
+}

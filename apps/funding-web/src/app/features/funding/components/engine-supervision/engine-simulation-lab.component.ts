@@ -19,6 +19,7 @@ import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.servi
 
 import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
 import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
+import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
 
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
@@ -31,7 +32,8 @@ import { EngineSimulationConfigurationComponent } from './engine-simulation-conf
     AdminStatusLightComponent,
     AdminIconComponent,
     EngineSandboxFlowComponent,
-    EngineSandboxFixtureComponent
+    EngineSandboxFixtureComponent,
+    EngineSandboxDecisionComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [
@@ -59,6 +61,13 @@ export class EngineSimulationLabComponent {
   readonly footer = viewChild<TemplateRef<unknown>>('footer');
   readonly configuration = viewChild(EngineSimulationConfigurationComponent);
   readonly fixture = viewChild(EngineSandboxFixtureComponent);
+  readonly decision = viewChild(EngineSandboxDecisionComponent);
+  readonly humanStep = computed(
+    () =>
+      this.flow.bound() &&
+      this.flow.active() &&
+      ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+  );
   readonly stages = [
     { id: 'payment', icon: 'invoices' },
     { id: 'preparation', icon: 'settings' },

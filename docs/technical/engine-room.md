@@ -34,7 +34,11 @@ requise); il ne représente ni une durée ni un indicateur de santé des moteurs
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
 au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
 anciens résultats jusqu’à une lecture réussie. Préparation et autorisation restent
-dans le guide et les écrans propriétaires, avec leurs confirmations humaines.
+dans le guide, avec leurs confirmations humaines. Pour la commandite guidée,
+la décision du moment est présentée en haut de Simulation : fiche, adoption
+Preflight, puis un seul envoi à autoriser. Le parcours détaillé est replié pendant
+ces décisions. Le lien principal reste dans la fenêtre; les écrans propriétaires
+complets restent accessibles depuis les commandes secondaires.
 La commande de pause reste disponible pendant une erreur de relecture; les
 résultats du guide sont alors masqués et sa reprise reste désactivée.
 Une prochaine action humaine indiquée par le serveur porte un voyant ambre,

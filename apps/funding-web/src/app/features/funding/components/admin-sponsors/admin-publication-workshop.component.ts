@@ -40,6 +40,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 })
 export class AdminPublicationWorkshopComponent {
   readonly dossier = input.required<AdminSponsorshipProgress>();
+  readonly compact = input(false);
   readonly changed = output<void>();
   readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);

@@ -72,34 +72,37 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           flow.phase() !== 'uncertain' &&
           flow.phase() !== 'unavailable'
         ) {
-          <ol
-            class="simulation-timeline simulation-flow-timeline"
-            data-og7="sandbox-flow-steps"
-          >
-            @for (step of flow.steps(); track step.id; let index = $index) {
-              <li [attr.data-state]="step.done ? 'complete' : 'pending'">
-                <span class="step-number">{{ index + 1 }}</span
-                ><strong>{{ t('steps.' + step.id) }}</strong
-                ><span class="step-state">{{
-                  t(step.done ? 'done' : 'waiting')
-                }}</span>
-              </li>
-            }
-          </ol>
-          <p>{{ t('progress') }} {{ flow.percent() }} %</p>
-          <progress
-            [value]="flow.percent()"
-            max="100"
-            [attr.aria-label]="t('progress')"
-          ></progress>
-          @for (job of flow.deliveries(); track job.id) {
-            <p>
-              {{ job.feedId }} · {{ t('deliveryStates.' + job.status) }}
-              @if (job.status === 'published' && job.externalPostId) {
-                · {{ t('receipt') }} {{ job.externalPostId }}
+          <details [open]="!humanStep()" data-og7="sandbox-flow-summary">
+            <summary>{{ t('summary') }} · {{ flow.percent() }} %</summary>
+            <ol
+              class="simulation-timeline simulation-flow-timeline"
+              data-og7="sandbox-flow-steps"
+            >
+              @for (step of flow.steps(); track step.id; let index = $index) {
+                <li [attr.data-state]="step.done ? 'complete' : 'pending'">
+                  <span class="step-number">{{ index + 1 }}</span
+                  ><strong>{{ t('steps.' + step.id) }}</strong
+                  ><span class="step-state">{{
+                    t(step.done ? 'done' : 'waiting')
+                  }}</span>
+                </li>
               }
-            </p>
-          }
+            </ol>
+            <p>{{ t('progress') }} {{ flow.percent() }} %</p>
+            <progress
+              [value]="flow.percent()"
+              max="100"
+              [attr.aria-label]="t('progress')"
+            ></progress>
+            @for (job of flow.deliveries(); track job.id) {
+              <p>
+                {{ job.feedId }} · {{ t('deliveryStates.' + job.status) }}
+                @if (job.status === 'published' && job.externalPostId) {
+                  · {{ t('receipt') }} {{ job.externalPostId }}
+                }
+              </p>
+            }
+          </details>
         }
         <div class="simulation-actions">
           @if (flow.active()) {
@@ -122,6 +125,11 @@ export class EngineSandboxFlowComponent {
   readonly flow = inject(AdminSandboxFlowService);
   readonly readFailed = input(false);
   readonly fixtureBusy = input(false);
+  readonly humanStep = computed(
+    () =>
+      this.flow.active() &&
+      ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+  );
   readonly controlState = computed(() =>
     this.readFailed() && this.flow.phase() !== 'paused'
       ? 'unavailable'

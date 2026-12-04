@@ -1,5 +1,40 @@
 {
   "simulation": {
+    "decision": {
+      "eyebrow": "Your decision",
+      "title": {
+        "review": "Review the record",
+        "adoption": "Review the proposed texts",
+        "authorization": "Authorize one simulated delivery"
+      },
+      "help": {
+        "review": "Read the synthetic record, then confirm whether its content can be accepted.",
+        "adoption": "Compare the texts prepared for the website, Facebook and LinkedIn. Adopting them remains private.",
+        "authorization": "Check the text, destination and date. You authorize one delivery at a time."
+      },
+      "open": {
+        "review": "Review the record here",
+        "adoption": "Review the texts here",
+        "authorization": "Review the next delivery"
+      },
+      "next": {
+        "review": "Next: the guide prepares texts with Preflight. If the source changes, another record review will be required.",
+        "adoption": "Next: review the changes to the record. The guide will prepare the two simulated deliveries.",
+        "authorization": "Next: review the other delivery. The guide waits for receipts before reporting completion."
+      },
+      "loading": "Loading this step…",
+      "unavailable": "This step could not be read. Refresh before deciding.",
+      "uncertain": "The result still needs checking. Read it again before making another decision.",
+      "refresh": "Read this step again",
+      "review": "Examine and validate the record",
+      "sourceLimit": "Validating the record publishes nothing and does not make images public.",
+      "simulated": "Simulated delivery",
+      "scheduled": "Scheduled date:",
+      "confirm": "I have checked this text, destination and date for this simulated delivery.",
+      "approve": "Authorize this simulated delivery",
+      "deliveryLimit": "This decision applies only to the displayed delivery. No real social network is contacted in this sandbox.",
+      "authorizationFailed": "The decision could not be confirmed. Read the state again before continuing."
+    },
     "fixture": {
       "title": "Prepare a complete fictitious profile",
       "scope": "Add a demonstration company, contact details and text, then a logo and two test visuals. Existing fields and media are preserved.",
@@ -76,6 +111,7 @@
       "launch": "Launch simulation"
     },
     "fullFlow": {
+      "summary": "View the journey and its receipts",
       "title": "Guided journey through simulated delivery",
       "scope": "One 15 CAD text sponsorship, then one simulated individual delivery on OpenG7 Facebook and OpenG7 LinkedIn. Collective passages and website visibility are outside this scenario.",
       "requirements": "Create a 15 CAD sponsorship with public consent in the Preflight sandbox started by yarn 6. The owner account is required.",
@@ -101,11 +137,11 @@
       "phases": {
         "idle": "Ready to start the scenario.",
         "profile": "The system is filling the fictitious profile.",
-        "review": "Your turn: review and approve the dossier. Then return to this tab.",
+        "review": "Your turn: review the record in the panel at the top of this window.",
         "preparing": "Waiting for Preflight preparation. No publication authorization is granted.",
-        "adoption": "Your turn: review the Preflight proposal and adopt the text. Then return to this tab.",
+        "adoption": "Your turn: review and adopt the proposed texts in this window.",
         "scheduling": "The engine is preparing simulated deliveries and their schedule. This may take a minute.",
-        "authorization": "Your turn: review each delivery’s content, destination and time, then authorize it in its usual screen.",
+        "authorization": "Your turn: check and authorize the displayed delivery. The next one will be presented separately.",
         "sending": "The deliveries are authorized. The engine is waiting for their schedule and simulated confirmation.",
         "complete": "Both individual simulated deliveries are confirmed. No real delivery or fulfillment of other commitments is proven.",
         "paused": "Guidance is paused. Resuming starts by rereading facts.",
