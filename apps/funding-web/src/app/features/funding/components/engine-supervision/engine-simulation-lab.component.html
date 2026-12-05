@@ -245,7 +245,10 @@
                           ) {
                             @if (flow.active()) {
                               @if (flow.phase() === 'review') {
-                                <div data-og7="sandbox-inline-review">
+                                <div
+                                  data-og7="sandbox-inline-review"
+                                  [attr.aria-busy]="decision()?.busy()"
+                                >
                                   <button
                                     type="button"
                                     class="admin-button"
@@ -259,6 +262,15 @@
                                   >
                                     {{ t('decision.inlineReview') }}
                                   </button>
+                                  @if (decision()?.busy()) {
+                                    <p
+                                      role="status"
+                                      class="admin-processing"
+                                      data-og7="sandbox-review-processing"
+                                    >
+                                      {{ t('decision.processing') }}
+                                    </p>
+                                  }
                                   @if (
                                     decision()?.error() ||
                                     decision()?.uncertain()

@@ -32,6 +32,7 @@
       "refresh": "Read this step again",
       "review": "Approve the profile, photos and logo",
       "inlineReview": "Confirm human review",
+      "processing": "Processing…",
       "reviewChanged": "Review was not confirmed: the dossier changed. Reread this step before trying again.",
       "reviewFailed": "The server refused confirmation. Reread this step before trying again.",
       "approveMediaFirst": "First approve the media in Photos and logo.",

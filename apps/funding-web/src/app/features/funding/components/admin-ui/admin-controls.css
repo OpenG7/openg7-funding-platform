@@ -56,3 +56,29 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+.admin-processing {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.75rem 0;
+}
+.admin-processing::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: admin-processing-spin 0.9s linear infinite;
+}
+@keyframes admin-processing-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-processing::before {
+    animation: none;
+  }
+}

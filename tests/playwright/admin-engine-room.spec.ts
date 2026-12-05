@@ -334,8 +334,14 @@ for (const locale of ['fr-CA', 'en'])
           { type: 'sponsorship', id: engineSponsorId }
         ]).then(() => {})
       );
+      let releaseReview: (() => void) | undefined;
+      const reviewResponse = new Promise<void>((resolve) => {
+        releaseReview = resolve;
+      });
       await page.route('**/api/admin/pilotage/command', async (route) => {
         commands++;
+        if (scenario === 'inline-review' || scenario === 'inline-active')
+          await reviewResponse;
         const command = route.request().postDataJSON();
         if (inlineReview)
           expect(command.payload.moderationDecision).toMatchObject({
@@ -430,6 +436,35 @@ for (const locale of ['fr-CA', 'en'])
         await expect(button).toBeEnabled();
         await button.focus();
         await page.keyboard.press('Enter');
+        if (scenario === 'inline-review' || scenario === 'inline-active') {
+          const processing = review.locator(
+            '[data-og7="sandbox-review-processing"]'
+          );
+          await expect(processing).toBeVisible();
+          await expect(processing).toHaveText(
+            locale === 'en' ? 'Processing…' : 'En traitement…'
+          );
+          await expect(button).toBeDisabled();
+          await expect(review).toHaveAttribute('aria-busy', 'true');
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
+          await expect
+            .poll(() =>
+              processing.evaluate(
+                (el) => getComputedStyle(el, '::before').animationName
+              )
+            )
+            .not.toBe('none');
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await expect
+            .poll(() =>
+              processing.evaluate(
+                (el) => getComputedStyle(el, '::before').animationName
+              )
+            )
+            .toBe('none');
+          releaseReview?.();
+          await expect(processing).toHaveCount(0);
+        }
         if (scenario === 'inline-failed') {
           await expect(review.getByRole('alert')).toContainText(
             'le dossier a changé'
