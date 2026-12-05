@@ -247,7 +247,7 @@ for (const outcome of ['abandoned', 'declined', 'expired'] as const) {
       (i) => i.reference === second.client_reference_id
     )!;
     await expect(
-      admin.locator(`[data-og7="contribution-toast"][data-og7-id="${item.id}"]`)
+      admin.locator(`[data-og7="contribution-unread-count"]`)
     ).toBeVisible({ timeout: 15000 });
     expect(financial(await summary())).toEqual({
       received: before.received + 50000,

@@ -1,8 +1,10 @@
 # Contributions reçues : notifications et préparation privée
 
 Le bouton **Contributions reçues** est disponible dans le layout administratif
-partagé. Une confirmation de paiement déclenche un toast lorsque la session admin
-est active. Le détail conserve les motifs du traitement, les états du courriel et
+partagé. Une confirmation de paiement ajoute une nouveauté au compteur du bouton
+et déclenche un signal discret de huit secondes, annoncé aux lecteurs d’écran.
+Aucune carte persistante n’agrandit le bandeau. Ouvrir le panneau remet le compteur
+local à zéro. Le détail conserve les motifs du traitement, les états du courriel et
 du SMS, l’historique récent et la cartouche privée destinée au site. Le dossier
 commanditaire propose également **Voir la préparation**.
 
@@ -92,26 +94,26 @@ historisées et auditées sans coordonnées privées.
   défaut. `before` charge les précédentes ; `after` rattrape les nouvelles dans
   l’ordre ; `id` charge une activité précise. Les curseurs sont des entiers positifs.
 - `POST /api/admin/contribution-activity/present` : corps `{ "ids": ["1"] }`,
-  au plus 50 identifiants. Réserve la présentation d’un toast pour l’acteur
+  au plus 50 identifiants. Réserve la présentation d’une nouveauté pour l’acteur
   authentifié et retourne les identifiants nouvellement réservés.
 - Le dossier de progression expose `preparationActivityId` lorsqu’une activité
   existe. Les paiements historiques peuvent ne pas en avoir.
 
 Ces endpoints vérifient la session et les droits côté API. La réservation d’un
-toast est permise aux lecteurs pour leur propre identité uniquement ; le client
+signal est permise aux lecteurs pour leur propre identité uniquement ; le client
 ne fournit pas l’acteur. Les onglets du même administrateur ne réservent pas deux
-fois le même toast. Le mode token partagé conserve une identité commune, sans
-garantie d’attribution individuelle. Fermer le toast n’efface pas l’activité.
+fois le même signal. Le mode token partagé conserve une identité commune, sans
+garantie d’attribution individuelle. Ouvrir le panneau n’efface pas l’activité.
 
 Le navigateur lit les nouveautés toutes les 2,5 secondes, suspend les lectures en
 arrière-plan et augmente le délai après une erreur. Il conserve le contexte lors
 d’un changement de page, efface les données à la déconnexion et refuse une réponse
-revenue après un changement de session. Trois toasts au maximum sont présentés ;
-les autres contributions restent accessibles dans l’activité paginée.
-La pile de notifications réserve sa place dans le bandeau administratif et
-reste accessible au clavier. Elle est masquée pendant les dialogues afin de
-laisser les confirmations et leurs actions accessibles. Ce masquage ne suspend
-pas les lectures et ne supprime aucune activité ; la pile revient à leur fermeture.
+revenue après un changement de session. Les réservations de nouveautés sont
+regroupées par lots de 50 au maximum. Le compteur est propre à l’onglet qui a
+réservé leur présentation et reste disponible jusqu’à l’ouverture du panneau.
+Il ne représente pas le nombre de tâches à traiter : les interventions restent
+dans **À traiter**. Le bouton et le panneau restent accessibles au clavier;
+fermer le panneau restitue le focus au bouton.
 
 ## Recette isolée
 

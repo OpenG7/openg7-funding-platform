@@ -254,9 +254,7 @@ for (const fault of ['invoice_insert', 'invoice_email_connection'] as const) {
       const initialAdminMailIds = initialAdminMails.map((m) => m.ID);
       const initialSmsIds = initialSms.map((m) => m.id);
       await expect(
-        admin.locator(
-          `[data-og7="contribution-toast"][data-og7-id="${item.id}"]`
-        )
+        admin.locator(`[data-og7="contribution-unread-count"]`)
       ).toBeVisible({ timeout: 15000 });
       const initialMailIds = (await queuedCompanyMails()).map((m) => m.id);
       const field = expectedState === 'failed' ? 'failed' : 'processing';

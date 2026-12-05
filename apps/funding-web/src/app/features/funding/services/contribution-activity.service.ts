@@ -61,6 +61,7 @@ export class ContributionActivityService {
     this.toastIds.update((ids) => ids.filter((i) => i !== id));
   }
   open(id?: string): void {
+    this.toastIds.set([]);
     this.selectedId.set(id ?? null);
     this.opened.set(true);
   }
@@ -150,7 +151,6 @@ export class ContributionActivityService {
         cursor = this.newest;
       }
       const refresh = new Set([
-        ...this.toastIds(),
         ...(this.selectedId() ? [this.selectedId()!] : [])
       ]);
       for (const id of refresh) {
@@ -171,20 +171,19 @@ export class ContributionActivityService {
           return;
         this.merge(recent.items);
       }
-      // Only claim slots that will actually be displayed. Remaining items stay in activity.
-      const candidates = fresh
-        .filter((i) => !this.toastIds().includes(i.id))
-        .slice(0, Math.max(0, 3 - this.toastIds().length));
-      if (candidates.length) {
+      // Claim arrivals across tabs; the badge keeps them until history is opened.
+      const candidates = fresh.filter((i) => !this.toastIds().includes(i.id));
+      for (let offset = 0; offset < candidates.length; offset += 50) {
         const claimed = await this.admin.claimContributionToasts(
-          candidates.map((i) => i.id)
+          candidates.slice(offset, offset + 50).map((i) => i.id)
         );
         if (
           generation !== this.generation ||
           session !== this.admin.getSavedAdminToken()
         )
           return;
-        this.toastIds.update((ids) => [...ids, ...claimed.ids].slice(0, 3));
+        if (!this.opened())
+          this.toastIds.update((ids) => [...new Set([...ids, ...claimed.ids])]);
       }
       this.failures = 0;
       this.status.set('ready');

@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { AxeBuilder } from '@axe-core/playwright';
 import type { ContributionActivityResponse } from '@openg7/funding-core';
 
+import { openContributionActivity } from './support/contribution-activity.js';
 import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
 import { test, expect } from './support/test.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
@@ -65,15 +66,15 @@ test('offline admin receives captured messages, catches up once across tabs, and
     .toEqual(['sent', 'captured']);
   const item = (await activity()).items[0]!;
   await signInAsAdmin(page);
-  const toast = page.locator(
-    `[data-og7="contribution-toast"][data-og7-id="${item.id}"]`
-  );
-  await expect(toast).toBeVisible({ timeout: 15000 });
+  await expect(
+    page.locator('[data-og7="contribution-unread-count"]')
+  ).toBeVisible({ timeout: 15000 });
   await page
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
-  await expect(toast).toContainText('Payment confirmed');
+  const toast = await openContributionActivity(page, item.id);
   await expect(toast).toContainText('Company details needed');
+  await page.keyboard.press('Escape');
   const nextPage = context.waitForEvent('page');
   await page.evaluate(() =>
     window.open('/admin/fundraiser/pilotage', 'contribution-second-tab')
@@ -172,9 +173,11 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
       .click();
     await expect(company.locator('#followup-companyName')).toBeVisible();
     await page.bringToFront();
-    const toast = page.locator('[data-og7="contribution-toast"]').first();
-    await expect(toast).toContainText('Paiement confirmé', { timeout: 15000 });
-    await expect(toast).toContainText('Fiche d’entreprise à compléter');
+    await expect(
+      page.locator('[data-og7="contribution-unread-count"]')
+    ).toBeVisible({ timeout: 15000 });
+    let toast = await openContributionActivity(page);
+    await page.keyboard.press('Escape');
     let item = (await activity()).items[0]!;
     expect(item.amountMinor).toBe(5000);
     expect(item.currency).toBe('CAD');
@@ -246,14 +249,16 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
         .filter({ hasText: /Informations enregistrées/ })
     ).toBeVisible();
     await page.bringToFront();
+    toast = await openContributionActivity(page, item.id);
     await expect(toast).toContainText('moteur arrêté', { timeout: 15000 });
+    await page.keyboard.press('Escape');
     await page.locator('[data-og7="publication-worker-toggle"]').click();
     await page.locator('[data-og7="confirm-action"]').click();
+    toast = await openContributionActivity(page, item.id);
     await expect(toast).toContainText('Cartouche pour le site préparée', {
       timeout: 15000
     });
     await toast.screenshot({ path: info.outputPath('payment-toast.png') });
-    await toast.getByRole('button', { name: 'Voir la préparation' }).click();
     const drawer = page.getByRole('dialog');
     await expect(
       drawer.locator('[data-og7="website-cartouche"]')
@@ -285,10 +290,12 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
     ).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(
-      toast.getByRole('button', { name: 'Voir la préparation' })
+      page.locator('[data-og7="contribution-activity-open"]')
     ).toBeFocused();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(toast).toBeVisible();
+    await expect(
+      page.locator('[data-og7="contribution-activity-open"]')
+    ).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth
@@ -339,7 +346,6 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
       body: JSON.stringify(artifact, null, 2),
       contentType: 'application/json'
     });
-    await toast.getByRole('button', { name: 'Fermer', exact: true }).click();
     await page.goto('/admin/fundraiser/pilotage');
     await page.locator('[data-og7="contribution-activity-open"]').click();
     await expect(page.getByRole('dialog')).toContainText('Atelier Démo E2E');

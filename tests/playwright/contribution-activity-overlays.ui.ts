@@ -90,11 +90,17 @@ export function registerContributionActivityOverlayTests(ports: {
       if (english)
         await page.addStyleTag({ content: 'html { font-size: 200%; }' });
       const notifications = page.locator(
-        '[data-og7="contribution-notifications"]'
+        '[data-og7="contribution-unread-count"]'
       );
-      const toasts = notifications.locator('[data-og7="contribution-toast"]');
-      await expect(toasts).toHaveCount(3);
-      await expect(notifications).toBeVisible();
+      const toasts = page.locator('[data-og7="contribution-toast"]');
+      await expect(toasts).toHaveCount(0);
+      await expect(notifications).toContainText('3');
+      const arrival = page.getByRole('status').filter({
+        hasText: english ? 'Payment confirmed' : 'Paiement confirm\u00e9'
+      });
+      await expect(arrival).toHaveCount(1);
+      await expect(arrival).toHaveCount(0, { timeout: 10000 });
+      await expect(notifications).toContainText('3');
       const decisionActions = page.locator('[data-og7="dossier-actions"]');
       const reject = decisionActions.getByRole('button', {
         name: english ? 'Reject' : 'Refuser',
@@ -145,8 +151,8 @@ export function registerContributionActivityOverlayTests(ports: {
       await confirm.click();
       const panel = page.locator('[data-og7="moderation-decision"]');
       await expect(panel).toBeVisible();
-      await expect(notifications).toBeHidden();
-      await expect(toasts).toHaveCount(3);
+      await expect(notifications).toBeVisible();
+      await expect(toasts).toHaveCount(0);
       expect(reviews).toHaveLength(0);
       const readsBeforeDecision = activityReads;
       await expect
@@ -190,7 +196,7 @@ export function registerContributionActivityOverlayTests(ports: {
         english ? 'another authorized person' : 'autre personne habilitée'
       );
       await expect(notifications).toBeVisible();
-      await expect(toasts).toHaveCount(3);
+      await expect(toasts).toHaveCount(0);
       expect(claims).toEqual([activity.map((item) => item.id)]);
       const openHistory = page.locator(
         '[data-og7="contribution-activity-open"]'
@@ -219,35 +225,9 @@ export function registerContributionActivityOverlayTests(ports: {
       await page.keyboard.press('Escape');
       await expect(history).toBeHidden();
       await expect(openHistory).toBeFocused();
-      await expect(notifications).toBeVisible();
+      await expect(notifications).toHaveCount(0);
       expect(claims).toHaveLength(1);
-      await notifications.scrollIntoViewIfNeeded();
-      await notifications.focus();
-      await page.keyboard.press('End');
-      await expect
-        .poll(() => notifications.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0);
-      const newestToast = toasts.filter({ hasText: '7403' });
-      const view = newestToast.getByRole('button', {
-        name: english ? 'View preparation' : 'Voir la préparation',
-        exact: true
-      });
-      await view.click();
-      await expect(history).toBeVisible();
-      await expect(history).toContainText('DEMO-NOTIFICATION-7403');
-      await expect(notifications).toBeHidden();
-      await page.keyboard.press('Escape');
-      await expect(history).toBeHidden();
-      await expect(view).toBeFocused();
-      await expect(notifications).toBeVisible();
-      await newestToast
-        .getByRole('button', {
-          name: english ? 'Close' : 'Fermer',
-          exact: true
-        })
-        .click();
-      await expect(toasts).toHaveCount(2);
-      expect(claims).toHaveLength(1);
+      await expect(toasts).toHaveCount(0);
     });
   }
 }
