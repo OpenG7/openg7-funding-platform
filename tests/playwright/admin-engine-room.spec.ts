@@ -36,6 +36,7 @@ for (const locale of ['fr-CA', 'en'])
           'media-rights-blocked',
           'media-runtime-down',
           'inline-review',
+          'publication-link',
           'inline-lost',
           'inline-failed',
           'inline-blocked',
@@ -50,7 +51,8 @@ for (const locale of ['fr-CA', 'en'])
           'media-carousel',
           'media-rights-blocked',
           'media-runtime-down',
-          'inline-review'
+          'inline-review',
+          'publication-link'
         ]
     ).map((scenario) => ({ width, scenario }))
   )) {
@@ -125,6 +127,20 @@ for (const locale of ['fr-CA', 'en'])
               completed: 2,
               total: 7,
               steps: [
+                ...(scenario === 'publication-link'
+                  ? [
+                      {
+                        id: 'publication',
+                        state: 'pending',
+                        reason: 'publication_preparation_required',
+                        responsibility: 'admin',
+                        adminUrl:
+                          '/admin/fundraiser/sponsors?sponsorshipId=' +
+                          engineSponsorId +
+                          '&tab=publication'
+                      }
+                    ]
+                  : []),
                 ...(inlineReview
                   ? [
                       {
@@ -405,6 +421,25 @@ for (const locale of ['fr-CA', 'en'])
           '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
         )
         .click();
+      if (scenario === 'publication-link') {
+        const open = lab.locator('[data-og7="sandbox-publication-open"]');
+        await expect(open).toBeVisible();
+        await expect(open).toHaveAttribute(
+          'href',
+          '/admin/fundraiser/sponsors?sponsorshipId=' +
+            engineSponsorId +
+            '&tab=publication'
+        );
+        await open.focus();
+        await expect(open).toBeFocused();
+        expect(commands).toBe(0);
+        expect(
+          writes.filter(
+            (url) => url.includes('/publication') || url.includes('/automation')
+          )
+        ).toEqual([]);
+        return;
+      }
       if (inlineReview) {
         if (scenario === 'inline-active') {
           const full = lab.locator('[data-og7="sandbox-full-flow"]');

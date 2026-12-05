@@ -1,5 +1,6 @@
 {
   "simulation": {
+    "openPreparation": "Open content preparation",
     "dossier": {
       "badge": "Sandbox · Synthetic data",
       "back": "Back to Simulation"

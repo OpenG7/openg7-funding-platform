@@ -239,6 +239,18 @@
                           <strong>{{ stepTitle(step) }}</strong>
                           <p>{{ reason(step.reason) }}</p>
                           @if (
+                            step.id === 'publication' &&
+                            step.state !== 'complete' &&
+                            step.adminUrl
+                          ) {
+                            <a
+                              class="admin-button"
+                              data-og7="sandbox-publication-open"
+                              [href]="step.adminUrl"
+                              >{{ t('openPreparation') }}</a
+                            >
+                          }
+                          @if (
                             step.id === 'review' &&
                             step.state !== 'complete' &&
                             sandbox.available()

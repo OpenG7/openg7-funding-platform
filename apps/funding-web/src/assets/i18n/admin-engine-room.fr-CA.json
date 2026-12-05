@@ -1,5 +1,6 @@
 {
   "simulation": {
+    "openPreparation": "Ouvrir la préparation",
     "dossier": {
       "badge": "Bac à sable · Données fictives",
       "back": "Retour à Simulation"
