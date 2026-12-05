@@ -632,6 +632,7 @@
     "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
   },
   "runtime": {
+    "notConfigured": "Preflight startup control is not configured in this environment. It is independent of media approval.",
     "environmentLabel": "Environment and services",
     "dateUnknown": "Undated or unusable observation",
     "working": "Command or refresh in progress…",

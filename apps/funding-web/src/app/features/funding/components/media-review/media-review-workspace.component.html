@@ -1589,13 +1589,42 @@
       </button>
     } @else if (approveAll.plan(); as plan) {
       @if (approvalShortcut()) {
-        <p data-og7="media-approve-all-question">
-          {{
-            t('approveAll.shortConfirmation', { count: plan.summary.eligible })
-          }}
-        </p>
-        @if (!plan.summary.eligible) {
-          <p role="status">{{ t('approveAll.noneEligible') }}</p>
+        @if (plan.summary.eligible) {
+          <p data-og7="media-approve-all-question">
+            {{
+              t('approveAll.shortConfirmation', {
+                count: plan.summary.eligible
+              })
+            }}
+          </p>
+        } @else {
+          <section data-og7="media-approve-all-blocked" aria-live="polite">
+            <p>{{ t('approveAll.noneEligible') }}</p>
+            <ul class="approve-all-results">
+              @for (item of approveAll.unchanged(); track item.asset.id) {
+                @if (item.reasons.length) {
+                  <li>
+                    <strong>{{ item.asset.originalFilename }}</strong>
+                    @for (reason of item.reasons; track reason) {
+                      <p>{{ reasonLabel(reason) }}</p>
+                    }
+                  </li>
+                }
+              }
+            </ul>
+            <a
+              class="admin-button"
+              data-og7="media-approve-all-open-library"
+              [href]="
+                '/admin/fundraiser/sponsors?sponsorshipId=' +
+                contributionId() +
+                '&tab=media'
+              "
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ t('approveAll.openLibrary') }}</a
+            >
+          </section>
         }
       } @else {
         <p class="notice" data-og7="media-approve-all-summary">

@@ -97,7 +97,9 @@
     }
   }
   @if (error()) {
-    <p class="service-feedback" role="alert">{{ t('unavailable') }}</p>
+    <p class="service-feedback" role="alert">
+      {{ t(notConfigured() ? 'notConfigured' : 'unavailable') }}
+    </p>
   }
   @if (pendingId() && !status()?.operation) {
     <p class="service-feedback" role="status">{{ t('uncertain') }}</p>

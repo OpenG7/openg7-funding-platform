@@ -32,9 +32,19 @@ for (const locale of ['fr-CA', 'en'])
           'media',
           'media-empty',
           'media-approved',
-          'media-carousel'
+          'media-carousel',
+          'media-rights-blocked',
+          'media-runtime-down'
         ]
-      : ['observe', 'media', 'media-empty', 'media-approved', 'media-carousel']
+      : [
+          'observe',
+          'media',
+          'media-empty',
+          'media-approved',
+          'media-carousel',
+          'media-rights-blocked',
+          'media-runtime-down'
+        ]
     ).map((scenario) => ({ width, scenario }))
   )) {
     test(`Full sandbox flow waits for human review and remains keyboard accessible in ${locale} at ${width} (${scenario})`, async ({
@@ -177,6 +187,21 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
+      let mediaPlans = 0;
+      const rightsBlocked = scenario === 'media-rights-blocked';
+      let runtimeReads = 0;
+      if (rightsBlocked || scenario === 'media-runtime-down') {
+        await page.route(
+          '**/api/admin/engine-room/preflight-runtime*',
+          (route) => {
+            runtimeReads++;
+            return route.fulfill({
+              status: 503,
+              json: { code: 'PREFLIGHT_RUNTIME_NOT_CONFIGURED' }
+            });
+          }
+        );
+      }
       let mediaRevision = 'media-revision';
       const planId = '00000000-0000-4000-8000-000000000088';
       const candidates = Array.from(
@@ -190,22 +215,28 @@ for (const locale of ['fr-CA', 'en'])
           originalFilename: name,
           kind: index === 0 ? 'logo' : 'supporting_image',
           reviewStatus: approved ? 'approved' : 'pending_review',
-          altText: 'Synthetic image',
+          altText: rightsBlocked ? '' : 'Synthetic image',
           websiteSelected: false,
           readiness: {
-            state: 'needs_review',
-            reasons: ['MEDIA_HUMAN_REVIEW_REQUIRED']
+            state: rightsBlocked ? 'blocked' : 'needs_review',
+            reasons: rightsBlocked
+              ? ['MEDIA_USAGE_CONFIRMATION_REQUIRED', 'MEDIA_ALT_TEXT_REQUIRED']
+              : ['MEDIA_HUMAN_REVIEW_REQUIRED']
           },
           usage: {
-            state: 'confirmed',
+            state: rightsBlocked ? 'needs_confirmation' : 'confirmed',
             channels: ['website'],
             targets: ['openg7'],
             transformations: ['technical']
           }
         },
         classification:
-          scenario === 'blocked' && index === 0 ? 'blocked' : 'eligible',
-        reasons: []
+          rightsBlocked || (scenario === 'blocked' && index === 0)
+            ? 'blocked'
+            : 'eligible',
+        reasons: rightsBlocked
+          ? ['MEDIA_USAGE_CONFIRMATION_REQUIRED', 'MEDIA_ALT_TEXT_REQUIRED']
+          : []
       }));
       await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
         route.fulfill({
@@ -227,6 +258,7 @@ for (const locale of ['fr-CA', 'en'])
       await page.route(
         '**/api/admin/sponsorships/media/approve-all/plan',
         (route) => {
+          mediaPlans++;
           expect(route.request().postDataJSON().expectedRevision).toBe(
             mediaRevision
           );
@@ -240,8 +272,8 @@ for (const locale of ['fr-CA', 'en'])
               candidates,
               summary: {
                 total: 3,
-                eligible: scenario === 'blocked' ? 2 : 3,
-                blocked: scenario === 'blocked' ? 1 : 0,
+                eligible: rightsBlocked ? 0 : scenario === 'blocked' ? 2 : 3,
+                blocked: rightsBlocked ? 3 : scenario === 'blocked' ? 1 : 0,
                 alreadyApproved: 0,
                 notProcessable: 0
               }
@@ -400,7 +432,36 @@ for (const locale of ['fr-CA', 'en'])
         }
         return;
       }
-      if (scenario === 'media') {
+      if (rightsBlocked || scenario === 'media-runtime-down')
+        await expect.poll(() => runtimeReads).toBeGreaterThan(0);
+      if (rightsBlocked) {
+        await lab.locator('[data-og7="sandbox-media-approve-all"]').click();
+        const blocked = page.locator('[data-og7="media-approve-all-blocked"]');
+        await expect(blocked).toBeVisible();
+        await expect(blocked.locator('li')).toHaveCount(3);
+        await expect(blocked).toContainText('logo.png');
+        await expect(
+          page.locator('[data-og7="media-approve-all-question"]')
+        ).toHaveCount(0);
+        await expect(
+          page.locator('[data-og7="media-approve-all-confirm"]')
+        ).toHaveCount(0);
+        await expect(
+          blocked.locator('[data-og7="media-approve-all-open-library"]')
+        ).toHaveAttribute(
+          'href',
+          '/admin/fundraiser/sponsors?sponsorshipId=' +
+            engineSponsorId +
+            '&tab=media'
+        );
+        expect(mediaPlans).toBe(1);
+        expect(commands).toBe(0);
+        expect(
+          writes.filter((url) => url.endsWith('/approve-all/execute'))
+        ).toEqual([]);
+        return;
+      }
+      if (scenario === 'media' || scenario === 'media-runtime-down') {
         let executions = 0;
         await page.route(
           '**/api/admin/sponsorships/media/approve-all/execute',
@@ -2021,6 +2082,32 @@ test('Preflight runtime confirms a local start once and displays the observed re
   });
 });
 
+test('Preflight runtime explains missing configuration without automatic polling or commands', async ({
+  page
+}) => {
+  const { writes } = await destinationFixture(page, true);
+  await page.clock.install();
+  let reads = 0;
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) => {
+    reads++;
+    return route.fulfill({
+      status: 503,
+      json: { code: 'PREFLIGHT_RUNTIME_NOT_CONFIGURED' }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  const control = page.locator('[data-og7="preflight-runtime"]');
+  await expect(control.getByRole('alert')).toContainText(
+    'indépendant de l’approbation des médias'
+  );
+  const initialReads = reads;
+  await page.clock.fastForward(31000);
+  expect(reads).toBe(initialReads);
+  await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect.poll(() => reads).toBe(initialReads + 1);
+  expect(writes).toEqual([]);
+});
+
 test('Preflight runtime remains read-only for readers and clears an unavailable observation', async ({
   page
 }) => {
@@ -2052,7 +2139,9 @@ test('Preflight runtime remains read-only for readers and clears an unavailable 
   ).toHaveCount(0);
   unavailable = true;
   await control.locator('[data-og7="preflight-runtime-refresh"]').click();
-  await expect(control.getByRole('alert')).toContainText('Agent indisponible');
+  await expect(control.getByRole('alert')).toContainText(
+    'indépendant de l’approbation des médias'
+  );
   await expect(control).not.toContainText('Services arrêtés');
   expect(writes).toHaveLength(0);
 });

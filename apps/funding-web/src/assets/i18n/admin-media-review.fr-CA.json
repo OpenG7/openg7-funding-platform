@@ -416,6 +416,7 @@
         "inspect": "Voir les points à vérifier"
       },
       "approveAll": {
+        "openLibrary": "Ouvrir les médias du dossier",
         "shortConfirmation": "Approuver les {{count}} médias admissibles ?",
         "open": "Tout approuver",
         "help": "Approuve les médias admissibles. Les autres restent en attente.",

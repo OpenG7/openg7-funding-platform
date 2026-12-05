@@ -32,6 +32,14 @@ reçu incertain reste consultable ; une lecture en échec ne vaut pas validation
 Un carrousel de miniatures privées accompagne le bouton et reste consultable
 après approbation. Il défile manuellement au toucher, avec les flèches ou au
 clavier ; ses repères distinguent les médias approuvés de ceux à examiner.
+Le consentement public du dossier ne confirme pas les droits d’usage des médias.
+Si aucun fichier n’est admissible, le raccourci présente les motifs serveur
+(droits, descriptions, etc.) et ouvre l’accès à la médiathèque pour les examiner.
+
+Un `503 PREFLIGHT_RUNTIME_NOT_CONFIGURED` sur `preflight-runtime` désigne le
+contrôle optionnel de démarrage, pas l’approbation des médias. Sans agent de
+runtime configuré, ce panneau affiche la cause et attend une actualisation
+manuelle ; il ne relance pas automatiquement cette lecture.
 
 Dans **Turbine Simulation**, après confirmation du paiement fictif, le propriétaire
 peut confirmer **Remplir avec des données fictives**. Cette action est disponible

@@ -416,6 +416,7 @@
         "inspect": "View required checks"
       },
       "approveAll": {
+        "openLibrary": "Open dossier media",
         "shortConfirmation": "Approve the {{count}} eligible media items?",
         "open": "Approve all",
         "help": "Approves eligible media. The others remain pending.",

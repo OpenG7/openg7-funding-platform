@@ -858,7 +858,9 @@ export class MediaReviewWorkspaceComponent {
   async openApproveAll(): Promise<void> {
     if (
       !this.approveAll.canOpen() ||
-      (this.approvalUnavailable() && !this.approveAll.unresolved())
+      (!this.approvalShortcut() &&
+        this.approvalUnavailable() &&
+        !this.approveAll.unresolved())
     )
       return;
     this.approveAllOpener = this.document.activeElement as HTMLElement | null;

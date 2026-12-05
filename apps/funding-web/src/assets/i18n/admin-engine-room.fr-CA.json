@@ -632,6 +632,7 @@
     "rule": "Une capacité requise confirmée indisponible, sans alternative validée, constitue un écart métier rouge. Une capacité requise non vérifiée appelle une validation ambre. Un composant optionnel inactif ne constitue pas, à lui seul, une panne de l’écosystème."
   },
   "runtime": {
+    "notConfigured": "Le contrôle de démarrage Preflight n’est pas configuré dans cet environnement. Il est indépendant de l’approbation des médias.",
     "environmentLabel": "Environnement et services",
     "dateUnknown": "Observation non datée ou non exploitable",
     "working": "Commande ou actualisation en cours…",
