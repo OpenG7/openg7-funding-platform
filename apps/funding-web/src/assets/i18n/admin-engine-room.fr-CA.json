@@ -32,6 +32,8 @@
       "refresh": "Relire cette étape",
       "review": "Valider la fiche, les photos et le logo",
       "inlineReview": "Valider la revue",
+      "reviewChanged": "La revue n’a pas été validée : le dossier a changé. Relisez cette étape avant de réessayer.",
+      "reviewFailed": "Le serveur a refusé la validation. Relisez cette étape avant de réessayer.",
       "approveMediaFirst": "Approuvez d’abord les médias dans Photos et logo.",
       "mediaTitle": "Photos et logo inclus dans la validation",
       "mediaCredit": "Crédit",

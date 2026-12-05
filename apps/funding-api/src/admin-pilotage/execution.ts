@@ -171,7 +171,7 @@ export class AdminPilotageExecution {
           });
         const row = (
           await db.query(
-            'SELECT sponsor_review_status FROM fund_contributions WHERE id=$1 FOR UPDATE',
+            "SELECT COALESCE(sponsor_review_status,'pending_review') AS sponsor_review_status FROM fund_contributions WHERE id=$1 FOR UPDATE",
             [c.targetId]
           )
         ).rows[0];

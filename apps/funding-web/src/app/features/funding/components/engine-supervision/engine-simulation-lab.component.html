@@ -264,7 +264,7 @@
                                     decision()?.uncertain()
                                   ) {
                                     <p role="alert">
-                                      {{ t('decision.uncertain') }}
+                                      {{ decision()?.reviewErrorMessage() }}
                                     </p>
                                   }
                                 </div>

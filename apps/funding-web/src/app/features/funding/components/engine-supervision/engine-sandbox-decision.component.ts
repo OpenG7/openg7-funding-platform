@@ -84,6 +84,7 @@ export class EngineSandboxDecisionComponent {
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly uncertain = signal(false);
+  readonly reviewFailure = signal<'changed' | 'failed' | ''>('');
   readonly confirmed = signal(false);
   private revision = 0;
   private disposed = false;
@@ -171,6 +172,7 @@ export class EngineSandboxDecisionComponent {
         this.confirmed.set(false);
         this.uncertain.set(false);
         this.error.set(false);
+        this.reviewFailure.set('');
         this.busy.set(false);
         this.flow.humanBusy.set(false);
         if (this.stage()) void this.load(context);
@@ -217,6 +219,7 @@ export class EngineSandboxDecisionComponent {
       this.reviewContributionId() || this.flow.checkpoint()!.contributionId;
     this.loading.set(true);
     this.error.set(false);
+    this.reviewFailure.set('');
     this.confirmed.set(false);
     try {
       if (this.stage() === 'review') {
@@ -403,9 +406,14 @@ export class EngineSandboxDecisionComponent {
       if (this.current(context, revision)) {
         this.busy.set(false);
         this.flow.humanBusy.set(false);
-        if (attempted) {
+        if (attempted && !this.reviewFailure()) {
           await this.load();
-          if (this.reviewContributionId() && this.current(context, revision))
+          if (
+            this.reviewContributionId() &&
+            this.current(context, revision) &&
+            !this.error() &&
+            !this.uncertain()
+          )
             await this.flow.sandbox.refreshJourney();
           if (
             !this.reviewContributionId() &&
@@ -420,6 +428,17 @@ export class EngineSandboxDecisionComponent {
   }
   private approvalStorageKey(id: string): string {
     return 'og7-sandbox-review:' + this.admin.identity()?.id + ':' + id;
+  }
+  reviewErrorMessage(): string {
+    return this.t(
+      this.reviewFailure() === 'changed'
+        ? 'reviewChanged'
+        : this.reviewFailure()
+          ? 'reviewFailed'
+          : this.uncertain()
+            ? 'uncertain'
+            : 'unavailable'
+    );
   }
   private settleApproval(
     receipt: PilotReceipt,
@@ -440,7 +459,12 @@ export class EngineSandboxDecisionComponent {
       this.approvalStorageKey(id)
     );
     this.pendingApproval.set(null);
-    if (receipt.status === 'failed') throw new Error('APPROVAL_FAILED');
+    if (receipt.status === 'failed') {
+      this.reviewFailure.set(
+        receipt.code === 'VERSION_CONFLICT' ? 'changed' : 'failed'
+      );
+      throw new Error('APPROVAL_FAILED');
+    }
     this.uncertain.set(false);
     return true;
   }

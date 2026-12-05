@@ -191,7 +191,7 @@ test(
       async () => {
         const sponsorId = randomUUID();
         await pool.query(
-          `INSERT INTO fund_contributions(id,contribution_type,amount_cents,status,public_display_consent,sponsor_review_status,sponsor_company_name) VALUES($1,'sponsorship_interest',10000,'paid',TRUE,'pending_review','Fixture company')`,
+          `INSERT INTO fund_contributions(id,contribution_type,amount_cents,status,public_display_consent,sponsor_review_status,sponsor_company_name) VALUES($1,'sponsorship_interest',10000,'paid',TRUE,NULL,'Fixture company')`,
           [sponsorId]
         );
         await pool.query(

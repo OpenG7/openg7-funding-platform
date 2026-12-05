@@ -305,11 +305,15 @@ test(
     );
 
     await t.test(
-      'pilotage accepts already-approved media without duplicate decisions and blocks a concurrent added photo',
+      'pilotage accepts an unset review status with already-approved media, still checks versions and blocks a concurrent added photo',
       async () => {
         const id = await dossier();
         const photo = await upload(id);
         await approveNative(id, photo);
+        await owner.query(
+          'UPDATE fund_contributions SET sponsor_review_status=NULL WHERE id=$1',
+          [id]
+        );
         const before = await n0([photo.id]);
         const plan = await prepare(id);
         const version = (
@@ -327,6 +331,23 @@ test(
           type: 'sponsorship',
           id
         });
+        await assert.rejects(
+          executor.execute(
+            {
+              requestId: randomUUID(),
+              action: 'sponsor.approve',
+              targetId: id,
+              version: 'stale-version',
+              confirmation: id,
+              payload: {
+                approveMediaPlanId: plan.id,
+                moderationDecision: decision
+              }
+            },
+            actor
+          ),
+          { code: 'VERSION_CONFLICT' }
+        );
         assert.equal(
           await executor.execute(
             {

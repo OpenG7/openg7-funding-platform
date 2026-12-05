@@ -37,6 +37,7 @@ for (const locale of ['fr-CA', 'en'])
           'media-runtime-down',
           'inline-review',
           'inline-lost',
+          'inline-failed',
           'inline-blocked',
           'inline-reader',
           'inline-active'
@@ -356,7 +357,8 @@ for (const locale of ['fr-CA', 'en'])
           }
         });
         approvalRequest = command;
-        if (inlineReview) reviewApproved = scenario !== 'inline-lost';
+        if (inlineReview)
+          reviewApproved = !['inline-lost', 'inline-failed'].includes(scenario);
         else approved = scenario !== 'lost';
         if (scenario === 'lost' || scenario === 'inline-lost')
           await route.abort();
@@ -366,8 +368,9 @@ for (const locale of ['fr-CA', 'en'])
               requestId: command.requestId,
               targetId: engineSponsorId,
               action: 'sponsor.approve',
-              status: 'completed',
-              code: 'APPROVED'
+              status: scenario === 'inline-failed' ? 'failed' : 'completed',
+              code:
+                scenario === 'inline-failed' ? 'VERSION_CONFLICT' : 'APPROVED'
             }
           });
       });
@@ -427,6 +430,15 @@ for (const locale of ['fr-CA', 'en'])
         await expect(button).toBeEnabled();
         await button.focus();
         await page.keyboard.press('Enter');
+        if (scenario === 'inline-failed') {
+          await expect(review.getByRole('alert')).toContainText(
+            'le dossier a changé'
+          );
+          await expect(button).toBeDisabled();
+          expect(commands).toBe(1);
+          expect(reviewApproved).toBe(false);
+          return;
+        }
         if (scenario === 'inline-lost') {
           await expect(review.getByRole('alert')).toBeVisible();
           await expect(button).toBeDisabled();

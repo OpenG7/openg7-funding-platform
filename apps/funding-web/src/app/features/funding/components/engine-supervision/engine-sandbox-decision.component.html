@@ -24,7 +24,7 @@
         <p role="status">{{ t('approveMediaFirst') }}</p>
       }
       @if (error() || uncertain()) {
-        <p role="alert">{{ t(uncertain() ? 'uncertain' : 'unavailable') }}</p>
+        <p role="alert">{{ reviewErrorMessage() }}</p>
         <button
           type="button"
           class="admin-button"
