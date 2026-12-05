@@ -25,8 +25,8 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
       encodeURIComponent('/admin/fundraiser/engine-room')
   );
   await page.locator('[data-og7="identity-sign-in"]').click();
-  await page.getByLabel('Compte de test').selectOption('owner');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.locator('input[name="subject"][value="owner"]').check();
+  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room$/);
   await page.locator('[data-og7="engine-simulation"]').click();
   const lab = page.locator('[data-og7="simulation-lab"]');
@@ -38,7 +38,11 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
   await lab
     .locator('[data-og7="simulation-amount-option"][data-og7-id="15"]')
     .check();
-  await lab.locator('[data-og7="sandbox-payment-public-consent"]').check();
+  await lab
+    .locator(
+      '[data-og7="sandbox-payment-consent-option"][data-og7-id="public"]'
+    )
+    .check();
   await page
     .locator(
       '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'

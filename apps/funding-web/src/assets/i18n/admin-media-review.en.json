@@ -55,6 +55,9 @@
           "blocked": "Blocked"
         }
       },
+      "carouselLabel": "Dossier media",
+      "carouselPrevious": "Previous media",
+      "carouselNext": "Next media",
       "title": "Media review",
       "uploadKind": "File type",
       "photo": "Photo",
@@ -413,6 +416,7 @@
         "inspect": "View required checks"
       },
       "approveAll": {
+        "shortConfirmation": "Approve the {{count}} eligible media items?",
         "open": "Approve all",
         "help": "Approves eligible media. The others remain pending.",
         "heroTitle": "Review the dossier media",

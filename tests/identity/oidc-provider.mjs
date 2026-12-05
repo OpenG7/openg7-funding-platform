@@ -1,12 +1,24 @@
 // Interactive, loopback-only identity provider. Signing keys exist only in memory.
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import {
   createHash,
   generateKeyPairSync,
   randomBytes,
   sign
 } from 'node:crypto';
+
+import { renderIdentityPage } from './identity-page.mjs';
+
+const identityAssets = new Map([
+  ['identity.css', 'text/css; charset=utf-8'],
+  ['generic.svg', 'image/svg+xml'],
+  ...['owner', 'admin', 'operator', 'viewer'].map((name) => [
+    `${name}.webp`,
+    'image/webp'
+  ])
+]);
 
 export async function startIdentityProvider(origin, options = {}) {
   const host = options.host ?? '127.0.0.1';
@@ -69,6 +81,17 @@ export async function startIdentityProvider(origin, options = {}) {
       const url = new URL(req.url, issuer);
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', 'application/json');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (url.pathname.startsWith('/assets/identity/')) {
+        const name = url.pathname.slice('/assets/identity/'.length);
+        if (req.method !== 'GET' || !identityAssets.has(name))
+          return res.writeHead(404).end('{}');
+        const asset = await readFile(
+          new URL(`./assets/${name}`, import.meta.url)
+        );
+        res.setHeader('Content-Type', identityAssets.get(name));
+        return res.end(asset);
+      }
       if (url.pathname === '/token' && !tokenAvailable)
         return res.writeHead(503).end('{}');
       if (url.pathname === '/.well-known/openid-configuration')
@@ -97,10 +120,11 @@ export async function startIdentityProvider(origin, options = {}) {
         const ticket = randomBytes(16).toString('hex');
         pending.set(ticket, Object.fromEntries(url.searchParams));
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.end(`<!doctype html><html lang="fr"><title>Identité simulée</title><h1>Identité simulée</h1>
-          <form action="/approve" method="post"><input type="hidden" name="ticket" value="${ticket}">
-          <label>Compte de test <select name="subject">${subjects.map((s) => `<option>${s}</option>`).join('')}</select></label>
-          <button>Continuer</button></form></html>`);
+        res.setHeader(
+          'Content-Security-Policy',
+          `default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self' ${new URL(origin).origin}; base-uri 'none'; frame-ancestors 'none'`
+        );
+        return res.end(renderIdentityPage(ticket, subjects));
       }
       let body = '';
       for await (const chunk of req) {

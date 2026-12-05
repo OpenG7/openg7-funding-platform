@@ -49,10 +49,9 @@
       "editIdentity": "Edit contact details",
       "summary": "Private content to review. No payment, email or publication.",
       "details": "Learn more",
-
       "title": "Prepare a complete fictitious profile",
       "scope": "Fills empty fields and adds demo visuals while preserving existing content.",
-      "confirm": "I authorize filling empty fields with fictitious data and adding private test visuals for review. I retain approval of the content and each image.",
+      "confirm": "I authorize filling empty fields with synthetic data and adding private visuals for review.",
       "fill": "Fill with fictitious data",
       "refresh": "Read the receipt again",
       "refreshTarget": "Refresh the profile",
@@ -63,14 +62,28 @@
       "limit": "These visuals are demonstration illustrations, not photos of real clients. They stay private; usage rights and moderation are never granted automatically. The public logo address may remain empty before approval. No payment, email or social delivery starts here.",
       "states": {
         "checking": "Checking profile preparation…",
-        "ready": "Ready. Confirm preparation; pause the guide first if it is active.",
-        "working": "Preparing the profile and media…",
+        "ready": "Ready to generate.",
+        "working": "Preparing demonstration data…",
         "complete": "Preparation finished according to the server receipt. Review the content and images now.",
         "incomplete": "Preparation is partial: some items were added. Review the profile, media and receipt before any other action. Nothing is automatically retried.",
         "unknown": "The outcome is unknown. Read the receipt before any other action; the request will not be automatically resent.",
         "stale": "The profile changed: nothing was added. Refresh it, then confirm preparation again.",
         "unavailable": "Preparation unavailable. Use the Preflight sandbox with the owner account and a paid fictitious record."
-      }
+      },
+      "assistedTitle": "Assisted fill",
+      "generate": "Generate the synthetic profile",
+      "humanValidation": "I retain approval of the content and each image.",
+      "guarantees": {
+        "emptyOnly": "Fill empty fields only.",
+        "privateVisuals": "Add private demonstration visuals.",
+        "preserve": "Preserve existing content.",
+        "humanReview": "Keep human review."
+      },
+      "pauseGuide": "Pause the guide to generate the profile.",
+      "pause": "Pause the guide",
+      "privateTitle": "Private content to review",
+      "noExternalEffect": "No payment, email or publication.",
+      "reviewRemaining": "The content, photos and logo still need review."
     },
     "configuration": {
       "title": "Scenario configuration",
@@ -79,6 +92,10 @@
       "generated": "New configuration generated",
       "resource": "Resource type",
       "amount": "Fictitious payment amount",
+      "consentScenario": "Visibility scenario",
+      "withPublicConsent": "With public consent",
+      "withoutPublicConsent": "Without public consent",
+      "confirmWithPublicConsent": "I confirm this fictitious scenario and the displayed terms, without a charitable tax receipt, and grant public consent for this fictitious record.",
       "authorizations": "Fictitious record permissions",
       "resources": {
         "personal_support": {
@@ -208,6 +225,7 @@
       "stripe": "Payment confirmation",
       "incident": "Item to check"
     },
+    "mediaOk": "OK",
     "stepStates": {
       "complete": "Complete",
       "pending": "Waiting",
@@ -305,6 +323,34 @@
         "error": "Synchronization unavailable",
         "reading": "Reading the server…",
         "auto": "Synchronization · every 5 seconds"
+      }
+    },
+    "profile": {
+      "blockingTitle": "Contact details required",
+      "requirementsTitle": "Information required",
+      "missingContact": "The company name or contact email is missing.",
+      "chooseMethod": "Choose a resolution method",
+      "methods": {
+        "manual": {
+          "title": "Manual entry",
+          "description": "Edit the sponsor contact details."
+        },
+        "demo": {
+          "title": "Demo profile",
+          "description": "Automatically fill with synthetic data."
+        }
+      },
+      "summaries": {
+        "waiting": "Choose how to complete the profile.",
+        "working": "Preparing demonstration data…",
+        "review": "Data prepared; human review required.",
+        "complete": "Contact details complete.",
+        "error": "Check the result before continuing."
+      },
+      "states": {
+        "working": "In progress",
+        "review": "To review",
+        "error": "To review"
       }
     }
   },

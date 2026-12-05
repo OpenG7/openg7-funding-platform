@@ -49,10 +49,9 @@
       "editIdentity": "Modifier les coordonnées",
       "summary": "Contenus privés à vérifier. Aucun paiement, courriel ou publication.",
       "details": "En savoir plus",
-
       "title": "Préparer une fiche fictive complète",
       "scope": "Complète les champs vides et ajoute des visuels de démonstration, en conservant le contenu existant.",
-      "confirm": "J’autorise ce remplissage fictif des champs vides et l’ajout de visuels privés à examiner. Je garde la validation du contenu et de chaque image.",
+      "confirm": "J’autorise le remplissage fictif des champs vides et l’ajout de visuels privés à examiner.",
       "fill": "Remplir avec des données fictives",
       "refresh": "Relire le reçu",
       "refreshTarget": "Actualiser la fiche",
@@ -63,14 +62,28 @@
       "limit": "Les visuels sont des illustrations de démonstration, pas des photos de vrais clients. Ils restent privés, sans droits d’utilisation ni modération accordés automatiquement. L’adresse publique du logo peut rester vide avant sa validation. Aucun paiement, courriel ou envoi social ne démarre ici.",
       "states": {
         "checking": "Vérification du préremplissage…",
-        "ready": "Prêt. Confirmez le remplissage; mettez d’abord le guide en pause s’il est actif.",
-        "working": "Préparation de la fiche et des médias en cours…",
+        "ready": "Prêt à générer.",
+        "working": "Préparation des données de démonstration…",
         "complete": "Préparation terminée selon le reçu serveur. Examinez maintenant le contenu et les images.",
         "incomplete": "Préparation partielle : certains éléments ont été ajoutés. Examinez la fiche, les médias et le reçu avant toute autre action. Aucune relance automatique.",
         "unknown": "Le résultat reste inconnu. Relisez le reçu avant toute autre action; la demande ne sera pas renvoyée automatiquement.",
         "stale": "La fiche a changé : aucun ajout n’a été effectué. Actualisez la fiche, puis confirmez à nouveau le remplissage.",
         "unavailable": "Préremplissage indisponible. Utilisez le bac à sable Preflight avec le compte propriétaire et un dossier fictif payé."
-      }
+      },
+      "assistedTitle": "Remplissage assisté",
+      "generate": "Générer la fiche fictive",
+      "humanValidation": "Je conserve la validation du contenu et de chaque image.",
+      "guarantees": {
+        "emptyOnly": "Compléter uniquement les champs vides.",
+        "privateVisuals": "Ajouter des visuels privés de démonstration.",
+        "preserve": "Préserver le contenu existant.",
+        "humanReview": "Conserver la validation humaine."
+      },
+      "pauseGuide": "Mettez le guide en pause pour générer la fiche.",
+      "pause": "Mettre le guide en pause",
+      "privateTitle": "Contenus privés à vérifier",
+      "noExternalEffect": "Aucun paiement, courriel ou publication.",
+      "reviewRemaining": "Le contenu, les photos et le logo restent à examiner."
     },
     "configuration": {
       "title": "Configuration du scénario",
@@ -79,6 +92,10 @@
       "generated": "Nouvelle configuration générée",
       "resource": "Type de ressource",
       "amount": "Montant du paiement fictif",
+      "consentScenario": "Scénario de visibilité",
+      "withPublicConsent": "Avec consentement public",
+      "withoutPublicConsent": "Sans consentement public",
+      "confirmWithPublicConsent": "Je confirme ce scénario fictif et les conditions affichées, sans reçu fiscal de bienfaisance, et j’accorde le consentement public pour ce dossier fictif.",
       "authorizations": "Autorisations du dossier fictif",
       "resources": {
         "personal_support": {
@@ -208,6 +225,7 @@
       "stripe": "Confirmation du paiement",
       "incident": "Point à vérifier"
     },
+    "mediaOk": "OK",
     "stepStates": {
       "complete": "Terminée",
       "pending": "En attente",
@@ -305,6 +323,34 @@
         "error": "Synchronisation impossible",
         "reading": "Lecture du serveur…",
         "auto": "Synchronisation · toutes les 5 secondes"
+      }
+    },
+    "profile": {
+      "blockingTitle": "Coordonnées à compléter",
+      "requirementsTitle": "Informations à compléter",
+      "missingContact": "Le nom de l’entreprise ou le courriel du contact est manquant.",
+      "chooseMethod": "Choisir une méthode de résolution",
+      "methods": {
+        "manual": {
+          "title": "Saisie manuelle",
+          "description": "Modifier les coordonnées du commanditaire."
+        },
+        "demo": {
+          "title": "Fiche de démonstration",
+          "description": "Compléter automatiquement avec des données fictives."
+        }
+      },
+      "summaries": {
+        "waiting": "Choisissez comment compléter la fiche.",
+        "working": "Préparation des données de démonstration…",
+        "review": "Données préparées, validation humaine requise.",
+        "complete": "Coordonnées complètes.",
+        "error": "Le résultat doit être vérifié avant de poursuivre."
+      },
+      "states": {
+        "working": "En cours",
+        "review": "À vérifier",
+        "error": "À vérifier"
       }
     }
   },

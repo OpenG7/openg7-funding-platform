@@ -71,81 +71,212 @@
                     let index = $index
                   ) {
                     <li
+                      [class.sponsor-profile-step]="
+                        step.id === 'identity' &&
+                        journey.contributionType === 'sponsorship_interest'
+                      "
+                      [attr.data-og7]="
+                        step.id === 'identity' &&
+                        journey.contributionType === 'sponsorship_interest'
+                          ? 'profile-step'
+                          : step.id === 'media'
+                            ? 'simulation-media-step'
+                            : null
+                      "
+                      [attr.data-profile-state]="
+                        step.id === 'identity' ? profileState(step) : null
+                      "
                       [attr.data-state]="step.state"
                       [attr.data-activity]="stepActivity(step)"
+                      [class.media-step-ready]="mediaOk(step)"
                       [attr.aria-current]="
                         stepActivity(step) === 'running' ? 'step' : null
                       "
                     >
-                      <span class="step-number">{{ index + 1 }}</span>
-                      <span
-                        class="step-beacon"
-                        data-og7="simulation-step-beacon"
-                        aria-hidden="true"
-                        ><openg7-status-light [tone]="stepTone(step)" /><span>{{
-                          step.state === 'complete'
-                            ? '✓'
-                            : step.state === 'error'
-                              ? '×'
-                              : stepActivity(step) === 'attention'
-                                ? '!'
-                                : '·'
-                        }}</span></span
-                      >
-                      <div>
-                        <strong>{{ stepTitle(step) }}</strong>
-                        <p>{{ reason(step.reason) }}</p>
-                        @if (
-                          step.id === 'identity' &&
-                          journey.contributionType === 'sponsorship_interest'
-                        ) {
-                          <a
-                            class="admin-button"
-                            [routerLink]="['/admin/fundraiser/sponsors']"
-                            [queryParams]="{
-                              sponsorshipId: journey.contributionId,
-                              tab: 'identity'
-                            }"
-                            >{{ t('fixture.editIdentity') }}</a
-                          >
-                        }
-                        @if (
-                          step.id === 'identity' &&
-                          journey.contributionType === 'sponsorship_interest' &&
-                          !flow.active()
-                        ) {
-                          <button
-                            type="button"
-                            class="admin-button"
-                            data-og7="sandbox-fixture-toggle"
-                            [attr.aria-expanded]="fixtureExpanded()"
-                            aria-controls="sandbox-fixture-panel"
-                            (click)="fixtureExpanded.set(!fixtureExpanded())"
-                          >
-                            {{ t('fixture.toggle') }}
-                          </button>
-                        }
-                      </div>
-                      <span class="step-state">{{
-                        stepActivity(step) === 'running'
-                          ? t('console.runningStep')
-                          : stepActivity(step) === 'attention' &&
-                              step.state !== 'blocked'
-                            ? t('console.humanStep')
-                            : t('stepStates.' + step.state)
-                      }}</span>
                       @if (
                         step.id === 'identity' &&
-                        journey.contributionType === 'sponsorship_interest' &&
-                        !flow.active()
+                        journey.contributionType === 'sponsorship_interest'
                       ) {
+                        <header class="profile-step-header">
+                          <div
+                            class="profile-step-indicator"
+                            aria-hidden="true"
+                          >
+                            <span class="step-number">{{
+                              (index + 1).toString().padStart(2, '0')
+                            }}</span>
+                            <openg7-status-light [tone]="profileTone(step)" />
+                          </div>
+                          <div>
+                            <h4
+                              #profileHeading
+                              tabindex="-1"
+                              data-og7="profile-step-heading"
+                            >
+                              {{ stepTitle(step) }}
+                            </h4>
+                            <p>
+                              {{ t('profile.summaries.' + profileState(step)) }}
+                            </p>
+                          </div>
+                          <span class="step-state" role="status">{{
+                            profileState(step) === 'working' ||
+                            profileState(step) === 'review' ||
+                            profileState(step) === 'error'
+                              ? t('profile.states.' + profileState(step))
+                              : t('stepStates.' + step.state)
+                          }}</span>
+                        </header>
                         <div
-                          id="sandbox-fixture-panel"
-                          class="simulation-fixture-panel"
-                          [hidden]="!fixtureExpanded()"
+                          class="profile-resolution"
+                          data-og7="profile-resolution"
+                          [hidden]="profileState(step) === 'complete'"
                         >
-                          <openg7-engine-sandbox-fixture />
+                          @if (
+                            step.state === 'blocked' &&
+                            profileState(step) !== 'working'
+                          ) {
+                            <div class="profile-blocking-reason">
+                              <strong>{{
+                                t(
+                                  step.reason === 'identity_missing'
+                                    ? 'profile.blockingTitle'
+                                    : 'profile.requirementsTitle'
+                                )
+                              }}</strong>
+                              <p>
+                                {{
+                                  step.reason === 'identity_missing'
+                                    ? t('profile.missingContact')
+                                    : reason(step.reason)
+                                }}
+                              </p>
+                            </div>
+                          }
+                          <fieldset
+                            class="profile-methods"
+                            [disabled]="
+                              fixture()?.commandPending() || fixture()?.busy()
+                            "
+                          >
+                            <legend>{{ t('profile.chooseMethod') }}</legend>
+                            @for (method of profileMethods; track method.id) {
+                              <label
+                                class="profile-method"
+                                [class.is-selected]="
+                                  profileMethod() === method.id
+                                "
+                              >
+                                <input
+                                  type="radio"
+                                  name="profile-resolution-method"
+                                  [value]="method.id"
+                                  [checked]="profileMethod() === method.id"
+                                  (change)="selectProfileMethod(method.id)"
+                                  [attr.data-og7]="
+                                    'profile-method-' + method.id
+                                  "
+                                />
+                                <openg7-admin-icon [name]="method.icon" />
+                                <span
+                                  ><strong>{{
+                                    t('profile.methods.' + method.id + '.title')
+                                  }}</strong
+                                  ><small>{{
+                                    t(
+                                      'profile.methods.' +
+                                        method.id +
+                                        '.description'
+                                    )
+                                  }}</small></span
+                                >
+                              </label>
+                            }
+                          </fieldset>
+                          <div
+                            class="profile-manual"
+                            [hidden]="profileMethod() !== 'manual'"
+                          >
+                            <a
+                              class="admin-button admin-button--primary"
+                              data-og7="profile-edit-identity"
+                              [routerLink]="['/admin/fundraiser/sponsors']"
+                              [queryParams]="{
+                                sponsorshipId: journey.contributionId,
+                                tab: 'identity'
+                              }"
+                              >{{ t('fixture.editIdentity') }}
+                              <openg7-admin-icon name="arrow"
+                            /></a>
+                          </div>
+                          <div
+                            id="sandbox-fixture-panel"
+                            class="simulation-fixture-panel"
+                            [hidden]="profileMethod() !== 'demo'"
+                          >
+                            <openg7-engine-sandbox-fixture />
+                          </div>
                         </div>
+                      } @else {
+                        <span class="step-number">{{ index + 1 }}</span>
+                        <span
+                          class="step-beacon"
+                          data-og7="simulation-step-beacon"
+                          aria-hidden="true"
+                          ><openg7-status-light
+                            [tone]="stepTone(step)"
+                          /><span>{{
+                            mediaOk(step) || step.state === 'complete'
+                              ? '✓'
+                              : step.state === 'error'
+                                ? '×'
+                                : stepActivity(step) === 'attention'
+                                  ? '!'
+                                  : '·'
+                          }}</span></span
+                        >
+                        <div [class.media-step-copy]="step.id === 'media'">
+                          <strong>{{ stepTitle(step) }}</strong>
+                          <p>{{ reason(step.reason) }}</p>
+                          @if (step.id === 'media') {
+                            <openg7-media-review-workspace
+                              [contributionId]="journey.contributionId"
+                              [approvalShortcut]="true"
+                              [refreshToken]="journey"
+                              (workspaceRead)="mediaInventory.set($event)"
+                              [disabled]="
+                                sandbox.trackingFailed() ||
+                                flow.active() ||
+                                flow.busy() ||
+                                !!fixture()?.busy() ||
+                                !!fixture()?.commandPending()
+                              "
+                              (changed)="sandbox.refreshJourney()"
+                              (busyChange)="mediaApprovalBusy.set($event)"
+                            />
+                          }
+                        </div>
+                        <span
+                          class="step-state"
+                          [attr.data-og7]="
+                            step.id === 'media'
+                              ? 'simulation-media-status'
+                              : null
+                          "
+                          >{{
+                            mediaOk(step)
+                              ? t('mediaOk')
+                              : mediaRequiresReview(step) &&
+                                  step.state === 'not_required'
+                                ? t('console.humanStep')
+                                : stepActivity(step) === 'running'
+                                  ? t('console.runningStep')
+                                  : stepActivity(step) === 'attention' &&
+                                      step.state !== 'blocked'
+                                    ? t('console.humanStep')
+                                    : t('stepStates.' + step.state)
+                          }}</span
+                        >
                       }
                     </li>
                   }
@@ -214,7 +345,9 @@
           @if (journey.contributionType === 'sponsorship_interest') {
             <openg7-engine-sandbox-flow
               [readFailed]="sandbox.trackingFailed()"
-              [fixtureBusy]="fixture()?.commandPending() ?? false"
+              [fixtureBusy]="
+                mediaApprovalBusy() || (fixture()?.commandPending() ?? false)
+              "
             />
           }
         </section>
@@ -348,7 +481,8 @@
             sandbox.tracking() ||
             flow.active() ||
             flow.busy() ||
-            fixture()?.commandPending()
+            fixture()?.commandPending() ||
+            mediaApprovalBusy()
           "
           (click)="sandbox.newPayment()"
         >

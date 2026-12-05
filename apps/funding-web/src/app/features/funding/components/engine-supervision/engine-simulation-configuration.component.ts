@@ -85,9 +85,9 @@ export class EngineSimulationConfigurationComponent {
     this.randomized.set(false);
     void this.sandbox.choose(kind, amount);
   }
-  consent(event: Event): void {
+  consent(value: boolean): void {
     if (this.locked()) return;
-    this.sandbox.publicConsent.set((event.target as HTMLInputElement).checked);
+    this.sandbox.publicConsent.set(value);
     this.sandbox.accepted.set(false);
     this.randomized.set(false);
   }

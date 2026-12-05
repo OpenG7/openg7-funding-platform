@@ -72,18 +72,26 @@
       </div>
     </fieldset>
     <fieldset [disabled]="locked()" class="authorization-selection">
-      <legend>{{ t('authorizations') }}</legend>
+      <legend>{{ t('consentScenario') }}</legend>
       @if (consentOptions().length > 1 || sandbox.pending()) {
-        <label class="consent-control"
-          ><input
-            type="checkbox"
-            data-og7="sandbox-payment-public-consent"
-            [checked]="sandbox.publicConsent()"
-            (change)="consent($event)"
-          /><span
-            >{{ t('publicConsent') }}<small>{{ t('consentHelp') }}</small></span
-          ></label
-        >
+        <div class="amount-options">
+          @for (value of consentOptions(); track value) {
+            <label class="amount-option">
+              <input
+                type="radio"
+                name="simulation-consent"
+                data-og7="sandbox-payment-consent-option"
+                [attr.data-og7-id]="value ? 'public' : 'private'"
+                [value]="value ? 'public' : 'private'"
+                [checked]="sandbox.publicConsent() === value"
+                (change)="consent(value)"
+              />
+              <span>{{
+                t(value ? 'withPublicConsent' : 'withoutPublicConsent')
+              }}</span>
+            </label>
+          }
+        </div>
       } @else {
         <p>{{ t('noPublicConsent') }}</p>
       }
@@ -190,7 +198,12 @@
         [disabled]="sandbox.busy() || sandbox.preparing()"
         [checked]="sandbox.accepted()"
         (change)="accept($event)"
-      /><span>{{ st('accept') }}</span></label
+      /><span
+        >{{
+          sandbox.publicConsent() ? t('confirmWithPublicConsent') : st('accept')
+        }}
+        <small class="confirmation-help">{{ t('consentHelp') }}</small></span
+      ></label
     >
     <div class="launch-controls">
       <p

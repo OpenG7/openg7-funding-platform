@@ -5,14 +5,21 @@ Avant création, son pupitre propose les types et montants des réglages Funding
 un récapitulatif et un circuit prévisionnel identifié comme référence.
 **Aléatoire** choisit une combinaison admissible différente lorsque possible;
 il ne crée aucun dossier et réinitialise toujours la confirmation de lancement.
-Le consentement public fictif reste distinct de cette confirmation. Une demande
+Le scénario de visibilité reste configurable. Une seule case confirme les
+conditions et, si choisi, le consentement public fictif, sans autoriser une
+publication. Cette case reste décochée au départ. Une demande
 conservée verrouille les réglages et la génération aléatoire jusqu’à sa reprise
 ou au choix explicite d’un nouveau scénario. Le lancement, placé dans le pied
 fixe, conserve les lectures de reçu avant toute nouvelle tentative.
-Après paiement, **Remplir avec des données fictives** complète les champs vides
+Après paiement, **Générer la fiche fictive** complète les champs vides
 et prépare des médias privés à examiner, sans autorisation de publication.
-Cette préparation est repliée dans l’étape **Fiche du commanditaire**, derrière
-**Préparer une fiche de démonstration**; son autorisation reste décochée au départ.
+L’étape **Fiche du commanditaire** propose deux méthodes exclusives : **Saisie
+manuelle**, vers l’onglet Identité, et **Fiche de démonstration**, avec un remplissage
+assisté dans le circuit. La sélection ne lance aucune opération; l’autorisation
+reste décochée au départ et se réinitialise lors d’un changement de contexte ou
+de méthode. L’avertissement de pause paraît seulement lorsque le guide est actif.
+Le panneau se réduit quand l’étape est terminée selon le serveur; un reçu de
+génération réussi seul ne suffit pas, et les erreurs restent consultables.
 La validation initiale **Valider la fiche, les photos et le logo** présente les
 médias et réutilise l’approbation groupée native avec son plan et son reçu.
 Un média bloqué empêche l’approbation globale; une réponse perdue se réconcilie

@@ -55,6 +55,9 @@
           "blocked": "Bloqué"
         }
       },
+      "carouselLabel": "Médias du dossier",
+      "carouselPrevious": "Médias précédents",
+      "carouselNext": "Médias suivants",
       "title": "Revue des médias",
       "uploadKind": "Type de fichier",
       "photo": "Photo",
@@ -413,6 +416,7 @@
         "inspect": "Voir les points à vérifier"
       },
       "approveAll": {
+        "shortConfirmation": "Approuver les {{count}} médias admissibles ?",
         "open": "Tout approuver",
         "help": "Approuve les médias admissibles. Les autres restent en attente.",
         "heroTitle": "Revue des médias du dossier",

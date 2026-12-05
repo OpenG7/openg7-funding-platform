@@ -26,6 +26,7 @@ export interface MediaReviewApproveAllPorts {
   readonly controller: MediaReviewWorkspaceController;
   /** Independent of this operation's own busy/unresolved lock. */
   permitted(): boolean;
+  requirePreviews?(): boolean;
   refresh(): Promise<void>;
   changed(): void;
   unauthorized(): void;
@@ -93,7 +94,8 @@ export class MediaReviewApproveAll {
       data?.contributionId === plan.contributionId &&
       data.revision === plan.revision &&
       Date.parse(plan.expiresAt) > Date.now() &&
-      this.previewsReady()
+      this.eligible().length > 0 &&
+      (this.ports.requirePreviews?.() === false || this.previewsReady())
     );
   });
   readonly canResume = computed(
@@ -156,7 +158,7 @@ export class MediaReviewApproveAll {
       this.opened.set(true);
       return;
     }
-    const data = this.ports.controller.data();
+    let data = this.ports.controller.data();
     if (
       !this.ports.permitted() ||
       !data ||
@@ -171,6 +173,21 @@ export class MediaReviewApproveAll {
     this.receipt.set(null);
     this.clearPreviews();
     try {
+      // The sandbox can add media after this shortcut was mounted.
+      // Read again before planning; never retry an uncertain execution here.
+      if (this.ports.requirePreviews?.() === false) {
+        await this.ports.controller.load();
+        if (!this.current(generation)) return;
+        data = this.ports.controller.data();
+        if (
+          this.ports.controller.error() ||
+          this.ports.controller.loading() ||
+          !data ||
+          data.contributionId !== this.contributionId ||
+          !this.ports.permitted()
+        )
+          throw new Error('Fresh media inventory unavailable.');
+      }
       const plan = await this.ports.admin.mediaApproveAllPlan({
         requestId: this.newId(),
         contributionId: this.contributionId,
@@ -180,7 +197,7 @@ export class MediaReviewApproveAll {
       if (!this.validPlan(plan, data.revision))
         throw new Error('Unexpected approval manifest.');
       this.plan.set(plan);
-      this.requestPreviews();
+      if (this.ports.requirePreviews?.() !== false) this.requestPreviews();
     } catch (error) {
       if (this.current(generation)) this.fail(error, 'prepareFailed');
     } finally {

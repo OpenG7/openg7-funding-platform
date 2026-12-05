@@ -4,20 +4,27 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   TemplateRef,
   afterNextRender,
+  afterRenderEffect,
+  effect,
   computed,
   inject,
   signal,
   viewChild
 } from '@angular/core';
-import type { AdminPaymentJourneyStep } from '@openg7/funding-core';
+import type {
+  SponsorMediaWorkspace,
+  AdminPaymentJourneyStep
+} from '@openg7/funding-core';
 
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
+import { MediaReviewWorkspaceComponent } from '../media-review/media-review-workspace.component.js';
 
 import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
 import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
@@ -29,6 +36,7 @@ import { EngineSimulationConfigurationComponent } from './engine-simulation-conf
   selector: 'openg7-engine-simulation-lab',
   standalone: true,
   imports: [
+    MediaReviewWorkspaceComponent,
     RouterLink,
     NgTemplateOutlet,
     EngineSimulationConfigurationComponent,
@@ -63,7 +71,32 @@ export class EngineSimulationLabComponent {
   });
   readonly footer = viewChild<TemplateRef<unknown>>('footer');
   readonly configuration = viewChild(EngineSimulationConfigurationComponent);
-  readonly fixtureExpanded = signal(false);
+  readonly profileMethod = signal<'manual' | 'demo'>('manual');
+  readonly mediaApprovalBusy = signal(false);
+  readonly mediaInventory = signal<SponsorMediaWorkspace | null>(null);
+  mediaOk(step: AdminPaymentJourneyStep): boolean {
+    const inventory = this.mediaInventory();
+    if (
+      step.id !== 'media' ||
+      this.sandbox.trackingFailed() ||
+      this.mediaApprovalBusy() ||
+      !inventory ||
+      inventory.contributionId !== this.sandbox.journey()?.contributionId
+    )
+      return false;
+    return inventory.assets.length > 0
+      ? inventory.assets.every((asset) => asset.reviewStatus === 'approved')
+      : step.state === 'not_required' || step.state === 'complete';
+  }
+  private readonly profileContext = computed(
+    () => this.sandbox.journey()?.contributionId
+  );
+  readonly profileMethods = [
+    { id: 'manual', icon: 'userRoundPen' },
+    { id: 'demo', icon: 'wandSparkles' }
+  ] as const;
+  private readonly profileHeading =
+    viewChild<ElementRef<HTMLElement>>('profileHeading');
   readonly fixture = viewChild(EngineSandboxFixtureComponent);
   readonly decision = viewChild(EngineSandboxDecisionComponent);
   readonly humanStep = computed(
@@ -93,10 +126,23 @@ export class EngineSimulationLabComponent {
       return 'running';
     return journey.state;
   });
+  mediaRequiresReview(step: AdminPaymentJourneyStep): boolean {
+    const inventory = this.mediaInventory();
+    return (
+      step.id === 'media' &&
+      inventory?.contributionId === this.sandbox.journey()?.contributionId &&
+      !!inventory?.assets.some((asset) => asset.reviewStatus !== 'approved')
+    );
+  }
   stepActivity(
     step: AdminPaymentJourneyStep
   ): 'ready' | 'running' | 'attention' | 'error' | 'unknown' {
-    if (step.state === 'complete') return 'ready';
+    if (
+      this.mediaRequiresReview(step) &&
+      ['complete', 'not_required'].includes(step.state)
+    )
+      return 'attention';
+    if (this.mediaOk(step) || step.state === 'complete') return 'ready';
     if (step.state === 'error') return 'error';
     if (step.state === 'blocked') return 'attention';
     if (['pending', 'partial'].includes(step.state)) {
@@ -130,7 +176,57 @@ export class EngineSimulationLabComponent {
     }).format(value / 100);
   }
 
+  profileState(
+    step: AdminPaymentJourneyStep
+  ): 'working' | 'review' | 'error' | 'complete' | 'waiting' {
+    const fixture = this.fixture();
+    if (fixture?.state() === 'working') return 'working';
+    if (
+      fixture?.commandPending() ||
+      (this.profileMethod() === 'demo' &&
+        ['incomplete', 'unknown', 'stale', 'unavailable'].includes(
+          fixture?.state() ?? ''
+        ))
+    )
+      return 'error';
+    if (step.state === 'error') return 'error';
+    if (step.state === 'complete') return 'complete';
+    if (fixture?.receipt()) return 'review';
+    return 'waiting';
+  }
+  profileTone(step: AdminPaymentJourneyStep) {
+    const state = this.profileState(step);
+    return state === 'working'
+      ? 'running'
+      : state === 'error'
+        ? 'error'
+        : state === 'complete'
+          ? 'ready'
+          : state === 'review'
+            ? 'attention'
+            : this.stepTone(step);
+  }
+  selectProfileMethod(method: 'manual' | 'demo'): void {
+    if (this.fixture()?.commandPending() || this.fixture()?.busy()) return;
+    this.fixture()?.accepted.set(false);
+    this.profileMethod.set(method);
+  }
   constructor() {
+    effect(() => {
+      this.profileContext();
+      this.profileMethod.set('manual');
+    });
+    afterRenderEffect(() => {
+      const step = this.sandbox
+        .journey()
+        ?.steps.find((item) => item.id === 'identity');
+      if (
+        step &&
+        this.profileState(step) === 'complete' &&
+        this.document.activeElement?.closest('[data-og7="profile-resolution"]')
+      )
+        this.profileHeading()?.nativeElement.focus({ preventScroll: true });
+    });
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
       const refresh = () => {

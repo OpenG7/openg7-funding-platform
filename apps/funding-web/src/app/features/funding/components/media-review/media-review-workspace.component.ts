@@ -48,6 +48,7 @@ import {
   type MediaLibraryView
 } from './media-review-workspace.controller.js';
 import { MediaPreviewCollection } from './media-preview-collection.js';
+import { MediaReviewCarouselComponent } from './media-review-carousel.component.js';
 import { MediaReviewThumbnailComponent } from './media-review-thumbnail.component.js';
 import { MediaReviewAnalysis } from './media-review-analysis.js';
 import { MediaReviewUpload } from './media-review-upload.js';
@@ -69,6 +70,7 @@ import { MediaReviewConsentPreviews } from './media-review-consent-previews.js';
     MediaReviewHistoryComponent,
     FundingModerationActionsComponent,
     MediaReviewThumbnailComponent,
+    MediaReviewCarouselComponent,
     ContextControllerComponent,
     ContextControllerActionComponent,
     AdminDrawerComponent,
@@ -89,6 +91,11 @@ export class MediaReviewWorkspaceComponent {
   readonly libraryView = input<MediaLibraryView>('media');
   readonly headingLevel = input<3 | 4>(3);
   readonly disabled = input(false);
+  readonly approvalShortcut = input(false);
+  readonly refreshToken = input<unknown>();
+  readonly hasUnapprovedMedia = computed(() =>
+    this.c.assets().some((asset) => asset.reviewStatus !== 'approved')
+  );
   readonly changed = output<void>();
   readonly workspaceRead = output<SponsorMediaWorkspace | null>();
   readonly busyChange = output<boolean>();
@@ -214,6 +221,7 @@ export class MediaReviewWorkspaceComponent {
   readonly approveAll = new MediaReviewApproveAll({
     admin: this.admin,
     controller: this.c,
+    requirePreviews: () => !this.approvalShortcut(),
     permitted: () =>
       this.browser &&
       this.admin.hasValidAdminSession() &&
@@ -284,8 +292,8 @@ export class MediaReviewWorkspaceComponent {
       !this.commands.reviewSubmitting() &&
       !this.consentRequestBusy()
   );
-  readonly thumbnails = new MediaPreviewCollection((id) =>
-    this.admin.mediaThumbnail(id)
+  readonly thumbnails = new MediaPreviewCollection((id, version) =>
+    this.admin.mediaThumbnail(id, version)
   );
   private readonly fullPreview = new BlobPreviewResource();
   readonly previewUrl = this.fullPreview.url;
@@ -403,6 +411,19 @@ export class MediaReviewWorkspaceComponent {
 
   constructor() {
     effect(() => {
+      const token = this.refreshToken();
+      untracked(() => {
+        if (
+          token &&
+          this.c.data()?.contributionId === this.contributionId() &&
+          !this.c.loading() &&
+          !this.approveAll.busy() &&
+          !this.approveAll.unresolved()
+        )
+          void this.c.load();
+      });
+    });
+    effect(() => {
       const view = this.libraryView();
       untracked(() => {
         this.c.libraryView.set(view);
@@ -515,7 +536,9 @@ export class MediaReviewWorkspaceComponent {
       if (asset) untracked(() => this.c.restoreSavedAnalysisDraft(asset, run));
     });
     effect(() => {
-      const assets = [...this.c.visible(), ...(this.c.plan()?.assets ?? [])];
+      const assets = this.approvalShortcut()
+        ? this.c.assets()
+        : [...this.c.visible(), ...(this.c.plan()?.assets ?? [])];
       untracked(() =>
         this.thumbnails.retain(
           assets.map((asset) => this.thumbnails.key(asset.id, asset.version))
@@ -529,7 +552,8 @@ export class MediaReviewWorkspaceComponent {
           this.upload.busy() ||
           this.exportBusy() ||
           this.consentRequestBusy() ||
-          this.approveAll.busy()
+          this.approveAll.busy() ||
+          (this.approvalShortcut() && this.approveAll.unresolved())
       )
     );
     effect(() => {

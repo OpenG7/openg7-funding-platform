@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 const paths = {
+  userRoundPen:
+    'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 21v-2a7 7 0 0 1 10-6m4 2 3-3 3 3-6 6-4 1 1-4 3-3Z',
+  wandSparkles:
+    'm4 20 12-12 4 4L8 24M14 10l4 4M5 2v6M2 5h6M20 2v4m-2-2h4M20 17v5m-2-2h4',
+  shieldCheck: 'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6l-9-4Zm-5 9 3 3 7-7',
   shuffle:
     'M3 5h3c5 0 7 14 12 14h3m-4-4 4 4-4 4M3 19h3c2 0 3-2 5-6m3-6c1-1 2-2 4-2h3m-4-4 4 4-4 4',
   play: 'm8 4 13 8-13 8V4Z',

@@ -99,6 +99,8 @@ services:
       ADMIN_AI_ASSISTANT_ENABLED: 'false'
     volumes:
       - ./tests/identity/oidc-provider.mjs:/app/tests/identity/oidc-provider.mjs:ro
+      - ./tests/identity/identity-page.mjs:/app/tests/identity/identity-page.mjs:ro
+      - ./tests/identity/assets:/app/tests/identity/assets:ro
       - ./tests/identity/docker-moderation-config.mjs:/app/tests/identity/docker-moderation-config.mjs:ro
       - ./tests/identity/docker-moderation-server.mjs:/app/tests/identity/docker-moderation-server.mjs:ro
     ports:

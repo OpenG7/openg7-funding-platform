@@ -7,7 +7,31 @@ habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
 
 ## Démarrer et se connecter
 
+Le fournisseur **Identité simulée** présente les comptes de test sous forme de
+cartes illustrées. Choisir un personnage ne connecte pas automatiquement :
+**Accéder à la raffinerie** soumet le formulaire existant. Les comptes propriétaire,
+opérateur et lecteur conservent leurs identifiants et leurs contrôles API. Les
+comptes de refus (inconnu, sans MFA, signature invalide) restent disponibles avec
+un avatar générique. Aucun rôle administrateur supplémentaire n’est créé.
+Les avatars WebP et le CSS sont servis localement par le fournisseur de test,
+sans Angular, JavaScript de page ou CDN. L’avatar `admin` est une ressource
+disponible, sans compte correspondant dans ce fournisseur.
+
 ### Préremplir une commandite fictive
+
+Le lancement conserve une seule case de confirmation, décochée au départ.
+Elle confirme le scénario et les conditions sans reçu fiscal de bienfaisance,
+ainsi que le consentement public si ce scénario de visibilité est choisi.
+Le scénario privé reste disponible ; tout changement de configuration exige une
+nouvelle confirmation. Ce choix ne vaut jamais autorisation de publication.
+
+L’étape **Photos et logo** affiche **OK** lorsque son inventaire est vide et
+qu’aucune image n’est requise, ou lorsque tous ses médias sont approuvés.
+**Tout approuver** reste visible tant que des médias restent à examiner. Un
+reçu incertain reste consultable ; une lecture en échec ne vaut pas validation.
+Un carrousel de miniatures privées accompagne le bouton et reste consultable
+après approbation. Il défile manuellement au toucher, avec les flèches ou au
+clavier ; ses repères distinguent les médias approuvés de ceux à examiner.
 
 Dans **Turbine Simulation**, après confirmation du paiement fictif, le propriétaire
 peut confirmer **Remplir avec des données fictives**. Cette action est disponible

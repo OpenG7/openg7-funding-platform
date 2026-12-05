@@ -49,8 +49,8 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
       encodeURIComponent('/admin/fundraiser/contributions')
   );
   await hook(page, 'identity-sign-in').click();
-  await page.getByLabel('Compte de test').selectOption('owner');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.locator('input[name="subject"][value="owner"]').check();
+  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
   await expect(page).toHaveURL(origin + '/admin/fundraiser/contributions');
   const current = await page.request.get('/api/admin/auth/current');
   expect(current.status()).toBe(200);
@@ -285,7 +285,11 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   await page
     .locator('[data-og7="simulation-amount-option"][data-og7-id="15"]')
     .check();
-  await hook(page, 'sandbox-payment-public-consent').uncheck();
+  await page
+    .locator(
+      '[data-og7="sandbox-payment-consent-option"][data-og7-id="private"]'
+    )
+    .check();
   await expect(hook(page, 'sandbox-payment-state')).toHaveAttribute(
     'data-state',
     'ready'

@@ -1193,3 +1193,63 @@ test('a metadata refresh failure does not turn a confirmed terminal receipt into
   await f.model.resume();
   assert.equal(f.calls.executes.length, 1);
 });
+
+test('sandbox shortcut confirms the server manifest explicitly without loading the gallery', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  await f.model.prepare();
+  assert.equal(f.calls.executes.length, 0);
+  assert.equal(f.calls.thumbnails.length, 0);
+  assert.equal(f.model.canConfirm(), true);
+  f.state.permitted.set(false);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.state.permitted.set(true);
+  f.controller.data.set({ ...f.data, revision: 'changed' });
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.controller.data.set(f.data);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.executes[0].planId, planId);
+  assert.equal(f.calls.executes[0].humanReviewed, true);
+  f.model.dispose();
+});
+
+test('sandbox shortcut cannot approve an empty manifest', async (t) => {
+  const f = fixture(t, { count: 0 });
+  f.ports.requirePreviews = () => false;
+  await f.model.prepare();
+  assert.equal(f.model.canConfirm(), false);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});
+
+test('sandbox shortcut rereads media added after mounting before preparing confirmation', async (t) => {
+  const f = fixture(t, { count: 1 });
+  f.ports.requirePreviews = () => false;
+  const updated = { ...f.data, revision: '2', assets: [asset(0), asset(1)] };
+  f.controller.ports.admin.mediaWorkspace = async () => updated;
+  f.state.plan = { ...prepared(updated.assets), revision: '2' };
+  await f.model.prepare();
+  assert.equal(f.calls.plans[0].expectedRevision, '2');
+  assert.equal(f.model.eligible().length, 2);
+  assert.equal(f.model.canConfirm(), true);
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});
+
+test('sandbox shortcut never plans from cached media when the fresh read fails', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.controller.ports.admin.mediaWorkspace = async () => {
+    throw new Error('Unavailable');
+  };
+  await f.model.prepare();
+  assert.equal(f.calls.plans.length, 0);
+  assert.equal(f.model.canConfirm(), false);
+  assert.equal(f.model.error(), 'prepareFailed');
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});

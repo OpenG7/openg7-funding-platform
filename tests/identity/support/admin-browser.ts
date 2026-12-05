@@ -69,8 +69,8 @@ export async function signInAdminIdentity(
     page.off('requestfailed', recordScriptFailure);
   }
   await signIn.click();
-  await page.getByLabel('Compte de test').selectOption(role);
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.locator(`input[name="subject"][value="${role}"]`).check();
+  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
 }
 
 /** Real OIDC login against the identity stack owned by the calling recipe. */
