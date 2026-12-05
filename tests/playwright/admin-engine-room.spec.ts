@@ -34,7 +34,12 @@ for (const locale of ['fr-CA', 'en'])
           'media-approved',
           'media-carousel',
           'media-rights-blocked',
-          'media-runtime-down'
+          'media-runtime-down',
+          'inline-review',
+          'inline-lost',
+          'inline-blocked',
+          'inline-reader',
+          'inline-active'
         ]
       : [
           'observe',
@@ -43,7 +48,8 @@ for (const locale of ['fr-CA', 'en'])
           'media-approved',
           'media-carousel',
           'media-rights-blocked',
-          'media-runtime-down'
+          'media-runtime-down',
+          'inline-review'
         ]
     ).map((scenario) => ({ width, scenario }))
   )) {
@@ -51,6 +57,8 @@ for (const locale of ['fr-CA', 'en'])
       page
     }, info) => {
       const { writes } = await engineRoomFixture(page, 'cookie');
+      const inlineReview = scenario.startsWith('inline-');
+      let reviewApproved = false;
       await page.addInitScript((language) => {
         localStorage.setItem('openg7.language', language);
         sessionStorage.setItem(
@@ -69,7 +77,7 @@ for (const locale of ['fr-CA', 'en'])
             id: 'synthetic-owner',
             sessionId: 'synthetic-session',
             displayName: 'Synthetic owner',
-            role: 'owner',
+            role: scenario === 'inline-reader' ? 'reader' : 'owner',
             expiresAt: '2099-01-01T00:00:00Z'
           }
         })
@@ -116,6 +124,16 @@ for (const locale of ['fr-CA', 'en'])
               completed: 2,
               total: 7,
               steps: [
+                ...(inlineReview
+                  ? [
+                      {
+                        id: 'review',
+                        state: reviewApproved ? 'complete' : 'pending',
+                        reason: 'review_required',
+                        responsibility: 'admin'
+                      }
+                    ]
+                  : []),
                 {
                   id: 'media',
                   state: mediaEmpty
@@ -133,7 +151,9 @@ for (const locale of ['fr-CA', 'en'])
         })
       );
       let mediaEmpty = scenario === 'media-empty';
-      let approved = scenario === 'media-approved';
+      let approved =
+        scenario === 'media-approved' ||
+        (inlineReview && scenario !== 'inline-blocked');
       let commands = 0;
       let allowReceipt = false;
       let approvalRequest: {
@@ -162,7 +182,7 @@ for (const locale of ['fr-CA', 'en'])
               amountMinor: 1500,
               currency: 'CAD',
               feeds: ['openg7:facebook', 'openg7:linkedin'],
-              reviewCurrent: approved
+              reviewCurrent: inlineReview ? reviewApproved : approved
             }
           });
         }
@@ -180,7 +200,11 @@ for (const locale of ['fr-CA', 'en'])
                 sponsor_details_admin_completed_at: 'synthetic-confirmation',
                 sponsor_public_summary: 'Synthetic presentation',
                 sponsor_public_slug: 'synthetic',
-                sponsor_review_status: approved ? 'approved' : 'pending_review',
+                sponsor_review_status: (
+                  inlineReview ? reviewApproved : approved
+                )
+                  ? 'approved'
+                  : 'pending_review',
                 version: 'synthetic-version'
               }
             ]
@@ -269,7 +293,15 @@ for (const locale of ['fr-CA', 'en'])
               contributionId: engineSponsorId,
               revision: mediaRevision,
               expiresAt: '2099-01-01T00:00:00Z',
-              candidates,
+              candidates: inlineReview
+                ? candidates.map((item) => ({
+                    ...item,
+                    asset: {
+                      ...item.asset,
+                      reviewStatus: approved ? 'approved' : 'pending_review'
+                    }
+                  }))
+                : candidates,
               summary: {
                 total: 3,
                 eligible: rightsBlocked ? 0 : scenario === 'blocked' ? 2 : 3,
@@ -304,6 +336,15 @@ for (const locale of ['fr-CA', 'en'])
       await page.route('**/api/admin/pilotage/command', async (route) => {
         commands++;
         const command = route.request().postDataJSON();
+        if (inlineReview)
+          expect(command.payload.moderationDecision).toMatchObject({
+            contentVersion: 3,
+            contentFingerprint: 'a'.repeat(64),
+            expectedDecisionId: null,
+            confirmation: engineSponsorId,
+            policyVersion: '1.0',
+            level: 'N0'
+          });
         expect(command).toMatchObject({
           action: 'sponsor.approve',
           targetId: engineSponsorId,
@@ -315,8 +356,10 @@ for (const locale of ['fr-CA', 'en'])
           }
         });
         approvalRequest = command;
-        approved = scenario !== 'lost';
-        if (scenario === 'lost') await route.abort();
+        if (inlineReview) reviewApproved = scenario !== 'inline-lost';
+        else approved = scenario !== 'lost';
+        if (scenario === 'lost' || scenario === 'inline-lost')
+          await route.abort();
         else
           await route.fulfill({
             json: {
@@ -353,6 +396,60 @@ for (const locale of ['fr-CA', 'en'])
           '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
         )
         .click();
+      if (inlineReview) {
+        if (scenario === 'inline-active') {
+          const full = lab.locator('[data-og7="sandbox-full-flow"]');
+          await full.locator('[data-og7="sandbox-flow-accept"]').check();
+          await full.locator('[data-og7="sandbox-flow-start"]').click();
+          await expect(
+            lab.locator('[data-og7="sandbox-decision"]')
+          ).toHaveAttribute('data-stage', 'review');
+        }
+        const review = lab.locator('[data-og7="sandbox-inline-review"]');
+        const button = review.locator(
+          '[data-og7="sandbox-inline-review-confirm"]'
+        );
+        await expect(button).toBeVisible();
+        expect(commands).toBe(0);
+        if (scenario === 'inline-blocked') {
+          await expect(button).toBeDisabled();
+          approved = true;
+          await page.locator('[data-og7="simulation-refresh"]').click();
+          await expect(button).toBeEnabled();
+          expect(commands).toBe(0);
+          return;
+        }
+        if (scenario === 'inline-reader') {
+          await expect(button).toBeDisabled();
+          expect(commands).toBe(0);
+          return;
+        }
+        await expect(button).toBeEnabled();
+        await button.focus();
+        await page.keyboard.press('Enter');
+        if (scenario === 'inline-lost') {
+          await expect(review.getByRole('alert')).toBeVisible();
+          await expect(button).toBeDisabled();
+          await review
+            .locator('[data-og7="sandbox-inline-review-refresh"]')
+            .click();
+          await expect(review.getByRole('alert')).toBeVisible();
+        } else await expect(review).toHaveCount(0);
+        expect(commands).toBe(1);
+        expect(approvalRequest).toMatchObject({
+          action: 'sponsor.approve',
+          targetId: engineSponsorId
+        });
+        await expect(
+          page.locator('[data-og7="moderation-decision"]')
+        ).toHaveCount(0);
+        expect(
+          writes.filter(
+            (url) => url.includes('/publication') || url.includes('/automation')
+          )
+        ).toEqual([]);
+        return;
+      }
       if (scenario === 'media-carousel') {
         const carousel = lab.locator('[data-og7="sandbox-media-carousel"]');
         const track = carousel.locator('[data-og7="media-carousel-track"]');

@@ -31,6 +31,8 @@
       "uncertain": "The result still needs checking. Read it again before making another decision.",
       "refresh": "Read this step again",
       "review": "Approve the profile, photos and logo",
+      "inlineReview": "Confirm human review",
+      "approveMediaFirst": "First approve the media in Photos and logo.",
       "mediaTitle": "Photos and logo included in this approval",
       "mediaCredit": "Credit",
       "mediaRestrictions": "Restrictions to review before approval",

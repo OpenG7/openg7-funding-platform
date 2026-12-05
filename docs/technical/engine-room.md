@@ -18,6 +18,11 @@ simulés à la création. **Tout approuver**, dans Photos et logo, enchaîne le 
 et son exécution en un clic dans la sandbox, sans ouvrir de panneau en cas de
 succès : la progression et le reçu restent dans Photos et logo. Un blocage ou un reçu incertain
 conserve le parcours explicatif et la réconciliation explicite.
+Dans le circuit, **Valider la revue** confirme la vérification
+humaine en un clic pour le dossier fictif. Les médias doivent déjà être approuvés
+(ou absents). La commande native conserve les versions, le plan de médias, la
+décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
+incertain impose une relecture du reçu avant toute nouvelle commande.
 L’étape **Fiche du commanditaire** propose deux méthodes exclusives : **Saisie
 manuelle**, vers l’onglet Identité, et **Fiche de démonstration**, avec un remplissage
 assisté dans le circuit. La sélection ne lance aucune opération; l’autorisation

@@ -31,6 +31,8 @@
       "uncertain": "Le résultat reste à vérifier. Relisez-le avant toute nouvelle décision.",
       "refresh": "Relire cette étape",
       "review": "Valider la fiche, les photos et le logo",
+      "inlineReview": "Valider la revue",
+      "approveMediaFirst": "Approuvez d’abord les médias dans Photos et logo.",
       "mediaTitle": "Photos et logo inclus dans la validation",
       "mediaCredit": "Crédit",
       "mediaRestrictions": "Restrictions à examiner avant validation",

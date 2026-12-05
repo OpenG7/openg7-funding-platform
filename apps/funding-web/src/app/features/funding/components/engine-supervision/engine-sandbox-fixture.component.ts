@@ -74,6 +74,7 @@ export class EngineSandboxFixtureComponent {
       !this.checkpoint() &&
       !this.flow.active() &&
       !this.flow.busy() &&
+      !this.flow.humanBusy() &&
       !this.sandbox.trackingFailed() &&
       this.admin.identity()?.role === 'owner'
   );

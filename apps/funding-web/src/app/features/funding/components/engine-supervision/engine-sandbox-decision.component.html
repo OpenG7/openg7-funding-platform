@@ -1,4 +1,43 @@
-@if (stage(); as stage) {
+@if (reviewContributionId()) {
+  @if (stage()) {
+    <div
+      data-og7="sandbox-inline-review"
+      [attr.aria-busy]="loading() || busy()"
+    >
+      <button
+        class="admin-button"
+        type="button"
+        data-og7="sandbox-inline-review-confirm"
+        [disabled]="
+          !canAct() ||
+          !record() ||
+          (record()?.sponsor_review_status !== 'approved' && !mediaReady())
+        "
+        (click)="review()"
+      >
+        {{ t('inlineReview') }}
+      </button>
+      @if (loading() || busy()) {
+        <p role="status">{{ t('loading') }}</p>
+      }
+      @if (!loading() && mediaPlan() && !mediaReady()) {
+        <p role="status">{{ t('approveMediaFirst') }}</p>
+      }
+      @if (error() || uncertain()) {
+        <p role="alert">{{ t(uncertain() ? 'uncertain' : 'unavailable') }}</p>
+        <button
+          type="button"
+          class="admin-button"
+          [disabled]="loading() || busy()"
+          (click)="load()"
+          data-og7="sandbox-inline-review-refresh"
+        >
+          {{ t('refresh') }}
+        </button>
+      }
+    </div>
+  }
+} @else if (stage(); as stage) {
   <section
     #panel
     tabindex="-1"

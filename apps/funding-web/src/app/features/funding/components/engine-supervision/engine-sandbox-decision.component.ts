@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
   viewChild
@@ -19,6 +20,7 @@ import type {
   SponsorMediaApproveAllPlan,
   PilotReceipt
 } from '@openg7/funding-core';
+import { MODERATION_POLICY_VERSION } from '@openg7/funding-core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
@@ -46,6 +48,9 @@ import { MediaPreviewCollection } from '../media-review/media-preview-collection
   ]
 })
 export class EngineSandboxDecisionComponent {
+  readonly reviewContributionId = input('');
+  readonly disabled = input(false);
+  readonly refreshToken = input<unknown>();
   readonly flow = inject(AdminSandboxFlowService);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
@@ -65,9 +70,11 @@ export class EngineSandboxDecisionComponent {
       !plan.summary.blocked &&
       !plan.summary.notProcessable &&
       plan.candidates.every(({ asset }) =>
-        this.displayedMedia().includes(
-          this.mediaPreviews.key(asset.id, asset.version)
-        )
+        this.reviewContributionId()
+          ? asset.reviewStatus === 'approved'
+          : this.displayedMedia().includes(
+              this.mediaPreviews.key(asset.id, asset.version)
+            )
       )
     );
   });
@@ -86,18 +93,24 @@ export class EngineSandboxDecisionComponent {
     () => this.flow.deliveries().find((job) => job.status === 'draft') ?? null
   );
   readonly stage = computed(() =>
-    this.flow.bound() &&
-    this.flow.active() &&
-    this.flow.eligible() &&
-    !this.flow.sandbox.trackingFailed() &&
-    ['review', 'adoption', 'authorization'].includes(this.flow.phase())
-      ? this.flow.phase()
-      : null
+    this.reviewContributionId()
+      ? this.flow.sandbox.available() &&
+        !this.flow.sandbox.trackingFailed() &&
+        !this.flow.active()
+        ? 'review'
+        : null
+      : this.flow.bound() &&
+          this.flow.active() &&
+          this.flow.eligible() &&
+          !this.flow.sandbox.trackingFailed() &&
+          ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+        ? this.flow.phase()
+        : null
   );
   private readonly context = computed(() =>
     JSON.stringify([
       this.stage(),
-      this.flow.checkpoint()?.contributionId,
+      this.reviewContributionId() || this.flow.checkpoint()?.contributionId,
       this.admin.sessionGeneration(),
       this.admin.identity()?.id,
       this.admin.identity()?.role,
@@ -107,13 +120,29 @@ export class EngineSandboxDecisionComponent {
   readonly canAct = computed(
     () =>
       !!this.stage() &&
+      !this.disabled() &&
       !this.loading() &&
       !this.busy() &&
       !this.flow.busy() &&
+      !this.flow.humanBusy() &&
       !this.error() &&
       !this.uncertain() &&
       !this.pendingApproval() &&
       this.admin.identity()?.role === 'owner'
+  );
+  readonly canReviewInline = computed(
+    () =>
+      this.flow.sandbox.available() &&
+      this.stage() === 'review' &&
+      this.canAct() &&
+      !!this.record() &&
+      (this.record()?.sponsor_review_status === 'approved' ||
+        (!!this.mediaPlan() &&
+          !this.mediaPlan()!.summary.blocked &&
+          !this.mediaPlan()!.summary.notProcessable &&
+          this.mediaPlan()!.candidates.every(
+            ({ asset }) => asset.reviewStatus === 'approved'
+          )))
   );
   readonly scheduling = new AdminSponsorSchedulingController({
     admin: this.admin,
@@ -128,6 +157,7 @@ export class EngineSandboxDecisionComponent {
   constructor() {
     effect(() => {
       const context = this.context();
+      this.refreshToken();
       untracked(() => {
         ++this.revision;
         this.cancelReview();
@@ -183,7 +213,8 @@ export class EngineSandboxDecisionComponent {
   async load(context = this.context()): Promise<void> {
     if (!this.stage() || this.busy()) return;
     const revision = this.revision;
-    const id = this.flow.checkpoint()!.contributionId;
+    const id =
+      this.reviewContributionId() || this.flow.checkpoint()!.contributionId;
     this.loading.set(true);
     this.error.set(false);
     this.confirmed.set(false);
@@ -252,15 +283,17 @@ export class EngineSandboxDecisionComponent {
             this.mediaPlan.set(plan);
             this.displayedMedia.set([]);
             this.mediaPreviews.clear();
-            for (const { asset } of plan.candidates)
-              this.mediaPreviews.request(asset.id, asset.version);
+            if (!this.reviewContributionId())
+              for (const { asset } of plan.candidates)
+                this.mediaPreviews.request(asset.id, asset.version);
           }
           if (
             capability.reviewCurrent &&
             record.sponsor_review_status === 'approved'
           ) {
             this.uncertain.set(false);
-            await this.flow.advance();
+            if (!this.reviewContributionId() || this.flow.active())
+              await this.flow.advance();
           }
         } else {
           const result = await this.admin.getSponsorshipProgress(token, id);
@@ -281,13 +314,16 @@ export class EngineSandboxDecisionComponent {
       if (this.current(context, revision)) this.loading.set(false);
     }
   }
-  async review(): Promise<void> {
+  async review(singleClick = false): Promise<void> {
+    if (singleClick && !this.canReviewInline()) return;
     const record = this.record();
     if (!record || this.stage() !== 'review' || !this.canAct()) return;
     const plan = this.mediaPlan();
     if (
       record.sponsor_review_status !== 'approved' &&
-      (!plan || !this.mediaReady() || Date.parse(plan.expiresAt) <= Date.now())
+      (!plan ||
+        (!singleClick && !this.mediaReady()) ||
+        Date.parse(plan.expiresAt) <= Date.now())
     ) {
       this.error.set(true);
       return;
@@ -298,10 +334,29 @@ export class EngineSandboxDecisionComponent {
     this.flow.humanBusy.set(true);
     let attempted = false;
     try {
-      const decision = await this.ask(
-        { type: 'sponsorship', id: record.id },
-        'N0'
-      );
+      const subject = { type: 'sponsorship', id: record.id } as const;
+      const content =
+        this.reviewContributionId() || singleClick
+          ? await this.admin.moderationContent(subject)
+          : null;
+      if (!this.current(context, revision)) return;
+      if (
+        content &&
+        (content.subject.type !== subject.type ||
+          content.subject.id !== record.id)
+      )
+        throw new Error('UNAVAILABLE');
+      const decision = content
+        ? {
+            requestId: this.document.defaultView!.crypto.randomUUID(),
+            policyVersion: MODERATION_POLICY_VERSION,
+            contentVersion: content.contentVersion,
+            contentFingerprint: content.fingerprint,
+            expectedDecisionId: content.currentDecisionId,
+            confirmation: record.id,
+            level: 'N0' as const
+          }
+        : await this.ask(subject, 'N0');
       if (!decision || !this.current(context, revision)) return;
       attempted = true;
       if (record.sponsor_review_status === 'approved')
@@ -342,6 +397,7 @@ export class EngineSandboxDecisionComponent {
           this.pendingApproval.set(null);
         }
         this.uncertain.set(attempted);
+        if (!attempted) this.error.set(true);
       }
     } finally {
       if (this.current(context, revision)) {
@@ -349,7 +405,10 @@ export class EngineSandboxDecisionComponent {
         this.flow.humanBusy.set(false);
         if (attempted) {
           await this.load();
+          if (this.reviewContributionId() && this.current(context, revision))
+            await this.flow.sandbox.refreshJourney();
           if (
+            !this.reviewContributionId() &&
             this.current(context, revision) &&
             record.sponsor_review_status === 'approved' &&
             !this.flow.capability()?.reviewCurrent

@@ -238,6 +238,51 @@
                         <div [class.media-step-copy]="step.id === 'media'">
                           <strong>{{ stepTitle(step) }}</strong>
                           <p>{{ reason(step.reason) }}</p>
+                          @if (
+                            step.id === 'review' &&
+                            step.state !== 'complete' &&
+                            sandbox.available()
+                          ) {
+                            @if (flow.active()) {
+                              @if (flow.phase() === 'review') {
+                                <div data-og7="sandbox-inline-review">
+                                  <button
+                                    type="button"
+                                    class="admin-button"
+                                    data-og7="sandbox-inline-review-confirm"
+                                    [disabled]="
+                                      !decision()?.canReviewInline() ||
+                                      mediaApprovalBusy() ||
+                                      !!fixture()?.busy()
+                                    "
+                                    (click)="decision()?.review(true)"
+                                  >
+                                    {{ t('decision.inlineReview') }}
+                                  </button>
+                                  @if (
+                                    decision()?.error() ||
+                                    decision()?.uncertain()
+                                  ) {
+                                    <p role="alert">
+                                      {{ t('decision.uncertain') }}
+                                    </p>
+                                  }
+                                </div>
+                              }
+                            } @else {
+                              <openg7-engine-sandbox-decision
+                                [reviewContributionId]="journey.contributionId"
+                                [refreshToken]="journey"
+                                [disabled]="
+                                  sandbox.trackingFailed() ||
+                                  mediaApprovalBusy() ||
+                                  flow.busy() ||
+                                  !!fixture()?.busy() ||
+                                  !!fixture()?.commandPending()
+                                "
+                              />
+                            }
+                          }
                           @if (step.id === 'media') {
                             <openg7-media-review-workspace
                               [contributionId]="journey.contributionId"
@@ -249,6 +294,7 @@
                                 sandbox.trackingFailed() ||
                                 flow.active() ||
                                 flow.busy() ||
+                                flow.humanBusy() ||
                                 !!fixture()?.busy() ||
                                 !!fixture()?.commandPending()
                               "
