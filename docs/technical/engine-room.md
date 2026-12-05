@@ -15,7 +15,8 @@ Après paiement, **Générer la fiche fictive** complète les champs vides
 et prépare des médias privés à examiner, sans autorisation de publication.
 Les nouveaux visuels synthétiques reçoivent des descriptions et des droits
 simulés à la création. **Tout approuver**, dans Photos et logo, enchaîne le plan
-et son exécution en un clic dans la sandbox ; un blocage ou un reçu incertain
+et son exécution en un clic dans la sandbox, sans ouvrir de panneau en cas de
+succès : la progression et le reçu restent dans Photos et logo. Un blocage ou un reçu incertain
 conserve le parcours explicatif et la réconciliation explicite.
 L’étape **Fiche du commanditaire** propose deux méthodes exclusives : **Saisie
 manuelle**, vers l’onglet Identité, et **Fiche de démonstration**, avec un remplissage

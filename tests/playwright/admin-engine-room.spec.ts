@@ -467,6 +467,9 @@ for (const locale of ['fr-CA', 'en'])
           '**/api/admin/sponsorships/media/approve-all/execute',
           async (route) => {
             executions++;
+            await expect(
+              page.locator('[data-og7="media-approve-all-panel"]')
+            ).not.toBeVisible();
             const input = route.request().postDataJSON();
             expect(input.planId).toBe(planId);
             expect(input.confirmation).toBe(planId);
@@ -508,8 +511,11 @@ for (const locale of ['fr-CA', 'en'])
           page.locator('[data-og7="media-approve-all-confirm"]')
         ).toHaveCount(0);
         await expect(
-          page.locator('[data-og7="media-approve-all-receipt"]')
+          page.locator('[data-og7="media-approve-all-receipt"]:visible')
         ).toBeVisible();
+        await expect(
+          page.locator('[data-og7="media-approve-all-panel"]')
+        ).not.toBeVisible();
         expect(executions).toBe(1);
         await expect(shortcut).toHaveCount(0);
         await expect(

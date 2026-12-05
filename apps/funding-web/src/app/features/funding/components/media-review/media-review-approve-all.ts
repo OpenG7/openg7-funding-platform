@@ -152,7 +152,7 @@ export class MediaReviewApproveAll {
     }
   }
 
-  async prepare(): Promise<void> {
+  async prepare(openPanel = true): Promise<void> {
     if (this.disposed || this.busy()) return;
     if (this.unresolved()) {
       this.opened.set(true);
@@ -166,7 +166,7 @@ export class MediaReviewApproveAll {
     )
       return;
     const generation = this.generation;
-    this.opened.set(true);
+    this.opened.set(openPanel);
     this.busy.set(true);
     this.error.set('');
     this.plan.set(null);
@@ -209,16 +209,20 @@ export class MediaReviewApproveAll {
   async prepareAndConfirm(): Promise<void> {
     if (!this.canOpen()) return;
     const generation = this.generation;
-    await this.prepare();
+    await this.prepare(false);
     if (
       !this.current(generation) ||
       !this.canConfirm() ||
       this.unchanged().some(
         (item) => item.classification !== 'already_approved'
       )
-    )
+    ) {
+      if (this.current(generation)) this.opened.set(true);
       return;
+    }
     await this.confirm();
+    if (this.current(generation) && (this.error() || this.unresolved()))
+      this.opened.set(true);
   }
 
   async confirm(): Promise<void> {

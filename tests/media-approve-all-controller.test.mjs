@@ -1257,11 +1257,17 @@ test('sandbox shortcut never plans from cached media when the fresh read fails',
 test('one sandbox click rereads, plans and executes once with the native confirmation', async (t) => {
   const f = fixture(t);
   f.ports.requirePreviews = () => false;
+  const execute = f.ports.admin.mediaApproveAllExecute;
+  f.ports.admin.mediaApproveAllExecute = async (request) => {
+    assert.equal(f.model.opened(), false);
+    return execute(request);
+  };
   await Promise.all([f.model.prepareAndConfirm(), f.model.prepareAndConfirm()]);
   assert.equal(f.calls.plans.length, 1);
   assert.equal(f.calls.executes.length, 1);
   assert.equal(f.calls.executes[0].humanReviewed, true);
   assert.equal(f.model.receipt().status, 'completed');
+  assert.equal(f.model.opened(), false);
   assert.equal(f.calls.thumbnails.length, 0);
   f.model.dispose();
 });

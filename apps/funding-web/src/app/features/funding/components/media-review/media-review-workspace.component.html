@@ -30,6 +30,23 @@
       />
     }
   </div>
+  @if (singleClickApproval() && !approveAll.opened()) {
+    @if (approveAll.busy()) {
+      <p role="status" data-og7="media-approve-all-progress">
+        {{
+          t(
+            approveAll.unresolved()
+              ? 'approveAll.executing'
+              : 'approveAll.preparing'
+          )
+        }}
+      </p>
+    } @else if (approveAll.receipt(); as receipt) {
+      <p role="status" data-og7="media-approve-all-receipt">
+        {{ t('approveAll.receiptStatus.' + receipt.status) }}
+      </p>
+    }
+  }
   @if (c.error()) {
     <p role="alert">{{ t('errors.loadFailed') }}</p>
   }
