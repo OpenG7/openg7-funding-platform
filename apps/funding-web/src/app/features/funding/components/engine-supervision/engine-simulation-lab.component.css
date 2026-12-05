@@ -493,3 +493,11 @@ pre {
     flex-basis: 100%;
   }
 }
+
+.simulation-fixture-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.simulation-fixture-panel[hidden] {
+  display: none;
+}

@@ -53,15 +53,68 @@
             <p>{{ record.sponsor_public_summary }}</p>
             <p>{{ record.sponsor_message }}</p>
           </article>
+          @if (mediaPlan(); as plan) {
+            <section
+              data-og7="sandbox-review-media"
+              [attr.aria-label]="t('mediaTitle')"
+            >
+              <h4>{{ t('mediaTitle') }}</h4>
+              @for (item of plan.candidates; track item.asset.id) {
+                <figure>
+                  @if (
+                    mediaPreviews.previews()[
+                      mediaPreviews.key(item.asset.id, item.asset.version)
+                    ];
+                    as preview
+                  ) {
+                    @if (preview.url) {
+                      <img
+                        [src]="preview.url"
+                        [alt]="item.asset.originalFilename"
+                        (load)="mediaLoaded(item.asset.id, item.asset.version)"
+                        (error)="mediaFailed(item.asset.id, item.asset.version)"
+                      />
+                    } @else {
+                      <p role="alert">{{ t('mediaUnavailable') }}</p>
+                    }
+                  }
+                  <figcaption>{{ item.asset.originalFilename }}</figcaption>
+                  @if (item.asset.usage?.credit) {
+                    <p>
+                      {{ t('mediaCredit') }} : {{ item.asset.usage?.credit }}
+                    </p>
+                  }
+                  @if (item.asset.usage?.restrictions) {
+                    <p>
+                      {{ t('mediaRestrictions') }} :
+                      {{ item.asset.usage?.restrictions }}
+                    </p>
+                  }
+                </figure>
+              }
+              @if (plan.summary.blocked || plan.summary.notProcessable) {
+                <p role="alert">{{ t('mediaBlocked') }}</p>
+              }
+            </section>
+          }
           <p class="limit">{{ t('sourceLimit') }}</p>
           <button
             class="admin-button admin-button--primary"
             type="button"
             data-og7="sandbox-source-review"
-            [disabled]="!canAct()"
+            [disabled]="
+              !canAct() ||
+              (record.sponsor_review_status !== 'approved' && !mediaReady())
+            "
             (click)="review()"
           >
-            {{ t('review') }}
+            {{
+              t(
+                record.sponsor_review_status === 'approved'
+                  ? 'title.review'
+                  : 'review'
+              )
+            }}
           </button>
         }
       } @else if (stage === 'adoption') {

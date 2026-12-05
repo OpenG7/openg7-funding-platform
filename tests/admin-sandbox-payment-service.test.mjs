@@ -168,6 +168,139 @@ test('retained orders read receipts before provider retry and refuse mismatched 
   }
 });
 
+test('opening a sandbox dossier selects its native record without starting the payment guide or replaying Checkout', async (t) => {
+  for (const kind of ['personal_support', 'sponsorship_interest']) {
+    for (const initiallyEnabled of [false, true]) {
+      await t.test(`${kind}, guide enabled: ${initiallyEnabled}`, async () => {
+        const enabled = signal(initiallyEnabled);
+        const navigations = [];
+        const reads = [];
+        const journey = {
+          contributionId: '20000000-0000-4000-8000-000000000001',
+          contributionType: kind,
+          paymentStatus: 'paid',
+          amountMinor: 2500,
+          currency: 'CAD',
+          reference: 'SYNTHETIC-DOSSIER',
+          steps: [],
+          state: 'complete',
+          completed: 1,
+          total: 1,
+          next: null
+        };
+        const bookmark = { contributionId: 'previously-followed-record' };
+        TestBed.configureTestingModule({
+          providers: [
+            {
+              provide: FundingService,
+              useValue: {
+                startCheckout: () =>
+                  assert.fail('Opening a dossier must not create Checkout')
+              }
+            },
+            {
+              provide: FundingAdminService,
+              useValue: {
+                identity: signal(null),
+                sessionGeneration: signal(0),
+                getSavedAdminToken: () => '',
+                getContributions: async () => {
+                  reads.push('contributions');
+                  return {
+                    contributions: [
+                      {
+                        id: journey.contributionId,
+                        stripe_session_id: 'cs_test_dossier',
+                        payment_status: 'paid',
+                        currency: 'CAD'
+                      }
+                    ]
+                  };
+                },
+                getPaymentJourney: async () => {
+                  reads.push('journey');
+                  return { status: 'ok', journey };
+                }
+              }
+            },
+            {
+              provide: AdminGuidanceService,
+              useValue: {
+                enabled,
+                bookmark,
+                toggle: () => enabled.update((value) => !value),
+                followPayment: () =>
+                  assert.fail('The payment guide is a separate action')
+              }
+            },
+            { provide: FundingI18nService, useValue: {} },
+            {
+              provide: Router,
+              useValue: {
+                navigate: async (...args) => {
+                  navigations.push(args);
+                  return true;
+                }
+              }
+            }
+          ]
+        });
+        try {
+          const sandbox = TestBed.inject(AdminSandboxService);
+          await sandbox.openDossier();
+          assert.deepEqual(navigations, []);
+          assert.equal(enabled(), initiallyEnabled);
+          sandbox.available.set(true);
+          sandbox.pending.set({
+            checkoutId: 'cs_test_dossier',
+            kind,
+            amountMinor: 2500,
+            publicConsent: true
+          });
+          sandbox.accepted.set(true);
+          await sandbox.create();
+          assert.equal(
+            sandbox.journey()?.contributionId,
+            journey.contributionId
+          );
+          const readsBeforeNavigation = [...reads];
+          await sandbox.openDossier();
+          assert.deepEqual(
+            navigations,
+            kind === 'personal_support'
+              ? [
+                  [
+                    ['/admin/fundraiser/contributions'],
+                    {
+                      queryParams: { contributionId: journey.contributionId },
+                      fragment: 'contribution-detail'
+                    }
+                  ]
+                ]
+              : [
+                  [
+                    ['/admin/fundraiser/sponsors'],
+                    {
+                      queryParams: {
+                        sponsorshipId: journey.contributionId,
+                        tab: 'overview'
+                      }
+                    }
+                  ]
+                ]
+          );
+          assert.equal(enabled(), false);
+          assert.equal(bookmark.contributionId, 'previously-followed-record');
+          assert.deepEqual(reads, readsBeforeNavigation);
+          assert.equal(sandbox.pending().checkoutId, 'cs_test_dossier');
+        } finally {
+          TestBed.resetTestingModule();
+        }
+      });
+    }
+  }
+});
+
 test('sandbox sponsorship defaults and removed presets quote the displayed 5 CAD amount, while choosing 10 CAD revokes acceptance', async (t) => {
   const quotedAmounts = [];
   TestBed.configureTestingModule({

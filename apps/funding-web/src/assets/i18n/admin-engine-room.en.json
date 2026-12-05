@@ -1,5 +1,9 @@
 {
   "simulation": {
+    "dossier": {
+      "badge": "Sandbox · Synthetic data",
+      "back": "Back to Simulation"
+    },
     "decision": {
       "eyebrow": "Your decision",
       "title": {
@@ -8,7 +12,7 @@
         "authorization": "Authorize one simulated delivery"
       },
       "help": {
-        "review": "Read the synthetic record, then confirm whether its content can be accepted.",
+        "review": "Review the synthetic profile, its photos and logo, then confirm their approval together.",
         "adoption": "Compare the texts prepared for the website, Facebook and LinkedIn. Adopting them remains private.",
         "authorization": "Check the text, destination and date. You authorize one delivery at a time."
       },
@@ -26,7 +30,12 @@
       "unavailable": "This step could not be read. Refresh before deciding.",
       "uncertain": "The result still needs checking. Read it again before making another decision.",
       "refresh": "Read this step again",
-      "review": "Examine and validate the record",
+      "review": "Approve the profile, photos and logo",
+      "mediaTitle": "Photos and logo included in this approval",
+      "mediaCredit": "Credit",
+      "mediaRestrictions": "Restrictions to review before approval",
+      "mediaUnavailable": "Preview unavailable. Refresh before approving.",
+      "mediaBlocked": "Some media cannot be approved. Review their rights and restrictions in the dossier.",
       "sourceLimit": "Validating the record publishes nothing and does not make images public.",
       "simulated": "Simulated delivery",
       "scheduled": "Scheduled date:",
@@ -36,8 +45,13 @@
       "authorizationFailed": "The decision could not be confirmed. Read the state again before continuing."
     },
     "fixture": {
+      "toggle": "Prepare a demo profile",
+      "editIdentity": "Edit contact details",
+      "summary": "Private content to review. No payment, email or publication.",
+      "details": "Learn more",
+
       "title": "Prepare a complete fictitious profile",
-      "scope": "Add a demonstration company, contact details and text, then a logo and two test visuals. Existing fields and media are preserved.",
+      "scope": "Fills empty fields and adds demo visuals while preserving existing content.",
       "confirm": "I authorize filling empty fields with fictitious data and adding private test visuals for review. I retain approval of the content and each image.",
       "fill": "Fill with fictitious data",
       "refresh": "Read the receipt again",

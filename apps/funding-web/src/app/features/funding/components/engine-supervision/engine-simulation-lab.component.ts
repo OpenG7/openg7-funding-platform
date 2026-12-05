@@ -1,4 +1,5 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  signal,
   viewChild
 } from '@angular/core';
 import type { AdminPaymentJourneyStep } from '@openg7/funding-core';
@@ -27,6 +29,7 @@ import { EngineSimulationConfigurationComponent } from './engine-simulation-conf
   selector: 'openg7-engine-simulation-lab',
   standalone: true,
   imports: [
+    RouterLink,
     NgTemplateOutlet,
     EngineSimulationConfigurationComponent,
     AdminStatusLightComponent,
@@ -60,6 +63,7 @@ export class EngineSimulationLabComponent {
   });
   readonly footer = viewChild<TemplateRef<unknown>>('footer');
   readonly configuration = viewChild(EngineSimulationConfigurationComponent);
+  readonly fixtureExpanded = signal(false);
   readonly fixture = viewChild(EngineSandboxFixtureComponent);
   readonly decision = viewChild(EngineSandboxDecisionComponent);
   readonly humanStep = computed(

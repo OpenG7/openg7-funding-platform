@@ -1,5 +1,9 @@
 {
   "simulation": {
+    "dossier": {
+      "badge": "Bac à sable · Données fictives",
+      "back": "Retour à Simulation"
+    },
     "decision": {
       "eyebrow": "À vous de décider",
       "title": {
@@ -8,7 +12,7 @@
         "authorization": "Autoriser une diffusion simulée"
       },
       "help": {
-        "review": "Lisez la fiche fictive, puis confirmez si son contenu peut être accepté.",
+        "review": "Examinez la fiche fictive, ses photos et son logo, puis confirmez leur approbation ensemble.",
         "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
         "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois."
       },
@@ -26,7 +30,12 @@
       "unavailable": "Cette étape n’a pas pu être relue. Actualisez avant de décider.",
       "uncertain": "Le résultat reste à vérifier. Relisez-le avant toute nouvelle décision.",
       "refresh": "Relire cette étape",
-      "review": "Examiner et valider la fiche",
+      "review": "Valider la fiche, les photos et le logo",
+      "mediaTitle": "Photos et logo inclus dans la validation",
+      "mediaCredit": "Crédit",
+      "mediaRestrictions": "Restrictions à examiner avant validation",
+      "mediaUnavailable": "Aperçu indisponible. Actualisez avant de valider.",
+      "mediaBlocked": "Certains médias ne peuvent pas être approuvés. Examinez leurs droits et leurs restrictions dans le dossier.",
       "sourceLimit": "Valider la fiche ne publie rien et ne rend pas les images publiques.",
       "simulated": "Envoi simulé",
       "scheduled": "Date prévue :",
@@ -36,8 +45,13 @@
       "authorizationFailed": "La décision n’a pas été confirmée. Relisez l’état avant de poursuivre."
     },
     "fixture": {
+      "toggle": "Préparer une fiche de démonstration",
+      "editIdentity": "Modifier les coordonnées",
+      "summary": "Contenus privés à vérifier. Aucun paiement, courriel ou publication.",
+      "details": "En savoir plus",
+
       "title": "Préparer une fiche fictive complète",
-      "scope": "Ajoutez une entreprise, des coordonnées et des textes de démonstration, puis un logo et deux visuels de test. Les champs déjà remplis et les médias existants sont conservés.",
+      "scope": "Complète les champs vides et ajoute des visuels de démonstration, en conservant le contenu existant.",
       "confirm": "J’autorise ce remplissage fictif des champs vides et l’ajout de visuels privés à examiner. Je garde la validation du contenu et de chaque image.",
       "fill": "Remplir avec des données fictives",
       "refresh": "Relire le reçu",

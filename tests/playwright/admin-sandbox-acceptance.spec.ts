@@ -394,12 +394,22 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
     await supplier.close();
     await page.bringToFront();
   }
-  await hook(page, 'sandbox-payment-open-journey').click();
+  await page.locator('[data-og7="simulation-open-dossier"]').click();
   await expect(page).toHaveURL(
-    origin + '/admin/fundraiser/attention?paymentJourney=' + companyId
+    origin +
+      '/admin/fundraiser/sponsors?sponsorshipId=' +
+      companyId +
+      '&tab=overview'
   );
-  await expect(hook(page, 'payment-journey-next')).toBeVisible();
-  await expect(hook(page, 'payment-journey-complete')).toHaveCount(0);
+  await expect(
+    page.locator('[data-og7="simulation-dossier-banner"]')
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-og7="admin-guidance-panel"]')
+  ).not.toBeVisible();
+  await expect(
+    page.locator('openg7-admin-sponsor-detail-header')
+  ).toContainText(company.public_reference!);
   const companyJourneyResponse = await page.request.get(
     '/api/admin/payment-journey',
     { params: { contributionId: companyId } }
@@ -418,4 +428,11 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   await page.screenshot({
     path: info.outputPath('sandbox-company-obligations-pending.png')
   });
+  await page.locator('[data-og7="simulation-return"]').click();
+  await expect(page.locator('[data-og7="simulation-lab"]')).toBeVisible();
+  await expect(hook(page, 'sandbox-payment-state')).toHaveAttribute(
+    'data-contribution-id',
+    companyId
+  );
+  expect((await contributions()).contributions).toHaveLength(2);
 });

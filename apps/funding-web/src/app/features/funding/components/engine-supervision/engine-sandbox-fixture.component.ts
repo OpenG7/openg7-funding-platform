@@ -111,7 +111,11 @@ const uuid =
           >{{ t('open') }}</a
         >
       }
-      <p>{{ t('limit') }}</p>
+      <p>{{ t('summary') }}</p>
+      <details>
+        <summary>{{ t('details') }}</summary>
+        <p>{{ t('limit') }}</p>
+      </details>
     </section>
   `
 })

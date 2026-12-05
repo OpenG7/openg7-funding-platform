@@ -135,6 +135,7 @@
         <ng-container
           *ngIf="selectedSponsorship() as selected; else noSelection"
         >
+          <openg7-engine-sandbox-dossier-banner />
           <openg7-admin-sponsor-detail-header
             *ngIf="selectedSponsorDetailHeader() as detailHeader"
             [detail]="detailHeader"

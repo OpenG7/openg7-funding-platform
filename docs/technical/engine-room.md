@@ -11,6 +11,13 @@ ou au choix explicite d’un nouveau scénario. Le lancement, placé dans le pie
 fixe, conserve les lectures de reçu avant toute nouvelle tentative.
 Après paiement, **Remplir avec des données fictives** complète les champs vides
 et prépare des médias privés à examiner, sans autorisation de publication.
+Cette préparation est repliée dans l’étape **Fiche du commanditaire**, derrière
+**Préparer une fiche de démonstration**; son autorisation reste décochée au départ.
+La validation initiale **Valider la fiche, les photos et le logo** présente les
+médias et réutilise l’approbation groupée native avec son plan et son reçu.
+Un média bloqué empêche l’approbation globale; une réponse perdue se réconcilie
+par lecture du reçu, sans renvoi automatique de la commande. Les états du circuit
+restent issus du serveur et la publication nécessite une autorisation distincte.
 Le [préremplissage et ses reçus](../operations/admin-sandbox.md#préremplir-une-commandite-fictive)
 restent réservés à la pile jetable avec Preflight et stockage local.
 Son panneau réutilise le service et les contrôles de la
@@ -29,6 +36,11 @@ motif confirme un traitement en cours; une simple attente ne l’active pas.
 Le guide de commandite n’apparaît pas pour un soutien personnel. Les commandes
 restent accessibles dans le pied fixe; l’aide et le processus de référence sont
 distincts du circuit réel. Une nouvelle simulation conserve le dossier précédent.
+**Ouvrir le dossier** rejoint directement la contribution sélectionnée ou la vue
+d’ensemble de la commandite, sans ouvrir le Guide administratif. La fiche porte
+le repère **Bac à sable · Données fictives** dans l’environnement isolé et propose
+**Retour à Simulation**, qui rouvre la turbine sur le même paiement.
+Le suivi du parcours par le Guide reste une action distincte du contrôleur virtuel.
 Le pourcentage correspond à `completed / total` (y compris les étapes sans action
 requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et

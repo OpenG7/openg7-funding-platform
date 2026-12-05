@@ -7,6 +7,7 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -77,6 +78,7 @@ export class AdminContributionsPageComponent implements OnInit {
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly stripeBackfill = viewChild(AdminStripeBackfillComponent);
+  private readonly detail = viewChild(AdminContributionsDetailComponent);
   readonly refreshChoicesOpen = signal(false);
   readonly adminToken = signal<string>('');
   readonly canExport = computed(
@@ -149,6 +151,19 @@ export class AdminContributionsPageComponent implements OnInit {
   });
 
   constructor() {
+    let focusedId: string | null = null;
+    afterRenderEffect(() => {
+      const selectedId = this.selectedContributionView()?.id;
+      const detail = this.detail();
+      if (!selectedId || !detail) return;
+      if (
+        this.route.snapshot.fragment === 'contribution-detail' &&
+        focusedId !== selectedId
+      ) {
+        focusedId = selectedId;
+        detail.focus();
+      }
+    });
     let identity = this.admin.identity();
     let sessionGeneration = this.admin.sessionGeneration();
     effect(() => {

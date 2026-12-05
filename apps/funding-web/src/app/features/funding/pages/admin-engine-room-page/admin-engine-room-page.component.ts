@@ -677,6 +677,10 @@ export class AdminEngineRoomPageComponent {
   };
   constructor() {
     registerAdminEngineRoomTranslations();
+    afterNextRender(() => {
+      if (this.params().get('simulation') === '1')
+        this.simulationOpen.set(true);
+    });
     effect(() => {
       this.measurementContext();
       untracked(() => {
