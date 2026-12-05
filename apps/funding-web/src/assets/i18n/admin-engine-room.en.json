@@ -51,7 +51,7 @@
       "details": "Learn more",
       "title": "Prepare a complete fictitious profile",
       "scope": "Fills empty fields and adds demo visuals while preserving existing content.",
-      "confirm": "I authorize filling empty fields with synthetic data and adding private visuals for review.",
+      "confirm": "I authorize filling empty fields with synthetic data and preparing private visuals with their descriptions and simulated usage rights.",
       "fill": "Fill with fictitious data",
       "refresh": "Read the receipt again",
       "refreshTarget": "Refresh the profile",
@@ -59,7 +59,7 @@
       "fields": "fields filled",
       "assets": "private media added",
       "skipped": "additions skipped to preserve existing data",
-      "limit": "These visuals are demonstration illustrations, not photos of real clients. They stay private; usage rights and moderation are never granted automatically. The public logo address may remain empty before approval. No payment, email or social delivery starts here.",
+      "limit": "These locally generated illustrations receive descriptions and synthetic usage rights. They remain private until Approve all is clicked. Ordinary uploads receive no automatic rights. No payment, email or social delivery starts here.",
       "states": {
         "checking": "Checking profile preparation…",
         "ready": "Ready to generate.",
@@ -72,7 +72,7 @@
       },
       "assistedTitle": "Assisted fill",
       "generate": "Generate the synthetic profile",
-      "humanValidation": "I retain approval of the content and each image.",
+      "humanValidation": "I review the content, then Approve all reviews the synthetic visuals in one click.",
       "guarantees": {
         "emptyOnly": "Fill empty fields only.",
         "privateVisuals": "Add private demonstration visuals.",
@@ -83,7 +83,7 @@
       "pause": "Pause the guide",
       "privateTitle": "Private content to review",
       "noExternalEffect": "No payment, email or publication.",
-      "reviewRemaining": "The content, photos and logo still need review."
+      "reviewRemaining": "The content still needs review. Approve all reviews the synthetic media in one click."
     },
     "configuration": {
       "title": "Scenario configuration",

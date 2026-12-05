@@ -1253,3 +1253,43 @@ test('sandbox shortcut never plans from cached media when the fresh read fails',
   assert.equal(f.calls.executes.length, 0);
   f.model.dispose();
 });
+
+test('one sandbox click rereads, plans and executes once with the native confirmation', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  await Promise.all([f.model.prepareAndConfirm(), f.model.prepareAndConfirm()]);
+  assert.equal(f.calls.plans.length, 1);
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.executes[0].humanReviewed, true);
+  assert.equal(f.model.receipt().status, 'completed');
+  assert.equal(f.calls.thumbnails.length, 0);
+  f.model.dispose();
+});
+
+test('one-click sandbox approval never executes a partly blocked manifest', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.state.plan.candidates[0].classification = 'blocked';
+  f.state.plan.candidates[0].reasons = ['MEDIA_USAGE_CONFIRMATION_REQUIRED'];
+  f.state.plan.summary.eligible--;
+  f.state.plan.summary.blocked++;
+  await f.model.prepareAndConfirm();
+  assert.equal(f.calls.executes.length, 0);
+  assert.equal(f.model.opened(), true);
+  f.model.dispose();
+});
+
+test('a lost one-click approval response stays unresolved and another click sends no second POST', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.ports.admin.mediaApproveAllExecute = async (request) => {
+    f.calls.executes.push(request);
+    throw new Error('Synthetic lost response');
+  };
+  await f.model.prepareAndConfirm();
+  assert.equal(f.model.unresolved(), true);
+  await f.model.prepareAndConfirm();
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.plans.length, 1);
+  f.model.dispose();
+});

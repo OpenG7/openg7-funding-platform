@@ -205,6 +205,22 @@ export class MediaReviewApproveAll {
     }
   }
 
+  /** One explicit sandbox click; blocked or uncertain plans never execute automatically. */
+  async prepareAndConfirm(): Promise<void> {
+    if (!this.canOpen()) return;
+    const generation = this.generation;
+    await this.prepare();
+    if (
+      !this.current(generation) ||
+      !this.canConfirm() ||
+      this.unchanged().some(
+        (item) => item.classification !== 'already_approved'
+      )
+    )
+      return;
+    await this.confirm();
+  }
+
   async confirm(): Promise<void> {
     const plan = this.plan();
     if (plan && Date.parse(plan.expiresAt) <= Date.now()) {

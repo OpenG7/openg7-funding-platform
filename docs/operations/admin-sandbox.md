@@ -29,10 +29,13 @@ L’étape **Photos et logo** affiche **OK** lorsque son inventaire est vide et
 qu’aucune image n’est requise, ou lorsque tous ses médias sont approuvés.
 **Tout approuver** reste visible tant que des médias restent à examiner. Un
 reçu incertain reste consultable ; une lecture en échec ne vaut pas validation.
+Dans la sandbox, ce clic prépare le plan serveur puis approuve directement
+tous les médias admissibles, sans confirmation supplémentaire. Un plan bloqué
+ou un reçu incertain n’est jamais exécuté ou rejoué automatiquement.
 Un carrousel de miniatures privées accompagne le bouton et reste consultable
 après approbation. Il défile manuellement au toucher, avec les flèches ou au
 clavier ; ses repères distinguent les médias approuvés de ceux à examiner.
-Le consentement public du dossier ne confirme pas les droits d’usage des médias.
+Le consentement public du dossier ne confirme pas les droits d’usage des imports.
 Si aucun fichier n’est admissible, le raccourci présente les motifs serveur
 (droits, descriptions, etc.) et ouvre l’accès à la médiathèque pour les examiner.
 
@@ -52,7 +55,12 @@ Le guide doit être en pause pendant cette préparation.
 Un logo et deux illustrations PNG marquées **SIMULATION** passent par le
 téléversement natif : décodage, transformation, quota, stockage privé et reçu.
 Un logo existant n’est jamais remplacé; des photos fournies par une personne
-empêchent l’ajout des photos de démonstration. Les droits restent à confirmer
+empêchent l’ajout des photos de démonstration. Les nouveaux visuels générés
+reçoivent leurs textes alternatifs et des droits fictifs audités dès leur création.
+Cette préparation vérifie les octets générés par le dépôt et un dossier CAD payé
+par le Stripe simulé ; elle est désactivée hors de la pile isolée. Les imports
+ordinaires et les fichiers préexistants gardent leurs droits et descriptions.
+Les médias restent privés et non approuvés jusqu’au clic explicite. Les droits des imports restent à confirmer
 et chaque média reste à examiner. Aucune adresse publique n’est créée avant
 validation, même si la fiche indique encore « Adresse du logo : non renseigné ».
 

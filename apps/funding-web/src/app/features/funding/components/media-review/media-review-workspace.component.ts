@@ -92,6 +92,7 @@ export class MediaReviewWorkspaceComponent {
   readonly headingLevel = input<3 | 4>(3);
   readonly disabled = input(false);
   readonly approvalShortcut = input(false);
+  readonly singleClickApproval = input(false);
   readonly refreshToken = input<unknown>();
   readonly hasUnapprovedMedia = computed(() =>
     this.c.assets().some((asset) => asset.reviewStatus !== 'approved')
@@ -864,7 +865,9 @@ export class MediaReviewWorkspaceComponent {
     )
       return;
     this.approveAllOpener = this.document.activeElement as HTMLElement | null;
-    await this.approveAll.prepare();
+    if (this.approvalShortcut() && this.singleClickApproval())
+      await this.approveAll.prepareAndConfirm();
+    else await this.approveAll.prepare();
   }
   closeApproveAll(): void {
     if (this.approveAll.busy()) return;

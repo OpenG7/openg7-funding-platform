@@ -505,20 +505,8 @@ for (const locale of ['fr-CA', 'en'])
         await shortcut.focus();
         await page.keyboard.press('Enter');
         await expect(
-          page.locator('[data-og7="media-approve-all-question"]')
-        ).toContainText(
-          locale === 'en'
-            ? 'Approve the 3 eligible media items?'
-            : 'Approuver les 3 médias admissibles ?'
-        );
-        await expect(
-          page.locator('[data-og7="media-approve-all-candidates"]')
+          page.locator('[data-og7="media-approve-all-confirm"]')
         ).toHaveCount(0);
-        expect(executions).toBe(0);
-        await page.locator('[data-og7="media-approve-all-cancel"]').click();
-        await expect(shortcut).toBeFocused();
-        await shortcut.click();
-        await page.locator('[data-og7="media-approve-all-confirm"]').click();
         await expect(
           page.locator('[data-og7="media-approve-all-receipt"]')
         ).toBeVisible();

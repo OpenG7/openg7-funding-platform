@@ -242,6 +242,7 @@
                             <openg7-media-review-workspace
                               [contributionId]="journey.contributionId"
                               [approvalShortcut]="true"
+                              [singleClickApproval]="sandbox.available()"
                               [refreshToken]="journey"
                               (workspaceRead)="mediaInventory.set($event)"
                               [disabled]="

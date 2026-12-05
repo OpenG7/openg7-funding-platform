@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import sharp from 'sharp';
 import { SponsorMediaUploadService } from '../../dist/apps/funding-api/src/sponsor-media-upload.service.js';
+import { sandboxFixtureImage } from '../../dist/apps/funding-api/src/sandbox-fixture-images.js';
+import { SponsorMediaWorkspaceService } from '../../dist/apps/funding-api/src/sponsor-media-workspace/service.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 
 test(
@@ -53,6 +55,108 @@ test(
     });
     const count = async (sql, params = []) =>
       Number((await pool.query(sql, params)).rows[0].n);
+    await t.test(
+      'only enabled sandbox-generated images receive synthetic descriptions and rights before native review',
+      async () => {
+        const id = await contribution();
+        await pool.query(
+          'UPDATE fund_contributions SET stripe_session_id=$2 WHERE id=$1',
+          [id, 'cs_test_stub_' + randomUUID().replaceAll('-', '')]
+        );
+        const synthetic = new SponsorMediaUploadService(pool, storage, {
+          maxUploadBytes: 1024 * 1024,
+          maxSupportingImages: 5,
+          sandboxFixturesEnabled: true
+        });
+        const request = {
+          ...input(id),
+          fillOnly: true,
+          filename: 'sandbox-demo-logo.png',
+          kind: 'logo',
+          bytes: await sandboxFixtureImage(0)
+        };
+        const written = writes.length;
+        await assert.rejects(service.uploadSandboxFixture(request, actor), {
+          code: 'SANDBOX_FIXTURE_DISABLED'
+        });
+        await assert.rejects(
+          synthetic.uploadSandboxFixture({ ...request, bytes }, actor),
+          { code: 'SANDBOX_FIXTURE_IMAGE_REQUIRED' }
+        );
+        await assert.rejects(
+          synthetic.uploadSandboxFixture(
+            { ...request, contributionId: await contribution() },
+            actor
+          ),
+          { code: 'SANDBOX_FIXTURE_TARGET_REQUIRED' }
+        );
+        assert.equal(writes.length, written);
+        const assets = [];
+        for (let index = 0; index < 3; index++) {
+          const item = {
+            ...request,
+            requestId: randomUUID(),
+            kind: index === 0 ? 'logo' : 'supporting_image',
+            filename:
+              index === 0
+                ? 'sandbox-demo-logo.png'
+                : `sandbox-demo-photo-${index}.png`,
+            bytes: await sandboxFixtureImage(index)
+          };
+          const result = await synthetic.uploadSandboxFixture(item, actor);
+          assert.ok(result.asset.altText);
+          assert.equal(result.asset.usage.state, 'confirmed');
+          assert.match(result.asset.usage.credit, /Sandbox/);
+          assert.equal(result.asset.reviewStatus, 'pending_review');
+          assert.equal(result.asset.publicUrl, null);
+          assert.deepEqual(
+            await synthetic.uploadSandboxFixture(item, actor),
+            result
+          );
+          assets.push(result.asset);
+        }
+        const workspace = new SponsorMediaWorkspaceService(pool, {
+          ...storage,
+          readPrivateObject: async (key) => objects.get(key) ?? null,
+          deletePublicObject: async () => {}
+        });
+        const current = await workspace.workspace(id);
+        const plan = await workspace.planApproveAll(
+          {
+            contributionId: id,
+            requestId: randomUUID(),
+            expectedRevision: current.revision
+          },
+          actor
+        );
+        assert.equal(plan.summary.eligible, 3);
+        assert.equal(plan.summary.blocked, 0);
+        assert.equal(
+          await count(
+            "SELECT count(*) AS n FROM sponsor_media_assets WHERE contribution_id=$1 AND review_status='approved'",
+            [id]
+          ),
+          0
+        );
+        assert.equal(
+          await count(
+            "SELECT count(*) AS n FROM admin_audit_log WHERE action='sponsorship.media.upload' AND metadata @> '{\"syntheticUsage\":true}'::jsonb AND entity_id=ANY($1::text[])",
+            [assets.map((asset) => asset.id)]
+          ),
+          3
+        );
+        const ordinary = await synthetic.upload(
+          {
+            ...input(await contribution()),
+            filename: 'sandbox-demo-photo-1.png',
+            bytes: await sandboxFixtureImage(1)
+          },
+          actor
+        );
+        assert.equal(ordinary.asset.usage.state, 'needs_confirmation');
+        assert.equal(ordinary.asset.altText, null);
+      }
+    );
     await t.test(
       'concurrent attempts with one request create one asset and only clean their losing nonce',
       async () => {

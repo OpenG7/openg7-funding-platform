@@ -51,7 +51,7 @@
       "details": "En savoir plus",
       "title": "Préparer une fiche fictive complète",
       "scope": "Complète les champs vides et ajoute des visuels de démonstration, en conservant le contenu existant.",
-      "confirm": "J’autorise le remplissage fictif des champs vides et l’ajout de visuels privés à examiner.",
+      "confirm": "J’autorise le remplissage fictif des champs vides et la préparation de visuels privés avec leurs descriptions et droits simulés.",
       "fill": "Remplir avec des données fictives",
       "refresh": "Relire le reçu",
       "refreshTarget": "Actualiser la fiche",
@@ -59,7 +59,7 @@
       "fields": "champs remplis",
       "assets": "médias privés ajoutés",
       "skipped": "ajouts évités pour préserver l’existant",
-      "limit": "Les visuels sont des illustrations de démonstration, pas des photos de vrais clients. Ils restent privés, sans droits d’utilisation ni modération accordés automatiquement. L’adresse publique du logo peut rester vide avant sa validation. Aucun paiement, courriel ou envoi social ne démarre ici.",
+      "limit": "Ces illustrations générées localement reçoivent des descriptions et des droits d’usage fictifs. Elles restent privées et à approuver avec Tout approuver. Les imports ordinaires ne reçoivent aucun droit automatique. Aucun paiement, courriel ou envoi social ne démarre ici.",
       "states": {
         "checking": "Vérification du préremplissage…",
         "ready": "Prêt à générer.",
@@ -72,7 +72,7 @@
       },
       "assistedTitle": "Remplissage assisté",
       "generate": "Générer la fiche fictive",
-      "humanValidation": "Je conserve la validation du contenu et de chaque image.",
+      "humanValidation": "Je vérifie le contenu, puis Tout approuver valide les visuels fictifs en un clic.",
       "guarantees": {
         "emptyOnly": "Compléter uniquement les champs vides.",
         "privateVisuals": "Ajouter des visuels privés de démonstration.",
@@ -83,7 +83,7 @@
       "pause": "Mettre le guide en pause",
       "privateTitle": "Contenus privés à vérifier",
       "noExternalEffect": "Aucun paiement, courriel ou publication.",
-      "reviewRemaining": "Le contenu, les photos et le logo restent à examiner."
+      "reviewRemaining": "Le contenu reste à vérifier. Tout approuver valide les médias fictifs en un clic."
     },
     "configuration": {
       "title": "Configuration du scénario",

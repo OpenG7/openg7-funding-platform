@@ -64,7 +64,10 @@ type Recorded = { requestHash: string; receipt: SandboxFixtureReceipt };
 export class SandboxFixtureService {
   constructor(
     private readonly pool: Pool,
-    private readonly media: Pick<SponsorMediaUploadService, 'upload'>
+    private readonly media: Pick<
+      SponsorMediaUploadService,
+      'uploadSandboxFixture'
+    >
   ) {}
 
   private async audit(
@@ -270,7 +273,7 @@ export class SandboxFixtureService {
         '-' +
         hash.slice(20, 32);
       try {
-        const result = await this.media.upload(
+        const result = await this.media.uploadSandboxFixture(
           {
             contributionId: input.contributionId,
             requestId,

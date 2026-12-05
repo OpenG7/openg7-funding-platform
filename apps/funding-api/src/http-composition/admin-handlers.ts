@@ -785,7 +785,9 @@ export const createAdminHttpHandlers = ({
   const nativeMediaUpload = dbPool
     ? new SponsorMediaUploadService(dbPool, sponsorMediaStorage, {
         maxUploadBytes: sponsorMediaMaxBytes,
-        maxSupportingImages: sponsorMediaMaxSupportingImages
+        maxSupportingImages: sponsorMediaMaxSupportingImages,
+        sandboxFixturesEnabled:
+          sandboxFlowEnabled && sponsorMediaStorage.driver === 'local'
       })
     : null;
   const handleMediaUpload = createSponsorMediaUploadHttpHandler({
