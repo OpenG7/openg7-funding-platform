@@ -245,6 +245,18 @@ summary {
     padding-top: 1rem;
   }
 }
+.workshop-guided .workshop-layout {
+  display: block;
+}
+.workshop-guided [hidden] {
+  display: none;
+}
+.workshop-guided .variants {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workshop-guided .workshop-actions:has(button[hidden]:only-child) {
+  display: none;
+}
 @media (max-width: 480px) {
   .workshop {
     padding: 1rem;

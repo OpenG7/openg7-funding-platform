@@ -56,6 +56,7 @@ export class AdminSandboxFlowService {
   readonly capability = signal<SandboxFlowCapability | null>(null);
   readonly phase = signal<Phase>('idle');
   readonly busy = signal(false);
+  readonly humanBusy = signal(false);
   readonly active = signal(false);
   readonly accepted = signal(false);
   readonly checkpoint = signal<Checkpoint | null>(null);
@@ -270,7 +271,13 @@ export class AdminSandboxFlowService {
 
   /** Called only while this guided recipe is explicitly running; GET observations never replay a command. */
   async advance(): Promise<void> {
-    if (!this.active() || this.busy() || !this.bound() || !this.eligible())
+    if (
+      !this.active() ||
+      this.busy() ||
+      this.humanBusy() ||
+      !this.bound() ||
+      !this.eligible()
+    )
       return;
     const generation = this.generation;
     const session = this.session();
@@ -411,7 +418,9 @@ export class AdminSandboxFlowService {
         adopted.provenance.provider !== 'mock'
       )
         throw new Error('FLOW_UNAVAILABLE');
-      this.phase.set('scheduling');
+      // Keep an open human review stable during the periodic observation.
+      if (!['authorization', 'sending'].includes(this.phase()))
+        this.phase.set('scheduling');
       const state = await read(
         async () =>
           (await this.admin.publicationAutomation(undefined, {

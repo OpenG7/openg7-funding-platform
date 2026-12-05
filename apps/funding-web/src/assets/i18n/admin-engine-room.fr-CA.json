@@ -1,5 +1,40 @@
 {
   "simulation": {
+    "decision": {
+      "eyebrow": "À vous de décider",
+      "title": {
+        "review": "Vérifier la fiche",
+        "adoption": "Revoir les textes proposés",
+        "authorization": "Autoriser une diffusion simulée"
+      },
+      "help": {
+        "review": "Lisez la fiche fictive, puis confirmez si son contenu peut être accepté.",
+        "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
+        "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois."
+      },
+      "open": {
+        "review": "Vérifier la fiche ici",
+        "adoption": "Revoir les textes ici",
+        "authorization": "Vérifier le prochain envoi"
+      },
+      "next": {
+        "review": "Ensuite : le guide prépare les textes avec Preflight. Si les textes changent, une nouvelle vérification de la fiche sera demandée.",
+        "adoption": "Ensuite : vérifiez les changements de la fiche. Le guide préparera les deux envois simulés.",
+        "authorization": "Ensuite : vérifiez l’autre envoi. Le guide attend les reçus pour annoncer la fin du parcours."
+      },
+      "loading": "Chargement de cette étape…",
+      "unavailable": "Cette étape n’a pas pu être relue. Actualisez avant de décider.",
+      "uncertain": "Le résultat reste à vérifier. Relisez-le avant toute nouvelle décision.",
+      "refresh": "Relire cette étape",
+      "review": "Examiner et valider la fiche",
+      "sourceLimit": "Valider la fiche ne publie rien et ne rend pas les images publiques.",
+      "simulated": "Envoi simulé",
+      "scheduled": "Date prévue :",
+      "confirm": "J’ai vérifié ce texte, cette destination et cette date pour cet envoi simulé.",
+      "approve": "Autoriser cet envoi simulé",
+      "deliveryLimit": "Cette décision concerne uniquement l’envoi affiché. Aucun réseau social réel n’est contacté dans ce bac à sable.",
+      "authorizationFailed": "La décision n’a pas été confirmée. Relisez l’état avant de poursuivre."
+    },
     "fixture": {
       "title": "Préparer une fiche fictive complète",
       "scope": "Ajoutez une entreprise, des coordonnées et des textes de démonstration, puis un logo et deux visuels de test. Les champs déjà remplis et les médias existants sont conservés.",
@@ -76,6 +111,7 @@
       "launch": "Lancer la simulation"
     },
     "fullFlow": {
+      "summary": "Voir le parcours et ses reçus",
       "title": "Parcours guidé jusqu’à la diffusion simulée",
       "scope": "Une commandite texte de 15 CAD, puis un envoi individuel simulé sur Facebook OpenG7 et LinkedIn OpenG7. Les passages collectifs et la visibilité du site ne sont pas réalisés par ce scénario.",
       "requirements": "Pour cet essai, créez une commandite de 15 CAD avec le consentement public, dans le bac à sable Preflight lancé par yarn 6. Le compte propriétaire est requis.",
@@ -101,11 +137,11 @@
       "phases": {
         "idle": "Prêt à lancer le scénario.",
         "profile": "Le système complète la fiche fictive.",
-        "review": "À vous : examinez et approuvez le dossier. Revenez ensuite dans cet onglet.",
+        "review": "À vous : vérifiez la fiche dans le panneau en haut de cette fenêtre.",
         "preparing": "Le système attend la préparation Preflight. Aucune autorisation de publication n’est donnée.",
-        "adoption": "À vous : examinez la proposition Preflight et adoptez le texte. Revenez ensuite dans cet onglet.",
+        "adoption": "À vous : examinez et adoptez les textes proposés dans cette fenêtre.",
         "scheduling": "Le moteur prépare les envois simulés et leur horaire. Cela peut prendre une minute.",
-        "authorization": "À vous : examinez le contenu, la destination et la date de chaque envoi, puis autorisez-les dans leur écran habituel.",
+        "authorization": "À vous : vérifiez et autorisez l’envoi affiché. Le suivant sera présenté séparément.",
         "sending": "Les envois sont autorisés. Le moteur attend leur horaire et leur confirmation simulée.",
         "complete": "Les deux diffusions individuelles simulées sont confirmées. Aucun envoi réel ni réalisation des autres engagements n’est prouvé.",
         "paused": "L’accompagnement est en pause. La reprise commence par relire les faits.",

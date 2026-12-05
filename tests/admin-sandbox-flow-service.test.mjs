@@ -179,6 +179,70 @@ function fixture() {
   };
 }
 
+test('an open human decision prevents the recipe from issuing automatic commands', async (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  f.flow.humanBusy.set(true);
+  f.flow.accepted.set(true);
+  await f.flow.start();
+  await f.flow.advance();
+  assert.deepEqual(f.calls, []);
+  f.flow.humanBusy.set(false);
+  await f.flow.advance();
+  assert.equal(f.calls[0][0], 'profile');
+});
+
+test('periodic reads keep a delivery review mounted until its state is known', async (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  Object.assign(f.record, {
+    sponsor_details_admin_completed_at: 'synthetic-confirmation',
+    sponsor_public_summary: 'Synthetic text',
+    sponsor_public_slug: 'synthetic',
+    sponsor_review_status: 'approved'
+  });
+  f.options.reviewCurrent = true;
+  f.workshop.proposal = {
+    adoptedAt: 'synthetic-adoption',
+    provenance: { simulated: true, provider: 'mock' }
+  };
+  f.state.workerEnabled = true;
+  f.state.deliveries = f.state.feeds.map((feed, index) => ({
+    id: 'job-' + index,
+    feedId: feed.id,
+    publicationFormat: 'individual_text',
+    status: 'draft',
+    mode: 'mock',
+    sponsors: [{ id }],
+    scheduledAt: new Date(Date.now() + 60000).toISOString(),
+    externalPostId: null
+  }));
+  f.flow.accepted.set(true);
+  await f.flow.start();
+  assert.equal(f.flow.phase(), 'authorization');
+  let release;
+  let started;
+  const reading = new Promise((resolve) => {
+    started = resolve;
+  });
+  f.admin.publicationAutomation = async () => {
+    started();
+    return new Promise((resolve) => {
+      release = () => resolve(structuredClone(f.state));
+    });
+  };
+  const pending = f.flow.advance();
+  await reading;
+  try {
+    assert.equal(f.flow.phase(), 'authorization');
+  } finally {
+    release();
+    await pending;
+  }
+  assert.equal(f.flow.phase(), 'authorization');
+  assert.deepEqual(f.calls, []);
+});
+
 test('complete recipe stops at each human decision and only finishes after two mock delivery receipts', async (t) => {
   const f = fixture();
   t.after(() => TestBed.resetTestingModule());

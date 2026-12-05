@@ -5,6 +5,9 @@
       t(sandbox.journey() ? 'console.identity' : 'configuration.title')
     }}</small>
   </div>
+  @if (flow.bound()) {
+    <openg7-engine-sandbox-decision />
+  }
   <div class="simulation-workspace">
     @if (sandbox.available()) {
       @if (sandbox.journey(); as journey) {
@@ -166,7 +169,9 @@
             </p>
           }
           @if (journey.contributionType === 'sponsorship_interest') {
-            <openg7-engine-sandbox-fixture />
+            @if (!flow.active()) {
+              <openg7-engine-sandbox-fixture />
+            }
             <openg7-engine-sandbox-flow
               [readFailed]="sandbox.trackingFailed()"
               [fixtureBusy]="fixture()?.commandPending() ?? false"
@@ -264,21 +269,21 @@
     @if (sandbox.available() && sandbox.journey()) {
       <nav class="simulation-actions" [attr.aria-label]="t('console.actions')">
         @if (!sandbox.trackingFailed()) {
-          @if (flow.bound() && flow.nextUrl()) {
-            <a
+          @if (humanStep()) {
+            <button
+              type="button"
               class="admin-button simulation-primary"
               data-og7="sandbox-flow-human-action"
-              [href]="flow.nextUrl()"
-              target="_blank"
-              rel="noopener noreferrer"
-              ><openg7-admin-icon name="external" />
-              {{ t('fullFlow.humanAction') }}</a
+              (click)="decision()?.focus()"
             >
+              <openg7-admin-icon name="audit" />
+              {{ t('decision.open.' + flow.phase()) }}
+            </button>
           }
           <button
             type="button"
             class="admin-button"
-            [class.simulation-primary]="!flow.bound() || !flow.nextUrl()"
+            [class.simulation-primary]="!humanStep()"
             data-og7="sandbox-payment-open-journey"
             (click)="sandbox.openJourney()"
           >

@@ -1,5 +1,6 @@
 <section
   class="workshop"
+  [class.workshop-guided]="compact()"
   data-og7="publication-workshop"
   aria-labelledby="workshop-title"
   [attr.aria-busy]="loading() || busy()"
@@ -11,7 +12,7 @@
       <p>{{ t('help') }}</p>
     </div>
     <div class="workshop-actions">
-      @if (data()?.enabled && !readOnly()) {
+      @if (!compact() && data()?.enabled && !readOnly()) {
         <button
           type="button"
           class="admin-button admin-button--primary"
@@ -52,7 +53,7 @@
     @if (!state.enabled) {
       <p data-og7="workshop-disabled">{{ t('disabled') }}</p>
     } @else {
-      @if (state.transport?.mode === 'connector') {
+      @if (!compact() && state.transport?.mode === 'connector') {
         <p role="status" data-og7="workshop-transport">
           {{
             t(
@@ -63,7 +64,7 @@
           }}
         </p>
       }
-      <dl class="metadata" data-og7="workshop-mission">
+      <dl class="metadata" data-og7="workshop-mission" [hidden]="compact()">
         <div>
           <dt>{{ t('mission.title') }}</dt>
           <dd>
@@ -139,13 +140,14 @@
                 type="button"
                 class="admin-button"
                 data-og7="workshop-preview"
+                [hidden]="compact()"
                 [attr.aria-expanded]="previewOpen()"
                 aria-controls="workshop-preview-content"
                 (click)="previewOpen.set(!previewOpen())"
               >
                 {{ t('preview') }}
               </button>
-              @if (canAdopt()) {
+              @if (!compact() && canAdopt()) {
                 <button
                   type="button"
                   class="admin-button admin-button--primary"
@@ -157,7 +159,7 @@
                 </button>
               }
             </div>
-            @if (previewOpen()) {
+            @if (previewOpen() || compact()) {
               <div
                 id="workshop-preview-content"
                 class="preview"
@@ -243,7 +245,7 @@
                     </article>
                   }
                 </div>
-                <details class="source-facts">
+                <details class="source-facts" [hidden]="compact()">
                   <summary>{{ t('sourceFacts') }}</summary>
                   <dl>
                     @for (fact of editorial.common.sourceFacts; track $index) {
@@ -267,7 +269,19 @@
               </div>
             }
           </div>
+          @if (compact() && canAdopt()) {
+            <button
+              type="button"
+              class="admin-button admin-button--primary"
+              data-og7="workshop-adopt"
+              [disabled]="busy() || loading()"
+              (click)="adopt()"
+            >
+              {{ t('adopt') }}
+            </button>
+          }
           <aside
+            [hidden]="compact()"
             class="assistant"
             data-og7="workshop-assistant"
             aria-labelledby="workshop-assistant-title"
@@ -303,7 +317,7 @@
           {{ t(running() ? 'preparing' : 'empty') }}
         </p>
       }
-      @if (state.history.length) {
+      @if (!compact() && state.history.length) {
         <details class="versions" data-og7="workshop-versions">
           <summary>{{ t('versions') }}</summary>
           <ol>
