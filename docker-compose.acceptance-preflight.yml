@@ -5,7 +5,7 @@ services:
   api:
     environment:
       NODE_ENV: test
-      PREFLIGHT_ENABLED: 'false'
+      PREFLIGHT_ENABLED: 'true'
       PREFLIGHT_INBOX_ENABLED: 'true'
       PREFLIGHT_WORKSHOP_ENABLED: 'true'
       PREFLIGHT_ALLOW_INSECURE_LOCAL: 'true'
