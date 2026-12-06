@@ -4,109 +4,179 @@
   [attr.aria-label]="t('title')"
   [attr.aria-busy]="tracking.loading()"
 >
+  <p class="production-instructions" data-og7="sandbox-publication-preflight">
+    {{ t('owner') }}
+  </p>
   @if (monitor(); as monitor) {
     @if (monitor.agreementState === 'ready') {
-      <p
-        class="service-summary"
-        role="status"
-        data-og7="sandbox-publications-summary"
-      >
-        {{ t('summary', { count: monitor.total, attention: interventions() }) }}
-      </p>
-      <header>
-        <h4>{{ t('title') }}</h4>
-        <span data-og7="sandbox-publications-count">{{
-          t('completed', { done: monitor.delivered, total: monitor.total })
-        }}</span>
-      </header>
-      <progress
-        [value]="monitor.delivered"
-        [max]="monitor.total"
-        [attr.aria-label]="
-          t('progress', { done: monitor.delivered, total: monitor.total })
-        "
-      ></progress>
-      <div
-        class="publication-shortcuts"
-        [class.is-complete]="monitor.complete"
-        data-og7="sandbox-publication-cards"
-      >
-        @for (row of monitor.rows; track row.obligation.id) {
-          <a
-            class="publication-shortcut"
-            [routerLink]="path"
-            [queryParams]="params(row)"
-            [attr.data-og7-id]="row.obligation.id"
-            data-og7="sandbox-publication-shortcut"
-            [attr.data-state]="row.status"
-            [attr.data-tone]="tone(row)"
-            [attr.aria-label]="label(row) + ' · ' + status(row)"
-            [attr.aria-describedby]="'publication-info-' + row.obligation.id"
+      <div class="production-machine" [attr.data-active]="productionActive()">
+        <section class="publication-conveyor" [attr.aria-label]="t('conveyor')">
+          <div
+            class="conveyor-scroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="t('conveyorHelp')"
+            data-og7="sandbox-publication-conveyor"
           >
-            <span
-              class="channel-icon"
-              [attr.data-channel]="row.obligation.channel"
-              aria-hidden="true"
+            <div
+              class="publication-shortcuts"
+              [class.is-complete]="monitor.complete"
+              data-og7="sandbox-publication-cards"
             >
-              @if (row.obligation.channel === 'facebook') {
-                <span class="brand-facebook">f</span>
-              } @else if (row.obligation.channel === 'linkedin') {
-                <span class="brand-linkedin">in</span>
-              } @else {
-                <openg7-admin-icon
-                  [name]="
-                    row.obligation.channel === 'website'
-                      ? 'globe'
-                      : 'publication'
+              @for (row of monitor.rows; track row.obligation.id) {
+                <a
+                  class="publication-shortcut"
+                  [routerLink]="path"
+                  [queryParams]="params(row)"
+                  [attr.data-og7-id]="row.obligation.id"
+                  data-og7="sandbox-publication-shortcut"
+                  [attr.data-state]="row.status"
+                  [attr.data-tone]="tone(row)"
+                  [attr.data-moving]="
+                    productionActive() && row.status === 'preparing'
                   "
-                />
+                  [attr.data-authorized]="
+                    row.publication?.deliveryStatus === 'approved' ||
+                    row.status === 'scheduled'
+                  "
+                  [attr.aria-label]="label(row) + ' · ' + status(row)"
+                  [attr.aria-describedby]="
+                    'publication-info-' + row.obligation.id
+                  "
+                >
+                  <span
+                    class="channel-icon"
+                    [attr.data-channel]="row.obligation.channel"
+                    aria-hidden="true"
+                  >
+                    @if (row.obligation.channel === 'facebook') {
+                      <span class="brand-facebook">f</span>
+                    } @else if (row.obligation.channel === 'linkedin') {
+                      <span class="brand-linkedin">in</span>
+                    } @else {
+                      <openg7-admin-icon
+                        [name]="
+                          row.obligation.channel === 'website'
+                            ? 'globe'
+                            : 'publication'
+                        "
+                      />
+                    }
+                  </span>
+                  <span class="service-light"
+                    ><openg7-status-light [tone]="tone(row)"
+                  /></span>
+                  <strong>{{ channel(row) }}</strong>
+                  <span class="service-format">{{ format(row) }}</span>
+                  <span class="service-passage"
+                    >{{
+                      row.obligation.target === 'openg20' ? 'OpenG20' : 'OpenG7'
+                    }}
+                    ·
+                    {{
+                      m('passage', {
+                        number: row.obligation.ordinal,
+                        count: row.occurrenceCount
+                      })
+                    }}</span
+                  >
+                  @if (needsReference(row)) {
+                    <span class="service-passage">{{
+                      t('reference', { id: row.obligation.id })
+                    }}</span>
+                  }
+                  @if (row.proposal; as proposal) {
+                    <span class="proposal-version">{{
+                      m('proposalVersion', {
+                        version: row.variant?.version ?? proposal.version
+                      })
+                    }}</span>
+                  }
+                  <span class="service-status">{{ status(row) }}</span>
+                  <openg7-admin-icon class="navigation-icon" name="arrow" />
+                  <span
+                    class="shortcut-info"
+                    [id]="'publication-info-' + row.obligation.id"
+                    role="tooltip"
+                  >
+                    <strong>{{ label(row) }}</strong>
+                    @if (preview(row); as preview) {
+                      <span>{{ preview }}</span>
+                    }
+                    @if (warning(row); as warning) {
+                      <span>{{ warning }}</span>
+                    }
+                  </span>
+                </a>
               }
-            </span>
-            <span class="service-light"
-              ><openg7-status-light [tone]="tone(row)"
-            /></span>
-            <strong>{{ channel(row) }}</strong>
-            <span class="service-format">{{ format(row) }}</span>
-            <span class="service-passage"
-              >{{ row.obligation.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}
-              ·
-              {{
-                m('passage', {
-                  number: row.obligation.ordinal,
-                  count: row.occurrenceCount
-                })
-              }}</span
+            </div>
+          </div>
+          <div class="conveyor-track" aria-hidden="true">
+            <span class="conveyor-wheel"></span>
+            <span class="conveyor-direction"
+              >&#187; &#187; &#187; &#187; &#187;</span
             >
-            @if (needsReference(row)) {
-              <span class="service-passage">{{
-                t('reference', { id: row.obligation.id })
-              }}</span>
-            }
-            @if (row.proposal; as proposal) {
-              <span class="proposal-version">{{
-                m('proposalVersion', {
-                  version: row.variant?.version ?? proposal.version
-                })
-              }}</span>
-            }
-            <span class="service-status">{{ status(row) }}</span>
-            <openg7-admin-icon class="navigation-icon" name="arrow" />
-            <span
-              class="shortcut-info"
-              [id]="'publication-info-' + row.obligation.id"
-              role="tooltip"
-            >
-              <strong>{{ label(row) }}</strong>
-              @if (preview(row); as preview) {
-                <span>{{ preview }}</span>
-              }
-              @if (warning(row); as warning) {
-                <span>{{ warning }}</span>
-              }
-            </span>
-          </a>
-        }
+            <span class="conveyor-wheel"></span>
+          </div>
+        </section>
+        <section
+          class="preflight-turbine"
+          [attr.aria-label]="t('turbine')"
+          data-og7="sandbox-preflight-machine"
+          [attr.data-state]="motorState()"
+        >
+          <div class="turbine-visual">
+            <openg7-engine-motor symbol="PF" [state]="motorState()" />
+            <strong class="turbine-name">PREFLIGHT</strong>
+          </div>
+          <div class="turbine-health">
+            <p data-og7="sandbox-preflight-health">
+              <openg7-status-light
+                [tone]="motorState() === 'verified' ? 'ready' : motorState()"
+              />
+              {{ t('machine.' + motorLabel()) }}
+            </p>
+            <p data-og7="sandbox-preflight-connector">
+              {{ t('connector.' + connectorState()) }}
+            </p>
+            <p>{{ t('remaining', { count: monitor.remaining }) }}</p>
+          </div>
+          <a
+            class="admin-button"
+            data-og7="sandbox-publication-turbine"
+            [routerLink]="path"
+            [queryParams]="workshopParams()"
+            >{{ t('openTurbine') }} <openg7-admin-icon name="arrow"
+          /></a>
+        </section>
       </div>
+      <section
+        class="production-progress"
+        [attr.aria-label]="t('progressTitle')"
+      >
+        <p
+          class="service-summary"
+          role="status"
+          data-og7="sandbox-publications-summary"
+        >
+          {{
+            t('summary', { count: monitor.total, attention: interventions() })
+          }}
+        </p>
+        <header>
+          <h4>{{ t('title') }}</h4>
+          <span data-og7="sandbox-publications-count">{{
+            t('completed', { done: monitor.delivered, total: monitor.total })
+          }}</span>
+        </header>
+        <progress
+          [value]="monitor.delivered"
+          [max]="monitor.total"
+          [attr.aria-label]="
+            t('progress', { done: monitor.delivered, total: monitor.total })
+          "
+        ></progress>
+      </section>
       @if (monitor.rows.length && !monitor.complete) {
         <p class="workspace-help">{{ t('select') }}</p>
       }
@@ -129,6 +199,30 @@
       {{ t('unavailable') }}
     </p>
   }
+  <aside
+    class="mechanical-diagnostics"
+    [attr.data-error]="!!technicalFailure()"
+    data-og7="sandbox-publication-diagnostics"
+  >
+    @if (technicalFailure(); as failure) {
+      <div role="status">
+        <strong
+          ><openg7-admin-icon name="warning" />
+          {{ t('technicalTitle') }}</strong
+        >
+        <p>{{ t('machine.' + failure) }}</p>
+      </div>
+    }
+    <a
+      class="admin-button"
+      routerLink="/admin/fundraiser/engine-room"
+      [queryParams]="{ engine: 'preflight', simulation: null, feedId: null }"
+      queryParamsHandling="merge"
+      data-og7="sandbox-publication-diagnostic-open"
+      >{{ t(technicalFailure() ? 'openEngineRoom' : 'diagnostics') }}
+      <openg7-admin-icon name="arrow"
+    /></a>
+  </aside>
   <footer>
     <a
       class="admin-button"

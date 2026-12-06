@@ -28,6 +28,35 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
   await page.locator('input[name="subject"][value="owner"]').check();
   await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room$/);
+  const runtime = await page.request.get(
+    '/api/admin/engine-room/preflight-runtime'
+  );
+  expect(runtime.ok(), await runtime.text()).toBe(true);
+  expect(await runtime.json()).toMatchObject({
+    environment: 'development',
+    target: 'preflight',
+    state: 'running'
+  });
+  const connectorBefore = await page.request.get(
+    '/api/admin/engine-room/preflight-connector'
+  );
+  expect(connectorBefore.ok()).toBe(true);
+  expect(await connectorBefore.json()).toMatchObject({
+    enabled: false,
+    canChange: true,
+    blockers: []
+  });
+  await page.goto('/admin/fundraiser/engine-room?engine=preflight');
+  await page
+    .locator('[data-og7="engine-configuration-node"][data-og7-id="connector"]')
+    .click();
+  const connectorDialog = page.getByRole('dialog');
+  await connectorDialog.locator('[data-og7="connector-toggle"]').click();
+  await connectorDialog.locator('[data-og7="connector-confirm"]').click();
+  await expect(
+    connectorDialog.locator('[data-og7="connector-control-status"]')
+  ).toHaveAttribute('data-state', 'enabled');
+  await page.goto('/admin/fundraiser/engine-room');
   await page.locator('[data-og7="engine-simulation"]').click();
   const lab = page.locator('[data-og7="simulation-lab"]');
   await lab
@@ -144,8 +173,17 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
   await page.screenshot({
     path: info.outputPath('delivery-authorizations-required.png')
   });
-  for (const job of jobs) {
+  const remaining = new Set(jobs.map((job) => job.id));
+  while (remaining.size) {
     const preview = lab.locator('[data-og7="sandbox-delivery-preview"]');
+    // The guide chooses the next delivery; the API list does not promise that order.
+    await expect
+      .poll(async () =>
+        remaining.has((await preview.getAttribute('data-delivery-id')) ?? '')
+      )
+      .toBe(true);
+    const previewId = await preview.getAttribute('data-delivery-id');
+    const job = jobs.find((job) => job.id === previewId)!;
     await expect(preview).toHaveAttribute('data-delivery-id', job.id);
     await lab.locator('[data-og7="sandbox-delivery-accept"]').check();
     await lab.locator('[data-og7="sandbox-delivery-approve"]').click();
@@ -157,6 +195,7 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
       )
       .toMatch(/approved|publishing|published/);
     expect(context.pages()).toHaveLength(1);
+    remaining.delete(job.id);
   }
   await expect(state).toHaveAttribute('data-state', 'complete', {
     timeout: 180000

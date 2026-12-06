@@ -11,10 +11,13 @@ import {
   effect,
   computed,
   inject,
+  input,
   signal,
   viewChild
 } from '@angular/core';
 import type {
+  EngineRoomSnapshot,
+  PreflightRuntimeStatus,
   SponsorMediaWorkspace,
   AdminPaymentJourneyStep
 } from '@openg7/funding-core';
@@ -56,6 +59,8 @@ import { EngineSandboxPublicationsComponent } from './engine-sandbox-publication
   templateUrl: './engine-simulation-lab.component.html'
 })
 export class EngineSimulationLabComponent {
+  readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
+  readonly runtime = input<PreflightRuntimeStatus | null>(null);
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);
   private readonly i18n = inject(FundingI18nService);

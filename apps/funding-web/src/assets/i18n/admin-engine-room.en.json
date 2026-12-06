@@ -1,7 +1,7 @@
 {
   "simulation": {
     "publications": {
-      "title": "Publication services",
+      "title": "Publication services · Preflight",
       "summary": "{{count}} services · {{attention}} actions needed",
       "completed": "{{done}} / {{total}} completed",
       "progress": "{{done}} services delivered out of {{total}} due",
@@ -15,11 +15,37 @@
         "image_collection": "Image collection"
       },
       "reference": "Service {{id}}",
-      "select": "Select a service to continue its preparation.",
+      "select": "Select a service to examine it in Preflight.",
       "proofs": "A completed service requires qualified delivery evidence. A simulated delivery remains identified as a simulation.",
-      "openWorkshop": "Open workshop",
+      "openWorkshop": "Open the Preflight workshop",
       "loading": "Loading services…",
-      "unavailable": "Service tracking is unavailable. Refresh the turbine or open the workshop to check the dossier."
+      "unavailable": "Service tracking is unavailable. Refresh the turbine or open the workshop to check the dossier.",
+      "owner": "Preflight prepares the content for these services. Review and adopt proposals in its workshop, then separately authorize each simulated delivery in Funding.",
+      "openTurbine": "Manage the Preflight turbine",
+      "conveyor": "Service conveyor",
+      "progressTitle": "Service progress",
+      "conveyorHelp": "Services to examine, horizontal scrolling available",
+      "turbine": "Preflight turbine",
+      "remaining": "{{count}} services remaining",
+      "technicalTitle": "Technical diagnosis needed",
+      "openEngineRoom": "Open the Engine Room",
+      "diagnostics": "Diagnostics · Engine Room",
+      "machine": {
+        "running": "Services running · Waiting for work",
+        "processing": "Preparation in progress",
+        "unknown": "Engine state not verified",
+        "unavailable": "Preflight communication unavailable",
+        "unconfigured": "Preflight integration disabled",
+        "stopped": "Preflight services stopped",
+        "serviceError": "A processing error needs investigation"
+      },
+      "connector": {
+        "enabled": "Connector enabled · Remote access not verified here",
+        "standalone": "Preparation via the standalone workshop",
+        "disabled": "Connector and workshop disabled",
+        "unknown": "Integration state not verified",
+        "unavailable": "Integration unavailable"
+      }
     },
     "openPreparation": "Open content preparation",
     "dossier": {

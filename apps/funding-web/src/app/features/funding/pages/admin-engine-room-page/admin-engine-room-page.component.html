@@ -791,7 +791,10 @@
       }}
     </span>
     @if (simulationOpen()) {
-      <openg7-engine-simulation-lab />
+      <openg7-engine-simulation-lab
+        [engineSnapshot]="stale() ? null : data()"
+        [runtime]="observedPreflightRuntime()"
+      />
     }
     <footer adminDrawerFooter class="simulation-footer-slot">
       <ng-container [ngTemplateOutlet]="simulationLab()?.footer() ?? null" />

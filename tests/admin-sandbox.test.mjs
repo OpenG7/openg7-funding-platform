@@ -12,6 +12,7 @@ import {
   assertSandboxBuilder,
   sandboxBuildDefinition,
   cleanupSandboxResources,
+  finishSandboxSession,
   listenForSandboxStop,
   sandboxComposeArgs,
   sandboxEnvironment,
@@ -23,6 +24,43 @@ import {
 } from '../scripts/lib/admin-sandbox.mjs';
 
 const root = resolve('.');
+
+test('sandbox teardown runs after a runtime shutdown error and preserves that failure', async () => {
+  const calls = [];
+  const journalError = new Error('Synthetic journal write failure');
+  await assert.rejects(
+    finishSandboxSession({
+      stopRuntime: async () => {
+        calls.push('stop');
+        throw journalError;
+      },
+      removeResources: async () => {
+        calls.push('remove');
+      }
+    }),
+    (error) => error === journalError
+  );
+  assert.deepEqual(calls, ['stop', 'remove']);
+});
+
+test('sandbox teardown reports both failures without masking the runtime error', async () => {
+  const journalError = new Error('Synthetic journal write failure');
+  const cleanupError = new Error('Synthetic teardown failure');
+  await assert.rejects(
+    finishSandboxSession({
+      stopRuntime: async () => {
+        throw journalError;
+      },
+      removeResources: async () => {
+        throw cleanupError;
+      }
+    }),
+    (error) =>
+      error instanceof AggregateError &&
+      error.errors[0] === journalError &&
+      error.errors[1] === cleanupError
+  );
+});
 const project = 'og7-acceptance-a1b2-c3d4';
 const temporary = join(root, 'synthetic-sandbox');
 const options = () => ({
@@ -33,6 +71,10 @@ const options = () => ({
     COMPOSE_PROJECT_NAME: 'production',
     FUNDING_ADMIN_TOKEN: 'forbidden-secret',
     FUNDING_ADMIN_SESSION_SECRET: 'forbidden-secret',
+    PREFLIGHT_RUNTIME_AGENT_URL: 'https://forbidden-agent.example.test',
+    PREFLIGHT_RUNTIME_AGENT_TOKEN: 'forbidden-secret',
+    SANDBOX_PREFLIGHT_RUNTIME_URL: 'https://forbidden-agent.example.test',
+    SANDBOX_PREFLIGHT_RUNTIME_TOKEN: 'forbidden-secret',
     STRIPE_SECRET_KEY: 'sk_live_forbidden',
     STRIPE_API_HOST: 'api.stripe.com',
     SMTP_HOST: 'forbidden-smtp',
@@ -355,6 +397,13 @@ test('interactive sandbox ignores inherited applications and credentials and gen
   const env = sandboxEnvironment(options());
   const another = sandboxEnvironment(options());
   assert.equal(env.PATH, 'synthetic-toolchain');
+  for (const key of [
+    'PREFLIGHT_RUNTIME_AGENT_URL',
+    'PREFLIGHT_RUNTIME_AGENT_TOKEN',
+    'SANDBOX_PREFLIGHT_RUNTIME_URL',
+    'SANDBOX_PREFLIGHT_RUNTIME_TOKEN'
+  ])
+    assert.equal(env[key], undefined);
   assert.equal(env.COMPOSE_PROJECT_NAME, project);
   assert.equal(
     env.COMPOSE_FILE,
