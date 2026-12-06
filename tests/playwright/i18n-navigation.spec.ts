@@ -9,14 +9,29 @@ test.describe('Docker FR/EN navigation', () => {
   test('switches from French to English via the header toggle and stays on the equivalent page', async ({
     page
   }) => {
-    await page.goto('/fonds-des-batisseurs');
+    let releaseScripts!: () => void;
+    const scriptsReady = new Promise<void>((resolve) => {
+      releaseScripts = resolve;
+    });
+    await page.route(/\/main[^/]*\.js(?:\?.*)?$/, async (route) => {
+      await scriptsReady;
+      await route.continue();
+    });
+    await page.goto('/fonds-des-batisseurs', { waitUntil: 'commit' });
+    const languageToggle = page.getByRole('button', {
+      name: /Switch site language to English/i
+    });
+    try {
+      await expect(languageToggle).toBeVisible();
+      await expect(languageToggle).toBeDisabled();
+    } finally {
+      releaseScripts();
+    }
     await expect(
       page.getByRole('heading', { name: /13 outils\./i })
     ).toBeVisible();
 
-    await page
-      .getByRole('button', { name: /Switch site language to English/i })
-      .click();
+    await languageToggle.click();
 
     await expect(page).toHaveURL(/\/en\/fonds-des-batisseurs$/);
     await expect(
