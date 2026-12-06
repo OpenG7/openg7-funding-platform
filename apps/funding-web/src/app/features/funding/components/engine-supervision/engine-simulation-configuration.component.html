@@ -218,9 +218,11 @@
               ? st('preparing')
               : sandbox.error()
                 ? st('error')
-                : sandbox.accepted()
+                : sandbox.canCreate()
                   ? t('ready')
-                  : t('awaitingConfirmation')
+                  : sandbox.accepted()
+                    ? t('notReady')
+                    : t('awaitingConfirmation')
         }}
       </p>
       <button

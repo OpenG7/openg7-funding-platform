@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { DOCUMENT } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule } from '@angular/platform-browser/testing';
@@ -306,6 +307,15 @@ test('sandbox sponsorship defaults and removed presets quote the displayed 5 CAD
   TestBed.configureTestingModule({
     providers: [
       {
+        provide: DOCUMENT,
+        useValue: {
+          defaultView: {
+            location: { hostname: 'example.test' },
+            sessionStorage: { removeItem() {} }
+          }
+        }
+      },
+      {
         provide: FundingService,
         useValue: {
           getSponsorshipOffer: async (amountMinor, currency) => {
@@ -364,4 +374,30 @@ test('sandbox sponsorship defaults and removed presets quote the displayed 5 CAD
     { amountMinor: 1000, currency: 'CAD' },
     { amountMinor: 500, currency: 'CAD' }
   ]);
+  // A restored Checkout has no in-memory quote. Starting a new scenario must
+  // prepare its displayed amount without toggling the contribution type.
+  sandbox.pending.set({
+    checkoutId: 'cs_test_retained_quote',
+    kind: 'sponsorship_interest',
+    amountMinor: 1500,
+    publicConsent: true
+  });
+  sandbox.amount.set(15);
+  sandbox.offer.set(null);
+  TestBed.tick();
+  await Promise.resolve();
+  assert.equal(quotedAmounts.length, 3);
+  sandbox.newPayment();
+  TestBed.tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  TestBed.tick();
+  assert.equal(sandbox.kind(), 'sponsorship_interest');
+  assert.equal(sandbox.amount(), 15);
+  assert.equal(sandbox.offer().amountMinor, 1500);
+  assert.equal(quotedAmounts.length, 4);
+  assert.equal(sandbox.accepted(), false);
+  sandbox.accepted.set(true);
+  assert.equal(sandbox.canCreate(), true);
+  TestBed.tick();
+  assert.equal(quotedAmounts.length, 4);
 });

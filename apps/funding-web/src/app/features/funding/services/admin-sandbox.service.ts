@@ -5,7 +5,8 @@ import {
   computed,
   effect,
   inject,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
@@ -100,6 +101,22 @@ export class AdminSandboxService {
 
   constructor() {
     afterNextRender(() => void this.detect());
+    effect(() => {
+      if (
+        this.available() &&
+        !this.pending() &&
+        !this.journey() &&
+        this.kind() === 'sponsorship_interest' &&
+        !this.offer() &&
+        !this.preparing() &&
+        !this.busy() &&
+        !this.error()
+      ) {
+        const kind = this.kind();
+        const amount = this.amount();
+        untracked(() => void this.choose(kind, amount));
+      }
+    });
     let previous: string | undefined;
     effect(() => {
       const session = this.sessionKey();

@@ -1426,6 +1426,67 @@ for (const locale of ['fr-CA', 'en'])
 
 for (const locale of ['fr-CA', 'en'])
   for (const width of [390, 1440]) {
+    test(`Restored sponsorship reloads its quote for a new scenario without toggling type in ${locale} at ${width}`, async ({
+      page
+    }) => {
+      const { writes } = await engineRoomFixture(page);
+      const payment = await sandboxPaymentFixtures(page);
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        sessionStorage.setItem(
+          'og7-admin-sandbox-checkout:v1',
+          JSON.stringify({
+            checkoutId: 'cs_test_retained_quote',
+            kind: 'sponsorship_interest',
+            amountMinor: 1500,
+            publicConsent: true
+          })
+        );
+      }, locale);
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      let releaseQuote: (() => void) | undefined;
+      const quoteGate = new Promise<void>((resolve) => {
+        releaseQuote = resolve;
+      });
+      let quotes = 0;
+      await page.route('**/api/sponsorship-offer?*', async (route) => {
+        quotes++;
+        expect(
+          new URL(route.request().url()).searchParams.get('amountMinor')
+        ).toBe('1500');
+        await quoteGate;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      await page.locator('[data-og7="engine-simulation"]').click();
+      const launch = page.locator('[data-og7="simulation-launch-panel"]');
+      await launch.locator('[data-og7="sandbox-payment-new"]').click();
+      await expect.poll(() => quotes).toBe(1);
+      const create = launch.locator('[data-og7="sandbox-payment-create"]');
+      await expect(create).toBeDisabled();
+      await expect(launch).not.toContainText(
+        locale === 'en' ? 'Configuration confirmed' : 'Configuration confirmée'
+      );
+      releaseQuote?.();
+      const accept = launch.locator('[data-og7="sandbox-payment-accept"]');
+      await expect(accept).toBeEnabled();
+      await expect(accept).not.toBeChecked();
+      await accept.check();
+      await expect(create).toBeEnabled();
+      expect(quotes).toBe(1);
+      expect(payment.attempts).toEqual([]);
+      expect(writes).toEqual([]);
+    });
     test(`Simulation configuration randomizes admissible presets without confirming or injecting in ${locale} at ${width}`, async ({
       page
     }, info) => {

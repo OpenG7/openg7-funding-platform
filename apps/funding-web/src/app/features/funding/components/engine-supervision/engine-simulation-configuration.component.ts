@@ -4,7 +4,6 @@ import {
   Component,
   DestroyRef,
   TemplateRef,
-  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -62,10 +61,6 @@ export class EngineSimulationConfigurationComponent {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    afterNextRender(() => {
-      if (!this.sandbox.pending())
-        void this.sandbox.choose(this.sandbox.kind(), this.sandbox.amount());
-    });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.noticeTimer));
     afterRenderEffect(() => {
       const target = this.focusAfterRead();

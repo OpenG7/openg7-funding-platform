@@ -144,6 +144,7 @@
       "sponsorshipProjection": "General reference: exact steps and eligibility become known after the record is created. Nothing has run here; human decisions remain required.",
       "personalProjection": "Expected journey for personal support, without sponsorship services. No step has run yet.",
       "ready": "Configuration confirmed · ready to launch",
+      "notReady": "Configuration is not ready yet. Wait for the sponsorship offer to load.",
       "awaitingConfirmation": "Confirm the terms to authorize launch.",
       "launch": "Launch simulation"
     },

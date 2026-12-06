@@ -144,6 +144,7 @@
       "sponsorshipProjection": "Repère général : les étapes exactes et leur admissibilité seront connues après création du dossier. Aucune étape n’est exécutée ici; les décisions humaines restent requises.",
       "personalProjection": "Parcours prévu pour un soutien personnel, sans prestation de commandite. Aucune étape n’est encore exécutée.",
       "ready": "Configuration confirmée · prête à lancer",
+      "notReady": "La configuration n’est pas encore prête. Attendez le chargement de l’offre de commandite.",
       "awaitingConfirmation": "Confirmez les conditions pour autoriser le lancement.",
       "launch": "Lancer la simulation"
     },
