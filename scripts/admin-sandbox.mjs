@@ -12,6 +12,7 @@ import { assertLocalDockerEndpoint } from './lib/admin-acceptance.mjs';
 import { startSandboxPreflightRuntime } from './lib/sandbox-preflight-runtime.mjs';
 import {
   cleanupSandboxResources,
+  finishSandboxSession,
   assertSandboxBuilder,
   sandboxBuildDefinition,
   listenForSandboxStop,
@@ -72,6 +73,7 @@ async function main({ verify, preflightRoot }) {
   let cleaning = false;
   let removed = false;
   let runtimeAgent;
+  let runtimeShutdownError;
   const stop = new AbortController();
   const interrupt = () => {
     if (cleaning) return;
@@ -244,9 +246,20 @@ async function main({ verify, preflightRoot }) {
       });
     const cleanup = async () => {
       cleaning = true;
-      await runtimeAgent?.stop();
-      await cleanupSandboxResources({ project, readDocker, run });
-      removed = true;
+      await finishSandboxSession({
+        stopRuntime: async () => {
+          try {
+            await runtimeAgent?.stop();
+          } catch (error) {
+            runtimeShutdownError = error;
+            throw error;
+          }
+        },
+        removeResources: async () => {
+          await cleanupSandboxResources({ project, readDocker, run });
+          removed = true;
+        }
+      });
     };
     if (preflightRoot) {
       runtimeAgent = await startSandboxPreflightRuntime({
@@ -341,7 +354,11 @@ async function main({ verify, preflightRoot }) {
         })
     });
   } finally {
-    await runtimeAgent?.stop();
+    try {
+      await runtimeAgent?.stop();
+    } catch (error) {
+      runtimeShutdownError = error;
+    }
     detachInput();
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', interrupt);
@@ -352,7 +369,7 @@ async function main({ verify, preflightRoot }) {
       throw new Error(
         'Refusing cleanup outside the sandbox temporary directory.'
       );
-    if (cleaning && !removed) {
+    if (runtimeShutdownError || (cleaning && !removed)) {
       console.error(
         `Sandbox cleanup failed; its configuration is retained at ${temporary}.`
       );

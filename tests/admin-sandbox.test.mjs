@@ -12,6 +12,7 @@ import {
   assertSandboxBuilder,
   sandboxBuildDefinition,
   cleanupSandboxResources,
+  finishSandboxSession,
   listenForSandboxStop,
   sandboxComposeArgs,
   sandboxEnvironment,
@@ -23,6 +24,43 @@ import {
 } from '../scripts/lib/admin-sandbox.mjs';
 
 const root = resolve('.');
+
+test('sandbox teardown runs after a runtime shutdown error and preserves that failure', async () => {
+  const calls = [];
+  const journalError = new Error('Synthetic journal write failure');
+  await assert.rejects(
+    finishSandboxSession({
+      stopRuntime: async () => {
+        calls.push('stop');
+        throw journalError;
+      },
+      removeResources: async () => {
+        calls.push('remove');
+      }
+    }),
+    (error) => error === journalError
+  );
+  assert.deepEqual(calls, ['stop', 'remove']);
+});
+
+test('sandbox teardown reports both failures without masking the runtime error', async () => {
+  const journalError = new Error('Synthetic journal write failure');
+  const cleanupError = new Error('Synthetic teardown failure');
+  await assert.rejects(
+    finishSandboxSession({
+      stopRuntime: async () => {
+        throw journalError;
+      },
+      removeResources: async () => {
+        throw cleanupError;
+      }
+    }),
+    (error) =>
+      error instanceof AggregateError &&
+      error.errors[0] === journalError &&
+      error.errors[1] === cleanupError
+  );
+});
 const project = 'og7-acceptance-a1b2-c3d4';
 const temporary = join(root, 'synthetic-sandbox');
 const options = () => ({

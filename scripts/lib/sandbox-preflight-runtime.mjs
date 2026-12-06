@@ -14,6 +14,29 @@ import { createPreflightRuntime, dockerCommand } from './preflight-runtime.mjs';
 
 const services = Object.freeze(['preflight-api', 'preflight-worker']);
 
+async function releaseRuntime(server, runtime, lock, lockPath) {
+  const errors = [];
+  for (const release of [
+    async () => {
+      if (server?.listening)
+        await new Promise((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
+        );
+    },
+    () => runtime?.drain(),
+    () => lock.close(),
+    () => unlink(lockPath)
+  ]) {
+    try {
+      await release();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length)
+    throw new AggregateError(errors, 'SANDBOX_RUNTIME_SHUTDOWN_FAILED');
+}
+
 /** Desktop forwards host.docker.internal to loopback; Linux uses its private bridge. */
 export function sandboxRuntimeHost(
   platform,
@@ -56,17 +79,25 @@ export async function startSandboxPreflightRuntime(
   if ((await realpath(dirname(envFile))) !== (await realpath(temporary)))
     throw new Error('INVALID_SANDBOX_RUNTIME_DIRECTORY');
   const execute = (args, timeout = 10000) => run(args, root, timeout, env);
-  const endpoint = JSON.parse(
-    await execute([
-      '--context',
-      context,
-      'context',
-      'inspect',
-      context,
-      '--format',
-      '{{json .Endpoints.docker.Host}}'
-    ])
-  );
+  const dockerHost =
+    !env.DOCKER_CONTEXT && env.DOCKER_HOST ? env.DOCKER_HOST : undefined;
+  if (dockerHost) assertLocalDockerEndpoint(dockerHost);
+  const selection = dockerHost
+    ? ['--host', dockerHost]
+    : ['--context', context];
+  const endpoint =
+    dockerHost ??
+    JSON.parse(
+      await execute([
+        '--context',
+        context,
+        'context',
+        'inspect',
+        context,
+        '--format',
+        '{{json .Endpoints.docker.Host}}'
+      ])
+    );
   assertLocalDockerEndpoint(endpoint);
   if (endpoint !== expectedEndpoint)
     throw new Error('SANDBOX_RUNTIME_DOCKER_CONTEXT_MISMATCH');
@@ -76,8 +107,7 @@ export async function startSandboxPreflightRuntime(
         process.platform,
         (
           await execute([
-            '--context',
-            context,
+            ...selection,
             'network',
             'inspect',
             'bridge',
@@ -97,6 +127,7 @@ export async function startSandboxPreflightRuntime(
     const config = {
       root,
       context,
+      ...(dockerHost ? { dockerHost } : {}),
       project,
       envFile,
       files: compose.filter((_, index) => compose[index - 1] === '--file'),
@@ -110,8 +141,7 @@ export async function startSandboxPreflightRuntime(
       // Recheck ownership on every observation and immediately before a start.
       const ids = (
         await execute([
-          '--context',
-          context,
+          ...selection,
           'ps',
           '--all',
           '--quiet',
@@ -126,8 +156,7 @@ export async function startSandboxPreflightRuntime(
         throw new Error('SANDBOX_RUNTIME_CONTAINERS_REQUIRED');
       const labels = (
         await execute([
-          '--context',
-          context,
+          ...selection,
           'inspect',
           '--format',
           '{{json .Config.Labels}}',
@@ -169,22 +198,17 @@ export async function startSandboxPreflightRuntime(
     let closing;
     return {
       environment,
-      stop: () =>
-        (closing ??= (async () => {
-          await new Promise((resolve, reject) =>
-            server.close((error) => (error ? reject(error) : resolve()))
-          );
-          await runtime.drain();
-          await lock.close();
-          await unlink(lockPath);
-        })())
+      stop: () => (closing ??= releaseRuntime(server, runtime, lock, lockPath))
     };
   } catch (error) {
-    if (server?.listening)
-      await new Promise((resolve) => server.close(resolve));
-    await runtime?.drain();
-    await lock.close();
-    await unlink(lockPath);
+    try {
+      await releaseRuntime(server, runtime, lock, lockPath);
+    } catch (releaseError) {
+      throw new AggregateError(
+        [error, releaseError],
+        'SANDBOX_RUNTIME_START_FAILED'
+      );
+    }
     throw error;
   }
 }

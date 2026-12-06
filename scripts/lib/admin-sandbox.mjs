@@ -15,6 +15,21 @@ export const sandboxBrowserArgs = Object.freeze([
   '--workers=1'
 ]);
 
+/** A failed journal flush must not skip the explicitly requested disposable teardown. */
+export async function finishSandboxSession({ stopRuntime, removeResources }) {
+  const errors = [];
+  for (const finish of [stopRuntime, removeResources]) {
+    try {
+      await finish();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length)
+    throw new AggregateError(errors, 'SANDBOX_SHUTDOWN_FAILED');
+}
+
 /** A terminal or a pipe can request the same local shutdown; EOF is not a stop command. */
 export function listenForSandboxStop(
   input,

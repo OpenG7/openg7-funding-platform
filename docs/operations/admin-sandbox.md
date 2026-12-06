@@ -178,6 +178,13 @@ et démarrage; il ne reconstruit ni ne recrée de conteneur. À l’arrêt, il r
 les nouvelles connexions et attend ses opérations avant le retrait de cette pile.
 Les fichiers privés sont retirés avec le lancement; un échec de nettoyage conserve
 la configuration pour diagnostic. Les autres piles restent indépendantes.
+Une erreur d’écriture du journal n’empêche pas la fermeture de l’agent, la
+libération du verrou ni le retrait contrôlé des conteneurs. Elle conserve le
+répertoire de diagnostic et rend la commande en échec; si le retrait échoue
+aussi, les deux erreurs sont conservées.
+L’agent utilise la même sélection Docker que le lanceur : contexte explicite en
+priorité, sinon `DOCKER_HOST` local lorsqu’il est fourni. Les paramètres TLS de
+ce dernier restent appliqués. Aucun repli vers un autre daemon n’est effectué.
 `yarn 1` conserve le lancement local habituel, distinct du bac à sable `yarn 6`.
 
 `yarn sandbox:admin --verify --preflight-root C:/GitHub/openg7-preflight` ajoute

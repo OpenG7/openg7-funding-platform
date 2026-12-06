@@ -13,8 +13,7 @@ export function dockerCommand(
     for (const key of [
       'DOCKER_HOST',
       'DOCKER_CONTEXT',
-      'DOCKER_TLS_VERIFY',
-      'DOCKER_CERT_PATH'
+      ...(args[0] === '--host' ? [] : ['DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'])
     ])
       delete env[key];
     execFile(
@@ -59,6 +58,7 @@ export async function createPreflightRuntime(config, run = dockerCommand) {
         environment: config.environment,
         target: config.target,
         context: config.context,
+        ...(config.dockerHost ? { dockerHost: config.dockerHost } : {}),
         root: config.root,
         project: config.project,
         envFile: config.envFile,
@@ -94,8 +94,9 @@ export async function createPreflightRuntime(config, run = dockerCommand) {
   let accepting = false;
   let active = Promise.resolve();
   const args = [
-    '--context',
-    config.context,
+    ...(config.dockerHost
+      ? ['--host', config.dockerHost]
+      : ['--context', config.context]),
     'compose',
     '--project-directory',
     config.root,

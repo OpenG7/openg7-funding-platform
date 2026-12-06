@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  open,
+  readFile,
+  rm,
+  stat,
+  unlink,
+  writeFile
+} from 'node:fs/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -10,7 +20,7 @@ import {
   startSandboxPreflightRuntime
 } from '../scripts/lib/sandbox-preflight-runtime.mjs';
 
-async function fixture(t) {
+async function fixture(t, { dockerHost, explicitContext } = {}) {
   const temporary = await mkdtemp(join(tmpdir(), 'og7-sandbox-runtime-test-'));
   const envFile = join(temporary, 'empty.env');
   await writeFile(envFile, '');
@@ -23,7 +33,7 @@ async function fixture(t) {
   const host = ['win32', 'darwin'].includes(process.platform)
     ? '127.0.0.1'
     : privateAddress;
-  const expectedEndpoint =
+  const contextEndpoint =
     process.platform === 'win32'
       ? 'npipe:////./pipe/docker_engine'
       : 'unix:///var/run/docker.sock';
@@ -33,18 +43,30 @@ async function fixture(t) {
     temporary,
     envFile,
     context: 'synthetic-local',
-    expectedEndpoint,
-    env: { COMPOSE_PROJECT_NAME: project }
+    expectedEndpoint:
+      dockerHost && !explicitContext ? dockerHost : contextEndpoint,
+    env: {
+      COMPOSE_PROJECT_NAME: project,
+      ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}),
+      ...(explicitContext ? { DOCKER_CONTEXT: 'synthetic-local' } : {})
+    }
   };
   const calls = [];
-  const state = { running: true, foreign: false, release: null, gate: null };
+  const state = {
+    running: true,
+    foreign: false,
+    release: null,
+    gate: null,
+    expectedStopFailure: false
+  };
   const run = async (args, cwd, timeout, env) => {
     assert.equal(cwd, input.root);
     assert.equal(env, input.env);
-    assert.equal(args[0], '--context');
-    assert.equal(args[1], input.context);
+    const selectedHost = !input.env.DOCKER_CONTEXT && input.env.DOCKER_HOST;
+    assert.equal(args[0], selectedHost ? '--host' : '--context');
+    assert.equal(args[1], selectedHost || input.context);
     calls.push(args);
-    if (args.includes('context')) return JSON.stringify(expectedEndpoint);
+    if (args.includes('context')) return JSON.stringify(contextEndpoint);
     if (args.includes('network')) return privateAddress;
     if (args.includes('--quiet')) return 'a'.repeat(64);
     if (args.includes('inspect'))
@@ -80,11 +102,16 @@ async function fixture(t) {
   let agent;
   t.after(async () => {
     state.release?.();
-    await agent?.stop();
-    assert.ok(
-      temporary.startsWith(join(tmpdir(), 'og7-sandbox-runtime-test-'))
-    );
-    await rm(temporary, { recursive: true, force: true });
+    try {
+      await agent?.stop();
+    } catch (error) {
+      if (!state.expectedStopFailure) throw error;
+    } finally {
+      assert.ok(
+        temporary.startsWith(join(tmpdir(), 'og7-sandbox-runtime-test-'))
+      );
+      await rm(temporary, { recursive: true, force: true });
+    }
   });
   const start = async () => {
     agent = await startSandboxPreflightRuntime(input, run);
@@ -254,6 +281,108 @@ test('sandbox runtime rejects a different project, daemon or environment directo
     ),
     /DIRECTORY/
   );
+});
+
+test('a failed journal flush still closes the server and releases its file lock', async (t) => {
+  const { input, state, calls, start } = await fixture(t);
+  const { agent, url, headers } = await start();
+  const directory = join(input.temporary, 'preflight-runtime');
+  await mkdir(join(directory, 'journal.json.tmp'));
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      requestId: randomUUID(),
+      actor: 'synthetic-owner',
+      environment: 'development',
+      target: 'preflight',
+      confirmation: 'START_PREFLIGHT'
+    })
+  });
+  assert.equal(response.status, 503);
+  state.expectedStopFailure = true;
+  const stopping = agent.stop();
+  assert.equal(stopping, agent.stop());
+  await assert.rejects(
+    stopping,
+    (error) =>
+      error instanceof AggregateError &&
+      error.errors.some((cause) => cause.code === 'EISDIR')
+  );
+  await assert.rejects(access(join(directory, 'journal.json.lock')), {
+    code: 'ENOENT'
+  });
+  const lock = await open(join(directory, 'journal.json.lock'), 'wx');
+  await lock.close();
+  await unlink(join(directory, 'journal.json.lock'));
+  await access(join(directory, 'journal.json'));
+  await assert.rejects(
+    fetch(url, { headers, signal: AbortSignal.timeout(1000) })
+  );
+  assert.equal(
+    calls.some((args) => args.includes('up')),
+    false
+  );
+});
+
+test('an explicit local DOCKER_HOST is retained for inspection and start instead of the default context', async (t) => {
+  const { state, calls, start } = await fixture(t, {
+    dockerHost: 'tcp://127.0.0.1:2375'
+  });
+  state.running = false;
+  const { agent, url, headers } = await start();
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      requestId: randomUUID(),
+      actor: 'synthetic-owner',
+      environment: 'development',
+      target: 'preflight',
+      confirmation: 'START_PREFLIGHT'
+    })
+  });
+  assert.equal(response.status, 202);
+  await agent.stop();
+  assert.ok(calls.some((args) => args.includes('up')));
+  assert.ok(
+    calls.every(
+      (args) =>
+        args[0] === '--host' &&
+        args[1] === 'tcp://127.0.0.1:2375' &&
+        !args.includes('--context')
+    )
+  );
+});
+
+test('an explicitly selected context continues to take precedence over DOCKER_HOST', async (t) => {
+  const { calls, start } = await fixture(t, {
+    dockerHost: 'tcp://127.0.0.1:2375',
+    explicitContext: true
+  });
+  const { url, headers } = await start();
+  assert.equal((await fetch(url, { headers })).status, 200);
+  assert.ok(
+    calls.every(
+      (args) => args[0] === '--context' && args[1] === 'synthetic-local'
+    )
+  );
+});
+
+test('a remote DOCKER_HOST is rejected before contacting a daemon', async (t) => {
+  const { input, run, calls } = await fixture(t);
+  await assert.rejects(
+    startSandboxPreflightRuntime(
+      {
+        ...input,
+        expectedEndpoint: 'tcp://remote.example.test:2375',
+        env: { ...input.env, DOCKER_HOST: 'tcp://remote.example.test:2375' }
+      },
+      run
+    ),
+    /local Docker daemon/
+  );
+  assert.equal(calls.length, 0);
 });
 
 test('runtime listens on loopback for Desktop and only an existing private host interface on Linux', () => {
