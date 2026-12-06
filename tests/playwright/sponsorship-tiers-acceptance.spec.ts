@@ -20,6 +20,7 @@ import type {
   SponsorshipOfferQuote
 } from '@openg7/funding-core';
 
+import { openContributionActivity } from './support/contribution-activity.js';
 import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
 import {
   acceptanceModerationDecision,
@@ -272,15 +273,13 @@ for (const amount of [5, 10, 15]) {
           const result = (await claimed.json()) as { ids: string[] };
           // Earlier recipes may have received payments while the admin was offline.
           // Acknowledge only that synthetic backlog before creating this payment.
-          for (const id of result.ids) {
-            expect(priorIds.has(id)).toBe(true);
-            await admin
-              .locator(`[data-og7="contribution-toast"][data-og7-id="${id}"]`)
-              .getByRole('button', { name: 'Fermer', exact: true })
-              .click();
-          }
+          for (const id of result.ids) expect(priorIds.has(id)).toBe(true);
+          await admin
+            .locator('[data-og7="contribution-activity-open"]')
+            .click();
+          await admin.keyboard.press('Escape');
           await expect(
-            admin.locator('[data-og7="contribution-toast"]')
+            admin.locator('[data-og7="contribution-unread-count"]')
           ).toHaveCount(0);
         }
         await admin.goto(cockpit);
@@ -400,10 +399,8 @@ for (const amount of [5, 10, 15]) {
           await assertPrivate();
           await admin.bringToFront();
           await expect(
-            admin
-              .locator('[data-og7="contribution-toast"]')
-              .filter({ hasText: reference })
-          ).toContainText('Paiement confirmé', { timeout: 15000 });
+            admin.locator('[data-og7="contribution-unread-count"]')
+          ).toBeVisible({ timeout: 15000 });
           const journey = await readPaymentJourney(request, contributionId);
           expect(journey.state).not.toBe('complete');
           expect(journey.next).not.toBeNull();
@@ -503,13 +500,7 @@ for (const amount of [5, 10, 15]) {
             expect(item.preparation?.reasons).toContain('consent_missing');
           }
           await admin.bringToFront();
-          const toast = admin.locator(
-            `[data-og7="contribution-toast"][data-og7-id="${item.id}"]`
-          );
-          await toast
-            .getByRole('button', { name: 'Voir la préparation' })
-            .click();
-          const drawer = admin.getByRole('dialog');
+          const drawer = await openContributionActivity(admin, item.id);
           if (publicConsent)
             await expect(
               drawer.locator('[data-og7="website-cartouche"]')
@@ -548,7 +539,7 @@ for (const amount of [5, 10, 15]) {
           );
           await assertPrivate();
           if (publicConsent && amount === 5) {
-            // Inspect the received-payment toast before navigating to the dossier.
+            // Inspect the received-payment history before navigating to the dossier.
             const journey = await readPaymentJourney(request, contributionId);
             expect(journey.next).not.toBeNull();
             await installAdminController(admin);
