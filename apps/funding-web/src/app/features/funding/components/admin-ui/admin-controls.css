@@ -16,6 +16,9 @@
     border-color var(--admin-motion-duration) var(--admin-motion-easing),
     box-shadow var(--admin-motion-duration) var(--admin-motion-easing);
 }
+.admin-button--spaced {
+  margin-block-start: 0.75rem;
+}
 .admin-focus-target {
   scroll-margin-block-start: 1.5rem;
 }
