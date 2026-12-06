@@ -1,8 +1,41 @@
 # Extends sandbox ownership checks to the optional, disposable Preflight services.
 services:
   api:
+    extra_hosts:
+      - host.docker.internal:host-gateway
     environment:
       FUNDING_SANDBOX_FLOW_ENABLED: 'true'
+      PREFLIGHT_ENABLED: 'false'
+      PREFLIGHT_CONTROL_ENABLED: 'true'
+      PREFLIGHT_RUNTIME_AGENT_URL: '${SANDBOX_PREFLIGHT_RUNTIME_URL:?}'
+      PREFLIGHT_RUNTIME_AGENT_TOKEN: '${SANDBOX_PREFLIGHT_RUNTIME_TOKEN:?}'
+  preflight-connector:
+    image: '${COMPOSE_PROJECT_NAME:?}-api'
+    labels:
+      org.openg7.admin-sandbox: 'true'
+    network_mode: service:api
+    environment:
+      NODE_ENV: test
+      FUNDING_PLATFORM_ENV: development
+      DATABASE_URL: postgres://acceptance:local-acceptance-only@postgres:5432/acceptance
+      PREFLIGHT_ENABLED: 'false'
+      PREFLIGHT_CONTROL_ENABLED: 'true'
+      PREFLIGHT_WORKSHOP_ENABLED: 'true'
+      PREFLIGHT_ALLOW_INSECURE_LOCAL: 'true'
+      PREFLIGHT_URL: http://127.0.0.1:3400
+      PREFLIGHT_TOKEN_URL: http://127.0.0.1:3401/token
+      PREFLIGHT_TENANT_ID: synthetic-preflight-acceptance
+      PREFLIGHT_CLIENT_ID: synthetic-funding-acceptance
+      PREFLIGHT_CLIENT_SECRET: synthetic-acceptance-only-secret
+      PREFLIGHT_MAX_COST_USD: '0.5'
+    command: [node, dist/apps/funding-api/src/preflight-worker.js]
+    depends_on:
+      preflight-api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, dist/apps/funding-api/src/preflight-health.js]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   postgres-preflight:
     labels:
       org.openg7.admin-sandbox: 'true'
@@ -15,3 +48,10 @@ services:
   preflight-worker:
     labels:
       org.openg7.admin-sandbox: 'true'
+    environment:
+      WORKER_HEARTBEAT_FILE: /tmp/preflight-worker-heartbeat.json
+    healthcheck:
+      test: [CMD, node, infrastructure/production/worker-health.mjs]
+      interval: 5s
+      timeout: 5s
+      retries: 12

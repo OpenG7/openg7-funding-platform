@@ -149,10 +149,36 @@ Le dépôt choisi doit contenir son `package.json` OpenG7 Preflight et son `Dock
 Le lanceur construit ce checkout
 sans le modifier et ajoute API, worker, identité signée locale et PostgreSQL privé
 Preflight au même projet jetable. L’IA est simulée, sans fournisseur IA externe.
-Ce mode réutilise l’Atelier et le relais de recette existants; il ne qualifie pas
-l’activation du connecteur durable. Les approbations et les publications simulées
+Le relais Funding `preflight-connector` est démarré avec le transport éditorial
+unifié, en pause (`PREFLIGHT_ENABLED=false`, `PREFLIGHT_CONTROL_ENABLED=true`).
+Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire choisit
+**Activer le connecteur**, puis confirme. Le serveur vérifie le signal du relais
+et l’accès OAuth avant d’enregistrer la décision auditée. Les approbations et les publications simulées
 restent des décisions explicites dans leurs écrans propriétaires. Le mode sans
 Preflight indique cette limite; il ne prétend pas que la préparation IA a fonctionné.
+
+Le même lancement ouvre automatiquement un agent runtime sur l’hôte, limité aux
+services `preflight-api` et `preflight-worker` de ce projet jetable. Il réutilise
+le protocole authentifié de l’agent local sans utiliser sa cible `--local`.
+Le port est attribué automatiquement; le token aléatoire et le journal restent
+dans le répertoire temporaire privé du lancement (`preflight-runtime/agent.env`
+et `journal.json`). Les variables internes `SANDBOX_PREFLIGHT_RUNTIME_URL` et
+`SANDBOX_PREFLIGHT_RUNTIME_TOKEN` sont générées par le lanceur et transmises
+uniquement à l’API sous les noms `PREFLIGHT_RUNTIME_AGENT_URL` et
+`PREFLIGHT_RUNTIME_AGENT_TOKEN`. Aucune configuration manuelle de `.env` n’est requise.
+Sur Docker Desktop, l’écoute reste sur loopback; sous Linux, elle utilise
+l’interface privée du bridge Docker, vérifiée sur l’hôte. Aucun port PostgreSQL
+ou socket Docker n’est exposé à l’API ou au Web.
+
+Avant d’annoncer la disponibilité, le lanceur vérifie les deux services Preflight,
+le heartbeat du relais Funding, OAuth et la lecture de l’agent depuis l’API.
+Une nouvelle demande de démarrage depuis la turbine exige toujours une confirmation
+propriétaire. L’agent revérifie les labels de propriété avant chaque observation
+et démarrage; il ne reconstruit ni ne recrée de conteneur. À l’arrêt, il refuse
+les nouvelles connexions et attend ses opérations avant le retrait de cette pile.
+Les fichiers privés sont retirés avec le lancement; un échec de nettoyage conserve
+la configuration pour diagnostic. Les autres piles restent indépendantes.
+`yarn 1` conserve le lancement local habituel, distinct du bac à sable `yarn 6`.
 
 `yarn sandbox:admin --verify --preflight-root C:/GitHub/openg7-preflight` ajoute
 les contrôles de santé Preflight à la même recette navigateur. La recette confirme

@@ -304,6 +304,7 @@ export async function sandboxStages({
           ? [
               'preflight-api',
               'preflight-worker',
+              'preflight-connector',
               'preflight-identity',
               'postgres-preflight'
             ]
@@ -318,7 +319,7 @@ export async function sandboxStages({
         'api',
         'node',
         '-e',
-        "Promise.all([fetch('http://127.0.0.1:3400/health/ready'),fetch('http://127.0.0.1:3401/health')]).then(r=>{if(r.some(v=>!v.ok))process.exit(1)}).catch(()=>process.exit(1))"
+        "(async()=>{const health=await Promise.all([fetch('http://127.0.0.1:3400/health/ready'),fetch('http://127.0.0.1:3401/health')]);if(health.some(r=>!r.ok))throw Error();const {loadPreflightConfig}=await import('./dist/apps/funding-api/src/preflight/config.js');const {PreflightClient}=await import('./dist/apps/funding-api/src/preflight/client.js');await new PreflightClient(loadPreflightConfig()).listProposals(1,1);const r=await fetch(new URL('/runtime',process.env.PREFLIGHT_RUNTIME_AGENT_URL),{headers:{authorization:'Bearer '+process.env.PREFLIGHT_RUNTIME_AGENT_TOKEN},signal:AbortSignal.timeout(10000)});const s=await r.json();if(!r.ok||s.target!=='preflight'||s.environment!=='development'||s.state!=='running')throw Error();})().catch(()=>process.exit(1))"
       ]);
     await ready();
     if (verify) await run(node, [cli, 'test', ...sandboxBrowserArgs]);

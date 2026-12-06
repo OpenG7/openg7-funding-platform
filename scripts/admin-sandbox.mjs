@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assertLocalDockerEndpoint } from './lib/admin-acceptance.mjs';
+import { startSandboxPreflightRuntime } from './lib/sandbox-preflight-runtime.mjs';
 import {
   cleanupSandboxResources,
   assertSandboxBuilder,
@@ -70,6 +71,7 @@ async function main({ verify, preflightRoot }) {
   let interrupted = false;
   let cleaning = false;
   let removed = false;
+  let runtimeAgent;
   const stop = new AbortController();
   const interrupt = () => {
     if (cleaning) return;
@@ -242,9 +244,22 @@ async function main({ verify, preflightRoot }) {
       });
     const cleanup = async () => {
       cleaning = true;
+      await runtimeAgent?.stop();
       await cleanupSandboxResources({ project, readDocker, run });
       removed = true;
     };
+    if (preflightRoot) {
+      runtimeAgent = await startSandboxPreflightRuntime({
+        root,
+        project,
+        envFile,
+        temporary,
+        context: builderName,
+        expectedEndpoint: endpoint,
+        env
+      });
+      Object.assign(env, runtimeAgent.environment);
+    }
     console.log(`Starting a separate disposable admin sandbox (${project}).`);
     await sandboxStages({
       run,
@@ -298,7 +313,7 @@ async function main({ verify, preflightRoot }) {
         );
         if (preflightRoot)
           console.log(
-            'Preflight included with simulated AI. Human review is still required.'
+            'Preflight and its runtime agent are ready. Activate the Funding connector in the Preflight turbine. AI is simulated; human review is still required.'
           );
         console.log(
           `Contribution form: ${env.SANDBOX_PUBLIC_BASE_URL}/fonds-des-batisseurs?intent=sponsorship#support`
@@ -326,6 +341,7 @@ async function main({ verify, preflightRoot }) {
         })
     });
   } finally {
+    await runtimeAgent?.stop();
     detachInput();
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', interrupt);

@@ -33,6 +33,10 @@ const options = () => ({
     COMPOSE_PROJECT_NAME: 'production',
     FUNDING_ADMIN_TOKEN: 'forbidden-secret',
     FUNDING_ADMIN_SESSION_SECRET: 'forbidden-secret',
+    PREFLIGHT_RUNTIME_AGENT_URL: 'https://forbidden-agent.example.test',
+    PREFLIGHT_RUNTIME_AGENT_TOKEN: 'forbidden-secret',
+    SANDBOX_PREFLIGHT_RUNTIME_URL: 'https://forbidden-agent.example.test',
+    SANDBOX_PREFLIGHT_RUNTIME_TOKEN: 'forbidden-secret',
     STRIPE_SECRET_KEY: 'sk_live_forbidden',
     STRIPE_API_HOST: 'api.stripe.com',
     SMTP_HOST: 'forbidden-smtp',
@@ -355,6 +359,13 @@ test('interactive sandbox ignores inherited applications and credentials and gen
   const env = sandboxEnvironment(options());
   const another = sandboxEnvironment(options());
   assert.equal(env.PATH, 'synthetic-toolchain');
+  for (const key of [
+    'PREFLIGHT_RUNTIME_AGENT_URL',
+    'PREFLIGHT_RUNTIME_AGENT_TOKEN',
+    'SANDBOX_PREFLIGHT_RUNTIME_URL',
+    'SANDBOX_PREFLIGHT_RUNTIME_TOKEN'
+  ])
+    assert.equal(env[key], undefined);
   assert.equal(env.COMPOSE_PROJECT_NAME, project);
   assert.equal(
     env.COMPOSE_FILE,

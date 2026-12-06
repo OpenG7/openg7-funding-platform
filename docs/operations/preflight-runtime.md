@@ -72,6 +72,19 @@ déjà présentes, aucune reconstruction, aucun téléchargement, aucune recréa
 et aucun démarrage des dépendances. Les dépendances doivent donc être prêtes.
 Pour installer ou mettre à jour la pile, utiliser la procédure de terminal.
 
+## Bac à sable jetable
+
+`yarn 6` (ou `yarn sandbox:admin --preflight-root ../openg7-preflight`) provisionne
+son agent automatiquement dans le processus du lanceur, avec un port et un token
+propres au projet jetable. Ne pas lui fournir l’agent `--local`, qui supervise
+le projet voisin habituel. La cible du bac à sable est fixée sur `preflight-api`
+et `preflight-worker`; leurs labels de propriété sont vérifiés avant toute commande.
+Le relais Funding est un service distinct, démarré en pause et activé avec
+confirmation propriétaire depuis la turbine. L’agent runtime ne l’active pas.
+Le lancement vérifie la santé réelle des services et attend la fin des opérations
+de l’agent avant son nettoyage. Les détails de configuration privée, d’écoute
+et de vérification figurent dans la [procédure sandbox](admin-sandbox.md#créer-un-paiement-et-suivre-ses-actions).
+
 ## Production
 
 Le code prépare l’intégration; aucun agent ni service de production n’est

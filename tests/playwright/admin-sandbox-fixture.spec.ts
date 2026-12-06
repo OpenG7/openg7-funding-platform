@@ -98,6 +98,7 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
   );
   expect(correction.ok(), await correction.text()).toBe(true);
   await page.locator('[data-og7="engine-simulation"]').click();
+  await page.locator('[data-og7="profile-method-demo"]').check();
   const fixture = page.locator('[data-og7="sandbox-fixture"]');
   const state = fixture.locator('[data-og7="sandbox-fixture-state"]');
   await expect(state).toHaveAttribute('data-state', 'ready');
@@ -150,7 +151,8 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
   for (const asset of assets) {
     expect(asset.publicUrl).toBeNull();
     expect(asset.reviewStatus).toBe('pending_review');
-    expect(asset.usage?.state).toBe('needs_confirmation');
+    expect(asset.usage?.state).toBe('confirmed');
+    expect(asset.usage?.credit).toContain('illustration synthétique');
   }
   // Identical request, including after a version change, returns its receipt without adding assets.
   const replay = await page.request.post(
@@ -202,6 +204,9 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
     expect(response.ok(), await response.text()).toBe(true);
   }
   const original = await media(other);
+  expect(
+    original.every((asset) => asset.usage?.state === 'needs_confirmation')
+  ).toBe(true);
   const observation = await page.request.get(
     '/api/admin/engine-room/sandbox-fixture?contributionId=' + other
   );
