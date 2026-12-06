@@ -24,8 +24,44 @@ const benefits = [
   'website_mention'
 ];
 
-async function fixture(page: Page, locale: string, width: number) {
-  const { writes } = await engineRoomFixture(page);
+async function fixture(
+  page: Page,
+  locale: string,
+  width: number,
+  machine: {
+    available?: boolean;
+    enabled?: boolean;
+    runtime?: 'running' | 'stopped' | 'unknown';
+    processing?: boolean;
+    runtimeAge?: number;
+    snapshotAge?: number;
+    missionStatus?: string;
+    missionError?: string;
+  } = {}
+) {
+  const { writes, options } = await engineRoomFixture(page);
+  options.snapshot = {
+    ...options.snapshot,
+    observedAt: new Date(Date.now() - (machine.snapshotAge ?? 0)).toISOString(),
+    preflight: {
+      ...options.snapshot.preflight,
+      available: machine.available ?? true,
+      connectorEnabled: machine.enabled ?? true
+    }
+  };
+  await page.route('**/api/admin/engine-room/preflight-runtime', (route) =>
+    route.fulfill({
+      json: {
+        environment: 'development',
+        target: 'preflight',
+        state: machine.runtime ?? 'running',
+        observedAt: new Date(
+          Date.now() - (machine.runtimeAge ?? 0)
+        ).toISOString(),
+        operation: null
+      }
+    })
+  );
   const state = {
     version: 1,
     count: 5,
@@ -247,38 +283,49 @@ async function fixture(page: Page, locale: string, width: number) {
           enabled: true,
           sourceVersion: 1,
           sourceSnapshotDigest: 'synthetic-digest',
-          mission: null,
+          mission: machine.processing
+            ? {
+                id: 'synthetic-mission',
+                status: machine.missionStatus ?? 'running',
+                delivery: 'acknowledged',
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                errorCode: machine.missionError ?? null
+              }
+            : null,
           history: [],
           canPrepare: true,
           canAdopt: true,
-          proposal: {
-            id: 'synthetic-proposal',
-            version: state.version,
-            sourceVersion: 1,
-            obsolete: false,
-            adoptedAt: null,
-            provenance: { simulated: true, provider: 'mock' },
-            editorialPreparation: {
-              sourceVersion: 1,
-              sourceSnapshotDigest: 'synthetic-digest',
-              sourceCommitmentId: 'synthetic-agreement',
-              commitmentVersion: 1,
-              state: 'ready_for_review',
-              publicationAuthorized: false,
-              common: { missingInformation: [] },
-              variants: obligations()
-                .filter((_, index) => index % 2 === 0)
-                .map((o) => ({
-                  obligationId: o.id,
-                  obligationVersion: 1,
-                  destination: o.channel,
-                  version: state.version,
-                  summary: 'Synthetic existing proposal for ' + o.channel,
-                  title: 'Synthetic title',
-                  body: 'Synthetic saved content'
-                }))
-            }
-          }
+          proposal: machine.processing
+            ? null
+            : {
+                id: 'synthetic-proposal',
+                version: state.version,
+                sourceVersion: 1,
+                obsolete: false,
+                adoptedAt: null,
+                provenance: { simulated: true, provider: 'mock' },
+                editorialPreparation: {
+                  sourceVersion: 1,
+                  sourceSnapshotDigest: 'synthetic-digest',
+                  sourceCommitmentId: 'synthetic-agreement',
+                  commitmentVersion: 1,
+                  state: 'ready_for_review',
+                  publicationAuthorized: false,
+                  common: { missingInformation: [] },
+                  variants: obligations()
+                    .filter((_, index) => index % 2 === 0)
+                    .map((o) => ({
+                      obligationId: o.id,
+                      obligationVersion: 1,
+                      destination: o.channel,
+                      version: state.version,
+                      summary: 'Synthetic existing proposal for ' + o.channel,
+                      title: 'Synthetic title',
+                      body: 'Synthetic saved content'
+                    }))
+                }
+              }
         }
       })
   );
@@ -320,6 +367,20 @@ export function registerSandboxPublicationShortcutsTests() {
         const cards = panel.locator(
           '[data-og7="sandbox-publication-shortcut"]'
         );
+        const turbine = panel.locator(
+          '[data-og7="sandbox-publication-turbine"]'
+        );
+        await expect(turbine).toBeVisible();
+        await expect(turbine).toContainText('Preflight');
+        const turbineUrl = new URL(
+          (await turbine.getAttribute('href'))!,
+          page.url()
+        );
+        expect(turbineUrl.pathname).toBe('/admin/fundraiser/preflight');
+        expect(turbineUrl.searchParams.get('workshopSponsorshipId')).toBe(
+          engineSponsorId
+        );
+        expect(turbineUrl.searchParams.get('simulationReturn')).toBe('1');
         await expect(panel.locator('progress')).toHaveAttribute('value', '0');
         await expect(cards.nth(0)).toHaveAttribute('data-state', 'proposal');
         await expect(cards.nth(1)).toHaveAttribute('data-state', 'waiting');
@@ -365,10 +426,13 @@ export function registerSandboxPublicationShortcutsTests() {
           ).violations
         ).toEqual([]);
         await cards.nth(0).evaluate((el) => (el as HTMLElement).blur());
+        // Capture the whole workspace without the drawer's fixed footer covering it.
+        await page.setViewportSize({ width, height: 2500 });
         await panel.evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await panel.screenshot({
           path: info.outputPath(`publication-shortcuts-${locale}-${width}.png`)
         });
+        await page.setViewportSize({ width, height: 1100 });
         const expected = new URL(
           (await cards.nth(1).getAttribute('href'))!,
           page.url()
@@ -403,9 +467,137 @@ export function registerSandboxPublicationShortcutsTests() {
         await expect(
           panel.locator('[data-og7="sandbox-publication-open"]')
         ).toBeVisible();
+        await panel
+          .locator('[data-og7="sandbox-publication-diagnostic-open"]')
+          .focus();
+        await page.keyboard.press('Enter');
+        await expect(
+          page.locator('[data-og7="sandbox-publications"]')
+        ).toHaveCount(0);
+        await expect(page).toHaveURL(/engine=preflight/);
         expect(writes).toEqual([]);
       });
     }
+
+  for (const scenario of [
+    {
+      name: 'human intervention keeps the machine idle without a technical alert',
+      machine: {},
+      expected: 'verified',
+      error: false,
+      moving: false
+    },
+    {
+      name: 'confirmed processing animates the conveyor and turbine',
+      machine: { processing: true },
+      expected: 'running',
+      error: false,
+      moving: true
+    },
+    {
+      name: 'stopped service exposes a mechanical diagnostic',
+      machine: { runtime: 'stopped' as const, processing: true },
+      expected: 'error',
+      error: true,
+      moving: false
+    },
+    {
+      name: 'disabled integration exposes a mechanical diagnostic',
+      machine: { enabled: false },
+      expected: 'error',
+      error: true,
+      moving: false
+    },
+    {
+      name: 'unavailable integration stops the conveyor',
+      machine: { available: false, processing: true },
+      expected: 'error',
+      error: true,
+      moving: false
+    },
+    {
+      name: 'stale runtime never animates processing',
+      machine: { runtimeAge: 60000, processing: true },
+      expected: 'unknown',
+      error: false,
+      moving: false
+    },
+    {
+      name: 'stale integration observation never animates processing',
+      machine: { snapshotAge: 240000, processing: true },
+      expected: 'verified',
+      error: false,
+      moving: false
+    },
+    {
+      name: 'missing source information is an operational intervention',
+      machine: { processing: true, missionStatus: 'waiting_input' },
+      expected: 'verified',
+      error: false,
+      moving: false
+    },
+    {
+      name: 'updated source does not claim a mechanical failure',
+      machine: {
+        processing: true,
+        missionStatus: 'superseded',
+        missionError: 'SOURCE_UPDATED'
+      },
+      expected: 'verified',
+      error: false,
+      moving: false
+    },
+    {
+      name: 'failed preparation exposes a technical diagnostic',
+      machine: {
+        processing: true,
+        missionStatus: 'failed',
+        missionError: 'PREFLIGHT_LEASE_EXPIRED'
+      },
+      expected: 'verified',
+      error: true,
+      moving: false
+    }
+  ])
+    test('Sandbox production line ' + scenario.name, async ({ page }, info) => {
+      const { panel, writes } = await fixture(
+        page,
+        'fr-CA',
+        1440,
+        scenario.machine
+      );
+      const motor = panel.locator('[data-og7="sandbox-preflight-machine"]');
+      await expect(motor).toHaveAttribute('data-state', scenario.expected);
+      await expect(
+        panel.locator('[data-og7="sandbox-publication-diagnostics"]')
+      ).toHaveAttribute('data-error', String(scenario.error));
+      await expect(
+        panel.locator(
+          '[data-og7="sandbox-publication-shortcut"][data-moving="true"]'
+        )
+      ).toHaveCount(scenario.moving ? 2 : 0);
+      await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+      if (scenario.moving) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect
+          .poll(() =>
+            motor
+              .locator('openg7-engine-motor')
+              .evaluate((el) => el.getAnimations({ subtree: true }).length)
+          )
+          .toBeGreaterThan(0);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect
+          .poll(() =>
+            motor
+              .locator('openg7-engine-motor')
+              .evaluate((el) => el.getAnimations({ subtree: true }).length)
+          )
+          .toBe(0);
+      }
+      await panel.screenshot({ path: info.outputPath('production-line.png') });
+      expect(writes).toEqual([]);
+    });
   test('Sandbox publication shortcuts follow changed membership and clear unavailable or forbidden data', async ({
     page
   }) => {

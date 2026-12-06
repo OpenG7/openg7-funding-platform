@@ -1,7 +1,7 @@
 {
   "simulation": {
     "publications": {
-      "title": "Prestations de publication",
+      "title": "Prestations de publication · Preflight",
       "summary": "{{count}} prestations · {{attention}} interventions nécessaires",
       "completed": "{{done}} / {{total}} terminées",
       "progress": "{{done}} prestations livrées sur {{total}} dues",
@@ -15,11 +15,37 @@
         "image_collection": "Collection d’images"
       },
       "reference": "Prestation {{id}}",
-      "select": "Sélectionnez une prestation pour poursuivre sa préparation.",
+      "select": "Sélectionnez une prestation pour l’examiner dans Preflight.",
       "proofs": "Une prestation terminée exige une preuve de livraison qualifiée. Une diffusion simulée reste identifiée comme simulation.",
-      "openWorkshop": "Ouvrir l’atelier",
+      "openWorkshop": "Ouvrir l’atelier Preflight",
       "loading": "Chargement des prestations…",
-      "unavailable": "Le suivi des prestations est indisponible. Actualisez la turbine ou ouvrez l’atelier pour vérifier le dossier."
+      "unavailable": "Le suivi des prestations est indisponible. Actualisez la turbine ou ouvrez l’atelier pour vérifier le dossier.",
+      "owner": "Preflight prépare les contenus de ces prestations. Examinez et adoptez les propositions dans son atelier, puis autorisez séparément chaque diffusion simulée dans Funding.",
+      "openTurbine": "Piloter la turbine Preflight",
+      "conveyor": "Convoyeur de prestations",
+      "progressTitle": "Progression des prestations",
+      "conveyorHelp": "Prestations à examiner, défilement horizontal disponible",
+      "turbine": "Turbine Preflight",
+      "remaining": "{{count}} prestations restantes",
+      "technicalTitle": "Diagnostic technique nécessaire",
+      "openEngineRoom": "Ouvrir la Salle des moteurs",
+      "diagnostics": "Diagnostic · Salle des moteurs",
+      "machine": {
+        "running": "Services démarrés · En attente de traitement",
+        "processing": "Préparation en cours",
+        "unknown": "État du moteur non vérifié",
+        "unavailable": "Communication Preflight indisponible",
+        "unconfigured": "Raccordement Preflight désactivé",
+        "stopped": "Services Preflight arrêtés",
+        "serviceError": "Une erreur de traitement est à vérifier"
+      },
+      "connector": {
+        "enabled": "Connecteur activé · Accès distant non vérifié ici",
+        "standalone": "Préparation par l’Atelier autonome",
+        "disabled": "Connecteur et Atelier désactivés",
+        "unknown": "État du raccordement non vérifié",
+        "unavailable": "Raccordement indisponible"
+      }
     },
     "openPreparation": "Ouvrir la préparation",
     "dossier": {

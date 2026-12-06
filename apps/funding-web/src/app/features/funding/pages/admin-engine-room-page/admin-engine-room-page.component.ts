@@ -683,6 +683,11 @@ export class AdminEngineRoomPageComponent {
     });
     effect(() => {
       this.measurementContext();
+      if (
+        this.params().get('engine') === 'preflight' &&
+        this.params().get('simulation') !== '1'
+      )
+        this.simulationOpen.set(false);
       untracked(() => {
         ++this.request;
         this.configuration.set(null);

@@ -23,10 +23,18 @@ humaine en un clic pour le dossier fictif. Les médias doivent déjà être appr
 (ou absents). La commande native conserve les versions, le plan de médias, la
 décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
 incertain impose une relecture du reçu avant toute nouvelle commande.
-L’étape **Préparation et diffusion simulée** présente une carte par passage dû,
+L’étape **Préparation et diffusion simulée** présente un convoyeur et une capsule par passage dû,
 issue de la même projection que le suivi Publication. Elle conserve les formats,
 destinations, versions connues et accès directs à l’examen du passage dans
-l’atelier. Le lien de retour rouvre la turbine. Les lectures suivent
+l’atelier. La turbine réutilise le moteur SVG existant; son action principale ouvre
+l’Atelier du dossier, tandis que le diagnostic rejoint la Salle des moteurs sur
+Preflight. Les observations existantes de la Salle des moteurs sont transmises
+à cette vue sans nouvelle sonde ni commande. Une préparation réellement en cours
+et des services observés démarrés sont nécessaires aux animations; une observation
+absente ou périmée les arrête. Les interventions humaines restent ambre, distinctes
+du diagnostic technique (raccordement désactivé, indisponibilité ou service arrêté).
+Le convoyeur défile localement au clavier et sur mobile; les animations respectent
+la réduction des mouvements. Le lien de retour rouvre la turbine. Les lectures suivent
 l’actualisation du circuit sans second polling; aucun raccourci ne prépare,
 n’approuve ou ne diffuse à son ouverture. Le compteur local retient uniquement
 les preuves de livraison qualifiées; une diffusion simulée n’est pas une preuve
