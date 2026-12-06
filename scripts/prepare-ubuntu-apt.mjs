@@ -21,7 +21,7 @@ export const aptDownloadLimits = [
   ''
 ].join('\n');
 
-/** Preserve source options and signing keys; use official HTTPS Ubuntu archives. */
+/** Preserve Ubuntu signing keys and source options; use independent HTTPS mirrors. */
 export function rewriteAptSource(contents, format, mirrorFiles = new Set()) {
   let knownRepositories = 0;
   const uri = (value) => {
@@ -43,7 +43,7 @@ export function rewriteAptSource(contents, format, mirrorFiles = new Set()) {
       return value;
     }
     const archive =
-      /^https?:\/\/((?:azure\.archive|archive|security)\.ubuntu\.com|[a-z0-9-]+\.ec2\.archive\.ubuntu\.com)(?=[/:?#]|$)/.exec(
+      /^https?:\/\/((?:azure\.archive|archive|security)\.ubuntu\.com|[a-z0-9-]+\.ec2\.archive\.ubuntu\.com|mirrors\.edge\.kernel\.org)(?=[/:?#]|$)/.exec(
         value
       );
     if (!archive) return value;
@@ -51,10 +51,15 @@ export function rewriteAptSource(contents, format, mirrorFiles = new Set()) {
     if (!/^\/ubuntu\/?$/.test(archivePath))
       throw new Error('Unsupported Ubuntu archive path.');
     ++knownRepositories;
+    // The canonical archive and security hosts share the failure seen on hosted
+    // runners. Prefer the Kernel.org Ubuntu mirror, retaining canonical fallbacks
+    // in priority lists instead of rewriting every entry to the same endpoint.
     const host =
-      archive[1] === 'security.ubuntu.com'
-        ? 'https://security.ubuntu.com'
-        : 'https://archive.ubuntu.com';
+      format !== 'mirrors' || knownRepositories === 1
+        ? 'https://mirrors.edge.kernel.org'
+        : archive[1] === 'security.ubuntu.com'
+          ? 'https://security.ubuntu.com'
+          : 'https://archive.ubuntu.com';
     return host + archivePath;
   };
   let field = '';
