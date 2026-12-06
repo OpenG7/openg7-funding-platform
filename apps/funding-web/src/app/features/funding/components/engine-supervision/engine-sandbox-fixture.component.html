@@ -1,0 +1,140 @@
+<section
+  class="fixture-workspace"
+  data-og7="sandbox-fixture"
+  [attr.aria-label]="t('assistedTitle')"
+  [attr.aria-busy]="busy()"
+>
+  <h5>{{ t('assistedTitle') }}</h5>
+  @if (!receipt() && !checkpoint()) {
+    <ul class="fixture-guarantees">
+      @for (
+        guarantee of ['emptyOnly', 'privateVisuals', 'preserve', 'humanReview'];
+        track guarantee
+      ) {
+        <li>
+          <openg7-admin-icon name="check" />{{ t('guarantees.' + guarantee) }}
+        </li>
+      }
+    </ul>
+  }
+  @if (state() !== 'ready') {
+    <p
+      #status
+      tabindex="-1"
+      class="fixture-status"
+      [class.is-working]="state() === 'working'"
+      role="status"
+      data-og7="sandbox-fixture-state"
+      [attr.data-state]="state()"
+    >
+      @if (state() === 'working') {
+        <openg7-admin-icon name="refresh" />
+      }
+      {{ t('states.' + state()) }}
+    </p>
+  } @else {
+    <span
+      #status
+      tabindex="-1"
+      class="fixture-ready"
+      role="status"
+      data-og7="sandbox-fixture-state"
+      [attr.data-state]="state()"
+      >{{ t('states.ready') }}</span
+    >
+  }
+  @if (receipt(); as receipt) {
+    <p data-og7="sandbox-fixture-result">
+      {{ receipt.fields.length }} {{ t('fields') }} ·
+      {{ receipt.assets.length }} {{ t('assets') }} · {{ receipt.skipped }}
+      {{ t('skipped') }}
+    </p>
+    <p>{{ t('reviewRemaining') }}</p>
+  }
+  @if (flow.active()) {
+    <div
+      class="fixture-guide-warning"
+      role="status"
+      data-og7="fixture-guide-warning"
+    >
+      <p><openg7-admin-icon name="warning" />{{ t('pauseGuide') }}</p>
+      <button
+        class="admin-button"
+        type="button"
+        [disabled]="busy()"
+        (click)="flow.pause()"
+        data-og7="fixture-pause-guide"
+      >
+        {{ t('pause') }}
+      </button>
+    </div>
+  }
+  @if (version() && !checkpoint()) {
+    <label class="fixture-authorization"
+      ><input
+        type="checkbox"
+        data-og7="sandbox-fixture-accept"
+        aria-describedby="fixture-human-validation"
+        [checked]="accepted()"
+        [disabled]="busy() || flow.active() || sandbox.trackingFailed()"
+        (change)="accept($event)"
+      />{{ t('confirm') }}</label
+    >
+    <p id="fixture-human-validation" class="fixture-human-review">
+      {{ t('humanValidation') }}
+    </p>
+  }
+  <footer class="fixture-footer">
+    <div class="fixture-actions">
+      @if ((version() && !checkpoint()) || state() === 'working') {
+        <button
+          type="button"
+          class="admin-button admin-button--primary"
+          data-og7="sandbox-fixture-fill"
+          [disabled]="!canFill()"
+          (click)="fill()"
+        >
+          <openg7-admin-icon
+            [name]="state() === 'working' ? 'refresh' : 'wandSparkles'"
+          />{{ t(state() === 'working' ? 'states.working' : 'generate') }}
+        </button>
+      }
+      @if (checkpoint() || state() === 'stale') {
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="sandbox-fixture-refresh"
+          [disabled]="busy()"
+          (click)="read(true)"
+        >
+          {{ t(state() === 'stale' ? 'refreshTarget' : 'refresh') }}
+        </button>
+      }
+      @if (receipt()) {
+        <a
+          class="admin-button"
+          data-og7="sandbox-fixture-open-media"
+          [href]="
+            '/admin/fundraiser/sponsors?sponsorshipId=' +
+            sandbox.journey()?.contributionId +
+            '&tab=media'
+          "
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t('open') }}</a
+        >
+      }
+    </div>
+    <div class="fixture-safety">
+      <openg7-admin-icon name="shieldCheck" />
+      <div>
+        <strong>{{ t('privateTitle') }}</strong>
+        <p>{{ t('noExternalEffect') }}</p>
+      </div>
+    </div>
+    <details>
+      <summary>{{ t('details') }}</summary>
+      <p>{{ t('limit') }}</p>
+    </details>
+  </footer>
+</section>

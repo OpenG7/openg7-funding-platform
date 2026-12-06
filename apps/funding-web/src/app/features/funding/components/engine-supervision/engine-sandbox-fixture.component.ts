@@ -7,6 +7,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   signal,
   viewChild
@@ -16,6 +17,7 @@ import type {
   SandboxFixtureRequest
 } from '@openg7/funding-core';
 
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
@@ -35,85 +37,13 @@ const uuid =
 @Component({
   selector: 'openg7-engine-sandbox-fixture',
   standalone: true,
+  imports: [AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [
     '../admin-ui/admin-controls.css',
-    './engine-simulation-lab.component.css'
+    './engine-sandbox-fixture.component.css'
   ],
-  template: `
-    <section
-      class="simulation-guided-flow"
-      data-og7="sandbox-fixture"
-      [attr.aria-label]="t('title')"
-    >
-      <h3>{{ t('title') }}</h3>
-      <p>{{ t('scope') }}</p>
-      <p
-        #status
-        tabindex="-1"
-        class="simulation-flow-status"
-        role="status"
-        data-og7="sandbox-fixture-state"
-        [attr.data-state]="state()"
-      >
-        {{ t('states.' + state()) }}
-      </p>
-      @if (receipt(); as receipt) {
-        <p data-og7="sandbox-fixture-result">
-          {{ receipt.fields.length }} {{ t('fields') }} ·
-          {{ receipt.assets.length }} {{ t('assets') }} · {{ receipt.skipped }}
-          {{ t('skipped') }}
-        </p>
-      }
-      @if (version() && !checkpoint()) {
-        <label
-          ><input
-            type="checkbox"
-            data-og7="sandbox-fixture-accept"
-            [checked]="accepted()"
-            [disabled]="busy() || flow.active() || sandbox.trackingFailed()"
-            (change)="accept($event)"
-          />
-          {{ t('confirm') }}</label
-        >
-        <button
-          type="button"
-          class="admin-button"
-          data-og7="sandbox-fixture-fill"
-          [disabled]="!canFill()"
-          (click)="fill()"
-        >
-          {{ t('fill') }}
-        </button>
-      }
-      @if (checkpoint() || state() === 'stale') {
-        <button
-          type="button"
-          class="admin-button"
-          data-og7="sandbox-fixture-refresh"
-          [disabled]="busy()"
-          (click)="read(true)"
-        >
-          {{ t(state() === 'stale' ? 'refreshTarget' : 'refresh') }}
-        </button>
-      }
-      @if (receipt()) {
-        <a
-          class="admin-button"
-          data-og7="sandbox-fixture-open-media"
-          [href]="
-            '/admin/fundraiser/sponsors?sponsorshipId=' +
-            sandbox.journey()?.contributionId +
-            '&tab=media'
-          "
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ t('open') }}</a
-        >
-      }
-      <p>{{ t('limit') }}</p>
-    </section>
-  `
+  templateUrl: './engine-sandbox-fixture.component.html'
 })
 export class EngineSandboxFixtureComponent {
   readonly sandbox = inject(AdminSandboxService);
@@ -144,6 +74,7 @@ export class EngineSandboxFixtureComponent {
       !this.checkpoint() &&
       !this.flow.active() &&
       !this.flow.busy() &&
+      !this.flow.humanBusy() &&
       !this.sandbox.trackingFailed() &&
       this.admin.identity()?.role === 'owner'
   );
@@ -155,7 +86,14 @@ export class EngineSandboxFixtureComponent {
   private destroyed = false;
   private readonly focusResult = signal(false);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
+  private readonly authorizationContext = computed(
+    () => this.context() + ':' + this.flow.active()
+  );
   constructor() {
+    effect(() => {
+      this.authorizationContext();
+      this.accepted.set(false);
+    });
     afterRenderEffect(() => {
       this.state();
       if (!this.focusResult()) return;

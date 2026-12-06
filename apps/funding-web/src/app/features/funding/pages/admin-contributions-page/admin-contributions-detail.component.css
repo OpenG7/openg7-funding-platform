@@ -6,9 +6,14 @@
 }
 
 .detail-panel {
+  scroll-margin-top: 6rem;
   background: var(--admin-panel);
   border: 1px solid var(--admin-border);
   @apply tw:p-admin-card tw:rounded-admin-card;
+}
+.detail-panel:focus-visible {
+  outline: 3px solid var(--admin-accent, #2b6699);
+  outline-offset: 3px;
 }
 
 .detail-panel header {

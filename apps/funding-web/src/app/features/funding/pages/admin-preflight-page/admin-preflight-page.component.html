@@ -4,6 +4,17 @@
     data-og7="admin-preflight"
     [attr.data-state]="state()"
   >
+    @if (simulationReturn()) {
+      <a
+        class="admin-button"
+        data-og7="publication-simulation-return"
+        routerLink="/admin/fundraiser/engine-room"
+        [queryParams]="{ simulation: '1' }"
+        >{{
+          'admin.preflight.publicationOwner.returnSimulation' | translate
+        }}</a
+      >
+    }
     @if (workshopSelection(); as contributionId) {
       <section data-og7="publication-owner" [attr.data-state]="workshopState()">
         <a

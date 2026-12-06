@@ -5,12 +5,46 @@ Avant création, son pupitre propose les types et montants des réglages Funding
 un récapitulatif et un circuit prévisionnel identifié comme référence.
 **Aléatoire** choisit une combinaison admissible différente lorsque possible;
 il ne crée aucun dossier et réinitialise toujours la confirmation de lancement.
-Le consentement public fictif reste distinct de cette confirmation. Une demande
+Le scénario de visibilité reste configurable. Une seule case confirme les
+conditions et, si choisi, le consentement public fictif, sans autoriser une
+publication. Cette case reste décochée au départ. Une demande
 conservée verrouille les réglages et la génération aléatoire jusqu’à sa reprise
 ou au choix explicite d’un nouveau scénario. Le lancement, placé dans le pied
 fixe, conserve les lectures de reçu avant toute nouvelle tentative.
-Après paiement, **Remplir avec des données fictives** complète les champs vides
+Après paiement, **Générer la fiche fictive** complète les champs vides
 et prépare des médias privés à examiner, sans autorisation de publication.
+Les nouveaux visuels synthétiques reçoivent des descriptions et des droits
+simulés à la création. **Tout approuver**, dans Photos et logo, enchaîne le plan
+et son exécution en un clic dans la sandbox, sans ouvrir de panneau en cas de
+succès : la progression et le reçu restent dans Photos et logo. Un blocage ou un reçu incertain
+conserve le parcours explicatif et la réconciliation explicite.
+Dans le circuit, **Valider la revue** confirme la vérification
+humaine en un clic pour le dossier fictif. Les médias doivent déjà être approuvés
+(ou absents). La commande native conserve les versions, le plan de médias, la
+décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
+incertain impose une relecture du reçu avant toute nouvelle commande.
+L’étape **Préparation et diffusion simulée** présente une carte par passage dû,
+issue de la même projection que le suivi Publication. Elle conserve les formats,
+destinations, versions connues et accès directs à l’examen du passage dans
+l’atelier. Le lien de retour rouvre la turbine. Les lectures suivent
+l’actualisation du circuit sans second polling; aucun raccourci ne prépare,
+n’approuve ou ne diffuse à son ouverture. Le compteur local retient uniquement
+les preuves de livraison qualifiées; une diffusion simulée n’est pas une preuve
+commerciale. Les cartes se compriment lorsque toutes les prestations dues sont
+réellement livrées et restent consultables. Un accord inconnu ou une lecture
+refusée n’affiche ni prestations inventées ni progression supposée.
+L’étape **Fiche du commanditaire** propose deux méthodes exclusives : **Saisie
+manuelle**, vers l’onglet Identité, et **Fiche de démonstration**, avec un remplissage
+assisté dans le circuit. La sélection ne lance aucune opération; l’autorisation
+reste décochée au départ et se réinitialise lors d’un changement de contexte ou
+de méthode. L’avertissement de pause paraît seulement lorsque le guide est actif.
+Le panneau se réduit quand l’étape est terminée selon le serveur; un reçu de
+génération réussi seul ne suffit pas, et les erreurs restent consultables.
+La validation initiale **Valider la fiche, les photos et le logo** présente les
+médias et réutilise l’approbation groupée native avec son plan et son reçu.
+Un média bloqué empêche l’approbation globale; une réponse perdue se réconcilie
+par lecture du reçu, sans renvoi automatique de la commande. Les états du circuit
+restent issus du serveur et la publication nécessite une autorisation distincte.
 Le [préremplissage et ses reçus](../operations/admin-sandbox.md#préremplir-une-commandite-fictive)
 restent réservés à la pile jetable avec Preflight et stockage local.
 Son panneau réutilise le service et les contrôles de la
@@ -29,6 +63,11 @@ motif confirme un traitement en cours; une simple attente ne l’active pas.
 Le guide de commandite n’apparaît pas pour un soutien personnel. Les commandes
 restent accessibles dans le pied fixe; l’aide et le processus de référence sont
 distincts du circuit réel. Une nouvelle simulation conserve le dossier précédent.
+**Ouvrir le dossier** rejoint directement la contribution sélectionnée ou la vue
+d’ensemble de la commandite, sans ouvrir le Guide administratif. La fiche porte
+le repère **Bac à sable · Données fictives** dans l’environnement isolé et propose
+**Retour à Simulation**, qui rouvre la turbine sur le même paiement.
+Le suivi du parcours par le Guide reste une action distincte du contrôleur virtuel.
 Le pourcentage correspond à `completed / total` (y compris les étapes sans action
 requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et

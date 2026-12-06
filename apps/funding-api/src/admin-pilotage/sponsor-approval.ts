@@ -41,7 +41,7 @@ export async function approvePilotageMedia(
   );
   const dossier = (
     await pool.query(
-      `SELECT status,sponsor_review_status,updated_at::text AS version FROM fund_contributions WHERE id=$1`,
+      `SELECT status,COALESCE(sponsor_review_status,'pending_review') AS sponsor_review_status,updated_at::text AS version FROM fund_contributions WHERE id=$1`,
       [command.targetId]
     )
   ).rows[0];

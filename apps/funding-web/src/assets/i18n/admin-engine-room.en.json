@@ -1,5 +1,31 @@
 {
   "simulation": {
+    "publications": {
+      "title": "Publication services",
+      "summary": "{{count}} services · {{attention}} actions needed",
+      "completed": "{{done}} / {{total}} completed",
+      "progress": "{{done}} services delivered out of {{total}} due",
+      "website": "Website presentation",
+      "formatUnknown": "Format not recorded",
+      "formats": {
+        "collective_text": "Collective text",
+        "individual_text": "Individual text",
+        "individual_portrait": "Individual portrait",
+        "collective_composite": "Collective visual",
+        "image_collection": "Image collection"
+      },
+      "reference": "Service {{id}}",
+      "select": "Select a service to continue its preparation.",
+      "proofs": "A completed service requires qualified delivery evidence. A simulated delivery remains identified as a simulation.",
+      "openWorkshop": "Open workshop",
+      "loading": "Loading services…",
+      "unavailable": "Service tracking is unavailable. Refresh the turbine or open the workshop to check the dossier."
+    },
+    "openPreparation": "Open content preparation",
+    "dossier": {
+      "badge": "Sandbox · Synthetic data",
+      "back": "Back to Simulation"
+    },
     "decision": {
       "eyebrow": "Your decision",
       "title": {
@@ -8,7 +34,7 @@
         "authorization": "Authorize one simulated delivery"
       },
       "help": {
-        "review": "Read the synthetic record, then confirm whether its content can be accepted.",
+        "review": "Review the synthetic profile, its photos and logo, then confirm their approval together.",
         "adoption": "Compare the texts prepared for the website, Facebook and LinkedIn. Adopting them remains private.",
         "authorization": "Check the text, destination and date. You authorize one delivery at a time."
       },
@@ -26,7 +52,17 @@
       "unavailable": "This step could not be read. Refresh before deciding.",
       "uncertain": "The result still needs checking. Read it again before making another decision.",
       "refresh": "Read this step again",
-      "review": "Examine and validate the record",
+      "review": "Approve the profile, photos and logo",
+      "inlineReview": "Confirm human review",
+      "processing": "Processing…",
+      "reviewChanged": "Review was not confirmed: the dossier changed. Reread this step before trying again.",
+      "reviewFailed": "The server refused confirmation. Reread this step before trying again.",
+      "approveMediaFirst": "First approve the media in Photos and logo.",
+      "mediaTitle": "Photos and logo included in this approval",
+      "mediaCredit": "Credit",
+      "mediaRestrictions": "Restrictions to review before approval",
+      "mediaUnavailable": "Preview unavailable. Refresh before approving.",
+      "mediaBlocked": "Some media cannot be approved. Review their rights and restrictions in the dossier.",
       "sourceLimit": "Validating the record publishes nothing and does not make images public.",
       "simulated": "Simulated delivery",
       "scheduled": "Scheduled date:",
@@ -36,9 +72,13 @@
       "authorizationFailed": "The decision could not be confirmed. Read the state again before continuing."
     },
     "fixture": {
+      "toggle": "Prepare a demo profile",
+      "editIdentity": "Edit contact details",
+      "summary": "Private content to review. No payment, email or publication.",
+      "details": "Learn more",
       "title": "Prepare a complete fictitious profile",
-      "scope": "Add a demonstration company, contact details and text, then a logo and two test visuals. Existing fields and media are preserved.",
-      "confirm": "I authorize filling empty fields with fictitious data and adding private test visuals for review. I retain approval of the content and each image.",
+      "scope": "Fills empty fields and adds demo visuals while preserving existing content.",
+      "confirm": "I authorize filling empty fields with synthetic data and preparing private visuals with their descriptions and simulated usage rights.",
       "fill": "Fill with fictitious data",
       "refresh": "Read the receipt again",
       "refreshTarget": "Refresh the profile",
@@ -46,17 +86,31 @@
       "fields": "fields filled",
       "assets": "private media added",
       "skipped": "additions skipped to preserve existing data",
-      "limit": "These visuals are demonstration illustrations, not photos of real clients. They stay private; usage rights and moderation are never granted automatically. The public logo address may remain empty before approval. No payment, email or social delivery starts here.",
+      "limit": "These locally generated illustrations receive descriptions and synthetic usage rights. They remain private until Approve all is clicked. Ordinary uploads receive no automatic rights. No payment, email or social delivery starts here.",
       "states": {
         "checking": "Checking profile preparation…",
-        "ready": "Ready. Confirm preparation; pause the guide first if it is active.",
-        "working": "Preparing the profile and media…",
+        "ready": "Ready to generate.",
+        "working": "Preparing demonstration data…",
         "complete": "Preparation finished according to the server receipt. Review the content and images now.",
         "incomplete": "Preparation is partial: some items were added. Review the profile, media and receipt before any other action. Nothing is automatically retried.",
         "unknown": "The outcome is unknown. Read the receipt before any other action; the request will not be automatically resent.",
         "stale": "The profile changed: nothing was added. Refresh it, then confirm preparation again.",
         "unavailable": "Preparation unavailable. Use the Preflight sandbox with the owner account and a paid fictitious record."
-      }
+      },
+      "assistedTitle": "Assisted fill",
+      "generate": "Generate the synthetic profile",
+      "humanValidation": "I review the content, then Approve all reviews the synthetic visuals in one click.",
+      "guarantees": {
+        "emptyOnly": "Fill empty fields only.",
+        "privateVisuals": "Add private demonstration visuals.",
+        "preserve": "Preserve existing content.",
+        "humanReview": "Keep human review."
+      },
+      "pauseGuide": "Pause the guide to generate the profile.",
+      "pause": "Pause the guide",
+      "privateTitle": "Private content to review",
+      "noExternalEffect": "No payment, email or publication.",
+      "reviewRemaining": "The content still needs review. Approve all reviews the synthetic media in one click."
     },
     "configuration": {
       "title": "Scenario configuration",
@@ -65,6 +119,10 @@
       "generated": "New configuration generated",
       "resource": "Resource type",
       "amount": "Fictitious payment amount",
+      "consentScenario": "Visibility scenario",
+      "withPublicConsent": "With public consent",
+      "withoutPublicConsent": "Without public consent",
+      "confirmWithPublicConsent": "I confirm this fictitious scenario and the displayed terms, without a charitable tax receipt, and grant public consent for this fictitious record.",
       "authorizations": "Fictitious record permissions",
       "resources": {
         "personal_support": {
@@ -107,6 +165,7 @@
       "sponsorshipProjection": "General reference: exact steps and eligibility become known after the record is created. Nothing has run here; human decisions remain required.",
       "personalProjection": "Expected journey for personal support, without sponsorship services. No step has run yet.",
       "ready": "Configuration confirmed · ready to launch",
+      "notReady": "Configuration is not ready yet. Wait for the sponsorship offer to load.",
       "awaitingConfirmation": "Confirm the terms to authorize launch.",
       "launch": "Launch simulation"
     },
@@ -194,6 +253,7 @@
       "stripe": "Payment confirmation",
       "incident": "Item to check"
     },
+    "mediaOk": "OK",
     "stepStates": {
       "complete": "Complete",
       "pending": "Waiting",
@@ -291,6 +351,34 @@
         "error": "Synchronization unavailable",
         "reading": "Reading the server…",
         "auto": "Synchronization · every 5 seconds"
+      }
+    },
+    "profile": {
+      "blockingTitle": "Contact details required",
+      "requirementsTitle": "Information required",
+      "missingContact": "The company name or contact email is missing.",
+      "chooseMethod": "Choose a resolution method",
+      "methods": {
+        "manual": {
+          "title": "Manual entry",
+          "description": "Edit the sponsor contact details."
+        },
+        "demo": {
+          "title": "Demo profile",
+          "description": "Automatically fill with synthetic data."
+        }
+      },
+      "summaries": {
+        "waiting": "Choose how to complete the profile.",
+        "working": "Preparing demonstration data…",
+        "review": "Data prepared; human review required.",
+        "complete": "Contact details complete.",
+        "error": "Check the result before continuing."
+      },
+      "states": {
+        "working": "In progress",
+        "review": "To review",
+        "error": "To review"
       }
     }
   },
@@ -572,6 +660,7 @@
     "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
   },
   "runtime": {
+    "notConfigured": "Preflight startup control is not configured in this environment. It is independent of media approval.",
     "environmentLabel": "Environment and services",
     "dateUnknown": "Undated or unusable observation",
     "working": "Command or refresh in progress…",

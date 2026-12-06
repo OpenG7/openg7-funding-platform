@@ -1,5 +1,31 @@
 {
   "simulation": {
+    "publications": {
+      "title": "Prestations de publication",
+      "summary": "{{count}} prestations · {{attention}} interventions nécessaires",
+      "completed": "{{done}} / {{total}} terminées",
+      "progress": "{{done}} prestations livrées sur {{total}} dues",
+      "website": "Présentation Web",
+      "formatUnknown": "Format non renseigné",
+      "formats": {
+        "collective_text": "Texte collectif",
+        "individual_text": "Texte individuel",
+        "individual_portrait": "Portrait individuel",
+        "collective_composite": "Visuel collectif",
+        "image_collection": "Collection d’images"
+      },
+      "reference": "Prestation {{id}}",
+      "select": "Sélectionnez une prestation pour poursuivre sa préparation.",
+      "proofs": "Une prestation terminée exige une preuve de livraison qualifiée. Une diffusion simulée reste identifiée comme simulation.",
+      "openWorkshop": "Ouvrir l’atelier",
+      "loading": "Chargement des prestations…",
+      "unavailable": "Le suivi des prestations est indisponible. Actualisez la turbine ou ouvrez l’atelier pour vérifier le dossier."
+    },
+    "openPreparation": "Ouvrir la préparation",
+    "dossier": {
+      "badge": "Bac à sable · Données fictives",
+      "back": "Retour à Simulation"
+    },
     "decision": {
       "eyebrow": "À vous de décider",
       "title": {
@@ -8,7 +34,7 @@
         "authorization": "Autoriser une diffusion simulée"
       },
       "help": {
-        "review": "Lisez la fiche fictive, puis confirmez si son contenu peut être accepté.",
+        "review": "Examinez la fiche fictive, ses photos et son logo, puis confirmez leur approbation ensemble.",
         "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
         "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois."
       },
@@ -26,7 +52,17 @@
       "unavailable": "Cette étape n’a pas pu être relue. Actualisez avant de décider.",
       "uncertain": "Le résultat reste à vérifier. Relisez-le avant toute nouvelle décision.",
       "refresh": "Relire cette étape",
-      "review": "Examiner et valider la fiche",
+      "review": "Valider la fiche, les photos et le logo",
+      "inlineReview": "Valider la revue",
+      "processing": "En traitement…",
+      "reviewChanged": "La revue n’a pas été validée : le dossier a changé. Relisez cette étape avant de réessayer.",
+      "reviewFailed": "Le serveur a refusé la validation. Relisez cette étape avant de réessayer.",
+      "approveMediaFirst": "Approuvez d’abord les médias dans Photos et logo.",
+      "mediaTitle": "Photos et logo inclus dans la validation",
+      "mediaCredit": "Crédit",
+      "mediaRestrictions": "Restrictions à examiner avant validation",
+      "mediaUnavailable": "Aperçu indisponible. Actualisez avant de valider.",
+      "mediaBlocked": "Certains médias ne peuvent pas être approuvés. Examinez leurs droits et leurs restrictions dans le dossier.",
       "sourceLimit": "Valider la fiche ne publie rien et ne rend pas les images publiques.",
       "simulated": "Envoi simulé",
       "scheduled": "Date prévue :",
@@ -36,9 +72,13 @@
       "authorizationFailed": "La décision n’a pas été confirmée. Relisez l’état avant de poursuivre."
     },
     "fixture": {
+      "toggle": "Préparer une fiche de démonstration",
+      "editIdentity": "Modifier les coordonnées",
+      "summary": "Contenus privés à vérifier. Aucun paiement, courriel ou publication.",
+      "details": "En savoir plus",
       "title": "Préparer une fiche fictive complète",
-      "scope": "Ajoutez une entreprise, des coordonnées et des textes de démonstration, puis un logo et deux visuels de test. Les champs déjà remplis et les médias existants sont conservés.",
-      "confirm": "J’autorise ce remplissage fictif des champs vides et l’ajout de visuels privés à examiner. Je garde la validation du contenu et de chaque image.",
+      "scope": "Complète les champs vides et ajoute des visuels de démonstration, en conservant le contenu existant.",
+      "confirm": "J’autorise le remplissage fictif des champs vides et la préparation de visuels privés avec leurs descriptions et droits simulés.",
       "fill": "Remplir avec des données fictives",
       "refresh": "Relire le reçu",
       "refreshTarget": "Actualiser la fiche",
@@ -46,17 +86,31 @@
       "fields": "champs remplis",
       "assets": "médias privés ajoutés",
       "skipped": "ajouts évités pour préserver l’existant",
-      "limit": "Les visuels sont des illustrations de démonstration, pas des photos de vrais clients. Ils restent privés, sans droits d’utilisation ni modération accordés automatiquement. L’adresse publique du logo peut rester vide avant sa validation. Aucun paiement, courriel ou envoi social ne démarre ici.",
+      "limit": "Ces illustrations générées localement reçoivent des descriptions et des droits d’usage fictifs. Elles restent privées et à approuver avec Tout approuver. Les imports ordinaires ne reçoivent aucun droit automatique. Aucun paiement, courriel ou envoi social ne démarre ici.",
       "states": {
         "checking": "Vérification du préremplissage…",
-        "ready": "Prêt. Confirmez le remplissage; mettez d’abord le guide en pause s’il est actif.",
-        "working": "Préparation de la fiche et des médias en cours…",
+        "ready": "Prêt à générer.",
+        "working": "Préparation des données de démonstration…",
         "complete": "Préparation terminée selon le reçu serveur. Examinez maintenant le contenu et les images.",
         "incomplete": "Préparation partielle : certains éléments ont été ajoutés. Examinez la fiche, les médias et le reçu avant toute autre action. Aucune relance automatique.",
         "unknown": "Le résultat reste inconnu. Relisez le reçu avant toute autre action; la demande ne sera pas renvoyée automatiquement.",
         "stale": "La fiche a changé : aucun ajout n’a été effectué. Actualisez la fiche, puis confirmez à nouveau le remplissage.",
         "unavailable": "Préremplissage indisponible. Utilisez le bac à sable Preflight avec le compte propriétaire et un dossier fictif payé."
-      }
+      },
+      "assistedTitle": "Remplissage assisté",
+      "generate": "Générer la fiche fictive",
+      "humanValidation": "Je vérifie le contenu, puis Tout approuver valide les visuels fictifs en un clic.",
+      "guarantees": {
+        "emptyOnly": "Compléter uniquement les champs vides.",
+        "privateVisuals": "Ajouter des visuels privés de démonstration.",
+        "preserve": "Préserver le contenu existant.",
+        "humanReview": "Conserver la validation humaine."
+      },
+      "pauseGuide": "Mettez le guide en pause pour générer la fiche.",
+      "pause": "Mettre le guide en pause",
+      "privateTitle": "Contenus privés à vérifier",
+      "noExternalEffect": "Aucun paiement, courriel ou publication.",
+      "reviewRemaining": "Le contenu reste à vérifier. Tout approuver valide les médias fictifs en un clic."
     },
     "configuration": {
       "title": "Configuration du scénario",
@@ -65,6 +119,10 @@
       "generated": "Nouvelle configuration générée",
       "resource": "Type de ressource",
       "amount": "Montant du paiement fictif",
+      "consentScenario": "Scénario de visibilité",
+      "withPublicConsent": "Avec consentement public",
+      "withoutPublicConsent": "Sans consentement public",
+      "confirmWithPublicConsent": "Je confirme ce scénario fictif et les conditions affichées, sans reçu fiscal de bienfaisance, et j’accorde le consentement public pour ce dossier fictif.",
       "authorizations": "Autorisations du dossier fictif",
       "resources": {
         "personal_support": {
@@ -107,6 +165,7 @@
       "sponsorshipProjection": "Repère général : les étapes exactes et leur admissibilité seront connues après création du dossier. Aucune étape n’est exécutée ici; les décisions humaines restent requises.",
       "personalProjection": "Parcours prévu pour un soutien personnel, sans prestation de commandite. Aucune étape n’est encore exécutée.",
       "ready": "Configuration confirmée · prête à lancer",
+      "notReady": "La configuration n’est pas encore prête. Attendez le chargement de l’offre de commandite.",
       "awaitingConfirmation": "Confirmez les conditions pour autoriser le lancement.",
       "launch": "Lancer la simulation"
     },
@@ -194,6 +253,7 @@
       "stripe": "Confirmation du paiement",
       "incident": "Point à vérifier"
     },
+    "mediaOk": "OK",
     "stepStates": {
       "complete": "Terminée",
       "pending": "En attente",
@@ -291,6 +351,34 @@
         "error": "Synchronisation impossible",
         "reading": "Lecture du serveur…",
         "auto": "Synchronisation · toutes les 5 secondes"
+      }
+    },
+    "profile": {
+      "blockingTitle": "Coordonnées à compléter",
+      "requirementsTitle": "Informations à compléter",
+      "missingContact": "Le nom de l’entreprise ou le courriel du contact est manquant.",
+      "chooseMethod": "Choisir une méthode de résolution",
+      "methods": {
+        "manual": {
+          "title": "Saisie manuelle",
+          "description": "Modifier les coordonnées du commanditaire."
+        },
+        "demo": {
+          "title": "Fiche de démonstration",
+          "description": "Compléter automatiquement avec des données fictives."
+        }
+      },
+      "summaries": {
+        "waiting": "Choisissez comment compléter la fiche.",
+        "working": "Préparation des données de démonstration…",
+        "review": "Données préparées, validation humaine requise.",
+        "complete": "Coordonnées complètes.",
+        "error": "Le résultat doit être vérifié avant de poursuivre."
+      },
+      "states": {
+        "working": "En cours",
+        "review": "À vérifier",
+        "error": "À vérifier"
       }
     }
   },
@@ -572,6 +660,7 @@
     "rule": "Une capacité requise confirmée indisponible, sans alternative validée, constitue un écart métier rouge. Une capacité requise non vérifiée appelle une validation ambre. Un composant optionnel inactif ne constitue pas, à lui seul, une panne de l’écosystème."
   },
   "runtime": {
+    "notConfigured": "Le contrôle de démarrage Preflight n’est pas configuré dans cet environnement. Il est indépendant de l’approbation des médias.",
     "environmentLabel": "Environnement et services",
     "dateUnknown": "Observation non datée ou non exploitable",
     "working": "Commande ou actualisation en cours…",

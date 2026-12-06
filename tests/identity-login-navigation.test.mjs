@@ -52,7 +52,8 @@ function loginPage({
       });
     return { status: () => status };
   };
-  page.locator = () => ({
+  page.locator = (selector) => ({
+    check: async () => page.actions.push(selector.match(/value="([^"]+)"/)[1]),
     waitFor: async ({ state }) => {
       assert.equal(state, 'visible');
       assert.equal(page.listenerCount('requestfailed'), 1);
@@ -65,9 +66,6 @@ function loginPage({
       if (linkError) throw linkError;
       page.actions.push('identity-link');
     }
-  });
-  page.getByLabel = () => ({
-    selectOption: async (role) => page.actions.push(role)
   });
   page.getByRole = () => ({
     click: async () => page.actions.push('continue')

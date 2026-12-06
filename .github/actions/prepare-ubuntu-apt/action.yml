@@ -1,5 +1,5 @@
 name: Prepare Ubuntu package downloads
-description: Use the official Ubuntu archive and bound APT downloads without skipping installation.
+description: Use independent HTTPS Ubuntu mirrors and bound APT downloads without skipping installation.
 
 runs:
   using: composite

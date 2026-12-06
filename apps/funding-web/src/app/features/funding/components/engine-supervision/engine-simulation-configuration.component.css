@@ -436,3 +436,10 @@ summary {
     opacity: 1;
   }
 }
+
+.confirmation-help {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}

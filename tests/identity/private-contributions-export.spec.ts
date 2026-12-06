@@ -31,8 +31,8 @@ test('private CSV: filtered confirmation, concurrent change, audit failure, down
         encodeURIComponent('/admin/fundraiser/contributions')
     );
     await page.locator('[data-og7="identity-sign-in"]').click();
-    await page.getByLabel('Compte de test').selectOption(subject);
-    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.locator(`input[name="subject"][value="${subject}"]`).check();
+    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
     await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions/);
     return page;
   };

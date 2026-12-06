@@ -262,6 +262,10 @@ export const createSponsorMediaAsset = async (
         sizeBytes: input.originalSizeBytes,
         storageDriver: input.storageDriver,
         ...(input.fillOnly ? { sandboxFixture: true } : {}),
+        ...(input.fillOnly &&
+        normalizeSponsorMediaUsage(input.usage).state === 'confirmed'
+          ? { syntheticUsage: true }
+          : {}),
         ...(input.requestId ? { requestId: input.requestId } : {}),
         ...(replaced ? { replacedAssetId: replaced.id } : {})
       }

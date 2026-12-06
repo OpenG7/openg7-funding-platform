@@ -69,7 +69,7 @@ function model({
   };
   const pool = { query, connect: async () => ({ query, release() {} }) };
   const media = {
-    upload: async (upload) => {
+    uploadSandboxFixture: async (upload) => {
       const index = state.uploads.length;
       state.uploads.push(upload);
       if (index === failMedia)

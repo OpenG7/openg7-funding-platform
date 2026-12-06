@@ -9,6 +9,7 @@ import { getSponsorMediaStorageRecord } from './sponsor-media/persistence-read.j
 import { SponsorMediaPersistenceError } from './sponsor-media/persistence-error.js';
 import { ModerationError } from './moderation/policy.js';
 import type { SponsorMediaStorage } from './sponsor-media-storage.js';
+import { sandboxFixtureMediaDefaults } from './sandbox-fixture-media.js';
 import {
   normalizeUploadInput,
   readRecordedUpload,
@@ -38,14 +39,50 @@ export class SponsorMediaUploadService {
     private readonly limits: {
       readonly maxUploadBytes: number;
       readonly maxSupportingImages: number;
+      readonly sandboxFixturesEnabled?: boolean;
     }
   ) {}
   async upload(
     raw: SponsorMediaAdminUploadInput,
     actor: string
   ): Promise<SponsorMediaUploadResult> {
+    return this.uploadPrepared(raw, actor);
+  }
+
+  /** Internal entry point, enabled only by the validated disposable sandbox composition. */
+  async uploadSandboxFixture(
+    raw: SponsorMediaAdminUploadInput,
+    actor: string
+  ): Promise<SponsorMediaUploadResult> {
+    if (this.limits.sandboxFixturesEnabled !== true)
+      throw new SponsorMediaUploadError('SANDBOX_FIXTURE_DISABLED', 403);
     const input = normalizeUploadInput(raw, actor, this.limits.maxUploadBytes);
-    const fingerprint = sponsorMediaUploadFingerprint(input);
+    const target = await this.pool.query(
+      `SELECT id FROM fund_contributions WHERE id=$1::uuid AND contribution_type='sponsorship_interest'
+       AND status='paid' AND upper(currency)='CAD' AND stripe_session_id ~ '^cs_test_stub_[a-zA-Z0-9]+$'`,
+      [input.contributionId]
+    );
+    if (!target.rowCount)
+      throw new SponsorMediaUploadError('SANDBOX_FIXTURE_TARGET_REQUIRED', 409);
+    return this.uploadPrepared(
+      input,
+      actor,
+      await sandboxFixtureMediaDefaults(input)
+    );
+  }
+
+  private async uploadPrepared(
+    raw: SponsorMediaAdminUploadInput,
+    actor: string,
+    synthetic?: Awaited<ReturnType<typeof sandboxFixtureMediaDefaults>>
+  ): Promise<SponsorMediaUploadResult> {
+    const input = normalizeUploadInput(raw, actor, this.limits.maxUploadBytes);
+    const nativeFingerprint = sponsorMediaUploadFingerprint(input);
+    const fingerprint = synthetic
+      ? createHash('sha256')
+          .update(JSON.stringify({ upload: nativeFingerprint, synthetic }))
+          .digest('hex')
+      : nativeFingerprint;
     let objects: SponsorMediaUploadObjects | undefined,
       persistenceAttempted = false;
     const cleanupOwnAttempt = async () => objects?.cleanup();
@@ -100,7 +137,8 @@ export class SponsorMediaUploadService {
           .digest('hex'),
         width: image.width,
         height: image.height,
-        altText: null,
+        altText: synthetic?.altText ?? null,
+        usage: synthetic?.usage,
         maxSupportingImages: this.limits.maxSupportingImages,
         fillOnly: input.fillOnly,
         requestId: input.requestId,

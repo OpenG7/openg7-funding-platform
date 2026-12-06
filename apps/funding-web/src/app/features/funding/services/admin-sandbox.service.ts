@@ -5,7 +5,8 @@ import {
   computed,
   effect,
   inject,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
@@ -100,6 +101,22 @@ export class AdminSandboxService {
 
   constructor() {
     afterNextRender(() => void this.detect());
+    effect(() => {
+      if (
+        this.available() &&
+        !this.pending() &&
+        !this.journey() &&
+        this.kind() === 'sponsorship_interest' &&
+        !this.offer() &&
+        !this.preparing() &&
+        !this.busy() &&
+        !this.error()
+      ) {
+        const kind = this.kind();
+        const amount = this.amount();
+        untracked(() => void this.choose(kind, amount));
+      }
+    });
     let previous: string | undefined;
     effect(() => {
       const session = this.sessionKey();
@@ -398,6 +415,23 @@ export class AdminSandboxService {
         this.trackingFailed.set(true);
     } finally {
       if (session === this.sessionKey()) this.tracking.set(false);
+    }
+  }
+
+  /** Open the selected record, without starting the optional payment guide. */
+  async openDossier(): Promise<void> {
+    const journey = this.journey();
+    if (!journey) return;
+    if (this.guidance.enabled()) this.guidance.toggle();
+    if (journey.contributionType === 'sponsorship_interest') {
+      await this.router.navigate(['/admin/fundraiser/sponsors'], {
+        queryParams: { sponsorshipId: journey.contributionId, tab: 'overview' }
+      });
+    } else if (journey.contributionType === 'personal_support') {
+      await this.router.navigate(['/admin/fundraiser/contributions'], {
+        queryParams: { contributionId: journey.contributionId },
+        fragment: 'contribution-detail'
+      });
     }
   }
 

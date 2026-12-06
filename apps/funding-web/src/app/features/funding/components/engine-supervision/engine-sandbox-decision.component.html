@@ -1,4 +1,51 @@
-@if (stage(); as stage) {
+@if (reviewContributionId()) {
+  @if (stage()) {
+    <div
+      data-og7="sandbox-inline-review"
+      [attr.aria-busy]="loading() || busy()"
+    >
+      <button
+        class="admin-button admin-button--spaced"
+        type="button"
+        data-og7="sandbox-inline-review-confirm"
+        [disabled]="
+          !canAct() ||
+          !record() ||
+          (record()?.sponsor_review_status !== 'approved' && !mediaReady())
+        "
+        (click)="review()"
+      >
+        {{ t('inlineReview') }}
+      </button>
+      @if (busy()) {
+        <p
+          role="status"
+          class="admin-processing"
+          data-og7="sandbox-review-processing"
+        >
+          {{ t('processing') }}
+        </p>
+      } @else if (loading()) {
+        <p role="status">{{ t('loading') }}</p>
+      }
+      @if (!loading() && mediaPlan() && !mediaReady()) {
+        <p role="status">{{ t('approveMediaFirst') }}</p>
+      }
+      @if (error() || uncertain()) {
+        <p role="alert">{{ reviewErrorMessage() }}</p>
+        <button
+          type="button"
+          class="admin-button"
+          [disabled]="loading() || busy()"
+          (click)="load()"
+          data-og7="sandbox-inline-review-refresh"
+        >
+          {{ t('refresh') }}
+        </button>
+      }
+    </div>
+  }
+} @else if (stage(); as stage) {
   <section
     #panel
     tabindex="-1"
@@ -53,15 +100,68 @@
             <p>{{ record.sponsor_public_summary }}</p>
             <p>{{ record.sponsor_message }}</p>
           </article>
+          @if (mediaPlan(); as plan) {
+            <section
+              data-og7="sandbox-review-media"
+              [attr.aria-label]="t('mediaTitle')"
+            >
+              <h4>{{ t('mediaTitle') }}</h4>
+              @for (item of plan.candidates; track item.asset.id) {
+                <figure>
+                  @if (
+                    mediaPreviews.previews()[
+                      mediaPreviews.key(item.asset.id, item.asset.version)
+                    ];
+                    as preview
+                  ) {
+                    @if (preview.url) {
+                      <img
+                        [src]="preview.url"
+                        [alt]="item.asset.originalFilename"
+                        (load)="mediaLoaded(item.asset.id, item.asset.version)"
+                        (error)="mediaFailed(item.asset.id, item.asset.version)"
+                      />
+                    } @else {
+                      <p role="alert">{{ t('mediaUnavailable') }}</p>
+                    }
+                  }
+                  <figcaption>{{ item.asset.originalFilename }}</figcaption>
+                  @if (item.asset.usage?.credit) {
+                    <p>
+                      {{ t('mediaCredit') }} : {{ item.asset.usage?.credit }}
+                    </p>
+                  }
+                  @if (item.asset.usage?.restrictions) {
+                    <p>
+                      {{ t('mediaRestrictions') }} :
+                      {{ item.asset.usage?.restrictions }}
+                    </p>
+                  }
+                </figure>
+              }
+              @if (plan.summary.blocked || plan.summary.notProcessable) {
+                <p role="alert">{{ t('mediaBlocked') }}</p>
+              }
+            </section>
+          }
           <p class="limit">{{ t('sourceLimit') }}</p>
           <button
             class="admin-button admin-button--primary"
             type="button"
             data-og7="sandbox-source-review"
-            [disabled]="!canAct()"
+            [disabled]="
+              !canAct() ||
+              (record.sponsor_review_status !== 'approved' && !mediaReady())
+            "
             (click)="review()"
           >
-            {{ t('review') }}
+            {{
+              t(
+                record.sponsor_review_status === 'approved'
+                  ? 'title.review'
+                  : 'review'
+              )
+            }}
           </button>
         }
       } @else if (stage === 'adoption') {

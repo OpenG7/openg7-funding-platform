@@ -20,7 +20,8 @@ import {
 } from '../scripts/prepare-ubuntu-apt.mjs';
 
 const azure = 'http://azure.archive.ubuntu.com/ubuntu/';
-const official = 'https://archive.ubuntu.com/ubuntu/';
+const official = 'https://mirrors.edge.kernel.org/ubuntu/';
+const canonical = 'https://archive.ubuntu.com/ubuntu/';
 
 function fixture(t, files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'openg7-ci-apt-'));
@@ -87,7 +88,7 @@ test('runner Microsoft feed exclusion is opt-in, dry-run safe, narrowly scoped a
   );
   assert.match(
     f.read('etc/apt/sources.list'),
-    /https:\/\/archive\.ubuntu\.com/
+    /https:\/\/mirrors\.edge\.kernel\.org/
   );
 });
 
@@ -112,7 +113,9 @@ test('deb822 updates only Ubuntu archive URI tokens and preserves signing keys, 
     'Enabled: no',
     ''
   ].join('\r\n');
-  const expected = original.replace('URIs: ' + azure, 'URIs: ' + official);
+  const expected = original
+    .replace('URIs: ' + azure, 'URIs: ' + official)
+    .replace(' https://security.ubuntu.com/ubuntu/', ' ' + official);
   assert.equal(rewriteAptSource(original, 'sources').contents, expected);
   assert.equal(rewriteAptSource(expected, 'sources').contents, expected);
 });
@@ -130,7 +133,7 @@ test('one-line sources retain options, components and comments without changing 
     .replace('] ' + azure, '] ' + official)
     .replace(
       'deb-src https://azure.archive.ubuntu.com',
-      'deb-src https://archive.ubuntu.com'
+      'deb-src https://mirrors.edge.kernel.org'
     );
   assert.equal(rewriteAptSource(original, 'list').contents, expected);
   assert.equal(rewriteAptSource(expected, 'list').contents, expected);
@@ -140,7 +143,7 @@ test('GitHub mirror+file priorities retain official fallbacks and metadata while
   const mirrorPath = 'etc/apt/apt-mirrors.txt';
   const mirrorContents = [
     azure + '\tpriority:1',
-    official + '\tpriority:2',
+    canonical + '\tpriority:2',
     'https://security.ubuntu.com/ubuntu/\tpriority:3',
     '# ' + azure,
     ''
@@ -184,7 +187,17 @@ test('a referenced local mirror list is discovered from one-line sources too', (
   assert.deepEqual(f.prepare(true), []);
 });
 
-test('GitHub EC2 priority mirrors use the official HTTPS archive without losing source trust or priorities', (t) => {
+test('already-normalized priority lists gain an independent primary while preserving canonical fallbacks', () => {
+  const original = `${canonical}\tpriority:1\n${canonical}\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n`;
+  const expected = original.replace(canonical, official);
+  const rewritten = rewriteAptSource(original, 'mirrors');
+  assert.equal(rewritten.contents, expected);
+  assert.equal(rewritten.knownRepositories, 3);
+  assert.equal(rewriteAptSource(expected, 'mirrors').contents, expected);
+  assert.doesNotMatch(expected, /^http:/m);
+});
+
+test('GitHub EC2 priority mirrors gain an independent HTTPS archive without losing source trust or priorities', (t) => {
   const mirrors = [
     'http://us-east-2.ec2.archive.ubuntu.com/ubuntu/\tpriority:1',
     'http://archive.ubuntu.com/ubuntu/\tpriority:2',
@@ -200,7 +213,7 @@ test('GitHub EC2 priority mirrors use the official HTTPS archive without losing 
   assert.equal(f.prepare(true).length, 2);
   assert.equal(
     f.read('etc/apt/apt-mirrors.txt'),
-    `${official}\tpriority:1\n${official}\tpriority:2\n`
+    `${official}\tpriority:1\n${canonical}\tpriority:2\n`
   );
   assert.equal(f.read('etc/apt/sources.list.d/ubuntu.sources'), source);
   assert.deepEqual(f.prepare(true), []);
@@ -209,7 +222,7 @@ test('GitHub EC2 priority mirrors use the official HTTPS archive without losing 
       'deb http://security.ubuntu.com/ubuntu noble-security main\n',
       'list'
     ).contents,
-    'deb https://security.ubuntu.com/ubuntu noble-security main\n'
+    'deb https://mirrors.edge.kernel.org/ubuntu noble-security main\n'
   );
   assert.equal(
     rewriteAptSource(

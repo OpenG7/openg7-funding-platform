@@ -7,7 +7,42 @@ habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
 
 ## Démarrer et se connecter
 
+Le fournisseur **Identité simulée** présente les comptes de test sous forme de
+cartes illustrées. Choisir un personnage ne connecte pas automatiquement :
+**Accéder à la raffinerie** soumet le formulaire existant. Les comptes propriétaire,
+opérateur et lecteur conservent leurs identifiants et leurs contrôles API. Les
+comptes de refus (inconnu, sans MFA, signature invalide) restent disponibles avec
+un avatar générique. Aucun rôle administrateur supplémentaire n’est créé.
+Les avatars WebP et le CSS sont servis localement par le fournisseur de test,
+sans Angular, JavaScript de page ou CDN. L’avatar `admin` est une ressource
+disponible, sans compte correspondant dans ce fournisseur.
+
 ### Préremplir une commandite fictive
+
+Le lancement conserve une seule case de confirmation, décochée au départ.
+Elle confirme le scénario et les conditions sans reçu fiscal de bienfaisance,
+ainsi que le consentement public si ce scénario de visibilité est choisi.
+Le scénario privé reste disponible ; tout changement de configuration exige une
+nouvelle confirmation. Ce choix ne vaut jamais autorisation de publication.
+
+L’étape **Photos et logo** affiche **OK** lorsque son inventaire est vide et
+qu’aucune image n’est requise, ou lorsque tous ses médias sont approuvés.
+**Tout approuver** reste visible tant que des médias restent à examiner. Un
+reçu incertain reste consultable ; une lecture en échec ne vaut pas validation.
+Dans la sandbox, ce clic prépare le plan serveur puis approuve directement
+tous les médias admissibles, sans confirmation supplémentaire. Un plan bloqué
+ou un reçu incertain n’est jamais exécuté ou rejoué automatiquement.
+Un carrousel de miniatures privées accompagne le bouton et reste consultable
+après approbation. Il défile manuellement au toucher, avec les flèches ou au
+clavier ; ses repères distinguent les médias approuvés de ceux à examiner.
+Le consentement public du dossier ne confirme pas les droits d’usage des imports.
+Si aucun fichier n’est admissible, le raccourci présente les motifs serveur
+(droits, descriptions, etc.) et ouvre l’accès à la médiathèque pour les examiner.
+
+Un `503 PREFLIGHT_RUNTIME_NOT_CONFIGURED` sur `preflight-runtime` désigne le
+contrôle optionnel de démarrage, pas l’approbation des médias. Sans agent de
+runtime configuré, ce panneau affiche la cause et attend une actualisation
+manuelle ; il ne relance pas automatiquement cette lecture.
 
 Dans **Turbine Simulation**, après confirmation du paiement fictif, le propriétaire
 peut confirmer **Remplir avec des données fictives**. Cette action est disponible
@@ -20,7 +55,12 @@ Le guide doit être en pause pendant cette préparation.
 Un logo et deux illustrations PNG marquées **SIMULATION** passent par le
 téléversement natif : décodage, transformation, quota, stockage privé et reçu.
 Un logo existant n’est jamais remplacé; des photos fournies par une personne
-empêchent l’ajout des photos de démonstration. Les droits restent à confirmer
+empêchent l’ajout des photos de démonstration. Les nouveaux visuels générés
+reçoivent leurs textes alternatifs et des droits fictifs audités dès leur création.
+Cette préparation vérifie les octets générés par le dépôt et un dossier CAD payé
+par le Stripe simulé ; elle est désactivée hors de la pile isolée. Les imports
+ordinaires et les fichiers préexistants gardent leurs droits et descriptions.
+Les médias restent privés et non approuvés jusqu’au clic explicite. Les droits des imports restent à confirmer
 et chaque média reste à examiner. Aucune adresse publique n’est créée avant
 validation, même si la fiche indique encore « Adresse du logo : non renseigné ».
 

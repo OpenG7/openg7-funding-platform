@@ -171,11 +171,14 @@ export class FundingAdminPublicationsClient {
           : {})
       }
     );
-    if (!response.ok)
+    if (!response.ok) {
+      const { code } = await errorDetailsFromResponse(response);
       throw new AdminDashboardRequestError(
         response.status,
-        'PREFLIGHT_RUNTIME_UNAVAILABLE'
+        code ?? 'PREFLIGHT_RUNTIME_UNAVAILABLE',
+        code
       );
+    }
     return response.json();
   }
 

@@ -2,8 +2,10 @@ import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
-  inject
+  inject,
+  signal
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -17,6 +19,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     <button
       type="button"
       class="language-toggle"
+      [disabled]="!ready()"
       [attr.aria-label]="ariaLabel()"
       (click)="toggleLanguage()"
     >
@@ -29,6 +32,13 @@ export class LanguageToggleComponent {
   private readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+
+  readonly ready = signal(false);
+
+  constructor() {
+    // The SSR button must wait for Angular to attach its click handler.
+    afterNextRender(() => this.ready.set(true));
+  }
 
   readonly label = computed(() =>
     this.i18n.currentLanguage() === 'fr-CA' ? 'EN' : 'FR'

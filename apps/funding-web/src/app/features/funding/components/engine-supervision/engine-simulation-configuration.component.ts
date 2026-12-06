@@ -4,7 +4,6 @@ import {
   Component,
   DestroyRef,
   TemplateRef,
-  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -62,10 +61,6 @@ export class EngineSimulationConfigurationComponent {
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    afterNextRender(() => {
-      if (!this.sandbox.pending())
-        void this.sandbox.choose(this.sandbox.kind(), this.sandbox.amount());
-    });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.noticeTimer));
     afterRenderEffect(() => {
       const target = this.focusAfterRead();
@@ -85,9 +80,9 @@ export class EngineSimulationConfigurationComponent {
     this.randomized.set(false);
     void this.sandbox.choose(kind, amount);
   }
-  consent(event: Event): void {
+  consent(value: boolean): void {
     if (this.locked()) return;
-    this.sandbox.publicConsent.set((event.target as HTMLInputElement).checked);
+    this.sandbox.publicConsent.set(value);
     this.sandbox.accepted.set(false);
     this.randomized.set(false);
   }

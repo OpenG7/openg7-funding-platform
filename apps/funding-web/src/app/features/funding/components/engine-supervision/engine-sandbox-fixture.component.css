@@ -1,0 +1,130 @@
+:host {
+  display: block;
+  color: #e2f2f7;
+}
+.fixture-workspace {
+  padding-top: 0.75rem;
+  border-top: 1px solid #89a2af44;
+}
+h5 {
+  font-size: 0.95rem;
+  margin: 0 0 0.75rem;
+}
+p {
+  margin-block: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.fixture-guarantees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+.fixture-guarantees li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: #c8dce6;
+  font-size: 0.8rem;
+}
+.fixture-guarantees openg7-admin-icon {
+  color: #8fb9be;
+}
+.fixture-authorization {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  line-height: 1.5;
+  font-size: 0.85rem;
+}
+input {
+  accent-color: #78e7f5;
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+}
+.fixture-human-review {
+  color: #c8dce6;
+  margin-left: 1.65rem;
+}
+.fixture-footer {
+  margin-top: 0.85rem;
+}
+.fixture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.fixture-actions .admin-button {
+  max-width: 100%;
+  white-space: normal;
+}
+.fixture-safety {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  border-top: 1px solid #89a2af44;
+  padding-top: 0.75rem;
+  margin-top: 1rem;
+  color: #c8dce6;
+  font-size: 0.8rem;
+}
+.fixture-safety p {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+}
+details {
+  font-size: 0.8rem;
+  color: #c8dce6;
+  margin-top: 0.5rem;
+}
+summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.fixture-status:focus {
+  outline: 2px solid #edca72;
+  outline-offset: 3px;
+}
+.fixture-ready:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fixture-guide-warning {
+  border-left: 2px solid #edca72;
+  padding-left: 0.75rem;
+  margin-block: 0.75rem;
+}
+.fixture-guide-warning p {
+  display: flex;
+  gap: 0.5rem;
+  color: #edca72;
+}
+@media (max-width: 600px) {
+  .fixture-guarantees {
+    grid-template-columns: 1fr;
+  }
+  .fixture-actions .admin-button {
+    width: 100%;
+  }
+}
+
+.fixture-status.is-working openg7-admin-icon {
+  animation: fixture-spin 1s linear infinite;
+}
+@keyframes fixture-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fixture-status.is-working openg7-admin-icon {
+    animation: none;
+  }
+}

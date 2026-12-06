@@ -1193,3 +1193,109 @@ test('a metadata refresh failure does not turn a confirmed terminal receipt into
   await f.model.resume();
   assert.equal(f.calls.executes.length, 1);
 });
+
+test('sandbox shortcut confirms the server manifest explicitly without loading the gallery', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  await f.model.prepare();
+  assert.equal(f.calls.executes.length, 0);
+  assert.equal(f.calls.thumbnails.length, 0);
+  assert.equal(f.model.canConfirm(), true);
+  f.state.permitted.set(false);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.state.permitted.set(true);
+  f.controller.data.set({ ...f.data, revision: 'changed' });
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.controller.data.set(f.data);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.executes[0].planId, planId);
+  assert.equal(f.calls.executes[0].humanReviewed, true);
+  f.model.dispose();
+});
+
+test('sandbox shortcut cannot approve an empty manifest', async (t) => {
+  const f = fixture(t, { count: 0 });
+  f.ports.requirePreviews = () => false;
+  await f.model.prepare();
+  assert.equal(f.model.canConfirm(), false);
+  await f.model.confirm();
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});
+
+test('sandbox shortcut rereads media added after mounting before preparing confirmation', async (t) => {
+  const f = fixture(t, { count: 1 });
+  f.ports.requirePreviews = () => false;
+  const updated = { ...f.data, revision: '2', assets: [asset(0), asset(1)] };
+  f.controller.ports.admin.mediaWorkspace = async () => updated;
+  f.state.plan = { ...prepared(updated.assets), revision: '2' };
+  await f.model.prepare();
+  assert.equal(f.calls.plans[0].expectedRevision, '2');
+  assert.equal(f.model.eligible().length, 2);
+  assert.equal(f.model.canConfirm(), true);
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});
+
+test('sandbox shortcut never plans from cached media when the fresh read fails', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.controller.ports.admin.mediaWorkspace = async () => {
+    throw new Error('Unavailable');
+  };
+  await f.model.prepare();
+  assert.equal(f.calls.plans.length, 0);
+  assert.equal(f.model.canConfirm(), false);
+  assert.equal(f.model.error(), 'prepareFailed');
+  assert.equal(f.calls.executes.length, 0);
+  f.model.dispose();
+});
+
+test('one sandbox click rereads, plans and executes once with the native confirmation', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  const execute = f.ports.admin.mediaApproveAllExecute;
+  f.ports.admin.mediaApproveAllExecute = async (request) => {
+    assert.equal(f.model.opened(), false);
+    return execute(request);
+  };
+  await Promise.all([f.model.prepareAndConfirm(), f.model.prepareAndConfirm()]);
+  assert.equal(f.calls.plans.length, 1);
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.executes[0].humanReviewed, true);
+  assert.equal(f.model.receipt().status, 'completed');
+  assert.equal(f.model.opened(), false);
+  assert.equal(f.calls.thumbnails.length, 0);
+  f.model.dispose();
+});
+
+test('one-click sandbox approval never executes a partly blocked manifest', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.state.plan.candidates[0].classification = 'blocked';
+  f.state.plan.candidates[0].reasons = ['MEDIA_USAGE_CONFIRMATION_REQUIRED'];
+  f.state.plan.summary.eligible--;
+  f.state.plan.summary.blocked++;
+  await f.model.prepareAndConfirm();
+  assert.equal(f.calls.executes.length, 0);
+  assert.equal(f.model.opened(), true);
+  f.model.dispose();
+});
+
+test('a lost one-click approval response stays unresolved and another click sends no second POST', async (t) => {
+  const f = fixture(t);
+  f.ports.requirePreviews = () => false;
+  f.ports.admin.mediaApproveAllExecute = async (request) => {
+    f.calls.executes.push(request);
+    throw new Error('Synthetic lost response');
+  };
+  await f.model.prepareAndConfirm();
+  assert.equal(f.model.unresolved(), true);
+  await f.model.prepareAndConfirm();
+  assert.equal(f.calls.executes.length, 1);
+  assert.equal(f.calls.plans.length, 1);
+  f.model.dispose();
+});

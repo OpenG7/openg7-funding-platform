@@ -89,6 +89,7 @@ import { AdminSponsorshipInterventionsComponent } from '../../components/admin-s
 import { AdminSponsorshipAccessComponent } from '../../components/admin-sponsors/admin-sponsorship-access.component.js';
 import { AdminSponsorshipFactsComponent } from '../../components/admin-sponsors/admin-sponsorship-facts.component.js';
 import { AdminSponsorDetailHeaderComponent } from '../../components/admin-sponsors/admin-sponsor-detail-header.component.js';
+import { EngineSandboxDossierBannerComponent } from '../../components/engine-supervision/engine-sandbox-dossier-banner.component.js';
 import { AdminSponsorEditComponent } from '../../components/admin-sponsors/admin-sponsor-edit.component.js';
 import { AdminSponsorDetailIdentityComponent } from '../../components/admin-sponsors/admin-sponsor-detail-identity.component.js';
 import { AdminSponsorDetailOverviewComponent } from '../../components/admin-sponsors/admin-sponsor-detail-overview.component.js';
@@ -145,6 +146,7 @@ type SponsorDossierTool = 'moderation' | 'access';
     AdminIconComponent,
     FundingModerationActionsComponent,
     AdminSponsorDetailHeaderComponent,
+    EngineSandboxDossierBannerComponent,
     AdminSponsorEditComponent,
     AdminSponsorDetailIdentityComponent,
     AdminSponsorDetailOverviewComponent,

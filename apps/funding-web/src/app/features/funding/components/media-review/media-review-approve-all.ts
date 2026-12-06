@@ -26,6 +26,7 @@ export interface MediaReviewApproveAllPorts {
   readonly controller: MediaReviewWorkspaceController;
   /** Independent of this operation's own busy/unresolved lock. */
   permitted(): boolean;
+  requirePreviews?(): boolean;
   refresh(): Promise<void>;
   changed(): void;
   unauthorized(): void;
@@ -93,7 +94,8 @@ export class MediaReviewApproveAll {
       data?.contributionId === plan.contributionId &&
       data.revision === plan.revision &&
       Date.parse(plan.expiresAt) > Date.now() &&
-      this.previewsReady()
+      this.eligible().length > 0 &&
+      (this.ports.requirePreviews?.() === false || this.previewsReady())
     );
   });
   readonly canResume = computed(
@@ -150,13 +152,13 @@ export class MediaReviewApproveAll {
     }
   }
 
-  async prepare(): Promise<void> {
+  async prepare(openPanel = true): Promise<void> {
     if (this.disposed || this.busy()) return;
     if (this.unresolved()) {
       this.opened.set(true);
       return;
     }
-    const data = this.ports.controller.data();
+    let data = this.ports.controller.data();
     if (
       !this.ports.permitted() ||
       !data ||
@@ -164,13 +166,28 @@ export class MediaReviewApproveAll {
     )
       return;
     const generation = this.generation;
-    this.opened.set(true);
+    this.opened.set(openPanel);
     this.busy.set(true);
     this.error.set('');
     this.plan.set(null);
     this.receipt.set(null);
     this.clearPreviews();
     try {
+      // The sandbox can add media after this shortcut was mounted.
+      // Read again before planning; never retry an uncertain execution here.
+      if (this.ports.requirePreviews?.() === false) {
+        await this.ports.controller.load();
+        if (!this.current(generation)) return;
+        data = this.ports.controller.data();
+        if (
+          this.ports.controller.error() ||
+          this.ports.controller.loading() ||
+          !data ||
+          data.contributionId !== this.contributionId ||
+          !this.ports.permitted()
+        )
+          throw new Error('Fresh media inventory unavailable.');
+      }
       const plan = await this.ports.admin.mediaApproveAllPlan({
         requestId: this.newId(),
         contributionId: this.contributionId,
@@ -180,12 +197,32 @@ export class MediaReviewApproveAll {
       if (!this.validPlan(plan, data.revision))
         throw new Error('Unexpected approval manifest.');
       this.plan.set(plan);
-      this.requestPreviews();
+      if (this.ports.requirePreviews?.() !== false) this.requestPreviews();
     } catch (error) {
       if (this.current(generation)) this.fail(error, 'prepareFailed');
     } finally {
       if (this.current(generation)) this.busy.set(false);
     }
+  }
+
+  /** One explicit sandbox click; blocked or uncertain plans never execute automatically. */
+  async prepareAndConfirm(): Promise<void> {
+    if (!this.canOpen()) return;
+    const generation = this.generation;
+    await this.prepare(false);
+    if (
+      !this.current(generation) ||
+      !this.canConfirm() ||
+      this.unchanged().some(
+        (item) => item.classification !== 'already_approved'
+      )
+    ) {
+      if (this.current(generation)) this.opened.set(true);
+      return;
+    }
+    await this.confirm();
+    if (this.current(generation) && (this.error() || this.unresolved()))
+      this.opened.set(true);
   }
 
   async confirm(): Promise<void> {

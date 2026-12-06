@@ -25,8 +25,8 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
       encodeURIComponent('/admin/fundraiser/engine-room')
   );
   await page.locator('[data-og7="identity-sign-in"]').click();
-  await page.getByLabel('Compte de test').selectOption('owner');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.locator('input[name="subject"][value="owner"]').check();
+  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room$/);
   await page.locator('[data-og7="engine-simulation"]').click();
   const record = async (id: string): Promise<AdminSponsorshipRecord> => {
@@ -56,9 +56,9 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
       .check();
     await page
       .locator(
-        '[data-og7="simulation-configuration"] [data-og7="sandbox-payment-public-consent"]'
+        '[data-og7="simulation-configuration"] [data-og7="sandbox-payment-consent-option"][data-og7-id="private"]'
       )
-      .uncheck();
+      .check();
     await page
       .locator(
         '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-accept"]'

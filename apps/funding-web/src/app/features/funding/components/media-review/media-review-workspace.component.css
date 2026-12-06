@@ -1277,3 +1277,18 @@ aside:focus-visible,
     max-width: none;
   }
 }
+
+.shortcut-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+.shortcut-toolbar > .admin-button {
+  flex: 0 0 auto;
+}
+.shortcut-toolbar > openg7-media-review-carousel {
+  flex: 1 1 16rem;
+  min-width: 0;
+}

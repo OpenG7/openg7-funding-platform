@@ -9,7 +9,9 @@ import { samePublicationFeedSettings } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
 import { reliabilityFixture } from './publication-reliability.ui.js';
+import { moderationFixture, completeModeration } from './support/moderation.js';
 import { sandboxPaymentFixtures } from './support/sandbox-payment.fixtures.js';
+import { registerSandboxPublicationShortcutsTests } from './sandbox-publication-shortcuts.ui.js';
 import {
   engineRoomFixture,
   engineSponsorId,
@@ -19,13 +21,49 @@ import {
 } from './support/engine-room.js';
 
 const path = '/admin/fundraiser/engine-room';
+registerSandboxPublicationShortcutsTests();
 
 for (const locale of ['fr-CA', 'en'])
-  for (const width of [390, 1440]) {
-    test(`Full sandbox flow waits for human review and remains keyboard accessible in ${locale} at ${width}`, async ({
+  for (const { width, scenario } of [390, 1440].flatMap((width) =>
+    (locale === 'fr-CA' && width === 390
+      ? [
+          'observe',
+          'approve',
+          'lost',
+          'blocked',
+          'media',
+          'media-empty',
+          'media-approved',
+          'media-carousel',
+          'media-rights-blocked',
+          'media-runtime-down',
+          'inline-review',
+          'publication-link',
+          'inline-lost',
+          'inline-failed',
+          'inline-blocked',
+          'inline-reader',
+          'inline-active'
+        ]
+      : [
+          'observe',
+          'media',
+          'media-empty',
+          'media-approved',
+          'media-carousel',
+          'media-rights-blocked',
+          'media-runtime-down',
+          'inline-review',
+          'publication-link'
+        ]
+    ).map((scenario) => ({ width, scenario }))
+  )) {
+    test(`Full sandbox flow waits for human review and remains keyboard accessible in ${locale} at ${width} (${scenario})`, async ({
       page
     }, info) => {
       const { writes } = await engineRoomFixture(page, 'cookie');
+      const inlineReview = scenario.startsWith('inline-');
+      let reviewApproved = false;
       await page.addInitScript((language) => {
         localStorage.setItem('openg7.language', language);
         sessionStorage.setItem(
@@ -44,7 +82,7 @@ for (const locale of ['fr-CA', 'en'])
             id: 'synthetic-owner',
             sessionId: 'synthetic-session',
             displayName: 'Synthetic owner',
-            role: 'owner',
+            role: scenario === 'inline-reader' ? 'reader' : 'owner',
             expiresAt: '2099-01-01T00:00:00Z'
           }
         })
@@ -90,12 +128,58 @@ for (const locale of ['fr-CA', 'en'])
               state: 'action_required',
               completed: 2,
               total: 7,
-              steps: [],
+              steps: [
+                ...(scenario === 'publication-link'
+                  ? [
+                      {
+                        id: 'publication',
+                        state: 'pending',
+                        reason: 'publication_preparation_required',
+                        responsibility: 'admin',
+                        adminUrl:
+                          '/admin/fundraiser/sponsors?sponsorshipId=' +
+                          engineSponsorId +
+                          '&tab=publication'
+                      }
+                    ]
+                  : []),
+                ...(inlineReview
+                  ? [
+                      {
+                        id: 'review',
+                        state: reviewApproved ? 'complete' : 'pending',
+                        reason: 'review_required',
+                        responsibility: 'admin'
+                      }
+                    ]
+                  : []),
+                {
+                  id: 'media',
+                  state: mediaEmpty
+                    ? 'not_required'
+                    : approved
+                      ? 'complete'
+                      : 'pending',
+                  reason: approved ? 'media_approved' : 'media_review',
+                  responsibility: 'admin'
+                }
+              ],
               next: null
             }
           }
         })
       );
+      let mediaEmpty = scenario === 'media-empty';
+      let approved =
+        scenario === 'media-approved' ||
+        (inlineReview && scenario !== 'inline-blocked');
+      let commands = 0;
+      let allowReceipt = false;
+      let approvalRequest: {
+        requestId: string;
+        targetId: string;
+        action: string;
+      } | null = null;
       let holdCapability = false;
       let capabilityHeld = false;
       let releaseCapability: (() => void) | undefined;
@@ -117,7 +201,7 @@ for (const locale of ['fr-CA', 'en'])
               amountMinor: 1500,
               currency: 'CAD',
               feeds: ['openg7:facebook', 'openg7:linkedin'],
-              reviewCurrent: false
+              reviewCurrent: inlineReview ? reviewApproved : approved
             }
           });
         }
@@ -135,12 +219,196 @@ for (const locale of ['fr-CA', 'en'])
                 sponsor_details_admin_completed_at: 'synthetic-confirmation',
                 sponsor_public_summary: 'Synthetic presentation',
                 sponsor_public_slug: 'synthetic',
-                sponsor_review_status: 'pending_review'
+                sponsor_review_status: (
+                  inlineReview ? reviewApproved : approved
+                )
+                  ? 'approved'
+                  : 'pending_review',
+                version: 'synthetic-version'
               }
             ]
           }
         })
       );
+      let mediaPlans = 0;
+      const rightsBlocked = scenario === 'media-rights-blocked';
+      let runtimeReads = 0;
+      if (rightsBlocked || scenario === 'media-runtime-down') {
+        await page.route(
+          '**/api/admin/engine-room/preflight-runtime*',
+          (route) => {
+            runtimeReads++;
+            return route.fulfill({
+              status: 503,
+              json: { code: 'PREFLIGHT_RUNTIME_NOT_CONFIGURED' }
+            });
+          }
+        );
+      }
+      let mediaRevision = 'media-revision';
+      const planId = '00000000-0000-4000-8000-000000000088';
+      const candidates = Array.from(
+        { length: scenario === 'media-carousel' ? 12 : 3 },
+        (_, index) => (index === 0 ? 'logo.png' : 'photo-' + index + '.png')
+      ).map((name, index) => ({
+        asset: {
+          id: 'synthetic-media-' + index,
+          contributionId: engineSponsorId,
+          version: 'media-v1',
+          originalFilename: name,
+          kind: index === 0 ? 'logo' : 'supporting_image',
+          reviewStatus: approved ? 'approved' : 'pending_review',
+          altText: rightsBlocked ? '' : 'Synthetic image',
+          websiteSelected: false,
+          readiness: {
+            state: rightsBlocked ? 'blocked' : 'needs_review',
+            reasons: rightsBlocked
+              ? ['MEDIA_USAGE_CONFIRMATION_REQUIRED', 'MEDIA_ALT_TEXT_REQUIRED']
+              : ['MEDIA_HUMAN_REVIEW_REQUIRED']
+          },
+          usage: {
+            state: rightsBlocked ? 'needs_confirmation' : 'confirmed',
+            channels: ['website'],
+            targets: ['openg7'],
+            transformations: ['technical']
+          }
+        },
+        classification:
+          rightsBlocked || (scenario === 'blocked' && index === 0)
+            ? 'blocked'
+            : 'eligible',
+        reasons: rightsBlocked
+          ? ['MEDIA_USAGE_CONFIRMATION_REQUIRED', 'MEDIA_ALT_TEXT_REQUIRED']
+          : []
+      }));
+      await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
+        route.fulfill({
+          json: {
+            contributionId: engineSponsorId,
+            revision: mediaRevision,
+            writable: true,
+            assets: mediaEmpty
+              ? []
+              : candidates.map(({ asset }) => ({
+                  ...asset,
+                  reviewStatus: approved ? 'approved' : 'pending_review'
+                })),
+            rules: [],
+            batches: []
+          }
+        })
+      );
+      await page.route(
+        '**/api/admin/sponsorships/media/approve-all/plan',
+        (route) => {
+          mediaPlans++;
+          expect(route.request().postDataJSON().expectedRevision).toBe(
+            mediaRevision
+          );
+          return route.fulfill({
+            json: {
+              kind: 'approve_all',
+              id: planId,
+              contributionId: engineSponsorId,
+              revision: mediaRevision,
+              expiresAt: '2099-01-01T00:00:00Z',
+              candidates: inlineReview
+                ? candidates.map((item) => ({
+                    ...item,
+                    asset: {
+                      ...item.asset,
+                      reviewStatus: approved ? 'approved' : 'pending_review'
+                    }
+                  }))
+                : candidates,
+              summary: {
+                total: 3,
+                eligible: rightsBlocked ? 0 : scenario === 'blocked' ? 2 : 3,
+                blocked: rightsBlocked ? 3 : scenario === 'blocked' ? 1 : 0,
+                alreadyApproved: 0,
+                notProcessable: 0
+              }
+            }
+          });
+        }
+      );
+      await page.route(
+        '**/api/admin/sponsorships/media/content/*?*',
+        (route) =>
+          scenario === 'media-carousel' &&
+          route.request().url().includes('/synthetic-media-0?')
+            ? route.fulfill({ status: 503, body: 'Unavailable' })
+            : route.fulfill({
+                contentType: 'image/png',
+                headers: { 'X-OpenG7-Media-Version': 'media-v1' },
+                body: Buffer.from(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+                  'base64'
+                )
+              })
+      );
+      await page.route('**/api/admin/moderation/**', (route) =>
+        moderationFixture(route, [
+          { type: 'sponsorship', id: engineSponsorId }
+        ]).then(() => {})
+      );
+      let releaseReview: (() => void) | undefined;
+      const reviewResponse = new Promise<void>((resolve) => {
+        releaseReview = resolve;
+      });
+      await page.route('**/api/admin/pilotage/command', async (route) => {
+        commands++;
+        if (scenario === 'inline-review' || scenario === 'inline-active')
+          await reviewResponse;
+        const command = route.request().postDataJSON();
+        if (inlineReview)
+          expect(command.payload.moderationDecision).toMatchObject({
+            contentVersion: 3,
+            contentFingerprint: 'a'.repeat(64),
+            expectedDecisionId: null,
+            confirmation: engineSponsorId,
+            policyVersion: '1.0',
+            level: 'N0'
+          });
+        expect(command).toMatchObject({
+          action: 'sponsor.approve',
+          targetId: engineSponsorId,
+          confirmation: engineSponsorId,
+          version: 'synthetic-version',
+          payload: {
+            approveMediaPlanId: planId,
+            moderationDecision: { level: 'N0' }
+          }
+        });
+        approvalRequest = command;
+        if (inlineReview)
+          reviewApproved = !['inline-lost', 'inline-failed'].includes(scenario);
+        else approved = scenario !== 'lost';
+        if (scenario === 'lost' || scenario === 'inline-lost')
+          await route.abort();
+        else
+          await route.fulfill({
+            json: {
+              requestId: command.requestId,
+              targetId: engineSponsorId,
+              action: 'sponsor.approve',
+              status: scenario === 'inline-failed' ? 'failed' : 'completed',
+              code:
+                scenario === 'inline-failed' ? 'VERSION_CONFLICT' : 'APPROVED'
+            }
+          });
+      });
+      await page.route('**/api/admin/pilotage/receipt?*', (route) => {
+        if (!allowReceipt)
+          return route.fulfill({
+            status: 503,
+            json: { code: 'UNAVAILABLE' }
+          });
+        approved = true;
+        return route.fulfill({
+          json: { ...approvalRequest, status: 'completed', code: 'APPROVED' }
+        });
+      });
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
       await page.locator('[data-og7="engine-simulation"]').click();
@@ -155,6 +423,289 @@ for (const locale of ['fr-CA', 'en'])
           '[data-og7="simulation-launch-panel"] [data-og7="sandbox-payment-create"]'
         )
         .click();
+      if (scenario === 'publication-link') {
+        const open = lab.locator('[data-og7="sandbox-publication-open"]');
+        await expect(open).toBeVisible();
+        await expect(open).toHaveAttribute(
+          'href',
+          '/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=' +
+            engineSponsorId +
+            '&publicationReturn=' +
+            engineSponsorId +
+            '&simulationReturn=1'
+        );
+        await open.focus();
+        await expect(open).toBeFocused();
+        expect(commands).toBe(0);
+        expect(
+          writes.filter(
+            (url) => url.includes('/publication') || url.includes('/automation')
+          )
+        ).toEqual([]);
+        return;
+      }
+      if (inlineReview) {
+        if (scenario === 'inline-active') {
+          const full = lab.locator('[data-og7="sandbox-full-flow"]');
+          await full.locator('[data-og7="sandbox-flow-accept"]').check();
+          await full.locator('[data-og7="sandbox-flow-start"]').click();
+          await expect(
+            lab.locator('[data-og7="sandbox-decision"]')
+          ).toHaveAttribute('data-stage', 'review');
+        }
+        const review = lab.locator('[data-og7="sandbox-inline-review"]');
+        const button = review.locator(
+          '[data-og7="sandbox-inline-review-confirm"]'
+        );
+        await expect(button).toBeVisible();
+        expect(commands).toBe(0);
+        if (scenario === 'inline-blocked') {
+          await expect(button).toBeDisabled();
+          approved = true;
+          await page.locator('[data-og7="simulation-refresh"]').click();
+          await expect(button).toBeEnabled();
+          expect(commands).toBe(0);
+          return;
+        }
+        if (scenario === 'inline-reader') {
+          await expect(button).toBeDisabled();
+          expect(commands).toBe(0);
+          return;
+        }
+        await expect(button).toBeEnabled();
+        await button.focus();
+        await page.keyboard.press('Enter');
+        if (scenario === 'inline-review' || scenario === 'inline-active') {
+          const processing = review.locator(
+            '[data-og7="sandbox-review-processing"]'
+          );
+          await expect(processing).toBeVisible();
+          await expect(processing).toHaveText(
+            locale === 'en' ? 'Processing…' : 'En traitement…'
+          );
+          await expect(button).toBeDisabled();
+          await expect(review).toHaveAttribute('aria-busy', 'true');
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
+          await expect
+            .poll(() =>
+              processing.evaluate(
+                (el) => getComputedStyle(el, '::before').animationName
+              )
+            )
+            .not.toBe('none');
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await expect
+            .poll(() =>
+              processing.evaluate(
+                (el) => getComputedStyle(el, '::before').animationName
+              )
+            )
+            .toBe('none');
+          releaseReview?.();
+          await expect(processing).toHaveCount(0);
+        }
+        if (scenario === 'inline-failed') {
+          await expect(review.getByRole('alert')).toContainText(
+            'le dossier a changé'
+          );
+          await expect(button).toBeDisabled();
+          expect(commands).toBe(1);
+          expect(reviewApproved).toBe(false);
+          return;
+        }
+        if (scenario === 'inline-lost') {
+          await expect(review.getByRole('alert')).toBeVisible();
+          await expect(button).toBeDisabled();
+          await review
+            .locator('[data-og7="sandbox-inline-review-refresh"]')
+            .click();
+          await expect(review.getByRole('alert')).toBeVisible();
+        } else await expect(review).toHaveCount(0);
+        expect(commands).toBe(1);
+        expect(approvalRequest).toMatchObject({
+          action: 'sponsor.approve',
+          targetId: engineSponsorId
+        });
+        await expect(
+          page.locator('[data-og7="moderation-decision"]')
+        ).toHaveCount(0);
+        expect(
+          writes.filter(
+            (url) => url.includes('/publication') || url.includes('/automation')
+          )
+        ).toEqual([]);
+        return;
+      }
+      if (scenario === 'media-carousel') {
+        const carousel = lab.locator('[data-og7="sandbox-media-carousel"]');
+        const track = carousel.locator('[data-og7="media-carousel-track"]');
+        await expect(track.locator('li')).toHaveCount(12);
+        await expect(
+          carousel.locator('[data-og7="media-carousel-previous"]')
+        ).toBeDisabled();
+        await expect(
+          carousel.getByRole('img', {
+            name:
+              locale === 'en'
+                ? 'The private preview is unavailable.'
+                : 'L’aperçu privé est indisponible.'
+          })
+        ).toBeVisible();
+        await carousel.locator('[data-og7="media-carousel-next"]').click();
+        await expect
+          .poll(() => track.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0);
+        await expect
+          .poll(() =>
+            track
+              .locator('img')
+              .evaluateAll((images) =>
+                images.some(
+                  (image) =>
+                    image instanceof HTMLImageElement && image.naturalWidth > 0
+                )
+              )
+          )
+          .toBe(true);
+        await track.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect
+          .poll(() => track.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(8);
+        await expect(track).toBeFocused();
+        expect(
+          await lab.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="simulation-media-step"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+        expect(commands).toBe(0);
+        await page.screenshot({
+          path: info.outputPath(
+            'media-carousel-' + locale + '-' + width + '.png'
+          ),
+          fullPage: true
+        });
+        return;
+      }
+      if (scenario === 'media-empty' || scenario === 'media-approved') {
+        const mediaStep = lab.locator('[data-og7="simulation-media-step"]');
+        await expect(
+          mediaStep.locator('[data-og7="simulation-media-status"]')
+        ).toHaveText('OK');
+        await expect(
+          mediaStep.locator('[data-og7="sandbox-media-approve-all"]')
+        ).toHaveCount(0);
+        await expect(
+          mediaStep.locator('[data-og7="sandbox-media-carousel"]')
+        ).toHaveCount(scenario === 'media-empty' ? 0 : 1);
+        if (scenario === 'media-empty') {
+          mediaEmpty = false;
+          await page.locator('[data-og7="simulation-refresh"]').click();
+          await expect(
+            mediaStep.locator('[data-og7="sandbox-media-approve-all"]')
+          ).toBeVisible();
+          await expect(
+            mediaStep.locator('[data-og7="simulation-media-status"]')
+          ).not.toHaveText('OK');
+        }
+        return;
+      }
+      if (rightsBlocked || scenario === 'media-runtime-down')
+        await expect.poll(() => runtimeReads).toBeGreaterThan(0);
+      if (rightsBlocked) {
+        await lab.locator('[data-og7="sandbox-media-approve-all"]').click();
+        const blocked = page.locator('[data-og7="media-approve-all-blocked"]');
+        await expect(blocked).toBeVisible();
+        await expect(blocked.locator('li')).toHaveCount(3);
+        await expect(blocked).toContainText('logo.png');
+        await expect(
+          page.locator('[data-og7="media-approve-all-question"]')
+        ).toHaveCount(0);
+        await expect(
+          page.locator('[data-og7="media-approve-all-confirm"]')
+        ).toHaveCount(0);
+        await expect(
+          blocked.locator('[data-og7="media-approve-all-open-library"]')
+        ).toHaveAttribute(
+          'href',
+          '/admin/fundraiser/sponsors?sponsorshipId=' +
+            engineSponsorId +
+            '&tab=media'
+        );
+        expect(mediaPlans).toBe(1);
+        expect(commands).toBe(0);
+        expect(
+          writes.filter((url) => url.endsWith('/approve-all/execute'))
+        ).toEqual([]);
+        return;
+      }
+      if (scenario === 'media' || scenario === 'media-runtime-down') {
+        let executions = 0;
+        await page.route(
+          '**/api/admin/sponsorships/media/approve-all/execute',
+          async (route) => {
+            executions++;
+            await expect(
+              page.locator('[data-og7="media-approve-all-panel"]')
+            ).not.toBeVisible();
+            const input = route.request().postDataJSON();
+            expect(input.planId).toBe(planId);
+            expect(input.confirmation).toBe(planId);
+            expect(input.humanReviewed).toBe(true);
+            approved = true;
+            await route.fulfill({
+              json: {
+                kind: 'approve_all',
+                requestId: input.requestId,
+                planId,
+                contributionId: engineSponsorId,
+                status: 'completed',
+                items: candidates.map(({ asset }) => ({
+                  id: asset.id,
+                  originalFilename: asset.originalFilename,
+                  version: 'media-v2',
+                  result: 'approved',
+                  reasons: []
+                })),
+                summary: {
+                  total: 3,
+                  approved: 3,
+                  alreadyApproved: 0,
+                  blocked: 0,
+                  notProcessable: 0,
+                  failed: 0,
+                  pending: 0
+                }
+              }
+            });
+          }
+        );
+        const shortcut = lab.locator('[data-og7="sandbox-media-approve-all"]');
+        await expect(shortcut).toBeEnabled();
+        mediaRevision = 'media-after-fixture';
+        await shortcut.focus();
+        await page.keyboard.press('Enter');
+        await expect(
+          page.locator('[data-og7="media-approve-all-confirm"]')
+        ).toHaveCount(0);
+        await expect(
+          page.locator('[data-og7="media-approve-all-receipt"]:visible')
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-og7="media-approve-all-panel"]')
+        ).not.toBeVisible();
+        expect(executions).toBe(1);
+        await expect(shortcut).toHaveCount(0);
+        await expect(
+          lab.locator('[data-og7="simulation-media-status"]')
+        ).toContainText('OK');
+        return;
+      }
       const full = lab.locator('[data-og7="sandbox-full-flow"]');
       await expect(
         full.locator('[data-og7="sandbox-flow-start"]')
@@ -181,12 +732,59 @@ for (const locale of ['fr-CA', 'en'])
       const decision = lab.locator('[data-og7="sandbox-decision"]');
       await expect(decision).toHaveAttribute('data-stage', 'review');
       await expect(
+        decision.locator('[data-og7="sandbox-review-media"] img')
+      ).toHaveCount(3);
+      if (scenario === 'blocked') {
+        await expect(
+          decision.locator('[data-og7="sandbox-source-review"]')
+        ).toBeDisabled();
+        expect(commands).toBe(0);
+        expect(
+          writes.filter(
+            (write) =>
+              !write.endsWith('/api/admin/sponsorships/media/approve-all/plan')
+          )
+        ).toEqual([]);
+        return;
+      }
+      await expect(
         decision.locator('[data-og7="sandbox-source-review"]')
       ).toBeEnabled();
       await decision.locator('[data-og7="sandbox-decision-refresh"]').click();
       await expect(
         decision.locator('[data-og7="sandbox-source-review"]')
       ).toBeEnabled();
+      if (scenario === 'approve' || scenario === 'lost') {
+        await decision.locator('[data-og7="sandbox-source-review"]').click();
+        await completeModeration(page);
+        await expect.poll(() => commands).toBe(1);
+        if (scenario === 'lost') {
+          await expect(decision.locator('[role="alert"]')).toBeVisible();
+          await expect(
+            decision.locator('[data-og7="sandbox-source-review"]')
+          ).toHaveCount(0);
+          allowReceipt = true;
+          await decision
+            .locator('[data-og7="sandbox-decision-refresh"]')
+            .click();
+        }
+        await expect.poll(() => approved).toBe(true);
+        await expect(status).not.toHaveAttribute('data-state', 'review');
+        expect(commands).toBe(1);
+        await expect(
+          lab.locator('[data-og7="simulation-timeline"] > li')
+        ).toHaveAttribute('data-state', 'complete');
+        expect(
+          await page.evaluate(
+            (id) =>
+              sessionStorage.getItem(
+                'og7-sandbox-review:synthetic-owner:' + id
+              ),
+            engineSponsorId
+          )
+        ).toBeNull();
+        return;
+      }
       const simulationUrl = page.url();
       await page.locator('[data-og7="sandbox-flow-human-action"]').click();
       await expect(decision).toBeFocused();
@@ -198,7 +796,12 @@ for (const locale of ['fr-CA', 'en'])
       await decision.screenshot({
         path: info.outputPath(`inline-decision-${locale}-${width}.png`)
       });
-      expect(writes).toEqual([]);
+      expect(
+        writes.filter(
+          (write) =>
+            !write.endsWith('/api/admin/sponsorships/media/approve-all/plan')
+        )
+      ).toEqual([]);
       expect(
         (
           await new AxeBuilder({ page })
@@ -249,7 +852,12 @@ for (const locale of ['fr-CA', 'en'])
         lab.locator('[data-og7="simulation-tracking-error"]')
       ).toHaveCount(0);
       await expect(status).toHaveAttribute('data-state', 'paused');
-      expect(writes).toEqual([]);
+      expect(
+        writes.filter(
+          (write) =>
+            !write.endsWith('/api/admin/sponsorships/media/approve-all/plan')
+        )
+      ).toEqual([]);
       const retained = await page.evaluate(() =>
         sessionStorage.getItem('og7-sandbox-full-flow:v1')
       );
@@ -323,6 +931,75 @@ for (const locale of ['fr-CA', 'en']) {
       });
       expect(new URL(page.url()).searchParams.get('engine')).toBe('preflight');
       expect(writes).toEqual([]);
+    });
+
+    test(`Simulation opens the selected contribution dossier and returns without the Guide in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes } = await engineRoomFixture(page);
+      const payment = await sandboxPaymentFixtures(page);
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+      }, locale);
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe'
+          }
+        })
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      await page.locator('[data-og7="engine-simulation"]').click();
+      const lab = page.locator('[data-og7="simulation-lab"]');
+      const launch = page.locator('[data-og7="simulation-launch-panel"]');
+      await launch.locator('[data-og7="sandbox-payment-accept"]').check();
+      await launch.locator('[data-og7="sandbox-payment-create"]').click();
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-state"]')
+      ).toHaveAttribute('data-state', 'confirmed');
+      const id = payment.attempts[0]!.contributionId;
+      const writesBeforeNavigation = [...writes];
+      await page.locator('[data-og7="simulation-open-dossier"]').click();
+      await expect(page).toHaveURL(
+        new RegExp(`/contributions\\?contributionId=${id}#contribution-detail$`)
+      );
+      const detail = page.locator('[data-og7="contribution-detail"]');
+      await expect(detail).toBeVisible();
+      await expect(detail).toBeFocused();
+      await expect(detail).toBeInViewport();
+      await expect(detail).toContainText('SIM-VIRTUAL-1');
+      await expect(detail).toContainText('25');
+      await expect(detail).toContainText('paid');
+      await expect(
+        detail.locator('[data-og7="simulation-dossier-banner"]')
+      ).toContainText(locale === 'en' ? 'Synthetic data' : 'Données fictives');
+      await expect(
+        page.locator('[data-og7="admin-guidance-panel"]')
+      ).not.toBeVisible();
+      await expect(
+        page.getByRole('dialog', { name: 'Turbine / Simulation', exact: true })
+      ).not.toBeVisible();
+      await page.screenshot({
+        path: info.outputPath('simulation-selected-dossier.png')
+      });
+      await detail.locator('[data-og7="simulation-return"]').click();
+      await expect(page).toHaveURL(/\/engine-room\?simulation=1$/);
+      await expect(lab).toBeVisible();
+      await expect(
+        lab.locator('[data-og7="sandbox-payment-state"]')
+      ).toHaveAttribute('data-contribution-id', id);
+      await expect(lab).toContainText('SIM-VIRTUAL-1');
+      expect(payment.attempts).toHaveLength(1);
+      expect(payment.providerCalls).toHaveLength(1);
+      expect(writes).toEqual(writesBeforeNavigation);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth
+        )
+      ).toBe(true);
     });
 
     test(`Simulation turbine reconciles a retained order without recreating or replaying it in ${locale} at ${width}`, async ({
@@ -457,7 +1134,7 @@ for (const locale of ['fr-CA', 'en']) {
       await expect(lab).toContainText('SYNTHETIC-SIM1');
       await expect(
         page.locator(
-          '[data-og7="simulation-footer"] [data-og7="sandbox-payment-open-journey"]'
+          '[data-og7="simulation-footer"] [data-og7="simulation-open-dossier"]'
         )
       ).toBeVisible();
       await expect(
@@ -468,18 +1145,18 @@ for (const locale of ['fr-CA', 'en']) {
       expect(writes).toEqual([]);
       expect(providerCalls).toEqual([]);
       const timeline = lab.locator('[data-og7="simulation-timeline"]');
-      await expect(timeline.locator('li')).toHaveCount(3);
+      await expect(timeline.locator(':scope > li')).toHaveCount(3);
       await expect(lab.locator('progress')).toHaveAttribute('value', '1');
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('33 %');
-      const identity = timeline.locator('li').nth(1);
+      const identity = timeline.locator(':scope > li').nth(1);
       await expect(identity).toHaveAttribute('data-activity', 'attention');
       await expect(
         identity.locator('[data-og7="status-light"]')
       ).toHaveAttribute('data-tone', 'attention');
       await expect(identity).toContainText(
-        locale === 'en' ? 'Your action needed' : 'À vous de jouer'
+        locale === 'en' ? 'Waiting' : 'En attente'
       );
       await expect(timeline.locator('[aria-current]')).toHaveCount(0);
       // A pending step alone provides no proof of human work or active processing.
@@ -494,7 +1171,7 @@ for (const locale of ['fr-CA', 'en']) {
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('66 %');
-      const publication = timeline.locator('li').last();
+      const publication = timeline.locator(':scope > li').last();
       await expect(timeline.locator('[aria-current]')).toHaveCount(0);
       await expect(publication).toHaveAttribute('data-activity', 'unknown');
       publicationReason = 'publication_publishing';
@@ -536,7 +1213,7 @@ for (const locale of ['fr-CA', 'en']) {
           '[data-og7="simulation-footer"] [data-og7="simulation-refresh"]'
         )
         .click();
-      await expect(timeline.locator('li')).toHaveCount(3);
+      await expect(timeline.locator(':scope > li')).toHaveCount(3);
       expect(writes).toEqual([]);
       expect(providerCalls).toEqual([]);
       expect(
@@ -710,7 +1387,7 @@ for (const locale of ['fr-CA', 'en'])
         lab.locator('[data-og7="simulation-scenario-evidence"]')
       ).toContainText(locale === 'en' ? 'does not establish' : 'ne suffit pas');
       await expect(
-        lab.locator('[data-og7="simulation-timeline"] li')
+        lab.locator('[data-og7="simulation-timeline"] > li')
       ).toHaveCount(2);
       await expect(lab.locator('[data-og7="sandbox-full-flow"]')).toHaveCount(
         0
@@ -753,6 +1430,67 @@ for (const locale of ['fr-CA', 'en'])
 
 for (const locale of ['fr-CA', 'en'])
   for (const width of [390, 1440]) {
+    test(`Restored sponsorship reloads its quote for a new scenario without toggling type in ${locale} at ${width}`, async ({
+      page
+    }) => {
+      const { writes } = await engineRoomFixture(page);
+      const payment = await sandboxPaymentFixtures(page);
+      await page.addInitScript((language) => {
+        localStorage.setItem('openg7.language', language);
+        sessionStorage.setItem(
+          'og7-admin-sandbox-checkout:v1',
+          JSON.stringify({
+            checkoutId: 'cs_test_retained_quote',
+            kind: 'sponsorship_interest',
+            amountMinor: 1500,
+            publicConsent: true
+          })
+        );
+      }, locale);
+      await page.route('**/openg7-sandbox.json', (route) =>
+        route.fulfill({
+          json: {
+            version: 1,
+            enabled: true,
+            stripeBasePath: '/__sandbox/stripe',
+            preflight: true
+          }
+        })
+      );
+      let releaseQuote: (() => void) | undefined;
+      const quoteGate = new Promise<void>((resolve) => {
+        releaseQuote = resolve;
+      });
+      let quotes = 0;
+      await page.route('**/api/sponsorship-offer?*', async (route) => {
+        quotes++;
+        expect(
+          new URL(route.request().url()).searchParams.get('amountMinor')
+        ).toBe('1500');
+        await quoteGate;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(path);
+      await page.locator('[data-og7="engine-simulation"]').click();
+      const launch = page.locator('[data-og7="simulation-launch-panel"]');
+      await launch.locator('[data-og7="sandbox-payment-new"]').click();
+      await expect.poll(() => quotes).toBe(1);
+      const create = launch.locator('[data-og7="sandbox-payment-create"]');
+      await expect(create).toBeDisabled();
+      await expect(launch).not.toContainText(
+        locale === 'en' ? 'Configuration confirmed' : 'Configuration confirmée'
+      );
+      releaseQuote?.();
+      const accept = launch.locator('[data-og7="sandbox-payment-accept"]');
+      await expect(accept).toBeEnabled();
+      await expect(accept).not.toBeChecked();
+      await accept.check();
+      await expect(create).toBeEnabled();
+      expect(quotes).toBe(1);
+      expect(payment.attempts).toEqual([]);
+      expect(writes).toEqual([]);
+    });
     test(`Simulation configuration randomizes admissible presets without confirming or injecting in ${locale} at ${width}`, async ({
       page
     }, info) => {
@@ -834,6 +1572,14 @@ for (const locale of ['fr-CA', 'en'])
       await expect(amount(25)).toBeChecked();
       await expect(create).toBeDisabled();
       await expect(configuration.locator('select')).toHaveCount(0);
+      await expect(configuration.locator('input[type="checkbox"]')).toHaveCount(
+        0
+      );
+      await expect(launch.locator('input[type="checkbox"]')).toHaveCount(1);
+      await expect(accept).not.toBeChecked();
+      await expect(launch).toContainText(
+        locale === 'en' ? 'grant public consent' : 'consentement public'
+      );
       await expect(circuit.locator('li')).toHaveCount(3);
       await accept.check();
       await expect(create).toBeEnabled();
@@ -902,9 +1648,17 @@ for (const locale of ['fr-CA', 'en'])
       await expect(accept).not.toBeChecked();
       await accept.check();
       await configuration
-        .locator('[data-og7="sandbox-payment-public-consent"]')
-        .uncheck();
+        .locator(
+          '[data-og7="sandbox-payment-consent-option"][data-og7-id="private"]'
+        )
+        .check();
       await expect(accept).not.toBeChecked();
+      await expect(launch).not.toContainText(
+        locale === 'en'
+          ? 'grant public consent'
+          : 'accorde le consentement public'
+      );
+      await expect(create).toBeDisabled();
       await resource('personal_support').check();
       await expect(circuit.locator('li')).toHaveCount(3);
       await expect(
@@ -918,7 +1672,9 @@ for (const locale of ['fr-CA', 'en'])
       await amount(15).check();
       await expect(random).toBeEnabled();
       await configuration
-        .locator('[data-og7="sandbox-payment-public-consent"]')
+        .locator(
+          '[data-og7="sandbox-payment-consent-option"][data-og7-id="public"]'
+        )
         .check();
       await accept.check();
       await expect(create).toBeEnabled();
@@ -1033,6 +1789,7 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
+      let identityComplete = false;
       await page.route('**/api/admin/payment-journey*', (route) =>
         route.fulfill({
           json: {
@@ -1048,7 +1805,16 @@ for (const locale of ['fr-CA', 'en'])
               state: 'action_required',
               completed: 1,
               total: 2,
-              steps: [],
+              steps: [
+                {
+                  id: 'identity',
+                  state: identityComplete ? 'complete' : 'blocked',
+                  reason: identityComplete
+                    ? 'identity_complete'
+                    : 'identity_missing',
+                  responsibility: 'admin'
+                }
+              ],
               next: null
             }
           }
@@ -1106,6 +1872,27 @@ for (const locale of ['fr-CA', 'en'])
           await route.abort('failed');
         }
       );
+      let releaseGuide: (() => void) | undefined;
+      const guidePending = new Promise<void>((resolve) => {
+        releaseGuide = resolve;
+      });
+      await page.route(
+        '**/api/admin/engine-room/sandbox-flow*',
+        async (route) => {
+          await guidePending;
+          await route.fulfill({
+            json: {
+              enabled: true,
+              canRun: true,
+              scenario: 'sponsorship_text_v1',
+              amountMinor: 1500,
+              currency: 'CAD',
+              feeds: ['openg7:facebook', 'openg7:linkedin'],
+              reviewCurrent: false
+            }
+          });
+        }
+      );
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
       const opener = page.locator('[data-og7="engine-simulation"]');
@@ -1123,12 +1910,69 @@ for (const locale of ['fr-CA', 'en'])
       const fixture = page.locator('[data-og7="sandbox-fixture"]');
       const state = fixture.locator('[data-og7="sandbox-fixture-state"]');
       const fill = fixture.locator('[data-og7="sandbox-fixture-fill"]');
+      const manual = page.locator('[data-og7="profile-method-manual"]');
+      const demo = page.locator('[data-og7="profile-method-demo"]');
+      const edit = page.locator('[data-og7="profile-edit-identity"]');
+      await expect(manual).toBeChecked();
+      await expect(fixture).toBeHidden();
+      await expect(edit).toHaveAttribute(
+        'href',
+        '/admin/fundraiser/sponsors?sponsorshipId=' +
+          engineSponsorId +
+          '&tab=identity'
+      );
+      await manual.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(demo).toBeChecked();
+      await expect(edit).toBeHidden();
+      await expect(fixture).toBeVisible();
+      await expect(
+        fixture.locator('[data-og7="fixture-guide-warning"]')
+      ).toHaveCount(0);
+      await expect(
+        fixture.locator('[data-og7="sandbox-fixture-accept"]')
+      ).not.toBeChecked();
       await expect(state).toHaveAttribute('data-state', 'ready');
       await expect(fill).toBeDisabled();
+      await fixture.locator('[data-og7="sandbox-fixture-accept"]').check();
+      await manual.check();
+      await expect(fixture).toBeHidden();
+      await demo.check();
+      await expect(
+        fixture.locator('[data-og7="sandbox-fixture-accept"]')
+      ).not.toBeChecked();
+      await page.locator('[data-og7="profile-step"]').screenshot({
+        path: info.outputPath(`profile-resolution-${locale}-${width}.png`)
+      });
+      expect(
+        await page
+          .locator('[data-og7="profile-step"]')
+          .evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
+      ).toBe(true);
+      expect(commands).toBe(0);
+      await expect(state).toHaveAttribute('data-state', 'ready');
       await page.locator('[data-og7="sandbox-flow-accept"]').check();
       await expect(
         page.locator('[data-og7="sandbox-flow-start"]')
       ).toBeEnabled();
+      await fixture.locator('[data-og7="sandbox-fixture-accept"]').check();
+      await page.locator('[data-og7="sandbox-flow-start"]').click();
+      try {
+        await expect(
+          fixture.locator('[data-og7="fixture-guide-warning"]')
+        ).toBeVisible();
+        await expect(fill).toBeDisabled();
+        await expect(
+          fixture.locator('[data-og7="sandbox-fixture-accept"]')
+        ).not.toBeChecked();
+        await fixture.locator('[data-og7="fixture-pause-guide"]').click();
+        await expect(
+          fixture.locator('[data-og7="fixture-guide-warning"]')
+        ).toHaveCount(0);
+      } finally {
+        releaseGuide?.();
+      }
+      await expect(fill).toBeDisabled();
       await fixture.locator('[data-og7="sandbox-fixture-accept"]').check();
       await fill.click();
       await expect(state).toHaveAttribute('data-state', 'stale');
@@ -1144,7 +1988,9 @@ for (const locale of ['fr-CA', 'en'])
       try {
         await expect(state).toHaveAttribute('data-state', 'working');
         await expect(state).toBeFocused();
-        await expect(fill).toHaveCount(0);
+        await expect(fill).toBeDisabled();
+        await expect(manual).toBeDisabled();
+        await expect(demo).toBeDisabled();
         await expect(
           page.locator('[data-og7="sandbox-flow-start"]')
         ).toBeDisabled();
@@ -1186,13 +2032,35 @@ for (const locale of ['fr-CA', 'en'])
       expect(
         (
           await new AxeBuilder({ page })
-            .include('[data-og7="sandbox-fixture"]')
+            .include('[data-og7="profile-step"]')
             .analyze()
         ).violations
       ).toEqual([]);
       await fixture.screenshot({
         path: info.outputPath(`sandbox-fixture-${locale}-${width}.png`)
       });
+      await expect(
+        page.locator('[data-og7="profile-resolution"]')
+      ).toBeVisible();
+      // A successful fixture receipt alone never completes the business step.
+      await expect(page.locator('[data-og7="profile-step"]')).toHaveAttribute(
+        'data-state',
+        'blocked'
+      );
+      await read.focus();
+      identityComplete = true;
+      await expect(page.locator('[data-og7="profile-resolution"]')).toBeHidden({
+        timeout: 10000
+      });
+      await expect(
+        page.locator('[data-og7="profile-step-heading"]')
+      ).toBeFocused();
+      await expect(page.locator('[data-og7="profile-step"]')).toHaveAttribute(
+        'data-state',
+        'complete'
+      );
+      expect(commands).toBe(2);
+
       await page.keyboard.press('Escape');
       await expect(opener).toBeFocused();
       await opener.click();
@@ -1452,6 +2320,32 @@ test('Preflight runtime confirms a local start once and displays the observed re
   });
 });
 
+test('Preflight runtime explains missing configuration without automatic polling or commands', async ({
+  page
+}) => {
+  const { writes } = await destinationFixture(page, true);
+  await page.clock.install();
+  let reads = 0;
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) => {
+    reads++;
+    return route.fulfill({
+      status: 503,
+      json: { code: 'PREFLIGHT_RUNTIME_NOT_CONFIGURED' }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  const control = page.locator('[data-og7="preflight-runtime"]');
+  await expect(control.getByRole('alert')).toContainText(
+    'indépendant de l’approbation des médias'
+  );
+  const initialReads = reads;
+  await page.clock.fastForward(31000);
+  expect(reads).toBe(initialReads);
+  await control.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect.poll(() => reads).toBe(initialReads + 1);
+  expect(writes).toEqual([]);
+});
+
 test('Preflight runtime remains read-only for readers and clears an unavailable observation', async ({
   page
 }) => {
@@ -1483,7 +2377,9 @@ test('Preflight runtime remains read-only for readers and clears an unavailable 
   ).toHaveCount(0);
   unavailable = true;
   await control.locator('[data-og7="preflight-runtime-refresh"]').click();
-  await expect(control.getByRole('alert')).toContainText('Agent indisponible');
+  await expect(control.getByRole('alert')).toContainText(
+    'indépendant de l’approbation des médias'
+  );
   await expect(control).not.toContainText('Services arrêtés');
   expect(writes).toHaveLength(0);
 });

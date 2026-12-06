@@ -46,6 +46,7 @@ export class EnginePreflightRuntimeComponent {
   readonly observed = output<PreflightRuntimeStatus | null>();
   readonly busy = signal(false);
   readonly error = signal(false);
+  readonly notConfigured = signal(false);
   readonly confirming = signal(false);
   readonly pendingId = signal<string | null>(null);
   private timer?: ReturnType<typeof setTimeout>;
@@ -63,6 +64,7 @@ export class EnginePreflightRuntimeComponent {
       untracked(() => {
         this.generation++;
         clearTimeout(this.timer);
+        this.notConfigured.set(false);
         this.status.set(null);
         this.observed.emit(null);
         this.pendingId.set(null);
@@ -138,6 +140,7 @@ export class EnginePreflightRuntimeComponent {
       this.status.set(current);
       this.observed.emit(current);
       this.error.set(false);
+      this.notConfigured.set(false);
       if (
         current.operation?.state === 'succeeded' ||
         current.operation?.state === 'failed'
@@ -152,9 +155,15 @@ export class EnginePreflightRuntimeComponent {
         this.status.set(null);
         this.observed.emit(null);
         this.error.set(true);
+        this.notConfigured.set(
+          error instanceof AdminDashboardRequestError &&
+            error.status === 503 &&
+            error.code === 'PREFLIGHT_RUNTIME_NOT_CONFIGURED'
+        );
         if (
-          !(error instanceof AdminDashboardRequestError) ||
-          ![401, 403].includes(error.status)
+          !this.notConfigured() &&
+          (!(error instanceof AdminDashboardRequestError) ||
+            ![401, 403].includes(error.status))
         )
           this.timer = setTimeout(() => void this.refresh(), 15000);
       }
