@@ -237,18 +237,8 @@
                         >
                         <div [class.media-step-copy]="step.id === 'media'">
                           <strong>{{ stepTitle(step) }}</strong>
-                          <p>{{ reason(step.reason) }}</p>
-                          @if (
-                            step.id === 'publication' &&
-                            step.state !== 'complete' &&
-                            step.adminUrl
-                          ) {
-                            <a
-                              class="admin-button"
-                              data-og7="sandbox-publication-open"
-                              [href]="step.adminUrl"
-                              >{{ t('openPreparation') }}</a
-                            >
+                          @if (step.id !== 'publication') {
+                            <p>{{ reason(step.reason) }}</p>
                           }
                           @if (
                             step.id === 'review' &&
@@ -348,6 +338,14 @@
                                     : t('stepStates.' + step.state)
                           }}</span
                         >
+                        @if (step.id === 'publication') {
+                          <openg7-engine-sandbox-publications
+                            class="publication-step-workspace"
+                            [contributionId]="journey.contributionId"
+                            [reference]="journey.reference"
+                            [refreshToken]="journey"
+                          />
+                        }
                       }
                     </li>
                   }

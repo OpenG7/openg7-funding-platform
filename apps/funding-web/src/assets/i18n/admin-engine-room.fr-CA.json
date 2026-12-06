@@ -1,5 +1,26 @@
 {
   "simulation": {
+    "publications": {
+      "title": "Prestations de publication",
+      "summary": "{{count}} prestations · {{attention}} interventions nécessaires",
+      "completed": "{{done}} / {{total}} terminées",
+      "progress": "{{done}} prestations livrées sur {{total}} dues",
+      "website": "Présentation Web",
+      "formatUnknown": "Format non renseigné",
+      "formats": {
+        "collective_text": "Texte collectif",
+        "individual_text": "Texte individuel",
+        "individual_portrait": "Portrait individuel",
+        "collective_composite": "Visuel collectif",
+        "image_collection": "Collection d’images"
+      },
+      "reference": "Prestation {{id}}",
+      "select": "Sélectionnez une prestation pour poursuivre sa préparation.",
+      "proofs": "Une prestation terminée exige une preuve de livraison qualifiée. Une diffusion simulée reste identifiée comme simulation.",
+      "openWorkshop": "Ouvrir l’atelier",
+      "loading": "Chargement des prestations…",
+      "unavailable": "Le suivi des prestations est indisponible. Actualisez la turbine ou ouvrez l’atelier pour vérifier le dossier."
+    },
     "openPreparation": "Ouvrir la préparation",
     "dossier": {
       "badge": "Bac à sable · Données fictives",

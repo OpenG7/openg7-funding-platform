@@ -1,5 +1,26 @@
 {
   "simulation": {
+    "publications": {
+      "title": "Publication services",
+      "summary": "{{count}} services · {{attention}} actions needed",
+      "completed": "{{done}} / {{total}} completed",
+      "progress": "{{done}} services delivered out of {{total}} due",
+      "website": "Website presentation",
+      "formatUnknown": "Format not recorded",
+      "formats": {
+        "collective_text": "Collective text",
+        "individual_text": "Individual text",
+        "individual_portrait": "Individual portrait",
+        "collective_composite": "Collective visual",
+        "image_collection": "Image collection"
+      },
+      "reference": "Service {{id}}",
+      "select": "Select a service to continue its preparation.",
+      "proofs": "A completed service requires qualified delivery evidence. A simulated delivery remains identified as a simulation.",
+      "openWorkshop": "Open workshop",
+      "loading": "Loading services…",
+      "unavailable": "Service tracking is unavailable. Refresh the turbine or open the workshop to check the dossier."
+    },
     "openPreparation": "Open content preparation",
     "dossier": {
       "badge": "Sandbox · Synthetic data",

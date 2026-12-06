@@ -23,6 +23,16 @@ humaine en un clic pour le dossier fictif. Les médias doivent déjà être appr
 (ou absents). La commande native conserve les versions, le plan de médias, la
 décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
 incertain impose une relecture du reçu avant toute nouvelle commande.
+L’étape **Préparation et diffusion simulée** présente une carte par passage dû,
+issue de la même projection que le suivi Publication. Elle conserve les formats,
+destinations, versions connues et accès directs à l’examen du passage dans
+l’atelier. Le lien de retour rouvre la turbine. Les lectures suivent
+l’actualisation du circuit sans second polling; aucun raccourci ne prépare,
+n’approuve ou ne diffuse à son ouverture. Le compteur local retient uniquement
+les preuves de livraison qualifiées; une diffusion simulée n’est pas une preuve
+commerciale. Les cartes se compriment lorsque toutes les prestations dues sont
+réellement livrées et restent consultables. Un accord inconnu ou une lecture
+refusée n’affiche ni prestations inventées ni progression supposée.
 L’étape **Fiche du commanditaire** propose deux méthodes exclusives : **Saisie
 manuelle**, vers l’onglet Identité, et **Fiche de démonstration**, avec un remplissage
 assisté dans le circuit. La sélection ne lance aucune opération; l’autorisation

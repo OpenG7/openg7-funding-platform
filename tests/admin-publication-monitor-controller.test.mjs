@@ -39,7 +39,7 @@ const progress = (contributionId = 'synthetic-dossier', changes = {}) => ({
 });
 const failure = (status) =>
   Object.assign(new Error('Synthetic response'), { status });
-const fixture = (t) => {
+const fixture = (t, options) => {
   const state = {
     valid: true,
     generation: 1,
@@ -52,38 +52,41 @@ const fixture = (t) => {
     desk: async () => queue(),
     progress: async (id) => progress(id)
   };
-  const controller = new AdminPublicationMonitorController({
-    identity: () => state.identity,
-    sessionGeneration: () => state.generation,
-    hasValidAdminSession: () => state.valid,
-    getSavedAdminToken: () => 'synthetic-session',
-    getSponsorshipProgress: (token, id, signal) => {
-      calls.push({ method: 'progress.read', id, token, signal });
-      return handlers.progress(id, signal);
-    },
-    clearAdminSession: () => {
-      state.cleared++;
-      state.valid = false;
-    },
-    publicationWorkshop: {
-      read: (id, signal) => {
-        calls.push({ method: 'workshop.read', id, signal });
-        return handlers.workshop(id, signal);
+  const controller = new AdminPublicationMonitorController(
+    {
+      identity: () => state.identity,
+      sessionGeneration: () => state.generation,
+      hasValidAdminSession: () => state.valid,
+      getSavedAdminToken: () => 'synthetic-session',
+      getSponsorshipProgress: (token, id, signal) => {
+        calls.push({ method: 'progress.read', id, token, signal });
+        return handlers.progress(id, signal);
       },
-      prepare: () => {
-        throw new Error('A monitor must never prepare');
+      clearAdminSession: () => {
+        state.cleared++;
+        state.valid = false;
       },
-      adopt: () => {
-        throw new Error('A monitor must never adopt');
+      publicationWorkshop: {
+        read: (id, signal) => {
+          calls.push({ method: 'workshop.read', id, signal });
+          return handlers.workshop(id, signal);
+        },
+        prepare: () => {
+          throw new Error('A monitor must never prepare');
+        },
+        adopt: () => {
+          throw new Error('A monitor must never adopt');
+        }
+      },
+      preflightDesk: {
+        read: (query, signal) => {
+          calls.push({ method: 'desk.read', query, signal });
+          return handlers.desk(query, signal);
+        }
       }
     },
-    preflightDesk: {
-      read: (query, signal) => {
-        calls.push({ method: 'desk.read', query, signal });
-        return handlers.desk(query, signal);
-      }
-    }
-  });
+    options
+  );
   t.after(() => controller.dispose());
   return {
     state,
@@ -306,6 +309,22 @@ test('reset and disposal cancel reads and prevent delayed state from reappearing
   assert.equal(f.calls.length, 3);
   assert.equal(f.controller.workshop(), null);
   assert.equal(f.controller.loading(), false);
+});
+
+test('sandbox tracking follows external refreshes without starting a second polling timer', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000000 });
+  const f = fixture(t, { poll: false });
+  f.handlers.workshop = async () =>
+    workshop('synthetic-dossier', {
+      mission: { status: 'running', delivery: 'acknowledged' }
+    });
+  await f.load();
+  assert.equal(f.calls.length, 3);
+  t.mock.timers.tick(30000);
+  await Promise.resolve();
+  assert.equal(f.calls.length, 3);
+  await f.load();
+  assert.equal(f.calls.length, 6);
 });
 
 test('observed preparation polls read-only, then stops when the mission becomes terminal', async (t) => {

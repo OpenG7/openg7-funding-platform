@@ -11,6 +11,7 @@ import { expect, test } from './support/test.js';
 import { reliabilityFixture } from './publication-reliability.ui.js';
 import { moderationFixture, completeModeration } from './support/moderation.js';
 import { sandboxPaymentFixtures } from './support/sandbox-payment.fixtures.js';
+import { registerSandboxPublicationShortcutsTests } from './sandbox-publication-shortcuts.ui.js';
 import {
   engineRoomFixture,
   engineSponsorId,
@@ -20,6 +21,7 @@ import {
 } from './support/engine-room.js';
 
 const path = '/admin/fundraiser/engine-room';
+registerSandboxPublicationShortcutsTests();
 
 for (const locale of ['fr-CA', 'en'])
   for (const { width, scenario } of [390, 1440].flatMap((width) =>
@@ -426,9 +428,11 @@ for (const locale of ['fr-CA', 'en'])
         await expect(open).toBeVisible();
         await expect(open).toHaveAttribute(
           'href',
-          '/admin/fundraiser/sponsors?sponsorshipId=' +
+          '/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=' +
             engineSponsorId +
-            '&tab=publication'
+            '&publicationReturn=' +
+            engineSponsorId +
+            '&simulationReturn=1'
         );
         await open.focus();
         await expect(open).toBeFocused();

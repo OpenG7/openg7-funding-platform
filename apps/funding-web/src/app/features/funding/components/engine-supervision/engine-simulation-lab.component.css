@@ -206,6 +206,15 @@ progress::-moz-progress-bar {
   min-width: 0;
   padding-block: 0.3rem;
 }
+.publication-step-workspace {
+  grid-column: 3 / -1;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .publication-step-workspace {
+    grid-column: 1 / -1;
+  }
+}
 .simulation-timeline .media-step-copy p {
   margin: 0;
   line-height: 1.6;

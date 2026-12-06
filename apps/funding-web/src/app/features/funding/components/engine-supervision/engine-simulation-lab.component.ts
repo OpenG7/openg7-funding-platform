@@ -30,6 +30,7 @@ import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
 import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
 import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
+import { EngineSandboxPublicationsComponent } from './engine-sandbox-publications.component.js';
 
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
@@ -44,7 +45,8 @@ import { EngineSimulationConfigurationComponent } from './engine-simulation-conf
     AdminIconComponent,
     EngineSandboxFlowComponent,
     EngineSandboxFixtureComponent,
-    EngineSandboxDecisionComponent
+    EngineSandboxDecisionComponent,
+    EngineSandboxPublicationsComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [

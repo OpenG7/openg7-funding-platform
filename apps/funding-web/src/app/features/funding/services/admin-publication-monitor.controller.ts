@@ -36,7 +36,8 @@ export class AdminPublicationMonitorController {
       | 'sessionGeneration'
       | 'getSponsorshipProgress'
       | 'getSavedAdminToken'
-    >
+    >,
+    private readonly options: { readonly poll?: boolean } = {}
   ) {}
 
   async load(
@@ -185,7 +186,7 @@ export class AdminPublicationMonitorController {
           'received',
           'waiting_dependency'
         ].includes(mission.status));
-    if (running) {
+    if (running && this.options.poll !== false) {
       this.pollStarted ||= Date.now();
       if (Date.now() - this.pollStarted < 120000)
         this.timer = setTimeout(() => {

@@ -74,6 +74,9 @@ export class AdminPreflightPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly routeParams = toSignal(this.route.queryParamMap);
+  readonly simulationReturn = computed(
+    () => this.routeParams()?.get('simulationReturn') === '1'
+  );
   private readonly routeFragment = toSignal(this.route.fragment);
   private readonly publicationPreparation = viewChild<
     AdminSponsorshipPreparationComponent,
