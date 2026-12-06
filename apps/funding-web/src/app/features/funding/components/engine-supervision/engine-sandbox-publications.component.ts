@@ -9,6 +9,10 @@ import {
   untracked
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type {
+  EngineRoomSnapshot,
+  PreflightRuntimeStatus
+} from '@openg7/funding-core';
 
 import en from '../../../../../assets/i18n/admin-publication-monitor.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-monitor.fr-CA.json' with { type: 'json' };
@@ -25,6 +29,7 @@ import {
   publicationWorkshopParams
 } from '../admin-sponsors/publication-monitor-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
 import {
   AdminStatusLightComponent,
   type AdminStatusLightTone
@@ -34,7 +39,12 @@ import {
 @Component({
   selector: 'openg7-engine-sandbox-publications',
   standalone: true,
-  imports: [RouterLink, AdminIconComponent, AdminStatusLightComponent],
+  imports: [
+    RouterLink,
+    AdminIconComponent,
+    AdminStatusLightComponent,
+    EngineMotorComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './engine-sandbox-publications.component.html',
   styleUrls: [
@@ -46,6 +56,9 @@ export class EngineSandboxPublicationsComponent {
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
   readonly refreshToken = input<unknown>();
+  /** Already observed by the engine room; this view never starts or probes a service. */
+  readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
+  readonly runtime = input<PreflightRuntimeStatus | null>(null);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   readonly tracking = new AdminPublicationMonitorController(this.admin, {
@@ -78,6 +91,83 @@ export class EngineSandboxPublicationsComponent {
     ...publicationWorkshopParams(this.contributionId()),
     simulationReturn: '1'
   }));
+  readonly mechanicalIssue = computed(() => {
+    const engine = this.engineSnapshot()?.preflight;
+    if (engine && (!engine.available || engine.connection === 'unavailable'))
+      return 'unavailable';
+    if (engine && !engine.connectorEnabled && !engine.localPreparationEnabled)
+      return 'unconfigured';
+    if (
+      this.runtime()?.target === 'preflight' &&
+      this.runtime()?.state === 'stopped'
+    )
+      return 'stopped';
+    return null;
+  });
+  readonly connectorState = computed(() => {
+    const engine = this.engineSnapshot()?.preflight;
+    if (!engine) return 'unknown';
+    if (!engine.available || engine.connection === 'unavailable')
+      return 'unavailable';
+    if (engine.connectorEnabled) return 'enabled';
+    return engine.localPreparationEnabled ? 'standalone' : 'disabled';
+  });
+  readonly productionActive = computed(() => {
+    const mission = this.tracking.workshop()?.mission;
+    const engine = this.engineSnapshot()?.preflight;
+    return (
+      !!engine?.available &&
+      (engine.connectorEnabled || engine.localPreparationEnabled) &&
+      !this.mechanicalIssue() &&
+      !this.tracking.loading() &&
+      !!this.monitor() &&
+      this.runtime()?.target === 'preflight' &&
+      this.runtime()?.state === 'running' &&
+      !!mission &&
+      !mission.errorCode &&
+      ['running', 'processing', 'in_progress'].includes(mission.status) &&
+      !!this.monitor()?.rows.some((row) => row.status === 'preparing')
+    );
+  });
+  readonly motorState = computed(() => {
+    if (this.mechanicalIssue()) return 'error';
+    if (this.productionActive()) return 'running';
+    const runtime = this.runtime();
+    return runtime?.target === 'preflight' && runtime.state === 'running'
+      ? 'verified'
+      : 'unknown';
+  });
+  readonly motorLabel = computed(
+    () =>
+      this.mechanicalIssue() ??
+      (this.productionActive()
+        ? 'processing'
+        : this.motorState() === 'verified'
+          ? 'running'
+          : 'unknown')
+  );
+  readonly preparationFailure = computed(() => {
+    const mission = this.tracking.workshop()?.mission;
+    return !!(
+      mission &&
+      !['waiting_input', 'superseded'].includes(mission.status) &&
+      !['SOURCE_UPDATED', 'preflight_source_obsolete'].includes(
+        mission.errorCode ?? ''
+      ) &&
+      (mission.errorCode ||
+        mission.status === 'failed' ||
+        ['failed', 'uncertain'].includes(mission.delivery))
+    );
+  });
+  readonly technicalFailure = computed(() => {
+    return (
+      this.mechanicalIssue() ??
+      (this.preparationFailure() ||
+      this.monitor()?.rows.some((row) => this.tone(row) === 'error')
+        ? 'serviceError'
+        : null)
+    );
+  });
 
   constructor() {
     effect(() => {
@@ -137,10 +227,7 @@ export class EngineSandboxPublicationsComponent {
     return this.m('channel.' + row.obligation.channel);
   }
   status(row: PublicationMonitorRow): string {
-    return row.status === 'collective_review' ||
-      (row.status === 'waiting' && row.action === 'review')
-      ? this.m('state.adopted')
-      : this.m('state.' + row.status);
+    return this.m('state.' + row.status);
   }
   format(row: PublicationMonitorRow): string {
     const format = row.obligation.format;
@@ -152,15 +239,19 @@ export class EngineSandboxPublicationsComponent {
   }
   tone(row: PublicationMonitorRow): AdminStatusLightTone {
     if (
+      (this.preparationFailure() &&
+        row.warnings.includes(
+          this.tracking.workshop()?.mission?.errorCode ??
+            'preparation_unavailable'
+        )) ||
       row.workflow?.state === 'error' ||
       row.workflow?.state === 'uncertain' ||
       row.publication?.deliveryStatus === 'failed'
     )
       return 'error';
-    if (['delivered', 'approved', 'simulated'].includes(row.status))
+    if (['delivered', 'approved', 'simulated', 'adopted'].includes(row.status))
       return 'ready';
-    if (['scheduled', 'preparing', 'publishing'].includes(row.status))
-      return 'running';
+    if (['preparing', 'publishing'].includes(row.status)) return 'running';
     if (row.status === 'unavailable') return 'unknown';
     if (row.status === 'disabled') return 'off';
     return 'attention';
