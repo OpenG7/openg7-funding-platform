@@ -950,5 +950,27 @@
       "result": "Result",
       "unverified": "Not verified"
     }
+  },
+  "calendarAi": {
+    "title": "Calendrier AI",
+    "relay": "Preflight ? Calendrier AI ? Slots for review",
+    "help": "Completed Preflight preparation triggers a private proposal. Suggested dates are not reserved. Reservation and publication require separate confirmation.",
+    "simulation": "Simulated AI",
+    "inference": "AI proposal",
+    "notObserved": "Provider not observed",
+    "blocked": "Blocker to review:",
+    "openCalendar": "Open the calendar to review and reserve",
+    "empty": "Waiting for completed Preflight preparation.",
+    "partial": "Partial list: 20 most recent jobs.",
+    "states": {
+      "queued": "Queued",
+      "processing": "Preparing",
+      "waiting": "Waiting for relay",
+      "review_ready": "Slots ready for review",
+      "blocked": "Blocked",
+      "obsolete": "Source changed",
+      "paused": "Relay paused",
+      "unavailable": "Unavailable"
+    }
   }
 }

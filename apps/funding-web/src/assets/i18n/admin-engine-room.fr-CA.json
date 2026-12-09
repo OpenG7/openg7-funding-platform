@@ -950,5 +950,27 @@
       "result": "Résultat",
       "unverified": "Non vérifié"
     }
+  },
+  "calendarAi": {
+    "title": "Calendrier AI",
+    "relay": "Preflight → Calendrier AI → Créneaux à examiner",
+    "help": "La fin du traitement Preflight déclenche une proposition privée. Les dates proposées ne sont pas réservées. La réservation et la publication restent à confirmer séparément.",
+    "simulation": "IA simulée",
+    "inference": "Proposition IA",
+    "notObserved": "Fournisseur non observé",
+    "blocked": "Blocage à examiner :",
+    "openCalendar": "Ouvrir le calendrier pour examiner et réserver",
+    "empty": "En attente d’une préparation Preflight terminée.",
+    "partial": "Liste partielle : 20 traitements les plus récents.",
+    "states": {
+      "queued": "En attente",
+      "processing": "Préparation en cours",
+      "waiting": "En attente du relais",
+      "review_ready": "Créneaux prêts à examiner",
+      "blocked": "Bloqué",
+      "obsolete": "Source modifiée",
+      "paused": "Relais suspendu",
+      "unavailable": "État indisponible"
+    }
   }
 }

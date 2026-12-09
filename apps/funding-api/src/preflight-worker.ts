@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 import pg from 'pg';
 
+import { createCalendarAiRelay } from './preflight/calendar-ai.js';
 import { assertProductionDatabasePrivileges } from './database-runtime-security.js';
 import { PreflightClient } from './preflight/client.js';
 import {
@@ -42,6 +43,7 @@ export async function runPreflightWorker(
     settings: producerSettingsFromEnv(env),
     client,
     workshop,
+    calendar: createCalendarAiRelay(pool, config, client),
     requestTimeoutMs: config.requestTimeoutMs,
     log: (record) => console.info(JSON.stringify(record))
   });

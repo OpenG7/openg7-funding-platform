@@ -50,6 +50,7 @@ export interface ConnectorWorkerOptions {
   log?: (record: Record<string, unknown>) => void;
   /** Editorial work is drained by this same controlled relay, never the API timer. */
   workshop?: { tick(): Promise<void> };
+  calendar?: { tick(): Promise<void> };
 }
 function failure(error: unknown): { code: string; retryable: boolean } {
   if (error instanceof PreflightClientError)
@@ -306,6 +307,8 @@ export function createPreflightConnectorWorker(
       await options.workshop!.tick();
       await heartbeat();
     }
+    if ((await readConnectorSetting(pool, settings)).enabled)
+      await options.calendar?.tick();
     let delivered = 0;
     for (let index = 0; index < batchSize; index++) {
       if (!(await readConnectorSetting(pool, settings)).enabled) break;

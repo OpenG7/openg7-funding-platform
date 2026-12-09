@@ -1,0 +1,459 @@
+import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+
+import type { Pool, PoolClient } from 'pg';
+import type {
+  CalendarAiContext,
+  CalendarAiOption,
+  CalendarAiPlan,
+  CalendarAiObservation,
+  PublicationFeedSettings
+} from '@openg7/funding-core';
+
+import { recurrenceTimes } from '../publication-automation/policy.js';
+import { withPostgresTransaction } from '../postgres-transaction.js';
+
+import { loadWorkshopSource, workshopDigest } from './workshop-source.js';
+import { readFundingSource } from './repository.js';
+import { snapshotHash } from './source.js';
+import { parseValidatedPreparation } from './result-import.js';
+import { PreflightClientError } from './client.js';
+import type { PreflightMission } from './contracts.js';
+import type { EnabledPreflightConfig } from './config.js';
+import type { PreflightTransport } from './worker.js';
+
+type Db = Pick<PoolClient, 'query'>;
+interface Job {
+  id: string;
+  tenant_id: string;
+  parent_mission_id: string;
+  contribution_id: string;
+  source_version: number;
+  source_digest: string;
+  origin: 'connector' | 'workshop';
+  state: string;
+  payload: PreflightMission | null;
+  plan: CalendarAiPlan | null;
+  simulated: boolean | null;
+  attempts: number;
+  claim_token: string;
+  error_code: string | null;
+}
+class CalendarError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+const requireCalendar = (value: unknown, code: string): void => {
+  if (!value) throw new CalendarError(code);
+};
+
+export function validateCalendarPlan(
+  raw: unknown,
+  context: CalendarAiContext
+): CalendarAiPlan {
+  requireCalendar(
+    !!raw && typeof raw === 'object' && !Array.isArray(raw),
+    'CALENDAR_OUTPUT_INVALID'
+  );
+  const selections = (raw as CalendarAiPlan).selections;
+  requireCalendar(
+    Object.keys(raw as object).length === 1 &&
+      Array.isArray(selections) &&
+      selections.length === context.items.length,
+    'CALENDAR_OUTPUT_INVALID'
+  );
+  const seen = new Set<string>();
+  for (const choice of selections) {
+    requireCalendar(
+      choice &&
+        Object.keys(choice).length === 3 &&
+        typeof choice.itemId === 'string' &&
+        !seen.has(choice.itemId) &&
+        typeof choice.reason === 'string' &&
+        choice.reason.length > 0 &&
+        choice.reason.length <= 500,
+      'CALENDAR_OUTPUT_INVALID'
+    );
+    requireCalendar(
+      context.items.some(
+        (item) =>
+          item.id === choice.itemId &&
+          item.options.some((option) => option.id === choice.optionId)
+      ),
+      'CALENDAR_OPTION_NOT_ALLOWED'
+    );
+    seen.add(choice.itemId);
+  }
+  return {
+    selections: selections.map((s) => ({
+      itemId: s.itemId,
+      optionId: s.optionId,
+      reason: s.reason
+    }))
+  };
+}
+async function currentSource(db: Db, job: Job) {
+  const source = await loadWorkshopSource(db, job.contribution_id);
+  requireCalendar(
+    source.active && source.publicConsent,
+    'CALENDAR_SOURCE_OBSOLETE'
+  );
+  if (job.origin === 'workshop') {
+    requireCalendar(
+      source.digest === job.source_digest,
+      'CALENDAR_SOURCE_OBSOLETE'
+    );
+    const parent = await db.query(
+      `SELECT id FROM preflight_workshop_missions WHERE id=$1 AND tenant_id=$2 AND contribution_id=$3 AND snapshot_digest=$4 AND mission_status IN ('review_ready','completed')`,
+      [
+        job.parent_mission_id,
+        job.tenant_id,
+        job.contribution_id,
+        job.source_digest
+      ]
+    );
+    requireCalendar(parent.rowCount, 'CALENDAR_SOURCE_OBSOLETE');
+  } else {
+    const parent = (
+      await db.query<{ commitment_id: string }>(
+        `SELECT commitment_id FROM preflight_missions WHERE mission_id=$1 AND tenant_id=$2 AND current AND source_hash=$3`,
+        [job.parent_mission_id, job.tenant_id, job.source_digest]
+      )
+    ).rows[0];
+    requireCalendar(parent, 'CALENDAR_SOURCE_OBSOLETE');
+    const facts = await readFundingSource(db, parent!.commitment_id);
+    requireCalendar(
+      facts && facts.eligible && snapshotHash(facts) === job.source_digest,
+      'CALENDAR_SOURCE_OBSOLETE'
+    );
+  }
+  return source;
+}
+async function feedSettings(db: Db) {
+  return (
+    await db.query<
+      PublicationFeedSettings & { id: CalendarAiOption['feedId'] }
+    >(
+      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays" FROM publication_feeds ORDER BY id`
+    )
+  ).rows;
+}
+async function prepareRequest(
+  db: Db,
+  job: Job,
+  config: EnabledPreflightConfig
+): Promise<PreflightMission> {
+  const source = await currentSource(db, job);
+  const feeds = await feedSettings(db);
+  const occupied = (
+    await db.query<{ feed_target: string; channel: string; starts_at: Date }>(
+      `SELECT feed_target,channel,starts_at FROM publication_slots WHERE status<>'cancelled' AND starts_at>NOW() AND starts_at<NOW()+INTERVAL '29 days'`
+    )
+  ).rows;
+  const used = (
+    await db.query<{ feed_id: string; scheduled_at: Date }>(
+      `SELECT feed_id,scheduled_at FROM publication_deliveries WHERE status NOT IN ('cancelled','failed') AND scheduled_at>NOW() AND scheduled_at<NOW()+INTERVAL '29 days'`
+    )
+  ).rows;
+  const items: { id: string; options: CalendarAiOption[] }[] = [];
+  for (const destination of source.destinations.filter(
+    (d) => d.destination !== 'website'
+  )) {
+    const feedId = (destination.target +
+      ':' +
+      destination.destination) as CalendarAiOption['feedId'];
+    const feed = feeds.find((f) => f.id === feedId);
+    requireCalendar(feed, 'CALENDAR_FEED_MISSING');
+    const fixed = (
+      await db.query<{ id: string; starts_at: Date; timezone: string }>(
+        `SELECT s.id,s.starts_at,s.timezone FROM sponsor_publication_drafts d LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id JOIN publication_slots s ON s.id=COALESCE(d.slot_id,b.slot_id) WHERE d.obligation_id=$1 AND s.feed_target=$2 AND s.channel=$3 AND s.status<>'cancelled'`,
+        [destination.obligationId, destination.target, destination.destination]
+      )
+    ).rows;
+    requireCalendar(fixed.length <= 1, 'CALENDAR_FIXED_SLOT_AMBIGUOUS');
+    const deadline = (
+      await db.query<{ due_at: Date | null }>(
+        'SELECT due_at FROM sponsorship_obligation_timing WHERE obligation_id=$1::uuid',
+        [destination.obligationId]
+      )
+    ).rows[0]?.due_at;
+    const options: CalendarAiOption[] = fixed.length
+      ? fixed.map((s) => ({
+          id: 'fixed-' + s.id,
+          startsAt: s.starts_at.toISOString(),
+          feedId,
+          timezone: s.timezone
+        }))
+      : recurrenceTimes(feed!, new Date())
+          .filter(
+            (at) =>
+              !occupied.some(
+                (s) =>
+                  s.feed_target === destination.target &&
+                  s.channel === destination.destination &&
+                  s.starts_at.toISOString() === at
+              ) &&
+              !used.some(
+                (d) =>
+                  d.feed_id === feedId && d.scheduled_at.toISOString() === at
+              )
+          )
+          .slice(0, 4)
+          .map((at) => ({
+            id: workshopDigest({ feedId, at }).slice(0, 32),
+            startsAt: at,
+            feedId,
+            timezone: feed!.timezone
+          }));
+    if (deadline)
+      options.splice(
+        0,
+        options.length,
+        ...options.filter((o) => Date.parse(o.startsAt) <= deadline.getTime())
+      );
+    requireCalendar(
+      options.length &&
+        options.every((o) => Date.parse(o.startsAt) > Date.now()),
+      'CALENDAR_NO_AVAILABLE_SLOT'
+    );
+    items.push({ id: destination.obligationId, options });
+  }
+  requireCalendar(
+    items.length > 0 && items.length <= 20,
+    'CALENDAR_NO_SOCIAL_DESTINATIONS'
+  );
+  const calendarContext: CalendarAiContext = { items };
+  return {
+    schemaVersion: '1.0',
+    missionId: job.id,
+    eventId: job.id,
+    tenantId: job.tenant_id,
+    source: {
+      application: 'funding-platform',
+      subjectType: 'publication-calendar',
+      subjectId: job.parent_mission_id,
+      version: job.source_version
+    },
+    workflow: { type: 'publication-calendar-preparation-v1', version: '1.0' },
+    constraints: {
+      humanApprovalRequired: true,
+      maxCostUsd: config.maxCostUsd,
+      maxAttempts: 3,
+      timeoutMs: 30000
+    },
+    input: {
+      calendarContext,
+      calendarFeedDigest: workshopDigest(feeds),
+      sourceSnapshotDigest: workshopDigest(calendarContext)
+    }
+  };
+}
+/** One persistent, fenced job per imported Preflight mission. No reservation or delivery port. */
+export function createCalendarAiRelay(
+  pool: Pool,
+  config: EnabledPreflightConfig,
+  client: PreflightTransport
+) {
+  return {
+    async tick(): Promise<void> {
+      const token = randomUUID();
+      await pool.query(
+        `UPDATE calendar_ai_jobs SET state='blocked',error_code='CALENDAR_ATTEMPTS_EXHAUSTED',claim_token=NULL,lease_until=NULL WHERE tenant_id=$1 AND attempts>=5 AND state IN ('queued','waiting','processing') AND (state<>'processing' OR lease_until<NOW())`,
+        [config.tenantId]
+      );
+      const job = (
+        await pool.query<Job>(
+          `UPDATE calendar_ai_jobs SET state='processing',claim_token=$2::uuid,lease_until=NOW()+INTERVAL '120 seconds',attempts=attempts+1,updated_at=NOW() WHERE id=(SELECT id FROM calendar_ai_jobs WHERE tenant_id=$1 AND attempts<5 AND next_attempt_at<=NOW() AND (state IN ('queued','waiting') OR (state='processing' AND lease_until<NOW())) ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`,
+          [config.tenantId, token]
+        )
+      ).rows[0];
+      if (!job) return;
+      try {
+        const payload = await withPostgresTransaction(pool, async (db) => {
+          await currentSource(db, job);
+          const request =
+            job.payload ?? (await prepareRequest(db, job, config));
+          const update = await db.query(
+            `UPDATE calendar_ai_jobs SET payload=$3::jsonb WHERE id=$1 AND claim_token=$2 AND state='processing'`,
+            [job.id, token, JSON.stringify(request)]
+          );
+          requireCalendar(update.rowCount, 'CALENDAR_STALE_CLAIM');
+          return request;
+        });
+        // Re-submit with exactly the same mission/event IDs after an uncertain response.
+        await client.submit(payload);
+        const detail = await client.getMission(job.id);
+        requireCalendar(
+          isDeepStrictEqual(detail.mission.input, payload.input) &&
+            detail.mission.id === job.id &&
+            detail.mission.workflow.type ===
+              'publication-calendar-preparation-v1',
+          'CALENDAR_RESPONSE_MISMATCH'
+        );
+        requireCalendar(
+          detail.mission.status !== 'waiting_input',
+          'CALENDAR_REMOTE_NEEDS_INPUT'
+        );
+        requireCalendar(
+          !['failed', 'cancelled', 'superseded'].includes(
+            detail.mission.status
+          ),
+          'CALENDAR_REMOTE_FAILED'
+        );
+        const preparation = parseValidatedPreparation(detail, {
+          tenantId: job.tenant_id,
+          subjectType: 'publication-calendar',
+          allowCompleted: true,
+          subjectId: payload.source.subjectId,
+          sourceVersion: job.source_version,
+          sourceHash: payload.input.sourceSnapshotDigest as string
+        });
+        const plan = preparation
+          ? validateCalendarPlan(
+              JSON.parse(preparation.body),
+              payload.input.calendarContext as unknown as CalendarAiContext
+            )
+          : null;
+        await withPostgresTransaction(pool, async (db) => {
+          await db.query(
+            'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
+            [job.contribution_id]
+          );
+          await currentSource(db, job);
+          requireCalendar(
+            workshopDigest(await feedSettings(db)) ===
+              payload.input.calendarFeedDigest,
+            'CALENDAR_SETTINGS_CHANGED'
+          );
+          if (plan) {
+            const context = payload.input
+              .calendarContext as unknown as CalendarAiContext;
+            for (const selection of plan.selections) {
+              const option = context.items
+                .find((i) => i.id === selection.itemId)!
+                .options.find((o) => o.id === selection.optionId)!;
+              requireCalendar(
+                Date.parse(option.startsAt) > Date.now(),
+                'CALENDAR_DATE_EXPIRED'
+              );
+              const deadline = (
+                await db.query<{ due_at: Date | null }>(
+                  'SELECT due_at FROM sponsorship_obligation_timing WHERE obligation_id=$1::uuid',
+                  [selection.itemId]
+                )
+              ).rows[0]?.due_at;
+              requireCalendar(
+                !deadline || Date.parse(option.startsAt) <= deadline.getTime(),
+                'CALENDAR_DEADLINE_CHANGED'
+              );
+              if (option.id.startsWith('fixed-')) {
+                const same = await db.query(
+                  `SELECT s.id FROM sponsor_publication_drafts d LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id JOIN publication_slots s ON s.id=COALESCE(d.slot_id,b.slot_id) WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.status<>'cancelled' AND d.obligation_id=$3::uuid`,
+                  [option.id.slice(6), option.startsAt, selection.itemId]
+                );
+                requireCalendar(same.rowCount, 'CALENDAR_FIXED_SLOT_CHANGED');
+              } else {
+                const occupied = await db.query(
+                  `SELECT id FROM publication_slots WHERE feed_target=split_part($1,':',1) AND channel=split_part($1,':',2) AND starts_at=$2::timestamptz AND status<>'cancelled' UNION ALL SELECT id FROM publication_deliveries WHERE feed_id=$1 AND scheduled_at=$2::timestamptz AND status NOT IN ('cancelled','failed')`,
+                  [option.feedId, option.startsAt]
+                );
+                requireCalendar(!occupied.rowCount, 'CALENDAR_SLOT_CONFLICT');
+              }
+            }
+          }
+          const changed = await db.query(
+            `UPDATE calendar_ai_jobs SET state=$3,plan=$4::jsonb,simulated=$5,claim_token=NULL,lease_until=NULL,attempts=0,next_attempt_at=NOW()+INTERVAL '2 seconds',error_code=NULL,updated_at=NOW() WHERE id=$1 AND claim_token=$2 AND state='processing' RETURNING id`,
+            [
+              job.id,
+              token,
+              plan ? 'review_ready' : 'waiting',
+              plan ? JSON.stringify(plan) : null,
+              preparation?.provenance.simulated ?? null
+            ]
+          );
+          if (plan && changed.rowCount)
+            await db.query(
+              `INSERT INTO admin_audit_log(actor,action,entity_type,entity_id,summary,metadata) VALUES('calendar-ai-relay','calendar_ai.prepared','calendar_ai_job',$1,'Private calendar proposal prepared',$2::jsonb)`,
+              [
+                job.id,
+                JSON.stringify({
+                  requestId: job.id,
+                  parentMissionId: job.parent_mission_id,
+                  result: 'review_ready',
+                  count: plan.selections.length,
+                  simulated: preparation!.provenance.simulated
+                })
+              ]
+            );
+        });
+      } catch (error) {
+        const code =
+          error instanceof CalendarError
+            ? error.code
+            : error instanceof PreflightClientError
+              ? error.code
+              : 'CALENDAR_PREPARATION_FAILED';
+        const retry = error instanceof PreflightClientError && error.retryable;
+        await pool.query(
+          `UPDATE calendar_ai_jobs SET state=$3,error_code=$4,claim_token=NULL,lease_until=NULL,next_attempt_at=NOW()+INTERVAL '10 seconds',updated_at=NOW() WHERE id=$1 AND claim_token=$2 AND state='processing'`,
+          [
+            job.id,
+            token,
+            code === 'CALENDAR_SOURCE_OBSOLETE'
+              ? 'obsolete'
+              : retry
+                ? 'waiting'
+                : 'blocked',
+            code
+          ]
+        );
+      }
+    }
+  };
+}
+export async function readCalendarAi(
+  pool: Pool | null,
+  tenantId: string,
+  contributionId?: string
+): Promise<CalendarAiObservation> {
+  if (!pool) return { available: false, jobs: [], partial: false };
+  const rows = (
+    await pool.query<Job>(
+      `SELECT * FROM calendar_ai_jobs WHERE tenant_id=$1 AND ($2::uuid IS NULL OR contribution_id=$2::uuid) ORDER BY created_at DESC,id LIMIT 21`,
+      [tenantId, contributionId ?? null]
+    )
+  ).rows;
+  for (const job of rows) {
+    try {
+      await currentSource(pool, job);
+    } catch (error) {
+      if (error instanceof CalendarError) job.state = 'obsolete';
+      else throw error;
+    }
+  }
+  return {
+    available: true,
+    partial: rows.length > 20,
+    jobs: rows.slice(0, 20).map((job) => ({
+      id: job.id,
+      contributionId: job.contribution_id,
+      state:
+        job.state as import('@openg7/funding-core').CalendarAiJobView['state'],
+      errorCode: job.error_code,
+      simulated: job.simulated,
+      slots:
+        job.state === 'review_ready' && job.plan
+          ? job.plan.selections.map((s) => ({
+              ...(
+                job.payload!.input
+                  .calendarContext as unknown as CalendarAiContext
+              ).items
+                .find((i) => i.id === s.itemId)!
+                .options.find((o) => o.id === s.optionId)!,
+              reason: s.reason
+            }))
+          : []
+    }))
+  };
+}

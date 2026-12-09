@@ -21,7 +21,9 @@
           role="group"
         >
           <div class="supervision-count">
-            <openg7-admin-icon name="settings" /><strong>2</strong
+            <openg7-admin-icon name="settings" /><strong>{{
+              snapshot.calendarAi ? 3 : 2
+            }}</strong
             ><span>{{ t('knownCapabilities') }}</span>
           </div>
           <div class="supervision-count">
@@ -412,6 +414,12 @@
                 </div>
               </div>
             </div>
+            <openg7-engine-calendar-ai
+              [observation]="snapshot.calendarAi ?? null"
+              [stale]="stale()"
+              [enabled]="snapshot.preflight.connectorEnabled"
+              [heartbeat]="snapshot.preflight.lastWorkerSeenAt"
+            />
             <div class="simulation-rig">
               <button
                 type="button"
@@ -549,7 +557,7 @@
                 </section>
                 <details class="interpretation">
                   <summary>
-                    {{ t('consequenceLabel') }} · {{ t('humanDecision') }}
+                    {{ t('consequenceLabel') }} Ã‚Â· {{ t('humanDecision') }}
                   </summary>
                   <section>
                     <openg7-admin-icon name="audit" />
@@ -577,7 +585,8 @@
               >
                 <details class="observation-evidence">
                   <summary>
-                    {{ t('lastObservation') }} · {{ date(snapshot.observedAt) }}
+                    {{ t('lastObservation') }} Ã‚Â·
+                    {{ date(snapshot.observedAt) }}
                   </summary>
                   <time [attr.datetime]="snapshot.observedAt"
                     >{{ snapshot.observedAt }} (UTC)</time
