@@ -14,6 +14,52 @@ import {
 } from './admin-publication-panels.fixtures.js';
 
 export function registerSlotPanelTests(): void {
+  test('daily series previews conflicts, invalidates edited previews and reuses reservation identity', async ({
+    page
+  }) => {
+    await fixtures(page);
+    const requests: {
+      requestId: string;
+      preview: boolean;
+      localTime: string;
+    }[] = [];
+    let conflict = true;
+    await page.route('**/api/admin/publication-series', async (route) => {
+      const body = route.request().postDataJSON();
+      requests.push(body);
+      await route.fulfill({
+        json: {
+          seriesId: body.preview ? null : body.requestId,
+          occurrences: ['2030-03-08T23:00:00.000Z', '2030-03-09T23:00:00.000Z'],
+          conflicts: conflict ? ['2030-03-08T23:00:00.000Z'] : [],
+          replayed: false
+        }
+      });
+    });
+    await page.goto('/admin/fundraiser/publications/calendar');
+    const form = page.locator('[data-og7="publication-series"]');
+    await form.locator('summary').first().click();
+    await form.locator('[name="start"]').fill('2030-03-08');
+    await form.locator('[name="end"]').fill('2030-03-09');
+    await form.locator('button[type="submit"]').click();
+    const reserve = form.locator('button[type="button"]');
+    await expect(reserve).toBeDisabled();
+    await form.locator('[name="time"]').fill('19:00');
+    await expect(reserve).toHaveCount(0);
+    conflict = false;
+    await form.locator('button[type="submit"]').click();
+    await expect(reserve).toBeEnabled();
+    await reserve.click();
+    await expect(form.getByRole('status').last()).toContainText(
+      'S?rie r?serv?e'
+    );
+    expect(requests).toHaveLength(3);
+    expect(requests[1].requestId).toBe(requests[2].requestId);
+    expect(requests[0].requestId).not.toBe(requests[1].requestId);
+    expect(requests[2].preview).toBe(false);
+    expect(requests[2].localTime).toBe('19:00');
+  });
+
   test('slot panel filters assignments by destination, channel, status and remaining capacity', async ({
     page
   }) => {

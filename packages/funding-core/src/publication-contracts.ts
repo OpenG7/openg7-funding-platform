@@ -161,6 +161,7 @@ export interface AdminPublicationBatchMutationResult {
 }
 
 export interface AdminPublicationSlotRecord {
+  readonly seriesId?: string | null;
   readonly id: string;
   readonly feedTarget: SponsorFeedTarget;
   readonly channel: SponsorFeedChannel;

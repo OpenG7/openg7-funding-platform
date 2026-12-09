@@ -58,6 +58,7 @@ const operatorActions = new Set([
   '/admin/publication-batches/publish',
   '/admin/publication-batches/publish-social',
   '/admin/publication-slots',
+  '/admin/publication-series',
   '/admin/publication-slots/update',
   '/admin/publication-slots/assign-batch',
   '/admin/publication-slots/assign-draft',

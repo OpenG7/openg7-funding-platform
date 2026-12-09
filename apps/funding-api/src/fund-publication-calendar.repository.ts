@@ -44,6 +44,7 @@ export const allowedPublicationSlotStatuses = new Set<PublicationSlotStatus>([
 const publicationSlotSelect = `
   SELECT
     slot.id::text AS id,
+    to_jsonb(slot)->>'series_id' AS series_id,
     slot.feed_target,
     slot.channel,
     slot.starts_at::text AS starts_at,
@@ -126,6 +127,7 @@ export const getPublicSponsorshipBatchAvailability = async (
         timezone
       FROM publication_slots
       WHERE status = 'scheduled'
+        AND (to_jsonb(publication_slots)->>'series_id') IS NULL
         AND starts_at > NOW()
       ORDER BY starts_at ASC
       LIMIT 20

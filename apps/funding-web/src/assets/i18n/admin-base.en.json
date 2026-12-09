@@ -2998,7 +2998,21 @@
       "batchSlotScheduleHelp": "This batch follows its slot schedule. Change its date in the calendar.",
       "openBatchSlot": "Open the slot",
       "draftTimeHelp": "Scheduling uses the America/Toronto timezone.",
-      "invalidLocalTime": "Check the date and timezone. Choose a time that occurs once in that timezone; missing or repeated times during a clock change are rejected."
+      "invalidLocalTime": "Check the date and timezone. Choose a time that occurs once in that timezone; missing or repeated times during a clock change are rejected.",
+      "series": {
+        "title": "Daily series",
+        "help": "Reserve one slot every day, including both start and end dates (maximum 366 days). The time stays local. Reservation creates no content and authorizes no delivery.",
+        "start": "Start date",
+        "end": "Inclusive end date",
+        "time": "Local time",
+        "preview": "Check availability",
+        "count": "Publication count:",
+        "dates": "View all dates",
+        "conflicts": "Occupied slots: no reservation created.",
+        "reserve": "Confirm reservation of the entire series",
+        "complete": "Series reserved. Content and approval still need preparation.",
+        "error": "Check or reservation failed. Check future dates, timezone and time (neither missing nor repeated during clock changes). If the outcome is uncertain, check again without editing the form."
+      }
     },
     "publicationCalendar": {
       "title": "Monthly publication view",

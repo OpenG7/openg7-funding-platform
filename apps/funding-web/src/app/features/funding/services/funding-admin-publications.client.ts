@@ -1,4 +1,6 @@
 import type {
+  PublicationSeriesRequest,
+  PublicationSeriesResult,
   PublicationAutomationState,
   PublicationAutomationCommand,
   AdminPublicationBatchAssignRequest,
@@ -35,6 +37,28 @@ import {
 
 /** Funding admin publication preparation and delivery endpoints; authentication belongs to the shared session. */
 export class FundingAdminPublicationsClient {
+  async publicationSeries(
+    token: string,
+    payload: PublicationSeriesRequest,
+    preview: boolean
+  ): Promise<PublicationSeriesResult> {
+    const response = await this.session.requestAdminJson(
+      '/admin/publication-series',
+      {
+        auth: { token },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { ...payload, preview }
+      }
+    );
+    if (!response.ok && response.status !== 409)
+      throw new Error('SERIES_UNAVAILABLE');
+    const result = await response.json();
+    if (!Array.isArray(result.occurrences))
+      throw new Error('SERIES_REQUEST_CONFLICT');
+    return result as PublicationSeriesResult;
+  }
+
   async sandboxFixture(
     contributionId: string,
     requestId?: string

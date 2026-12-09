@@ -62,6 +62,7 @@ import { PilotError } from '../admin-pilotage.service.js';
 import { createAdminPublicationAutomationHttpHandler } from '../admin-publication-automation.http.js';
 import { createAdminPublicationBatchesHttpHandler } from '../admin-publication-batches.http.js';
 import { createAdminPublicationDraftsHttpHandler } from '../admin-publication-drafts.http.js';
+import { reservePublicationSeries } from '../publication-series.repository.js';
 import { createAdminPublicationSlotsHttpHandler } from '../admin-publication-slots.http.js';
 import { parseAdminSearch, searchAdmin } from '../admin-search.service.js';
 import { createAdminSponsorshipDecisionsHttpHandler } from '../admin-sponsorship-decisions.http.js';
@@ -896,6 +897,8 @@ export const createAdminHttpHandlers = ({
 
   const handleAdminPublicationSlotsRequest =
     createAdminPublicationSlotsHttpHandler({
+      reservePublicationSeries: (input, actor, preview) =>
+        reservePublicationSeries(dbPool, input, actor, preview),
       publicBaseOrigin,
       ensureAdminAccess,
       getAdminAuditActor,

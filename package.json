@@ -23,7 +23,7 @@
     "3": "yarn dev:web:docker:restore",
     "4": "yarn docker:rebuild",
     "5": "yarn docker:rebuild:web",
-    "6": "yarn sandbox:admin --preflight-root ../openg7-preflight",
+    "6": "node scripts/docker-ready.mjs -- node scripts/admin-sandbox.mjs --preflight-root ../openg7-preflight",
     "0": "yarn test:e2e:acceptance",
     "menu": "node scripts/menu.mjs",
     "11": "yarn db:migrate && yarn 1",
