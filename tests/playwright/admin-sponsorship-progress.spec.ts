@@ -628,6 +628,11 @@ async function fixtures(page: Page, role?: 'reader' | 'operator' | 'owner') {
     )
       return route.fulfill({
         contentType: 'image/png',
+        headers: {
+          'X-OpenG7-Media-Version':
+            options.media.find((asset) => url.pathname.endsWith('/' + asset.id))
+              ?.version ?? 'v1'
+        },
         body: Buffer.from(
           'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV0cAAAAASUVORK5CYII=',
           'base64'

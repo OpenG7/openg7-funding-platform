@@ -1,0 +1,108 @@
+<details data-og7="publication-series">
+  <summary>{{ 'admin.publications.series.title' | translate }}</summary>
+  <p>{{ 'admin.publications.series.help' | translate }}</p>
+  <form
+    (submit)="$event.preventDefault(); run(true)"
+    (input)="reset()"
+    (change)="reset()"
+  >
+    <fieldset class="slot-create-form" [disabled]="busy()">
+      <label
+        >{{ 'admin.legacy.cible' | translate
+        }}<select name="target" [(ngModel)]="draft.feedTarget">
+          <option value="openg7">OpenG7</option>
+          <option value="openg20">OpenG20</option>
+        </select></label
+      >
+      <label
+        >{{ 'admin.legacy.canal' | translate
+        }}<select name="channel" [(ngModel)]="draft.channel">
+          <option value="facebook">Facebook</option>
+          <option value="linkedin">LinkedIn</option>
+        </select></label
+      >
+      <label
+        >{{ 'admin.publications.series.start' | translate
+        }}<input
+          name="start"
+          type="date"
+          required
+          [(ngModel)]="draft.startDate"
+      /></label>
+      <label
+        >{{ 'admin.publications.series.end' | translate
+        }}<input
+          name="end"
+          type="date"
+          required
+          [min]="draft.startDate"
+          [(ngModel)]="draft.endDate"
+      /></label>
+      <label
+        >{{ 'admin.publications.series.time' | translate
+        }}<input name="time" type="time" required [(ngModel)]="draft.localTime"
+      /></label>
+      <label
+        >{{ 'admin.legacy.fuseau' | translate
+        }}<input
+          name="zone"
+          required
+          maxlength="64"
+          [(ngModel)]="draft.timezone"
+      /></label>
+      <label
+        >{{ 'admin.legacy.capacite' | translate
+        }}<input
+          name="capacity"
+          type="number"
+          required
+          min="1"
+          max="50"
+          [(ngModel)]="draft.capacity"
+      /></label>
+      <button type="submit">
+        {{ 'admin.publications.series.preview' | translate }}
+      </button>
+    </fieldset>
+  </form>
+  @if (error()) {
+    <p role="alert">{{ 'admin.publications.series.error' | translate }}</p>
+  }
+  @if (result(); as result) {
+    <p role="status">
+      {{ 'admin.publications.series.count' | translate }}
+      {{ result.occurrences.length }}
+    </p>
+    @if (result.conflicts.length) {
+      <p role="alert">
+        {{ 'admin.publications.series.conflicts' | translate }}
+      </p>
+      <ul>
+        @for (date of result.conflicts; track date) {
+          <li>{{ label(date) }}</li>
+        }
+      </ul>
+    }
+    <details>
+      <summary>{{ 'admin.publications.series.dates' | translate }}</summary>
+      <ul>
+        @for (date of result.occurrences; track date) {
+          <li>{{ label(date) }}</li>
+        }
+      </ul>
+    </details>
+    @if (complete()) {
+      <p role="status">
+        {{ 'admin.publications.series.complete' | translate }}
+      </p>
+    } @else {
+      <button
+        type="button"
+        [disabled]="busy() || result.conflicts.length > 0"
+        (click)="run(false)"
+      >
+        {{ 'admin.publications.series.reserve' | translate }}
+      </button>
+    }
+  }
+</details>

@@ -38,6 +38,40 @@ The page records when a server reread completed, separately from the provider's
 last check and the diagnostic's evaluation time. After three minutes it asks for
 refresh; unsaved edits block refresh, and failed reads establish no fresh state.
 
+## Daily series reservations
+
+The calendar's **Daily series** form reserves one slot per local civil day, with
+inclusive start and end dates, a time, an IANA timezone, destination and capacity.
+It previews all occurrences and occupied slots before explicit confirmation.
+Ranges are limited to 366 future occurrences; missing or repeated civil times
+at clock changes are rejected rather than shifted or guessed. A daily 18:00
+series stays at 18:00 local time across daylight saving changes.
+
+`POST /admin/publication-series` (also `/api/admin/publication-series`) uses the
+existing authenticated publication-management access policy. Its JSON fields are
+`requestId` (UUID), `feedTarget`, `channel`, `startDate`, `endDate` (YYYY-MM-DD),
+`localTime` (HH:mm), `timezone`, `capacity` (1?50) and `preview` (boolean).
+The response contains `seriesId`, UTC `occurrences`, `conflicts` and `replayed`.
+Preview writes nothing. Confirmation rechecks conflicts under a database lock:
+all slots and the audit commit together, or none are created. An occupied date
+returns 409 and the conflicting instants. Retrying the same request ID and terms
+returns the original reservation; changing its terms returns
+`SERIES_REQUEST_CONFLICT`. After an uncertain response, check again without
+editing the form. Preview cannot guarantee availability until confirmation.
+
+Migration 077 adds the series record and slot relationship. Existing single-slot
+writers cannot overlap an active series reservation. Conflicts are scoped to the
+same Funding target, channel and exact instant; this is not provider-account
+exclusivity across targets. Series slots appear in the regular calendar and retain
+its per-slot lifecycle. Cancellation does not erase the original reservation
+receipt; retrying that receipt never recreates cancelled occurrences.
+
+Series reservations are excluded from public availability suggestions.
+
+These are administrative calendar reservations: no customer sale, price, Stripe
+payment, content generation, approval or delivery is created. Existing content
+review and delivery authorization remain mandatory.
+
 ## Conditional destination settings
 
 `settings` commands require `expectedSettings`, the editable settings observed
@@ -313,7 +347,7 @@ before any resend; provider acknowledgement followed by a database failure keeps
 the independently recorded observation available for that investigation.
 Website visibility has its own card and confirmed publish/hide actions in step 6.
 Completion requires all promised benefits, including the currently visible website
-profile; see the [dossier contract](../admin-ux-lot-4.md#visibilité-web-et-contreparties-livrées).
+profile; see the [dossier contract](../admin-ux-lot-4.md#visibilitÃƒÂ©-web-et-contreparties-livrÃƒÂ©es).
 
 ## Operating model
 
@@ -322,7 +356,7 @@ in migration 027. Payment notifications remain independent of this switch.
 See [contribution activity](contribution-activity.md) for that two-second worker,
 its reasons and local notification rehearsal. It does not publish website profiles.
 
-1. Configure and check each destination: OpenG7/OpenG20 × Facebook/LinkedIn.
+1. Configure and check each destination: OpenG7/OpenG20 Ãƒâ€” Facebook/LinkedIn.
 2. Select recurrence weekdays, local time, IANA timezone, capacity and horizon.
 3. The worker prepares eligible sponsorship drafts and fills recurring batches,
    including partial batches, without waiting for sponsor review. Preparation
@@ -441,7 +475,7 @@ members. The existing repacking of untouched overdue private drafts is unchanged
 Manual edits after preparation still require the final approval reservation guard.
 
 Each source may expose optional `nextOpportunity`: a private possibility checked
-through 366 days, without extending the feed's configured 1–28-day preparation
+through 366 days, without extending the feed's configured 1Ã¢â‚¬â€œ28-day preparation
 horizon. `proposedAt` is nullable; `withinHorizon`, stable reason/action and
 evaluation/search dates describe the hypothesis. The full account calendar is
 loaded independently of source filters and pagination. Complete text, capacity,
@@ -488,7 +522,7 @@ even when publishing is disabled, independently of the existing 30-second work c
 Cycle completion, disabled passes and unexpected cycle failures are recorded separately.
 Observation failures do not authorize, replay or prevent business work; absence or
 staleness is not proof that the process stopped. See
-[Funding process measurements](../technical/engine-room.md#présence-et-cycles-du-moteur-funding).
+[Funding process measurements](../technical/engine-room.md#prÃƒÂ©sence-et-cycles-du-moteur-funding).
 
 Apply the missing additive migrations through
 `026_create_publication_worker_settings.sql` to the intended
@@ -519,7 +553,7 @@ environment variable. The migration itself does not activate processing.
 
 The worker processes
 at most five due deliveries per pass and prepares each enabled feed at most once
-per five minutes, with a horizon of 1–28 days and capacity of 1–10 sponsors.
+per five minutes, with a horizon of 1Ã¢â‚¬â€œ28 days and capacity of 1Ã¢â‚¬â€œ10 sponsors.
 The provider's text limit may result in smaller batches. Empty calendar slots
 are reserved; only nonempty batches produce review proposals.
 
@@ -794,7 +828,7 @@ concurrently.
   a real existing post can therefore remain uncertain. Keep that evidence; never
   attest absence or authorize another send when the post exists. Closing such a
   case requires the dedicated historical/obligation proof work tracked in
-  SP19–SP21, rather than rewriting the approved snapshot or forcing published.
+  SP19Ã¢â‚¬â€œSP21, rather than rewriting the approved snapshot or forcing published.
   The drawer and reconciliation feedback show investigation guidance in both
   languages, without an edit link or approval action in this state.
 - **Blocked:** repair the connection, source, media or date; save the draft and
@@ -890,7 +924,7 @@ These parent-lock tests cover membership capacity. They do not by themselves
 qualify text fitting or account scheduling on every manual assignment path.
 Shared account reservations protect approval and dispatch, and private
 preparation coordinates feeds as described above. Qualify the remaining manual
-paths against [SP07/SP12–SP17](../development/sponsorship-publication-tasks.md#sp12)
+paths against [SP07/SP12Ã¢â‚¬â€œSP17](../development/sponsorship-publication-tasks.md#sp12)
 before claiming complete path coverage.
 
 `tests/publication-automation.test.mjs` exercises provider payloads, destination
@@ -982,7 +1016,7 @@ three confirmed 500 CAD sponsorships through scheduling, a full refund and a
 signed dispute event. It checks that the worker blocks those four deliveries
 before their deadline, while the eligible control sends once to each destination.
 It also checks payment replay, audit and dossier links. See the
-[recipe and limits](../sponsorship-e2e-coverage.md#recette-navigateur--paiement-invalidé-après-programmation).
+[recipe and limits](../sponsorship-e2e-coverage.md#recette-navigateur--paiement-invalidÃƒÂ©-aprÃƒÂ¨s-programmation).
 This does not recall an already submitted provider request or decide whether an
 existing public website profile should be withdrawn.
 
@@ -991,7 +1025,7 @@ lost-response outcomes on both OpenG7 channels, restarts only the disposable API
 then checks verified reconciliation and explicitly approved resending after human
 absence review. Provider receipts and audit prove one post per delivery; healthy
 controls prove the restarted worker is processing other jobs. See the
-[recovery recipe and limits](../sponsorship-e2e-coverage.md#recette-navigateur--résultat-incertain-et-reprise-sans-doublon).
+[recovery recipe and limits](../sponsorship-e2e-coverage.md#recette-navigateur--rÃƒÂ©sultat-incertain-et-reprise-sans-doublon).
 
 Provider contracts: [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api?view=li-lms-2026-06),
 [LinkedIn Images API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api?view=li-lms-2026-06),

@@ -76,6 +76,10 @@
         {{ 'admin.legacy.creer_un_creneau' | translate }}
       </button>
     </form>
+    <openg7-admin-publication-series
+      [token]="adminToken()"
+      (reserved)="reload()()"
+    />
     <label class="history-toggle"
       ><input
         type="checkbox"

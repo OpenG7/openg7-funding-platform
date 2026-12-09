@@ -57,6 +57,7 @@ export interface PublicationBatchRow extends PublicationCapacityRow {
 }
 
 export interface PublicationSlotRow extends PublicationCapacityRow {
+  readonly series_id?: string | null;
   readonly id: string;
   readonly feed_target: SponsorFeedTarget;
   readonly channel: SponsorFeedChannel;
@@ -173,6 +174,7 @@ export const mapPublicationSlotRow = (
 
   return {
     id: row.id,
+    ...(row.series_id ? { seriesId: row.series_id } : {}),
     feedTarget: row.feed_target,
     channel: row.channel,
     startsAt: row.starts_at,

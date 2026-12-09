@@ -2994,7 +2994,21 @@
       "batchSlotScheduleHelp": "Ce lot suit l’horaire de son créneau. Modifiez sa date dans le calendrier.",
       "openBatchSlot": "Ouvrir le créneau",
       "draftTimeHelp": "La planification utilise le fuseau America/Toronto.",
-      "invalidLocalTime": "Vérifiez la date et le fuseau. Choisissez une heure qui existe une seule fois dans ce fuseau; les heures absentes ou répétées au changement d’heure sont refusées."
+      "invalidLocalTime": "Vérifiez la date et le fuseau. Choisissez une heure qui existe une seule fois dans ce fuseau; les heures absentes ou répétées au changement d’heure sont refusées.",
+      "series": {
+        "title": "S?rie quotidienne",
+        "help": "R?servez un cr?neau chaque jour, dates de d?but et de fin incluses (366 jours maximum). L?heure reste locale. La r?servation ne cr?e aucun contenu et n?autorise aucun envoi.",
+        "start": "Date de d?but",
+        "end": "Date de fin incluse",
+        "time": "Heure locale",
+        "preview": "V?rifier les disponibilit?s",
+        "count": "Nombre de publications :",
+        "dates": "Voir toutes les dates",
+        "conflicts": "Cr?neaux occup?s : aucune r?servation cr??e.",
+        "reserve": "Confirmer la r?servation de toute la s?rie",
+        "complete": "S?rie r?serv?e. Les contenus et leur validation restent ? pr?parer.",
+        "error": "V?rification ou r?servation impossible. V?rifiez les dates futures, le fuseau et l?heure (ni manquante ni r?p?t?e au changement d?heure). En cas de r?sultat incertain, v?rifiez ? nouveau sans modifier le formulaire."
+      }
     },
     "publicationCalendar": {
       "title": "Vue mensuelle des publications",

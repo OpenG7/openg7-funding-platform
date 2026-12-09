@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
+  PublicationSeriesRequest,
+  PublicationSeriesResult
+} from '@openg7/funding-core';
+import type {
   AdminPublicationSlotAssignBatchRequest,
   AdminPublicationSlotAssignDraftRequest,
   AdminPublicationSlotCreateRequest,
@@ -9,6 +13,7 @@ import type {
   SponsorFeedTarget
 } from '@openg7/funding-core';
 
+import { PublicationSeriesError } from './publication-series.repository.js';
 import type {
   listAdminPublicationSlots,
   createAdminPublicationSlot,
@@ -37,6 +42,11 @@ type ApiResponse = ServerResponse<IncomingMessage>;
 
 /** Publication ports preserve domain transitions, persistent snapshots and audit. */
 export interface AdminPublicationSlotsHttpDependencies extends AdminPublicationHttpDependencies {
+  readonly reservePublicationSeries?: (
+    input: PublicationSeriesRequest,
+    actor: string,
+    preview: boolean
+  ) => Promise<PublicationSeriesResult>;
   readonly isAllowedSponsorFeedTarget: (
     value: unknown
   ) => value is SponsorFeedTarget | null;
@@ -69,6 +79,7 @@ export interface AdminPublicationSlotsHttpDependencies extends AdminPublicationH
 
 /** Owned routes check API access before reading a body or invoking a domain port. */
 export const createAdminPublicationSlotsHttpHandler = ({
+  reservePublicationSeries,
   publicBaseOrigin,
   ensureAdminAccess,
   getAdminAuditActor,
@@ -93,6 +104,47 @@ export const createAdminPublicationSlotsHttpHandler = ({
     request: ApiRequest,
     response: ApiResponse
   ): Promise<boolean> => {
+    if (
+      request.method === 'POST' &&
+      routeMatches(
+        request.url,
+        '/admin/publication-series',
+        '/api/admin/publication-series'
+      )
+    ) {
+      if (!ensureAdminAccess(request, response)) return true;
+      try {
+        let parsed: PublicationSeriesRequest & { preview: boolean };
+        try {
+          parsed = JSON.parse(await readBody(request));
+        } catch {
+          throw new PublicationSeriesError('INVALID_SERIES', 400);
+        }
+        if (!parsed || typeof parsed.preview !== 'boolean')
+          throw new PublicationSeriesError('INVALID_SERIES', 400);
+        if (!reservePublicationSeries)
+          throw new PublicationSeriesError('SERIES_UNAVAILABLE', 503);
+        const result = await reservePublicationSeries(
+          parsed,
+          getAdminAuditActor(request),
+          parsed.preview
+        );
+        writeJson(
+          request,
+          response,
+          !parsed.preview && result.conflicts.length ? 409 : 200,
+          result
+        );
+      } catch (error) {
+        if (error instanceof PublicationSeriesError)
+          writeJson(request, response, error.status, { code: error.code });
+        else {
+          reportFailure('Publication series reservation failed.', error);
+          writeJson(request, response, 502, { code: 'SERIES_UNAVAILABLE' });
+        }
+      }
+      return true;
+    }
     if (
       request.method === 'GET' &&
       routeMatches(

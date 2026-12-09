@@ -37,6 +37,7 @@ import {
   publicationValueFromEvent
 } from '../publication-panels.helpers.js';
 
+import { AdminPublicationSeriesComponent } from './admin-publication-series.component.js';
 import {
   AdminPublicationSlotsWorkflow,
   type PublicationSlotEdit
@@ -47,6 +48,7 @@ import {
   selector: 'openg7-admin-publication-slots-panel',
   standalone: true,
   imports: [
+    AdminPublicationSeriesComponent,
     CommonModule,
     TranslatePipe,
     RouterLink,

@@ -1,4 +1,6 @@
 import type {
+  PublicationSeriesRequest,
+  PublicationSeriesResult,
   AdminExpenseCreateReceipt,
   AdminDocumentResendReceipt,
   AdminDocumentResendReceiptRequest,
@@ -954,6 +956,14 @@ export class FundingAdminService {
     id?: string
   ): Promise<AdminPublicationSlotsResponse> {
     return this.publicationsClient.getPublicationSlots(token, id);
+  }
+
+  publicationSeries(
+    token: string,
+    payload: PublicationSeriesRequest,
+    preview: boolean
+  ): Promise<PublicationSeriesResult> {
+    return this.publicationsClient.publicationSeries(token, payload, preview);
   }
 
   createPublicationSlot(
