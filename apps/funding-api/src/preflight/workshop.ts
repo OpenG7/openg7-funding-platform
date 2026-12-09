@@ -10,6 +10,7 @@ import { isValidUuid } from '../business-helpers/request-validation.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
 import { lockModerationDependencies } from '../moderation/content.js';
 
+import { enqueueCalendarAi } from './calendar-ai-queue.js';
 import { PreflightClient, PreflightClientError } from './client.js';
 import { readConnectorSetting } from './activation-settings.js';
 import { enqueueWorkshopMission } from './workshop-queue.js';
@@ -576,6 +577,18 @@ export class PublicationWorkshopService {
               JSON.stringify(proposal)
             ]
           );
+        if (
+          ['review_ready', 'completed'].includes(detail.mission.status) &&
+          proposals.length
+        )
+          await enqueueCalendarAi(db, {
+            tenantId: config.tenantId,
+            parentMissionId: row.id,
+            contributionId: row.contribution_id,
+            sourceVersion: row.source_version,
+            sourceDigest: row.snapshot_digest,
+            origin: 'workshop'
+          });
         const failed = ['failed', 'cancelled', 'superseded'].includes(
           detail.mission.status
         );

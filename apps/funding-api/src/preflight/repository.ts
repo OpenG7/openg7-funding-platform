@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Pool, PoolClient } from 'pg';
 
+import { enqueueCalendarAi } from './calendar-ai-queue.js';
 import { readConnectorSetting } from './activation-settings.js';
 import { enqueueWorkshopMission } from './workshop-queue.js';
 import { loadWorkshopSource } from './workshop-source.js';
@@ -492,6 +493,14 @@ export async function persistPreflightPreparation(
         preparation
       ]
     );
+    await enqueueCalendarAi(db, {
+      tenantId: expected.tenantId,
+      parentMissionId: preparation.missionId,
+      contributionId: source.contribution_id,
+      sourceVersion: expected.sourceVersion,
+      sourceDigest: expected.sourceHash,
+      origin: 'connector'
+    });
     await db.query(
       "UPDATE preflight_missions SET remote_status='review_ready',poll_after='infinity',error_code=NULL,updated_at=NOW() WHERE mission_id=$1 AND tenant_id=$2 AND current",
       [preparation.missionId, expected.tenantId]

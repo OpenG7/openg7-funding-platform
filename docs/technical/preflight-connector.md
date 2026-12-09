@@ -27,6 +27,43 @@ snapshot observé, pas à chaque événement intermédiaire entre deux passages.
 L’import relit les faits courants sous verrou avant de valider leur empreinte.
 Aucun backfill historique automatique n’est effectué.
 
+## Relais Calendrier AI
+
+Après un import valide au stade `review_ready` (ou `completed` pour l’Atelier),
+la transaction crée une demande dans `calendar_ai_jobs`. La clé tenant/mission
+parente déduplique les répétitions. Aucun historique n’est repris automatiquement.
+La migration additive 078 est requise côté Funding ; Preflight doit fournir le
+workflow `publication-calendar-preparation-v1`, version 1.0. Les deux dépôts
+évoluent ensemble, sans import de leurs sources privées.
+
+Le relais du connecteur traite cette demande après Preflight. Sa suspension
+bloque aussi les nouvelles inférences de calendrier. Une requête déjà acceptée
+peut finir côté Preflight. Les IDs mission/événement sont persistés avant HTTP et
+réutilisés après une réponse incertaine. Les leases sont bornées à 120 secondes,
+les erreurs réseau à cinq tentatives, les appels au timeout existant du client.
+La mission IA a son propre plafond `maxCostUsd` existant ; elle n’est pas incluse
+dans le coût de la mission éditoriale. Aucun appel réel n’est activé par ce code.
+
+Funding fournit au plus 20 obligations sociales, chacune avec quatre options
+issues des cadences de destination et de l’échéance contractuelle. Une date déjà
+affectée à un brouillon n’a qu’une option fixe. L’IA reçoit des IDs opaques,
+dates, canaux et fuseaux, sans coordonnées, paiement ou texte privé du dossier.
+Son résultat choisit exactement une option par obligation et explique le choix.
+Funding contrôle l’identité, les versions, l’empreinte, la provenance et les
+résultats de contrôle Preflight, puis relit la source, les réglages et les
+disponibilités avant persistance. Un changement de source, un conflit ou une
+date expirée produit un blocage explicite.
+
+La turbine **Calendrier AI** de la salle des moteurs montre les demandes et les
+créneaux privés proposés, avec simulation explicite et lien vers le calendrier.
+Ces propositions ne réservent, n’approuvent et ne publient rien. L’administrateur
+utilise les commandes existantes du calendrier pour confirmer une réservation ;
+aucune adoption globale automatique de la proposition IA n’est fournie.
+Les lectures sont limitées au tenant et au dossier sélectionné ; une portée
+limitée à une livraison ne présente pas un calendrier global par défaut.
+Les installations de l’Atelier autonome sans relais connecteur conservent les
+demandes en attente ; cette turbine requiert le relais indépendant configuré.
+
 ## Activation depuis la turbine
 
 `PREFLIGHT_CONTROL_ENABLED=true` autorise le pilotage administratif côté serveur.

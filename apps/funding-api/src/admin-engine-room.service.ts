@@ -6,6 +6,9 @@ import type {
 } from '@openg7/funding-core';
 
 export interface EngineRoomReadPorts {
+  readonly calendarAi?: (
+    scope: EngineRoomScope
+  ) => Promise<import('@openg7/funding-core').CalendarAiObservation>;
   readonly workerActivity?: () => Promise<
     import('@openg7/funding-core').PublicationWorkerActivity
   >;
@@ -52,7 +55,8 @@ export async function readEngineRoom(
     goldenPath,
     workQueue,
     flowMeasurement,
-    activity
+    activity,
+    calendarAi
   ] = await Promise.allSettled([
     ports.publications
       ? ports.publications(scope)
@@ -65,7 +69,8 @@ export async function readEngineRoom(
     ports.flowMeasurement
       ? ports.flowMeasurement(scope)
       : Promise.resolve(null),
-    ports.workerActivity ? ports.workerActivity() : Promise.resolve(null)
+    ports.workerActivity ? ports.workerActivity() : Promise.resolve(null),
+    ports.calendarAi ? ports.calendarAi(scope) : Promise.resolve(null)
   ]);
   const data = publication.status === 'fulfilled' ? publication.value : null;
   const scoped = !!(scope.sponsorshipId || scope.deliveryId);
@@ -96,6 +101,14 @@ export async function readEngineRoom(
   return {
     observedAt,
     scope,
+    ...(ports.calendarAi
+      ? {
+          calendarAi:
+            calendarAi.status === 'fulfilled' && calendarAi.value
+              ? calendarAi.value
+              : { available: false, jobs: [], partial: false }
+        }
+      : {}),
     flowMeasurement:
       flowMeasurement.status === 'fulfilled' ? flowMeasurement.value : null,
     workQueue: workQueue.status === 'fulfilled' ? workQueue.value : null,

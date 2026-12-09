@@ -6281,3 +6281,71 @@ test('compact console stays accessible in English with unavailable audio', async
     ).violations
   ).toEqual([]);
 });
+
+for (const width of [390, 1440])
+  test(`Calendrier AI displays private simulated slots and never starts work on open at ${width}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const fixture = await engineRoomFixture(page);
+    fixture.options.snapshot = {
+      ...fixture.options.snapshot,
+      preflight: {
+        ...fixture.options.snapshot.preflight,
+        connectorEnabled: true,
+        lastWorkerSeenAt: new Date().toISOString()
+      },
+      calendarAi: {
+        available: true,
+        partial: false,
+        jobs: [
+          {
+            id: engineDeliveryId,
+            contributionId: engineSponsorId,
+            state: 'review_ready',
+            errorCode: null,
+            simulated: true,
+            slots: [
+              {
+                id: 'fixed-option',
+                startsAt: '2030-03-10T22:00:00Z',
+                feedId: 'openg7:facebook',
+                timezone: 'America/Toronto',
+                reason: 'Synthetic fixed slot'
+              }
+            ]
+          }
+        ]
+      }
+    };
+    await page.goto(path);
+    const turbine = page.locator('[data-og7="engine-calendar-ai"]');
+    await expect(turbine).toBeVisible();
+    await expect(turbine.getByRole('button')).toContainText('Calendrier AI');
+    await turbine.getByRole('button').click();
+    await expect(turbine).toContainText('IA simulée');
+    await expect(turbine).toContainText('Synthetic fixed slot');
+    await expect(turbine.getByRole('link')).toHaveAttribute(
+      'href',
+      '/admin/fundraiser/publications/calendar'
+    );
+    expect(fixture.writes).toHaveLength(0);
+    const fits = await turbine.evaluate(
+      (el) =>
+        el.getBoundingClientRect().width <= window.innerWidth &&
+        el.scrollWidth <= el.clientWidth + 1
+    );
+    expect(fits).toBe(true);
+    fixture.options.snapshot = {
+      ...fixture.options.snapshot,
+      preflight: {
+        ...fixture.options.snapshot.preflight,
+        lastWorkerSeenAt: '2000-01-01T00:00:00Z'
+      }
+    };
+    await page.locator('[data-og7="engine-room-refresh"]').click();
+    await expect(turbine.locator('openg7-engine-motor')).toHaveAttribute(
+      'data-state',
+      'unknown'
+    );
+  });

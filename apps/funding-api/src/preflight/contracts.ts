@@ -1,7 +1,7 @@
 /** Preflight HTTP wire contract v1. No dependency on another application's source tree. */
 export interface PreflightSource {
   application: 'funding-platform';
-  subjectType: 'sponsorship-commitment';
+  subjectType: 'sponsorship-commitment' | 'publication-calendar';
   subjectId: string;
   version: number;
 }
@@ -11,7 +11,10 @@ export interface PreflightMission {
   eventId?: string;
   tenantId: string;
   source: PreflightSource;
-  workflow: { type: 'sponsorship-preparation-v1'; version: '1.0' };
+  workflow: {
+    type: 'sponsorship-preparation-v1' | 'publication-calendar-preparation-v1';
+    version: '1.0';
+  };
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   constraints: {
     humanApprovalRequired: true;
@@ -139,12 +142,14 @@ export function parseSource(raw: unknown): PreflightSource {
   const value = record(raw);
   if (
     value.application !== 'funding-platform' ||
-    value.subjectType !== 'sponsorship-commitment'
+    !['sponsorship-commitment', 'publication-calendar'].includes(
+      String(value.subjectType)
+    )
   )
     throw new PreflightContractError('preflight_source_mismatch');
   return {
     application: 'funding-platform',
-    subjectType: 'sponsorship-commitment',
+    subjectType: value.subjectType as PreflightSource['subjectType'],
     subjectId: uuid(value.subjectId),
     version: integer(value.version)
   };
@@ -160,7 +165,10 @@ export function parseRemoteMission(
   if (!(remoteMissionStates as readonly unknown[]).includes(value.status))
     throw new PreflightContractError('preflight_unknown_state');
   if (
-    workflow.type !== 'sponsorship-preparation-v1' ||
+    ![
+      'sponsorship-preparation-v1',
+      'publication-calendar-preparation-v1'
+    ].includes(String(workflow.type)) ||
     workflow.version !== '1.0'
   )
     throw new PreflightContractError('preflight_workflow_mismatch');
@@ -168,7 +176,10 @@ export function parseRemoteMission(
     id: uuid(value.id),
     tenantId,
     source: parseSource(value.source),
-    workflow: { type: workflow.type, version: workflow.version },
+    workflow: {
+      type: text(workflow.type, 100),
+      version: text(workflow.version, 20)
+    },
     status: value.status as RemoteMissionState,
     input: record(value.input),
     revision: integer(value.revision)

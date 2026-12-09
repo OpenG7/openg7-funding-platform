@@ -31,6 +31,8 @@ export interface ImportedPreflightPreparation {
 }
 export interface ExpectedPreflightSource {
   tenantId: string;
+  subjectType?: 'sponsorship-commitment' | 'publication-calendar';
+  allowCompleted?: boolean;
   subjectId: string;
   sourceVersion: number;
   sourceHash: string;
@@ -61,7 +63,8 @@ export function parseValidatedPreparation(
   if (
     mission.tenantId !== expected.tenantId ||
     mission.source.application !== 'funding-platform' ||
-    mission.source.subjectType !== 'sponsorship-commitment' ||
+    mission.source.subjectType !==
+      (expected.subjectType ?? 'sponsorship-commitment') ||
     mission.source.subjectId !== expected.subjectId ||
     mission.source.version !== expected.sourceVersion ||
     mission.input.sourceSnapshotDigest !== expected.sourceHash
@@ -69,7 +72,11 @@ export function parseValidatedPreparation(
     return bad('preflight_source_obsolete');
   if (!/^[a-f0-9]{64}$/.test(expected.sourceHash))
     return bad('preflight_source_invalid');
-  if (mission.status !== 'review_ready') return null;
+  if (
+    mission.status !== 'review_ready' &&
+    !(expected.allowCompleted && mission.status === 'completed')
+  )
+    return null;
   const proposals = detail.proposals.filter(
     (item) => item.status === 'prepared'
   );

@@ -47,6 +47,7 @@ import { createAdminInsightsHttpHandler } from '../admin-insights.http.js';
 import { createAdminPilotageHttpHandler } from '../admin-pilotage.http.js';
 import { createAdminEngineRoomHttpHandler } from '../admin-engine-room.http.js';
 import { createPreflightRuntimeHttpHandler } from '../preflight-runtime.http.js';
+import { readCalendarAi } from '../preflight/calendar-ai.js';
 import { readEngineRoom } from '../admin-engine-room.service.js';
 import { readSponsorshipGoldenPath } from '../sponsorship-golden-path.service.js';
 import { createAdminAutomaticRunsHttpHandler } from '../admin-automatic-runs.http.js';
@@ -1061,6 +1062,14 @@ export const createAdminHttpHandlers = ({
     read: async (scope) =>
       readEngineRoom(
         {
+          calendarAi: (scope) =>
+            preflightConfig?.enabled && !scope.deliveryId
+              ? readCalendarAi(
+                  dbPool,
+                  preflightConfig.tenantId,
+                  scope.sponsorshipId
+                )
+              : Promise.resolve({ available: false, jobs: [], partial: false }),
           publications: publicationAutomation
             ? (filter) => publicationAutomation.state(undefined, filter)
             : null,

@@ -51,7 +51,7 @@ export function registerSlotPanelTests(): void {
     await expect(reserve).toBeEnabled();
     await reserve.click();
     await expect(form.getByRole('status').last()).toContainText(
-      'S?rie r?serv?e'
+      'Série réservée'
     );
     expect(requests).toHaveLength(3);
     expect(requests[1].requestId).toBe(requests[2].requestId);

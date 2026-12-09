@@ -13,6 +13,7 @@ export type EngineRoomScope = Pick<
   'sponsorshipId' | 'deliveryId'
 >;
 export interface EngineRoomSnapshot {
+  readonly calendarAi?: import('./calendar-ai.js').CalendarAiObservation;
   readonly flowMeasurement?: AdminFlowMeasurement | null;
   /** Existing canonical attention queue; no separate decisions or mutations. */
   readonly workQueue?: AdminWorkQueueResponse | null;
