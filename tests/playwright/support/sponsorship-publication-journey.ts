@@ -281,10 +281,17 @@ export async function sponsorshipPublicationJourney(
       await assertPrivate();
       await admin.bringToFront();
       await expect(
-        admin
-          .locator('[data-og7="contribution-toast"]')
-          .filter({ hasText: reference })
-      ).toContainText('Paiement confirmé', { timeout: 15000 });
+        admin.locator('[data-og7="contribution-unread-count"]')
+      ).toBeVisible({ timeout: 15000 });
+      await admin.locator('[data-og7="contribution-activity-open"]').click();
+      const activity = admin.getByRole('dialog', {
+        name: 'Contributions reçues',
+        exact: true
+      });
+      await expect(activity).toContainText(reference, { timeout: 15000 });
+      await activity
+        .getByRole('button', { name: 'Fermer', exact: true })
+        .click();
     });
 
     await test.step('Submit the private dossier, logo and presentation photo', async () => {

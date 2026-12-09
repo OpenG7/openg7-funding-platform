@@ -94,8 +94,8 @@ for (const fault of ['invoice_insert', 'invoice_email_connection'] as const) {
       ).messages.filter((m) => m.recipient_email === email);
     const before = amounts(await summary());
     const statusBefore = (await dashboard()).stripe_events;
-    // Earlier scenarios can leave three unpresented notifications. Drain this
-    // initial catch-up before paying, so the new payment has a visible slot.
+    // Acknowledge the initial catch-up through the persistent activity panel
+    // before paying, so the unread counter identifies the new arrival.
     const initialActivity = await activity();
     const initialClaims = initialActivity.items.length
       ? admin.waitForResponse(
@@ -108,15 +108,22 @@ for (const fault of ['invoice_insert', 'invoice_email_connection'] as const) {
     await signInAsAdmin(admin);
     if (initialClaims) {
       const claimed = await (await initialClaims).json();
-      const toasts = admin.locator('[data-og7="contribution-toast"]');
-      await expect(toasts).toHaveCount(claimed.ids.length);
-      for (let index = 0; index < claimed.ids.length; index++) {
-        await toasts
-          .first()
-          .getByRole('button', { name: 'Fermer', exact: true })
-          .click();
-      }
-      await expect(toasts).toHaveCount(0);
+      if (claimed.ids.length)
+        await expect(
+          admin.locator('[data-og7="contribution-unread-count"]')
+        ).toContainText(String(claimed.ids.length));
+      await admin.locator('[data-og7="contribution-activity-open"]').click();
+      const history = admin.getByRole('dialog', {
+        name: 'Contributions reçues',
+        exact: true
+      });
+      await expect(history).toBeVisible();
+      await history
+        .getByRole('button', { name: 'Fermer', exact: true })
+        .click();
+      await expect(
+        admin.locator('[data-og7="contribution-unread-count"]')
+      ).toHaveCount(0);
     }
     const english = fault === 'invoice_email_connection';
     if (english) {

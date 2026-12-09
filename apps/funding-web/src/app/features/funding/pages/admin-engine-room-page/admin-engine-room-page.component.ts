@@ -682,12 +682,16 @@ export class AdminEngineRoomPageComponent {
         this.simulationOpen.set(true);
     });
     effect(() => {
-      this.measurementContext();
       if (
         this.params().get('engine') === 'preflight' &&
         this.params().get('simulation') !== '1'
       )
         this.simulationOpen.set(false);
+    });
+    // Selection query parameters must not discard the current observation or DOM.
+    // Only a dossier/session change requires a fresh scoped read.
+    effect(() => {
+      this.measurementContext();
       untracked(() => {
         ++this.request;
         this.configuration.set(null);
