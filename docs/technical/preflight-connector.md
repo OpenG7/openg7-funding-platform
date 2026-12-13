@@ -259,6 +259,11 @@ Pour obtenir cette révision automatiquement après revue et commit :
 yarn preflight:repair:prepare
 ```
 
+`yarn 4` effectue cette préparation avant la reconstruction Docker et transmet
+la révision au processus Compose, sans modifier les fichiers d'environnement
+manuels ni activer les réparations. Une copie Git modifiée bloque la commande
+avant toute reconstruction; revoir et commiter les changements avant de relancer.
+
 Cette commande exige une copie propre, nouveaux fichiers compris, et génère
 `.env.preflight-repair.local` ignoré par Git. Elle met à jour uniquement son
 propre fichier généré; aucun réglage d’activation ou secret n’y est ajouté.
