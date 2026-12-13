@@ -970,7 +970,33 @@
       "blocked": "Bloqué",
       "obsolete": "Source modifiée",
       "paused": "Relais suspendu",
-      "unavailable": "État indisponible"
-    }
+      "unavailable": "État indisponible",
+      "stale": "Observation ancienne"
+    },
+    "mission": "Propose des créneaux assistés par IA."
+  },
+  "assembly": {
+    "production": "Chaîne de production numérique",
+    "intro": "De la préparation à la diffusion : des relais contrôlés et une autorisation humaine.",
+    "service": "Prestation à préparer",
+    "prepared": "Préparation et contrôles qualité",
+    "proposed": "Créneaux proposés",
+    "authorized": "Réservation confirmée et contenu autorisé",
+    "result": "Résultat de diffusion",
+    "preflightMission": "Prépare des propositions privées et vérifie leur qualité.",
+    "publicationMission": "Diffuse les publications selon les autorisations et contrôles serveur.",
+    "validation": "Validation administrative",
+    "conditions": "Conditions de diffusion",
+    "validationMission": "Réservation et autorisation du contenu exact.",
+    "humanRequired": "Décisions humaines requises",
+    "validationHelp": "Ce poste représente les conditions existantes de diffusion. Il ne crée aucune approbation supplémentaire.",
+    "reservationRule": "La réservation du créneau doit être confirmée dans le calendrier.",
+    "authorizationRule": "Le contenu exact, sa destination, son mode et son horaire doivent être autorisés avant l’envoi.",
+    "independentDecisions": "Ces décisions restent distinctes. Leur ordre dépend du parcours métier. La qualité Preflight ne vaut pas autorisation.",
+    "typesOnly": "Repères du parcours : ces dossiers illustrent les types d’entrées et de sorties, sans représenter un traitement en cours.",
+    "secondary": "Banc d’essai et repères de lecture",
+    "readingTitle": "Observer avant d’intervenir",
+    "readingHelp": "Sélectionnez une turbine, une destination ou le poste de validation pour consulter ses observations et ses accès métier.",
+    "supervision": "Supervision détaillée · mesures, file et règles"
   }
 }

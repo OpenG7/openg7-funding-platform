@@ -970,7 +970,33 @@
       "blocked": "Blocked",
       "obsolete": "Source changed",
       "paused": "Relay paused",
-      "unavailable": "Unavailable"
-    }
+      "unavailable": "Unavailable",
+      "stale": "Old observation"
+    },
+    "mission": "Proposes AI-assisted publication slots."
+  },
+  "assembly": {
+    "production": "Digital production chain",
+    "intro": "From preparation to delivery: controlled handoffs with human authorization.",
+    "service": "Service to prepare",
+    "prepared": "Preparation and quality checks",
+    "proposed": "Proposed slots",
+    "authorized": "Confirmed reservation and authorized content",
+    "result": "Delivery result",
+    "preflightMission": "Prepares private proposals and checks their quality.",
+    "publicationMission": "Delivers publications under authorization and server checks.",
+    "validation": "Administrative validation",
+    "conditions": "Delivery conditions",
+    "validationMission": "Reservation and authorization of the exact content.",
+    "humanRequired": "Human decisions required",
+    "validationHelp": "This station represents existing delivery conditions. It does not create an additional approval process.",
+    "reservationRule": "The slot reservation must be confirmed in the calendar.",
+    "authorizationRule": "The exact content, destination, mode and schedule must be authorized before sending.",
+    "independentDecisions": "These decisions remain separate. Their order depends on the business process. Preflight quality is not authorization.",
+    "typesOnly": "Process reference: these folders illustrate input and output types, without representing work in progress.",
+    "secondary": "Test bench and reading guide",
+    "readingTitle": "Observe before intervening",
+    "readingHelp": "Select a turbine, destination or validation station to inspect its observations and available workspaces.",
+    "supervision": "Detailed supervision · measurements, queue and rules"
   }
 }

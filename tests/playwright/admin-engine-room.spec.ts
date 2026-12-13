@@ -2077,9 +2077,6 @@ for (const input of ['pointer', 'keyboard'] as const) {
     await page.setViewportSize({ width: 1536, height: 700 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path + '?sponsorshipId=' + engineSponsorId);
-    const collapse = page.locator('[data-og7="engine-console-toggle"]');
-    if ((await collapse.getAttribute('aria-expanded')) === 'true')
-      await collapse.click();
     for (const selection of [
       {
         selector: '[data-og7="engine-preflight"]',
@@ -2089,7 +2086,7 @@ for (const input of ['pointer', 'keyboard'] as const) {
       {
         selector: '[data-og7="engine-publications"]',
         key: 'engine',
-        value: null
+        value: 'publications'
       },
       {
         selector: '[data-og7="engine-feed"][data-og7-id="openg7:facebook"]',
@@ -2123,11 +2120,14 @@ for (const input of ['pointer', 'keyboard'] as const) {
         Math.abs(after.scroll - Math.min(before, after.maximum)),
         selection.selector
       ).toBeLessThan(3);
-      await expect(target).toBeFocused();
+      await expect(
+        page.locator('[data-og7="engine-detail"] header h2')
+      ).toBeFocused();
       await expect(target).toHaveAttribute('aria-pressed', 'true');
       expect(new URL(page.url()).searchParams.get('sponsorshipId')).toBe(
         engineSponsorId
       );
+      await page.keyboard.press('Escape');
     }
     expect(writes).toEqual([]);
   });
@@ -2600,10 +2600,9 @@ for (const width of [390, 1920]) {
         }
       };
       await page.goto(path + '?feedId=openg7:facebook');
-      const motor = page.locator(
-        '[data-og7="engine-feed"] openg7-engine-motor'
+      const lamp = page.locator(
+        '[data-og7="engine-feed"] [data-og7="status-light"]'
       );
-      const lamp = motor.locator('[data-og7="status-light"]');
       await expect(lamp).toHaveAttribute('data-tone', scenario.tone);
       await expect(lamp).toHaveAttribute('aria-hidden', 'true');
       const box = (await lamp.boundingBox())!;
@@ -2616,9 +2615,7 @@ for (const width of [390, 1920]) {
     };
     await page.locator('[data-og7="engine-room-refresh"]').click();
     await expect(
-      page.locator(
-        '[data-og7="engine-feed"] openg7-engine-motor [data-og7="status-light"]'
-      )
+      page.locator('[data-og7="engine-feed"] [data-og7="status-light"]')
     ).toHaveAttribute('data-tone', 'unknown');
     expect(writes).toEqual([]);
   });
@@ -2775,19 +2772,15 @@ for (const [locale, width] of [
       await expect(configurationNode(page, section)).toBeFocused();
     }
     const motor = (await page
-      .locator('[data-og7="engine-preflight"]')
+      .locator('[data-og7="engine-detail"]')
       .boundingBox())!;
     for (const node of await page
       .locator('[data-og7="engine-configuration-node"]')
       .all()) {
       const box = (await node.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(48);
-      expect(
-        box.x + box.width <= motor.x ||
-          motor.x + motor.width <= box.x ||
-          box.y + box.height <= motor.y ||
-          motor.y + motor.height <= box.y
-      ).toBe(true);
+      expect(box.x).toBeGreaterThanOrEqual(motor.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(motor.x + motor.width);
     }
     expect(
       await page.evaluate(
@@ -3163,7 +3156,7 @@ test('cockpit guidance selects a known dependency without starting a configurati
   page
 }) => {
   const { writes } = await engineRoomFixture(page);
-  await page.goto(path);
+  await page.goto(path + '?engine=publications');
   await expect(
     page.locator('[data-og7="engine-guidance-primary"]')
   ).toHaveAttribute('data-og7-id', 'destination');
@@ -4879,6 +4872,9 @@ for (const language of ['fr-CA', 'en'])
     await page.goto(path);
     const panel = page.locator('[data-og7="engine-queue-panel"]');
     await expect(panel).not.toHaveAttribute('open', '');
+    await page
+      .locator('[data-og7="engine-secondary-supervision"] > summary')
+      .click();
     await page.locator('[data-og7="engine-queue-toggle"]').click();
     const queue = page.locator('[data-og7="operational-queue"]');
     await expect(
@@ -5117,6 +5113,7 @@ for (const language of ['fr-CA', 'en'])
       await expect(linkedin).toContainText(
         language === 'fr-CA' ? 'Réel' : 'Live'
       );
+      await page.locator('[data-og7="engine-publications"]').click();
       await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
         language === 'fr-CA' ? 'n’est pas mesurée' : 'is not measured'
       );
@@ -5141,14 +5138,10 @@ for (const language of ['fr-CA', 'en'])
         .boundingBox();
       const inspector = page.locator('[data-og7="engine-detail"]');
       const inspectionBox = await inspector.boundingBox();
-      if (width >= 768)
-        expect(inspectionBox!.x).toBeGreaterThanOrEqual(
-          scene!.x + scene!.width
-        );
-      else
-        expect(inspectionBox!.y).toBeGreaterThanOrEqual(
-          scene!.y + scene!.height
-        );
+      expect(inspectionBox!.width).toBeLessThanOrEqual(width);
+      expect(inspectionBox!.x).toBeGreaterThanOrEqual(0);
+      expect(scene!.width).toBeGreaterThan(0);
+      await page.keyboard.press('Escape');
       await facebook.click();
       await expect(facebook).toHaveAttribute('aria-pressed', 'true');
       await expect(
@@ -5164,16 +5157,12 @@ for (const language of ['fr-CA', 'en'])
       );
       expect(settings.searchParams.get('feedId')).toBe('openg7:facebook');
       await page
-        .locator(
-          width === 390
-            ? '[data-og7="engine-switch-preflight"]'
-            : '[data-og7="engine-preflight"]'
-        )
-        .click();
+        .locator('[data-og7="engine-inspection-choice"]')
+        .selectOption('preflight');
       if (width === 390) {
         await expect(
           page.locator('[data-og7="engine-publications"]')
-        ).not.toBeVisible();
+        ).toBeVisible();
         await expect(
           page.locator('[data-og7="engine-preflight"]')
         ).toBeVisible();
@@ -5439,7 +5428,7 @@ test('partial owner failure keeps Preflight visible and a failed refresh clears 
       partial: false
     }
   };
-  await page.goto(path);
+  await page.goto(path + '?engine=publications');
   await expect(
     page
       .locator('[data-og7="engine-detail"]')
@@ -5494,7 +5483,7 @@ test('an old dossier response cannot replace a newer route context', async ({
 
 for (const language of ['fr-CA', 'en']) {
   for (const width of [390, 1536]) {
-    test(`floating action console preserves context, keyboard and modal priority in ${language} at ${width}`, async ({
+    test(`inspection action console preserves context, keyboard and modal priority in ${language} at ${width}`, async ({
       page
     }, info) => {
       const { options, writes } = await engineRoomFixture(page);
@@ -5508,19 +5497,19 @@ for (const language of ['fr-CA', 'en']) {
       );
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto(path);
+      await page.goto(path + '?engine=publications');
       const consolePanel = page.locator('[data-og7="engine-action-console"]');
       await expect(consolePanel).toBeVisible();
       await expect(page.locator('[data-og7="engine-guidance"]')).toHaveCount(1);
       await expect(
         page.locator('[data-og7="engine-detail"] [data-og7="engine-guidance"]')
-      ).toHaveCount(0);
+      ).toHaveCount(1);
       await expect(
         page.locator('[data-og7="engine-detail"] [data-og7="engine-evidence"]')
       ).toBeVisible();
       expect(
         await consolePanel.evaluate((el) => getComputedStyle(el).position)
-      ).toBe('fixed');
+      ).toBe('static');
       await expect(
         page.locator('[data-og7="engine-console-identity"]')
       ).toHaveCount(1);
@@ -5528,7 +5517,7 @@ for (const language of ['fr-CA', 'en']) {
         page.locator(
           '[data-og7="engine-detail"] [data-og7="engine-overview-tab"]'
         )
-      ).toHaveCount(0);
+      ).toHaveCount(1);
       await page.locator('[data-og7="engine-diagnostic-tab"]').click();
       await expect(
         page.locator('[data-og7="engine-diagnostics"]')
@@ -5538,11 +5527,11 @@ for (const language of ['fr-CA', 'en']) {
         page.locator('[data-og7="engine-diagnostics"]')
       ).not.toBeVisible();
       const first = (await consolePanel.boundingBox())!;
-      expect(Math.abs(first.x + first.width / 2 - width / 2)).toBeLessThan(2);
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      expect(
-        Math.abs((await consolePanel.boundingBox())!.y - first.y)
-      ).toBeLessThan(2);
+      const inspectorBox = (await page
+        .locator('[data-og7="engine-detail"]')
+        .boundingBox())!;
+      expect(first.x).toBeGreaterThanOrEqual(inspectorBox.x);
+      expect(first.width).toBeLessThanOrEqual(inspectorBox.width);
       const toggle = page.locator('[data-og7="engine-console-toggle"]');
       await toggle.focus();
       await page.keyboard.press('Enter');
@@ -5560,12 +5549,8 @@ for (const language of ['fr-CA', 'en']) {
         first.height
       );
       await page
-        .locator(
-          width < 768
-            ? '[data-og7="engine-switch-preflight"]'
-            : '[data-og7="engine-preflight"]'
-        )
-        .click();
+        .locator('[data-og7="engine-inspection-choice"]')
+        .selectOption('preflight');
       await expect(
         page.locator('[data-og7="engine-guidance-primary"]')
       ).toHaveAttribute('data-og7-id', 'connectorOff');
@@ -5578,7 +5563,11 @@ for (const language of ['fr-CA', 'en']) {
       await toggle.focus();
       await page.keyboard.press('Enter');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect((await consolePanel.boundingBox())!.height).toBeLessThan(550);
+      expect(
+        await page
+          .locator('[data-og7="engine-detail"]')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1
@@ -5641,8 +5630,8 @@ for (const width of [390, 1536]) {
     await page.locator('[data-og7="engine-diagnostic-tab"]').click();
     await expect(page.locator('[data-og7="engine-diagnostics"]')).toBeVisible();
     await page
-      .locator('[data-og7="engine-feed"][data-og7-id="openg7:linkedin"]')
-      .click();
+      .locator('[data-og7="engine-inspection-choice"]')
+      .selectOption('openg7:linkedin');
     await expect(identity.locator('h2')).toContainText('LinkedIn');
     await expect(
       page.locator('[data-og7="engine-console-miniature"]')
@@ -5650,7 +5639,9 @@ for (const width of [390, 1536]) {
     await expect(
       page.locator('[data-og7="engine-overview-tab"]')
     ).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-og7="engine-detail"] h2')).toHaveCount(0);
+    await expect(
+      page.locator('[data-og7="engine-detail"] header h2')
+    ).toContainText('LinkedIn');
     expect(commands).toEqual([]);
   });
 }
@@ -5668,7 +5659,6 @@ for (const width of [390, 1536]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path + '?engine=preflight');
-    const consolePanel = page.locator('[data-og7="engine-action-console"]');
     const frame = page.locator('[data-og7="engine-guidance"]');
     await expect(frame).toHaveAttribute('data-tone', 'attention');
     await expect(
@@ -5682,7 +5672,11 @@ for (const width of [390, 1536]) {
     await page.keyboard.press('Enter');
     await expect(more).toHaveAttribute('open', '');
     await more.getByRole('button').last().click({ trial: true });
-    expect((await consolePanel.boundingBox())!.height).toBeLessThan(550);
+    expect(
+      await page
+        .locator('[data-og7="engine-detail"]')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    ).toBe(true);
     expect(
       (
         await new AxeBuilder({ page })
@@ -5759,7 +5753,7 @@ for (const width of [390, 1536]) {
     await page
       .locator(
         width < 768
-          ? '[data-og7="engine-switch-preflight"]'
+          ? '[data-og7="engine-preflight"]'
           : '[data-og7="engine-preflight"]'
       )
       .click();
@@ -5804,10 +5798,11 @@ for (const width of [390, 1536]) {
       )
       .toBe(0);
     // Re-selecting restarts finite feedback, never a background process.
+    await page.keyboard.press('Escape');
     await page
       .locator(
         width < 768
-          ? '[data-og7="engine-switch-preflight"]'
+          ? '[data-og7="engine-preflight"]'
           : '[data-og7="engine-preflight"]'
       )
       .click();
@@ -5821,7 +5816,7 @@ for (const width of [390, 1536]) {
     await page
       .locator(
         width < 768
-          ? '[data-og7="engine-switch-preflight"]'
+          ? '[data-og7="engine-preflight"]'
           : '[data-og7="engine-preflight"]'
       )
       .focus();
@@ -6319,16 +6314,21 @@ for (const width of [390, 1440])
       }
     };
     await page.goto(path);
-    const turbine = page.locator('[data-og7="engine-calendar-ai"]');
+    const turbine = page.locator(
+      '[data-og7="engine-assembly-line"] [data-og7="engine-calendar-ai"]'
+    );
     await expect(turbine).toBeVisible();
     await expect(turbine.getByRole('button')).toContainText('Calendrier AI');
     await turbine.getByRole('button').click();
-    await expect(turbine).toContainText('IA simulée');
-    await expect(turbine).toContainText('Synthetic fixed slot');
-    await expect(turbine.getByRole('link')).toHaveAttribute(
-      'href',
-      '/admin/fundraiser/publications/calendar'
+    await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
+      'IA simulée'
     );
+    await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
+      'Synthetic fixed slot'
+    );
+    await expect(
+      page.locator('[data-og7="engine-detail"] #calendar-ai-proposals > a')
+    ).toHaveAttribute('href', '/admin/fundraiser/publications/calendar');
     expect(fixture.writes).toHaveLength(0);
     const fits = await turbine.evaluate(
       (el) =>

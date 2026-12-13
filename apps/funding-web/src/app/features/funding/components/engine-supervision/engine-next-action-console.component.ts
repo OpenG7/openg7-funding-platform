@@ -255,9 +255,13 @@ import type {
     </section>
   `,
   styleUrl: './engine-next-action-console.component.css',
-  host: { 'data-og7': 'engine-action-console' }
+  host: {
+    'data-og7': 'engine-action-console',
+    '[class.embedded]': 'embedded()'
+  }
 })
 export class EngineNextActionConsoleComponent {
+  readonly embedded = input(false);
   readonly model = input.required<EngineSupervision>();
   readonly context = input.required<string>();
   readonly symbol = input.required<string>();

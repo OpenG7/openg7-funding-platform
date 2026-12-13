@@ -8,6 +8,21 @@
   display: block;
   color: #e2edf5;
 }
+:host(.embedded) {
+  position: static;
+  width: 100%;
+  margin: 1rem 0;
+  z-index: auto;
+}
+:host(.embedded) .console-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+:host(.embedded) .console-engine-identity {
+  border: 0;
+}
+:host(.embedded) [data-og7='engine-guidance-primary'] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .guidance-panel {
   --intervention-accent: #b8cbd5;
   position: relative;
