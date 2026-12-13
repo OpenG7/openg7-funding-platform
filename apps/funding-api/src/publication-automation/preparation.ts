@@ -12,6 +12,12 @@ import { lockPublicationBatchCapacity } from '../fund-publication-capacity.persi
 import { publicationMembershipFits } from '../fund-publication-rendering.persistence.js';
 import { retireObsoletePublicationDrafts } from '../fund-publication-draft-retirement.persistence.js';
 import { revokeCommitmentDeliveries } from '../sponsorship-fulfilment.repository.js';
+import {
+  calendarSourceBasis,
+  calendarObligationMatches,
+  loadCalendarSource,
+  type CalendarSourceBasis
+} from '../preflight/calendar-basis.js';
 
 import { canonicalPublicationAccount } from './account-reservations.js';
 import {
@@ -157,7 +163,20 @@ export async function prepare(
       now,
       new Date(now.getTime() + 30 * 86400000)
     );
-    for (const date of recurrenceTimes(feed, now)) {
+    const reservedDates = (
+      await db.query<{ starts_at: Date; batch_id: string }>(
+        `SELECT DISTINCT s.starts_at,r.batch_id FROM calendar_ai_reservations r JOIN publication_slots s ON s.id=r.slot_id JOIN publication_recurrences recurrence ON recurrence.batch_id=r.batch_id WHERE recurrence.feed_id=$1 AND s.status='open' AND s.starts_at>$2 ORDER BY s.starts_at LIMIT 200`,
+        [feedId, now]
+      )
+    ).rows;
+    const dates = [
+      ...new Set([
+        ...recurrenceTimes(feed, now),
+        ...reservedDates.map((s) => s.starts_at.toISOString())
+      ])
+    ].sort();
+    const calendarBases = new Map<string, CalendarSourceBasis>();
+    for (const date of dates) {
       let batch = (
         await db.query(
           `SELECT b.* FROM publication_recurrences r JOIN sponsor_publication_batches b ON b.id=r.batch_id WHERE r.feed_id=$1 AND r.starts_at=$2`,
@@ -258,7 +277,28 @@ export async function prepare(
               issue.codeUnits,
               issue.reason
             );
-          else pendingCandidates.push(candidate);
+          else {
+            if (candidate.calendar_required) {
+              if (!candidate.calendar_at || !candidate.calendar_batch_id)
+                continue;
+              if (!calendarBases.has(candidate.contribution_id))
+                calendarBases.set(
+                  candidate.contribution_id,
+                  calendarSourceBasis(
+                    await loadCalendarSource(db, candidate.contribution_id)
+                  )
+                );
+              if (
+                !calendarObligationMatches(
+                  candidate.calendar_source_basis,
+                  calendarBases.get(candidate.contribution_id),
+                  candidate.obligation_id ?? ''
+                )
+              )
+                continue;
+            }
+            pendingCandidates.push(candidate);
+          }
         }
       }
       const participantMinima = new Map(
@@ -266,6 +306,13 @@ export async function prepare(
           source.id,
           source.minimum_participants ?? 1
         ])
+      );
+      const dateCandidates = pendingCandidates.filter(
+        (candidate) =>
+          (!candidate.calendar_required &&
+            !reservedDates.some((r) => r.batch_id === batch.id)) ||
+          (candidate.calendar_at?.toISOString() === date &&
+            candidate.calendar_batch_id === batch.id)
       );
       const requiredParticipants = (
         retained: readonly { id: string }[],
@@ -279,7 +326,7 @@ export async function prepare(
         job?.publication_format ??
         batch.publication_format ??
         memberFacts[0]?.publication_format ??
-        pendingCandidates.find((candidate) => {
+        dateCandidates.find((candidate) => {
           const capability = publicationFormatCapability(
             channel!,
             candidate.publication_format
@@ -287,7 +334,7 @@ export async function prepare(
           if (!capability.available) return false;
           const compatible = selectPublicationRecognitionSources({
             existingSources: [],
-            candidates: pendingCandidates!
+            candidates: dateCandidates
               .filter(
                 (source) =>
                   source.publication_format === candidate.publication_format
@@ -309,7 +356,7 @@ export async function prepare(
       const participantIds = new Set(
         members.map((member) => member.contribution_id)
       );
-      const formatCandidates = pendingCandidates.filter(
+      const formatCandidates = dateCandidates.filter(
         (candidate) =>
           candidate.publication_format === format &&
           !participantIds.has(candidate.contribution_id)

@@ -152,7 +152,14 @@
     "simulated": "Simulation",
     "empty": "No publication services",
     "agreement_unknown": "Agreement to verify",
-    "agreement_unconfirmed": "Agreement to confirm"
+    "agreement_unconfirmed": "Agreement to confirm",
+    "calendar_waiting": "Waiting for Calendar AI",
+    "calendar_processing": "Calendar AI processing",
+    "calendar_ready": "Slot proposed · confirmation required",
+    "calendar_reserved": "Reservation confirmed · content authorization remains separate",
+    "calendar_blocked": "Scheduling blocked · intervention required",
+    "calendar_obsolete": "Obsolete proposal",
+    "calendar_unavailable": "Scheduling not observed"
   },
   "help": {
     "exception": "A blocker requires action. Inspect the affected service or complete its prerequisite in the dossier.",

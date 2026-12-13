@@ -1,0 +1,339 @@
+import type {
+  CalendarAiConfirmRequest,
+  PublicationFeed
+} from '@openg7/funding-core';
+import type { Pool, PoolClient } from 'pg';
+
+import {
+  publicationFormatCapability,
+  type SponsorshipPublicationFormat
+} from '../../../../packages/funding-core/src/index.js';
+import { withPostgresTransaction } from '../postgres-transaction.js';
+import { lockPublicationPlanningFeed } from '../publication-automation/planning-lock.js';
+import {
+  lockPreparationAccount,
+  preparationCalendar
+} from '../publication-automation/preparation-calendar.js';
+
+import {
+  calendarFeedSettings,
+  calendarPlanDigest,
+  currentCalendarSource,
+  type CalendarJob
+} from './calendar-ai.js';
+import { requireWorkshop, workshopDigest } from './workshop-source.js';
+import {
+  emptyCalendarRecurrenceSql,
+  sharedCalendarSlotSql
+} from './calendar-reservation-policy.js';
+import {
+  calendarObligationMatches,
+  calendarSourceBasis
+} from './calendar-basis.js';
+
+type Feeds = (db: PoolClient) => Promise<PublicationFeed[]>;
+
+/** Confirms one date using the native slot/batch/recurrence owners. No content, approval or sending mutation. */
+export async function confirmCalendarReservation(
+  pool: Pool,
+  tenantId: string,
+  input: CalendarAiConfirmRequest,
+  actor: string,
+  feeds: Feeds
+): Promise<void> {
+  const requestHash = workshopDigest(input);
+  const replay = async (db: Pick<PoolClient, 'query'>): Promise<boolean> => {
+    const old = (
+      await db.query<{
+        request_hash: string;
+        actor: string;
+        tenant_id: string;
+      }>(
+        'SELECT request_hash,actor,tenant_id FROM calendar_ai_reservations WHERE request_id=$1::uuid',
+        [input.requestId]
+      )
+    ).rows[0];
+    if (!old) return false;
+    requireWorkshop(
+      old.tenant_id === tenantId &&
+        old.actor === actor &&
+        old.request_hash === requestHash,
+      'CALENDAR_REQUEST_CONFLICT'
+    );
+    return true;
+  };
+  try {
+    await withPostgresTransaction(pool, async (db) => {
+      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        'calendar-confirm:' + input.requestId
+      ]);
+      if (await replay(db)) return;
+      const job = (
+        await db.query<CalendarJob>(
+          'SELECT * FROM calendar_ai_jobs WHERE id=$1::uuid AND tenant_id=$2 AND contribution_id=$3::uuid',
+          [input.jobId, tenantId, input.contributionId]
+        )
+      ).rows[0];
+      requireWorkshop(
+        job && job.state === 'review_ready' && job.plan && job.payload,
+        'CALENDAR_PROPOSAL_NOT_READY'
+      );
+      requireWorkshop(
+        calendarPlanDigest(job) === input.planDigest,
+        'CALENDAR_PLAN_CHANGED'
+      );
+      const choice = job.plan.selections.find(
+        (s) => s.itemId === input.obligationId && s.optionId === input.optionId
+      );
+      const context = job.payload.input
+        .calendarContext as unknown as import('@openg7/funding-core').CalendarAiContext;
+      const option = context.items
+        .find((i) => i.id === input.obligationId)
+        ?.options.find((o) => o.id === choice?.optionId);
+      requireWorkshop(option, 'CALENDAR_OPTION_NOT_ALLOWED');
+      await lockPublicationPlanningFeed(db, option.feedId);
+      const initialFeeds = await feeds(db);
+      const feed = initialFeeds.find((f) => f.id === option.feedId);
+      requireWorkshop(feed, 'CALENDAR_FEED_MISSING');
+      await lockPreparationAccount(db, feed);
+      await db.query(
+        'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
+        [input.contributionId]
+      );
+      let source;
+      try {
+        source = await currentCalendarSource(db, job, input.obligationId);
+      } catch {
+        requireWorkshop(false, 'CALENDAR_SOURCE_OBSOLETE');
+      }
+      requireWorkshop(
+        Date.parse(option.startsAt) > Date.now(),
+        'CALENDAR_DATE_EXPIRED'
+      );
+      requireWorkshop(
+        workshopDigest(await calendarFeedSettings(db)) ===
+          job.payload.input.calendarFeedDigest,
+        'CALENDAR_SETTINGS_CHANGED'
+      );
+      const deadline = (
+        await db.query<{ due_at: Date | null }>(
+          'SELECT due_at FROM sponsorship_obligation_timing WHERE obligation_id=$1::uuid',
+          [input.obligationId]
+        )
+      ).rows[0]?.due_at;
+      requireWorkshop(
+        !deadline || Date.parse(option.startsAt) <= deadline.getTime(),
+        'CALENDAR_DEADLINE_CHANGED'
+      );
+      await db.query(
+        'LOCK TABLE publication_slots IN SHARE ROW EXCLUSIVE MODE'
+      );
+      const previous = (
+        await db.query<{
+          job_id: string;
+          source_basis: import('./calendar-basis.js').CalendarSourceBasis;
+        }>(
+          `SELECT r.job_id,j.source_basis FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
+           JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
+           WHERE r.tenant_id=$3 AND r.obligation_id=$2::uuid
+             AND (r.job_id=$1::uuid OR (s.status<>'cancelled' AND b.status<>'cancelled'))`,
+          [job.id, input.obligationId, tenantId]
+        )
+      ).rows;
+      requireWorkshop(
+        !previous.some(
+          (r) =>
+            r.job_id === job.id ||
+            calendarObligationMatches(
+              r.source_basis,
+              calendarSourceBasis(source!),
+              input.obligationId
+            )
+        ),
+        'CALENDAR_ALREADY_CONFIRMED'
+      );
+      const [target, channel] = option.feedId.split(':');
+      const promise = (
+        await db.query<{
+          publication_format: SponsorshipPublicationFormat | null;
+        }>(
+          'SELECT publication_format FROM sponsorship_obligations WHERE id=$1::uuid AND contribution_id=$2::uuid AND target=$3 AND channel=$4',
+          [input.obligationId, input.contributionId, target, channel]
+        )
+      ).rows[0];
+      requireWorkshop(promise, 'CALENDAR_SOURCE_OBSOLETE');
+      const format = promise.publication_format ?? 'collective_text';
+      const capability = publicationFormatCapability(
+        channel as 'facebook' | 'linkedin',
+        format
+      );
+      requireWorkshop(capability.available, 'CALENDAR_FORMAT_UNAVAILABLE');
+      // Existing memberships, approvals and manual schedules must be preserved.
+      const existing = (
+        await db.query<{
+          slot_id: string;
+          batch_id: string | null;
+          starts_at: Date;
+          status: string;
+          capacity: number;
+        }>(
+          `SELECT s.id AS slot_id,b.id AS batch_id,s.starts_at,s.status,s.capacity FROM sponsor_publication_drafts d
+        LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id JOIN publication_slots s ON s.id=COALESCE(d.slot_id,b.slot_id)
+        WHERE d.obligation_id=$1::uuid AND s.status<>'cancelled'`,
+          [input.obligationId]
+        )
+      ).rows;
+      requireWorkshop(existing.length <= 1, 'CALENDAR_FIXED_SLOT_AMBIGUOUS');
+      let slotId: string, batchId: string;
+      if (existing[0]) {
+        requireWorkshop(
+          existing[0].batch_id &&
+            existing[0].starts_at.toISOString() === option.startsAt,
+          'CALENDAR_FIXED_SLOT_CHANGED'
+        );
+        slotId = existing[0].slot_id;
+        batchId = existing[0].batch_id;
+      } else {
+        requireWorkshop(
+          !option.id.startsWith('fixed-'),
+          'CALENDAR_FIXED_SLOT_CHANGED'
+        );
+        const scheduled = (
+          await db.query(
+            `SELECT id FROM sponsor_publication_drafts WHERE obligation_id=$1::uuid AND (batch_id IS NOT NULL OR slot_id IS NOT NULL OR scheduled_at IS NOT NULL) AND status NOT IN ('cancelled','rejected')`,
+            [input.obligationId]
+          )
+        ).rowCount;
+        requireWorkshop(!scheduled, 'CALENDAR_EXISTING_SCHEDULE');
+        const own = (
+          await db.query<{
+            slot_id: string;
+            batch_id: string;
+            capacity: number;
+            publication_format: SponsorshipPublicationFormat | null;
+          }>(
+            `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
+          WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at=$3::timestamptz AND s.status='open' AND b.status='open'
+          AND (${sharedCalendarSlotSql('$4', '$5')} OR ${emptyCalendarRecurrenceSql()})`,
+            [target, channel, option.startsAt, format, input.contributionId]
+          )
+        ).rows[0];
+        if (option.id.startsWith('shared-'))
+          requireWorkshop(
+            own?.slot_id === option.id.slice(7),
+            'CALENDAR_SLOT_CONFLICT'
+          );
+        const calendar = await preparationCalendar(
+          db,
+          initialFeeds,
+          new Date(),
+          new Date(Date.parse(option.startsAt) + 1)
+        );
+        requireWorkshop(
+          calendar.compatible(feed, option.startsAt, own?.batch_id ?? null),
+          'CALENDAR_SLOT_CONFLICT'
+        );
+        if (own) {
+          requireWorkshop(
+            !own.publication_format || own.publication_format === format,
+            'CALENDAR_FORMAT_CONFLICT'
+          );
+          slotId = own.slot_id;
+          batchId = own.batch_id;
+          if (!own.publication_format) {
+            await db.query(
+              'UPDATE sponsor_publication_batches SET publication_format=$2,capacity=$3 WHERE id=$1::uuid',
+              [
+                batchId,
+                format,
+                capability.requiresSingleSponsor ? 1 : own.capacity
+              ]
+            );
+            if (capability.requiresSingleSponsor)
+              await db.query(
+                'UPDATE publication_slots SET capacity=1 WHERE id=$1::uuid',
+                [slotId]
+              );
+          }
+        } else {
+          const occupied = await db.query(
+            `SELECT id FROM publication_slots WHERE feed_target=$1 AND channel=$2 AND starts_at=$3::timestamptz AND status<>'cancelled'`,
+            [target, channel, option.startsAt]
+          );
+          requireWorkshop(!occupied.rowCount, 'CALENDAR_SLOT_CONFLICT');
+          slotId = (
+            await db.query<{ id: string }>(
+              `INSERT INTO publication_slots(feed_target,channel,starts_at,timezone,capacity,status) VALUES($1,$2,$3::timestamptz,$4,$5,'open') RETURNING id`,
+              [
+                target,
+                channel,
+                option.startsAt,
+                option.timezone,
+                capability.requiresSingleSponsor ? 1 : feed.capacity
+              ]
+            )
+          ).rows[0]!.id;
+          batchId = (
+            await db.query<{ id: string }>(
+              `INSERT INTO sponsor_publication_batches(channel,capacity,status,scheduled_at,slot_id) SELECT channel,capacity,'open',starts_at,id FROM publication_slots WHERE id=$1::uuid RETURNING id`,
+              [slotId]
+            )
+          ).rows[0]!.id;
+          await db.query(
+            'UPDATE sponsor_publication_batches SET publication_format=$2 WHERE id=$1::uuid',
+            [batchId, format]
+          );
+          await db.query(
+            'INSERT INTO publication_recurrences(feed_id,starts_at,batch_id) VALUES($1,$2::timestamptz,$3::uuid)',
+            [option.feedId, option.startsAt, batchId]
+          );
+        }
+        const capacity = (
+          await db.query<{ capacity: number; used: number }>(
+            `SELECT s.capacity,(SELECT count(DISTINCT obligation_id)::int FROM (
+              SELECT r.obligation_id FROM calendar_ai_reservations r WHERE r.slot_id=s.id
+              UNION SELECT d.obligation_id FROM sponsor_publication_drafts d WHERE d.batch_id=$2::uuid AND d.status NOT IN ('cancelled','rejected')
+            ) members) AS used FROM publication_slots s WHERE s.id=$1::uuid`,
+            [slotId, batchId]
+          )
+        ).rows[0]!;
+        requireWorkshop(
+          capacity.used < capacity.capacity,
+          'CALENDAR_SLOT_FULL'
+        );
+      }
+      await db.query(
+        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11)`,
+        [
+          input.requestId,
+          tenantId,
+          job.id,
+          input.contributionId,
+          input.obligationId,
+          input.optionId,
+          input.planDigest,
+          requestHash,
+          slotId,
+          batchId,
+          actor
+        ]
+      );
+      await db.query(
+        `INSERT INTO admin_audit_log(actor,action,entity_type,entity_id,summary,metadata) VALUES($1,'calendar_ai.reserved','calendar_ai_job',$2,'Calendar proposal reservation confirmed',$3::jsonb)`,
+        [
+          actor,
+          job.id,
+          JSON.stringify({
+            requestId: input.requestId,
+            obligationId: input.obligationId,
+            slotId,
+            batchId
+          })
+        ]
+      );
+    });
+  } catch (error) {
+    // A lost COMMIT is reconciled against the exact actor and immutable request, never replayed blindly.
+    if (!(await replay(pool))) throw error;
+  }
+}

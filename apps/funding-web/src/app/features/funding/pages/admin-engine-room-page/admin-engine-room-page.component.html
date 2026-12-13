@@ -393,6 +393,13 @@
             </select>
           </label>
           @if (inspection() === 'calendar') {
+            @if (scope().sponsorshipId; as sponsorshipId) {
+              <openg7-admin-publication-chain
+                [contributionId]="sponsorshipId"
+                [autoRead]="true"
+                (changed)="load(true)"
+              />
+            }
             <openg7-engine-calendar-ai
               [detailsOnly]="true"
               [observation]="snapshot.calendarAi ?? null"
@@ -888,26 +895,6 @@
             />
           </details>
         }
-        <details class="room-legend" data-og7="engine-light-legend">
-          <summary>{{ ct('legendTitle') }}</summary>
-          <ul>
-            @for (
-              tone of [
-                'off',
-                'enabled',
-                'ready',
-                'attention',
-                'running',
-                'unknown'
-              ];
-              track tone
-            ) {
-              <li [attr.data-tone]="tone">
-                <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
-              </li>
-            }
-          </ul>
-        </details>
         <openg7-admin-flow-measurement
           [measurement]="data()?.flowMeasurement ?? null"
           [context]="measurementContext()"

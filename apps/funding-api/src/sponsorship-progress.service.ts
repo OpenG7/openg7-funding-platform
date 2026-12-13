@@ -136,7 +136,8 @@ export const buildSponsorshipProgress = (
       ...(!qualified ? ['commitment_needs_confirmation'] : [])
     ],
     source.dataset?.now,
-    facts.qualifiedFulfilmentEvidenceIds ?? []
+    facts.qualifiedFulfilmentEvidenceIds ?? [],
+    facts.calendarAi
   );
   // A retired attempt must not override the current passage. Uncertain and
   // in-flight attempts are retained by the workflow until reconciliation.
@@ -364,6 +365,7 @@ export const buildSponsorshipProgress = (
   return {
     qualifiedFulfilmentEvidenceIds: facts.qualifiedFulfilmentEvidenceIds ?? [],
     publicationWorkflow,
+    calendarAi: facts.calendarAi,
     contributionId: record.contributionId,
     commitment: commitment ?? null,
     fulfilmentEvidence: facts.fulfilmentEvidence ?? [],

@@ -8,6 +8,10 @@ import type {
   WorkshopEditorialPreparation,
   WorkshopProposal
 } from '@openg7/funding-core';
+import {
+  calendarAiObligationState,
+  type CalendarAiObligationState
+} from '@openg7/funding-core';
 
 import {
   dossierServiceSummary,
@@ -32,7 +36,14 @@ export type PublicationMonitorStatus =
   | 'unavailable'
   | 'simulated';
 export type PublicationMonitorAction =
-  'resolve' | 'proof' | 'schedule' | 'review' | 'queue' | 'refresh' | 'details';
+  | 'resolve'
+  | 'proof'
+  | 'schedule'
+  | 'review'
+  | 'queue'
+  | 'refresh'
+  | 'details'
+  | 'calendar';
 export type PublicationMonitorVariant =
   WorkshopEditorialPreparation['variants'][number];
 
@@ -41,6 +52,7 @@ export interface PublicationMonitorRow extends Omit<
   DossierServiceSummaryRow,
   'status'
 > {
+  readonly calendar?: CalendarAiObligationState;
   readonly status: PublicationMonitorStatus;
   readonly action: PublicationMonitorAction;
   readonly publication: SponsorshipProgressPublication | null;
@@ -223,6 +235,11 @@ export function publicationMonitor(
             )
         );
       const warnings: string[] = [];
+      const calendarObservation = scoped?.calendarAi ?? dossier.calendarAi;
+      const calendar =
+        obligation.channel !== 'website' && calendarObservation
+          ? calendarAiObligationState(calendarObservation, obligation.id)
+          : undefined;
       let status: PublicationMonitorStatus;
       const deliveryStatus = delivery?.status ?? publication?.deliveryStatus;
       const reason = row.workflow?.reason;
@@ -347,13 +364,30 @@ export function publicationMonitor(
         warnings.push('preparation_simulated');
       return {
         ...row,
+        ...(calendar ? { calendar } : {}),
         status,
         action:
-          status === 'waiting' &&
-          (['draft', 'pending_review'].includes(publication?.status ?? '') ||
-            deliveryStatus === 'draft')
-            ? 'review'
-            : actions[status],
+          calendar?.job?.requiresConfirmation &&
+          ![
+            'delivered',
+            'scheduled',
+            'publishing',
+            'simulated',
+            'exception'
+          ].includes(status) &&
+          !delivery &&
+          !publication?.deliveryId &&
+          ['ready', 'blocked', 'obsolete', 'waiting', 'processing'].includes(
+            calendar.state
+          )
+            ? 'calendar'
+            : status === 'waiting' &&
+                (['draft', 'pending_review'].includes(
+                  publication?.status ?? ''
+                ) ||
+                  deliveryStatus === 'draft')
+              ? 'review'
+              : actions[status],
         publication,
         delivery,
         proposal,

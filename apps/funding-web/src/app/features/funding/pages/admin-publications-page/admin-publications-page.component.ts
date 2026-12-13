@@ -32,6 +32,7 @@ import { AdminIconComponent } from '../../components/admin-ui/admin-icon.compone
 import { AdminPublicationQueueComponent } from '../../components/admin-publications/admin-publication-queue.component.js';
 import { AdminAutomaticPreparationDirective } from '../../components/admin-automatic/admin-automatic-preparation.directive.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { AdminPublicationChainComponent } from '../../components/admin-sponsors/admin-publication-chain.component.js';
 
 import { AdminPublicationDraftsPanelComponent } from './panels/admin-publication-drafts-panel.component.js';
 import { AdminPublicationSlotsPanelComponent } from './panels/admin-publication-slots-panel.component.js';
@@ -49,6 +50,7 @@ type PublicationView = 'overview' | 'drafts' | 'batches' | 'calendar';
   imports: [
     CommonModule,
     AdminLayoutComponent,
+    AdminPublicationChainComponent,
     AdminIconComponent,
     AdminPublicationQueueComponent,
     AdminAutomaticPreparationDirective,
@@ -67,6 +69,7 @@ type PublicationView = 'overview' | 'drafts' | 'batches' | 'calendar';
   ]
 })
 export class AdminPublicationsPageComponent implements OnInit {
+  readonly calendarSponsorshipId = signal<string | null>(null);
   private readonly admin = inject(FundingAdminService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -131,6 +134,13 @@ export class AdminPublicationsPageComponent implements OnInit {
       )
       .subscribe(() => {
         const params = this.route.snapshot.queryParamMap;
+        const sponsorshipId = params.get('sponsorshipId');
+        this.calendarSponsorshipId.set(
+          sponsorshipId &&
+            /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(sponsorshipId)
+            ? sponsorshipId
+            : null
+        );
         const view = (this.route.snapshot.paramMap.get('workspace') ??
           'overview') as PublicationView;
         const targetView = params.has('slotId')

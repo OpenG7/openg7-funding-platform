@@ -1,7 +1,7 @@
 {
   "simulation": {
     "publications": {
-      "title": "Prestations de publication · Preflight",
+      "title": "Prestations · Preflight → Calendrier AI → Publications",
       "summary": "{{count}} prestations · {{attention}} interventions nécessaires",
       "completed": "{{done}} / {{total}} terminées",
       "progress": "{{done}} prestations livrées sur {{total}} dues",
@@ -20,7 +20,7 @@
       "openWorkshop": "Ouvrir l’atelier Preflight",
       "loading": "Chargement des prestations…",
       "unavailable": "Le suivi des prestations est indisponible. Actualisez la turbine ou ouvrez l’atelier pour vérifier le dossier.",
-      "owner": "Preflight prépare les contenus de ces prestations. Examinez et adoptez les propositions dans son atelier, puis autorisez séparément chaque diffusion simulée dans Funding.",
+      "owner": "1. Preflight prépare les contenus. 2. Calendrier AI propose les créneaux sociaux à confirmer. 3. Publications diffuse uniquement après autorisation du contenu exact. La présentation Web conserve sa visibilité distincte.",
       "openTurbine": "Piloter la turbine Preflight",
       "conveyor": "Convoyeur de prestations",
       "progressTitle": "Progression des prestations",
@@ -57,22 +57,26 @@
       "title": {
         "review": "Vérifier la fiche",
         "adoption": "Revoir les textes proposés",
-        "authorization": "Autoriser une diffusion simulée"
+        "authorization": "Autoriser une diffusion simulée",
+        "calendar": "Confirmer les créneaux du Calendrier AI"
       },
       "help": {
         "review": "Examinez la fiche fictive, ses photos et son logo, puis confirmez leur approbation ensemble.",
         "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
-        "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois."
+        "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois.",
+        "calendar": "Vérifiez les dates et les prestations. Confirmer une réservation ne donne aucune autorisation de diffusion."
       },
       "open": {
         "review": "Vérifier la fiche ici",
         "adoption": "Revoir les textes ici",
-        "authorization": "Vérifier le prochain envoi"
+        "authorization": "Vérifier le prochain envoi",
+        "calendar": "Examiner les créneaux AI ici"
       },
       "next": {
         "review": "Ensuite : le guide prépare les textes avec Preflight. Si les textes changent, une nouvelle vérification de la fiche sera demandée.",
-        "adoption": "Ensuite : vérifiez les changements de la fiche. Le guide préparera les deux envois simulés.",
-        "authorization": "Ensuite : vérifiez l’autre envoi. Le guide attend les reçus pour annoncer la fin du parcours."
+        "adoption": "Ensuite : le Calendrier AI propose les créneaux à confirmer. Toute nouvelle revue requise par le contenu reste nécessaire.",
+        "authorization": "Ensuite : vérifiez l’autre envoi. Le guide attend les reçus pour annoncer la fin du parcours.",
+        "calendar": "Ensuite : autorisez séparément chaque contenu exact avant sa diffusion simulée."
       },
       "loading": "Chargement de cette étape…",
       "unavailable": "Cette étape n’a pas pu être relue. Actualisez avant de décider.",
@@ -200,7 +204,7 @@
       "title": "Parcours guidé jusqu’à la diffusion simulée",
       "scope": "Une commandite texte de 15 CAD, puis un envoi individuel simulé sur Facebook OpenG7 et LinkedIn OpenG7. Les passages collectifs et la visibilité du site ne sont pas réalisés par ce scénario.",
       "requirements": "Pour cet essai, créez une commandite de 15 CAD avec le consentement public, dans le bac à sable Preflight lancé par yarn 6. Le compte propriétaire est requis.",
-      "confirm": "J’autorise cet essai : remplir la fiche fictive, demander une préparation IA simulée, vérifier les deux destinations simulées, régler leur cadence et activer le moteur du bac à sable. Je garde la validation du dossier, l’adoption du texte et l’autorisation finale des envois.",
+      "confirm": "J’autorise cet essai : remplir la fiche fictive, demander les préparations IA simulées, vérifier les destinations simulées et activer la préparation et le moteur du bac à sable. Je conserve la revue du dossier, l’adoption des textes, la confirmation des créneaux AI et l’autorisation de chaque envoi.",
       "start": "Lancer le parcours complet",
       "resume": "Relire et reprendre ce scénario",
       "pause": "Mettre l’accompagnement en pause",
@@ -215,7 +219,7 @@
         "profile": "Fiche fictive prête",
         "review": "Dossier vérifié par une personne",
         "preflight": "Texte Preflight préparé et adopté",
-        "schedule": "Deux envois préparés et datés",
+        "schedule": "Créneaux Calendrier AI confirmés",
         "authorization": "Envois autorisés par une personne",
         "delivery": "Deux diffusions simulées confirmées"
       },
@@ -225,13 +229,15 @@
         "review": "À vous : vérifiez la fiche dans le panneau en haut de cette fenêtre.",
         "preparing": "Le système attend la préparation Preflight. Aucune autorisation de publication n’est donnée.",
         "adoption": "À vous : examinez et adoptez les textes proposés dans cette fenêtre.",
-        "scheduling": "Le moteur prépare les envois simulés et leur horaire. Cela peut prendre une minute.",
+        "scheduling": "Le moteur prépare les envois simulés aux créneaux AI confirmés, sans rapprocher automatiquement leur horaire.",
         "authorization": "À vous : vérifiez et autorisez l’envoi affiché. Le suivant sera présenté séparément.",
         "sending": "Les envois sont autorisés. Le moteur attend leur horaire et leur confirmation simulée.",
         "complete": "Les deux diffusions individuelles simulées sont confirmées. Aucun envoi réel ni réalisation des autres engagements n’est prouvé.",
         "paused": "L’accompagnement est en pause. La reprise commence par relire les faits.",
         "uncertain": "Un résultat reste inconnu ou bloqué. Le guide ne renvoie pas la demande. Examinez son reçu et l’état du dossier avant de reprendre.",
-        "unavailable": "Le scénario ne peut pas continuer : vérifiez la connexion, les droits, la configuration du bac à sable et le dossier. Les anciens résultats sont masqués."
+        "unavailable": "Le scénario ne peut pas continuer : vérifiez la connexion, les droits, la configuration du bac à sable et le dossier. Les anciens résultats sont masqués.",
+        "calendar_waiting": "La plateforme attend les propositions du Calendrier AI. Aucune réservation ni autorisation n’est déduite.",
+        "calendar": "À vous : examinez et confirmez les créneaux AI dans le panneau de cette fenêtre."
       },
       "deliveryStates": {
         "draft": "À autoriser",
@@ -257,7 +263,11 @@
       "publication_paused": "La destination est en pause. Vérifiez ses réglages.",
       "publication_worker_disabled": "Le moteur de diffusion est arrêté. Vérifiez ses réglages.",
       "publication_failed": "L’envoi a échoué. Examinez le résultat avant de réessayer.",
-      "publication_uncertain": "Le résultat reste inconnu. Recherchez sa confirmation avant de renvoyer la commande."
+      "publication_uncertain": "Le résultat reste inconnu. Recherchez sa confirmation avant de renvoyer la commande.",
+      "publication_calendar_pending": "Calendrier AI en attente ou en cours.",
+      "publication_calendar_confirmation_required": "Confirmez le créneau proposé par Calendrier AI.",
+      "publication_calendar_reserved": "Créneau confirmé. La plateforme prépare la publication à cette date.",
+      "publication_calendar_blocked": "La planification AI doit être vérifiée avant de poursuivre."
     },
     "progress": "Progression du parcours",
     "refresh": "Actualiser le parcours",
@@ -406,6 +416,9 @@
         "review": "À vérifier",
         "error": "À vérifier"
       }
+    },
+    "steps": {
+      "publication": "Préparation, Calendrier AI et diffusion simulée"
     }
   },
   "fronton": {

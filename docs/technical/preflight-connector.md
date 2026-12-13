@@ -32,7 +32,7 @@ Aucun backfill historique automatique n’est effectué.
 Après un import valide au stade `review_ready` (ou `completed` pour l’Atelier),
 la transaction crée une demande dans `calendar_ai_jobs`. La clé tenant/mission
 parente déduplique les répétitions. Aucun historique n’est repris automatiquement.
-La migration additive 078 est requise côté Funding ; Preflight doit fournir le
+Les migrations additives 078 et 079 sont requises côté Funding ; Preflight doit fournir le
 workflow `publication-calendar-preparation-v1`, version 1.0. Les deux dépôts
 évoluent ensemble, sans import de leurs sources privées.
 
@@ -44,8 +44,15 @@ les erreurs réseau à cinq tentatives, les appels au timeout existant du client
 La mission IA a son propre plafond `maxCostUsd` existant ; elle n’est pas incluse
 dans le coût de la mission éditoriale. Aucun appel réel n’est activé par ce code.
 
-Funding fournit au plus 20 obligations sociales, chacune avec quatre options
-issues des cadences de destination et de l’échéance contractuelle. Une date déjà
+Funding fournit au plus 20 obligations sociales, dont le prochain passage de
+chaque bénéfice collectif ou individuel, chacune avec au plus quatre options
+issues des cadences de destination et de l’échéance contractuelle. L’Atelier
+éditorial conserve son périmètre par canal; aucune autre prestation sociale du
+dossier assisté ne peut rejoindre Publications sans sa propre réservation.
+Après adoption éditoriale, les sources natives complémentaires ne sont créées
+qu’après confirmation de leur créneau. Les options des différents bénéfices d’un
+même dossier conservent des dates distinctes par destination.
+Une date déjà
 affectée à un brouillon n’a qu’une option fixe. L’IA reçoit des IDs opaques,
 dates, canaux et fuseaux, sans coordonnées, paiement ou texte privé du dossier.
 Son résultat choisit exactement une option par obligation et explique le choix.
@@ -56,9 +63,42 @@ date expirée produit un blocage explicite.
 
 La turbine **Calendrier AI** de la salle des moteurs montre les demandes et les
 créneaux privés proposés, avec simulation explicite et lien vers le calendrier.
-Ces propositions ne réservent, n’approuvent et ne publient rien. L’administrateur
-utilise les commandes existantes du calendrier pour confirmer une réservation ;
-aucune adoption globale automatique de la proposition IA n’est fournie.
+Ces propositions ne réservent, n’approuvent et ne publient rien. Dans Simulation,
+l’Atelier, le dossier ou le calendrier filtré par `sponsorshipId`, la chaîne
+**1 Preflight → 2 Calendrier AI → 3 Publications** montre les mêmes obligations.
+Une lecture ne déclenche aucune commande. Chaque créneau proposé se confirme
+séparément, après confirmation UI, par un opérateur ou propriétaire.
+
+`POST /api/admin/sponsorships/publication-workshop/calendar/confirm` reçoit
+`contributionId`, `jobId`, `obligationId`, `optionId`, `planDigest`, `requestId`
+et `confirmed: true`. Session, rôle, origine, tenant, proposition, source courante,
+réglages, format, capacité, échéance et disponibilité sont vérifiés côté API.
+Le reçu immuable de `calendar_ai_reservations` et l’audit `calendar_ai.reserved`
+lient acteur, requête, obligation, créneau et lot natifs. Le rejeu exact avec le
+même acteur est idempotent, y compris après une réponse de commit perdue.
+Un changement d’acteur ou de contenu de requête est refusé.
+
+Les nouvelles demandes exigent cette confirmation avant le recrutement natif.
+Le planificateur conserve ensuite la date confirmée, sans substituer sa cadence
+actuelle. Les lots réservés recrutent les prestations assistées qui leur sont
+affectées. Un nouveau commanditaire peut rejoindre un lot collectif assisté
+encore ouvert, du même format, avec une place disponible pour un partenaire
+distinct. La confirmation recontrôle la capacité sous verrou, y compris en cas
+de confirmations concurrentes. Un lot plein, incompatible, modifié manuellement
+ou déjà autorisé n’est pas proposé comme partageable.
+Une réservation ne modifie aucun texte et n’autorise aucun envoi;
+l’adoption éditoriale et l’autorisation du contenu exact restent distinctes.
+La base de planification conserve engagement, obligations, destinations et
+consentement; sa validité est contrôlée pour chaque obligation exacte, avec sa
+version, son format et son minimum de participants. Une livraison Web ou la
+réalisation d’un autre passage ne rend pas obsolète une proposition sociale
+inchangée. Les bases enregistrées avant ce contrôle par prestation restent
+lisibles. Une adoption purement éditoriale ne change pas la réservation,
+mais conserve les invalidations natives de revue et d’autorisation.
+Une modification de ces engagements invalide la proposition; un créneau expiré
+ou devenu incompatible exige une nouvelle préparation, sans déplacement implicite.
+Les demandes antérieures à 079, parcours manuels et livraisons déjà affectées
+conservent leurs règles. La visibilité du site suit son circuit distinct.
 Les lectures sont limitées au tenant et au dossier sélectionné ; une portée
 limitée à une livraison ne présente pas un calendrier global par défaut.
 Les installations de l’Atelier autonome sans relais connecteur conservent les

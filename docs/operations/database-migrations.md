@@ -62,6 +62,15 @@ ancienne image : [connecteur](../technical/preflight-connector.md#activation-dep
 
 ## Première application locale
 
+La migration [079](../../apps/funding-api/migrations/079_calendar_ai_reservations.sql),
+après 078, ajoute l’empreinte de planification et les reçus immuables des
+réservations Calendrier AI. Appliquer avant la nouvelle API et le relais, puis
+actualiser les grants applicatifs avec le runner : lecture/insertion seulement
+sur `calendar_ai_reservations`. Les anciennes demandes gardent
+`requires_confirmation=false`; seules les nouvelles exigent une réservation.
+Elle ne lance aucun traitement, ne déplace aucun lot et n’autorise aucune
+publication. Contrat et reprise : [Calendrier AI](../technical/preflight-connector.md#relais-calendrier-ai).
+
 La migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)
 ajoute la mesure globale du processus de publication Funding, sans signal initial,
 activation ni publication. Appliquer avant l’API mise à jour et rafraîchir les

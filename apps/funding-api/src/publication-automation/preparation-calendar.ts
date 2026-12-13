@@ -204,6 +204,24 @@ export async function preparationCalendar(
         deliveryId: null
       });
   }
+  const assisted = (
+    await db.query<{ feed_id: string; starts_at: Date; batch_id: string }>(
+      `SELECT /* preparation_calendar_assisted */ DISTINCT recurrence.feed_id,s.starts_at,r.batch_id FROM calendar_ai_reservations r JOIN publication_slots s ON s.id=r.slot_id
+      JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id JOIN publication_recurrences recurrence ON recurrence.batch_id=b.id
+      WHERE s.status='open' AND b.status='open' AND s.starts_at>$1 AND s.starts_at<=$2`,
+      [now, until]
+    )
+  ).rows;
+  for (const reservation of assisted) {
+    const feed = feeds.find((f) => f.id === reservation.feed_id);
+    if (feed)
+      windows.push({
+        account: preparationFeedAccount(feed),
+        at: reservation.starts_at.getTime(),
+        batchId: reservation.batch_id,
+        deliveryId: null
+      });
+  }
   return {
     batches,
     unresolved(feed: PublicationFeed) {

@@ -19,6 +19,7 @@ const operatorActions = new Set([
   '/admin/sponsorships/preparation/service/save-draft',
   '/admin/sponsorships/publication-workshop/prepare',
   '/admin/sponsorships/publication-workshop/adopt',
+  '/admin/sponsorships/publication-workshop/calendar/confirm',
   '/admin/sponsorships/details',
   '/admin/sponsorships/consent/record',
   '/admin/sponsorships/interventions',

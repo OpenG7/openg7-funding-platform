@@ -31,6 +31,12 @@ export const eligibleDestination = (
 export const PREPARATION_SCAN_LIMIT = 400;
 
 export interface PreparationSource extends Source {
+  calendar_required?: boolean;
+  calendar_basis?: string | null;
+  calendar_source_basis?:
+    import('../preflight/calendar-basis.js').CalendarSourceBasis | null;
+  calendar_at?: Date | null;
+  calendar_batch_id?: string | null;
   name: string | null;
   source_fingerprint_material: string;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
@@ -125,8 +131,14 @@ export async function preparationCandidates(
   if (limit <= 0) return [];
   return (
     await db.query<PreparationSource>(
-      `SELECT d.*,c.sponsor_company_name AS name,${preparationFingerprintSql()} AS source_fingerprint_material,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
+      `SELECT d.*,calendar_job.requires_confirmation AS calendar_required,calendar_job.basis_digest AS calendar_basis,calendar_slot.source_basis AS calendar_source_basis,calendar_slot.starts_at AS calendar_at,calendar_slot.batch_id AS calendar_batch_id,c.sponsor_company_name AS name,${preparationFingerprintSql()} AS source_fingerprint_material,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
        FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
+       LEFT JOIN LATERAL(SELECT j.* FROM calendar_ai_jobs j WHERE j.contribution_id=d.contribution_id AND j.requires_confirmation
+         ORDER BY j.created_at DESC,j.id LIMIT 1) calendar_job ON TRUE
+       LEFT JOIN LATERAL(SELECT s.starts_at,r.batch_id,j.source_basis FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
+         JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
+         WHERE r.obligation_id=d.obligation_id AND r.tenant_id=calendar_job.tenant_id AND s.status='open' AND b.status='open'
+         ORDER BY r.created_at DESC LIMIT 1) calendar_slot ON TRUE
        WHERE ${preparationCandidateSql()}
        ORDER BY d.created_at,d.id LIMIT $3 FOR UPDATE OF d SKIP LOCKED`,
       [target, channel, limit]

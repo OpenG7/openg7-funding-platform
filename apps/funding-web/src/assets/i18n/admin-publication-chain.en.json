@@ -1,0 +1,39 @@
+{
+  "formats": {
+    "collective_text": "Collective text",
+    "individual_text": "Individual text",
+    "individual_portrait": "Individual portrait",
+    "collective_composite": "Collective visual",
+    "image_collection": "Image collection"
+  },
+  "prepared": "Proposals received · content adoption remains separate",
+  "preparation": "Content preparation",
+  "calendar": "Calendrier AI",
+  "planning": "Proposes slots for social publication obligations",
+  "publication": "Publications",
+  "authority": "Delivery after reservation and exact content authorization",
+  "separate": "Reserving a date does not authorize delivery. Website presentation keeps its own visibility process.",
+  "unavailable": "Calendar AI observation unavailable. No scheduling state is inferred.",
+  "simulated": "Simulated Calendar AI",
+  "inference": "Calendar AI proposal",
+  "unobserved": "AI mode not observed",
+  "confirm": "Confirm this slot",
+  "confirmation": "Confirm this slot reservation for this obligation? Content must be authorized separately before delivery.",
+  "failed": "The reservation could not be confirmed. Reread the proposal before continuing.",
+  "uncertain": "The reservation result remains uncertain. Retain this request before making another reservation.",
+  "reconcile": "Check this reservation",
+  "partial": "Partial observations: an absent obligation is not considered scheduled.",
+  "refresh": "Refresh AI calendar",
+  "openPreflight": "Open Preflight preparation",
+  "openCalendar": "Open calendar",
+  "openPublications": "Open publications",
+  "states": {
+    "waiting": "Waiting for Calendar AI",
+    "processing": "Calendar AI processing",
+    "ready": "Slot proposed · confirmation required",
+    "reserved": "Reservation confirmed · content authorization remains separate",
+    "blocked": "Scheduling blocked · intervention required",
+    "obsolete": "Obsolete proposal",
+    "unavailable": "Scheduling not observed"
+  }
+}

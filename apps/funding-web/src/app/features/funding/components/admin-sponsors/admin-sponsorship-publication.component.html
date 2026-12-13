@@ -13,6 +13,12 @@
     </div>
   </header>
 
+  <openg7-admin-publication-chain
+    [contributionId]="dossier().contributionId"
+    [state]="tracking.workshop()"
+    (changed)="tracking.workshop.set($event)"
+  />
+
   @if (!accessDenied()) {
     <section class="services" aria-labelledby="publication-services-title">
       <h3 id="publication-services-title">

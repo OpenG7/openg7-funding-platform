@@ -4,6 +4,16 @@
     data-og7="publications-page"
     [attr.data-og7-view]="activeView()"
   >
+    @if (
+      activeView() === 'calendar' && calendarSponsorshipId();
+      as sponsorshipId
+    ) {
+      <openg7-admin-publication-chain
+        [contributionId]="sponsorshipId"
+        [autoRead]="true"
+        (changed)="load()"
+      />
+    }
     @if (activeView() !== 'overview') {
       <nav
         class="publication-breadcrumb"

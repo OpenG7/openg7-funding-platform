@@ -89,6 +89,7 @@ import { createAdminSponsorshipConsentHttpHandler } from '../admin-sponsorship-c
 import { createAdminPreflightWorkSessionsHttpHandler } from '../admin-preflight-work-sessions.http.js';
 import { createPreflightRehearsalHttpHandler } from '../preflight/rehearsal-routes.js';
 import { createPublicationWorkshopHttpHandler } from '../preflight/workshop-routes.js';
+import { confirmCalendarReservation } from '../preflight/calendar-confirmation.js';
 import { createSponsorshipCommitmentsHttpHandler } from '../sponsorship-commitments/admin-http.js';
 import { createSponsorshipTimingHttpHandler } from '../sponsorship-timing/admin-http.js';
 import { AdminStripeBackfillError } from '../admin-stripe-backfill.service.js';
@@ -624,6 +625,17 @@ export const createAdminHttpHandlers = ({
   const handlePublicationWorkshopRequest = createPublicationWorkshopHttpHandler(
     {
       publicBaseOrigin,
+      confirmCalendar:
+        dbPool && preflightConfig?.enabled && publicationAutomation?.feeds
+          ? (input, actor) =>
+              confirmCalendarReservation(
+                dbPool,
+                preflightConfig.tenantId,
+                input,
+                actor,
+                (db) => publicationAutomation.feeds!(db)
+              )
+          : undefined,
       service: publicationWorkshop ?? null,
       ensureAdminAuthorization,
       canManage: (request) =>

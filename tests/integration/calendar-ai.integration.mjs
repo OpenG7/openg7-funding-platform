@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import {
   createCalendarAiRelay,
   readCalendarAi
 } from '../../dist/apps/funding-api/src/preflight/calendar-ai.js';
 import { PublicationWorkshopService } from '../../dist/apps/funding-api/src/preflight/workshop.js';
+import { confirmCalendarReservation } from '../../dist/apps/funding-api/src/preflight/calendar-confirmation.js';
+import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+import { approveFixtureSubject } from './support/moderation-fixture.mjs';
 import { PreflightClientError } from '../../dist/apps/funding-api/src/preflight/client.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 import { recordFixtureSponsorshipAgreement } from './support/sponsorship-agreement-fixture.mjs';
@@ -205,6 +209,172 @@ test(
       ).rowCount,
       1
     );
+    const handoff = await fixture();
+    await tickJob(handoff.job.id);
+    let proposal = (await handoff.workshop.read(handoff.id)).proposal;
+    assert.ok(proposal);
+    const service = new PublicationAutomationService(
+      pool,
+      {},
+      {
+        SOCIAL_PUBLICATION_MODE: 'mock',
+        SOCIAL_PUBLICATION_WORKER_ENABLED: 'false'
+      }
+    );
+    // A running native planner must neither bypass AI nor overwrite the unadopted source baseline.
+    await service.prepare('openg7:facebook', 'synthetic-planner');
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT id FROM sponsor_publication_drafts WHERE contribution_id=$1',
+          [handoff.id]
+        )
+      ).rowCount,
+      0
+    );
+    await handoff.workshop.adopt(
+      {
+        contributionId: handoff.id,
+        proposalId: proposal.id,
+        expectedSourceVersion: proposal.sourceVersion,
+        requestId: randomUUID()
+      },
+      'synthetic-admin'
+    );
+    await approveFixtureSubject(pool, { type: 'sponsorship', id: handoff.id });
+    const planned = (await readCalendarAi(pool, config.tenantId, handoff.id))
+      .jobs[0];
+    assert.equal(
+      planned.state,
+      'review_ready',
+      'editorial adoption preserves an unchanged scheduling basis'
+    );
+    const slot = planned.slots[0];
+    assert.ok(slot.obligationId);
+    const input = {
+      contributionId: handoff.id,
+      jobId: planned.id,
+      obligationId: slot.obligationId,
+      optionId: slot.id,
+      planDigest: planned.planDigest,
+      requestId: randomUUID(),
+      confirmed: true
+    };
+    const feeds = (db) => service.feeds(db);
+    await assert.rejects(
+      confirmCalendarReservation(
+        pool,
+        config.tenantId,
+        { ...input, planDigest: '0'.repeat(64) },
+        'synthetic-admin',
+        feeds
+      ),
+      { code: 'CALENDAR_PLAN_CHANGED' }
+    );
+    await service.prepare('openg7:facebook', 'synthetic-planner');
+    assert.equal(
+      (
+        await pool.query(
+          `SELECT job.id FROM publication_deliveries job JOIN sponsor_publication_drafts draft ON draft.batch_id=job.batch_id WHERE draft.contribution_id=$1`,
+          [handoff.id]
+        )
+      ).rowCount,
+      0,
+      'no delivery before reservation confirmation'
+    );
+    let lostCommit = false;
+    const uncertainPool = {
+      query: (...args) => pool.query(...args),
+      async connect() {
+        const db = await pool.connect();
+        return {
+          release: (...args) => db.release(...args),
+          async query(sql, ...args) {
+            const result = await db.query(sql, ...args);
+            if (sql === 'COMMIT' && !lostCommit) {
+              lostCommit = true;
+              throw new Error('Synthetic lost commit response');
+            }
+            return result;
+          }
+        };
+      }
+    };
+    await Promise.all([
+      confirmCalendarReservation(
+        uncertainPool,
+        config.tenantId,
+        input,
+        'synthetic-admin',
+        feeds
+      ),
+      confirmCalendarReservation(
+        pool,
+        config.tenantId,
+        input,
+        'synthetic-admin',
+        feeds
+      )
+    ]);
+    assert.equal(
+      lostCommit,
+      true,
+      'The exact receipt reconciles an acknowledged commit with a lost response'
+    );
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT * FROM calendar_ai_reservations WHERE job_id=$1',
+          [planned.id]
+        )
+      ).rowCount,
+      1
+    );
+    await assert.rejects(
+      confirmCalendarReservation(
+        pool,
+        config.tenantId,
+        input,
+        'another-admin',
+        feeds
+      ),
+      { code: 'CALENDAR_REQUEST_CONFLICT' }
+    );
+    const confirmed = (await readCalendarAi(pool, config.tenantId, handoff.id))
+      .jobs[0].slots[0];
+    assert.equal(confirmed.reservation.startsAt, slot.startsAt);
+    await assert.rejects(
+      confirmCalendarReservation(
+        pool,
+        config.tenantId,
+        { ...input, requestId: randomUUID() },
+        'synthetic-admin',
+        feeds
+      ),
+      { code: 'CALENDAR_ALREADY_CONFIRMED' }
+    );
+    // Cadence edits after confirmation must not substitute a different execution date.
+    await pool.query(
+      "UPDATE publication_feeds SET weekdays='{0,1,2,3,4,5,6}',local_time='23:59' WHERE id='openg7:facebook'"
+    );
+    await service.prepare('openg7:facebook', 'synthetic-planner');
+    const deliveries = (
+      await pool.query(
+        `SELECT job.status,job.scheduled_at FROM publication_deliveries job JOIN sponsor_publication_drafts draft ON draft.batch_id=job.batch_id WHERE draft.contribution_id=$1`,
+        [handoff.id]
+      )
+    ).rows;
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].scheduled_at.toISOString(), slot.startsAt);
+    assert.equal(
+      deliveries[0].status,
+      'draft',
+      'reservation is not publication authorization'
+    );
+    // Restore the cadence for independent conflict and expiry cases below.
+    await pool.query(
+      "UPDATE publication_feeds SET weekdays='{2,4}',local_time='10:00' WHERE id='openg7:facebook'"
+    );
     await pool.query(
       'UPDATE fund_contributions SET public_display_consent=FALSE WHERE id=$1',
       [first.id]
@@ -275,5 +445,54 @@ test(
     const scoped = await readCalendarAi(pool, config.tenantId, randomUUID());
     assert.equal(scoped.jobs.length, 0);
     assert.equal((await readCalendarAi(pool, 'other-tenant')).jobs.length, 0);
+  }
+);
+
+test(
+  '079 preserves an existing legacy calendar job and adds no reservation or delivery',
+  { timeout: 120000 },
+  async (t) => {
+    const db = await startDisposablePostgres({ migrate: false });
+    t.after(db.stop);
+    const directory = new URL(
+      '../../apps/funding-api/migrations/',
+      import.meta.url
+    );
+    for (const file of (await readdir(directory))
+      .filter((f) => /^\d+_.+\.sql$/.test(f) && Number(f.slice(0, 3)) < 79)
+      .sort())
+      await db.pool.query(await readFile(new URL(file, directory), 'utf8'));
+    const id = (
+      await db.pool.query(
+        "INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status) VALUES('sponsorship_interest',1500,'CAD','pending') RETURNING id"
+      )
+    ).rows[0].id;
+    const schema = (await readdir(directory)).find((f) => f.startsWith('078_'));
+    assert.ok(schema);
+    const jobId = randomUUID();
+    await db.pool.query(
+      "INSERT INTO calendar_ai_jobs(id,tenant_id,contribution_id,parent_mission_id,origin,source_version,source_digest,state) VALUES($1,'synthetic-upgrade',$2,$3,'workshop',1,'legacy','queued')",
+      [jobId, id, randomUUID()]
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('079_calendar_ai_reservations.sql', directory),
+        'utf8'
+      )
+    );
+    const row = (
+      await db.pool.query('SELECT * FROM calendar_ai_jobs WHERE id=$1', [jobId])
+    ).rows[0];
+    assert.equal(row.requires_confirmation, false);
+    assert.equal(row.state, 'queued');
+    assert.equal(row.source_digest, 'legacy');
+    assert.equal(
+      (await db.pool.query('SELECT * FROM calendar_ai_reservations')).rowCount,
+      0
+    );
+    assert.equal(
+      (await db.pool.query('SELECT * FROM publication_deliveries')).rowCount,
+      0
+    );
   }
 );

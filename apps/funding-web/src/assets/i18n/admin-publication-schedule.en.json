@@ -71,7 +71,11 @@
       "duration_in_progress": "Promised display duration in progress",
       "publication_blocked": "Complete publication prerequisites",
       "commitment_blocked": "Review the agreement’s requirements",
-      "publication_cancelled": "Publication cancelled · review the decision"
+      "publication_cancelled": "Publication cancelled · review the decision",
+      "publication_calendar_pending": "Calendar AI is waiting or processing.",
+      "publication_calendar_confirmation_required": "Confirm the slot proposed by Calendar AI.",
+      "publication_calendar_reserved": "Slot confirmed. The platform prepares publication at that date.",
+      "publication_calendar_blocked": "AI scheduling needs review before continuing."
     }
   },
   "paymentJourney": {
@@ -85,7 +89,11 @@
       "publication_worker_disabled": "The worker is stopped. Review its settings before resuming authorized publications.",
       "publication_simulation": "The simulation is complete. Authorize an actual publication to deliver the promised benefit.",
       "publication_failed": "Publication failed. Review the result and recovery conditions without republishing benefits already delivered.",
-      "publication_uncertain": "The publication result is uncertain. Reconcile it before any new attempt."
+      "publication_uncertain": "The publication result is uncertain. Reconcile it before any new attempt.",
+      "publication_calendar_pending": "Calendar AI is waiting or processing.",
+      "publication_calendar_confirmation_required": "Confirm the slot proposed by Calendar AI.",
+      "publication_calendar_reserved": "Slot confirmed. The platform prepares publication at that date.",
+      "publication_calendar_blocked": "AI scheduling needs review before continuing."
     },
     "platformWaiting": "The platform handles the scheduled publication and confirms delivery after success. You can refresh its status.",
     "viewWaiting": "View publication"

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import {
   publicationFeedSettingsSnapshot,
+  calendarAiObligationState,
   type PublicationAutomationState,
   type PublicationDelivery,
   type PublicationFeedId,
@@ -25,6 +26,8 @@ type Phase =
   | 'review'
   | 'preparing'
   | 'adoption'
+  | 'calendar_waiting'
+  | 'calendar'
   | 'scheduling'
   | 'authorization'
   | 'sending'
@@ -62,6 +65,25 @@ export class AdminSandboxFlowService {
   readonly checkpoint = signal<Checkpoint | null>(null);
   readonly workshop = signal<PublicationWorkshopState | null>(null);
   readonly deliveries = signal<readonly PublicationDelivery[]>([]);
+  readonly calendarReservations = computed(() => {
+    const observation = this.workshop()?.calendarAi;
+    const ids = new Set(
+      observation?.jobs.flatMap(
+        (job) =>
+          job.obligationIds ??
+          job.slots.flatMap((s) => (s.obligationId ? [s.obligationId] : []))
+      ) ?? []
+    );
+    return [...ids]
+      .map((id) => calendarAiObligationState(observation, id))
+      .filter(
+        (s) =>
+          s.state === 'reserved' &&
+          s.job?.simulated === true &&
+          s.slot?.publicationFormat === 'individual_text' &&
+          s.slot?.reservation
+      );
+  });
   private readonly profileReady = signal(false);
   private readonly reviewReady = signal(false);
   private readonly adopted = computed(() => {
@@ -93,7 +115,12 @@ export class AdminSandboxFlowService {
     { id: 'profile', done: this.profileReady() },
     { id: 'review', done: this.reviewReady() },
     { id: 'preflight', done: !!this.adopted() },
-    { id: 'schedule', done: this.deliveries().length === 2 },
+    {
+      id: 'schedule',
+      done: feeds.every((feed) =>
+        this.calendarReservations().some((s) => s.slot?.feedId === feed)
+      )
+    },
     {
       id: 'authorization',
       done:
@@ -127,6 +154,8 @@ export class AdminSandboxFlowService {
         '&publicationReturn=' +
         id
       );
+    if (this.phase() === 'calendar' || this.phase() === 'calendar_waiting')
+      return '/admin/fundraiser/publications/calendar?sponsorshipId=' + id;
     if (
       this.phase() === 'authorization' ||
       this.phase() === 'sending' ||
@@ -418,6 +447,30 @@ export class AdminSandboxFlowService {
         adopted.provenance.provider !== 'mock'
       )
         throw new Error('FLOW_UNAVAILABLE');
+      if (
+        !feeds.every((feed) =>
+          this.calendarReservations().some((s) => s.slot?.feedId === feed)
+        )
+      ) {
+        const calendar = workshop.calendarAi;
+        const current =
+          calendar?.jobs.filter((job) => !['obsolete'].includes(job.state)) ??
+          [];
+        if (
+          !calendar?.available ||
+          (calendar.jobs.length > 0 && current.length === 0) ||
+          current.some(
+            (job) => job.simulated === false || job.state === 'blocked'
+          )
+        )
+          throw new Error('FLOW_UNAVAILABLE');
+        this.phase.set(
+          current.some((job) => job.state === 'review_ready')
+            ? 'calendar'
+            : 'calendar_waiting'
+        );
+        return;
+      }
       // Keep an open human review stable during the periodic observation.
       if (!['authorization', 'sending'].includes(this.phase()))
         this.phase.set('scheduling');
@@ -439,22 +492,14 @@ export class AdminSandboxFlowService {
           return;
         }
         if (feed.paused || !feed.autoPrepare) {
-          const time = new Date(Date.now() + 2 * 60000)
-            .toISOString()
-            .slice(11, 16);
           await once('settings-' + feedId, () =>
             this.admin.publicationAutomation({
               action: 'settings',
               expectedSettings: publicationFeedSettingsSnapshot(feed),
               settings: {
-                id: feedId,
+                ...publicationFeedSettingsSnapshot(feed),
                 paused: false,
-                autoPrepare: true,
-                timezone: 'UTC',
-                weekdays: [0, 1, 2, 3, 4, 5, 6],
-                localTime: time,
-                capacity: 2,
-                horizonDays: 7
+                autoPrepare: true
               }
             })
           );
@@ -494,25 +539,17 @@ export class AdminSandboxFlowService {
         throw new Error('FLOW_UNCERTAIN');
       this.deliveries.set(jobs);
       if (jobs.length !== 2) return; // Native planner owns creation and obligation binding.
-      for (const job of jobs) {
-        if (
-          job.status === 'draft' &&
-          Date.parse(job.scheduledAt) > Date.now() + 5 * 60000
-        ) {
-          await once('date-' + job.id, () =>
-            this.admin.publicationAutomation({
-              action: 'edit',
-              id: job.id,
-              version: job.version,
-              message: job.message,
-              scheduledAt: new Date(Date.now() + 2 * 60000).toISOString(),
-              mediaId: job.mediaId,
-              publicationFormat: job.publicationFormat
-            })
-          );
-          return;
-        }
-      }
+      if (
+        jobs.some(
+          (job) =>
+            !this.calendarReservations().some(
+              (s) =>
+                s.slot?.feedId === job.feedId &&
+                s.slot.reservation?.startsAt === job.scheduledAt
+            )
+        )
+      )
+        throw new Error('FLOW_UNAVAILABLE');
       if (jobs.some((job) => job.status === 'draft')) {
         this.phase.set('authorization');
         return;

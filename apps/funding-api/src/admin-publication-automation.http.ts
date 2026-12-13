@@ -18,7 +18,7 @@ export type AdminPublicationAutomationHttpPort = Pick<
   Partial<
     Pick<
       PublicationAutomationService,
-      'imagePreview' | 'reliabilityIncidents' | 'workerActivity'
+      'imagePreview' | 'reliabilityIncidents' | 'workerActivity' | 'feeds'
     >
   >;
 

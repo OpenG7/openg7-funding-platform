@@ -164,6 +164,14 @@
             }}
           </button>
         }
+      } @else if (stage === 'calendar') {
+        <openg7-admin-publication-chain
+          [contributionId]="flow.checkpoint()!.contributionId"
+          [state]="flow.workshop()"
+          [simulatedOnly]="true"
+          [publicationFormat]="'individual_text'"
+          (changed)="flow.workshop.set($event); flow.advance()"
+        />
       } @else if (stage === 'adoption') {
         @if (dossier(); as dossier) {
           <openg7-admin-publication-workshop

@@ -6,6 +6,11 @@ import type {
   SponsorshipPublicationWorkflowStep
 } from '@openg7/funding-core';
 
+import {
+  calendarAiObligationState,
+  type CalendarAiObservation
+} from '../../../packages/funding-core/src/index.js';
+
 import { hasQualifiedSponsorshipFulfilment } from './sponsorship-progress-evidence.js';
 
 const step = (
@@ -29,7 +34,8 @@ export function projectSponsorshipPublicationWorkflow(
   publications: readonly SponsorshipProgressPublication[],
   blockers: readonly string[] = [],
   now = new Date(),
-  qualifiedEvidenceIds: readonly string[] = []
+  qualifiedEvidenceIds: readonly string[] = [],
+  calendarAi?: CalendarAiObservation
 ): SponsorshipPublicationWorkflow {
   if (
     commitment?.state !== 'active' ||
@@ -90,6 +96,13 @@ export function projectSponsorshipPublicationWorkflow(
             (item.deliveryStatus === 'rejected' || item.status === 'rejected')
         );
       const status = publication?.deliveryStatus;
+      const calendar =
+        obligation.channel === 'website'
+          ? null
+          : calendarAiObligationState(calendarAi, obligation.id);
+      const assisted =
+        !publication?.deliveryId &&
+        calendar?.job?.requiresConfirmation === true;
       let current: SponsorshipPublicationWorkflowStep;
       if (status === 'uncertain')
         current = step('uncertain', 'publication_uncertain');
@@ -113,6 +126,20 @@ export function projectSponsorshipPublicationWorkflow(
         current = step('blocked', 'publication_failed');
       else if (status === 'publishing')
         current = step('waiting', 'publication_publishing', 'platform');
+      else if (assisted && calendar?.state === 'reserved')
+        current = step('waiting', 'publication_calendar_reserved', 'platform');
+      else if (assisted && calendar?.state === 'ready')
+        current = step(
+          'action_required',
+          'publication_calendar_confirmation_required'
+        );
+      else if (
+        assisted &&
+        ['blocked', 'obsolete'].includes(calendar?.state ?? '')
+      )
+        current = step('blocked', 'publication_calendar_blocked');
+      else if (assisted)
+        current = step('waiting', 'publication_calendar_pending', 'platform');
       else if (publication?.feedPaused && status === 'approved')
         current = step('blocked', 'publication_paused');
       else if (publication?.workerEnabled === false && status === 'approved')

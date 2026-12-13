@@ -152,7 +152,14 @@
     "simulated": "Simulation",
     "empty": "Aucune prestation de publication",
     "agreement_unknown": "Accord à vérifier",
-    "agreement_unconfirmed": "Accord à confirmer"
+    "agreement_unconfirmed": "Accord à confirmer",
+    "calendar_waiting": "En attente du Calendrier AI",
+    "calendar_processing": "Calendrier AI en cours",
+    "calendar_ready": "Créneau proposé · confirmation requise",
+    "calendar_reserved": "Réservation confirmée · contenu à autoriser séparément",
+    "calendar_blocked": "Planification bloquée · intervention requise",
+    "calendar_obsolete": "Proposition obsolète",
+    "calendar_unavailable": "Planification non observée"
   },
   "help": {
     "exception": "Un blocage nécessite une intervention. Consultez la prestation concernée ou complétez son prérequis dans le dossier.",

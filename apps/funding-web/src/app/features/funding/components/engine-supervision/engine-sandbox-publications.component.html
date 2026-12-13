@@ -8,6 +8,14 @@
     {{ t('owner') }}
   </p>
   @if (monitor(); as monitor) {
+    <openg7-admin-publication-chain
+      [contributionId]="contributionId()"
+      [state]="tracking.workshop()"
+      [simulatedOnly]="true"
+      [illustrated]="true"
+      [preflightMotorState]="motorState()"
+      (changed)="tracking.workshop.set($event)"
+    />
     @if (monitor.agreementState === 'ready') {
       <div class="production-machine" [attr.data-active]="productionActive()">
         <section class="publication-conveyor" [attr.aria-label]="t('conveyor')">
@@ -26,7 +34,7 @@
               @for (row of monitor.rows; track row.obligation.id) {
                 <a
                   class="publication-shortcut"
-                  [routerLink]="path"
+                  [routerLink]="destination(row)"
                   [queryParams]="params(row)"
                   [attr.data-og7-id]="row.obligation.id"
                   data-og7="sandbox-publication-shortcut"
@@ -119,16 +127,13 @@
             <span class="conveyor-wheel"></span>
           </div>
         </section>
-        <section
-          class="preflight-turbine"
+        <details
+          class="preflight-diagnostics"
           [attr.aria-label]="t('turbine')"
           data-og7="sandbox-preflight-machine"
           [attr.data-state]="motorState()"
         >
-          <div class="turbine-visual">
-            <openg7-engine-motor symbol="PF" [state]="motorState()" />
-            <strong class="turbine-name">PREFLIGHT</strong>
-          </div>
+          <summary>{{ t('diagnostics') }}</summary>
           <div class="turbine-health">
             <p data-og7="sandbox-preflight-health">
               <openg7-status-light
@@ -148,7 +153,7 @@
             [queryParams]="workshopParams()"
             >{{ t('openTurbine') }} <openg7-admin-icon name="arrow"
           /></a>
-        </section>
+        </details>
       </div>
       <section
         class="production-progress"

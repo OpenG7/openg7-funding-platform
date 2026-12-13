@@ -26,11 +26,13 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
+import { AdminPublicationChainComponent } from './admin-publication-chain.component.js';
+
 /** Dossier organism: private proposals and adoption into Funding's existing drafts. */
 @Component({
   selector: 'openg7-admin-publication-workshop',
   standalone: true,
-  imports: [RouterLink, AdminIconComponent],
+  imports: [RouterLink, AdminIconComponent, AdminPublicationChainComponent],
   templateUrl: './admin-publication-workshop.component.html',
   styleUrls: [
     '../admin-ui/admin-controls.css',
@@ -382,7 +384,14 @@ export class AdminPublicationWorkshopComponent {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    if (!this.current(this.generation) || !this.running() || this.busy())
+    const calendarRunning = this.data()?.calendarAi?.jobs.some((job) =>
+      ['queued', 'processing', 'waiting'].includes(job.state)
+    );
+    if (
+      !this.current(this.generation) ||
+      (!this.running() && !calendarRunning) ||
+      this.busy()
+    )
       return;
     this.pollStarted ||= Date.now();
     if (Date.now() - this.pollStarted > 120000) return;

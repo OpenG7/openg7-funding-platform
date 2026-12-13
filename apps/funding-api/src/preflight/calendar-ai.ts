@@ -14,6 +14,16 @@ import { recurrenceTimes } from '../publication-automation/policy.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
 
 import { loadWorkshopSource, workshopDigest } from './workshop-source.js';
+import {
+  calendarObligationMatches,
+  calendarSourceBasis,
+  loadCalendarSource,
+  type CalendarSourceBasis
+} from './calendar-basis.js';
+import {
+  emptyCalendarRecurrenceSql,
+  sharedCalendarSlotSql
+} from './calendar-reservation-policy.js';
 import { readFundingSource } from './repository.js';
 import { snapshotHash } from './source.js';
 import { parseValidatedPreparation } from './result-import.js';
@@ -23,7 +33,7 @@ import type { EnabledPreflightConfig } from './config.js';
 import type { PreflightTransport } from './worker.js';
 
 type Db = Pick<PoolClient, 'query'>;
-interface Job {
+export interface CalendarJob {
   id: string;
   tenant_id: string;
   parent_mission_id: string;
@@ -38,7 +48,19 @@ interface Job {
   attempts: number;
   claim_token: string;
   error_code: string | null;
+  basis_digest?: string | null;
+  source_basis?: CalendarSourceBasis | null;
+  requires_confirmation?: boolean;
+  updated_at?: Date;
 }
+type Job = CalendarJob;
+export const calendarPlanDigest = (job: CalendarJob): string =>
+  workshopDigest({
+    id: job.id,
+    basis: job.basis_digest ?? job.source_digest,
+    plan: job.plan,
+    settings: job.payload?.input.calendarFeedDigest
+  });
 class CalendarError extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -93,12 +115,40 @@ export function validateCalendarPlan(
     }))
   };
 }
-async function currentSource(db: Db, job: Job) {
-  const source = await loadWorkshopSource(db, job.contribution_id);
+export async function currentCalendarSource(
+  db: Db,
+  job: Job,
+  obligationId?: string
+) {
+  const source = await loadCalendarSource(db, job.contribution_id);
   requireCalendar(
     source.active && source.publicConsent,
     'CALENDAR_SOURCE_OBSOLETE'
   );
+  if (job.basis_digest) {
+    const current = calendarSourceBasis(source);
+    const eligible = source.destinations.filter((d) =>
+      calendarObligationMatches(job.source_basis, current, d.obligationId)
+    );
+    requireCalendar(
+      obligationId
+        ? eligible.some((d) => d.obligationId === obligationId)
+        : eligible.length > 0,
+      'CALENDAR_SOURCE_OBSOLETE'
+    );
+    const imported =
+      job.origin === 'workshop'
+        ? await db.query(
+            `SELECT id FROM preflight_workshop_proposals WHERE tenant_id=$1 AND mission_id=$2::uuid AND contribution_id=$3::uuid LIMIT 1`,
+            [job.tenant_id, job.parent_mission_id, job.contribution_id]
+          )
+        : await db.query(
+            `SELECT mission_id FROM preflight_preparations WHERE tenant_id=$1 AND mission_id=$2::uuid LIMIT 1`,
+            [job.tenant_id, job.parent_mission_id]
+          );
+    requireCalendar(imported.rowCount, 'CALENDAR_SOURCE_OBSOLETE');
+    return { ...source, destinations: eligible };
+  }
   if (job.origin === 'workshop') {
     requireCalendar(
       source.digest === job.source_digest,
@@ -128,9 +178,20 @@ async function currentSource(db: Db, job: Job) {
       'CALENDAR_SOURCE_OBSOLETE'
     );
   }
-  return source;
+  return {
+    ...source,
+    destinations: (
+      await loadWorkshopSource(db, job.contribution_id)
+    ).destinations.map((d) => ({
+      ...d,
+      publicationFormat: source.destinations.find(
+        (s) => s.obligationId === d.obligationId
+      )?.publicationFormat
+    }))
+  };
 }
-async function feedSettings(db: Db) {
+const currentSource = currentCalendarSource;
+export async function calendarFeedSettings(db: Db) {
   return (
     await db.query<
       PublicationFeedSettings & { id: CalendarAiOption['feedId'] }
@@ -138,6 +199,43 @@ async function feedSettings(db: Db) {
       `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays" FROM publication_feeds ORDER BY id`
     )
   ).rows;
+}
+const feedSettings = calendarFeedSettings;
+
+/** One dossier cannot promise two incompatible passages at the same feed/date. Keep at least one authoritative option per item. */
+export function allocateCalendarOptions(
+  items: CalendarAiContext['items']
+): CalendarAiContext['items'] {
+  const owners = new Map<string, string>();
+  const key = (option: CalendarAiOption) =>
+    option.feedId + '@' + option.startsAt;
+  const visit = (id: string, seen: Set<string>): boolean => {
+    const item = items.find((i) => i.id === id)!;
+    for (const option of item.options) {
+      const at = key(option);
+      if (seen.has(at)) continue;
+      seen.add(at);
+      const previous = owners.get(at);
+      if (!previous || visit(previous, seen)) {
+        owners.set(at, id);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const item of [...items].sort(
+    (a, b) => a.options.length - b.options.length
+  ))
+    requireCalendar(visit(item.id, new Set()), 'CALENDAR_NO_AVAILABLE_SLOT');
+  for (const item of items)
+    for (const option of item.options)
+      if (!owners.has(key(option))) owners.set(key(option), item.id);
+  return items.map((item) => ({
+    ...item,
+    options: item.options.filter(
+      (option) => owners.get(key(option)) === item.id
+    )
+  }));
 }
 async function prepareRequest(
   db: Db,
@@ -148,7 +246,7 @@ async function prepareRequest(
   const feeds = await feedSettings(db);
   const occupied = (
     await db.query<{ feed_target: string; channel: string; starts_at: Date }>(
-      `SELECT feed_target,channel,starts_at FROM publication_slots WHERE status<>'cancelled' AND starts_at>NOW() AND starts_at<NOW()+INTERVAL '29 days'`
+      `SELECT feed_target,channel,starts_at FROM publication_slots s WHERE status<>'cancelled' AND starts_at>NOW() AND starts_at<NOW()+INTERVAL '29 days' AND NOT ${emptyCalendarRecurrenceSql()}`
     )
   ).rows;
   const used = (
@@ -178,6 +276,21 @@ async function prepareRequest(
         [destination.obligationId]
       )
     ).rows[0]?.due_at;
+    const shared = (
+      await db.query<{ id: string; starts_at: Date; timezone: string }>(
+        `SELECT s.id,s.starts_at,s.timezone FROM publication_slots s WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at>NOW() AND s.starts_at<NOW()+INTERVAL '29 days'
+       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT 4`,
+        [
+          destination.target,
+          destination.destination,
+          destination.publicationFormat ??
+            (destination.format === 'individual'
+              ? 'individual_text'
+              : 'collective_text'),
+          job.contribution_id
+        ]
+      )
+    ).rows;
     const options: CalendarAiOption[] = fixed.length
       ? fixed.map((s) => ({
           id: 'fixed-' + s.id,
@@ -185,27 +298,34 @@ async function prepareRequest(
           feedId,
           timezone: s.timezone
         }))
-      : recurrenceTimes(feed!, new Date())
-          .filter(
-            (at) =>
-              !occupied.some(
-                (s) =>
-                  s.feed_target === destination.target &&
-                  s.channel === destination.destination &&
-                  s.starts_at.toISOString() === at
-              ) &&
-              !used.some(
-                (d) =>
-                  d.feed_id === feedId && d.scheduled_at.toISOString() === at
-              )
-          )
-          .slice(0, 4)
-          .map((at) => ({
-            id: workshopDigest({ feedId, at }).slice(0, 32),
-            startsAt: at,
+      : [
+          ...shared.map((s) => ({
+            id: 'shared-' + s.id,
+            startsAt: s.starts_at.toISOString(),
             feedId,
-            timezone: feed!.timezone
-          }));
+            timezone: s.timezone
+          })),
+          ...recurrenceTimes(feed!, new Date())
+            .filter(
+              (at) =>
+                !occupied.some(
+                  (s) =>
+                    s.feed_target === destination.target &&
+                    s.channel === destination.destination &&
+                    s.starts_at.toISOString() === at
+                ) &&
+                !used.some(
+                  (d) =>
+                    d.feed_id === feedId && d.scheduled_at.toISOString() === at
+                )
+            )
+            .map((at) => ({
+              id: workshopDigest({ feedId, at }).slice(0, 32),
+              startsAt: at,
+              feedId,
+              timezone: feed!.timezone
+            }))
+        ].slice(0, 4);
     if (deadline)
       options.splice(
         0,
@@ -223,7 +343,9 @@ async function prepareRequest(
     items.length > 0 && items.length <= 20,
     'CALENDAR_NO_SOCIAL_DESTINATIONS'
   );
-  const calendarContext: CalendarAiContext = { items };
+  const calendarContext: CalendarAiContext = {
+    items: allocateCalendarOptions(items)
+  };
   return {
     schemaVersion: '1.0',
     missionId: job.id,
@@ -320,7 +442,7 @@ export function createCalendarAiRelay(
             'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
             [job.contribution_id]
           );
-          await currentSource(db, job);
+          const current = await currentSource(db, job);
           requireCalendar(
             workshopDigest(await feedSettings(db)) ===
               payload.input.calendarFeedDigest,
@@ -330,6 +452,12 @@ export function createCalendarAiRelay(
             const context = payload.input
               .calendarContext as unknown as CalendarAiContext;
             for (const selection of plan.selections) {
+              if (
+                !current.destinations.some(
+                  (d) => d.obligationId === selection.itemId
+                )
+              )
+                continue;
               const option = context.items
                 .find((i) => i.id === selection.itemId)!
                 .options.find((o) => o.id === selection.optionId)!;
@@ -353,9 +481,25 @@ export function createCalendarAiRelay(
                   [option.id.slice(6), option.startsAt, selection.itemId]
                 );
                 requireCalendar(same.rowCount, 'CALENDAR_FIXED_SLOT_CHANGED');
+              } else if (option.id.startsWith('shared-')) {
+                const destination = current.destinations.find(
+                  (d) => d.obligationId === selection.itemId
+                )!;
+                const shared = await db.query(
+                  `SELECT s.id FROM publication_slots s WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.feed_target=$3 AND s.channel=$4 AND ${sharedCalendarSlotSql('$5', '$6')}`,
+                  [
+                    option.id.slice(7),
+                    option.startsAt,
+                    destination.target,
+                    destination.destination,
+                    destination.publicationFormat ?? 'collective_text',
+                    job.contribution_id
+                  ]
+                );
+                requireCalendar(shared.rowCount, 'CALENDAR_SLOT_CONFLICT');
               } else {
                 const occupied = await db.query(
-                  `SELECT id FROM publication_slots WHERE feed_target=split_part($1,':',1) AND channel=split_part($1,':',2) AND starts_at=$2::timestamptz AND status<>'cancelled' UNION ALL SELECT id FROM publication_deliveries WHERE feed_id=$1 AND scheduled_at=$2::timestamptz AND status NOT IN ('cancelled','failed')`,
+                  `SELECT id FROM publication_slots s WHERE feed_target=split_part($1,':',1) AND channel=split_part($1,':',2) AND starts_at=$2::timestamptz AND status<>'cancelled' AND NOT ${emptyCalendarRecurrenceSql()} UNION ALL SELECT id FROM publication_deliveries WHERE feed_id=$1 AND scheduled_at=$2::timestamptz AND status NOT IN ('cancelled','failed')`,
                   [option.feedId, option.startsAt]
                 );
                 requireCalendar(!occupied.rowCount, 'CALENDAR_SLOT_CONFLICT');
@@ -413,7 +557,7 @@ export function createCalendarAiRelay(
   };
 }
 export async function readCalendarAi(
-  pool: Pool | null,
+  pool: Db | null,
   tenantId: string,
   contributionId?: string
 ): Promise<CalendarAiObservation> {
@@ -424,9 +568,35 @@ export async function readCalendarAi(
       [tenantId, contributionId ?? null]
     )
   ).rows;
+  const reservations = (
+    await pool.query<{
+      job_id: string;
+      basis_digest: string | null;
+      source_basis: CalendarSourceBasis;
+      obligation_id: string;
+      slot_id: string;
+      batch_id: string;
+      created_at: Date;
+      starts_at: Date;
+    }>(
+      `SELECT r.job_id,j.basis_digest,j.source_basis,r.obligation_id,r.slot_id,r.batch_id,r.created_at,s.starts_at
+    FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
+    JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
+    WHERE r.tenant_id=$1 AND ($2::uuid IS NULL OR r.contribution_id=$2::uuid)
+      AND r.contribution_id=ANY($3::uuid[])
+      AND s.status<>'cancelled' AND b.status<>'cancelled'
+    ORDER BY r.created_at DESC`,
+      [
+        tenantId,
+        contributionId ?? null,
+        [...new Set(rows.map((j) => j.contribution_id))]
+      ]
+    )
+  ).rows;
+  const sources = new Map<string, CalendarSourceBasis>();
   for (const job of rows) {
     try {
-      await currentSource(pool, job);
+      sources.set(job.id, calendarSourceBasis(await currentSource(pool, job)));
     } catch (error) {
       if (error instanceof CalendarError) job.state = 'obsolete';
       else throw error;
@@ -438,6 +608,20 @@ export async function readCalendarAi(
     jobs: rows.slice(0, 20).map((job) => ({
       id: job.id,
       contributionId: job.contribution_id,
+      parentMissionId: job.parent_mission_id,
+      sourceVersion: job.source_version,
+      observedAt: job.updated_at?.toISOString(),
+      planDigest: job.plan ? calendarPlanDigest(job) : null,
+      requiresConfirmation: job.requires_confirmation === true,
+      obligationIds:
+        (
+          job.payload?.input.calendarContext as unknown as
+            CalendarAiContext | undefined
+        )?.items.map((i) => i.id) ??
+        job.source_basis?.destinations
+          .filter((d) => d.destination !== 'website')
+          .map((d) => d.obligationId) ??
+        [],
       state:
         job.state as import('@openg7/funding-core').CalendarAiJobView['state'],
       errorCode: job.error_code,
@@ -451,9 +635,60 @@ export async function readCalendarAi(
               ).items
                 .find((i) => i.id === s.itemId)!
                 .options.find((o) => o.id === s.optionId)!,
-              reason: s.reason
+              reason: s.reason,
+              obligationId: s.itemId,
+              publicationFormat:
+                job.source_basis?.destinations.find(
+                  (d) => d.obligationId === s.itemId
+                )?.publicationFormat ??
+                sources
+                  .get(job.id)
+                  ?.destinations.find((d) => d.obligationId === s.itemId)
+                  ?.publicationFormat,
+              obsolete:
+                !!job.source_basis &&
+                !calendarObligationMatches(
+                  job.source_basis,
+                  sources.get(job.id),
+                  s.itemId
+                ),
+              reservation: (() => {
+                const r = reservations.find(
+                  (r) =>
+                    r.obligation_id === s.itemId &&
+                    calendarObligationMatches(
+                      r.source_basis,
+                      sources.get(job.id),
+                      s.itemId
+                    )
+                );
+                return r
+                  ? {
+                      slotId: r.slot_id,
+                      batchId: r.batch_id,
+                      confirmedAt: r.created_at.toISOString(),
+                      startsAt: r.starts_at.toISOString()
+                    }
+                  : null;
+              })()
             }))
           : []
     }))
   };
+}
+
+/** Exact dossier observation for private progress. Ambiguous tenant ownership is never aggregated. */
+export async function readDossierCalendarAi(
+  db: Db,
+  contributionId: string
+): Promise<CalendarAiObservation> {
+  const tenants = (
+    await db.query<{ tenant_id: string }>(
+      'SELECT DISTINCT tenant_id FROM calendar_ai_jobs WHERE contribution_id=$1::uuid AND requires_confirmation LIMIT 2',
+      [contributionId]
+    )
+  ).rows;
+  if (tenants.length > 1) return { available: false, jobs: [], partial: true };
+  if (!tenants[0]) return { available: true, jobs: [], partial: false };
+  return readCalendarAi(db, tenants[0].tenant_id, contributionId);
 }

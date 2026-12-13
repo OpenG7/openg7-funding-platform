@@ -30,6 +30,7 @@ export interface SponsorshipGoldenPathService {
 
 /** A dossier snapshot derived from existing owners; never a persisted workflow. */
 export interface SponsorshipGoldenPath {
+  readonly calendarAi?: import('./calendar-ai.js').CalendarAiObservation;
   readonly contributionId: string;
   readonly reference: string;
   readonly observedAt: string;

@@ -39,6 +39,9 @@ for (const language of ['fr-CA', 'en']) {
       await expect(line.locator('[aria-pressed="true"]')).toHaveCount(0);
       await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(4);
       await expect(
+        page.locator('[data-og7="engine-light-legend"]')
+      ).toHaveCount(1);
+      await expect(
         page.locator('[data-og7="engine-secondary-supervision"]')
       ).not.toHaveAttribute('open', '');
       expect(

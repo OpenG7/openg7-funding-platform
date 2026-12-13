@@ -23,6 +23,75 @@ const publication = (obligation, deliveryStatus, changes = {}) => ({
   ...changes
 });
 
+test('assisted progress assigns calendar waiting to the platform and reservation confirmation to an administrator', () => {
+  const commitment = agreement();
+  for (const [jobState, reserved, reason, responsibility] of [
+    ['queued', false, 'publication_calendar_pending', 'platform'],
+    [
+      'review_ready',
+      false,
+      'publication_calendar_confirmation_required',
+      'admin'
+    ],
+    ['review_ready', true, 'publication_calendar_reserved', 'platform'],
+    ['blocked', false, 'publication_calendar_blocked', 'admin']
+  ]) {
+    const calendar = {
+      available: true,
+      partial: false,
+      jobs: [
+        {
+          id: 'job',
+          contributionId: commitment.contributionId,
+          state: jobState,
+          requiresConfirmation: true,
+          obligationIds: commitment.obligations.map((o) => o.id),
+          slots:
+            jobState === 'review_ready'
+              ? commitment.obligations.map((o) => ({
+                  id: 'option-' + o.id,
+                  obligationId: o.id,
+                  startsAt: '2030-01-01T12:00:00Z',
+                  feedId: 'openg7:' + o.channel,
+                  timezone: 'UTC',
+                  reason: 'Synthetic',
+                  reservation: reserved
+                    ? {
+                        slotId: 'slot',
+                        batchId: 'batch',
+                        startsAt: '2030-01-01T12:00:00Z',
+                        confirmedAt: '2026-12-13T12:00:00Z'
+                      }
+                    : null
+                }))
+              : []
+        }
+      ]
+    };
+    const workflow = project(commitment, [], [], new Date(), [], calendar);
+    assert.equal(workflow.reason, reason);
+    assert.equal(workflow.responsibility, responsibility);
+    const authorized = project(
+      commitment,
+      commitment.obligations.map((o) => publication(o, 'approved')),
+      [],
+      new Date(),
+      [],
+      calendar
+    );
+    assert.equal(
+      authorized.reason,
+      'publication_scheduled',
+      'existing authorized deliveries keep their native execution'
+    );
+  }
+  assert.equal(
+    project(commitment, []).reason,
+    'publication_preparation_required',
+    'manual preparations retain their policy'
+  );
+});
+
 test('the platform owns scheduled, executing and bounded retry work without claiming fulfilment', () => {
   for (const [status, changes, reason] of [
     ['approved', {}, 'publication_scheduled'],

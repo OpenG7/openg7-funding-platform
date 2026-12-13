@@ -11,6 +11,7 @@ import { withPostgresTransaction } from '../postgres-transaction.js';
 import { lockModerationDependencies } from '../moderation/content.js';
 
 import { enqueueCalendarAi } from './calendar-ai-queue.js';
+import { readCalendarAi } from './calendar-ai.js';
 import { PreflightClient, PreflightClientError } from './client.js';
 import { readConnectorSetting } from './activation-settings.js';
 import { enqueueWorkshopMission } from './workshop-queue.js';
@@ -96,6 +97,7 @@ export class PublicationWorkshopService {
           }>(`WITH expected(name,mutable) AS (VALUES
         ('preflight_workshop_events',true),('preflight_workshop_missions',true),('preflight_workshop_proposals',false),
         ('preflight_workshop_requests',false),('preflight_workshop_adoptions',false),
+        ('calendar_ai_jobs',true),('calendar_ai_reservations',false),
         ('preflight_sources',true),('preflight_missions',true),('preflight_preparations',true),('preflight_outbox',true))
         SELECT bool_and(COALESCE(c.oid IS NOT NULL AND has_table_privilege(current_user,c.oid,'SELECT')
           AND has_table_privilege(current_user,c.oid,'INSERT')
@@ -178,6 +180,11 @@ export class PublicationWorkshopService {
     return {
       contributionId,
       enabled: true,
+      calendarAi: await readCalendarAi(
+        db,
+        this.config.tenantId,
+        contributionId
+      ),
       ...(this.config.editorialConnector
         ? {
             transport: { mode: 'connector' as const, enabled: transportEnabled }

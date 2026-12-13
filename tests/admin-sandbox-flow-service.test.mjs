@@ -55,7 +55,31 @@ function fixture() {
     canPrepare: true,
     sourceVersion: 1,
     mission: null,
-    proposal: null
+    proposal: null,
+    calendarAi: {
+      available: true,
+      partial: false,
+      jobs: [
+        {
+          id: 'synthetic-calendar',
+          contributionId: id,
+          state: 'review_ready',
+          requiresConfirmation: true,
+          simulated: true,
+          obligationIds: ['facebook-obligation', 'linkedin-obligation'],
+          errorCode: null,
+          slots: ['facebook', 'linkedin'].map((channel) => ({
+            id: 'option-' + channel,
+            publicationFormat: 'individual_text',
+            obligationId: channel + '-obligation',
+            feedId: 'openg7:' + channel,
+            startsAt: new Date(Date.now() + 3600000).toISOString(),
+            timezone: 'America/Toronto',
+            reason: 'Synthetic proposal'
+          }))
+        }
+      ]
+    }
   };
   const state = {
     feeds: ['openg7:facebook', 'openg7:linkedin'].map((id) => ({
@@ -179,6 +203,60 @@ function fixture() {
   };
 }
 
+function reserveCalendar(f) {
+  for (const slot of f.workshop.calendarAi.jobs[0].slots)
+    slot.reservation = {
+      slotId: 'slot-' + slot.obligationId,
+      batchId: 'batch-' + slot.obligationId,
+      startsAt: slot.startsAt,
+      confirmedAt: new Date().toISOString()
+    };
+}
+
+test('queued and partial calendar observations never start Publications', async (t) => {
+  for (const kind of ['queued', 'partial', 'unavailable', 'collective'])
+    await t.test(kind, async () => {
+      const f = fixture();
+      try {
+        Object.assign(f.record, {
+          sponsor_details_admin_completed_at: 'synthetic',
+          sponsor_public_summary: 'Synthetic',
+          sponsor_public_slug: 'synthetic',
+          sponsor_review_status: 'approved'
+        });
+        f.workshop.proposal = {
+          adoptedAt: 'synthetic',
+          provenance: { simulated: true, provider: 'mock' }
+        };
+        if (kind === 'unavailable') f.workshop.calendarAi.available = false;
+        else if (kind === 'partial') {
+          f.workshop.calendarAi.partial = true;
+          f.workshop.calendarAi.jobs = [];
+        } else if (kind === 'collective') {
+          reserveCalendar(f);
+          for (const slot of f.workshop.calendarAi.jobs[0].slots)
+            slot.publicationFormat = 'collective_text';
+        } else {
+          f.workshop.calendarAi.jobs[0].state = 'queued';
+          f.workshop.calendarAi.jobs[0].slots = [];
+        }
+        f.flow.accepted.set(true);
+        await f.flow.start();
+        assert.equal(
+          f.flow.phase(),
+          kind === 'unavailable'
+            ? 'unavailable'
+            : kind === 'collective'
+              ? 'calendar'
+              : 'calendar_waiting'
+        );
+        assert.deepEqual(f.calls, []);
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
+});
+
 test('an open human decision prevents the recipe from issuing automatic commands', async (t) => {
   const f = fixture();
   t.after(() => TestBed.resetTestingModule());
@@ -207,6 +285,7 @@ test('periodic reads keep a delivery review mounted until its state is known', a
     provenance: { simulated: true, provider: 'mock' }
   };
   f.state.workerEnabled = true;
+  reserveCalendar(f);
   f.state.deliveries = f.state.feeds.map((feed, index) => ({
     id: 'job-' + index,
     feedId: feed.id,
@@ -214,7 +293,7 @@ test('periodic reads keep a delivery review mounted until its state is known', a
     status: 'draft',
     mode: 'mock',
     sponsors: [{ id }],
-    scheduledAt: new Date(Date.now() + 60000).toISOString(),
+    scheduledAt: f.workshop.calendarAi.jobs[0].slots[index].startsAt,
     externalPostId: null
   }));
   f.flow.accepted.set(true);
@@ -270,6 +349,14 @@ test('complete recipe stops at each human decision and only finishes after two m
   assert.equal(f.calls.length, 3);
   f.workshop.proposal.adoptedAt = 'synthetic-human-adoption';
   await f.flow.advance();
+  assert.equal(f.flow.phase(), 'calendar');
+  assert.equal(
+    f.calls.length,
+    3,
+    'A ready AI proposal cannot start Publications'
+  );
+  reserveCalendar(f);
+  await f.flow.advance();
   assert.equal(f.calls[3][1].action, 'worker');
   f.state.deliveries = f.state.feeds.map((feed, index) => ({
     id: 'job-' + index,
@@ -278,7 +365,7 @@ test('complete recipe stops at each human decision and only finishes after two m
     status: 'draft',
     mode: 'mock',
     sponsors: [{ id }],
-    scheduledAt: new Date(Date.now() + 60000).toISOString(),
+    scheduledAt: f.workshop.calendarAi.jobs[0].slots[index].startsAt,
     externalPostId: null
   }));
   await f.flow.advance();
@@ -356,7 +443,10 @@ test('an obsolete source review or a live destination cannot start the delivery 
           provenance: { provider: 'mock', simulated: true }
         };
         if (failure === 'review') f.options.reviewCurrent = false;
-        else f.state.feeds[0].mode = 'live';
+        else {
+          f.state.feeds[0].mode = 'live';
+          reserveCalendar(f);
+        }
         f.flow.accepted.set(true);
         await f.flow.start();
         assert.equal(

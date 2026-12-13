@@ -170,6 +170,12 @@ function preparationDb({
   const assigned = new Set();
   return database((sql, parameters) => {
     if (sql.includes('/* preparation_')) return [];
+    if (
+      sql.startsWith(
+        'SELECT DISTINCT s.starts_at,r.batch_id FROM calendar_ai_reservations'
+      )
+    )
+      return [];
     if (sql.startsWith('SELECT DISTINCT draft.contribution_id')) return [];
     if (sql.startsWith('SELECT delivery.id FROM publication_deliveries'))
       return [];
@@ -226,7 +232,11 @@ function preparationDb({
         ...member,
         name: facts.sponsor_company_name
       }));
-    if (sql.startsWith('SELECT d.*,c.sponsor_company_name AS name,'))
+    if (
+      sql.startsWith(
+        'SELECT d.*,calendar_job.requires_confirmation AS calendar_required,'
+      )
+    )
       return candidates.map((candidate) => ({
         ...candidate,
         publication_format: 'collective_text',

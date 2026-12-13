@@ -50,6 +50,13 @@
     <p role="status">{{ t('loading') }}</p>
   }
   @if (data(); as state) {
+    @if (!compact()) {
+      <openg7-admin-publication-chain
+        [contributionId]="dossier().contributionId"
+        [state]="state"
+        (changed)="data.set($event); changed.emit()"
+      />
+    }
     @if (!state.enabled) {
       <p data-og7="workshop-disabled">{{ t('disabled') }}</p>
     } @else {
