@@ -70,6 +70,7 @@ function fixture() {
           errorCode: null,
           slots: ['facebook', 'linkedin'].map((channel) => ({
             id: 'option-' + channel,
+            publicationFormat: 'individual_text',
             obligationId: channel + '-obligation',
             feedId: 'openg7:' + channel,
             startsAt: new Date(Date.now() + 3600000).toISOString(),
@@ -213,7 +214,7 @@ function reserveCalendar(f) {
 }
 
 test('queued and partial calendar observations never start Publications', async (t) => {
-  for (const kind of ['queued', 'partial', 'unavailable'])
+  for (const kind of ['queued', 'partial', 'unavailable', 'collective'])
     await t.test(kind, async () => {
       const f = fixture();
       try {
@@ -231,6 +232,10 @@ test('queued and partial calendar observations never start Publications', async 
         else if (kind === 'partial') {
           f.workshop.calendarAi.partial = true;
           f.workshop.calendarAi.jobs = [];
+        } else if (kind === 'collective') {
+          reserveCalendar(f);
+          for (const slot of f.workshop.calendarAi.jobs[0].slots)
+            slot.publicationFormat = 'collective_text';
         } else {
           f.workshop.calendarAi.jobs[0].state = 'queued';
           f.workshop.calendarAi.jobs[0].slots = [];
@@ -239,7 +244,11 @@ test('queued and partial calendar observations never start Publications', async 
         await f.flow.start();
         assert.equal(
           f.flow.phase(),
-          kind === 'unavailable' ? 'unavailable' : 'calendar_waiting'
+          kind === 'unavailable'
+            ? 'unavailable'
+            : kind === 'collective'
+              ? 'calendar'
+              : 'calendar_waiting'
         );
         assert.deepEqual(f.calls, []);
       } finally {

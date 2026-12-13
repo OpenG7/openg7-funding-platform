@@ -18,6 +18,7 @@ import {
   type CalendarAiConfirmRequest,
   type CalendarAiJobView,
   type CalendarAiObservation,
+  type SponsorshipPublicationFormat,
   type PublicationWorkshopState
 } from '@openg7/funding-core';
 
@@ -83,6 +84,9 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
         <strong>{{ item.slot?.feedId ?? item.obligationId }}</strong
         ><span>{{ t('states.' + item.state) }}</span>
         @if (item.slot; as slot) {
+          @if (slot.publicationFormat) {
+            <span>{{ t('formats.' + slot.publicationFormat) }}</span>
+          }
           <time [attr.datetime]="slot.reservation?.startsAt ?? slot.startsAt">{{
             date(slot.reservation?.startsAt ?? slot.startsAt, slot.timezone)
           }}</time>
@@ -237,6 +241,7 @@ export class AdminPublicationChainComponent {
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
   readonly simulatedOnly = input(false);
+  readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
   readonly illustrated = input(false);
   readonly preflightMotorState =
@@ -273,10 +278,16 @@ export class AdminPublicationChainComponent {
         ...j.slots.flatMap((s) => (s.obligationId ? [s.obligationId] : []))
       ]) ?? []
     );
-    return [...ids].map((obligationId) => ({
-      obligationId,
-      ...calendarAiObligationState(observation, obligationId)
-    }));
+    return [...ids]
+      .map((obligationId) => ({
+        obligationId,
+        ...calendarAiObligationState(observation, obligationId)
+      }))
+      .filter(
+        (item) =>
+          !this.publicationFormat() ||
+          item.slot?.publicationFormat === this.publicationFormat()
+      );
   });
   constructor() {
     this.i18n.mergeTranslations('fr-CA', { admin: { publicationChain: fr } });

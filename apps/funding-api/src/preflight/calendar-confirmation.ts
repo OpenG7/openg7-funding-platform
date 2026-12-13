@@ -22,7 +22,14 @@ import {
   type CalendarJob
 } from './calendar-ai.js';
 import { requireWorkshop, workshopDigest } from './workshop-source.js';
-import { emptyCalendarRecurrenceSql } from './calendar-reservation-policy.js';
+import {
+  emptyCalendarRecurrenceSql,
+  sharedCalendarSlotSql
+} from './calendar-reservation-policy.js';
+import {
+  calendarObligationMatches,
+  calendarSourceBasis
+} from './calendar-basis.js';
 
 type Feeds = (db: PoolClient) => Promise<PublicationFeed[]>;
 
@@ -93,8 +100,9 @@ export async function confirmCalendarReservation(
         'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
         [input.contributionId]
       );
+      let source;
       try {
-        await currentCalendarSource(db, job);
+        source = await currentCalendarSource(db, job, input.obligationId);
       } catch {
         requireWorkshop(false, 'CALENDAR_SOURCE_OBSOLETE');
       }
@@ -120,16 +128,30 @@ export async function confirmCalendarReservation(
       await db.query(
         'LOCK TABLE publication_slots IN SHARE ROW EXCLUSIVE MODE'
       );
-      const already = (
-        await db.query(
-          `SELECT r.request_id FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
+      const previous = (
+        await db.query<{
+          job_id: string;
+          source_basis: import('./calendar-basis.js').CalendarSourceBasis;
+        }>(
+          `SELECT r.job_id,j.source_basis FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
            JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
            WHERE r.tenant_id=$3 AND r.obligation_id=$2::uuid
-             AND (r.job_id=$1::uuid OR (j.basis_digest=$4 AND s.status<>'cancelled' AND b.status<>'cancelled'))`,
-          [job.id, input.obligationId, tenantId, job.basis_digest ?? null]
+             AND (r.job_id=$1::uuid OR (s.status<>'cancelled' AND b.status<>'cancelled'))`,
+          [job.id, input.obligationId, tenantId]
         )
-      ).rowCount;
-      requireWorkshop(!already, 'CALENDAR_ALREADY_CONFIRMED');
+      ).rows;
+      requireWorkshop(
+        !previous.some(
+          (r) =>
+            r.job_id === job.id ||
+            calendarObligationMatches(
+              r.source_basis,
+              calendarSourceBasis(source!),
+              input.obligationId
+            )
+        ),
+        'CALENDAR_ALREADY_CONFIRMED'
+      );
       const [target, channel] = option.feedId.split(':');
       const promise = (
         await db.query<{
@@ -192,10 +214,15 @@ export async function confirmCalendarReservation(
           }>(
             `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
           WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at=$3::timestamptz AND s.status='open' AND b.status='open'
-          AND (EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=s.id) OR ${emptyCalendarRecurrenceSql()})`,
-            [target, channel, option.startsAt]
+          AND (${sharedCalendarSlotSql('$4', '$5')} OR ${emptyCalendarRecurrenceSql()})`,
+            [target, channel, option.startsAt, format, input.contributionId]
           )
         ).rows[0];
+        if (option.id.startsWith('shared-'))
+          requireWorkshop(
+            own?.slot_id === option.id.slice(7),
+            'CALENDAR_SLOT_CONFLICT'
+          );
         const calendar = await preparationCalendar(
           db,
           initialFeeds,

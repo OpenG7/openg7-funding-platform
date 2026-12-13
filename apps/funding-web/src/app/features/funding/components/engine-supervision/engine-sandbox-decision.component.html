@@ -169,6 +169,7 @@
           [contributionId]="flow.checkpoint()!.contributionId"
           [state]="flow.workshop()"
           [simulatedOnly]="true"
+          [publicationFormat]="'individual_text'"
           (changed)="flow.workshop.set($event); flow.advance()"
         />
       } @else if (stage === 'adoption') {

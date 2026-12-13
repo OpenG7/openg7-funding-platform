@@ -205,7 +205,9 @@ examine les trois textes et adopte la proposition directement dans Simulation,
 avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
 source, une nouvelle revue du contenu est exigée par la politique native. Le guide
 attend ensuite le Calendrier AI. La personne confirme séparément les deux
-créneaux simulés dans la chaîne affichée. Une proposition prête ne suffit pas :
+créneaux individuels simulés dans la chaîne affichée. Les créneaux collectifs
+conservent leur propre suivi dans les espaces complets; leur confirmation ne
+termine pas cette étape du guide. Une proposition prête ne suffit pas :
 sans réservation confirmée, Publications reste en attente. Le guide vérifie les
 destinations Facebook et LinkedIn OpenG7, permet leur préparation automatique et
 active le worker du bac à sable. Il conserve les cadences, fuseaux et dates AI;

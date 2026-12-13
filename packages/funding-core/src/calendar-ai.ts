@@ -42,6 +42,8 @@ export interface CalendarAiJobView {
   readonly slots: readonly (CalendarAiOption & {
     readonly reason: string;
     readonly obligationId?: string;
+    readonly obsolete?: boolean;
+    readonly publicationFormat?: import('./sponsorship-publication-formats.js').SponsorshipPublicationFormat;
     readonly reservation?: {
       readonly slotId: string;
       readonly batchId: string;
@@ -89,7 +91,9 @@ export function calendarAiObligationState(
   const reserved = matches.find(
     (j) =>
       j.state === 'review_ready' &&
-      j.slots.some((s) => s.obligationId === obligationId && s.reservation)
+      j.slots.some(
+        (s) => s.obligationId === obligationId && s.reservation && !s.obsolete
+      )
   );
   const job = reserved ?? matches[0] ?? null;
   const slot = job?.slots.find((s) => s.obligationId === obligationId) ?? null;
@@ -97,7 +101,7 @@ export function calendarAiObligationState(
     ? observation.partial
       ? 'unavailable'
       : 'waiting'
-    : job.state === 'obsolete'
+    : job.state === 'obsolete' || slot?.obsolete
       ? 'obsolete'
       : slot?.reservation
         ? 'reserved'

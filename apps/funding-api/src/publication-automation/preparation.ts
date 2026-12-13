@@ -12,8 +12,12 @@ import { lockPublicationBatchCapacity } from '../fund-publication-capacity.persi
 import { publicationMembershipFits } from '../fund-publication-rendering.persistence.js';
 import { retireObsoletePublicationDrafts } from '../fund-publication-draft-retirement.persistence.js';
 import { revokeCommitmentDeliveries } from '../sponsorship-fulfilment.repository.js';
-import { loadWorkshopSource } from '../preflight/workshop-source.js';
-import { calendarBasisDigest } from '../preflight/calendar-basis.js';
+import {
+  calendarSourceBasis,
+  calendarObligationMatches,
+  loadCalendarSource,
+  type CalendarSourceBasis
+} from '../preflight/calendar-basis.js';
 
 import { canonicalPublicationAccount } from './account-reservations.js';
 import {
@@ -171,7 +175,7 @@ export async function prepare(
         ...reservedDates.map((s) => s.starts_at.toISOString())
       ])
     ].sort();
-    const calendarBases = new Map<string, string>();
+    const calendarBases = new Map<string, CalendarSourceBasis>();
     for (const date of dates) {
       let batch = (
         await db.query(
@@ -280,13 +284,16 @@ export async function prepare(
               if (!calendarBases.has(candidate.contribution_id))
                 calendarBases.set(
                   candidate.contribution_id,
-                  calendarBasisDigest(
-                    await loadWorkshopSource(db, candidate.contribution_id)
+                  calendarSourceBasis(
+                    await loadCalendarSource(db, candidate.contribution_id)
                   )
                 );
               if (
-                calendarBases.get(candidate.contribution_id) !==
-                candidate.calendar_basis
+                !calendarObligationMatches(
+                  candidate.calendar_source_basis,
+                  calendarBases.get(candidate.contribution_id),
+                  candidate.obligation_id ?? ''
+                )
               )
                 continue;
             }

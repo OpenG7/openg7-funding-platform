@@ -44,8 +44,15 @@ les erreurs réseau à cinq tentatives, les appels au timeout existant du client
 La mission IA a son propre plafond `maxCostUsd` existant ; elle n’est pas incluse
 dans le coût de la mission éditoriale. Aucun appel réel n’est activé par ce code.
 
-Funding fournit au plus 20 obligations sociales, chacune avec quatre options
-issues des cadences de destination et de l’échéance contractuelle. Une date déjà
+Funding fournit au plus 20 obligations sociales, dont le prochain passage de
+chaque bénéfice collectif ou individuel, chacune avec au plus quatre options
+issues des cadences de destination et de l’échéance contractuelle. L’Atelier
+éditorial conserve son périmètre par canal; aucune autre prestation sociale du
+dossier assisté ne peut rejoindre Publications sans sa propre réservation.
+Après adoption éditoriale, les sources natives complémentaires ne sont créées
+qu’après confirmation de leur créneau. Les options des différents bénéfices d’un
+même dossier conservent des dates distinctes par destination.
+Une date déjà
 affectée à un brouillon n’a qu’une option fixe. L’IA reçoit des IDs opaques,
 dates, canaux et fuseaux, sans coordonnées, paiement ou texte privé du dossier.
 Son résultat choisit exactement une option par obligation et explique le choix.
@@ -74,10 +81,19 @@ Un changement d’acteur ou de contenu de requête est refusé.
 Les nouvelles demandes exigent cette confirmation avant le recrutement natif.
 Le planificateur conserve ensuite la date confirmée, sans substituer sa cadence
 actuelle. Les lots réservés recrutent les prestations assistées qui leur sont
-affectées. Une réservation ne modifie aucun texte et n’autorise aucun envoi;
+affectées. Un nouveau commanditaire peut rejoindre un lot collectif assisté
+encore ouvert, du même format, avec une place disponible pour un partenaire
+distinct. La confirmation recontrôle la capacité sous verrou, y compris en cas
+de confirmations concurrentes. Un lot plein, incompatible, modifié manuellement
+ou déjà autorisé n’est pas proposé comme partageable.
+Une réservation ne modifie aucun texte et n’autorise aucun envoi;
 l’adoption éditoriale et l’autorisation du contenu exact restent distinctes.
-L’empreinte de planification suit engagement, obligations, destinations et
-consentement; une adoption purement éditoriale ne change pas la réservation,
+La base de planification conserve engagement, obligations, destinations et
+consentement; sa validité est contrôlée pour chaque obligation exacte, avec sa
+version, son format et son minimum de participants. Une livraison Web ou la
+réalisation d’un autre passage ne rend pas obsolète une proposition sociale
+inchangée. Les bases enregistrées avant ce contrôle par prestation restent
+lisibles. Une adoption purement éditoriale ne change pas la réservation,
 mais conserve les invalidations natives de revue et d’autorisation.
 Une modification de ces engagements invalide la proposition; un créneau expiré
 ou devenu incompatible exige une nouvelle préparation, sans déplacement implicite.

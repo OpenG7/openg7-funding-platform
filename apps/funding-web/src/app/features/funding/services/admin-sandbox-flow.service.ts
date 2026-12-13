@@ -80,6 +80,7 @@ export class AdminSandboxFlowService {
         (s) =>
           s.state === 'reserved' &&
           s.job?.simulated === true &&
+          s.slot?.publicationFormat === 'individual_text' &&
           s.slot?.reservation
       );
   });

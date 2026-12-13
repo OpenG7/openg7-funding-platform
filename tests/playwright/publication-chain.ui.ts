@@ -45,10 +45,21 @@ export function registerPublicationChainTests() {
             {
               id: 'allowed-date',
               obligationId: engineSponsorId,
+              publicationFormat: 'individual_text',
               feedId: 'openg7:facebook',
               startsAt: '2030-03-10T22:00:00.000Z',
               timezone: 'America/Toronto',
               reason: 'Synthetic permitted date'
+            },
+            {
+              id: 'obsolete-collective',
+              obligationId: engineDeliveryId,
+              feedId: 'openg7:facebook',
+              startsAt: '2030-03-11T22:00:00.000Z',
+              timezone: 'America/Toronto',
+              reason: 'Synthetic changed sibling',
+              publicationFormat: 'collective_text',
+              obsolete: true
             }
           ]
         };
@@ -133,7 +144,7 @@ export function registerPublicationChainTests() {
         expect(fixture.writes).toHaveLength(0);
         await expect(
           chain.locator('[data-og7="calendar-obligation"]')
-        ).toHaveCount(1);
+        ).toHaveCount(2);
         await expect(
           chain.locator('[data-og7="calendar-confirm"]')
         ).toHaveCount(0);
@@ -150,10 +161,9 @@ export function registerPublicationChainTests() {
         await expect(
           chain.locator('[data-og7="calendar-confirm"]')
         ).toHaveCount(0);
-        await expect(chain.locator('time')).toHaveAttribute(
-          'datetime',
-          '2030-03-10T22:00:00.000Z'
-        );
+        await expect(
+          chain.locator('[data-og7-id="' + engineSponsorId + '"] time')
+        ).toHaveAttribute('datetime', '2030-03-10T22:00:00.000Z');
         expect(requests).toHaveLength(2);
         expect(
           fixture.writes.every((w) =>

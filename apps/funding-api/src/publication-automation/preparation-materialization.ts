@@ -32,8 +32,14 @@ export const preparationMaterializationSql = (
         AND o.benefit_id NOT IN ('facebook_individual','linkedin_individual')))
     ORDER BY o.benefit_id,o.ordinal,o.id) passage ON TRUE
   WHERE ${preparationMaterializationScopeSql} AND ${contributionScope}
-    AND NOT EXISTS(SELECT 1 FROM calendar_ai_jobs calendar_job WHERE calendar_job.contribution_id=c.id AND calendar_job.requires_confirmation AND calendar_job.origin='workshop'
-      AND calendar_job.source_basis->'destinations' @> jsonb_build_array(jsonb_build_object('obligationId',passage.id::text)))
+    AND (NOT EXISTS(SELECT 1 FROM calendar_ai_jobs calendar_job WHERE calendar_job.contribution_id=c.id AND calendar_job.requires_confirmation)
+      OR EXISTS(SELECT 1 FROM calendar_ai_reservations reservation JOIN calendar_ai_jobs calendar_job ON calendar_job.id=reservation.job_id
+        JOIN publication_slots calendar_slot ON calendar_slot.id=reservation.slot_id
+        JOIN sponsor_publication_batches calendar_batch ON calendar_batch.id=reservation.batch_id AND calendar_batch.slot_id=calendar_slot.id
+        WHERE reservation.contribution_id=c.id AND reservation.obligation_id=passage.id AND calendar_slot.status='open' AND calendar_batch.status='open'
+          AND reservation.tenant_id=(SELECT latest.tenant_id FROM calendar_ai_jobs latest WHERE latest.contribution_id=c.id AND latest.requires_confirmation ORDER BY latest.created_at DESC,latest.id LIMIT 1)
+          AND (calendar_job.origin<>'workshop' OR EXISTS(SELECT 1 FROM preflight_workshop_adoptions adoption JOIN preflight_workshop_proposals proposal ON proposal.id=adoption.proposal_id
+            WHERE proposal.mission_id=calendar_job.parent_mission_id AND proposal.contribution_id=c.id AND proposal.tenant_id=calendar_job.tenant_id))))
     AND NOT ${publicationSourceUncertainSql('c.id', channel)}
     AND NOT EXISTS(SELECT 1 FROM sponsor_publication_drafts existing WHERE existing.contribution_id=c.id AND existing.feed_target=${target} AND existing.channel=${channel}
       AND (existing.obligation_id IS NULL OR existing.obligation_id=passage.id) AND existing.status NOT IN ('published','cancelled','rejected'))

@@ -1,7 +1,10 @@
 import type { PoolClient } from 'pg';
 
-import { calendarSourceBasis, calendarBasisDigest } from './calendar-basis.js';
-import { loadWorkshopSource } from './workshop-source.js';
+import {
+  calendarSourceBasis,
+  calendarBasisDigest,
+  loadCalendarSource
+} from './calendar-basis.js';
 /** The import transaction owns this durable handoff. It is not an approval or reservation. */
 export async function enqueueCalendarAi(
   db: Pick<PoolClient, 'query'>,
@@ -14,7 +17,7 @@ export async function enqueueCalendarAi(
     origin: 'connector' | 'workshop';
   }
 ): Promise<void> {
-  const source = await loadWorkshopSource(db, input.contributionId);
+  const source = await loadCalendarSource(db, input.contributionId);
   await db.query(
     `INSERT INTO calendar_ai_jobs(tenant_id,parent_mission_id,contribution_id,source_version,source_digest,origin,source_basis,basis_digest,requires_confirmation) VALUES($1,$2::uuid,$3::uuid,$4,$5,$6,$7::jsonb,$8,TRUE) ON CONFLICT(tenant_id,parent_mission_id) DO NOTHING`,
     [
