@@ -895,26 +895,6 @@
             />
           </details>
         }
-        <details class="room-legend" data-og7="engine-light-legend">
-          <summary>{{ ct('legendTitle') }}</summary>
-          <ul>
-            @for (
-              tone of [
-                'off',
-                'enabled',
-                'ready',
-                'attention',
-                'running',
-                'unknown'
-              ];
-              track tone
-            ) {
-              <li [attr.data-tone]="tone">
-                <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
-              </li>
-            }
-          </ul>
-        </details>
         <openg7-admin-flow-measurement
           [measurement]="data()?.flowMeasurement ?? null"
           [context]="measurementContext()"

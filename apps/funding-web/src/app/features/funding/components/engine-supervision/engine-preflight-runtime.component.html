@@ -159,7 +159,7 @@
         class="service-confirmation"
         role="group"
         [attr.aria-label]="t('confirmation')"
-        (keydown.escape)="cancel()"
+        (keydown.escape)="cancel(); $event.stopPropagation()"
       >
         <p>{{ t('confirmation') }}</p>
         <button

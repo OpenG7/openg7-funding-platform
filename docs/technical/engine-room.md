@@ -134,6 +134,9 @@ sur mobile. Le bouton de fermeture et Échap rendent le focus au déclencheur.
 Les panneaux de réglages et Simulation restent modaux et prioritaires; Échap
 ferme d’abord le panneau modal. Les liens explicites `engine`, `feedId` et
 `simulation=1` conservent leur contexte d’ouverture.
+La confirmation locale de démarrage Preflight intercepte Échap pour annuler
+uniquement cette décision et restituer le focus au bouton de démarrage. La
+légende commune reste unique dans le guide de lecture de la scène.
 L’inspection conserve Vue d’ensemble, Diagnostic, recommandations et accès aux
 réglages natifs. Les contrôles Preflight restent montés pour préserver leurs
 observations; fermer l’inspection n’invente ni arrêt ni résultat. Le dessin ne simule pas une

@@ -2303,6 +2303,11 @@ test('Preflight runtime confirms a local start once and displays the observed re
   await expect(
     control.locator('[data-og7="preflight-runtime-start"]')
   ).toBeFocused();
+  await expect(page.locator('[data-og7="engine-detail"]')).toBeVisible();
+  await expect(
+    control.locator('[data-og7="preflight-runtime-confirm"]')
+  ).toHaveCount(0);
+  expect(commands).toHaveLength(0);
   await control.locator('[data-og7="preflight-runtime-start"]').click();
   await control
     .locator('[data-og7="preflight-runtime-confirm"]')
@@ -2523,6 +2528,7 @@ test('electric blue means an actual pending check and green stays scoped to its 
       '[data-og7="engine-observation"][data-og7-id="execution"] [data-og7="status-light"]'
     )
   ).toHaveAttribute('data-tone', 'unknown');
+  await page.locator('[data-og7="engine-inspector-close"]').click();
   await page.locator('[data-og7="engine-light-legend"] summary').click();
   const legend = page.locator('[data-og7="engine-light-legend"]');
   await expect(legend.locator('li')).toHaveCount(6);
@@ -3193,6 +3199,7 @@ test('cockpit stale guidance rereads without converting a missing verification d
   await expect(
     page.locator('[data-og7="engine-observation"][data-og7-id="execution"]')
   ).toContainText('non mesuré');
+  await page.locator('[data-og7="engine-inspector-close"]').click();
   await page.locator('[data-og7="engine-light-legend"] summary').click();
   await expect(page.locator('[data-og7="engine-light-legend"]')).toContainText(
     'Rouge'
@@ -3396,11 +3403,11 @@ for (const [locale, width] of [
       locale
     );
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(path);
+    await page.goto(path + '?engine=publications');
     for (const feed of state.feeds) {
       await page
-        .locator(`[data-og7="engine-feed"][data-og7-id="${feed.id}"]`)
-        .click();
+        .locator('[data-og7="engine-inspection-choice"]')
+        .selectOption(feed.id);
       await configurationNode(page, 'access').click();
       const dialog = page
         .getByRole('dialog')
@@ -3654,7 +3661,7 @@ for (const [locale, width] of [
         locale
       );
       await page.setViewportSize({ width, height: 1000 });
-      await page.goto(path);
+      await page.goto(path + '?engine=publications');
       const panel = page.locator('[data-og7="engine-worker-activity"]');
       await expect(panel).toBeVisible();
       await expect(
@@ -3696,7 +3703,9 @@ for (const [locale, width] of [
         await panel.screenshot({
           path: `test-results/funding-worker-activity-${locale}.png`
         });
-        await page.locator('[data-og7="engine-feed"]').first().click();
+        await page
+          .locator('[data-og7="engine-inspection-choice"]')
+          .selectOption(options.snapshot.publications.feeds[0].id);
         await expect(panel).toContainText(
           locale === 'en'
             ? 'across all destinations'
@@ -5288,16 +5297,18 @@ for (const language of ['fr-CA', 'en'] as const) {
             '[data-og7="engine-preflight"] [data-og7="status-light"][data-tone="unknown"]'
           )
         ).toHaveCount(2);
+        await card.screenshot({
+          path: info.outputPath('connector-enabled.png')
+        });
+        await page.locator('[data-og7="engine-inspector-close"]').click();
         const legend = page.locator('[data-og7="engine-light-legend"]');
+        await expect(legend).toHaveCount(1);
         await legend.locator('summary').click();
         await expect(legend).toContainText(
           language === 'fr-CA'
             ? 'état inconnu ou fonctionnement non vérifié'
             : 'unknown or unverified operation'
         );
-        await card.screenshot({
-          path: info.outputPath('connector-enabled.png')
-        });
       }
       expect(writes).toEqual([]);
     });
