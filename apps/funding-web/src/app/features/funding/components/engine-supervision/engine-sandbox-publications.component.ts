@@ -29,7 +29,7 @@ import {
   publicationWorkshopParams
 } from '../admin-sponsors/publication-monitor-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
-import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
+import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import {
   AdminStatusLightComponent,
   type AdminStatusLightTone
@@ -43,7 +43,7 @@ import {
     RouterLink,
     AdminIconComponent,
     AdminStatusLightComponent,
-    EngineMotorComponent
+    AdminPublicationChainComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './engine-sandbox-publications.component.html',
@@ -193,10 +193,26 @@ export class EngineSandboxPublicationsComponent {
     inject(DestroyRef).onDestroy(() => this.tracking.dispose());
   }
   params(row: PublicationMonitorRow): Record<string, string> {
+    if (row.action === 'calendar')
+      return { sponsorshipId: this.contributionId(), simulationReturn: '1' };
+    const deliveryId = row.delivery?.id ?? row.publication?.deliveryId;
+    if (deliveryId)
+      return {
+        sponsorshipId: this.contributionId(),
+        deliveryId,
+        simulationReturn: '1'
+      };
     return {
       ...publicationExaminationParams(this.contributionId(), row.obligation.id),
       simulationReturn: '1'
     };
+  }
+  destination(row: PublicationMonitorRow): string {
+    return row.action === 'calendar'
+      ? '/admin/fundraiser/publications/calendar'
+      : (row.delivery?.id ?? row.publication?.deliveryId)
+        ? '/admin/fundraiser/publications/automation'
+        : this.path;
   }
   label(row: PublicationMonitorRow): string {
     return [
@@ -227,6 +243,14 @@ export class EngineSandboxPublicationsComponent {
     return this.m('channel.' + row.obligation.channel);
   }
   status(row: PublicationMonitorRow): string {
+    if (
+      row.calendar?.job &&
+      !['exception', 'obsolete', 'partial'].includes(row.status) &&
+      !row.delivery &&
+      !row.publication?.deliveryId &&
+      !row.evidence
+    )
+      return this.i18n.t('admin.publicationChain.states.' + row.calendar.state);
     return this.m('state.' + row.status);
   }
   format(row: PublicationMonitorRow): string {

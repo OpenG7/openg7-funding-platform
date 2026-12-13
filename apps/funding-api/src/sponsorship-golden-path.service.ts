@@ -9,6 +9,7 @@ import { loadPaymentJourneyOnClient } from './admin-payment-journey.service.js';
 import { loadResponsibilityBalanceOnClient } from './admin-responsibility-balance.service.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 import { withPostgresTransaction } from './postgres-transaction.js';
+import { readDossierCalendarAi } from './preflight/calendar-ai.js';
 import { loadSponsorshipCommitment } from './sponsorship-commitments.repository.js';
 import { loadSponsorshipProgressPublications } from './sponsorship-progress.repository.js';
 
@@ -18,13 +19,15 @@ export interface GoldenPathReadPorts {
   readonly commitment: typeof loadSponsorshipCommitment;
   readonly campaigns: typeof loadAdminCampaignsOnClient;
   readonly publications: typeof loadSponsorshipProgressPublications;
+  readonly calendar: typeof readDossierCalendarAi;
 }
 const defaultPorts: GoldenPathReadPorts = {
   balance: loadResponsibilityBalanceOnClient,
   journey: loadPaymentJourneyOnClient,
   commitment: loadSponsorshipCommitment,
   campaigns: loadAdminCampaignsOnClient,
-  publications: loadSponsorshipProgressPublications
+  publications: loadSponsorshipProgressPublications,
+  calendar: readDossierCalendarAi
 };
 
 /** Read owners sequentially on one immutable snapshot. No provider or command port. */
@@ -92,6 +95,7 @@ export async function loadSponsorshipGoldenPathOnClient(
     };
   });
   const path: SponsorshipGoldenPath = {
+    calendarAi: await ports.calendar(db, id),
     contributionId: id,
     reference: balance.reference,
     observedAt,

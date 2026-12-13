@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 
-import { publicationMonitor } from '../dist/apps/funding-web/src/app/features/funding/models/admin-sponsorship-publication-monitor.js';
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === '@openg7/funding-core')
+      return {
+        url: new URL(
+          '../dist/packages/funding-core/src/index.js',
+          import.meta.url
+        ).href,
+        shortCircuit: true
+      };
+    return next(specifier, context);
+  }
+});
+const { publicationMonitor } =
+  await import('../dist/apps/funding-web/src/app/features/funding/models/admin-sponsorship-publication-monitor.js');
+hook.deregister();
 
 const obligation = (id = 'web', channel = 'website', ordinal = 1) => ({
   id,

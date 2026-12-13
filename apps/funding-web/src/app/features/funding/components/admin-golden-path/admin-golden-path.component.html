@@ -9,6 +9,13 @@
     <p role="status">{{ t('stale') }}</p>
   }
   @if (observation()?.path; as path) {
+    @if (path.calendarAi) {
+      <openg7-admin-publication-chain
+        [contributionId]="path.contributionId"
+        [calendar]="path.calendarAi"
+        [allowConfirmation]="false"
+      />
+    }
     <p class="reference">
       {{ path.reference }} · {{ label('balance', path.state) }}
     </p>

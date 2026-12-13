@@ -71,7 +71,11 @@
       "duration_in_progress": "Durée d’affichage promise en cours",
       "publication_blocked": "Prérequis de publication à compléter",
       "commitment_blocked": "Exigences de l’accord à vérifier",
-      "publication_cancelled": "Publication annulée · décision à réexaminer"
+      "publication_cancelled": "Publication annulée · décision à réexaminer",
+      "publication_calendar_pending": "Calendrier AI en attente ou en cours.",
+      "publication_calendar_confirmation_required": "Confirmez le créneau proposé par Calendrier AI.",
+      "publication_calendar_reserved": "Créneau confirmé. La plateforme prépare la publication à cette date.",
+      "publication_calendar_blocked": "La planification AI doit être vérifiée avant de poursuivre."
     }
   },
   "paymentJourney": {
@@ -85,7 +89,11 @@
       "publication_worker_disabled": "Le moteur est arrêté. Examinez ses réglages avant de reprendre les publications autorisées.",
       "publication_simulation": "La simulation est terminée. Autorisez un envoi réel pour livrer la prestation promise.",
       "publication_failed": "L’envoi a échoué. Examinez son résultat et les conditions de reprise sans republier les prestations déjà livrées.",
-      "publication_uncertain": "Le résultat de l’envoi est incertain. Réconciliez-le avant toute nouvelle tentative."
+      "publication_uncertain": "Le résultat de l’envoi est incertain. Réconciliez-le avant toute nouvelle tentative.",
+      "publication_calendar_pending": "Calendrier AI en attente ou en cours.",
+      "publication_calendar_confirmation_required": "Confirmez le créneau proposé par Calendrier AI.",
+      "publication_calendar_reserved": "Créneau confirmé. La plateforme prépare la publication à cette date.",
+      "publication_calendar_blocked": "La planification AI doit être vérifiée avant de poursuivre."
     },
     "platformWaiting": "La plateforme prend en charge la publication programmée et confirme sa livraison après réussite. Vous pouvez actualiser son état.",
     "viewWaiting": "Voir la publication"

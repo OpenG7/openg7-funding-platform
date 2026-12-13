@@ -45,6 +45,7 @@ import {
 import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { PublicationDeliveryDrawerComponent } from '../admin-publications/publication-delivery-drawer.component.js';
 
+import { AdminPublicationChainComponent } from './admin-publication-chain.component.js';
 import {
   publicationDeskParams,
   publicationExaminationParams,
@@ -60,6 +61,7 @@ import {
     TranslatePipe,
     AdminIconComponent,
     AdminDrawerComponent,
+    AdminPublicationChainComponent,
     PublicationDeliveryDrawerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -342,6 +344,14 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   serviceState(row: PublicationMonitorRow): string {
+    if (
+      row.calendar?.job &&
+      !['exception', 'obsolete', 'partial'].includes(row.status) &&
+      !row.delivery &&
+      !row.publication?.deliveryId &&
+      !row.evidence
+    )
+      return 'calendar_' + row.calendar.state;
     if (row.status === 'disabled') return 'awaiting_preparation';
     const ordinaryPrerequisite = (code: string) =>
       /^(?:review|media|presentation|identity|consent|payment|refund)(?:_|$)/.test(
@@ -508,6 +518,15 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   async act(row: PublicationMonitorRow): Promise<void> {
+    if (row.action === 'calendar') {
+      await this.router.navigate(['/admin/fundraiser/publications/calendar'], {
+        queryParams: {
+          sponsorshipId: this.dossier().contributionId,
+          obligationId: row.obligation.id
+        }
+      });
+      return;
+    }
     if (this.busy() || this.accessDenied()) return;
     if (row.action === 'proof' || row.action === 'details') {
       this.details(row);
@@ -609,6 +628,8 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   actionLabel(row: PublicationMonitorRow): string {
+    if (row.action === 'calendar')
+      return this.i18n.t('admin.publicationChain.openCalendar');
     return this.t(
       row.status === 'approved'
         ? row.obligation.channel === 'website'

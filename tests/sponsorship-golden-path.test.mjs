@@ -45,6 +45,7 @@ function fixture(overrides = {}) {
   const calls = [];
   const db = {};
   const values = {
+    calendar: { available: true, partial: false, jobs: [] },
     balance: balance(),
     journey: { status: 'ok', journey: { contributionId: id, steps: [] } },
     commitment: {
@@ -137,7 +138,8 @@ test('GP1 correlates one dossier, retains native responsibility, and never turns
     'journey',
     'commitment',
     'campaigns',
-    'publications'
+    'publications',
+    'calendar'
   ]);
 });
 

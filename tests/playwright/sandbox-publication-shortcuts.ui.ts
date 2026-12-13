@@ -370,6 +370,9 @@ export function registerSandboxPublicationShortcutsTests() {
         const turbine = panel.locator(
           '[data-og7="sandbox-publication-turbine"]'
         );
+        await panel
+          .locator('[data-og7="sandbox-preflight-machine"] summary')
+          .click();
         await expect(turbine).toBeVisible();
         await expect(turbine).toContainText('Preflight');
         const turbineUrl = new URL(
@@ -581,16 +584,16 @@ export function registerSandboxPublicationShortcutsTests() {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await expect
           .poll(() =>
-            motor
-              .locator('openg7-engine-motor')
+            panel
+              .locator('[data-og7="chain-preflight-motor"]')
               .evaluate((el) => el.getAnimations({ subtree: true }).length)
           )
           .toBeGreaterThan(0);
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await expect
           .poll(() =>
-            motor
-              .locator('openg7-engine-motor')
+            panel
+              .locator('[data-og7="chain-preflight-motor"]')
               .evaluate((el) => el.getAnimations({ subtree: true }).length)
           )
           .toBe(0);
@@ -614,12 +617,16 @@ export function registerSandboxPublicationShortcutsTests() {
     state.unknown = true;
     await page.locator('[data-og7="simulation-refresh"]').click();
     await expect(cards).toHaveCount(0);
-    await expect(panel.getByRole('status')).toContainText('Accord à vérifier');
+    await expect(
+      panel.getByRole('status').filter({ hasText: 'Accord à vérifier' })
+    ).toBeVisible();
     await expect(panel.locator('progress')).toHaveCount(0);
     state.unknown = false;
     state.count = 0;
     await page.locator('[data-og7="simulation-refresh"]').click();
-    await expect(panel.getByRole('status')).toContainText('Aucune prestation');
+    await expect(
+      panel.getByRole('status').filter({ hasText: 'Aucune prestation' })
+    ).toBeVisible();
     await expect(panel.locator('progress')).toHaveCount(0);
     state.denied = true;
     await page.locator('[data-og7="simulation-refresh"]').click();

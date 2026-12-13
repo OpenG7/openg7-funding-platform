@@ -14,6 +14,8 @@ import { recurrenceTimes } from '../publication-automation/policy.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
 
 import { loadWorkshopSource, workshopDigest } from './workshop-source.js';
+import { calendarBasisDigest } from './calendar-basis.js';
+import { emptyCalendarRecurrenceSql } from './calendar-reservation-policy.js';
 import { readFundingSource } from './repository.js';
 import { snapshotHash } from './source.js';
 import { parseValidatedPreparation } from './result-import.js';
@@ -23,7 +25,7 @@ import type { EnabledPreflightConfig } from './config.js';
 import type { PreflightTransport } from './worker.js';
 
 type Db = Pick<PoolClient, 'query'>;
-interface Job {
+export interface CalendarJob {
   id: string;
   tenant_id: string;
   parent_mission_id: string;
@@ -38,7 +40,21 @@ interface Job {
   attempts: number;
   claim_token: string;
   error_code: string | null;
+  basis_digest?: string | null;
+  source_basis?: {
+    destinations: { obligationId: string; destination?: string }[];
+  } | null;
+  requires_confirmation?: boolean;
+  updated_at?: Date;
 }
+type Job = CalendarJob;
+export const calendarPlanDigest = (job: CalendarJob): string =>
+  workshopDigest({
+    id: job.id,
+    basis: job.basis_digest ?? job.source_digest,
+    plan: job.plan,
+    settings: job.payload?.input.calendarFeedDigest
+  });
 class CalendarError extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -93,12 +109,30 @@ export function validateCalendarPlan(
     }))
   };
 }
-async function currentSource(db: Db, job: Job) {
+export async function currentCalendarSource(db: Db, job: Job) {
   const source = await loadWorkshopSource(db, job.contribution_id);
   requireCalendar(
     source.active && source.publicConsent,
     'CALENDAR_SOURCE_OBSOLETE'
   );
+  if (job.basis_digest) {
+    requireCalendar(
+      calendarBasisDigest(source) === job.basis_digest,
+      'CALENDAR_SOURCE_OBSOLETE'
+    );
+    const imported =
+      job.origin === 'workshop'
+        ? await db.query(
+            `SELECT id FROM preflight_workshop_proposals WHERE tenant_id=$1 AND mission_id=$2::uuid AND contribution_id=$3::uuid LIMIT 1`,
+            [job.tenant_id, job.parent_mission_id, job.contribution_id]
+          )
+        : await db.query(
+            `SELECT mission_id FROM preflight_preparations WHERE tenant_id=$1 AND mission_id=$2::uuid LIMIT 1`,
+            [job.tenant_id, job.parent_mission_id]
+          );
+    requireCalendar(imported.rowCount, 'CALENDAR_SOURCE_OBSOLETE');
+    return source;
+  }
   if (job.origin === 'workshop') {
     requireCalendar(
       source.digest === job.source_digest,
@@ -130,7 +164,8 @@ async function currentSource(db: Db, job: Job) {
   }
   return source;
 }
-async function feedSettings(db: Db) {
+const currentSource = currentCalendarSource;
+export async function calendarFeedSettings(db: Db) {
   return (
     await db.query<
       PublicationFeedSettings & { id: CalendarAiOption['feedId'] }
@@ -139,6 +174,7 @@ async function feedSettings(db: Db) {
     )
   ).rows;
 }
+const feedSettings = calendarFeedSettings;
 async function prepareRequest(
   db: Db,
   job: Job,
@@ -148,7 +184,7 @@ async function prepareRequest(
   const feeds = await feedSettings(db);
   const occupied = (
     await db.query<{ feed_target: string; channel: string; starts_at: Date }>(
-      `SELECT feed_target,channel,starts_at FROM publication_slots WHERE status<>'cancelled' AND starts_at>NOW() AND starts_at<NOW()+INTERVAL '29 days'`
+      `SELECT feed_target,channel,starts_at FROM publication_slots s WHERE status<>'cancelled' AND starts_at>NOW() AND starts_at<NOW()+INTERVAL '29 days' AND NOT ${emptyCalendarRecurrenceSql()}`
     )
   ).rows;
   const used = (
@@ -355,7 +391,7 @@ export function createCalendarAiRelay(
                 requireCalendar(same.rowCount, 'CALENDAR_FIXED_SLOT_CHANGED');
               } else {
                 const occupied = await db.query(
-                  `SELECT id FROM publication_slots WHERE feed_target=split_part($1,':',1) AND channel=split_part($1,':',2) AND starts_at=$2::timestamptz AND status<>'cancelled' UNION ALL SELECT id FROM publication_deliveries WHERE feed_id=$1 AND scheduled_at=$2::timestamptz AND status NOT IN ('cancelled','failed')`,
+                  `SELECT id FROM publication_slots s WHERE feed_target=split_part($1,':',1) AND channel=split_part($1,':',2) AND starts_at=$2::timestamptz AND status<>'cancelled' AND NOT ${emptyCalendarRecurrenceSql()} UNION ALL SELECT id FROM publication_deliveries WHERE feed_id=$1 AND scheduled_at=$2::timestamptz AND status NOT IN ('cancelled','failed')`,
                   [option.feedId, option.startsAt]
                 );
                 requireCalendar(!occupied.rowCount, 'CALENDAR_SLOT_CONFLICT');
@@ -413,7 +449,7 @@ export function createCalendarAiRelay(
   };
 }
 export async function readCalendarAi(
-  pool: Pool | null,
+  pool: Db | null,
   tenantId: string,
   contributionId?: string
 ): Promise<CalendarAiObservation> {
@@ -422,6 +458,31 @@ export async function readCalendarAi(
     await pool.query<Job>(
       `SELECT * FROM calendar_ai_jobs WHERE tenant_id=$1 AND ($2::uuid IS NULL OR contribution_id=$2::uuid) ORDER BY created_at DESC,id LIMIT 21`,
       [tenantId, contributionId ?? null]
+    )
+  ).rows;
+  const reservations = (
+    await pool.query<{
+      job_id: string;
+      basis_digest: string | null;
+      obligation_id: string;
+      slot_id: string;
+      batch_id: string;
+      created_at: Date;
+      starts_at: Date;
+    }>(
+      `SELECT r.job_id,j.basis_digest,r.obligation_id,r.slot_id,r.batch_id,r.created_at,s.starts_at
+    FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
+    JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
+    WHERE r.tenant_id=$1 AND ($2::uuid IS NULL OR r.contribution_id=$2::uuid)
+      AND (j.basis_digest=ANY($3::text[]) OR r.job_id=ANY($4::uuid[]))
+      AND s.status<>'cancelled' AND b.status<>'cancelled'
+    ORDER BY r.created_at DESC`,
+      [
+        tenantId,
+        contributionId ?? null,
+        rows.flatMap((j) => (j.basis_digest ? [j.basis_digest] : [])),
+        rows.map((j) => j.id)
+      ]
     )
   ).rows;
   for (const job of rows) {
@@ -438,6 +499,20 @@ export async function readCalendarAi(
     jobs: rows.slice(0, 20).map((job) => ({
       id: job.id,
       contributionId: job.contribution_id,
+      parentMissionId: job.parent_mission_id,
+      sourceVersion: job.source_version,
+      observedAt: job.updated_at?.toISOString(),
+      planDigest: job.plan ? calendarPlanDigest(job) : null,
+      requiresConfirmation: job.requires_confirmation === true,
+      obligationIds:
+        (
+          job.payload?.input.calendarContext as unknown as
+            CalendarAiContext | undefined
+        )?.items.map((i) => i.id) ??
+        job.source_basis?.destinations
+          .filter((d) => d.destination !== 'website')
+          .map((d) => d.obligationId) ??
+        [],
       state:
         job.state as import('@openg7/funding-core').CalendarAiJobView['state'],
       errorCode: job.error_code,
@@ -451,9 +526,43 @@ export async function readCalendarAi(
               ).items
                 .find((i) => i.id === s.itemId)!
                 .options.find((o) => o.id === s.optionId)!,
-              reason: s.reason
+              reason: s.reason,
+              obligationId: s.itemId,
+              reservation: (() => {
+                const r = reservations.find(
+                  (r) =>
+                    r.obligation_id === s.itemId &&
+                    (r.job_id === job.id ||
+                      (!!job.basis_digest &&
+                        r.basis_digest === job.basis_digest))
+                );
+                return r
+                  ? {
+                      slotId: r.slot_id,
+                      batchId: r.batch_id,
+                      confirmedAt: r.created_at.toISOString(),
+                      startsAt: r.starts_at.toISOString()
+                    }
+                  : null;
+              })()
             }))
           : []
     }))
   };
+}
+
+/** Exact dossier observation for private progress. Ambiguous tenant ownership is never aggregated. */
+export async function readDossierCalendarAi(
+  db: Db,
+  contributionId: string
+): Promise<CalendarAiObservation> {
+  const tenants = (
+    await db.query<{ tenant_id: string }>(
+      'SELECT DISTINCT tenant_id FROM calendar_ai_jobs WHERE contribution_id=$1::uuid AND requires_confirmation LIMIT 2',
+      [contributionId]
+    )
+  ).rows;
+  if (tenants.length > 1) return { available: false, jobs: [], partial: true };
+  if (!tenants[0]) return { available: true, jobs: [], partial: false };
+  return readCalendarAi(db, tenants[0].tenant_id, contributionId);
 }

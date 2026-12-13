@@ -53,7 +53,14 @@ async function planner({
   batches = [],
   manual = []
 } = {}) {
-  const facts = { deliveries, leases, reservations, batches, manual };
+  const facts = {
+    deliveries,
+    leases,
+    reservations,
+    batches,
+    manual,
+    assisted: []
+  };
   const calls = [];
   const db = {
     async query(sql) {
@@ -67,7 +74,7 @@ async function planner({
     }
   };
   const result = await createPreparationOpportunityPlanner(db, [settings], now);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.ok(calls.every((sql) => sql.trimStart().startsWith('SELECT')));
   return result;
 }

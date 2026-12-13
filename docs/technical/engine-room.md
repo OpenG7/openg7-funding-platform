@@ -118,6 +118,15 @@ individuel ni note chiffrée inventée. Les destinations restent rattachées à 
 Le poste administratif explique deux conditions distinctes, sans imposer leur
 ordre ni créer une nouvelle commande d’approbation.
 
+Simulation, Atelier, dossier, inspection Calendrier AI et calendrier contextuel
+affichent le même composant **1 Preflight → 2 Calendrier AI → 3 Publications**.
+Les propositions et réservations sont reliées par obligation exacte. Une attente
+du relais appartient à la plateforme; une proposition prête demande confirmation
+humaine. La confirmation privée précède le recrutement par Publications, puis
+le contenu exact exige son autorisation native. Le Golden Path reprend ces états
+en lecture seule. Contrat, reprise et compatibilité des parcours manuels :
+[relais Calendrier AI](preflight-connector.md#relais-calendrier-ai).
+
 L’entrée générale ne sélectionne aucune machine. Une sélection ouvre une
 inspection superposée non modale, sans réduire la scène au repos ni exécuter de
 commande métier. Son sélecteur permet de changer d’étape ou de destination même

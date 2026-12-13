@@ -32,6 +32,8 @@ export const preparationMaterializationSql = (
         AND o.benefit_id NOT IN ('facebook_individual','linkedin_individual')))
     ORDER BY o.benefit_id,o.ordinal,o.id) passage ON TRUE
   WHERE ${preparationMaterializationScopeSql} AND ${contributionScope}
+    AND NOT EXISTS(SELECT 1 FROM calendar_ai_jobs calendar_job WHERE calendar_job.contribution_id=c.id AND calendar_job.requires_confirmation AND calendar_job.origin='workshop'
+      AND calendar_job.source_basis->'destinations' @> jsonb_build_array(jsonb_build_object('obligationId',passage.id::text)))
     AND NOT ${publicationSourceUncertainSql('c.id', channel)}
     AND NOT EXISTS(SELECT 1 FROM sponsor_publication_drafts existing WHERE existing.contribution_id=c.id AND existing.feed_target=${target} AND existing.channel=${channel}
       AND (existing.obligation_id IS NULL OR existing.obligation_id=passage.id) AND existing.status NOT IN ('published','cancelled','rejected'))

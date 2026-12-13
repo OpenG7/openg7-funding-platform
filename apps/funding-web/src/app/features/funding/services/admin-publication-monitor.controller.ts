@@ -186,7 +186,10 @@ export class AdminPublicationMonitorController {
           'received',
           'waiting_dependency'
         ].includes(mission.status));
-    if (running && this.options.poll !== false) {
+    const calendarRunning = this.workshop()?.calendarAi?.jobs.some((job) =>
+      ['queued', 'processing', 'waiting'].includes(job.state)
+    );
+    if ((running || calendarRunning) && this.options.poll !== false) {
       this.pollStarted ||= Date.now();
       if (Date.now() - this.pollStarted < 120000)
         this.timer = setTimeout(() => {

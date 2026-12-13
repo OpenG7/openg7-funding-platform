@@ -12,6 +12,7 @@ import { reliabilityFixture } from './publication-reliability.ui.js';
 import { moderationFixture, completeModeration } from './support/moderation.js';
 import { sandboxPaymentFixtures } from './support/sandbox-payment.fixtures.js';
 import { registerSandboxPublicationShortcutsTests } from './sandbox-publication-shortcuts.ui.js';
+import { registerPublicationChainTests } from './publication-chain.ui.js';
 import {
   engineRoomFixture,
   engineSponsorId,
@@ -22,6 +23,7 @@ import {
 
 const path = '/admin/fundraiser/engine-room';
 registerSandboxPublicationShortcutsTests();
+registerPublicationChainTests();
 
 for (const locale of ['fr-CA', 'en'])
   for (const { width, scenario } of [390, 1440].flatMap((width) =>

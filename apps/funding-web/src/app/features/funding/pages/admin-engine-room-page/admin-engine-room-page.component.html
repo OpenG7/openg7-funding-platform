@@ -393,6 +393,13 @@
             </select>
           </label>
           @if (inspection() === 'calendar') {
+            @if (scope().sponsorshipId; as sponsorshipId) {
+              <openg7-admin-publication-chain
+                [contributionId]="sponsorshipId"
+                [autoRead]="true"
+                (changed)="load(true)"
+              />
+            }
             <openg7-engine-calendar-ai
               [detailsOnly]="true"
               [observation]="snapshot.calendarAi ?? null"

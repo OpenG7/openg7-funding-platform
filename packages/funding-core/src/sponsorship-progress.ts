@@ -81,6 +81,7 @@ export interface SponsorshipPublicationWorkflow extends SponsorshipPublicationWo
   readonly obligations: readonly SponsorshipPublicationWorkflowObligation[];
 }
 export interface AdminSponsorshipProgress {
+  readonly calendarAi?: import('./calendar-ai.js').CalendarAiObservation;
   /** Qualified delivery-time evidence only; historical declarations remain separate. */
   readonly qualifiedFulfilmentEvidenceIds?: readonly string[];
   /** Absent on older servers; never infer platform work from a date alone. */

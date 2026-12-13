@@ -80,6 +80,9 @@ async function fixture(t, { disabled = false } = {}) {
     ])
   );
   const handler = createPublicationWorkshopHttpHandler({
+    confirmCalendar: async (input, actor) => {
+      calls.push({ method: 'calendar', input, actor });
+    },
     publicBaseOrigin: origin,
     ensureAdminAuthorization: authorization.ensureAdminAuthorization,
     canManage: (request) =>
@@ -158,6 +161,47 @@ test('workshop requires a current admin session before reading or parsing privat
   assert.equal(denied.status, 403);
   assert.equal(app.state.bodyReads, 0);
   assert.equal(app.calls.length, 0);
+});
+
+test('calendar confirmation requires role, origin, explicit confirmation and exact proposal identifiers', async (t) => {
+  const app = await fixture(t);
+  const body = {
+    contributionId: id(1),
+    jobId: id(3),
+    obligationId: id(4),
+    optionId: 'synthetic-option',
+    planDigest: 'a'.repeat(64),
+    requestId: id(5),
+    confirmed: true
+  };
+  const send = (body, extra = {}) =>
+    app.request(base + '/calendar/confirm', {
+      method: 'POST',
+      role: 'operator',
+      headers: { origin },
+      body,
+      ...extra
+    });
+  assert.equal((await send(body, { role: 'reader' })).status, 403);
+  assert.equal((await send(body, { role: null })).status, 401);
+  assert.equal(
+    (await send(body, { headers: { origin: 'https://foreign.invalid' } }))
+      .status,
+    403
+  );
+  for (const invalid of [
+    { ...body, confirmed: false },
+    { ...body, tenantId: 'foreign' },
+    { ...body, planDigest: 'wrong' },
+    { ...body, obligationId: 'wrong' },
+    { ...body, jobId: 'wrong' }
+  ])
+    assert.equal((await send(invalid)).status, 400);
+  assert.equal(app.calls.length, 0);
+  assert.equal((await send(body)).status, 200);
+  assert.equal(app.calls[0].method, 'calendar');
+  assert.equal(app.calls[0].input.obligationId, id(4));
+  assert.equal(app.calls[1].method, 'read');
 });
 
 test('reader sees private preparation without mutation rights and GET only reads', async (t) => {

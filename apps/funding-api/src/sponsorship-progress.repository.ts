@@ -5,6 +5,7 @@ import type {
 } from '@openg7/funding-core';
 import type { Pool, PoolClient } from 'pg';
 
+import { readDossierCalendarAi } from './preflight/calendar-ai.js';
 import { effectiveRefundsSql } from './fund-refund-projection.js';
 import { SPONSOR_WEBSITE_VISIBLE_SQL } from './sponsorship-website-eligibility.js';
 import { loadSponsorshipCommitment } from './sponsorship-commitments.repository.js';
@@ -22,6 +23,7 @@ export interface SponsorshipRefundFact {
 }
 /** Persisted inputs for the progress projection; this model grants no action. */
 export interface SponsorshipProgressFacts {
+  readonly calendarAi?: import('@openg7/funding-core').CalendarAiObservation;
   readonly qualifiedFulfilmentEvidenceIds?: readonly string[];
   readonly commitment?: AdminSponsorshipProgress['commitment'];
   readonly fulfilmentEvidence?: AdminSponsorshipProgress['fulfilmentEvidence'];
@@ -178,6 +180,7 @@ export const loadSponsorshipProgressFacts = async (
       : null;
   const evidenceFacts = await loadSponsorshipEvidenceFacts(client, id);
   return {
+    calendarAi: await readDossierCalendarAi(client, id),
     commitment,
     websiteRefreshObligationId,
     qualifiedFulfilmentEvidenceIds: qualifiedSponsorshipEvidenceIds(

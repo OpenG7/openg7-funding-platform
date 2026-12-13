@@ -43,6 +43,10 @@
   "reasonDetail": "Verification needed in the business workspace.",
   "unknown": "Not observed or unverified",
   "reasons": {
+    "publication_calendar_pending": "Calendar AI is preparing publication slots.",
+    "publication_calendar_confirmation_required": "Confirm the slot proposed by Calendar AI.",
+    "publication_calendar_reserved": "The slot is reserved; content requires separate authorization.",
+    "publication_calendar_blocked": "Scheduling needs an intervention.",
     "publication_done": "Tracking for this passage is complete. Consult its evidence and qualification.",
     "obligation_adjusted": "This service was explicitly waived; no delivery is claimed."
   },

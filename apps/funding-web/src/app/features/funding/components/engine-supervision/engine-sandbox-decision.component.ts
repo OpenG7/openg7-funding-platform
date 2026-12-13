@@ -33,13 +33,14 @@ import { AdminConfirmationService } from '../../services/admin-confirmation.serv
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { AdminSponsorSchedulingController } from '../../services/admin-sponsor-scheduling-controller.js';
 import { AdminPublicationWorkshopComponent } from '../admin-sponsors/admin-publication-workshop.component.js';
+import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { MediaPreviewCollection } from '../media-review/media-preview-collection.js';
 
 /** One human decision in the isolated recipe. Native review/adoption/authorization remain authoritative. */
 @Component({
   selector: 'openg7-engine-sandbox-decision',
   standalone: true,
-  imports: [AdminPublicationWorkshopComponent],
+  imports: [AdminPublicationWorkshopComponent, AdminPublicationChainComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './engine-sandbox-decision.component.html',
   styleUrls: [
@@ -104,7 +105,9 @@ export class EngineSandboxDecisionComponent {
           this.flow.active() &&
           this.flow.eligible() &&
           !this.flow.sandbox.trackingFailed() &&
-          ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+          ['review', 'adoption', 'calendar', 'authorization'].includes(
+            this.flow.phase()
+          )
         ? this.flow.phase()
         : null
   );

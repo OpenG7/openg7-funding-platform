@@ -43,6 +43,10 @@
   "reasonDetail": "Vérification nécessaire dans l’espace métier.",
   "unknown": "Non observé ou non vérifié",
   "reasons": {
+    "publication_calendar_pending": "Le Calendrier AI prépare les créneaux.",
+    "publication_calendar_confirmation_required": "Confirmez le créneau proposé par Calendrier AI.",
+    "publication_calendar_reserved": "Le créneau est réservé; le contenu doit être autorisé séparément.",
+    "publication_calendar_blocked": "La planification demande une intervention.",
     "publication_done": "Le suivi de ce passage est terminé. Consultez sa preuve et sa qualification.",
     "obligation_adjusted": "Cette prestation a été explicitement dispensée ; aucune livraison n’est déclarée."
   },

@@ -3,6 +3,7 @@ import type {
   PublicationWorkshopPrepareRequest,
   PublicationWorkshopState
 } from '@openg7/funding-core';
+import type { CalendarAiConfirmRequest } from '@openg7/funding-core';
 
 import {
   AdminDashboardRequestError,
@@ -13,6 +14,11 @@ import { errorDetailsFromResponse } from './funding-admin-response.js';
 /** Funding owns authentication, source versions and every business decision. */
 export class FundingAdminPublicationWorkshopClient {
   constructor(private readonly session: FundingAdminSession) {}
+  confirmCalendar(
+    request: CalendarAiConfirmRequest
+  ): Promise<PublicationWorkshopState> {
+    return this.request(request.contributionId, '/calendar/confirm', request);
+  }
 
   read(
     contributionId: string,
@@ -36,7 +42,10 @@ export class FundingAdminPublicationWorkshopClient {
   private async request(
     contributionId: string,
     action: string,
-    body?: PublicationWorkshopPrepareRequest | PublicationWorkshopAdoptRequest,
+    body?:
+      | PublicationWorkshopPrepareRequest
+      | PublicationWorkshopAdoptRequest
+      | CalendarAiConfirmRequest,
     signal?: AbortSignal
   ): Promise<PublicationWorkshopState> {
     const response = await this.session.requestAdminJson(

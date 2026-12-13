@@ -110,7 +110,9 @@ export class EngineSimulationLabComponent {
     () =>
       this.flow.bound() &&
       this.flow.active() &&
-      ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+      ['review', 'adoption', 'calendar', 'authorization'].includes(
+        this.flow.phase()
+      )
   );
   readonly stages = [
     { id: 'payment', icon: 'invoices' },
@@ -124,7 +126,7 @@ export class EngineSimulationLabComponent {
     if (this.flow.bound()) {
       const phase = this.flow.phase();
       if (['uncertain', 'unavailable'].includes(phase)) return 'error';
-      if (['review', 'adoption', 'authorization'].includes(phase))
+      if (['review', 'adoption', 'calendar', 'authorization'].includes(phase))
         return 'action_required';
       if (phase === 'paused') return 'paused';
     }

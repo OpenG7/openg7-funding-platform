@@ -99,7 +99,9 @@ test(
       'UPDATE sponsor_media_analysis_requests SET actor=actor',
       'UPDATE sponsorship_information_request_receipts SET actor=actor',
       'DELETE FROM sponsorship_information_request_receipts',
-      'DELETE FROM admin_audit_log'
+      'DELETE FROM admin_audit_log',
+      'UPDATE calendar_ai_reservations SET actor=actor',
+      'DELETE FROM calendar_ai_reservations'
     ]) {
       await assert.rejects(runtime.query(sql), { code: '42501' });
     }

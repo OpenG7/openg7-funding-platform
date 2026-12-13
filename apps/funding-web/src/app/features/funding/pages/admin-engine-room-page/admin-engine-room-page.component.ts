@@ -25,6 +25,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { EngineCalendarAiComponent } from '../../components/engine-supervision/engine-calendar-ai.component.js';
+import { AdminPublicationChainComponent } from '../../components/admin-sponsors/admin-publication-chain.component.js';
 import { EnginePreflightConnectorComponent } from '../../components/engine-supervision/engine-preflight-connector.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminGoldenPathComponent } from '../../components/admin-golden-path/admin-golden-path.component.js';
@@ -70,6 +71,7 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
   standalone: true,
   imports: [
     EngineCalendarAiComponent,
+    AdminPublicationChainComponent,
     NgTemplateOutlet,
     RouterLink,
     AdminGoldenPathComponent,

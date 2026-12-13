@@ -56,6 +56,7 @@ export interface WorkshopProposal {
 }
 
 export interface PublicationWorkshopState {
+  readonly calendarAi?: import('./calendar-ai.js').CalendarAiObservation;
   readonly contributionId: string;
   readonly enabled: boolean;
   /** Optional for older APIs; suspension stops new preparation only. */

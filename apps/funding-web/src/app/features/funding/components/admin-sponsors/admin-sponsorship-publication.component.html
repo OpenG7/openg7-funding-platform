@@ -1,4 +1,9 @@
 <section class="publication-monitor" data-og7="publication-monitor">
+  <openg7-admin-publication-chain
+    [contributionId]="dossier().contributionId"
+    [state]="tracking.workshop()"
+    (changed)="tracking.workshop.set($event)"
+  />
   <header class="monitor-heading" data-og7="publication-identity">
     <span class="heading-icon"><openg7-admin-icon name="building" /></span>
     <div>

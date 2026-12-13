@@ -37,6 +37,10 @@ export async function assertPreflightSchema(db: Queryable): Promise<void> {
     await db.query(
       'SELECT claim_token,lease_until FROM preflight_outbox LIMIT 0'
     );
+    await db.query(
+      'SELECT source_basis,basis_digest,requires_confirmation FROM calendar_ai_jobs LIMIT 0'
+    );
+    await db.query('SELECT request_id FROM calendar_ai_reservations LIMIT 0');
   } catch {
     throw new Error('PREFLIGHT_SCHEMA_REQUIRED');
   }

@@ -1,6 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import type { PublicationWorkshopState } from '@openg7/funding-core';
+import type {
+  CalendarAiConfirmRequest,
+  PublicationWorkshopState
+} from '@openg7/funding-core';
 
 import { isValidUuid } from '../business-helpers/request-validation.js';
 import { isJsonContentType } from '../http-routing.js';
@@ -28,6 +31,10 @@ interface Dependencies {
     PublicationWorkshopService,
     'read' | 'prepare' | 'adopt'
   > | null;
+  readonly confirmCalendar?: (
+    input: CalendarAiConfirmRequest,
+    actor: string
+  ) => Promise<void>;
 }
 
 const scopeHeader =
@@ -37,26 +44,46 @@ const invalid = () =>
 
 function parseCommand(
   raw: unknown,
-  action: 'prepare' | 'adopt'
+  action: 'prepare' | 'adopt' | 'calendar'
 ): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
   const body = raw as Record<string, unknown>;
-  const allowed = [
-    'contributionId',
-    'requestId',
-    'expectedSourceVersion',
-    ...(action === 'adopt' ? ['proposalId'] : [])
-  ];
+  const allowed =
+    action === 'calendar'
+      ? [
+          'contributionId',
+          'jobId',
+          'obligationId',
+          'optionId',
+          'planDigest',
+          'requestId',
+          'confirmed'
+        ]
+      : [
+          'contributionId',
+          'requestId',
+          'expectedSourceVersion',
+          ...(action === 'adopt' ? ['proposalId'] : [])
+        ];
   if (
     Object.keys(body).length !== allowed.length ||
     Object.keys(body).some((key) => !allowed.includes(key)) ||
     !isValidUuid(body.contributionId) ||
     !isValidUuid(body.requestId) ||
-    !(
-      (action === 'prepare' && body.expectedSourceVersion === null) ||
-      (Number.isSafeInteger(body.expectedSourceVersion) &&
-        Number(body.expectedSourceVersion) > 0)
-    ) ||
+    (action === 'calendar'
+      ? !isValidUuid(body.jobId) ||
+        !isValidUuid(body.obligationId) ||
+        typeof body.optionId !== 'string' ||
+        body.optionId.length === 0 ||
+        body.optionId.length > 100 ||
+        typeof body.planDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(body.planDigest) ||
+        body.confirmed !== true
+      : !(
+          (action === 'prepare' && body.expectedSourceVersion === null) ||
+          (Number.isSafeInteger(body.expectedSourceVersion) &&
+            Number(body.expectedSourceVersion) > 0)
+        )) ||
     (action === 'adopt' && !isValidUuid(body.proposalId))
   )
     throw invalid();
@@ -82,7 +109,9 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
         ? 'prepare'
         : path === base + '/adopt'
           ? 'adopt'
-          : null;
+          : path === base + '/calendar/confirm'
+            ? 'calendar'
+            : null;
     if (path !== base && !action) return false;
     response.setHeader('Cache-Control', 'private, no-store');
     if (!deps.ensureAdminAuthorization(request, response)) return true;
@@ -144,10 +173,19 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
             'PUBLICATION_WORKSHOP_DISABLED',
             409
           );
-        result = await deps.service[action](
-          body,
-          deps.getAdminAuditActor(request)
-        );
+        if (action === 'calendar') {
+          if (!deps.confirmCalendar)
+            throw new PublicationWorkshopError('CALENDAR_UNAVAILABLE', 503);
+          await deps.confirmCalendar(
+            body as unknown as CalendarAiConfirmRequest,
+            deps.getAdminAuditActor(request)
+          );
+          result = await deps.service.read(String(body.contributionId));
+        } else
+          result = await deps.service[action](
+            body,
+            deps.getAdminAuditActor(request)
+          );
       }
       const canManage = deps.canManage(request);
       write(200, {

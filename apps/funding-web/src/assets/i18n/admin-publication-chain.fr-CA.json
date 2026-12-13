@@ -1,0 +1,32 @@
+{
+  "prepared": "Propositions reçues · adoption du contenu distincte",
+  "preparation": "Préparation des contenus",
+  "calendar": "Calendrier AI",
+  "planning": "Propose les créneaux des prestations sociales",
+  "publication": "Publications",
+  "authority": "Envoi après réservation et autorisation du contenu exact",
+  "separate": "La réservation d’une date n’autorise aucun envoi. La présentation Web conserve son propre parcours de visibilité.",
+  "unavailable": "Observation Calendrier AI indisponible. Aucun état de planification n’est déduit.",
+  "simulated": "Calendrier AI simulé",
+  "inference": "Proposition Calendrier AI",
+  "unobserved": "Mode IA non observé",
+  "confirm": "Confirmer ce créneau",
+  "confirmation": "Confirmer la réservation de ce créneau pour cette prestation ? Le contenu devra être autorisé séparément avant diffusion.",
+  "failed": "La réservation n’a pas pu être confirmée. Relisez la proposition avant de poursuivre.",
+  "uncertain": "Le résultat de la réservation reste à vérifier. Conservez cette demande avant toute nouvelle réservation.",
+  "reconcile": "Vérifier cette réservation",
+  "partial": "Observations partielles : une prestation absente n’est pas considérée comme planifiée.",
+  "refresh": "Actualiser le calendrier AI",
+  "openPreflight": "Ouvrir la préparation Preflight",
+  "openCalendar": "Ouvrir le calendrier",
+  "openPublications": "Ouvrir les publications",
+  "states": {
+    "waiting": "En attente du Calendrier AI",
+    "processing": "Calendrier AI en cours",
+    "ready": "Créneau proposé · confirmation requise",
+    "reserved": "Réservation confirmée · contenu à autoriser séparément",
+    "blocked": "Planification bloquée · intervention requise",
+    "obsolete": "Proposition obsolète",
+    "unavailable": "Planification non observée"
+  }
+}

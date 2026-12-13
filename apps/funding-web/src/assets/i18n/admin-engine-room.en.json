@@ -1,7 +1,7 @@
 {
   "simulation": {
     "publications": {
-      "title": "Publication services · Preflight",
+      "title": "Obligations · Preflight → Calendar AI → Publications",
       "summary": "{{count}} services · {{attention}} actions needed",
       "completed": "{{done}} / {{total}} completed",
       "progress": "{{done}} services delivered out of {{total}} due",
@@ -20,7 +20,7 @@
       "openWorkshop": "Open the Preflight workshop",
       "loading": "Loading services…",
       "unavailable": "Service tracking is unavailable. Refresh the turbine or open the workshop to check the dossier.",
-      "owner": "Preflight prepares the content for these services. Review and adopt proposals in its workshop, then separately authorize each simulated delivery in Funding.",
+      "owner": "1. Preflight prepares content. 2. Calendar AI proposes social slots for confirmation. 3. Publications sends only after exact content authorization. Website visibility remains separate.",
       "openTurbine": "Manage the Preflight turbine",
       "conveyor": "Service conveyor",
       "progressTitle": "Service progress",
@@ -57,22 +57,26 @@
       "title": {
         "review": "Review the record",
         "adoption": "Review the proposed texts",
-        "authorization": "Authorize one simulated delivery"
+        "authorization": "Authorize one simulated delivery",
+        "calendar": "Confirm Calendar AI slots"
       },
       "help": {
         "review": "Review the synthetic profile, its photos and logo, then confirm their approval together.",
         "adoption": "Compare the texts prepared for the website, Facebook and LinkedIn. Adopting them remains private.",
-        "authorization": "Check the text, destination and date. You authorize one delivery at a time."
+        "authorization": "Check the text, destination and date. You authorize one delivery at a time.",
+        "calendar": "Review dates and obligations. Confirming a reservation does not authorize delivery."
       },
       "open": {
         "review": "Review the record here",
         "adoption": "Review the texts here",
-        "authorization": "Review the next delivery"
+        "authorization": "Review the next delivery",
+        "calendar": "Review AI slots here"
       },
       "next": {
         "review": "Next: the guide prepares texts with Preflight. If the source changes, another record review will be required.",
-        "adoption": "Next: review the changes to the record. The guide will prepare the two simulated deliveries.",
-        "authorization": "Next: review the other delivery. The guide waits for receipts before reporting completion."
+        "adoption": "Next: Calendar AI proposes slots for confirmation. Any new content review remains required.",
+        "authorization": "Next: review the other delivery. The guide waits for receipts before reporting completion.",
+        "calendar": "Next: authorize each exact message separately before simulated delivery."
       },
       "loading": "Loading this step…",
       "unavailable": "This step could not be read. Refresh before deciding.",
@@ -200,7 +204,7 @@
       "title": "Guided journey through simulated delivery",
       "scope": "One 15 CAD text sponsorship, then one simulated individual delivery on OpenG7 Facebook and OpenG7 LinkedIn. Collective passages and website visibility are outside this scenario.",
       "requirements": "Create a 15 CAD sponsorship with public consent in the Preflight sandbox started by yarn 6. The owner account is required.",
-      "confirm": "I authorize this test: fill the fictitious profile, request simulated AI preparation, check the two simulated destinations, configure their schedule and enable the sandbox engine. I retain dossier review, text adoption and final delivery authorization.",
+      "confirm": "I authorize this test: fill the fictitious record, request simulated AI preparations, check simulated destinations and enable preparation and the sandbox worker. I retain record review, text adoption, AI slot confirmation and authorization of each delivery.",
       "start": "Start the complete journey",
       "resume": "Reread and resume this scenario",
       "pause": "Pause guidance",
@@ -215,7 +219,7 @@
         "profile": "Fictitious profile ready",
         "review": "Dossier reviewed by a person",
         "preflight": "Preflight text prepared and adopted",
-        "schedule": "Two deliveries prepared and scheduled",
+        "schedule": "Calendar AI slots confirmed",
         "authorization": "Deliveries authorized by a person",
         "delivery": "Two simulated deliveries confirmed"
       },
@@ -225,13 +229,15 @@
         "review": "Your turn: review the record in the panel at the top of this window.",
         "preparing": "Waiting for Preflight preparation. No publication authorization is granted.",
         "adoption": "Your turn: review and adopt the proposed texts in this window.",
-        "scheduling": "The engine is preparing simulated deliveries and their schedule. This may take a minute.",
+        "scheduling": "The engine prepares simulated deliveries at the confirmed AI slots, without automatically moving their dates forward.",
         "authorization": "Your turn: check and authorize the displayed delivery. The next one will be presented separately.",
         "sending": "The deliveries are authorized. The engine is waiting for their schedule and simulated confirmation.",
         "complete": "Both individual simulated deliveries are confirmed. No real delivery or fulfillment of other commitments is proven.",
         "paused": "Guidance is paused. Resuming starts by rereading facts.",
         "uncertain": "A result remains unknown or blocked. The guide does not resend the request. Check its receipt and the record before resuming.",
-        "unavailable": "The scenario cannot continue: check the connection, permissions, sandbox configuration and dossier. Previous results are hidden."
+        "unavailable": "The scenario cannot continue: check the connection, permissions, sandbox configuration and dossier. Previous results are hidden.",
+        "calendar_waiting": "Waiting for Calendar AI proposals. No reservation or delivery authorization is inferred.",
+        "calendar": "Your turn: review and confirm the AI slots in this window."
       },
       "deliveryStates": {
         "draft": "Awaiting authorization",
@@ -257,7 +263,11 @@
       "publication_paused": "The destination is paused. Check its settings.",
       "publication_worker_disabled": "The delivery engine is stopped. Check its settings.",
       "publication_failed": "Delivery failed. Examine the result before retrying.",
-      "publication_uncertain": "The result is unknown. Look for its confirmation before sending the command again."
+      "publication_uncertain": "The result is unknown. Look for its confirmation before sending the command again.",
+      "publication_calendar_pending": "Calendar AI is waiting or processing.",
+      "publication_calendar_confirmation_required": "Confirm the slot proposed by Calendar AI.",
+      "publication_calendar_reserved": "Slot confirmed. The platform prepares publication at that date.",
+      "publication_calendar_blocked": "AI scheduling needs review before continuing."
     },
     "progress": "Journey progress",
     "refresh": "Refresh journey",
@@ -406,6 +416,9 @@
         "review": "To review",
         "error": "To review"
       }
+    },
+    "steps": {
+      "publication": "Preparation, Calendar AI and simulated delivery"
     }
   },
   "fronton": {

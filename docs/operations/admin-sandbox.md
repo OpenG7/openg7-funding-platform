@@ -204,10 +204,13 @@ Après revue, le guide observe ou demande la préparation Preflight. La personne
 examine les trois textes et adopte la proposition directement dans Simulation,
 avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
 source, une nouvelle revue du contenu est exigée par la politique native. Le guide
-vérifie ensuite les destinations Facebook et LinkedIn OpenG7, configure leur
-cadence en UTC, permet la préparation automatique et active le worker du bac à
-sable. Le planificateur existant crée les envois; seuls leurs horaires encore en
-brouillon peuvent être rapprochés pour la recette. Chaque contenu, destination et
+attend ensuite le Calendrier AI. La personne confirme séparément les deux
+créneaux simulés dans la chaîne affichée. Une proposition prête ne suffit pas :
+sans réservation confirmée, Publications reste en attente. Le guide vérifie les
+destinations Facebook et LinkedIn OpenG7, permet leur préparation automatique et
+active le worker du bac à sable. Il conserve les cadences, fuseaux et dates AI;
+une date lointaine reste lointaine. Le planificateur existant crée les envois aux
+dates réservées. Chaque contenu, destination et
 date doit être examiné et autorisé avant envoi. Simulation présente un seul envoi
 à la fois, Facebook puis LinkedIn, avec son texte exact, sa destination et sa date.
 Une case propre à cet envoi et la modération native restent nécessaires; le passage
@@ -220,7 +223,8 @@ Le checkout Preflight utilisé doit accepter les trois destinations du contrat
 Un ancien contrat qui refuse LinkedIn bloque la préparation; le guide n’enlève
 pas silencieusement cette destination pour poursuivre.
 
-Les sept étapes du scénario atteignent 100 % seulement après deux livraisons
+L’étape de planification des sept étapes exige les deux réservations confirmées.
+Le scénario atteint 100 % seulement après deux livraisons
 individuelles en mode `mock`, finalisées avec leur référence fournisseur. Ce
 pourcentage reste distinct du parcours métier : publications collectives et
 visibilité du site ne sont pas réalisées par ce scénario, et les engagements

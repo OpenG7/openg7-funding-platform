@@ -128,7 +128,9 @@ export class EngineSandboxFlowComponent {
   readonly humanStep = computed(
     () =>
       this.flow.active() &&
-      ['review', 'adoption', 'authorization'].includes(this.flow.phase())
+      ['review', 'adoption', 'calendar', 'authorization'].includes(
+        this.flow.phase()
+      )
   );
   readonly controlState = computed(() =>
     this.readFailed() && this.flow.phase() !== 'paused'

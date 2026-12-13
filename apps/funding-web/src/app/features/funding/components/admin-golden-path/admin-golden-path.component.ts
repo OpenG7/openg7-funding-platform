@@ -12,12 +12,13 @@ import fr from '../../../../../assets/i18n/admin-golden-path.fr-CA.json' with { 
 import enSchedule from '../../../../../assets/i18n/admin-publication-schedule.en.json' with { type: 'json' };
 import frSchedule from '../../../../../assets/i18n/admin-publication-schedule.fr-CA.json' with { type: 'json' };
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 
 /** Funding organism: displays owner observations; no HTTP, mutation or eligibility policy. */
 @Component({
   selector: 'openg7-admin-golden-path',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, AdminPublicationChainComponent],
   templateUrl: './admin-golden-path.component.html',
   styleUrl: './admin-golden-path.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
