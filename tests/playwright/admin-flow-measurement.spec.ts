@@ -77,6 +77,10 @@ for (const language of ['fr-CA', 'en'])
       );
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
+      await page
+        .locator('[data-og7="engine-secondary-supervision"] > summary')
+        .click();
+
       const panel = page.locator('[data-og7="flow-measurement"]');
       await expect(
         page.locator('header [data-og7="engine-room-summary"]')
@@ -101,29 +105,15 @@ for (const language of ['fr-CA', 'en'])
       await expect(
         page.locator('[data-og7="engine-kpi-platform"] strong')
       ).toHaveText('1');
-      await expect(page.locator('[data-og7="engine-paths"]')).toContainText(
-        language === 'en' ? 'not measured' : 'non mesurés'
-      );
+      await expect(
+        page.locator('[data-og7="engine-secondary-supervision"]')
+      ).toContainText(language === 'en' ? 'not measured' : 'non mesurés');
       await page.screenshot({
         path: info.outputPath(`cockpit-${language}-${width}.png`),
         fullPage: true
       });
       if (width >= 1280) {
-        const scene = await page
-          .locator('[data-og7="engine-scene"]')
-          .boundingBox();
-        const inspector = await page
-          .locator('[data-og7="engine-detail"]')
-          .boundingBox();
-        const telemetry = await panel.boundingBox();
-        const rail = await page
-          .locator('[data-og7="engine-room-summary"]')
-          .boundingBox();
-        expect(inspector!.x).toBeGreaterThan(scene!.x);
-        expect(telemetry!.y + telemetry!.height).toBeLessThanOrEqual(scene!.y);
-        expect(rail!.y + rail!.height).toBeLessThanOrEqual(telemetry!.y);
-        expect(rail!.height).toBeLessThan(160);
-        expect(Math.abs(inspector!.y - scene!.y)).toBeLessThan(2);
+        await expect(page.locator('[data-og7="engine-detail"]')).toBeHidden();
         // Selecting a turbine must not reflow the telemetry instrument.
         const position = () =>
           panel.evaluate((el) => {
@@ -137,6 +127,7 @@ for (const language of ['fr-CA', 'en'])
           page.locator('[data-og7="engine-preflight"]')
         ).toHaveAttribute('aria-pressed', 'true');
         expect(await position()).toEqual(before);
+        await page.keyboard.press('Escape');
       }
       await panel.locator('details').first().locator('summary').click();
       await expect(panel.locator('table')).toContainText('facebook');
@@ -187,6 +178,9 @@ test('missing or unavailable measurements stay unknown and navigation clears vol
 }) => {
   const { options, writes } = await engineRoomFixture(page);
   await page.goto(path);
+  await page
+    .locator('[data-og7="engine-secondary-supervision"] > summary')
+    .click();
   await expect(page.locator('[data-og7="flow-unavailable"]')).toBeVisible();
   await expect(page.locator('[data-og7="flow-open"]')).toHaveCount(0);
   await expect(
@@ -197,6 +191,9 @@ test('missing or unavailable measurements stay unknown and navigation clears vol
   await human.locator('[data-og7="human-consent"]').check();
   await human.locator('[data-og7="human-start"]').click();
   await page.goto(path + '?sponsorshipId=' + engineSponsorId);
+  await page
+    .locator('[data-og7="engine-secondary-supervision"] > summary')
+    .click();
   await page.locator('[data-og7="human-work-sample"] summary').click();
   await expect(page.locator('[data-og7="human-consent"]')).not.toBeChecked();
   await expect(page.locator('[data-og7="human-total"]')).toHaveText('0');
@@ -241,6 +238,9 @@ test('cockpit distinguishes zero, unknown and unmeasured durations without inven
   };
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(path);
+  await page
+    .locator('[data-og7="engine-secondary-supervision"] > summary')
+    .click();
   await expect(
     page.locator('[data-og7="engine-kpi-created"] strong')
   ).toHaveText('0');

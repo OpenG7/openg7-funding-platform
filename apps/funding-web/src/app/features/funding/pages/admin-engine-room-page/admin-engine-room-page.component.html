@@ -116,360 +116,420 @@
     @if (failed()) {
       <p class="room-feedback alert" role="alert">{{ t('unavailable') }}</p>
     }
-    <section
-      class="business-requirement"
-      data-og7="engine-business-requirement"
-      aria-labelledby="funding-requirement-title"
-    >
-      <h2 id="funding-requirement-title">
-        <openg7-status-light tone="attention" />{{ ct('business.title') }}
-      </h2>
-      <p>
-        <strong>{{ ct('business.required') }}</strong> ?
-        {{ ct('business.validation') }}
-      </p>
-      <p>{{ ct('business.scope') }}</p>
-      <details>
-        <summary>{{ ct('business.dependencies') }}</summary>
-        <p>{{ ct('business.paths') }}</p>
-        <p>{{ ct('business.rule') }}</p>
-      </details>
-    </section>
-    <div class="kpi-grid" data-og7="engine-kpis">
-      @for (kpi of kpis(); track kpi.key) {
-        <article
-          class="kpi-card"
-          [class.kpi-unknown]="kpi.value == null"
-          [attr.data-tone]="kpi.tone"
-          [attr.data-og7]="'engine-kpi-' + kpi.key"
-        >
-          <openg7-admin-icon [name]="kpi.icon" />
-          <div>
-            <h2>{{ t('kpis.' + kpi.key) }}</h2>
-            <strong>{{ number(kpi.value) }}</strong>
-            @if (kpi.key === 'overdue') {
-              <small
-                >{{ t('withoutDeadline') }}
-                {{ number(flowTotals()?.undated) }}</small
-              >
-            } @else {
-              <small>{{
-                t(
-                  kpi.key === 'human' || kpi.key === 'platform'
-                    ? 'queueUnit'
-                    : kpi.key === 'created' || kpi.key === 'qualified'
-                      ? 'periodUnit'
-                      : 'populationUnit'
-                )
-              }}</small>
-            }
-          </div>
-        </article>
-      }
-    </div>
-    @if (data(); as snapshot) {
-      <details class="queue-carousel-panel" data-og7="engine-queue-panel">
-        <summary data-og7="engine-queue-toggle">
-          {{ i18n.t('admin.operationalQueue.title') }}
-        </summary>
-        <openg7-admin-operational-queue
-          [compact]="true"
-          [carousel]="true"
-          [queue]="snapshot.workQueue || null"
-          [stale]="stale()"
-        />
-      </details>
-    }
-    <details class="room-legend" data-og7="engine-light-legend">
-      <summary>{{ ct('legendTitle') }}</summary>
-      <ul>
-        @for (
-          tone of [
-            'off',
-            'enabled',
-            'ready',
-            'attention',
-            'running',
-            'unknown'
-          ];
-          track tone
-        ) {
-          <li [attr.data-tone]="tone">
-            <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
-          </li>
-        }
-      </ul>
-    </details>
     <p role="status" data-og7="engine-configuration-result">
       {{ configurationNotice() }}
     </p>
-    <openg7-admin-flow-measurement
-      [measurement]="data()?.flowMeasurement ?? null"
-      [context]="measurementContext()"
-    />
     <div class="cockpit">
       @if (data(); as snapshot) {
-        <nav class="mobile-engine-switch" [attr.aria-label]="t('chooseEngine')">
-          <button
-            type="button"
-            [attr.aria-pressed]="selected() === 'publications'"
-            (click)="selectEngine('publications')"
-            data-og7="engine-switch-publications"
-          >
-            G7 &middot; {{ t('publicationsShort') }}
-          </button>
-          <button
-            type="button"
-            [attr.aria-pressed]="selected() === 'preflight'"
-            (click)="selectEngine('preflight')"
-            data-og7="engine-switch-preflight"
-          >
-            PF &middot; Preflight
-          </button>
-        </nav>
-        <div class="room-layout">
-          <section
-            class="industrial-scene"
-            data-og7="engine-scene"
-            [attr.aria-label]="t('sceneLabel')"
-          >
-            <div class="ceiling-brand" aria-hidden="true">
-              Open<span>G7</span>
-            </div>
-            <section
-              class="mission-fronton"
-              data-og7="engine-paths"
-              [attr.aria-label]="t('pathsTitle')"
-            >
-              <h2>
-                <span>{{ ct('fronton.paths') }}</span
-                ><small>{{ ct('fronton.autonomy') }}</small>
-              </h2>
-              <p>{{ t('pathsHelp') }}</p>
-              <p class="mission-measurement">{{ t('autonomyUnmeasured') }}</p>
-            </section>
-            <div class="machinery">
-              <div
-                class="machine-rig funding-rig"
-                [class.mobile-hidden]="selected() !== 'publications'"
+        <section
+          class="industrial-scene"
+          data-og7="engine-scene"
+          aria-labelledby="production-title"
+        >
+          <header class="mission-fronton" data-og7="engine-paths">
+            <span class="eyebrow">{{ ct('assembly.production') }}</span>
+            <h2 id="production-title">
+              {{ ct('fronton.paths')
+              }}<small>{{ ct('fronton.autonomy') }}</small>
+            </h2>
+            <p>{{ ct('assembly.intro') }}</p>
+          </header>
+          <ol class="assembly-line" data-og7="engine-assembly-line">
+            <li class="assembly-handoff">
+              <span class="folder" aria-hidden="true"
+                ><openg7-admin-icon name="publications" /></span
+              ><span>{{ ct('assembly.service') }}</span
+              ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
+            </li>
+            <li class="assembly-stage">
+              <button
+                type="button"
+                class="assembly-machine"
+                data-og7="engine-preflight"
+                [attr.aria-pressed]="
+                  inspection() === 'preflight' && !selectedFeed()
+                "
+                aria-controls="room-inspector"
+                (click)="selectEngine('preflight')"
               >
-                <button
-                  class="machine-button"
-                  type="button"
-                  [class.selected]="
-                    selected() === 'publications' && !selectedFeed()
+                <span class="machine-owner">PREFLIGHT</span
+                ><strong>{{ t('preflightTitle') }}</strong
+                ><span class="machine-mission">{{
+                  ct('assembly.preflightMission')
+                }}</span>
+                <openg7-engine-motor
+                  symbol="PF"
+                  [state]="preflightMotorState()"
+                  [selectionRevision]="
+                    motorSelection().id === 'preflight'
+                      ? motorSelection().revision
+                      : 0
                   "
+                />
+                <span class="machine-state"
+                  ><openg7-status-light [tone]="preflightMotorState()" />{{
+                    preflightState()
+                  }}</span
+                >
+              </button>
+            </li>
+            <li class="assembly-handoff">
+              <span class="folder" aria-hidden="true"
+                ><openg7-admin-icon name="check" /></span
+              ><span>{{ ct('assembly.prepared') }}</span
+              ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
+            </li>
+            <li class="assembly-stage">
+              <openg7-engine-calendar-ai
+                [observation]="snapshot.calendarAi ?? null"
+                [stale]="stale()"
+                [enabled]="snapshot.preflight.connectorEnabled"
+                [heartbeat]="snapshot.preflight.lastWorkerSeenAt"
+                [now]="clock()"
+                [selected]="inspection() === 'calendar'"
+                (inspected)="selectStage('calendar')"
+              />
+            </li>
+            <li class="assembly-handoff">
+              <span class="folder" aria-hidden="true"
+                ><openg7-admin-icon name="calendar" /></span
+              ><span>{{ ct('assembly.proposed') }}</span
+              ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
+            </li>
+            <li class="assembly-stage">
+              <button
+                type="button"
+                class="assembly-gate"
+                data-og7="engine-validation"
+                [attr.aria-pressed]="inspection() === 'validation'"
+                aria-controls="room-inspector"
+                (click)="selectStage('validation')"
+              >
+                <span class="machine-owner">{{
+                  ct('assembly.conditions')
+                }}</span
+                ><strong>{{ ct('assembly.validation') }}</strong>
+                <openg7-admin-icon name="person" /><span>{{
+                  ct('assembly.validationMission')
+                }}</span>
+                <span class="gate-rule">{{
+                  ct('assembly.humanRequired')
+                }}</span>
+              </button>
+            </li>
+            <li class="assembly-handoff">
+              <span class="folder" aria-hidden="true"
+                ><openg7-admin-icon name="check" /></span
+              ><span>{{ ct('assembly.authorized') }}</span
+              ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
+            </li>
+            <li class="assembly-stage">
+              <button
+                type="button"
+                class="assembly-machine"
+                data-og7="engine-publications"
+                [attr.aria-pressed]="
+                  inspection() === 'publications' && !selectedFeed()
+                "
+                aria-controls="room-inspector"
+                (click)="selectEngine('publications')"
+              >
+                <span class="machine-owner">FUNDING</span
+                ><strong>{{ t('publicationsTitle') }}</strong
+                ><span class="machine-mission">{{
+                  ct('assembly.publicationMission')
+                }}</span>
+                <openg7-engine-motor
+                  symbol="G7"
+                  [state]="motorState()"
+                  [selectionRevision]="
+                    motorSelection().id === 'publications'
+                      ? motorSelection().revision
+                      : 0
+                  "
+                />
+                <span class="machine-state"
+                  ><openg7-status-light [tone]="motorTone()" />{{
+                    stale() ? t('staleState') : publicationState()
+                  }}</span
+                >
+              </button>
+            </li>
+            <li class="assembly-handoff">
+              <span class="folder" aria-hidden="true"
+                ><openg7-admin-icon name="globe" /></span
+              ><span>{{ ct('assembly.result') }}</span
+              ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
+            </li>
+          </ol>
+          <div class="conveyor" aria-hidden="true"></div>
+          <p class="assembly-note">{{ ct('assembly.typesOnly') }}</p>
+          <section
+            class="funding-destinations"
+            [attr.aria-label]="t('destinationModules')"
+          >
+            <h3>{{ t('destinationModules') }}</h3>
+            @if (snapshot.publications.available) {
+              @for (feed of snapshot.publications.feeds; track feed.id) {
+                <button
+                  type="button"
+                  class="destination"
+                  data-og7="engine-feed"
+                  [attr.data-og7-id]="feed.id"
                   [attr.aria-pressed]="
-                    selected() === 'publications' && !selectedFeed()
+                    inspection() === 'publications' &&
+                    selectedFeedId() === feed.id
                   "
                   aria-controls="room-inspector"
-                  (click)="selectEngine('publications')"
-                  data-og7="engine-publications"
+                  (click)="selectFeed(feed)"
                 >
-                  <span class="machine-rotor"
-                    ><openg7-engine-motor
-                      symbol="G7"
-                      [state]="motorState()"
-                      [selectionRevision]="
-                        motorSelection().id === 'publications'
-                          ? motorSelection().revision
-                          : 0
-                      "
-                  /></span>
-                  <span class="machine-plaque"
-                    ><span class="machine-owner">FUNDING</span
-                    ><strong>{{ t('publicationsTitle') }}</strong
-                    ><span class="machine-state"
-                      ><openg7-status-light [tone]="motorTone()" />{{
-                        stale() ? t('staleState') : publicationState()
-                      }}</span
-                    ></span
+                  <strong>{{ feedName(feed) }}</strong
+                  ><span
+                    ><openg7-status-light [tone]="motorTone(feed)" />{{
+                      stale() ? t('staleState') : pt(health(feed))
+                    }}</span
                   >
-                  <span class="machine-foundation" aria-hidden="true"></span>
+                  <small>{{ pt('modes.' + feed.mode) }}</small>
                 </button>
-                @if (snapshot.publications.available) {
-                  <div
-                    class="module-bank"
-                    role="group"
-                    [attr.aria-label]="t('destinationModules')"
-                  >
-                    @for (feed of snapshot.publications.feeds; track feed.id) {
-                      <openg7-engine-configuration-ring
-                        [expanded]="selectedFeedId() === feed.id"
-                        [label]="
-                          t('configuration.label') + ' ? ' + feedName(feed)
-                        "
-                        [points]="
-                          selectedFeedId() === feed.id
-                            ? configurationPoints()
-                            : []
-                        "
-                        [selected]="
-                          configuration()?.feedId === feed.id
-                            ? configuration()!.section
-                            : null
-                        "
-                        (configure)="openConfiguration($event)"
-                      >
-                        <button
-                          class="module-button"
-                          type="button"
-                          [class.selected]="selectedFeedId() === feed.id"
-                          [class.module-off]="feed.mode === 'disabled'"
-                          [attr.aria-pressed]="selectedFeedId() === feed.id"
-                          aria-controls="room-inspector"
-                          (click)="selectFeed(feed)"
-                          data-og7="engine-feed"
-                          [attr.data-og7-id]="feed.id"
-                        >
-                          <openg7-engine-motor
-                            [symbol]="
-                              feed.id.endsWith(':facebook') ? 'f' : 'in'
-                            "
-                            [state]="motorState(feed)"
-                            [selectionRevision]="
-                              motorSelection().id === feed.id
-                                ? motorSelection().revision
-                                : 0
-                            "
-                          />
-                          <span class="module-plaque"
-                            ><strong>{{ feedName(feed) }}</strong
-                            ><span class="module-state"
-                              ><openg7-status-light
-                                [tone]="motorTone(feed)"
-                              /><openg7-admin-icon
-                                [name]="
-                                  feed.mode === 'disabled' ? 'logout' : 'info'
-                                "
-                              />{{
-                                stale() ? t('staleState') : pt(health(feed))
-                              }}</span
-                            ><span class="module-mode">{{
-                              pt('modes.' + feed.mode)
-                            }}</span></span
-                          >
-                        </button>
-                      </openg7-engine-configuration-ring>
-                    } @empty {
-                      <p class="stage-notice">{{ t('noDestinations') }}</p>
-                    }
-                  </div>
-                } @else {
-                  <p class="stage-notice" role="status">
-                    {{ t('publicationsUnavailable') }}
-                  </p>
-                }
-              </div>
-              <div
-                class="machine-rig preflight-rig"
-                [class.mobile-hidden]="selected() !== 'preflight'"
+              } @empty {
+                <p>{{ t('noDestinations') }}</p>
+              }
+            } @else {
+              <p role="status">{{ t('publicationsUnavailable') }}</p>
+            }
+          </section>
+        </section>
+        <section
+          class="engine-room-secondary"
+          [attr.aria-label]="ct('assembly.secondary')"
+        >
+          <button
+            type="button"
+            class="simulation-button"
+            data-og7="engine-simulation"
+            aria-haspopup="dialog"
+            (click)="simulationOpen.set(true)"
+          >
+            <openg7-engine-motor
+              symbol="SIM"
+              [state]="sandbox.busy() ? 'running' : 'unknown'"
+            />
+            <span class="simulation-plaque"
+              ><span class="machine-owner">{{ ct('simulation.badge') }}</span>
+              <strong>{{ ct('simulation.title') }}</strong
+              ><span>{{ ct('simulation.subtitle') }}</span>
+              <span class="machine-state"
+                ><openg7-status-light
+                  [tone]="
+                    sandbox.journey() && !sandbox.trackingFailed()
+                      ? 'ready'
+                      : 'unknown'
+                  "
+                />
+                {{
+                  ct(
+                    'simulation.' +
+                      (sandbox.journey() && !sandbox.trackingFailed()
+                        ? 'confirmed'
+                        : sandbox.available()
+                          ? 'available'
+                          : 'isolatedOnly')
+                  )
+                }}</span
               >
-                <openg7-engine-configuration-ring
-                  [expanded]="selected() === 'preflight'"
-                  [points]="preflightPoints()"
-                  [label]="ct('preflight.title')"
-                  [selected]="preflightConfiguration()"
-                  (configure)="openConfiguration($event)"
-                >
-                  <button
-                    class="machine-button"
-                    type="button"
-                    [class.selected]="selected() === 'preflight'"
-                    [attr.aria-pressed]="selected() === 'preflight'"
-                    aria-controls="room-inspector"
-                    (click)="selectEngine('preflight')"
-                    data-og7="engine-preflight"
-                  >
-                    <span class="machine-rotor"
-                      ><openg7-engine-motor
-                        symbol="PF"
-                        [state]="preflightMotorState()"
-                        [selectionRevision]="
-                          motorSelection().id === 'preflight'
-                            ? motorSelection().revision
-                            : 0
-                        "
-                    /></span>
-                    <span class="machine-plaque"
-                      ><span class="machine-owner">PREFLIGHT</span
-                      ><strong>{{ t('preflightTitle') }}</strong
-                      ><span class="machine-state"
-                        ><openg7-status-light
-                          [tone]="preflightMotorState()"
-                        />{{ preflightState() }}</span
-                      ></span
-                    >
-                    <span class="machine-foundation" aria-hidden="true"></span>
-                  </button>
-                </openg7-engine-configuration-ring>
-                <div class="relay-console" data-og7="engine-relay">
-                  <span class="console-line" aria-hidden="true"></span
-                  ><span>{{ t('relayHeartbeat') }}</span
-                  ><strong class="relay-state"
-                    ><openg7-status-light [tone]="relayTone()" />{{
-                      t('heartbeat.' + heartbeat())
-                    }}</strong
-                  ><small>{{ t('remoteNotVerified') }}</small>
-                </div>
-              </div>
-            </div>
+            </span>
+          </button>
+          <section class="reading-guide">
+            <h2>{{ ct('assembly.readingTitle') }}</h2>
+            <p>{{ ct('assembly.readingHelp') }}</p>
+            <details class="room-legend" data-og7="engine-light-legend">
+              <summary>{{ ct('legendTitle') }}</summary>
+              <ul>
+                @for (tone of legendTones; track tone) {
+                  <li>
+                    <openg7-status-light [tone]="tone" />{{
+                      ct('legend.' + tone)
+                    }}
+                  </li>
+                }
+              </ul>
+            </details>
+          </section>
+        </section>
+        <aside
+          id="room-inspector"
+          class="engine-detail"
+          data-og7="engine-detail"
+          [hidden]="!inspection()"
+          [attr.aria-label]="t('inspector')"
+        >
+          <header class="inspection-toolbar">
+            <h2 #inspectionHeading tabindex="-1">{{ assemblyTitle() }}</h2>
+            <button
+              type="button"
+              data-og7="engine-inspector-close"
+              [attr.aria-label]="t('configuration.close')"
+              (click)="closeInspection()"
+            >
+              &times;
+            </button>
+          </header>
+          <label class="inspection-choice"
+            >{{ t('chooseEngine') }}
+            <select
+              [value]="inspectionKey()"
+              (change)="inspectChoice($event)"
+              data-og7="engine-inspection-choice"
+            >
+              <option value="preflight">{{ t('preflightTitle') }}</option>
+              <option value="calendar">{{ ct('calendarAi.title') }}</option>
+              <option value="validation">
+                {{ ct('assembly.validation') }}
+              </option>
+              <option value="publications">{{ t('publicationsTitle') }}</option>
+              @for (feed of snapshot.publications.feeds; track feed.id) {
+                <option [value]="feed.id">{{ feedName(feed) }}</option>
+              }
+            </select>
+          </label>
+          @if (inspection() === 'calendar') {
             <openg7-engine-calendar-ai
+              [detailsOnly]="true"
               [observation]="snapshot.calendarAi ?? null"
               [stale]="stale()"
               [enabled]="snapshot.preflight.connectorEnabled"
               [heartbeat]="snapshot.preflight.lastWorkerSeenAt"
+              [now]="clock()"
             />
-            <div class="simulation-rig">
-              <button
-                type="button"
-                class="machine-button simulation-button"
-                data-og7="engine-simulation"
-                aria-haspopup="dialog"
-                (click)="simulationOpen.set(true)"
+          }
+          @if (inspection() === 'validation') {
+            <section
+              class="validation-details"
+              data-og7="engine-validation-details"
+            >
+              <p>{{ ct('assembly.validationHelp') }}</p>
+              <ul>
+                <li>{{ ct('assembly.reservationRule') }}</li>
+                <li>{{ ct('assembly.authorizationRule') }}</li>
+              </ul>
+              <p>{{ ct('assembly.independentDecisions') }}</p>
+              <a routerLink="/admin/fundraiser/publications/calendar">{{
+                ct('calendarAi.openCalendar')
+              }}</a>
+              <a
+                routerLink="/admin/fundraiser/publications/automation"
+                [queryParams]="scope()"
+                >{{ t('openPublicationWorkspace') }}</a
               >
-                <openg7-engine-motor
-                  symbol="SIM"
-                  [state]="sandbox.busy() ? 'running' : 'unknown'"
-                />
-                <span class="simulation-plaque">
-                  <span class="machine-owner">{{
-                    ct('simulation.badge')
-                  }}</span>
-                  <strong>{{ ct('simulation.title') }}</strong>
-                  <span>{{ ct('simulation.subtitle') }}</span>
-                  <span class="machine-state">
-                    <openg7-status-light
-                      [tone]="
-                        sandbox.journey() && !sandbox.trackingFailed()
-                          ? 'ready'
-                          : 'unknown'
-                      "
-                    />
-                    {{
-                      ct(
-                        'simulation.' +
-                          (sandbox.journey() && !sandbox.trackingFailed()
-                            ? 'confirmed'
-                            : sandbox.available()
-                              ? 'available'
-                              : 'isolatedOnly')
-                      )
-                    }}
-                  </span>
-                </span>
-              </button>
-            </div>
-            <p class="scene-caption">
-              <openg7-admin-icon name="person" />{{ ct('selectionHelp') }}
-            </p>
-          </section>
-          <aside
-            id="room-inspector"
-            class="engine-detail"
-            data-og7="engine-detail"
-            [attr.aria-label]="t('inspector')"
+            </section>
+          }
+          <div
+            [hidden]="
+              inspection() !== 'preflight' && inspection() !== 'publications'
+            "
           >
+            @if (supervision(); as observations) {
+              @if (!observations.issues.length) {
+                <div
+                  class="inspector-switch"
+                  role="group"
+                  [attr.aria-label]="t('inspectionView')"
+                >
+                  <button
+                    type="button"
+                    data-og7="engine-overview-tab"
+                    [attr.aria-pressed]="inspectorView() === 'overview'"
+                    (click)="inspectorView.set('overview')"
+                  >
+                    {{ t('overviewTab') }}
+                  </button>
+                  <button
+                    type="button"
+                    data-og7="engine-diagnostic-tab"
+                    [attr.aria-pressed]="inspectorView() === 'diagnostic'"
+                    (click)="inspectorView.set('diagnostic')"
+                  >
+                    {{ t('diagnosticTab') }}
+                  </button>
+                </div>
+              }
+            }
+            @if (supervision(); as observations) {
+              @if (observations.issues.length) {
+                <openg7-engine-next-action-console
+                  [embedded]="true"
+                  [model]="observations"
+                  [context]="inspectionTitle()"
+                  [selectionRevision]="motorSelection().revision"
+                  [symbol]="
+                    selectedFeed()
+                      ? selectedFeed()!.id.endsWith(':facebook')
+                        ? 'f'
+                        : 'in'
+                      : selected() === 'preflight'
+                        ? 'PF'
+                        : 'G7'
+                  "
+                  [motorState]="
+                    selected() === 'preflight'
+                      ? preflightMotorState()
+                      : motorState(selectedFeed() ?? undefined)
+                  "
+                  [stateTone]="inspectionTone()"
+                  [stateLabel]="inspectionState()"
+                  [view]="inspectorView()"
+                  (viewChange)="inspectorView.set($event)"
+                  (action)="followDiagnostic($event)"
+                />
+              }
+            }
+
+            @if (inspection() === 'preflight' || selectedFeed()) {
+              <div
+                class="inspection-configuration"
+                role="group"
+                [attr.aria-label]="t('configuration.label')"
+                data-og7="engine-configuration-ring"
+              >
+                @for (
+                  point of inspection() === 'preflight'
+                    ? preflightPoints()
+                    : configurationPoints();
+                  track point.id
+                ) {
+                  <button
+                    type="button"
+                    data-og7="engine-configuration-node"
+                    [attr.data-og7-id]="point.id"
+                    [attr.data-tone]="point.tone"
+                    [attr.aria-pressed]="
+                      (inspection() === 'preflight'
+                        ? preflightConfiguration()
+                        : configuration()?.section) === point.id
+                    "
+                    aria-haspopup="dialog"
+                    (click)="openConfiguration(point.id)"
+                  >
+                    <openg7-status-light [tone]="point.tone" /><span
+                      ><strong>{{ point.label }}</strong
+                      ><small>{{ point.status }}</small>
+                      @if (point.hint) {
+                        <small>{{ point.hint }}</small>
+                      }
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+            @if (inspection() === 'preflight') {
+              <p class="relay-console" data-og7="engine-relay">
+                <openg7-status-light [tone]="relayTone()" />{{
+                  t('relayHeartbeat')
+                }}
+                · {{ t('heartbeat.' + heartbeat())
+                }}<small>{{ t('remoteNotVerified') }}</small>
+              </p>
+            }
             @if (
               selected() === 'publications' && !snapshot.publications.available
             ) {
@@ -477,23 +537,25 @@
                 {{ t('publicationsUnavailable') }}
               </p>
             }
-            @if (selected() === 'preflight' && !snapshot.preflight.available) {
+            @if (
+              inspection() === 'preflight' && !snapshot.preflight.available
+            ) {
               <p class="alert" role="status">{{ t('preflightUnavailable') }}</p>
             }
             <openg7-engine-preflight-runtime
-              [hidden]="selected() !== 'preflight'"
+              [hidden]="inspection() !== 'preflight'"
               (observed)="preflightRuntime.set($event)"
             />
             <openg7-engine-preflight-connector
               [active]="
-                selected() === 'preflight' &&
+                inspection() === 'preflight' &&
                 !preflightConfiguration() &&
                 !modalConnectorOpened()
               "
-              [hidden]="selected() !== 'preflight' || modalConnectorOpened()"
+              [hidden]="inspection() !== 'preflight' || modalConnectorOpened()"
               (changed)="load(true)"
             />
-            @if (selected() === 'preflight' && modalConnectorOpened()) {
+            @if (inspection() === 'preflight' && modalConnectorOpened()) {
               <button
                 type="button"
                 class="admin-button"
@@ -535,7 +597,7 @@
                   <div>
                     <h3>{{ t('observedState') }}</h3>
                     @if (
-                      selected() === 'preflight' &&
+                      inspection() === 'preflight' &&
                       snapshot.preflight.connectorEnabled
                     ) {
                       <small
@@ -557,7 +619,8 @@
                 </section>
                 <details class="interpretation">
                   <summary>
-                    {{ t('consequenceLabel') }} Ã‚Â· {{ t('humanDecision') }}
+                    {{ t('consequenceLabel') }} &middot;
+                    {{ t('humanDecision') }}
                   </summary>
                   <section>
                     <openg7-admin-icon name="audit" />
@@ -585,7 +648,7 @@
               >
                 <details class="observation-evidence">
                   <summary>
-                    {{ t('lastObservation') }} Ã‚Â·
+                    {{ t('lastObservation') }} &middot;
                     {{ date(snapshot.observedAt) }}
                   </summary>
                   <time [attr.datetime]="snapshot.observedAt"
@@ -752,9 +815,104 @@
                 >
               }
             </section>
-          </aside>
-        </div>
+          </div>
+        </aside>
       }
+      <details
+        class="secondary-supervision"
+        data-og7="engine-secondary-supervision"
+      >
+        <summary>{{ ct('assembly.supervision') }}</summary>
+        <p class="assembly-note">{{ t('autonomyUnmeasured') }}</p>
+        <section
+          class="business-requirement"
+          data-og7="engine-business-requirement"
+          aria-labelledby="funding-requirement-title"
+        >
+          <h2 id="funding-requirement-title">
+            <openg7-status-light tone="attention" />{{ ct('business.title') }}
+          </h2>
+          <p>
+            <strong>{{ ct('business.required') }}</strong> &middot;
+            {{ ct('business.validation') }}
+          </p>
+          <p>{{ ct('business.scope') }}</p>
+          <details>
+            <summary>{{ ct('business.dependencies') }}</summary>
+            <p>{{ ct('business.paths') }}</p>
+            <p>{{ ct('business.rule') }}</p>
+          </details>
+        </section>
+        <div class="kpi-grid" data-og7="engine-kpis">
+          @for (kpi of kpis(); track kpi.key) {
+            <article
+              class="kpi-card"
+              [class.kpi-unknown]="kpi.value == null"
+              [attr.data-tone]="kpi.tone"
+              [attr.data-og7]="'engine-kpi-' + kpi.key"
+            >
+              <openg7-admin-icon [name]="kpi.icon" />
+              <div>
+                <h2>{{ t('kpis.' + kpi.key) }}</h2>
+                <strong>{{ number(kpi.value) }}</strong>
+                @if (kpi.key === 'overdue') {
+                  <small
+                    >{{ t('withoutDeadline') }}
+                    {{ number(flowTotals()?.undated) }}</small
+                  >
+                } @else {
+                  <small>{{
+                    t(
+                      kpi.key === 'human' || kpi.key === 'platform'
+                        ? 'queueUnit'
+                        : kpi.key === 'created' || kpi.key === 'qualified'
+                          ? 'periodUnit'
+                          : 'populationUnit'
+                    )
+                  }}</small>
+                }
+              </div>
+            </article>
+          }
+        </div>
+        @if (data(); as snapshot) {
+          <details class="queue-carousel-panel" data-og7="engine-queue-panel">
+            <summary data-og7="engine-queue-toggle">
+              {{ i18n.t('admin.operationalQueue.title') }}
+            </summary>
+            <openg7-admin-operational-queue
+              [compact]="true"
+              [carousel]="true"
+              [queue]="snapshot.workQueue || null"
+              [stale]="stale()"
+            />
+          </details>
+        }
+        <details class="room-legend" data-og7="engine-light-legend">
+          <summary>{{ ct('legendTitle') }}</summary>
+          <ul>
+            @for (
+              tone of [
+                'off',
+                'enabled',
+                'ready',
+                'attention',
+                'running',
+                'unknown'
+              ];
+              track tone
+            ) {
+              <li [attr.data-tone]="tone">
+                <span aria-hidden="true"></span>{{ ct('legend.' + tone) }}
+              </li>
+            }
+          </ul>
+        </details>
+        <openg7-admin-flow-measurement
+          [measurement]="data()?.flowMeasurement ?? null"
+          [context]="measurementContext()"
+        />
+      </details>
       @if (data(); as snapshot) {
         @if (scope().sponsorshipId && !scope().deliveryId) {
           <openg7-admin-golden-path
@@ -992,32 +1150,3 @@
     }
   </openg7-admin-drawer>
 </openg7-admin-layout>
-
-@if (supervision(); as observations) {
-  @if (observations.issues.length) {
-    <openg7-engine-next-action-console
-      [model]="observations"
-      [context]="inspectionTitle()"
-      [selectionRevision]="motorSelection().revision"
-      [symbol]="
-        selectedFeed()
-          ? selectedFeed()!.id.endsWith(':facebook')
-            ? 'f'
-            : 'in'
-          : selected() === 'preflight'
-            ? 'PF'
-            : 'G7'
-      "
-      [motorState]="
-        selected() === 'preflight'
-          ? preflightMotorState()
-          : motorState(selectedFeed() ?? undefined)
-      "
-      [stateTone]="inspectionTone()"
-      [stateLabel]="inspectionState()"
-      [view]="inspectorView()"
-      (viewChange)="inspectorView.set($event)"
-      (action)="followDiagnostic($event)"
-    />
-  }
-}

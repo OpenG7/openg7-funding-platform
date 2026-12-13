@@ -1,0 +1,242 @@
+import { AxeBuilder } from '@axe-core/playwright';
+
+import { expect, test } from './support/test.js';
+import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
+
+const path = '/admin/fundraiser/engine-room';
+const inspectorSelector = '[data-og7="engine-detail"]';
+
+for (const language of ['fr-CA', 'en']) {
+  for (const width of [390, 768, 1024, 1440, 1920]) {
+    test(`assembly reads in order and inspects without writes in ${language} at ${width}`, async ({
+      page
+    }, info) => {
+      const { options, writes, reads } = await engineRoomFixture(page);
+      options.snapshot = {
+        ...options.snapshot,
+        publications: {
+          ...options.snapshot.publications,
+          feeds: [
+            ...options.snapshot.publications.feeds,
+            ...options.snapshot.publications.feeds.map((feed) => ({
+              ...feed,
+              id: feed.id.replace('openg7:', 'openg20:') as typeof feed.id
+            }))
+          ]
+        }
+      };
+      await page.addInitScript(
+        (locale) => localStorage.setItem('openg7.language', locale),
+        language
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      const inspector = page.locator(inspectorSelector);
+      const line = page.locator('[data-og7="engine-assembly-line"]');
+      await expect(line.locator(':scope > li')).toHaveCount(9);
+      await expect(inspector).toBeHidden();
+      await expect(line.locator('[aria-pressed="true"]')).toHaveCount(0);
+      await expect(page.locator('[data-og7="engine-feed"]')).toHaveCount(4);
+      await expect(
+        page.locator('[data-og7="engine-secondary-supervision"]')
+      ).not.toHaveAttribute('open', '');
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1
+        )
+      ).toBe(true);
+      const boxes = await line.locator(':scope > li').evaluateAll((items) =>
+        items.map((item) => {
+          const box = item.getBoundingClientRect();
+          return { x: box.x, y: box.y, width: box.width, height: box.height };
+        })
+      );
+      for (let i = 1; i < boxes.length; i++) {
+        if (width >= 1440)
+          expect(boxes[i].x).toBeGreaterThanOrEqual(
+            boxes[i - 1].x + boxes[i - 1].width - 1
+          );
+        else
+          expect(boxes[i].y).toBeGreaterThanOrEqual(
+            boxes[i - 1].y + boxes[i - 1].height - 1
+          );
+      }
+      const violations = (
+        await new AxeBuilder({ page })
+          .include('[data-og7="engine-room"]')
+          .analyze()
+      ).violations;
+      expect(violations).toEqual([]);
+      await page.screenshot({
+        path: info.outputPath('assembly-room.png'),
+        fullPage: true
+      });
+      const readCount = reads.length;
+      const preflight = page.locator('[data-og7="engine-preflight"]');
+      await preflight.focus();
+      await page.keyboard.press('Enter');
+      await expect(inspector).toBeVisible();
+      await expect(inspector.locator('header h2')).toBeFocused();
+      expect(
+        await inspector.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1
+        )
+      ).toBe(true);
+      expect(
+        (await new AxeBuilder({ page }).include('#room-inspector').analyze())
+          .violations
+      ).toEqual([]);
+      await page.screenshot({
+        path: info.outputPath('assembly-inspection.png'),
+        fullPage: true
+      });
+      await page.keyboard.press('Escape');
+      await expect(inspector).toBeHidden();
+      await expect(preflight).toBeFocused();
+      const calendar = page.locator(
+        '[data-og7="engine-assembly-line"] [data-og7="engine-calendar-ai"] button'
+      );
+      await calendar.click();
+      await expect(inspector.locator('header h2')).toContainText(
+        'Calendrier AI'
+      );
+      // A second stage can replace the open inspection without another API read.
+      const gate = page.locator('[data-og7="engine-validation"]');
+      await gate.focus();
+      await page.keyboard.press('Enter');
+      await expect(
+        inspector.locator('[data-og7="engine-validation-details"]')
+      ).toContainText(
+        language === 'en' ? 'remain separate' : 'restent distinctes'
+      );
+      await expect(
+        inspector.locator('[data-og7="engine-validation-details"] a')
+      ).toHaveCount(2);
+      await page.locator('[data-og7="engine-inspector-close"]').click();
+      await expect(gate).toBeFocused();
+      await expect(inspector).toBeHidden();
+      expect(reads).toHaveLength(readCount);
+      expect(writes).toEqual([]);
+    });
+  }
+}
+
+test('assembly preserves exact scope, destination settings and nested modal focus', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page);
+  await page.goto(
+    path + '?sponsorshipId=' + engineSponsorId + '&decisionId=decision-fixture'
+  );
+  await expect(page.locator(inspectorSelector)).toBeHidden();
+  const destination = page.locator('[data-og7="engine-feed"]').first();
+  await destination.click();
+  const settings = page.locator('[data-og7="engine-settings-link"]');
+  await expect(settings).toHaveAttribute('href', /sponsorshipId=/);
+  await expect(settings).toHaveAttribute('href', /decisionId=decision-fixture/);
+  const node = page.locator(
+    '[data-og7="engine-configuration-node"][data-og7-id="rules"]'
+  );
+  await node.click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator(inspectorSelector)).toBeVisible();
+  await expect(node).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(inspectorSelector)).toBeHidden();
+  await expect(destination).toBeFocused();
+  expect(new URL(page.url()).searchParams.get('sponsorshipId')).toBe(
+    engineSponsorId
+  );
+  expect(new URL(page.url()).searchParams.get('decisionId')).toBe(
+    'decision-fixture'
+  );
+  expect(writes).toEqual([]);
+});
+
+for (const state of [
+  'review_ready',
+  'blocked',
+  'unavailable',
+  'stale',
+  'future-signal'
+] as const) {
+  test(`assembly calendar retains ${state} observations without reservation or sending`, async ({
+    page
+  }) => {
+    const { options, writes } = await engineRoomFixture(page);
+    options.snapshot = {
+      ...options.snapshot,
+      observedAt:
+        state === 'stale' ? '2000-01-01T00:00:00Z' : new Date().toISOString(),
+      preflight: {
+        ...options.snapshot.preflight,
+        connectorEnabled: true,
+        lastWorkerSeenAt:
+          state === 'future-signal'
+            ? '2099-01-01T00:00:00Z'
+            : new Date().toISOString()
+      },
+      calendarAi: {
+        available: state !== 'unavailable',
+        partial: true,
+        jobs: [
+          {
+            id: 'synthetic-job',
+            contributionId: engineSponsorId,
+            state: state === 'blocked' ? 'blocked' : 'review_ready',
+            errorCode: state === 'blocked' ? 'SOURCE_CHANGED' : null,
+            simulated: true,
+            slots: [
+              {
+                id: 'synthetic-slot',
+                startsAt: '2030-03-10T22:00:00Z',
+                timezone: 'America/Toronto',
+                feedId: 'openg7:facebook',
+                reason: 'Synthetic proposal'
+              }
+            ]
+          }
+        ]
+      }
+    };
+    await page.goto(path);
+    const turbine = page.locator(
+      '[data-og7="engine-assembly-line"] [data-og7="engine-calendar-ai"]'
+    );
+    if (['unavailable', 'stale', 'future-signal'].includes(state)) {
+      await expect(turbine.locator('openg7-engine-motor')).toHaveAttribute(
+        'data-state',
+        'unknown'
+      );
+    }
+    await turbine.getByRole('button').click();
+    const details = page.locator(inspectorSelector);
+    if (state === 'blocked')
+      await expect(details).toContainText('SOURCE_CHANGED');
+    else await expect(details).toContainText('Synthetic proposal');
+    await expect(details).toContainText('IA simulée');
+    await expect(details.locator('#calendar-ai-proposals > a')).toHaveAttribute(
+      'href',
+      '/admin/fundraiser/publications/calendar'
+    );
+    expect(writes).toEqual([]);
+  });
+}
+
+test('assembly fails explicitly, retains no private inspector and supports direct inspection links', async ({
+  page
+}) => {
+  const { options, writes } = await engineRoomFixture(page);
+  await page.goto(path + '?engine=preflight');
+  await expect(page.locator(inspectorSelector)).toBeVisible();
+  options.fail = true;
+  await page.locator('[data-og7="engine-room-refresh"]').click();
+  await expect(page.locator(inspectorSelector)).toHaveCount(0);
+  await expect(
+    page.locator('[data-og7="engine-room"] [role="alert"]')
+  ).toBeVisible();
+  expect(writes).toEqual([]);
+});

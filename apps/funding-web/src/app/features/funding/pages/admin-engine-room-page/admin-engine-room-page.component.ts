@@ -1,8 +1,9 @@
-import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ChangeDetectionStrategy,
   DestroyRef,
+  ElementRef,
   Injector,
   PLATFORM_ID,
   afterNextRender,
@@ -36,7 +37,6 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
 import { AdminDrawerComponent } from '../../components/admin-ui/admin-drawer.component.js';
 import { AdminDestinationSettingsComponent } from '../../components/admin-destination-settings/admin-destination-settings.component.js';
 import {
-  EngineConfigurationRingComponent,
   type EngineConfigurationPoint,
   type EngineConfigurationSection,
   type DestinationConfigurationSection,
@@ -81,7 +81,6 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
     AdminStatusLightComponent,
     AdminDrawerComponent,
     AdminDestinationSettingsComponent,
-    EngineConfigurationRingComponent,
     EngineSupervisionComponent,
     EngineNextActionConsoleComponent,
     EnginePreflightDiagnosticsComponent,
@@ -91,9 +90,96 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
   ],
   templateUrl: './admin-engine-room-page.component.html',
   styleUrl: './admin-engine-room-page.component.css',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'closeInspection($event)' }
 })
 export class AdminEngineRoomPageComponent {
+  readonly legendTones = [
+    'off',
+    'enabled',
+    'ready',
+    'attention',
+    'running',
+    'unknown'
+  ] as const;
+  readonly inspection = signal<
+    'publications' | 'preflight' | 'calendar' | 'validation' | null
+  >(null);
+  readonly inspectionHeading =
+    viewChild<ElementRef<HTMLElement>>('inspectionHeading');
+  private readonly document = inject(DOCUMENT);
+  private inspectionOpener: HTMLElement | null = null;
+  readonly assemblyTitle = computed(() =>
+    this.inspection() === 'calendar'
+      ? this.ct('calendarAi.title')
+      : this.inspection() === 'validation'
+        ? this.ct('assembly.validation')
+        : this.inspectionTitle()
+  );
+  readonly inspectionKey = computed(
+    () => this.selectedFeedId() ?? this.inspection() ?? ''
+  );
+  inspectChoice(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === 'calendar' || value === 'validation') this.selectStage(value);
+    else if (value === 'preflight' || value === 'publications')
+      this.selectEngine(value);
+    else {
+      const feed = this.data()?.publications.feeds.find(
+        (item) => item.id === value
+      );
+      if (feed) this.selectFeed(feed);
+    }
+  }
+  private focusInspection(): void {
+    if (
+      !this.inspectionOpener ||
+      !this.document
+        .getElementById('room-inspector')
+        ?.contains(this.document.activeElement)
+    )
+      this.inspectionOpener = this.document.activeElement as HTMLElement | null;
+    afterNextRender(
+      () =>
+        this.inspectionHeading()?.nativeElement.focus({ preventScroll: true }),
+      { injector: this.injector }
+    );
+  }
+  selectStage(stage: 'calendar' | 'validation'): void {
+    this.focusInspection();
+    this.inspection.set(stage);
+    this.selectedFeedId.set(null);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { engine: stage, feedId: null },
+      queryParamsHandling: 'merge',
+      scroll: 'manual',
+      replaceUrl: true
+    });
+  }
+  closeInspection(event?: Event): void {
+    if (
+      !this.inspection() ||
+      this.configuration() ||
+      this.preflightConfiguration() ||
+      this.simulationOpen() ||
+      this.document.querySelector('dialog:modal')
+    )
+      return;
+    event?.preventDefault();
+    this.inspection.set(null);
+    this.motorSelection.set({ id: '', revision: 0 });
+    if (this.inspectionOpener?.isConnected)
+      this.inspectionOpener.focus({ preventScroll: true });
+    this.inspectionOpener = null;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { engine: null, feedId: null },
+      queryParamsHandling: 'merge',
+      scroll: 'manual',
+      replaceUrl: true
+    });
+  }
   readonly sandbox = inject(AdminSandboxService);
   readonly simulationOpen = signal(false);
   readonly simulationLab = viewChild(EngineSimulationLabComponent);
@@ -355,7 +441,9 @@ export class AdminEngineRoomPageComponent {
   readonly data = signal<EngineRoomSnapshot | null>(null);
   readonly supervision = computed(() => {
     const snapshot = this.data();
-    return snapshot
+    return snapshot &&
+      (this.inspection() === 'preflight' ||
+        this.inspection() === 'publications')
       ? engineSupervision(
           snapshot,
           this.selected(),
@@ -623,6 +711,8 @@ export class AdminEngineRoomPageComponent {
   }
   readonly motorSelection = signal({ id: '', revision: 0 });
   selectEngine(engine: 'publications' | 'preflight'): void {
+    this.focusInspection();
+    this.inspection.set(engine);
     this.motorSelection.update((previous) => ({
       id: engine,
       revision: previous.revision + 1
@@ -634,7 +724,7 @@ export class AdminEngineRoomPageComponent {
       relativeTo: this.route,
       queryParams: {
         feedId: null,
-        engine: engine === 'preflight' ? 'preflight' : null
+        engine
       },
       queryParamsHandling: 'merge',
       scroll: 'manual',
@@ -642,6 +732,8 @@ export class AdminEngineRoomPageComponent {
     });
   }
   selectFeed(feed: PublicationFeed): void {
+    this.focusInspection();
+    this.inspection.set('publications');
     this.motorSelection.update((previous) => ({
       id: feed.id,
       revision: previous.revision + 1
@@ -709,6 +801,17 @@ export class AdminEngineRoomPageComponent {
           this.selected() === 'preflight'
             ? null
             : (this.params().get('feedId') as PublicationFeedId | null)
+        );
+        const engine = this.params().get('engine');
+        this.inspection.set(
+          engine === 'publications' ||
+            engine === 'preflight' ||
+            engine === 'calendar' ||
+            engine === 'validation'
+            ? engine
+            : this.params().has('feedId')
+              ? 'publications'
+              : null
         );
         this.loading.set(false);
         this.failed.set(false);

@@ -1,6 +1,6 @@
 # Salle des moteurs intelligents — supervision et configuration contextuelle
 
-La **Turbine Simulation** est un banc d’essai distinct des deux moteurs supervisés.
+La **Turbine Simulation** est un banc d’essai distinct de la chaîne supervisée.
 Avant création, son pupitre propose les types et montants des réglages Funding,
 un récapitulatif et un circuit prévisionnel identifié comme référence.
 **Aléatoire** choisit une combinaison admissible différente lorsque possible;
@@ -62,7 +62,7 @@ guide du dossier et actions natives. Aucune donnée financière n’est inventé
 dans l’installation habituelle. Preflight peut être inclus explicitement avec
 `--preflight-root`; l’IA et les destinations sociales restent simulées. La lampe
 du banc confirme uniquement son paiement fictif, sans déclarer les autres étapes
-terminées. Les deux moteurs continuent d’être sélectionnés et observés séparément.
+terminées. Les capacités continuent d’être sélectionnées et observées séparément.
 
 Après confirmation, le panneau affiche les étapes réelles du `AdminPaymentJourney`
 du dossier et leur état, avec leur motif. La console sépare la télémétrie, le
@@ -102,21 +102,32 @@ Elle dépend de la branche de clarification de l’admin (PR #424).
 | ------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Publications des commanditaires | Funding                                                          | Réglage du worker, présence du processus, cycles terminés, dernière erreur, destinations et livraisons | Mesure globale, sans preuve de publication; ancienne API ou mesure indisponible distinctes d’un arrêt du processus                   |
 | Préparation Preflight           | Preflight pour les propositions; Funding pour la décision métier | Activation du connecteur ou de la préparation locale, signal du relais Funding, attente et quarantaine | Le service Preflight distant n’est pas contacté par cette consultation; les compteurs concernent le tenant du connecteur globalement |
+| Calendrier AI                   | Funding et workflow Preflight de calendrier                      | Demandes, propositions privées, erreurs et mode simulé                                                 | Proposer ne réserve, n’autorise et ne publie rien; le relais est requis                                                              |
 
 Facebook et LinkedIn sont des dépendances du moteur de publications. Leur mode
 simulation/réel et leur état sont affichés séparément. Une pause ou une connexion
 non vérifiée ne devient pas une panne générale. Aucune clé, URL interne ou
 configuration de fournisseur IA n’est renvoyée.
 
-Les capacités et modules de diffusion sont représentés par des turbines dessinées
-dans une scène industrielle CSS/SVG. L’en-tête et le contexte sont compacts; les
-deux grandes machines Funding et Preflight occupent la scène, avec les modules de
-diffusion physiquement reliés à Funding. Sélectionner une turbine change
-l’inspecteur adjacent (ou vertical sur tablette/mobile). Une destination déploie
-aussi sa couronne de configuration, sans exécuter de commande. L’inspecteur propose
-Vue d’ensemble et Diagnostic : mission, état, conséquence, décision humaine,
-provenance et liens d’intervention. Compteurs et fraîcheur occupent le bandeau
-secondaire. Le dessin ne simule pas une
+La scène industrielle CSS/SVG représente une chaîne : prestation, Preflight,
+préparation et contrôles qualité, Calendrier AI, créneaux proposés, conditions
+administratives, réservation confirmée et contenu autorisé, Publications, résultat
+de diffusion. Les trois turbines réutilisent les mêmes illustrations. Les dossiers
+du convoyeur statique désignent des types d’entrées et de sorties, sans suivi
+individuel ni note chiffrée inventée. Les destinations restent rattachées à Funding.
+Le poste administratif explique deux conditions distinctes, sans imposer leur
+ordre ni créer une nouvelle commande d’approbation.
+
+L’entrée générale ne sélectionne aucune machine. Une sélection ouvre une
+inspection superposée non modale, sans réduire la scène au repos ni exécuter de
+commande métier. Son sélecteur permet de changer d’étape ou de destination même
+sur mobile. Le bouton de fermeture et Échap rendent le focus au déclencheur.
+Les panneaux de réglages et Simulation restent modaux et prioritaires; Échap
+ferme d’abord le panneau modal. Les liens explicites `engine`, `feedId` et
+`simulation=1` conservent leur contexte d’ouverture.
+L’inspection conserve Vue d’ensemble, Diagnostic, recommandations et accès aux
+réglages natifs. Les contrôles Preflight restent montés pour préserver leurs
+observations; fermer l’inspection n’invente ni arrêt ni résultat. Le dessin ne simule pas une
 rotation continue ou un fonctionnement que les observations disponibles ne prouvent pas.
 Une sélection peut produire une rotation unique des pales (une seconde), simple
 retour visuel d’interaction, sans modifier l’état ni les voyants. Le moyeu et le
@@ -143,16 +154,18 @@ total inconnu affiche « Inconnu », jamais zéro. Les retards restent accompagn
 nombre de prestations sans échéance, sans conclure à une bonne santé à partir
 d'un compteur nul.
 
-Sur grand écran, scène, inspecteur et interventions se consultent côte à côte.
-Les flux et les destinations occupent la rangée suivante. La grille se réorganise
-en deux colonnes sur tablette puis en une colonne sur petit écran. Le mode compact
-de la file est explicitement activé pour la Salle ; la présentation de l'Assistant
-reste inchangée. Le panneau du moteur reste à proximité sans navigation lors
-d'une sélection. Funding, Preflight et les modules Facebook/LinkedIn conservent
+Sur grand écran, les neuf étapes se lisent horizontalement. Lorsque la largeur
+utile de la scène ne dépasse pas 68 rem, elles passent en une colonne, dans le
+même ordre DOM. Simulation et repères de lecture occupent une zone secondaire;
+les KPI, la file et les mesures sont accessibles dans Supervision détaillée.
+Le mode compact de la file est explicitement activé pour la Salle ; la présentation
+de l'Assistant reste inchangée. L’inspection reste dans la page lors d’une
+sélection. Funding, Preflight et les destinations Facebook/LinkedIn conservent
 leurs relations ; Assistant, Audit et Transparence ne deviennent pas des moteurs.
 
 Sélectionner une turbine ou une destination conserve la position de défilement
-et le focus. Seuls ses paramètres d’URL sont mis à jour, sans nouvelle entrée
+et place le focus sur le titre de l’inspection. La fermeture le restitue au
+déclencheur. Seuls les paramètres d’URL sont mis à jour, sans nouvelle entrée
 d’historique ni retour en haut. Les navigations vers d’autres pages gardent la
 restauration de défilement générale du routeur.
 
@@ -187,12 +200,11 @@ fournisseur ou environnement de production.
 
 ### Configuration radiale des destinations
 
-Les modules Facebook et LinkedIn ouvrent trois points : planification,
-connexion et accès, pause et reprise. La couronne est une molécule de présentation
-typée; ses points sont dérivés des observations de la destination sélectionnée.
-Sur un espace étroit, elle devient une liste de commandes tactiles de 48 px minimum.
-Son déploiement bref respecte le mouvement réduit; la turbine reste statique.
-Preflight possède une couronne de diagnostic distincte, décrite ci-dessous.
+Les destinations Facebook et LinkedIn conservent les trois points de la
+configuration radiale : planification, connexion et accès, pause et reprise.
+L’inspection les présente sous forme de liste de commandes tactiles de 48 px
+minimum. Leurs contrats typés et leurs états dérivent des observations de la
+destination sélectionnée. Preflight possède ses propres points de diagnostic.
 Aucune configuration IA ou écriture de secrets n’est ajoutée.
 
 Chaque point ouvre directement le panneau modal partagé `AdminDrawerComponent`.
