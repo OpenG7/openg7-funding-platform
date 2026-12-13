@@ -23,6 +23,32 @@ export function preparePreflightRepair(root, { check = false } = {}) {
       ([key]) => !key.toUpperCase().startsWith('GIT_')
     )
   );
+  // Preserve checkout normalization before isolating unrelated Git configuration.
+  // Otherwise Windows CRLF files can look modified when system autocrlf vanishes.
+  const lineEndingOptions = [];
+  for (const [name, allowed] of [
+    ['core.autocrlf', /^(true|false|input)$/],
+    ['core.eol', /^(lf|crlf|native)$/]
+  ]) {
+    let value;
+    try {
+      value = execFileSync('git', ['-C', repository, 'config', '--get', name], {
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: 10000,
+        windowsHide: true
+      }).trim();
+    } catch (error) {
+      if (error.status === 1) continue; // Unset: Git's default applies.
+      throw new Error(
+        'Impossible de lire la configuration des fins de ligne Git.'
+      );
+    }
+    if (!allowed.test(value))
+      throw new Error('Configuration des fins de ligne Git invalide.');
+    lineEndingOptions.push('-c', `${name}=${value}`);
+  }
   Object.assign(env, {
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
@@ -31,7 +57,14 @@ export function preparePreflightRepair(root, { check = false } = {}) {
   const git = (args) =>
     execFileSync(
       'git',
-      ['-c', 'core.fsmonitor=false', '-C', repository, ...args],
+      [
+        '-c',
+        'core.fsmonitor=false',
+        ...lineEndingOptions,
+        '-C',
+        repository,
+        ...args
+      ],
       {
         env,
         encoding: 'utf8',

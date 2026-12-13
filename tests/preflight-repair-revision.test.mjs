@@ -5,7 +5,8 @@ import {
   readFileSync,
   writeFileSync,
   existsSync,
-  rmSync
+  rmSync,
+  utimesSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, basename } from 'node:path';
@@ -95,4 +96,32 @@ test('manual configuration is never overwritten by revision preparation', (t) =>
   writeFileSync(output, 'PREFLIGHT_REPAIR_ENABLED=true\n');
   assert.throws(() => preparePreflightRepair(root), /réglages manuels/);
   assert.equal(readFileSync(output, 'utf8'), 'PREFLIGHT_REPAIR_ENABLED=true\n');
+});
+
+test('inherited autocrlf keeps a clean CRLF checkout clean without hiding real edits', (t) => {
+  const { root, git } = fixture(t);
+  let autocrlf;
+  try {
+    autocrlf = git('config', '--get', 'core.autocrlf');
+  } catch {
+    /* No inherited newline conversion on this host. */
+  }
+  if (autocrlf !== 'true') {
+    t.skip('Requires inherited core.autocrlf=true (Windows Git default).');
+    return;
+  }
+  const source = join(root, 'source.txt');
+  writeFileSync(source, 'initial\r\n');
+  git('add', 'source.txt');
+  git('commit', '--allow-empty', '-m', 'Clean synthetic CRLF checkout');
+  assert.equal(git('status', '--porcelain'), '');
+  const touch = () => {
+    const time = new Date(Date.now() + 5000);
+    utimesSync(source, time, time);
+  };
+  touch();
+  assert.equal(preparePreflightRepair(root).revision, git('rev-parse', 'HEAD'));
+  writeFileSync(source, 'changed\r\n');
+  touch();
+  assert.throws(() => preparePreflightRepair(root), /changements locaux/);
 });
