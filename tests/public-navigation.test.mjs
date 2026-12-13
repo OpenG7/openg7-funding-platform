@@ -255,6 +255,58 @@ test('a second reload failure never causes a third reload', async () => {
   assert.equal(subject.page.listenerCount('requestfailed'), 0);
 });
 
+for (const route of [
+  '/fonds-des-batisseurs#support',
+  '/en/fonds-des-batisseurs#support',
+  '/fonds-des-batisseurs/transparence',
+  '/en/fonds-des-batisseurs/transparence'
+]) {
+  test(`reload recovers once after Nginx adds a trailing slash: ${route}`, async () => {
+    const target = origin + route;
+    const redirected = new URL(target);
+    redirected.pathname += '/';
+    const subject = fixture(
+      [
+        {
+          renderFailures: [failure()],
+          renderUrl: redirected.href,
+          renderError: moduleError
+        },
+        {}
+      ],
+      target
+    );
+    await subject.navigate(target, { navigation: 'reload' });
+    assert.deepEqual(subject.methods, ['reload', 'reload']);
+    assert.deepEqual(subject.navigations, [target, redirected.href]);
+    assert.equal(subject.rendered(), 2);
+    assert.equal(subject.page.listenerCount('requestfailed'), 0);
+  });
+}
+
+for (const current of [
+  origin + '/en/fonds-des-batisseurs/transparence/?checkout=success',
+  origin + '/en/fonds-des-batisseurs/transparence/#support',
+  origin + '/en/fonds-des-batisseurs/transparence//',
+  'http://127.0.0.1:36010/en/fonds-des-batisseurs/transparence/'
+]) {
+  test(`reload still rejects a different URL after a network change: ${current}`, async () => {
+    const subject = fixture([
+      {
+        renderFailures: [failure()],
+        renderUrl: current,
+        renderError: moduleError
+      }
+    ]);
+    await assert.rejects(
+      subject.navigate(url, { navigation: 'reload' }),
+      /requires the page to remain at its target/
+    );
+    assert.deepEqual(subject.methods, ['reload']);
+    assert.equal(subject.page.listenerCount('requestfailed'), 0);
+  });
+}
+
 test('reload rejects a different current page before navigating or adding a listener', async () => {
   const subject = fixture([{}], origin + '/admin/login');
   await assert.rejects(

@@ -26,9 +26,16 @@ export async function navigatePublicPageAfterNetworkChange(
   // Fragments identify a rendered section and are absent from HTTP requests.
   const documentTarget = new URL(target);
   documentTarget.hash = '';
+  // Nginx may redirect a prerendered directory to its trailing-slash URL.
+  // A failed lazy script can leave that URL in place before Angular boots.
+  const directoryTarget = new URL(target);
+  directoryTarget.pathname += '/';
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (navigation === 'reload' && page.url() !== target.href)
+    if (
+      navigation === 'reload' &&
+      ![target.href, directoryTarget.href].includes(page.url())
+    )
       throw new Error(
         'Public reload requires the page to remain at its target.'
       );
