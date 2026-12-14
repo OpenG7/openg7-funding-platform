@@ -80,6 +80,9 @@ export async function openPublicationSection(
         `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${id}&publicationReturn=${id}`
       );
     await expect(page.locator('[data-og7="publication-owner"]')).toBeVisible();
+    const controls = page.locator('#publication-tab-controls');
+    if ((await controls.getAttribute('aria-selected')) !== 'true')
+      await controls.click();
     return;
   }
   if (section === 'contract' || section === 'offer') {

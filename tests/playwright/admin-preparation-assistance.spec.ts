@@ -365,7 +365,7 @@ async function openAgreement(page: Page) {
 }
 
 const pilotPath = () =>
-  `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${controllerId}&publicationReturn=${controllerId}`;
+  `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${controllerId}&publicationReturn=${controllerId}&publicationPanel=controls`;
 
 async function openPilot(page: Page) {
   await page.goto(pilotPath());

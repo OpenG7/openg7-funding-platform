@@ -52,6 +52,15 @@ adoption, examen et approbation de préparation; il ne porte aucune autorisation
 de diffusion. Les préparations historiques du connecteur restent consultables,
 avec leur provenance distincte des propositions éditoriales de l’Atelier.
 
+L’espace ciblé sépare **Contenu** et **Contrôles et préparation**. Le paramètre
+`publicationPanel=controls` conserve la seconde vue au rechargement; sans ce
+paramètre, Contenu est la vue initiale. Le lien `#dossier-preparation` ouvre les
+contrôles et place le focus sur leur composant. Les deux composants restent
+montés pendant les changements d’onglet afin de conserver aperçu, sélection et
+commandes en cours. La navigation entre ces vues ne transmet aucune décision.
+Le retour depuis l’assistance conserve explicitement l’onglet des contrôles
+avant de restaurer la sélection et le focus sur le point examiné.
+
 ## Contrats et versions
 
 L’enveloppe mission v1 et les deux workflows existants restent compatibles.

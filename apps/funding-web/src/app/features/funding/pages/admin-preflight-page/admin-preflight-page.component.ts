@@ -88,6 +88,15 @@ export class AdminPreflightPageComponent implements OnInit {
       ? publicationReturnId(this.routeParams()?.get('workshopSponsorshipId'))
       : null
   );
+  readonly publicationPanels = ['content', 'controls'] as const;
+  readonly publicationPanel = computed(() =>
+    this.routeFragment() === 'dossier-preparation' ||
+    this.routeParams()?.get('publicationPanel') === 'controls'
+      ? 'controls'
+      : 'content'
+  );
+  private readonly publicationTabs =
+    viewChildren<ElementRef<HTMLButtonElement>>('publicationTab');
   readonly workshopDossier = signal<AdminSponsorshipProgress | null>(null);
   readonly workshopState = signal<
     'loading' | 'ready' | 'unavailable' | 'forbidden' | 'not_found'
@@ -231,6 +240,28 @@ export class AdminPreflightPageComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.browser) void this.load(1);
+  }
+  selectPublicationPanel(panel: 'content' | 'controls'): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { publicationPanel: panel === 'content' ? null : panel },
+      queryParamsHandling: 'merge'
+    });
+  }
+  publicationTabKey(event: KeyboardEvent, panel: 'content' | 'controls'): void {
+    const index = this.publicationPanels.indexOf(panel);
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? 1
+          : event.key === 'ArrowRight' || event.key === 'ArrowLeft'
+            ? 1 - index
+            : null;
+    if (next === null) return;
+    event.preventDefault();
+    this.selectPublicationPanel(this.publicationPanels[next]!);
+    this.publicationTabs()[next]?.nativeElement.focus();
   }
   async loadPublicationOwner(preserve = false): Promise<void> {
     const contributionId = this.workshopSelection();

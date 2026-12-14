@@ -1,5 +1,10 @@
 {
   "publicationOwner": {
+    "workspace": "Publication preparation workspaces",
+    "tabs": {
+      "content": "Content",
+      "controls": "Checks and preparation"
+    },
     "returnSimulation": "Return to the Simulation turbine",
     "proposals": "Editorial proposals",
     "controls": "Administrative preparation",

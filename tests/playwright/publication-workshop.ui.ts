@@ -301,6 +301,68 @@ async function fixtures(
 }
 
 export function registerPublicationWorkshopTests(context: Context): void {
+  for (const [locale, width] of [
+    ['fr-CA', 390],
+    ['en', 1536]
+  ] as const) {
+    test(`publication workspace preserves its preview across tabs and direct control links in ${locale}`, async ({
+      page
+    }, info) => {
+      const { writes } = await fixtures(page, context, true);
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        locale
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(operationsPath());
+      const content = page.locator('#publication-tab-content');
+      const controls = page.locator('#publication-tab-controls');
+      const preview = workshop(page).locator('[data-og7="workshop-preview"]');
+      await expect(content).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#publication-panel-controls')).toBeHidden();
+      await preview.click();
+      await controls.click();
+      await expect(page.locator('#publication-panel-controls')).toBeVisible();
+      await expect(workshop(page)).toBeHidden();
+      await expect(page).toHaveURL(/publicationPanel=controls/);
+      await page.reload();
+      await expect(controls).toHaveAttribute('aria-selected', 'true');
+      await controls.focus();
+      await page.keyboard.press('Home');
+      await expect(content).toBeFocused();
+      await expect(content).toHaveAttribute('aria-selected', 'true');
+      await preview.click();
+      await content.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(controls).toBeFocused();
+      await expect(controls).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('ArrowLeft');
+      await expect(content).toBeFocused();
+      await expect(preview).toHaveAttribute('aria-expanded', 'true');
+      await expect(
+        workshop(page).locator('[data-og7="workshop-preview-content"]')
+      ).toBeVisible();
+      await page.goBack();
+      await expect(controls).toHaveAttribute('aria-selected', 'true');
+      await page.goForward();
+      await expect(content).toHaveAttribute('aria-selected', 'true');
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="publication-owner"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      await page.screenshot({
+        path: info.outputPath(`publication-tabs-${locale}-${width}.png`),
+        fullPage: true
+      });
+      await page.goto(operationsPath() + '#dossier-preparation');
+      await expect(controls).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#dossier-preparation')).toBeFocused();
+      expect(writes).toEqual([]);
+    });
+  }
   for (const locale of ['fr-CA', 'en']) {
     for (const width of [390, 1536]) {
       test(`compact publication overview keeps one list and recovers its exact reservation in ${locale} at ${width}`, async ({
