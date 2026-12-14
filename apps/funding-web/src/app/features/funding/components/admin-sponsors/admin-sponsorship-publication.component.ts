@@ -1,4 +1,4 @@
-﻿import { isPlatformBrowser } from '@angular/common';
+﻿import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +22,7 @@ import type { AdminSponsorshipProgress } from '@openg7/funding-core';
 
 import en from '../../../../../assets/i18n/admin-publication-monitor.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-monitor.fr-CA.json' with { type: 'json' };
+import type { AdminSponsorApprovalState } from '../../models/admin-sponsor-dossier-panels.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingModerationService } from '../../services/funding-moderation.service.js';
@@ -57,6 +58,7 @@ import {
   selector: 'openg7-admin-sponsorship-publication',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     TranslatePipe,
     AdminIconComponent,
@@ -77,6 +79,8 @@ export class AdminSponsorshipPublicationComponent {
   readonly commitmentChanged = output<void>();
   readonly obligationRequested = output<string>();
   readonly obligationActionsDisabled = input(false);
+  readonly reviewDecisionState = input<AdminSponsorApprovalState | null>(null);
+  readonly embedded = input(false);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);
@@ -109,6 +113,116 @@ export class AdminSponsorshipPublicationComponent {
     )
   );
   readonly selectedId = signal<string | null>(null);
+  readonly calendarObservation = computed(
+    () =>
+      this.tracking.workshop()?.calendarAi ?? this.currentDossier().calendarAi
+  );
+  /** Missing observations cannot complete a previously observed reservation requirement. */
+  private readonly observedCalendarContext = signal<string | null>(null);
+  private readonly calendarContext = computed(
+    () => `${this.dossier().contributionId}:${this.admin.sessionGeneration()}`
+  );
+  readonly calendarRows = computed(() => {
+    const social = this.monitor().rows.filter(
+      (row) => row.obligation.channel !== 'website'
+    );
+    if (!social.some((row) => row.calendar?.job?.requiresConfirmation))
+      return [];
+    return social.filter((row) =>
+      row.calendar?.job
+        ? row.calendar.job.requiresConfirmation
+        : !row.evidence && !row.delivery && !row.publication?.deliveryId
+    );
+  });
+  readonly reservedCount = computed(
+    () =>
+      this.calendarRows().filter((row) => row.calendar?.state === 'reserved')
+        .length
+  );
+  readonly calendarNext = computed(
+    () =>
+      this.calendarRows().find(
+        (row) =>
+          row.calendar?.state === 'ready' &&
+          !row.evidence &&
+          !row.delivery &&
+          !row.publication?.deliveryId
+      ) ??
+      this.calendarRows().find(
+        (row) =>
+          !row.evidence &&
+          !row.delivery &&
+          !row.publication?.deliveryId &&
+          row.calendar?.state !== 'reserved'
+      ) ??
+      null
+  );
+  readonly calendarComplete = computed(
+    () =>
+      this.calendarRows().length > 0 &&
+      this.reservedCount() === this.calendarRows().length &&
+      this.calendarObservation()?.available === true &&
+      !this.calendarObservation()?.partial
+  );
+  readonly calendarControl =
+    viewChild<AdminPublicationChainComponent>('calendarControl');
+  readonly uncertainReservation = computed(() => {
+    const calendar = this.calendarControl();
+    return calendar && !calendar.busy() ? calendar.pending() : null;
+  });
+  readonly nextRow = computed(
+    () =>
+      this.monitor().rows.find(
+        (row) =>
+          row.obligation.id === this.calendarControl()?.pending()?.obligationId
+      ) ??
+      this.calendarNext() ??
+      this.monitor().next
+  );
+  readonly preparationReceived = computed(() =>
+    this.monitor().rows.some((row) => row.proposal || row.calendar?.job)
+  );
+  readonly currentStage = computed(() =>
+    this.monitor().complete
+      ? 3
+      : (this.calendarRows().length > 0 ||
+            (this.observedCalendarContext() === this.calendarContext() &&
+              this.monitor().rows.some(
+                (row) =>
+                  row.obligation.channel !== 'website' &&
+                  !row.evidence &&
+                  !row.delivery &&
+                  !row.publication?.deliveryId
+              ))) &&
+          !this.calendarComplete()
+        ? 2
+        : this.calendarComplete() ||
+            this.monitor().rows.some(
+              (row) =>
+                row.delivery ||
+                row.publication?.deliveryId ||
+                (row.publication &&
+                  ['approved', 'published'].includes(row.publication.status))
+            )
+          ? 3
+          : 1
+  );
+
+  rowDate(row: PublicationMonitorRow): string | null {
+    return (
+      row.evidence?.deliveredAt ??
+      row.delivery?.scheduledAt ??
+      row.workflow?.scheduledAt ??
+      row.calendar?.slot?.reservation?.startsAt ??
+      row.calendar?.slot?.startsAt ??
+      null
+    );
+  }
+
+  nextDetails(): void {
+    const row = this.nextRow();
+    if (!this.busy() && !this.accessDenied() && row) this.details(row);
+  }
 
   manageObligation(row: PublicationMonitorRow): void {
     if (
@@ -232,6 +346,16 @@ export class AdminSponsorshipPublicationComponent {
 
   constructor() {
     effect(() => {
+      const id = this.dossier().contributionId;
+      const context = this.calendarContext();
+      if (
+        this.calendarObservation()?.jobs.some(
+          (job) => job.contributionId === id && job.requiresConfirmation
+        )
+      )
+        untracked(() => this.observedCalendarContext.set(context));
+    });
+    effect(() => {
       const language = this.i18n.currentLanguage();
       untracked(() =>
         this.i18n.mergeTranslations(language, {
@@ -289,13 +413,13 @@ export class AdminSponsorshipPublicationComponent {
     return this.i18n.t('admin.publicationMonitor.' + key, params);
   }
 
-  date(value: string): string {
+  date(value: string, timeZone?: string | null): string {
     const parsed = new Date(value);
     return Number.isFinite(parsed.valueOf())
       ? new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
           dateStyle: 'medium',
           timeStyle: 'short',
-          timeZone: 'America/Toronto'
+          timeZone: timeZone ?? 'America/Toronto'
         }).format(parsed)
       : '—';
   }

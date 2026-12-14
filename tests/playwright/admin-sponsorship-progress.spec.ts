@@ -1215,7 +1215,7 @@ for (const language of ['fr-CA', 'en'] as const)
         await revealDesktopQueue();
         const journey = main.locator('[data-og7="publication-monitor"]');
         const heading = journey.getByRole('heading', {
-          name: 'NordVale Énergie',
+          name: 'Publication',
           exact: true
         });
         await expect(heading).toBeVisible();
@@ -1799,14 +1799,14 @@ for (const width of [1920, 1280, 390]) {
     const panel = page.locator('[data-og7="sponsorship-dossier"]');
     const dock = actions(page);
     await expect(dock).toHaveAccessibleName('Actions de validation');
-    await expect(
-      page.locator('[data-og7="publication-monitor"]')
-    ).toContainText('Atelier Boréal');
+    await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
+      'Atelier Boréal'
+    );
     await expect(
       page.locator('[data-og7="publication-monitor"]')
     ).toContainText('DEMO-401');
 
-    // The decision follows the prestation summary instead of a floating action dock.
+    // The decision remains in the dossier content before the service list.
     await panel.evaluate((element) => {
       element.scrollTop = 0;
       window.scrollTo({
@@ -5604,14 +5604,13 @@ for (const english of [false, true]) {
         .getByRole('button', { name: title, exact: true })
         .click();
       const section = page.locator('[data-og7="dossier-main"]');
+      const owner =
+        title === 'Publication'
+          ? section.locator('[data-og7="publication-monitor"]')
+          : section;
       await expect(
-        section.getByRole('heading', {
-          name:
-            title === 'Publication'
-              ? 'Atelier Boréal'
-              : title === 'Profile & media'
-                ? 'Profile and media'
-                : title,
+        owner.getByRole('heading', {
+          name: title === 'Profile & media' ? 'Profile and media' : title,
           level: 2,
           exact: true
         })

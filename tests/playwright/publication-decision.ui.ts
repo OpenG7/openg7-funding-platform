@@ -7,6 +7,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { completeModeration } from './support/moderation.js';
+import { openOtherPublicationDecisions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface Context {
@@ -43,13 +44,7 @@ export async function openPublicationAnalysis(page: Page): Promise<void> {
   await expect(analysis).toHaveAttribute('open', '');
 }
 
-export async function openOtherPublicationDecisions(page: Page): Promise<void> {
-  const other = hook(page, 'publication-other-decisions');
-  await expect(other).toBeVisible();
-  if ((await other.getAttribute('open')) === null)
-    await other.locator(':scope > summary').click();
-  await expect(other).toHaveAttribute('open', '');
-}
+export { openOtherPublicationDecisions };
 
 const writes = (calls: Awaited<ReturnType<Context['fixtures']>>['calls']) =>
   calls.filter((call) => call.method !== 'GET');
@@ -96,7 +91,7 @@ export function registerPublicationDecisionTests(context: Context): void {
         const analysis = hook(page, 'publication-analysis');
         await expect(
           monitor.getByRole('heading', { level: 2 }).first()
-        ).toHaveText('Atelier Boréal');
+        ).toHaveText('Publication');
         await expect(monitor).toContainText('DEMO-401');
         await expect(hook(page, 'publication-service')).toHaveCount(3);
         await expect(decision).toBeVisible();
@@ -125,7 +120,7 @@ export function registerPublicationDecisionTests(context: Context): void {
             cards &&
             decision &&
             analysis &&
-            (cards.compareDocumentPosition(decision) &
+            (decision.compareDocumentPosition(cards) &
               Node.DOCUMENT_POSITION_FOLLOWING) !==
               0 &&
             (decision.compareDocumentPosition(analysis) &

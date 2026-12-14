@@ -40,34 +40,36 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
     data-og7="publication-chain"
     [attr.aria-busy]="busy()"
   >
-    <ol>
-      <li>
-        <strong>1 · Preflight</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor
-            data-og7="chain-preflight-motor"
-            symbol="PF"
-            [state]="preflightMotorState()"
-          />
-        }
-        <span>{{ t(prepared() ? 'prepared' : 'preparation') }}</span>
-      </li>
-      <li>
-        <strong>2 · {{ t('calendar') }}</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor symbol="AI" state="unknown" />
-        }
-        <span>{{ t('planning') }}</span>
-      </li>
-      <li>
-        <strong>3 · {{ t('publication') }}</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor symbol="G7" state="unknown" />
-        }
-        <span>{{ t('authority') }}</span>
-      </li>
-    </ol>
-    <p>{{ t('separate') }}</p>
+    @if (showOverview()) {
+      <ol>
+        <li>
+          <strong>1 · Preflight</strong>
+          @if (illustrated()) {
+            <openg7-engine-motor
+              data-og7="chain-preflight-motor"
+              symbol="PF"
+              [state]="preflightMotorState()"
+            />
+          }
+          <span>{{ t(prepared() ? 'prepared' : 'preparation') }}</span>
+        </li>
+        <li>
+          <strong>2 · {{ t('calendar') }}</strong>
+          @if (illustrated()) {
+            <openg7-engine-motor symbol="AI" state="unknown" />
+          }
+          <span>{{ t('planning') }}</span>
+        </li>
+        <li>
+          <strong>3 · {{ t('publication') }}</strong>
+          @if (illustrated()) {
+            <openg7-engine-motor symbol="G7" state="unknown" />
+          }
+          <span>{{ t('authority') }}</span>
+        </li>
+      </ol>
+      <p>{{ t('separate') }}</p>
+    }
     @if (autoRead()) {
       <button type="button" data-og7="calendar-refresh" (click)="refresh()">
         {{ t('refresh') }}
@@ -140,33 +142,38 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
         {{ t('reconcile') }}
       </button>
     }
-    <nav>
-      <a
-        routerLink="/admin/fundraiser/preflight"
-        [queryParams]="{
-          view: 'publication',
-          workshopSponsorshipId: contributionId(),
-          publicationReturn: contributionId()
-        }"
-        >{{ t('openPreflight') }}</a
-      >
-      <a
-        routerLink="/admin/fundraiser/publications/calendar"
-        [queryParams]="{ sponsorshipId: contributionId() }"
-        >{{ t('openCalendar') }}</a
-      >
-      <a
-        routerLink="/admin/fundraiser/publications/automation"
-        [queryParams]="{ sponsorshipId: contributionId() }"
-        >{{ t('openPublications') }}</a
-      >
-    </nav>
+    @if (showOverview()) {
+      <nav>
+        <a
+          routerLink="/admin/fundraiser/preflight"
+          [queryParams]="{
+            view: 'publication',
+            workshopSponsorshipId: contributionId(),
+            publicationReturn: contributionId()
+          }"
+          >{{ t('openPreflight') }}</a
+        >
+        <a
+          routerLink="/admin/fundraiser/publications/calendar"
+          [queryParams]="{ sponsorshipId: contributionId() }"
+          >{{ t('openCalendar') }}</a
+        >
+        <a
+          routerLink="/admin/fundraiser/publications/automation"
+          [queryParams]="{ sponsorshipId: contributionId() }"
+          >{{ t('openPublications') }}</a
+        >
+      </nav>
+    }
   </section>`,
   styles: [
     `
       :host {
         display: block;
         min-width: 0;
+      }
+      :host([hidden]) {
+        display: none;
       }
       .chain {
         border: 1px solid var(--admin-border, #52778a);
@@ -244,6 +251,8 @@ export class AdminPublicationChainComponent {
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
   readonly illustrated = input(false);
+  readonly showOverview = input(true);
+  readonly obligationId = input<string | null>(null);
   readonly preflightMotorState =
     input<ReturnType<EngineMotorComponent['state']>>('unknown');
   private readonly local = signal<PublicationWorkshopState | null>(null);
@@ -285,8 +294,9 @@ export class AdminPublicationChainComponent {
       }))
       .filter(
         (item) =>
-          !this.publicationFormat() ||
-          item.slot?.publicationFormat === this.publicationFormat()
+          (!this.obligationId() || item.obligationId === this.obligationId()) &&
+          (!this.publicationFormat() ||
+            item.slot?.publicationFormat === this.publicationFormat())
       );
   });
   constructor() {

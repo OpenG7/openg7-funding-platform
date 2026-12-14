@@ -12,7 +12,11 @@ import {
   type AcceptanceModerationIdentity
 } from './acceptance-oidc-moderation-identity.js';
 import { expect } from './test.js';
-import { openSponsorshipModeration } from './sponsorship-dossier.js';
+import {
+  openSponsorshipModeration,
+  openPublicationReview,
+  openOtherPublicationDecisions
+} from './sponsorship-dossier.js';
 
 type RefundHandling = 'none' | 'manual_completed';
 type Dossier = AdminSponsorshipsResponse['items'][number];
@@ -100,14 +104,9 @@ async function submitRejection(
     .getByRole('button', { name: 'Publication', exact: true });
   await publicationTab.click();
   await expect(publicationTab).toHaveAttribute('aria-current', 'page');
-  const decision = author.locator('[data-og7="publication-decision"]');
-  await expect(decision).toBeVisible();
+  const decision = await openPublicationReview(author);
   if (dossier.sponsor_review_status === 'approved') {
-    const otherDecisions = decision.locator(
-      '[data-og7="publication-other-decisions"]'
-    );
-    await otherDecisions.locator(':scope > summary').click();
-    await expect(otherDecisions).toHaveAttribute('open', '');
+    await openOtherPublicationDecisions(author);
   }
   const reject = decision.getByRole('button', { name: 'Refuser', exact: true });
   await expect(reject).toBeVisible();

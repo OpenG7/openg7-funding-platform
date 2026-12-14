@@ -662,6 +662,8 @@
                   ) {
                     <openg7-admin-sponsorship-publication
                       [dossier]="dossier"
+                      [reviewDecisionState]="approvalState(selected.id)"
+                      [embedded]="true"
                       (commitmentChanged)="loadSponsorships(true)"
                       (obligationRequested)="openPublicationObligation($event)"
                       [obligationActionsDisabled]="dossierToolBusy()"
