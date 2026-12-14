@@ -26,13 +26,11 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
-import { AdminPublicationChainComponent } from './admin-publication-chain.component.js';
-
 /** Dossier organism: private proposals and adoption into Funding's existing drafts. */
 @Component({
   selector: 'openg7-admin-publication-workshop',
   standalone: true,
-  imports: [RouterLink, AdminIconComponent, AdminPublicationChainComponent],
+  imports: [RouterLink, AdminIconComponent],
   templateUrl: './admin-publication-workshop.component.html',
   styleUrls: [
     '../admin-ui/admin-controls.css',
