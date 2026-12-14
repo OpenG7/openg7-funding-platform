@@ -1,5 +1,23 @@
 {
   "title": "Préparation éditoriale commune",
+  "selectedDestination": "Destination et prestation à examiner",
+  "passage": "Passage {{ordinal}}",
+  "technicalDetails": "Mission et détails techniques",
+  "compareSource": "Comparer avec le résumé source",
+  "scopeTitle": "Portée de la préparation",
+  "commonContent": "Consulter le contenu commun aux destinations",
+  "openControls": "Examiner les contrôles de préparation",
+  "next": {
+    "readDraft": "Consultez le brouillon Funding de la prestation sélectionnée. Votre accès reste en lecture seule et cette consultation ne vaut aucune autorisation.",
+    "waiting": "Un traitement ou une lecture est en cours. Attendez le résultat avant de poursuivre.",
+    "refresh": "Actualisez la préparation pour vérifier son état avant de poursuivre.",
+    "prepare": "Demandez une proposition à partir des informations actuelles du dossier. Elle restera privée et devra être examinée.",
+    "preview": "Ouvrez l’aperçu de la destination sélectionnée et examinez le contenu proposé avant son adoption.",
+    "adopt": "La proposition peut être transférée aux brouillons Funding. La confirmation porte sur l’ensemble de la proposition, pas seulement la destination affichée.",
+    "controls": "Examinez les informations manquantes et les contrôles du dossier dans l’espace de préparation. Cette étape n’autorise aucune diffusion.",
+    "examine": "Ouvrez le brouillon Funding de la prestation sélectionnée pour examiner et modifier sa version courante. L’autorisation de diffusion reste distincte.",
+    "inspect": "Consultez le contenu et les versions disponibles. Les possibilités de modification dépendent de vos droits et de l’état serveur."
+  },
   "help": "Examinez le contenu préparé et ses déclinaisons avant toute décision de publication.",
   "generate": "Générer avec l’IA",
   "regenerate": "Mettre à jour avec l’IA",

@@ -61,6 +61,21 @@ commandes en cours. La navigation entre ces vues ne transmet aucune décision.
 Le retour depuis l’assistance conserve explicitement l’onglet des contrôles
 avant de restaurer la sélection et le focus sur le point examiné.
 
+Dans l’atelier complet, une sélection locale par identifiant d’obligation montre
+une seule variante. Destination, cible et passage restent explicites; changer
+de sélection ne lance aucune commande et conserve l’aperçu entre onglets. Une
+variante absente d’une nouvelle lecture cède la place à la première disponible.
+La simulation guidée conserve sa composition existante.
+
+La prochaine intervention est une priorité de présentation issue des capacités
+serveur : attente, relecture après erreur, génération disponible, aperçu, adoption,
+contrôles ou examen du brouillon sélectionné. Elle n’invente aucune admissibilité.
+L’adoption concerne toujours la proposition entière, même lorsqu’une seule variante
+est affichée; sa confirmation et sa portée restent inchangées. Les détails de
+mission, le contenu commun, les rappels de portée et la comparaison source sont
+repliés, tandis que simulation, obsolescence,
+informations manquantes et absence d’autorisation de publication restent visibles.
+
 ## Contrats et versions
 
 L’enveloppe mission v1 et les deux workflows existants restent compatibles.

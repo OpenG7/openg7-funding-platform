@@ -50,7 +50,12 @@
               {{ 'admin.preflight.publicationOwner.unavailable' | translate }}
             </p>
           }
-          <p>{{ dossier.reference }}</p>
+          <p class="publication-dossier-identity">
+            <strong>{{ dossier.companyName || dossier.reference }}</strong>
+            @if (dossier.companyName) {
+              <span> · {{ dossier.reference }}</span>
+            }
+          </p>
           <div
             class="publication-tabs"
             role="tablist"

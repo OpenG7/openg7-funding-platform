@@ -301,6 +301,191 @@ async function fixtures(
 }
 
 export function registerPublicationWorkshopTests(context: Context): void {
+  test('publication workshop distinguishes repeated destinations by their exact obligation and passage for readers', async ({
+    page
+  }) => {
+    const { base, state, writes } = await fixtures(
+      page,
+      context,
+      true,
+      'reader'
+    );
+    const commitment = base.options.progressOverrides.commitment!;
+    const social = commitment.obligations.find(
+      (item) => item.channel === 'facebook'
+    )!;
+    const repeated = {
+      ...social,
+      id: '50000000-0000-4000-8000-000000000003',
+      ordinal: 2
+    };
+    base.options.progressOverrides = {
+      ...base.options.progressOverrides,
+      commitment: {
+        ...commitment,
+        obligations: [...commitment.obligations, repeated]
+      }
+    };
+    const proposal = state.value.proposal!;
+    const variant = {
+      ...proposal.editorialPreparation.variants.find(
+        (item) => item.destination === 'facebook'
+      )!,
+      obligationId: repeated.id,
+      body: 'Second passage synthétique à examiner.'
+    };
+    state.value = {
+      ...state.value,
+      proposal: {
+        ...proposal,
+        adoptedAt: timestamp,
+        editorialPreparation: {
+          ...proposal.editorialPreparation,
+          variants: [...proposal.editorialPreparation.variants, variant]
+        }
+      }
+    };
+    await page.goto(operationsPath());
+    const view = workshop(page);
+    const selection = view.locator('[data-og7="workshop-variant-select"]');
+    await expect(selection.locator('option')).toHaveCount(3);
+    await expect(selection.locator('option').last()).toContainText('Passage 2');
+    await selection.selectOption(repeated.id);
+    await view.locator('[data-og7="workshop-preview"]').click();
+    await expect(view.locator('[data-og7="workshop-variant"]')).toHaveCount(1);
+    await expect(view.locator('[data-og7="workshop-variant"]')).toHaveAttribute(
+      'data-og7-id',
+      repeated.id
+    );
+    await expect(view.locator('[data-og7="workshop-variant"]')).toContainText(
+      variant.body
+    );
+    await expect(view.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    const draftLink = view.locator('[data-og7="workshop-examine"]');
+    await expect(draftLink).toContainText('Consulter le brouillon Funding');
+    expect(
+      new URL(
+        (await draftLink.getAttribute('href'))!,
+        page.url()
+      ).searchParams.get('obligationId')
+    ).toBe(repeated.id);
+    expect(writes).toEqual([]);
+  });
+  for (const [locale, width] of [
+    ['fr-CA', 390],
+    ['en', 1536]
+  ] as const) {
+    test(`publication workshop selects one exact variant without a write and preserves it between tabs in ${locale}`, async ({
+      page
+    }, info) => {
+      const { state, writes } = await fixtures(page, context, true);
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        locale
+      );
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(operationsPath());
+      const view = workshop(page);
+      const variants = state.value.proposal!.editorialPreparation.variants;
+      const selection = view.locator('[data-og7="workshop-variant-select"]');
+      const next = view.locator('[data-og7="workshop-next-action"]');
+      await expect(next).toHaveAttribute('data-state', 'preview');
+      await expect(
+        view.locator('[data-og7="workshop-technical-details"]')
+      ).not.toHaveAttribute('open');
+      await view.locator('[data-og7="workshop-preview"]').click();
+      await expect(next).toHaveAttribute('data-state', 'adopt');
+      await expect(view.locator('[data-og7="workshop-variant"]')).toHaveCount(
+        1
+      );
+      await expect(
+        view.locator('[data-og7="workshop-variant"]')
+      ).toHaveAttribute('data-og7-id', variants[0].obligationId);
+      await expect(
+        view.locator('[data-og7="workshop-comparison"]')
+      ).not.toHaveAttribute('open');
+      await selection.selectOption(variants[1].obligationId);
+      await expect(
+        view.locator('[data-og7="workshop-variant"]')
+      ).toHaveAttribute('data-og7-id', variants[1].obligationId);
+      await page.locator('#publication-tab-controls').click();
+      await page.locator('#publication-tab-content').click();
+      await expect(selection).toHaveValue(variants[1].obligationId);
+      await expect(
+        view.locator('[data-og7="workshop-preview-content"]')
+      ).toBeVisible();
+      await expect(next).toContainText(
+        locale === 'en' ? 'entire proposal' : 'ensemble de la proposition'
+      );
+      state.value = {
+        ...state.value,
+        proposal: { ...state.value.proposal!, adoptedAt: timestamp }
+      };
+      await view.locator('[data-og7="workshop-refresh"]').click();
+      await expect(next).toHaveAttribute('data-state', 'examine');
+      const examine = view.locator('[data-og7="workshop-examine"]');
+      await expect(examine).toHaveCount(1);
+      const url = new URL((await examine.getAttribute('href'))!, page.url());
+      expect(url.searchParams.get('obligationId')).toBe(
+        variants[1].obligationId
+      );
+      expect(url.searchParams.get('publicationReturn')).toBe(id);
+      expect(writes).toEqual([]);
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include('[data-og7="publication-owner"]')
+            .analyze()
+        ).violations
+      ).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth
+        )
+      ).toBe(false);
+      await page.screenshot({
+        path: info.outputPath(`focused-workshop-${locale}-${width}.png`),
+        fullPage: true
+      });
+      state.value = {
+        ...state.value,
+        proposal: {
+          ...state.value.proposal!,
+          editorialPreparation: {
+            ...state.value.proposal!.editorialPreparation,
+            variants: [variants[0]]
+          }
+        }
+      };
+      await view.locator('[data-og7="workshop-refresh"]').click();
+      await expect(selection).toHaveValue(variants[0].obligationId);
+      await expect(
+        view.locator('[data-og7="workshop-variant"]')
+      ).toHaveAttribute('data-og7-id', variants[0].obligationId);
+      expect(writes).toEqual([]);
+    });
+  }
+  test('publication workshop follows server capabilities and opens preparation controls without an approval', async ({
+    page
+  }) => {
+    const { state, writes } = await fixtures(page, context, true);
+    state.value = { ...state.value, canPrepare: false, canAdopt: false };
+    await page.goto(operationsPath());
+    const view = workshop(page);
+    await view.locator('[data-og7="workshop-preview"]').click();
+    await expect(view.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    await expect(view.locator('[data-og7="workshop-prepare"]')).toBeDisabled();
+    await expect(
+      view.locator('[data-og7="workshop-next-action"]')
+    ).toHaveAttribute('data-state', 'controls');
+    await view.locator('[data-og7="workshop-open-controls"]').click();
+    await expect(page.locator('#publication-tab-controls')).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    await expect(page.locator('#dossier-preparation')).toBeFocused();
+    expect(writes).toEqual([]);
+  });
   for (const [locale, width] of [
     ['fr-CA', 390],
     ['en', 1536]
@@ -764,7 +949,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
       await view.locator('[data-og7="workshop-preview"]').focus();
       await page.keyboard.press('Enter');
       await expect(view.locator('[data-og7="workshop-variant"]')).toHaveCount(
-        2
+        1
       );
       await expect(
         view.locator('[data-og7="workshop-not-authorized"]')
@@ -837,7 +1022,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
     const preview = view.locator('[data-og7="workshop-preview"]');
     if ((await preview.getAttribute('aria-expanded')) !== 'true')
       await preview.click();
-    await expect(view.locator('[data-og7="workshop-examine"]')).toHaveCount(2);
+    await expect(view.locator('[data-og7="workshop-examine"]')).toHaveCount(1);
     expect(
       writes.every(({ path }) => !/publish|approve|visibility/.test(path))
     ).toBe(true);
@@ -939,7 +1124,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
     await workshop(page).locator('[data-og7="workshop-preview"]').click();
     await expect(
       workshop(page).locator('[data-og7="workshop-variant"]')
-    ).toHaveCount(2);
+    ).toHaveCount(1);
     expect(writes).toEqual([]);
   });
 }
