@@ -1215,7 +1215,7 @@ for (const language of ['fr-CA', 'en'] as const)
         await revealDesktopQueue();
         const journey = main.locator('[data-og7="publication-monitor"]');
         const heading = journey.getByRole('heading', {
-          name: 'NordVale Énergie',
+          name: 'Publication',
           exact: true
         });
         await expect(heading).toBeVisible();

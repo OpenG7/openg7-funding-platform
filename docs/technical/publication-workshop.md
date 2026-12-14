@@ -108,6 +108,17 @@ adoption, approbation, programmation et simulation ne sont jamais des livraisons
 Les exceptions passent avant la prochaine intervention; les références longues,
 versions, preuves et avertissements détaillés s’ouvrent au second niveau.
 
+Le bandeau compact conserve l’ordre Preflight → Calendrier AI → Publications,
+avec des états observés et un compte de réservations distinct des livraisons.
+Une seule liste réunit prestation, format, date et état. La prochaine action
+ouvre la prestation exacte; les prérequis bloquants et la revue administrative
+restent prioritaires. L’analyse et ses compteurs secondaires sont repliés.
+Le calendrier détaillé et sa confirmation native s’ouvrent dans le tiroir de la
+prestation; fermer ce tiroir conserve une demande de réservation incertaine et
+son identifiant pour la réconcilier sans créer une nouvelle demande. Son état
+reste signalé dans la ligne et dans la prochaine action de la vue d’ensemble.
+La revue déjà acceptée est repliée; un retour de décision récent reste ouvert.
+
 Le tiroir **Détails de la prestation** regroupe les données existantes de la
 prestation sélectionnée. Son résumé présente l’état et la prochaine action, avec
 la preuve qualifiée disponible et la dernière observation de visibilité datée.

@@ -1,164 +1,102 @@
+<ng-template #decisionSlot
+  ><ng-content select="[publicationDecision]"
+/></ng-template>
 <section class="publication-monitor" data-og7="publication-monitor">
   <header class="monitor-heading" data-og7="publication-identity">
-    <span class="heading-icon"><openg7-admin-icon name="building" /></span>
+    @if (!embedded()) {
+      <span class="heading-icon"><openg7-admin-icon name="building" /></span>
+    }
     <div>
-      <p class="publication-eyebrow">{{ t('title') }}</p>
+      @if (!embedded()) {
+        <p class="publication-eyebrow">{{ t('title') }}</p>
+      }
       <h2 id="publication-monitor-title">
-        {{ currentDossier().companyName || t('unnamedSponsor') }}
+        {{
+          embedded()
+            ? t('title')
+            : currentDossier().companyName || t('unnamedSponsor')
+        }}
       </h2>
-      <p>
+      <p [class.sr-only]="embedded()">
         {{ currentDossier().reference }} <span aria-hidden="true">·</span>
         {{ t('dossierType') }}
       </p>
     </div>
   </header>
 
-  <openg7-admin-publication-chain
-    [contributionId]="dossier().contributionId"
-    [state]="tracking.workshop()"
-    (changed)="tracking.workshop.set($event)"
-  />
+  @if (!accessDenied()) {
+    <ol
+      class="publication-steps"
+      data-og7="publication-steps"
+      [attr.aria-label]="t('overview.steps')"
+    >
+      <li
+        [attr.aria-current]="currentStage() === 1 ? 'step' : null"
+        [attr.data-state]="
+          currentStage() === 1
+            ? 'current'
+            : preparationReceived()
+              ? 'complete'
+              : 'unknown'
+        "
+      >
+        <strong>1 <span>Preflight</span></strong>
+        <span>{{
+          t(preparationReceived() ? 'overview.received' : 'overview.preparing')
+        }}</span>
+      </li>
+      <li
+        [attr.aria-current]="currentStage() === 2 ? 'step' : null"
+        [attr.data-state]="
+          currentStage() === 2
+            ? 'current'
+            : calendarComplete()
+              ? 'complete'
+              : 'unknown'
+        "
+      >
+        <strong
+          >2 <span>{{ t('overview.calendar') }}</span></strong
+        >
+        <span>{{
+          calendarRows().length
+            ? t('overview.reservations', {
+                done: reservedCount(),
+                total: calendarRows().length
+              })
+            : t('overview.notObserved')
+        }}</span>
+        @if (calendarObservation()?.partial) {
+          <span>{{ t('overview.partial') }}</span>
+        }
+      </li>
+      <li
+        [attr.aria-current]="currentStage() === 3 ? 'step' : null"
+        [attr.data-state]="
+          monitor().complete
+            ? 'complete'
+            : currentStage() === 3
+              ? 'current'
+              : 'waiting'
+        "
+      >
+        <strong
+          >3 <span>{{ t('overview.publications') }}</span></strong
+        >
+        <span>{{
+          t(
+            monitor().complete
+              ? 'overview.delivered'
+              : currentStage() < 3
+                ? 'overview.waiting'
+                : 'overview.authorization'
+          )
+        }}</span>
+      </li>
+    </ol>
+  }
 
   @if (!accessDenied()) {
-    <section class="services" aria-labelledby="publication-services-title">
-      <h3 id="publication-services-title">
-        {{
-          agreementKnown()
-            ? t('services', { count: monitor().total })
-            : t('servicesUnknown')
-        }}
-      </h3>
-      <div class="service-list">
-        @for (row of monitor().rows; track row.obligation.id) {
-          <article
-            class="service-row"
-            data-og7="publication-service"
-            [attr.data-og7-id]="row.obligation.id"
-            [attr.data-state]="row.status"
-          >
-            <span
-              class="destination-icon"
-              [class.social]="row.obligation.channel !== 'website'"
-            >
-              @if (row.obligation.channel === 'facebook') {
-                <span class="brand-letter" aria-hidden="true">f</span>
-              } @else if (row.obligation.channel === 'linkedin') {
-                <span class="brand-in" aria-hidden="true">in</span>
-              } @else {
-                <openg7-admin-icon [name]="icon(row)" />
-              }
-            </span>
-            <div class="service-copy">
-              @if (safeUrl(row.delivery?.mediaUrl); as imageUrl) {
-                <img
-                  class="service-media"
-                  [src]="imageUrl"
-                  [alt]="t('mediaPreview')"
-                  loading="lazy"
-                  width="112"
-                  height="80"
-                />
-              }
-              <h4>{{ t('channel.' + row.obligation.channel) }}</h4>
-              <p class="service-meta">
-                {{ row.obligation.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}
-                ·
-                {{
-                  t('passage', {
-                    number: row.obligation.ordinal,
-                    count: row.occurrenceCount
-                  })
-                }}
-                @if (row.proposal) {
-                  <span>
-                    ·
-                    {{
-                      t('proposalVersion', {
-                        version: row.proposal.version
-                      })
-                    }}</span
-                  >
-                }
-              </p>
-              @if (row.summary) {
-                <p class="service-summary">{{ row.summary }}</p>
-              }
-              @if (differs(row)) {
-                <p class="row-warning">{{ t('draftDifference') }}</p>
-              }
-
-              @if (row.evidence; as evidence) {
-                <p class="service-date">
-                  {{ t('deliveredAt', { date: date(evidence.deliveredAt) }) }}
-                </p>
-              } @else if (
-                row.delivery?.scheduledAt || row.workflow?.scheduledAt;
-                as scheduledAt
-              ) {
-                <p class="service-date">
-                  {{ t('scheduledAt', { date: date(scheduledAt) }) }}
-                </p>
-              }
-            </div>
-            <span
-              class="status-badge"
-              [attr.data-state]="row.status"
-              [attr.data-tone]="
-                serviceState(row).startsWith('awaiting_') ? 'neutral' : null
-              "
-              ><openg7-admin-icon
-                [name]="
-                  serviceState(row).startsWith('awaiting_')
-                    ? 'clock'
-                    : row.status === 'delivered'
-                      ? 'check'
-                      : ['exception', 'obsolete', 'partial'].includes(
-                            row.status
-                          )
-                        ? 'warning'
-                        : 'clock'
-                "
-              />{{
-                t(
-                  row.status === 'proposal'
-                    ? 'proposalAvailable'
-                    : 'state.' + serviceState(row)
-                )
-              }}</span
-            >
-            <div class="service-actions">
-              <button
-                class="details-link"
-                type="button"
-                data-og7="publication-service-details"
-                (click)="details(row)"
-              >
-                {{ t('details') }}<openg7-admin-icon name="arrow" />
-              </button>
-            </div>
-          </article>
-        }
-      </div>
-      @if (!monitor().rows.length) {
-        <div class="empty-state" data-og7="publication-monitor-empty">
-          <openg7-admin-icon name="publications" />
-          <p>{{ t('help.' + monitor().state) }}</p>
-          @if (
-            monitor().agreementState === 'agreement_unknown' ||
-            monitor().agreementState === 'agreement_unconfirmed'
-          ) {
-            <a
-              class="admin-button"
-              [routerLink]="sponsorsPath"
-              [queryParams]="ownerParams('publication')"
-              fragment="dossier-agreement"
-              >{{ t('links.agreement') }}</a
-            >
-          }
-        </div>
-      }
-    </section>
-
     @if (attentionCode(); as code) {
       <aside
         class="publication-attention"
@@ -202,35 +140,243 @@
         </button>
       </p>
     }
-  }
+    @if (currentDossier().reviewStatus !== 'approved') {
+      <div class="publication-decision-slot">
+        <ng-container [ngTemplateOutlet]="decisionSlot" />
+      </div>
+    }
 
-  <div class="publication-decision-slot">
-    <ng-content select="[publicationDecision]" />
-  </div>
-
-  @if (!accessDenied()) {
     @if (
       !reviewPending() &&
-      !attentionCode() &&
+      (!attentionCode() || !isSourceIssue(attentionCode()!)) &&
       !tracking.error() &&
-      !scheduling.error()
+      !scheduling.error() &&
+      nextRow()
     ) {
       <section
-        class="publication-followup"
-        data-og7="publication-monitor-summary"
-        [attr.data-state]="summaryState()"
-        role="status"
+        class="publication-next"
+        data-og7="publication-next-action"
+        [attr.aria-label]="t('overview.next')"
       >
-        <openg7-admin-icon [name]="monitor().complete ? 'check' : 'clock'" />
         <div>
-          <h3>{{ t('state.' + summaryState()) }}</h3>
+          <p class="publication-eyebrow">{{ t('overview.next') }}</p>
+          <h3>
+            {{
+              t(
+                uncertainReservation()
+                  ? 'overview.uncertainTitle'
+                  : calendarNext()
+                    ? 'overview.calendarAction'
+                    : 'overview.serviceAction'
+              )
+            }}
+          </h3>
           <p>
             {{
-              t('help.' + summaryState(), { count: monitor().proposalCount })
+              t(
+                uncertainReservation()
+                  ? 'overview.uncertainHelp'
+                  : 'overview.separate'
+              )
             }}
           </p>
         </div>
+        <button
+          class="admin-button admin-button--primary"
+          type="button"
+          data-og7="publication-next-open"
+          [disabled]="busy()"
+          (click)="nextDetails()"
+        >
+          {{
+            t(
+              uncertainReservation()
+                ? 'overview.uncertainAction'
+                : calendarNext()
+                  ? 'overview.examineDates'
+                  : 'overview.examineService'
+            )
+          }}<openg7-admin-icon name="arrow" />
+        </button>
       </section>
+    }
+    <section class="services" aria-labelledby="publication-services-title">
+      <h3 id="publication-services-title">
+        {{
+          agreementKnown()
+            ? t('services', { count: monitor().total })
+            : t('servicesUnknown')
+        }}
+      </h3>
+      <table
+        class="service-list"
+        [attr.aria-labelledby]="'publication-services-title'"
+      >
+        <thead>
+          <tr>
+            <th scope="col">{{ t('overview.service') }}</th>
+            <th scope="col">{{ t('overview.format') }}</th>
+            <th scope="col">{{ t('overview.date') }}</th>
+            <th scope="col">{{ t('overview.status') }}</th>
+            <th scope="col">
+              <span class="sr-only">{{ t('details') }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of monitor().rows; track row.obligation.id) {
+            <tr
+              class="service-row"
+              data-og7="publication-service"
+              [attr.data-og7-id]="row.obligation.id"
+              [attr.data-state]="row.status"
+            >
+              <th scope="row">
+                <div class="service-identity">
+                  <span
+                    class="destination-icon"
+                    [class.social]="row.obligation.channel !== 'website'"
+                  >
+                    @if (row.obligation.channel === 'facebook') {
+                      <span class="brand-letter" aria-hidden="true">f</span>
+                    } @else if (row.obligation.channel === 'linkedin') {
+                      <span class="brand-in" aria-hidden="true">in</span>
+                    } @else {
+                      <openg7-admin-icon [name]="icon(row)" />
+                    }
+                  </span>
+                  <div class="service-copy">
+                    <h4>{{ t('channel.' + row.obligation.channel) }}</h4>
+                    <p class="service-meta">
+                      {{
+                        row.obligation.target === 'openg20'
+                          ? 'OpenG20'
+                          : 'OpenG7'
+                      }}
+                      &middot;
+                      {{
+                        t('passage', {
+                          number: row.obligation.ordinal,
+                          count: row.occurrenceCount
+                        })
+                      }}
+                    </p>
+                  </div>
+                </div>
+              </th>
+              <td [attr.data-label]="t('overview.format')">
+                {{
+                  row.obligation.channel === 'website'
+                    ? t('overview.webFormat')
+                    : ('admin.commitments.formats.' +
+                        (row.obligation.format ?? 'unknown') | translate)
+                }}
+              </td>
+              <td [attr.data-label]="t('overview.date')">
+                @if (rowDate(row); as at) {
+                  <time [attr.datetime]="at">{{
+                    date(at, row.calendar?.slot?.timezone)
+                  }}</time>
+                  @if (row.calendar?.slot?.timezone; as timezone) {
+                    <small>{{ timezone }}</small>
+                  }
+                  @if (row.evidence) {
+                    <small>{{ t('delivered') }}</small>
+                  }
+                } @else {
+                  <span>{{
+                    t(
+                      row.obligation.channel === 'website'
+                        ? 'overview.noDate'
+                        : 'overview.notScheduled'
+                    )
+                  }}</span>
+                }
+              </td>
+              <td [attr.data-label]="t('overview.status')">
+                <span
+                  class="status-badge"
+                  [attr.data-state]="
+                    uncertainReservation()?.obligationId === row.obligation.id
+                      ? 'exception'
+                      : row.status
+                  "
+                  [attr.data-tone]="
+                    serviceState(row).startsWith('awaiting_') ? 'neutral' : null
+                  "
+                  ><openg7-admin-icon
+                    [name]="
+                      serviceState(row).startsWith('awaiting_')
+                        ? 'clock'
+                        : row.status === 'delivered'
+                          ? 'check'
+                          : ['exception', 'obsolete', 'partial'].includes(
+                                row.status
+                              )
+                            ? 'warning'
+                            : 'clock'
+                    "
+                  />{{
+                    t(
+                      uncertainReservation()?.obligationId === row.obligation.id
+                        ? 'overview.uncertainStatus'
+                        : serviceState(row).startsWith('calendar_')
+                          ? 'overview.' + serviceState(row)
+                          : row.status === 'proposal'
+                            ? 'proposalAvailable'
+                            : 'state.' + serviceState(row)
+                    )
+                  }}</span
+                >
+              </td>
+              <td class="service-actions">
+                <button
+                  class="details-link"
+                  type="button"
+                  data-og7="publication-service-details"
+                  (click)="details(row)"
+                >
+                  {{ t('details') }}<openg7-admin-icon name="arrow" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!monitor().rows.length) {
+        <div class="empty-state" data-og7="publication-monitor-empty">
+          <openg7-admin-icon name="publications" />
+          <p>{{ t('help.' + monitor().state) }}</p>
+          @if (
+            monitor().agreementState === 'agreement_unknown' ||
+            monitor().agreementState === 'agreement_unconfirmed'
+          ) {
+            <a
+              class="admin-button"
+              [routerLink]="sponsorsPath"
+              [queryParams]="ownerParams('publication')"
+              fragment="dossier-agreement"
+              >{{ t('links.agreement') }}</a
+            >
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (!accessDenied()) {
+    @if (
+      currentDossier().reviewStatus === 'approved' &&
+      reviewDecisionState() !== null
+    ) {
+      <details
+        class="publication-review"
+        data-og7="publication-recorded-review"
+        [open]="reviewDecisionState() !== 'idle'"
+      >
+        <summary>{{ t('overview.recordedReview') }}</summary>
+        <ng-container [ngTemplateOutlet]="decisionSlot" />
+      </details>
     }
     <details
       class="publication-analysis"
@@ -244,6 +390,34 @@
         }}<openg7-admin-icon name="arrow" />
       </summary>
       <div class="analysis-content">
+        @if (
+          !reviewPending() &&
+          !attentionCode() &&
+          !tracking.error() &&
+          !scheduling.error()
+        ) {
+          <section
+            class="publication-followup"
+            data-og7="publication-monitor-summary"
+            [attr.data-state]="summaryState()"
+            role="status"
+          >
+            <openg7-admin-icon
+              [name]="monitor().complete ? 'check' : 'clock'"
+            />
+            <div>
+              <h3>{{ t('state.' + summaryState()) }}</h3>
+              <p>
+                {{
+                  t('help.' + summaryState(), {
+                    count: monitor().proposalCount
+                  })
+                }}
+              </p>
+            </div>
+          </section>
+        }
+
         <header class="analysis-heading">
           <div>
             <h3>{{ t('analysis.title') }}</h3>
@@ -549,8 +723,12 @@
   [closeLabel]="t('close')"
   (closed)="selectedId.set(null)"
 >
-  @for (row of detailRows(); track row.obligation.id) {
-    <section class="service-details" data-og7="publication-monitor-details">
+  <section
+    class="service-details"
+    data-og7="publication-monitor-details"
+    [hidden]="!selected()"
+  >
+    @if (selected(); as row) {
       <header class="detail-identity" data-og7="publication-detail-identity">
         <p class="detail-context">
           {{ currentDossier().companyName || t('unnamedSponsor') }} ·
@@ -569,7 +747,22 @@
           }}
         </p>
       </header>
-
+    }
+    <openg7-admin-publication-chain
+      #calendarControl
+      [hidden]="
+        !selected()?.calendar?.job ||
+        (!!calendarControl.pending() &&
+          calendarControl.pending()?.obligationId !== selectedId())
+      "
+      [contributionId]="dossier().contributionId"
+      [state]="tracking.workshop()"
+      [calendar]="currentDossier().calendarAi ?? null"
+      [showOverview]="false"
+      [obligationId]="selectedId() ?? ''"
+      (changed)="tracking.workshop.set($event)"
+    />
+    @for (row of detailRows(); track row.obligation.id) {
       <section
         class="detail-next"
         data-og7="publication-detail-next"
@@ -940,8 +1133,8 @@
           </div>
         </details>
       </div>
-    </section>
-  }
+    }
+  </section>
 </openg7-admin-drawer>
 @if (!accessDenied()) {
   <openg7-publication-delivery-drawer

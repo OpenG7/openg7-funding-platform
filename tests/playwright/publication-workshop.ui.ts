@@ -3,6 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type {
   AdminSponsorshipProgress,
   AdminSponsorshipRecord,
+  CalendarAiConfirmRequest,
   PublicationWorkshopState,
   PreflightDeskOrder,
   PreflightDeskResponse,
@@ -300,6 +301,203 @@ async function fixtures(
 }
 
 export function registerPublicationWorkshopTests(context: Context): void {
+  for (const locale of ['fr-CA', 'en']) {
+    for (const width of [390, 1536]) {
+      test(`compact publication overview keeps one list and recovers its exact reservation in ${locale} at ${width}`, async ({
+        page
+      }, info) => {
+        const { base, state, writes } = await fixtures(page, context, true);
+        const progress = base.options.progressOverrides;
+        base.options.edited.set(id, {
+          ...base.options.edited.get(id),
+          sponsor_review_status: 'approved'
+        });
+        base.options.progressOverrides = {
+          ...progress,
+          reviewStatus: 'approved',
+          publicationBlockers: [],
+          website: { ...progress.website!, blockers: [] }
+        };
+        const social = progress.commitment!.obligations.find(
+          (row) => row.channel === 'facebook'
+        )!;
+        const at = '2030-06-03T14:00:00.000Z';
+        state.value = {
+          ...state.value,
+          calendarAi: {
+            available: true,
+            partial: false,
+            jobs: [
+              {
+                id: '60000000-0000-4000-8000-000000000001',
+                contributionId: id,
+                state: 'review_ready',
+                requiresConfirmation: true,
+                planDigest: 'b'.repeat(64),
+                simulated: true,
+                errorCode: null,
+                obligationIds: [social.id],
+                slots: [
+                  {
+                    id: 'synthetic-slot',
+                    obligationId: social.id,
+                    feedId: 'openg7:facebook',
+                    publicationFormat: social.format ?? 'collective_text',
+                    startsAt: at,
+                    timezone: 'America/Toronto',
+                    reason: 'Synthetic calendar explanation'
+                  }
+                ]
+              }
+            ]
+          }
+        };
+        const requests: CalendarAiConfirmRequest[] = [];
+        await page.route(
+          '**/publication-workshop/calendar/confirm',
+          async (route) => {
+            requests.push(route.request().postDataJSON());
+            if (requests.length === 1) return route.abort('failed');
+            expect(requests[1]).toEqual(requests[0]);
+            state.value = {
+              ...state.value,
+              calendarAi: {
+                ...state.value.calendarAi!,
+                jobs: state.value.calendarAi!.jobs.map((job) => ({
+                  ...job,
+                  slots: job.slots.map((slot) => ({
+                    ...slot,
+                    reservation: {
+                      slotId: '70000000-0000-4000-8000-000000000001',
+                      batchId: '70000000-0000-4000-8000-000000000002',
+                      startsAt: at,
+                      confirmedAt: timestamp
+                    }
+                  }))
+                }))
+              }
+            };
+            return route.fulfill({ json: state.value });
+          }
+        );
+        await page.addInitScript(
+          (language) => localStorage.setItem('openg7.language', language),
+          locale
+        );
+        await page.setViewportSize({ width, height: 1000 });
+        await page.goto(context.path('publication'));
+        const view = monitor(page);
+        await expect(
+          view.locator('[data-og7="publication-service"]')
+        ).toHaveCount(2);
+        await expect(view.getByRole('table')).toHaveCount(1);
+        await expect(
+          view.locator('[data-og7="calendar-obligation"]')
+        ).toHaveCount(0);
+        await expect(
+          view.locator('[data-og7="publication-steps"] [aria-current="step"]')
+        ).toContainText(locale === 'en' ? 'AI Calendar' : 'Calendrier AI');
+        await expect(
+          view.locator('[data-og7="publication-analysis"]')
+        ).not.toHaveAttribute('open');
+        const row = view.locator(
+          `[data-og7="publication-service"][data-og7-id="${social.id}"]`
+        );
+        await expect(row.locator('time')).toHaveAttribute('datetime', at);
+        await expect(
+          view.locator('[data-og7="publication-next-open"]')
+        ).toBeVisible();
+        expect(writes).toEqual([]);
+        expect(requests).toEqual([]);
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="publication-monitor"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+        expect(
+          await view.evaluate((el) => el.scrollWidth <= el.clientWidth)
+        ).toBe(true);
+        await view.screenshot({
+          path: info.outputPath(`compact-publication-${locale}-${width}.png`)
+        });
+        await view.locator('[data-og7="publication-next-open"]').click();
+        const chain = page.locator('[data-og7="publication-chain"]');
+        await expect(
+          chain.locator('[data-og7="calendar-obligation"]')
+        ).toHaveCount(1);
+        await expect(chain).toContainText('Synthetic calendar explanation');
+        await chain.locator('[data-og7="calendar-confirm"]').click();
+        expect(requests).toEqual([]);
+        await page.locator('[data-og7="confirm-action"]').click();
+        await expect(
+          chain.locator('[data-og7="calendar-reconcile"]')
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(
+          view.locator('[data-og7="publication-next-open"]')
+        ).toBeFocused();
+        await expect(
+          view.locator('[data-og7="publication-next-open"]')
+        ).toContainText(
+          locale === 'en' ? 'Check reservation' : 'Vérifier la réservation'
+        );
+        await expect(row).toContainText(
+          locale === 'en' ? 'Result to verify' : 'Résultat à vérifier'
+        );
+        // Closing the drawer must not discard the idempotent request.
+        await view.locator('[data-og7="publication-next-open"]').click();
+        await chain.locator('[data-og7="calendar-reconcile"]').click();
+        await expect(
+          chain.locator('[data-og7="calendar-confirm"]')
+        ).toHaveCount(0);
+        await expect(chain.locator('time')).toHaveAttribute('datetime', at);
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toMatchObject({
+          contributionId: id,
+          obligationId: social.id,
+          confirmed: true
+        });
+        await page.keyboard.press('Escape');
+        await expect(row).toContainText(
+          locale === 'en' ? 'Time slot confirmed' : 'Créneau confirmé'
+        );
+        const steps = view.locator('[data-og7="publication-steps"]');
+        await expect(steps.locator('[aria-current="step"]')).toContainText(
+          'Publications'
+        );
+        state.value = {
+          ...state.value,
+          calendarAi: { ...state.value.calendarAi!, partial: true }
+        };
+        await page.reload();
+        await expect(steps).toContainText(
+          locale === 'en' ? 'Partial observation' : 'Observation partielle'
+        );
+        await expect(steps.locator('[aria-current="step"]')).toContainText(
+          locale === 'en' ? 'AI Calendar' : 'Calendrier AI'
+        );
+        state.value = {
+          ...state.value,
+          calendarAi: { available: false, partial: false, jobs: [] }
+        };
+        await page.reload();
+        await expect(steps.locator('li').nth(1)).toHaveAttribute(
+          'data-state',
+          'unknown'
+        );
+        await expect(steps.locator('li').nth(1)).toContainText(
+          locale === 'en'
+            ? 'Planning not observed'
+            : 'Planification non observée'
+        );
+        expect(requests).toHaveLength(2);
+        expect(writes).toEqual([]);
+      });
+    }
+  }
+
   test('publication workshop explains connector suspension while retaining human review', async ({
     page
   }) => {
@@ -919,7 +1117,7 @@ export function registerPublicationMonitorTests(context: Context): void {
         ).toHaveCount(2);
         await expect(
           view.getByRole('heading', {
-            name: 'Partenaire synthétique',
+            name: 'Publication',
             exact: true
           })
         ).toBeVisible();

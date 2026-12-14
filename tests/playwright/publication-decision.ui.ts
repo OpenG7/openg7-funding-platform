@@ -44,6 +44,11 @@ export async function openPublicationAnalysis(page: Page): Promise<void> {
 }
 
 export async function openOtherPublicationDecisions(page: Page): Promise<void> {
+  const recorded = hook(page, 'publication-recorded-review');
+  if (await recorded.count()) {
+    if ((await recorded.getAttribute('open')) === null)
+      await recorded.locator(':scope > summary').click();
+  }
   const other = hook(page, 'publication-other-decisions');
   await expect(other).toBeVisible();
   if ((await other.getAttribute('open')) === null)
@@ -96,7 +101,7 @@ export function registerPublicationDecisionTests(context: Context): void {
         const analysis = hook(page, 'publication-analysis');
         await expect(
           monitor.getByRole('heading', { level: 2 }).first()
-        ).toHaveText('Atelier Boréal');
+        ).toHaveText('Publication');
         await expect(monitor).toContainText('DEMO-401');
         await expect(hook(page, 'publication-service')).toHaveCount(3);
         await expect(decision).toBeVisible();
@@ -125,7 +130,7 @@ export function registerPublicationDecisionTests(context: Context): void {
             cards &&
             decision &&
             analysis &&
-            (cards.compareDocumentPosition(decision) &
+            (decision.compareDocumentPosition(cards) &
               Node.DOCUMENT_POSITION_FOLLOWING) !==
               0 &&
             (decision.compareDocumentPosition(analysis) &
