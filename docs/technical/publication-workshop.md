@@ -118,6 +118,10 @@ prestation; fermer ce tiroir conserve une demande de réservation incertaine et
 son identifiant pour la réconcilier sans créer une nouvelle demande. Son état
 reste signalé dans la ligne et dans la prochaine action de la vue d’ensemble.
 La revue déjà acceptée est repliée; un retour de décision récent reste ouvert.
+Une réservation incertaine reste réconciliable sans job observé dans la nouvelle
+lecture. Dans le même dossier et la même session, une observation indisponible
+conserve l’attente du Calendrier AI déjà constatée; un brouillon seul ne fait pas
+avancer à Publications.
 
 Le tiroir **Détails de la prestation** regroupe les données existantes de la
 prestation sélectionnée. Son résumé présente l’état et la prochaine action, avec

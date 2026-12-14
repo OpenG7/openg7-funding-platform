@@ -3,6 +3,33 @@ import type { Locator, Page } from '@playwright/test';
 import type { AdminController } from './admin-controller.js';
 import { expect } from './test.js';
 
+/** Reveal the recorded review before reaching its existing decision controls. */
+export async function openPublicationReview(page: Page): Promise<Locator> {
+  // The initial fallback decision is replaced when the dossier monitor loads.
+  await expect(page.locator('[data-og7="publication-monitor"]')).toBeVisible();
+  const recorded = page.locator('[data-og7="publication-recorded-review"]');
+  if (
+    (await recorded.count()) &&
+    (await recorded.getAttribute('open')) === null
+  )
+    await recorded.locator(':scope > summary').click();
+  const decision = page.locator('[data-og7="publication-decision"]');
+  await expect(decision).toBeVisible();
+  return decision;
+}
+
+export async function openOtherPublicationDecisions(
+  page: Page
+): Promise<Locator> {
+  const decision = await openPublicationReview(page);
+  const other = decision.locator('[data-og7="publication-other-decisions"]');
+  await expect(other).toBeVisible();
+  if ((await other.getAttribute('open')) === null)
+    await other.locator(':scope > summary').click();
+  await expect(other).toHaveAttribute('open', '');
+  return other;
+}
+
 /** Library search, ordering and filters are disclosed only when there are media. */
 export async function openMediaLibraryTools(page: Page): Promise<Locator> {
   const tools = page.locator('[data-og7="media-library-tools"]');

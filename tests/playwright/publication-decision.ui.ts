@@ -7,6 +7,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { completeModeration } from './support/moderation.js';
+import { openOtherPublicationDecisions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface Context {
@@ -43,18 +44,7 @@ export async function openPublicationAnalysis(page: Page): Promise<void> {
   await expect(analysis).toHaveAttribute('open', '');
 }
 
-export async function openOtherPublicationDecisions(page: Page): Promise<void> {
-  const recorded = hook(page, 'publication-recorded-review');
-  if (await recorded.count()) {
-    if ((await recorded.getAttribute('open')) === null)
-      await recorded.locator(':scope > summary').click();
-  }
-  const other = hook(page, 'publication-other-decisions');
-  await expect(other).toBeVisible();
-  if ((await other.getAttribute('open')) === null)
-    await other.locator(':scope > summary').click();
-  await expect(other).toHaveAttribute('open', '');
-}
+export { openOtherPublicationDecisions };
 
 const writes = (calls: Awaited<ReturnType<Context['fixtures']>>['calls']) =>
   calls.filter((call) => call.method !== 'GET');

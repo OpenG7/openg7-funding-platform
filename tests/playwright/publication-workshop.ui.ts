@@ -321,6 +321,24 @@ export function registerPublicationWorkshopTests(context: Context): void {
         const social = progress.commitment!.obligations.find(
           (row) => row.channel === 'facebook'
         )!;
+        base.options.progressOverrides = {
+          ...base.options.progressOverrides,
+          publications: [
+            {
+              id: '80000000-0000-4000-8000-000000000001',
+              obligationId: social.id,
+              channel: social.channel,
+              target: social.target,
+              status: 'draft',
+              batchStatus: null,
+              slotStatus: null,
+              deliveryStatus: null,
+              deliveryMode: null,
+              scheduledAt: null,
+              publishedAt: null
+            }
+          ]
+        };
         const at = '2030-06-03T14:00:00.000Z';
         state.value = {
           ...state.value,
@@ -352,6 +370,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
             ]
           }
         };
+        const calendarPlan = state.value.calendarAi!;
         const requests: CalendarAiConfirmRequest[] = [];
         await page.route(
           '**/publication-workshop/calendar/confirm',
@@ -362,8 +381,8 @@ export function registerPublicationWorkshopTests(context: Context): void {
             state.value = {
               ...state.value,
               calendarAi: {
-                ...state.value.calendarAi!,
-                jobs: state.value.calendarAi!.jobs.map((job) => ({
+                ...calendarPlan,
+                jobs: calendarPlan.jobs.map((job) => ({
                   ...job,
                   slots: job.slots.map((slot) => ({
                     ...slot,
@@ -446,8 +465,32 @@ export function registerPublicationWorkshopTests(context: Context): void {
         await expect(row).toContainText(
           locale === 'en' ? 'Result to verify' : 'Résultat à vérifier'
         );
+        // Losing the job observation must neither advance a draft nor hide
+        // the pending receipt's exact reconciliation control.
+        state.value = {
+          ...state.value,
+          calendarAi: { available: false, partial: false, jobs: [] }
+        };
+        await view.locator('[data-og7="publication-analysis-toggle"]').click();
+        await view.locator('[data-og7="publication-monitor-refresh"]').click();
+        await expect(
+          view.locator('[data-og7="publication-steps"] li').nth(1)
+        ).toHaveAttribute('data-state', 'current');
+        await expect(
+          view.locator('[data-og7="publication-steps"] [aria-current="step"]')
+        ).toContainText(locale === 'en' ? 'AI Calendar' : 'Calendrier AI');
+        await expect(
+          view.locator('[data-og7="publication-steps"]')
+        ).toContainText(
+          locale === 'en'
+            ? 'Planning not observed'
+            : 'Planification non observée'
+        );
         // Closing the drawer must not discard the idempotent request.
         await view.locator('[data-og7="publication-next-open"]').click();
+        await expect(
+          chain.locator('[data-og7="calendar-reconcile"]')
+        ).toBeVisible();
         await chain.locator('[data-og7="calendar-reconcile"]').click();
         await expect(
           chain.locator('[data-og7="calendar-confirm"]')
@@ -467,6 +510,34 @@ export function registerPublicationWorkshopTests(context: Context): void {
         await expect(steps.locator('[aria-current="step"]')).toContainText(
           'Publications'
         );
+        // An existing native delivery keeps its owner when AI observation
+        // disappears; an unassigned draft alone must not advance the chain.
+        const confirmedObservation = state.value.calendarAi!;
+        const draft = base.options.progressOverrides.publications![0];
+        base.options.progressOverrides = {
+          ...base.options.progressOverrides,
+          publications: [
+            { ...draft, deliveryId: '70000000-0000-4000-8000-000000000003' }
+          ]
+        };
+        state.value = {
+          ...state.value,
+          calendarAi: { available: false, partial: false, jobs: [] }
+        };
+        await view.locator('[data-og7="publication-monitor-refresh"]').click();
+        await expect(steps.locator('li').nth(1)).toContainText(
+          locale === 'en'
+            ? 'Planning not observed'
+            : 'Planification non observée'
+        );
+        await expect(steps.locator('[aria-current="step"]')).toContainText(
+          'Publications'
+        );
+        base.options.progressOverrides = {
+          ...base.options.progressOverrides,
+          publications: [draft]
+        };
+        state.value = { ...state.value, calendarAi: confirmedObservation };
         state.value = {
           ...state.value,
           calendarAi: { ...state.value.calendarAi!, partial: true }
@@ -491,6 +562,9 @@ export function registerPublicationWorkshopTests(context: Context): void {
           locale === 'en'
             ? 'Planning not observed'
             : 'Planification non observée'
+        );
+        await expect(steps.locator('[aria-current="step"]')).not.toContainText(
+          'Publications'
         );
         expect(requests).toHaveLength(2);
         expect(writes).toEqual([]);

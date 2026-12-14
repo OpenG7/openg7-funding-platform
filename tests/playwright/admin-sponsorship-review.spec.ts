@@ -17,6 +17,7 @@ import {
   approveCurrentModeration,
   completeModeration
 } from './support/moderation.js';
+import { openOtherPublicationDecisions } from './support/sponsorship-dossier.js';
 
 const independentReviewMessage =
   'Cette décision nécessite la confirmation d’une autre personne habilitée. Les restrictions restent en place pendant cette revue indépendante.';
@@ -186,11 +187,7 @@ test.describe('Docker admin sponsorship review', () => {
 
     // Confirm the reviewed administrative action in the shared dialog.
     await openDossierTab(page, 'Publication');
-    const otherDecisions = page.locator(
-      '[data-og7="publication-other-decisions"]'
-    );
-    await otherDecisions.locator(':scope > summary').click();
-    await expect(otherDecisions).toHaveAttribute('open', '');
+    const otherDecisions = await openOtherPublicationDecisions(page);
     await otherDecisions
       .getByRole('button', { name: 'Remettre en attente', exact: true })
       .click();

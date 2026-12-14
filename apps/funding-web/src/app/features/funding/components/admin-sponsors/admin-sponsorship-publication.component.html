@@ -751,9 +751,9 @@
     <openg7-admin-publication-chain
       #calendarControl
       [hidden]="
-        !selected()?.calendar?.job ||
-        (!!calendarControl.pending() &&
-          calendarControl.pending()?.obligationId !== selectedId())
+        calendarControl.pending()
+          ? calendarControl.pending()?.obligationId !== selectedId()
+          : !selected()?.calendar?.job
       "
       [contributionId]="dossier().contributionId"
       [state]="tracking.workshop()"

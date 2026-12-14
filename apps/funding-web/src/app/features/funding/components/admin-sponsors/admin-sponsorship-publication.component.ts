@@ -117,6 +117,11 @@ export class AdminSponsorshipPublicationComponent {
     () =>
       this.tracking.workshop()?.calendarAi ?? this.currentDossier().calendarAi
   );
+  /** Missing observations cannot complete a previously observed reservation requirement. */
+  private readonly observedCalendarContext = signal<string | null>(null);
+  private readonly calendarContext = computed(
+    () => `${this.dossier().contributionId}:${this.admin.sessionGeneration()}`
+  );
   readonly calendarRows = computed(() => {
     const social = this.monitor().rows.filter(
       (row) => row.obligation.channel !== 'website'
@@ -180,10 +185,25 @@ export class AdminSponsorshipPublicationComponent {
   readonly currentStage = computed(() =>
     this.monitor().complete
       ? 3
-      : this.calendarRows().length && !this.calendarComplete()
+      : (this.calendarRows().length > 0 ||
+            (this.observedCalendarContext() === this.calendarContext() &&
+              this.monitor().rows.some(
+                (row) =>
+                  row.obligation.channel !== 'website' &&
+                  !row.evidence &&
+                  !row.delivery &&
+                  !row.publication?.deliveryId
+              ))) &&
+          !this.calendarComplete()
         ? 2
         : this.calendarComplete() ||
-            this.monitor().rows.some((row) => row.delivery || row.publication)
+            this.monitor().rows.some(
+              (row) =>
+                row.delivery ||
+                row.publication?.deliveryId ||
+                (row.publication &&
+                  ['approved', 'published'].includes(row.publication.status))
+            )
           ? 3
           : 1
   );
@@ -325,6 +345,16 @@ export class AdminSponsorshipPublicationComponent {
   private context = '';
 
   constructor() {
+    effect(() => {
+      const id = this.dossier().contributionId;
+      const context = this.calendarContext();
+      if (
+        this.calendarObservation()?.jobs.some(
+          (job) => job.contributionId === id && job.requiresConfirmation
+        )
+      )
+        untracked(() => this.observedCalendarContext.set(context));
+    });
     effect(() => {
       const language = this.i18n.currentLanguage();
       untracked(() =>
