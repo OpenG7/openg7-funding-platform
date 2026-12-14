@@ -314,6 +314,45 @@ le manifeste public et les réponses API ne sont pas remplacés par des fixtures
 
 ## Arrêter et limites
 
+### Rattraper les bacs à sable abandonnés
+
+Au lancement, `yarn 6` affiche un aperçu des anciens projets admissibles sans les
+supprimer. Pour consulter cet aperçu sans démarrer une autre pile :
+
+```sh
+yarn 6 --cleanup-only
+```
+
+L’activation est explicite à chaque invocation :
+
+```sh
+yarn 6 --cleanup-stopped
+```
+
+Cette commande nettoie au maximum trois projets, puis lance la nouvelle sandbox.
+Pour nettoyer sans lancer une nouvelle installation :
+
+```sh
+yarn 6 --cleanup-only --cleanup-stopped
+```
+
+Le rattrapage exige un daemon Docker local, un nom de projet `og7-acceptance-UUID`
+et les labels exacts du projet et `org.openg7.admin-sandbox=true` sur **tous** ses
+conteneurs et réseaux. Chaque ressource doit avoir plus de sept jours, chaque
+conteneur doit être arrêté depuis plus de sept jours (ou créé sans démarrage), et
+aucun réseau ne doit avoir de connexion. Une date absente ou invalide, une ressource
+étrangère ou un conteneur actif exclut le projet. La session courante est exclue.
+
+L’état est relu avant suppression; une modification du périmètre annule son
+traitement. Les identifiants vérifiés sont retirés sans forcer l’arrêt. Les volumes,
+images, caches et autres installations sont conservés. Les couches inscriptibles
+des conteneurs supprimés disparaissent. La sortie horodatée indique le périmètre
+et le résultat, sans environnement ni secret. Un échec partiel arrête le rattrapage;
+relire `--cleanup-only` avant toute nouvelle tentative. Il n’y a ni purge globale,
+ni relance automatique d’une suppression incertaine.
+
+### Arrêt du lancement courant
+
 Appuyer sur **Ctrl+C**, ou taper `stop` puis **Entrée** dans le terminal du lanceur.
 La commande fonctionne aussi lorsque son entrée standard est un pipe Windows.
 Il vérifie les labels du projet puis retire uniquement ses conteneurs et réseaux.

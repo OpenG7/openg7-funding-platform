@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { assertLocalDockerEndpoint } from './lib/admin-acceptance.mjs';
 import { startSandboxPreflightRuntime } from './lib/sandbox-preflight-runtime.mjs';
+import { recoverStoppedSandboxes } from './lib/sandbox-recovery.mjs';
 import {
   cleanupSandboxResources,
   finishSandboxSession,
@@ -33,9 +34,15 @@ if (preflightOption >= 0) {
 }
 if (args.includes('--help')) {
   console.log(
-    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>]\nRelative checkout paths are resolved from the Funding repository. Starts a separate disposable local sandbox. Optional Preflight uses simulated AI. Choose the simulated owner account to sign in. Ctrl+C or the line stop removes only this sandbox. --verify runs the browser recipe and then removes the sandbox automatically.'
+    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped]\nRecovery previews old stopped sandboxes by default. --cleanup-only previews without starting; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Volumes and images are preserved. Relative checkout paths are resolved from Funding. Optional Preflight uses simulated AI. Choose owner to sign in. Ctrl+C or the line stop removes only the current sandbox. --verify runs the browser recipe and then removes it.'
   );
-} else if (args.some((arg) => arg !== '--verify') || args.length > 1) {
+} else if (
+  args.some(
+    (arg) => !['--verify', '--cleanup-only', '--cleanup-stopped'].includes(arg)
+  ) ||
+  new Set(args).size !== args.length ||
+  (args.includes('--verify') && args.includes('--cleanup-only'))
+) {
   console.error('Unknown sandbox option. Use --help.');
   process.exitCode = 1;
 } else {
@@ -55,14 +62,19 @@ if (args.includes('--help')) {
               preflightRequested
             )
           );
-    await main({ verify: args.includes('--verify'), preflightRoot });
+    await main({
+      verify: args.includes('--verify'),
+      preflightRoot,
+      cleanupOnly: args.includes('--cleanup-only'),
+      cleanupStopped: args.includes('--cleanup-stopped')
+    });
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
   }
 }
 
-async function main({ verify, preflightRoot }) {
+async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
   const startedAt = performance.now();
   if (Number(process.versions.node.split('.')[0]) < 22)
     throw new Error('The admin sandbox requires Node.js 22 or newer.');
@@ -244,6 +256,14 @@ async function main({ verify, preflightRoot }) {
             );
         });
       });
+    await recoverStoppedSandboxes({
+      readDocker,
+      run,
+      endpoint,
+      excludeProject: project,
+      apply: cleanupStopped
+    });
+    if (cleanupOnly) return;
     const cleanup = async () => {
       cleaning = true;
       await finishSandboxSession({
