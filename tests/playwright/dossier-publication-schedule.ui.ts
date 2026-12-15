@@ -278,9 +278,9 @@ async function serviceAction(
   page: Page,
   row: Locator = channel(page)
 ): Promise<Locator> {
-  return (await serviceDetails(page, row)).locator(
-    '[data-og7="publication-service-action"]'
-  );
+  const detail = await serviceDetails(page, row);
+  await openPublicationServiceDetailSection(page, 'preparation');
+  return detail.locator('[data-og7="publication-service-action"]');
 }
 
 export function registerDossierPublicationScheduleTests(
@@ -698,6 +698,16 @@ export function registerDossierPublicationScheduleTests(
       expect(job.version).toBe(2);
       releaseRead();
       controls.gate = null;
+      // The mounted workspace retains the native controller's fresh review.
+      await expect(
+        dialog
+          .locator('[data-og7="publication-content-context"] strong')
+          .first()
+      ).toHaveText('2');
+      await expect(
+        dialog.getByRole('checkbox', { name: /J’approuve/ })
+      ).not.toBeChecked();
+      await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
       await expect(dialog).toBeHidden();
       const review = await serviceAction(page);
       await expect(review).toBeEnabled();

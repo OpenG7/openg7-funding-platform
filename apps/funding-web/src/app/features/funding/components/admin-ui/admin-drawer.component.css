@@ -16,6 +16,19 @@ dialog {
 dialog::backdrop {
   background: #030d1bcc;
 }
+:host(.docked-host) {
+  display: block;
+  min-width: 0;
+}
+dialog.docked {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-height: calc(100dvh - 5rem);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-card, 1rem);
+  box-shadow: 0 0.4rem 1.5rem #0001;
+}
 dialog.wide {
   width: min(90rem, 98%);
 }

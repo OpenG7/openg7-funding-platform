@@ -681,7 +681,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
         );
         await expect(row.locator('time')).toHaveAttribute('datetime', at);
         await expect(
-          view.locator('[data-og7="publication-next-open"]')
+          view.locator('[data-og7="publication-stage-calendar"]')
         ).toBeVisible();
         expect(writes).toEqual([]);
         expect(requests).toEqual([]);
@@ -698,7 +698,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
         await view.screenshot({
           path: info.outputPath(`compact-publication-${locale}-${width}.png`)
         });
-        await view.locator('[data-og7="publication-next-open"]').click();
+        await view.locator('[data-og7="publication-stage-calendar"]').click();
         const chain = page.locator('[data-og7="publication-chain"]');
         await expect(
           chain.locator('[data-og7="calendar-obligation"]')
@@ -712,12 +712,12 @@ export function registerPublicationWorkshopTests(context: Context): void {
         ).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(
-          view.locator('[data-og7="publication-next-open"]')
+          row.locator('[data-og7="publication-service-details"]')
         ).toBeFocused();
         await expect(
-          view.locator('[data-og7="publication-next-open"]')
+          view.locator('[data-og7="publication-stage-calendar"]')
         ).toContainText(
-          locale === 'en' ? 'Check reservation' : 'Vérifier la réservation'
+          locale === 'en' ? 'Result to verify' : 'Résultat à vérifier'
         );
         await expect(row).toContainText(
           locale === 'en' ? 'Result to verify' : 'Résultat à vérifier'
@@ -732,7 +732,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
         await view.locator('[data-og7="publication-monitor-refresh"]').click();
         await expect(
           view.locator('[data-og7="publication-steps"] li').nth(1)
-        ).toHaveAttribute('data-state', 'current');
+        ).toHaveAttribute('data-state', 'attention');
         await expect(
           view.locator('[data-og7="publication-steps"] [aria-current="step"]')
         ).toContainText(locale === 'en' ? 'AI Calendar' : 'Calendrier AI');
@@ -744,7 +744,7 @@ export function registerPublicationWorkshopTests(context: Context): void {
             : 'Planification non observée'
         );
         // Closing the drawer must not discard the idempotent request.
-        await view.locator('[data-og7="publication-next-open"]').click();
+        await view.locator('[data-og7="publication-stage-calendar"]').click();
         await expect(
           chain.locator('[data-og7="calendar-reconcile"]')
         ).toBeVisible();
@@ -1159,6 +1159,76 @@ async function monitorFixtures(
 
 /** The individual monitor reads facts; the existing owners retain all mutations. */
 export function registerPublicationMonitorTests(context: Context): void {
+  test('publication workspace keeps service selection and focus while docking, switching services and resizing', async ({
+    page
+  }, info) => {
+    const fixture = await monitorFixtures(page, context, 'reader');
+    await page.setViewportSize({ width: 2400, height: 1200 });
+    await page.goto(context.path('publication'));
+    const view = monitor(page);
+    const rows = view.locator('[data-og7="publication-service"]');
+    await expect(rows).toHaveCount(2);
+    await expect(view.getByRole('rowgroup')).toHaveCount(3);
+    const agreement = view.locator('[data-og7="publication-terms"]');
+    const audit = view.locator('[data-og7="publication-analysis"]');
+    const review = view.locator('[data-og7="publication-recorded-review"]');
+    for (const disclosure of [agreement, audit, review]) {
+      await expect(disclosure).toHaveJSProperty('open', false);
+    }
+    const first = rows
+      .first()
+      .locator('[data-og7="publication-service-details"]');
+    const second = rows
+      .last()
+      .locator('[data-og7="publication-service-details"]');
+    await first.click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Détails de la prestation',
+      exact: true
+    });
+    await expect(dialog).toHaveAttribute('aria-modal', 'false');
+    await expect(rows.first()).toHaveAttribute('data-selected', 'true');
+    const listBounds = (await rows.first().boundingBox())!;
+    const panelBounds = (await dialog.boundingBox())!;
+    expect(panelBounds.x).toBeGreaterThanOrEqual(
+      listBounds.x + listBounds.width
+    );
+    await expect(first).toBeEnabled();
+    await second.click();
+    await expect(rows.last()).toHaveAttribute('data-selected', 'true');
+    await expect(rows.first()).toHaveAttribute('data-selected', 'false');
+    await expect(
+      dialog.locator('[data-og7="publication-detail-calendar"]')
+    ).toBeHidden();
+    await page.screenshot({
+      path: info.outputPath('publication-workspace-docked.png'),
+      fullPage: true
+    });
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="dossier-content"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(await dialog.evaluate((element) => element.matches(':modal'))).toBe(
+      true
+    );
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(second).toBeFocused();
+    await page.setViewportSize({ width: 2400, height: 1200 });
+    await second.click();
+    await expect(dialog).toHaveAttribute('aria-modal', 'false');
+    await first.focus();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(second).toBeFocused();
+    expect(fixture.writes).toEqual([]);
+  });
+
   for (const [locale, width, theme] of [
     ['fr-CA', 1536, 'mineral'],
     ['en', 390, 'night'],
@@ -1225,12 +1295,12 @@ export function registerPublicationMonitorTests(context: Context): void {
       ).toBeVisible();
       const action = detail.locator('[data-og7="publication-service-action"]');
       await expect(action).toHaveCount(1);
-      await expect(action).toBeVisible();
-      await expect(action).toBeEnabled();
-      const secondaryColor = await close.evaluate(
-        (element) => getComputedStyle(element).backgroundColor
+      await expect(action).toBeHidden();
+      const calendar = detail.locator(
+        '[data-og7="publication-detail-calendar"]'
       );
-      await expect(action).not.toHaveCSS('background-color', secondaryColor);
+      await expect(calendar).toHaveJSProperty('open', false);
+      await expect(calendar.locator(':scope > summary')).toBeVisible();
       await dialog.screenshot({
         path: testInfo.outputPath(
           `publication-service-drawer-${locale}-${width}-${theme}.png`
@@ -1254,6 +1324,8 @@ export function registerPublicationMonitorTests(context: Context): void {
       await expect(
         detail.locator('[data-og7="publication-detail-content"]')
       ).toContainText('Une reconnaissance préparée à examiner.');
+      await expect(action).toBeVisible();
+      await expect(action).toBeEnabled();
       expect(fixture.writes).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
@@ -1274,6 +1346,7 @@ export function registerPublicationMonitorTests(context: Context): void {
         .locator(`[data-og7="publication-service"][data-og7-id="${websiteId}"]`)
         .locator('[data-og7="publication-service-details"]');
       await website.click();
+      await expect(calendar).toBeHidden();
       for (const section of sections) {
         await expect(
           detail.locator(`[data-og7="publication-detail-${section}"]`)
@@ -1362,6 +1435,8 @@ export function registerPublicationMonitorTests(context: Context): void {
       );
       await expect(evidence).toHaveJSProperty('open', false);
       await expect(proof).toBeHidden();
+      await expect(summary).toBeHidden();
+      await evidence.locator(':scope > summary').click();
       await expect(summary).toBeVisible();
       const dateFormat = new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
@@ -1390,13 +1465,7 @@ export function registerPublicationMonitorTests(context: Context): void {
         ),
         animations: 'disabled'
       });
-      const readProof = detail.locator(
-        '[data-og7="publication-detail-read-proof"]'
-      );
-      await readProof.focus();
-      await page.keyboard.press('Enter');
       await expect(evidence).toHaveJSProperty('open', true);
-      await expect(evidence.locator(':scope > summary')).toBeFocused();
       await expect(proof).toBeVisible();
       await expect(proof).toContainText(evidenceId);
       await expect(proof.getByRole('link')).toHaveAttribute(
@@ -1521,6 +1590,7 @@ export function registerPublicationMonitorTests(context: Context): void {
           .locator('[data-og7="publication-service-details"]')
           .first()
           .click();
+        await openPublicationServiceDetailSection(page, 'preparation');
         await page
           .locator(
             '[data-og7="publication-monitor-details"] [data-og7="publication-service-action"]'
@@ -1640,6 +1710,7 @@ export function registerPublicationMonitorTests(context: Context): void {
       )
     ).toHaveCount(1);
     await row.locator('[data-og7="publication-service-details"]').click();
+    await openPublicationServiceDetailSection(page, 'preparation');
     const action = page.locator(
       '[data-og7="publication-monitor-details"] [data-og7="publication-service-action"]'
     );
@@ -1679,6 +1750,9 @@ export function registerPublicationMonitorTests(context: Context): void {
       view.locator('[data-og7="publication-service"][data-state="obsolete"]')
     ).toHaveCount(2);
     await expect(view).toContainText(/obsolète/i);
+    await expect(
+      view.locator('[data-og7="publication-steps"] li').first()
+    ).toHaveAttribute('data-state', 'attention');
     await expect(view.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
     expect(fixture.writes).toEqual([]);
   });
@@ -1917,7 +1991,7 @@ export function registerPublicationMonitorTests(context: Context): void {
     expect(fixture.writes).toEqual([]);
   });
 
-  test('publication monitor opens analysis for a simulated preparation warning without routing to Finances', async ({
+  test('publication monitor keeps simulated preparation warnings in audit without routing to Finances', async ({
     page
   }) => {
     const fixture = await monitorFixtures(page, context, 'reader');
@@ -1936,14 +2010,12 @@ export function registerPublicationMonitorTests(context: Context): void {
     const view = monitor(page);
     const attention = view.locator('[data-og7="publication-monitor-blockers"]');
     const analysis = view.locator('[data-og7="publication-analysis"]');
+    await expect(analysis).not.toHaveAttribute('open', '');
+    await expect(attention).toBeHidden();
+    await openPublicationAnalysis(page);
     await expect(attention).toContainText(/simul/i);
     await expect(attention.locator('a[href*="tab=billing"]')).toHaveCount(0);
-    await expect(analysis).not.toHaveAttribute('open', '');
-    const inspect = attention.locator(
-      '[data-og7="publication-attention-analysis"]'
-    );
-    await inspect.focus();
-    await page.keyboard.press('Enter');
+    await expect(attention.getByRole('button')).toHaveCount(0);
     await expect(analysis).toHaveAttribute('open', '');
     await expect(page).toHaveURL(initialUrl);
     await expect(

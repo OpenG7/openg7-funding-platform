@@ -117,7 +117,7 @@ export async function openPublicationAgreement(page: Page): Promise<Locator> {
 /** Read one service detail without activating a publication or preparation command. */
 export async function openPublicationServiceDetailSection(
   page: Page,
-  section: 'content' | 'preparation' | 'evidence',
+  section: 'content' | 'calendar' | 'preparation' | 'evidence',
   controller?: AdminController
 ): Promise<Locator> {
   const detail = page.locator('[data-og7="publication-monitor-details"]');

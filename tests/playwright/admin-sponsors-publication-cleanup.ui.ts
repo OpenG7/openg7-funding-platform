@@ -348,11 +348,9 @@ export function registerSponsorPublicationCleanupTests(context: Context): void {
           (url) => url.searchParams.get('tab') === 'media'
         );
         await expect(
-          page
-            .locator('[data-og7="dossier-tabs"]')
-            .getByRole('button', {
-              name: /^(Fiche et médias|Profile & media)$/
-            })
+          page.locator('[data-og7="dossier-tabs"]').getByRole('button', {
+            name: /^(Fiche et médias|Profile & media)$/
+          })
         ).toHaveAttribute('aria-current', 'page');
         const tools = page.locator('[data-og7="dossier-global-tools"]');
         const summary = tools.locator(':scope > summary');
@@ -532,7 +530,7 @@ export function registerSponsorPublicationCleanupTests(context: Context): void {
     await expect(terms).not.toHaveAttribute('open');
     await expect(
       terms.locator('[data-og7="publication-terms-toggle"]')
-    ).toHaveText('Prestations convenues');
+    ).toHaveText('Engagements contractuels');
     await expect(
       page.locator('[data-og7="dossier-tool-toggle"][data-og7-id="agreement"]')
     ).toHaveCount(0);
@@ -573,7 +571,9 @@ export function registerSponsorPublicationCleanupTests(context: Context): void {
       const commitments = terms.locator('[data-og7="admin-commitments"]');
       await expect(terms).toHaveAttribute('open', '');
       await expect(toggle).toHaveText(
-        language === 'en' ? 'Agreed services' : 'Prestations convenues'
+        language === 'en'
+          ? 'Contractual commitments'
+          : 'Engagements contractuels'
       );
       await expect(commitments).toHaveCount(1);
       await expect(commitments).toBeVisible();

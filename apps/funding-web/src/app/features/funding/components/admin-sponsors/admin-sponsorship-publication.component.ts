@@ -67,6 +67,7 @@ import {
     PublicationDeliveryDrawerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown.escape)': 'panelEscape($event)' },
   templateUrl: './admin-sponsorship-publication.component.html',
   styleUrls: [
     '../admin-ui/admin-controls.css',
@@ -81,6 +82,7 @@ export class AdminSponsorshipPublicationComponent {
   readonly obligationActionsDisabled = input(false);
   readonly reviewDecisionState = input<AdminSponsorApprovalState | null>(null);
   readonly embedded = input(false);
+  readonly active = input(true);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);
@@ -89,6 +91,24 @@ export class AdminSponsorshipPublicationComponent {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly dockedDetails = signal(false);
+  readonly detailOpener = signal<HTMLElement | null>(null);
+  readonly socialRows = computed(() =>
+    this.monitor().rows.filter((row) => row.obligation.channel !== 'website')
+  );
+  readonly serviceGroups = computed(() =>
+    [
+      { id: 'social', rows: this.socialRows() },
+      {
+        id: 'website',
+        rows: this.monitor().rows.filter(
+          (row) => row.obligation.channel === 'website'
+        )
+      }
+    ].filter((group) => group.rows.length)
+  );
+  private readonly calendarPanel =
+    viewChild<ElementRef<HTMLDetailsElement>>('calendarPanel');
   readonly tracking = new AdminPublicationMonitorController(this.admin);
   readonly currentDossier = computed(
     () => this.tracking.progress() ?? this.dossier()
@@ -180,7 +200,24 @@ export class AdminSponsorshipPublicationComponent {
       this.monitor().next
   );
   readonly preparationReceived = computed(() =>
-    this.monitor().rows.some((row) => row.proposal || row.calendar?.job)
+    this.monitor().rows.some((row) => row.proposal || row.variant)
+  );
+  readonly preflightIssue = computed(() =>
+    this.monitor().rows.find((row) =>
+      ['obsolete', 'partial'].includes(row.status)
+    )
+  );
+  readonly calendarIssue = computed(
+    () =>
+      !!this.uncertainReservation() ||
+      this.calendarRows().some((row) =>
+        ['blocked', 'obsolete'].includes(row.calendar?.state ?? '')
+      )
+  );
+  readonly deliveryIssue = computed(() =>
+    this.monitor().rows.some((row) =>
+      ['blocked', 'uncertain', 'rejected'].includes(row.delivery?.status ?? '')
+    )
   );
   readonly currentStage = computed(() =>
     this.monitor().complete
@@ -217,11 +254,6 @@ export class AdminSponsorshipPublicationComponent {
       row.calendar?.slot?.startsAt ??
       null
     );
-  }
-
-  nextDetails(): void {
-    const row = this.nextRow();
-    if (!this.busy() && !this.accessDenied() && row) this.details(row);
   }
 
   manageObligation(row: PublicationMonitorRow): void {
@@ -346,6 +378,19 @@ export class AdminSponsorshipPublicationComponent {
 
   constructor() {
     effect(() => {
+      if (!this.active()) {
+        this.selectedId.set(null);
+        this.preflightActivationOpen.set(false);
+      }
+    });
+    afterNextRender(() => {
+      const observer = new ResizeObserver(([entry]) =>
+        this.dockedDetails.set(entry.contentRect.width >= 1100)
+      );
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+    effect(() => {
       const id = this.dossier().contributionId;
       const context = this.calendarContext();
       if (
@@ -396,6 +441,64 @@ export class AdminSponsorshipPublicationComponent {
       this.scheduling.dispose();
     });
   }
+  private readonly destroyRef = inject(DestroyRef);
+
+  openCalendar(): void {
+    const row =
+      this.nextRow()?.obligation.channel !== 'website' ? this.nextRow() : null;
+    const target =
+      row ??
+      this.monitor().rows.find((item) => item.obligation.channel !== 'website');
+    if (!target) return;
+    this.details(target);
+    afterNextRender(
+      () => {
+        if (this.calendarPanel())
+          this.calendarPanel()!.nativeElement.open = true;
+      },
+      { injector: this.injector }
+    );
+  }
+
+  panelEscape(event: KeyboardEvent): void {
+    if (
+      !this.selected() ||
+      !this.dockedDetails() ||
+      event.defaultPrevented ||
+      this.host.nativeElement.ownerDocument.querySelector('dialog:modal')
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectedId.set(null);
+  }
+
+  calendarLabel(row: PublicationMonitorRow): string {
+    return this.t(
+      row.calendar
+        ? 'overview.calendar_' + row.calendar.state
+        : 'overview.notObserved'
+    );
+  }
+
+  contentLabel(row: PublicationMonitorRow): string {
+    return this.t(
+      row.variant
+        ? 'proposalAvailable'
+        : row.delivery || row.queueService?.content
+          ? 'detail.draftAvailable'
+          : 'detail.noContent'
+    );
+  }
+
+  authorizationLabel(row: PublicationMonitorRow): string {
+    return this.t(
+      row.delivery?.approvedAt &&
+        ['approved', 'publishing', 'published'].includes(row.delivery.status)
+        ? 'workspace.authorized'
+        : 'workspace.authorizationPending'
+    );
+  }
 
   async refresh(): Promise<void> {
     const dossier = this.dossier();
@@ -428,12 +531,6 @@ export class AdminSponsorshipPublicationComponent {
     return value && Number.isFinite(Date.parse(value))
       ? this.date(value)
       : null;
-  }
-
-  showEvidence(details: HTMLDetailsElement): void {
-    if (!this.selected()) return;
-    details.open = true;
-    details.querySelector<HTMLElement>(':scope > summary')?.focus();
   }
 
   icon(row: PublicationMonitorRow): AdminIconName {
@@ -616,6 +713,16 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   details(row: PublicationMonitorRow): void {
+    const opener = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>(
+        '[data-og7="publication-service"]'
+      )
+    )
+      .find((element) => element.dataset['og7Id'] === row.obligation.id)
+      ?.querySelector<HTMLElement>('[data-og7="publication-service-details"]');
+    this.detailOpener.set(opener ?? null);
+    opener?.focus();
+    if (this.calendarPanel()) this.calendarPanel()!.nativeElement.open = false;
     this.selectedId.set(row.obligation.id);
   }
 

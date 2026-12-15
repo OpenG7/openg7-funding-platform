@@ -7,7 +7,10 @@ import type {
 } from '@openg7/funding-core';
 
 import { completeModeration } from './support/moderation.js';
-import { openOtherPublicationDecisions } from './support/sponsorship-dossier.js';
+import {
+  openOtherPublicationDecisions,
+  openPublicationReview
+} from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface Context {
@@ -61,7 +64,7 @@ export function registerPublicationDecisionTests(context: Context): void {
     for (const width of language === 'fr-CA'
       ? [1536, 390, 3840]
       : [1536, 390]) {
-      test(`publication decision presents the four zones before diagnostics in ${language} at ${width}px`, async ({
+      test(`publication decision follows services and audit in ${language} at ${width}px`, async ({
         page
       }, info) => {
         const { calls, options } = await context.fixtures(page, 'operator');
@@ -86,6 +89,7 @@ export function registerPublicationDecisionTests(context: Context): void {
           height: width === 3840 ? 2160 : 1000
         });
         await page.goto(context.path('publication'));
+        await openPublicationReview(page);
         const monitor = hook(page, 'publication-monitor');
         const decision = hook(page, 'publication-decision');
         const analysis = hook(page, 'publication-analysis');
@@ -120,10 +124,10 @@ export function registerPublicationDecisionTests(context: Context): void {
             cards &&
             decision &&
             analysis &&
-            (decision.compareDocumentPosition(cards) &
+            (cards.compareDocumentPosition(analysis) &
               Node.DOCUMENT_POSITION_FOLLOWING) !==
               0 &&
-            (decision.compareDocumentPosition(analysis) &
+            (analysis.compareDocumentPosition(decision) &
               Node.DOCUMENT_POSITION_FOLLOWING) !==
               0
           );
@@ -166,6 +170,7 @@ export function registerPublicationDecisionTests(context: Context): void {
     });
     options.reviewStatus = 200;
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     const approve = hook(page, 'sponsorship-approve');
     const decision = hook(page, 'publication-decision');
     await approve.click();
@@ -224,6 +229,7 @@ export function registerPublicationDecisionTests(context: Context): void {
       publicationCompletion: { done: 0, total: 3 }
     };
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     const decision = hook(page, 'publication-decision');
     await expect(hook(page, 'publication-decision-status')).toHaveAttribute(
       'data-review-state',
@@ -258,6 +264,7 @@ export function registerPublicationDecisionTests(context: Context): void {
     });
     options.progressOverrides = { reviewStatus: 'rejected' };
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     const decision = hook(page, 'publication-decision');
     await expect(hook(page, 'publication-decision-status')).toHaveAttribute(
       'data-review-state',
@@ -283,6 +290,7 @@ export function registerPublicationDecisionTests(context: Context): void {
       commitment: context.recordedCommitment(50000)
     };
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     await expect(hook(page, 'publication-decision')).toBeVisible();
     await expect(hook(page, 'dossier-actions')).toHaveCount(0);
     await expect(hook(page, 'sponsorship-approve')).toHaveCount(0);
@@ -307,6 +315,7 @@ export function registerPublicationDecisionTests(context: Context): void {
       const { calls, options } = await context.fixtures(page, 'operator');
       options.edited.set(context.id, blocked);
       await page.goto(context.path('publication'));
+      await openPublicationReview(page);
       await expect(hook(page, 'sponsorship-approve')).toBeDisabled();
       await expect(
         hook(page, 'publication-decision-unavailable')
@@ -326,6 +335,7 @@ export function registerPublicationDecisionTests(context: Context): void {
       publicationCompletion: { done: 0, total: 3 }
     };
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     await expect(hook(page, 'publication-service')).toHaveCount(3);
     await expect(hook(page, 'publication-decision')).toHaveCount(1);
     await expect(hook(page, 'sponsorship-approve')).toHaveCount(1);
@@ -351,6 +361,7 @@ export function registerPublicationDecisionTests(context: Context): void {
       publicationCompletion: { done: 0, total: 0 }
     };
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     await expect(hook(page, 'publication-decision')).toBeVisible();
     await expect(hook(page, 'publication-service')).toHaveCount(0);
     await openPublicationAnalysis(page);
@@ -388,6 +399,7 @@ export function registerPublicationDecisionTests(context: Context): void {
         })
     );
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     await expect(hook(page, 'publication-decision')).toContainText(
       'Décision humaine attendue'
     );
@@ -407,6 +419,7 @@ export function registerPublicationDecisionTests(context: Context): void {
   }) => {
     const { calls } = await context.fixtures(page, 'operator');
     await page.goto(context.path('publication'));
+    await openPublicationReview(page);
     const tabs = hook(page, 'dossier-tabs');
     await expect(tabs.getByRole('button')).toHaveCount(6);
     await expect(hook(page, 'publication-decision')).toBeVisible();
@@ -428,6 +441,7 @@ export function registerPublicationDecisionTests(context: Context): void {
     await tabs
       .getByRole('button', { name: 'Publication', exact: true })
       .click();
+    await openPublicationReview(page);
     await expect(hook(page, 'publication-decision')).toBeVisible();
     expect(writes(calls)).toEqual([]);
   });

@@ -477,11 +477,6 @@
           />
           <div class="dossier-content-grid" data-og7="dossier-content">
             <div class="dossier-main" data-og7="dossier-main">
-              @if (activeTab() === 'publication') {
-                <h2 class="dossier-section-title">
-                  {{ 'admin.dossier.tabs.publication' | translate }}
-                </h2>
-              }
               <h2
                 *ngIf="
                   activeTab() !== 'media' &&
@@ -580,50 +575,47 @@
                 />
               </ng-container>
 
-              @if (
-                publicationTermsDossier()?.contributionId === selected.id &&
-                (activeTab() === 'publication' || publicationTermsVisited())
-              ) {
-                <details
-                  class="publication-terms"
-                  data-og7="publication-terms"
-                  [hidden]="activeTab() !== 'publication'"
-                  [open]="publicationTermsOpen()"
-                  (toggle)="togglePublicationTerms($event)"
-                >
-                  <summary
-                    data-og7="publication-terms-toggle"
-                    [attr.aria-disabled]="
-                      dossierAgreement()?.busy() ? 'true' : null
-                    "
-                    (click)="guardPublicationTermsToggle($event)"
+              <ng-template #publicationAgreement>
+                @if (
+                  publicationTermsDossier()?.contributionId === selected.id &&
+                  (activeTab() === 'publication' || publicationTermsVisited())
+                ) {
+                  <details
+                    class="publication-terms"
+                    data-og7="publication-terms"
+                    [hidden]="activeTab() !== 'publication'"
+                    [open]="publicationTermsOpen()"
+                    (toggle)="togglePublicationTerms($event)"
                   >
-                    <h3>
-                      {{
-                        (publicationTermsDossier()?.commitment?.state ===
-                          'needs_confirmation' ||
-                        !publicationTermsDossier()?.commitment
-                          ? 'admin.sponsorsCleanup.documentServices'
-                          : 'admin.sponsorsCleanup.agreedServices'
-                        ) | translate
-                      }}
-                    </h3>
-                  </summary>
-                  @if (
-                    publicationTermsVisited() && publicationTermsDossier();
-                    as dossier
-                  ) {
-                    <openg7-admin-sponsorship-commitments
-                      [dossier]="dossier"
-                      [disabled]="actionsDisabled()"
-                      [embedded]="true"
-                      (changed)="loadSponsorships(true)"
-                    />
-                  }
-                </details>
-              }
-
-              @if (activeTab() === 'publication') {
+                    <summary
+                      data-og7="publication-terms-toggle"
+                      [attr.aria-disabled]="
+                        dossierAgreement()?.busy() ? 'true' : null
+                      "
+                      (click)="guardPublicationTermsToggle($event)"
+                    >
+                      <h3>
+                        {{
+                          'admin.publicationMonitor.workspace.agreement'
+                            | translate
+                        }}
+                      </h3>
+                    </summary>
+                    @if (
+                      publicationTermsVisited() && publicationTermsDossier();
+                      as dossier
+                    ) {
+                      <openg7-admin-sponsorship-commitments
+                        [dossier]="dossier"
+                        [disabled]="actionsDisabled()"
+                        [embedded]="true"
+                        (changed)="loadSponsorships(true)"
+                      />
+                    }
+                  </details>
+                }
+              </ng-template>
+              @if (activeTab() === 'publication' || publicationTermsVisited()) {
                 <ng-template #publicationDecision>
                   <openg7-admin-sponsor-publication-decision
                     [sponsorship]="selected"
@@ -646,6 +638,7 @@
                 </ng-template>
                 <section
                   id="dossier-publication"
+                  [hidden]="activeTab() !== 'publication'"
                   data-og7="dossier-facts"
                   data-og7-id="publication"
                   class="admin-focus-target"
@@ -657,17 +650,22 @@
                   @if (
                     progress()?.contributionId === selected.id
                       ? progress()
-                      : null;
+                      : publicationTermsDossier();
                     as dossier
                   ) {
                     <openg7-admin-sponsorship-publication
                       [dossier]="dossier"
                       [reviewDecisionState]="approvalState(selected.id)"
                       [embedded]="true"
+                      [active]="activeTab() === 'publication'"
                       (commitmentChanged)="loadSponsorships(true)"
                       (obligationRequested)="openPublicationObligation($event)"
                       [obligationActionsDisabled]="dossierToolBusy()"
                     >
+                      <ng-container
+                        publicationAgreement
+                        [ngTemplateOutlet]="publicationAgreement"
+                      />
                       <ng-container
                         publicationDecision
                         [ngTemplateOutlet]="publicationDecision"
