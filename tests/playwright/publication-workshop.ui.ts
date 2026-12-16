@@ -404,7 +404,17 @@ export function registerPublicationWorkshopTests(context: Context): void {
           locale
         );
         await page.setViewportSize({ width, height: 1000 });
-        await page.goto(context.path('publication'));
+        await page.goto(operationsPath());
+        await expect(workshop(page)).toBeVisible();
+        await expect(
+          page.locator('[data-og7="publication-chain"]')
+        ).toHaveCount(0);
+        expect(requests).toEqual([]);
+        expect(writes).toEqual([]);
+        await page.locator('[data-og7="publication-return"]').click();
+        await expect(page).toHaveURL(
+          new RegExp(`sponsorshipId=${id}.*tab=publication`)
+        );
         const view = monitor(page);
         await expect(
           view.locator('[data-og7="publication-service"]')

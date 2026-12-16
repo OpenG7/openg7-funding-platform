@@ -44,6 +44,14 @@ des accordéons de Publication.
 | Preuves et historique                                         | Détails de la prestation, Suivi des prestations et Historique                           |
 | Grandes synthèses, guide en six étapes et panneaux redondants | Retirés du suivi; aucune seconde procédure de validation                                |
 
+L’atelier Preflight ne compose pas de second panneau Calendrier AI. La consultation
+et la confirmation des créneaux restent dans le tiroir de la prestation du suivi
+Publication, accessible par le retour au dossier. Ce parcours conserve la demande
+idempotente à réconcilier après un résultat incertain. L’atelier garde génération,
+adoption, examen et approbation de préparation; il ne porte aucune autorisation
+de diffusion. Les préparations historiques du connecteur restent consultables,
+avec leur provenance distincte des propositions éditoriales de l’Atelier.
+
 ## Contrats et versions
 
 L’enveloppe mission v1 et les deux workflows existants restent compatibles.
