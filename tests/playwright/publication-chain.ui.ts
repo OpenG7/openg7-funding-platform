@@ -90,6 +90,18 @@ export function registerPublicationChainTests() {
         await expect(code).toBeVisible();
         await expect(row.getByText(id, { exact: true })).toBeVisible();
       }
+      await page.goto(
+        '/admin/fundraiser/publications/calendar?sponsorshipId=' +
+          engineSponsorId +
+          '&obligationId=' +
+          ids[1]
+      );
+      const scoped = page.locator('[data-og7="calendar-obligation"]');
+      await expect(scoped).toHaveCount(1);
+      await expect(scoped).toHaveAttribute('data-og7-id', ids[1]);
+      await expect(scoped.locator('strong')).toHaveText(
+        french ? 'Prestation 2' : 'Publication obligation 2'
+      );
     });
   }
   for (const locale of ['fr-CA', 'en'])

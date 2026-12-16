@@ -1,12 +1,14 @@
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdirSync,
   readFileSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeFileSync
 } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -35,6 +37,61 @@ function running(pid) {
     if (error.code === 'ESRCH') return false;
     throw new Error('Cannot verify the sandbox launcher process.');
   }
+}
+
+// A crashed launcher loses its OS-owned listener even when its PID is reused.
+function ownerAddress(sessionId) {
+  if (process.platform === 'win32')
+    return '\\\\.\\pipe\\og7-owner-' + sessionId;
+  if (process.platform === 'linux') return '\0og7-owner-' + sessionId;
+  return join('/tmp', 'og7-owner-' + sessionId);
+}
+
+// Legacy records have only a PID. A process born after the record cannot own it.
+function legacyOwnerAlive(pid, recordedAt) {
+  try {
+    const started =
+      process.platform === 'win32'
+        ? Number(
+            execFileSync(
+              'powershell.exe',
+              [
+                '-NoProfile',
+                '-NonInteractive',
+                '-Command',
+                `([DateTimeOffset](Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`
+              ],
+              { encoding: 'utf8', windowsHide: true, timeout: 5000 }
+            )
+          )
+        : Date.parse(
+            execFileSync('ps', ['-p', String(pid), '-o', 'lstart='], {
+              encoding: 'utf8',
+              env: { ...process.env, LC_ALL: 'C' },
+              timeout: 5000
+            }).trim()
+          );
+    return !(started > recordedAt);
+  } catch {
+    return running(pid);
+  }
+}
+
+async function ownerAlive(record, isRunning, recordedAt) {
+  if (!isRunning(record.pid)) return false;
+  // Older launchers do not expose an ownership socket.
+  if (record.version === 1) return legacyOwnerAlive(record.pid, recordedAt);
+  return new Promise((done, fail) => {
+    const socket = connect(ownerAddress(record.sessionId));
+    socket.once('connect', () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once('error', (error) => {
+      if (['ENOENT', 'ECONNREFUSED'].includes(error.code)) done(false);
+      else fail(error);
+    });
+  });
 }
 
 /** An OS-owned pipe/loopback lock expires even after forced process termination. */
@@ -109,9 +166,13 @@ export async function claimSandboxSession({
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     let previous = readJson(statePath);
+    const recordedAt =
+      previous?.version === 1
+        ? statSync(statePath, { throwIfNoEntry: false })?.mtimeMs
+        : undefined;
     if (previous) {
       if (
-        previous.version !== 1 ||
+        ![1, 2].includes(previous.version) ||
         previous.root !== root ||
         previous.endpoint !== endpoint ||
         !projectPattern.test(previous.project) ||
@@ -129,14 +190,17 @@ export async function claimSandboxSession({
         previous.fingerprint === fingerprint
       ) {
         const id = previous.sessionId;
-        while (previous && isRunning(previous.pid)) {
+        while (
+          previous &&
+          (await ownerAlive(previous, isRunning, recordedAt))
+        ) {
           if (previous.sessionId !== id)
             throw new Error('Sandbox owner changed during startup.');
           if (previous.port) {
             if (
               (await reuse(previous.port)) &&
               readJson(statePath)?.sessionId === id &&
-              isRunning(previous.pid)
+              (await ownerAlive(previous, isRunning, recordedAt))
             )
               return { reused: true, port: previous.port };
             break;
@@ -152,7 +216,7 @@ export async function claimSandboxSession({
     }
     if (previous) {
       report(`Replacing sandbox ${previous.project}.`);
-      if (isRunning(previous.pid)) {
+      if (await ownerAlive(previous, isRunning, recordedAt)) {
         writeFileSync(
           requestPath,
           JSON.stringify({ sessionId: previous.sessionId }),
@@ -164,7 +228,8 @@ export async function claimSandboxSession({
         if (!current) break;
         if (current.sessionId !== previous.sessionId)
           throw new Error('Sandbox session changed during replacement.');
-        if (!isRunning(previous.pid)) {
+        if (!(await ownerAlive(previous, isRunning, recordedAt))) {
+          if (!readJson(statePath)) break;
           // Only this saved session on this daemon can be recovered, without age guessing.
           await recover(previous.project);
           if (readJson(statePath)?.sessionId !== previous.sessionId)
@@ -186,8 +251,14 @@ export async function claimSandboxSession({
       if (error.code !== 'ENOENT') throw error;
     }
     const sessionId = randomUUID();
+    const owner = createServer((socket) => socket.end());
+    await new Promise((done, fail) => {
+      owner.once('error', fail);
+      owner.listen(ownerAddress(sessionId), done);
+    });
+    owner.unref();
     const record = {
-      version: 1,
+      version: 2,
       root,
       endpoint,
       project,
@@ -195,10 +266,15 @@ export async function claimSandboxSession({
       pid: process.pid,
       ...(fingerprint ? { fingerprint } : {})
     };
-    writeFileSync(statePath, JSON.stringify(record), {
-      flag: 'wx',
-      mode: 0o600
-    });
+    try {
+      writeFileSync(statePath, JSON.stringify(record), {
+        flag: 'wx',
+        mode: 0o600
+      });
+    } catch (error) {
+      owner.close();
+      throw error;
+    }
     let stopped = false;
     let released = false;
     const timer = setInterval(() => {
@@ -229,11 +305,15 @@ export async function claimSandboxSession({
         released = true;
         stopped = true;
         clearInterval(timer);
-        if (readJson(statePath)?.sessionId !== sessionId)
-          throw new Error('Sandbox session changed before release.');
-        if (!preserve) unlinkSync(statePath);
-        if (readJson(requestPath)?.sessionId === sessionId)
-          unlinkSync(requestPath);
+        try {
+          if (readJson(statePath)?.sessionId !== sessionId)
+            throw new Error('Sandbox session changed before release.');
+          if (!preserve) unlinkSync(statePath);
+          if (readJson(requestPath)?.sessionId === sessionId)
+            unlinkSync(requestPath);
+        } finally {
+          owner.close();
+        }
       }
     };
   } finally {

@@ -10,7 +10,6 @@ import {
   writeFile
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +24,7 @@ import {
   recoverStoppedSandboxes
 } from './lib/sandbox-recovery.mjs';
 import {
+  reserveWorkspacePorts,
   workspaceProject,
   workspaceSources,
   prepareWorkspaceStorage,
@@ -54,18 +54,22 @@ if (preflightOption >= 0) {
 }
 if (args.includes('--help')) {
   console.log(
-    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped] [--reset]\nInteractive launches reuse the healthy sandbox for this checkout. Ctrl+C, EOF or the line stop release its containers and networks. Simulation databases and media survive. --reset deletes this workspace simulation and starts fresh. --cleanup-only previews old stopped projects; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Relative checkout paths are resolved from Funding. --verify runs a separate disposable browser recipe.'
+    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped] [--reset] [--reassign-ports]\nInteractive launches reuse the healthy sandbox for this checkout. Ctrl+C, EOF or the line stop release its containers and networks. Simulation databases and media survive. --reassign-ports replaces occupied ports while keeping simulation data. --reset deletes this workspace simulation and starts fresh. --cleanup-only previews old stopped projects; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Relative checkout paths are resolved from Funding. --verify runs a separate disposable browser recipe.'
   );
 } else if (
   args.some(
     (arg) =>
-      !['--verify', '--cleanup-only', '--cleanup-stopped', '--reset'].includes(
-        arg
-      )
+      ![
+        '--verify',
+        '--cleanup-only',
+        '--cleanup-stopped',
+        '--reset',
+        '--reassign-ports'
+      ].includes(arg)
   ) ||
   new Set(args).size !== args.length ||
   (args.includes('--verify') && args.includes('--cleanup-only')) ||
-  (args.includes('--reset') &&
+  ((args.includes('--reset') || args.includes('--reassign-ports')) &&
     (args.includes('--verify') || args.includes('--cleanup-only')))
 ) {
   console.error('Unknown sandbox option. Use --help.');
@@ -91,6 +95,7 @@ if (args.includes('--help')) {
       verify: args.includes('--verify'),
       preflightRoot,
       reset: args.includes('--reset'),
+      reassignPorts: args.includes('--reassign-ports'),
       cleanupOnly: args.includes('--cleanup-only'),
       cleanupStopped: args.includes('--cleanup-stopped')
     });
@@ -105,6 +110,7 @@ async function main({
   preflightRoot,
   cleanupOnly,
   cleanupStopped,
+  reassignPorts,
   reset
 }) {
   const startedAt = performance.now();
@@ -119,6 +125,7 @@ async function main({
   let runtimeAgent;
   let runtimeShutdownError;
   let session;
+  let portLease;
   const stop = new AbortController();
   const interrupt = () => {
     if (cleaning || interrupted) return;
@@ -184,8 +191,15 @@ async function main({
       ? workspaceProject(root, endpoint, preflightRoot)
       : 'og7-acceptance-' + randomUUID();
     let composeArgs;
-    const run = (command, arguments_, timeout) =>
-      new Promise((done, fail) => {
+    const run = async (command, arguments_, timeout) => {
+      if (
+        command === 'docker' &&
+        arguments_[0] === 'compose' &&
+        arguments_[1] === 'up'
+      ) {
+        await portLease?.release();
+      }
+      return new Promise((done, fail) => {
         if (interrupted && !cleaning)
           return fail(new Error('Sandbox startup interrupted.'));
         const scoped =
@@ -215,6 +229,7 @@ async function main({
             );
         });
       });
+    };
     const recoverOld = () =>
       recoverStoppedSandboxes({
         readDocker,
@@ -313,7 +328,8 @@ async function main({
       moderationNginxFile,
       sandboxNginxConfiguration(nginx, { oidc: true })
     );
-    const ports = profile.ports ?? (await allocatePorts());
+    portLease = await reserveWorkspacePorts(profile.ports, reassignPorts);
+    const { ports } = portLease;
     await writeFile(
       bakeFile,
       JSON.stringify(sandboxBuildDefinition({ root, project, preflightRoot })),
@@ -520,6 +536,7 @@ async function main({
         })
     });
   } finally {
+    await portLease?.release();
     try {
       await runtimeAgent?.stop();
     } catch (error) {
@@ -542,30 +559,5 @@ async function main({
         `Sandbox cleanup failed; its configuration is retained at ${temporary}.`
       );
     } else await rm(temporary, { recursive: true, force: true });
-  }
-}
-
-async function allocatePorts() {
-  const servers = Array.from({ length: 4 }, () => createServer());
-
-  try {
-    return await Promise.all(
-      servers.map(
-        (server) =>
-          new Promise((done, fail) => {
-            server.once('error', fail);
-            server.listen(0, '127.0.0.1', () => done(server.address().port));
-          })
-      )
-    );
-  } finally {
-    await Promise.all(
-      servers.map(
-        (server) =>
-          new Promise((done) =>
-            server.listening ? server.close(done) : done()
-          )
-      )
-    );
   }
 }

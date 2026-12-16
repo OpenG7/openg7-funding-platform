@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  utimes,
+  writeFile
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -170,6 +177,23 @@ test('a dead launcher recovers only its recorded project before registering the 
   assert.deepEqual(recovered, [project(1)]);
 });
 
+test('an older registry record predating the current PID recovers the recorded project', async (t) => {
+  const { options, statePath } = await fixture(t);
+  const first = await claimSandboxSession(options);
+  first.release({ preserve: true });
+  const path = await statePath();
+  const record = JSON.parse(await readFile(path, 'utf8'));
+  await writeFile(path, JSON.stringify({ ...record, version: 1 }));
+  await utimes(path, new Date('2000-01-01'), new Date('2000-01-01'));
+  const recovered = [];
+  const replacement = await claimSandboxSession({
+    ...options,
+    recover: async (project) => recovered.push(project)
+  });
+  replacement.release();
+  assert.deepEqual(recovered, [options.project]);
+});
+
 test('failed orphan recovery preserves the original session and never registers a new sandbox', async (t) => {
   const { options, statePath } = await fixture(t);
   const first = await claimSandboxSession(options);
@@ -289,6 +313,8 @@ test(
     const next = await claimSandboxSession({
       ...options,
       project: project(2),
+      // The OS has reassigned the previous PID to another process.
+      isRunning: () => true,
       recover: async (previous) => recovered.push(previous)
     });
     next.release();

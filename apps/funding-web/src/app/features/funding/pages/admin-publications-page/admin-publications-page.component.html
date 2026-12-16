@@ -10,6 +10,7 @@
     ) {
       <openg7-admin-publication-chain
         [contributionId]="sponsorshipId"
+        [obligationId]="calendarObligationId()"
         [autoRead]="true"
         (changed)="load()"
       />

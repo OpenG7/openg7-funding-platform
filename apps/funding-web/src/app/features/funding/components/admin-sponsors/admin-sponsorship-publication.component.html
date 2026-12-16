@@ -868,6 +868,7 @@
           [calendar]="currentDossier().calendarAi ?? null"
           [showOverview]="false"
           [obligationId]="selectedId() ?? ''"
+          [obligationOrdinal]="selected()?.obligation?.ordinal ?? null"
           (changed)="tracking.workshop.set($event)"
         />
         @if (selected(); as row) {

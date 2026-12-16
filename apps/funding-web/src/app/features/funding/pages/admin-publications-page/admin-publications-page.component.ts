@@ -69,6 +69,7 @@ type PublicationView = 'overview' | 'drafts' | 'batches' | 'calendar';
   ]
 })
 export class AdminPublicationsPageComponent implements OnInit {
+  readonly calendarObligationId = signal<string | null>(null);
   readonly calendarSponsorshipId = signal<string | null>(null);
   private readonly admin = inject(FundingAdminService);
   private readonly route = inject(ActivatedRoute);
@@ -135,6 +136,7 @@ export class AdminPublicationsPageComponent implements OnInit {
       .subscribe(() => {
         const params = this.route.snapshot.queryParamMap;
         const sponsorshipId = params.get('sponsorshipId');
+        this.calendarObligationId.set(params.get('obligationId'));
         this.calendarSponsorshipId.set(
           sponsorshipId &&
             /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(sponsorshipId)

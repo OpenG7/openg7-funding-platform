@@ -829,6 +829,75 @@ export function registerPublicationWorkshopTests(context: Context): void {
     }
   }
 
+  test('publication summary flags an uncertain dossier delivery and shows the recorded passage in the drawer', async ({
+    page
+  }) => {
+    const { base, state } = await fixtures(page, context, true);
+    const progress = base.options.progressOverrides;
+    const commitment = progress.commitment!;
+    const social = commitment.obligations.find(
+      (item) => item.channel === 'facebook'
+    )!;
+    base.options.progressOverrides = {
+      ...progress,
+      commitment: {
+        ...commitment,
+        obligations: commitment.obligations.map((item) =>
+          item.id === social.id ? { ...item, ordinal: 2 } : item
+        )
+      },
+      publications: [
+        {
+          id: '80000000-0000-4000-8000-000000000001',
+          obligationId: social.id,
+          channel: social.channel,
+          target: social.target,
+          status: 'draft',
+          batchStatus: null,
+          slotStatus: null,
+          deliveryStatus: 'uncertain',
+          deliveryMode: null,
+          scheduledAt: null,
+          publishedAt: null
+        }
+      ]
+    };
+    state.value = {
+      ...state.value,
+      calendarAi: {
+        available: true,
+        partial: false,
+        jobs: [
+          {
+            id: social.id,
+            contributionId: id,
+            state: 'blocked',
+            simulated: true,
+            obligationIds: [social.id],
+            slots: [],
+            errorCode: 'preflight_scope_mismatch'
+          }
+        ]
+      }
+    };
+    await page.goto(context.path('publication'));
+    const view = monitor(page);
+    await expect(
+      view.locator('[data-og7="publication-steps"] li').nth(2)
+    ).toHaveAttribute('data-state', 'attention');
+    await view
+      .locator(
+        `[data-og7="publication-service"][data-og7-id="${social.id}"] [data-og7="publication-service-details"]`
+      )
+      .click();
+    await page
+      .locator('[data-og7="publication-detail-calendar"] > summary')
+      .click();
+    await expect(
+      page.locator('[data-og7="calendar-obligation"] strong')
+    ).toHaveText('Prestation 2');
+  });
+
   test('publication workshop explains connector suspension while retaining human review', async ({
     page
   }) => {

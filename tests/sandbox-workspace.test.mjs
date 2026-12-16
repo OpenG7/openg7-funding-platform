@@ -1,15 +1,33 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
   healthyWorkspace,
+  reserveWorkspacePorts,
   prepareWorkspaceStorage,
   workspaceProject,
   workspaceSources,
   workspaceVolumes
 } from '../scripts/lib/sandbox-workspace.mjs';
+
+test('occupied saved ports are rejected before storage preparation and only conflicts are reassigned', async (t) => {
+  const original = await reserveWorkspacePorts();
+  const saved = [...original.ports];
+  await original.release();
+  const occupied = createServer();
+  await new Promise((done, fail) =>
+    occupied.once('error', fail).listen(saved[2], '127.0.0.1', done)
+  );
+  t.after(() => new Promise((done) => occupied.close(done)));
+  await assert.rejects(reserveWorkspacePorts(saved), /--reassign-ports/);
+  const next = await reserveWorkspacePorts(saved, true);
+  t.after(next.release);
+  assert.notEqual(next.ports[2], saved[2]);
+  for (const i of [0, 1, 3]) assert.equal(next.ports[i], saved[i]);
+});
 
 test('a workspace is stable and specific to Funding, Preflight and the Docker daemon', () => {
   const scope = ['/funding', 'unix:///docker.sock', '/preflight'];

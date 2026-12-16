@@ -120,7 +120,12 @@ Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affic
 l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en
 reste propriétaire. Si les sources ont changé, y compris des modifications locales
 non commitées, le lanceur redémarre la pile et reconstruit les images concernées.
-Les ports, les deux bases et les fichiers des dossiers sont conservés. Les captures
+Les ports, les deux bases et les fichiers des dossiers sont conservés. Si un port
+est occupé, le lancement s'arrête avant toute réinitialisation. Libérer le port
+pour garder les mêmes adresses, ou utiliser `yarn 6 --reassign-ports` pour
+remplacer uniquement les ports indisponibles en conservant les volumes. Un
+changement de port Web change l’origine du navigateur, et un changement de
+port du fournisseur d’identité change l’émetteur OIDC. Les captures
 Mailpit et l’état en mémoire du simulateur Stripe expirent au redémarrage. Les paiements
 fictifs déjà enregistrés dans Funding restent consultables.
 
@@ -368,7 +373,10 @@ sur des bases vides. Réserver cette commande aux essais à recommencer.
 
 Le suivi local est enregistré sous `.local/admin-sandbox/sessions/`, sans
 identifiants d'accès. Le fichier local sous `.local/admin-sandbox/` contient les
-ports et les empreintes de construction. Deux lancements simultanés sont sérialisés. Aucun signal
+ports et les empreintes de construction. Le lanceur détient un canal local propre
+à sa session jusqu’à sa fermeture. Si le système réattribue son PID après un
+arrêt forcé, l’absence de ce canal permet de reprendre le projet enregistré.
+Deux lancements simultanés sont sérialisés. Aucun signal
 de terminaison n'est envoyé à un PID enregistré : un lanceur vivant reçoit une
 demande liée à son identifiant de session. S'il ne termine pas son nettoyage dans
 le délai, le nouveau lancement échoue au lieu de créer une pile supplémentaire.

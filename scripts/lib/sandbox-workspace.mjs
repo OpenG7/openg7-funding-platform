@@ -1,9 +1,66 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { globSync, lstatSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { assertSandboxCleanupLabels } from './admin-sandbox.mjs';
 
 const digest = (input) => createHash('sha256').update(input).digest('hex');
+
+/** Keep the selected ports bound through storage preparation, including a reset. */
+export async function reserveWorkspacePorts(saved, reassign = false) {
+  if (
+    saved !== undefined &&
+    (!Array.isArray(saved) ||
+      saved.length !== 4 ||
+      new Set(saved).size !== 4 ||
+      saved.some(
+        (p) =>
+          !Number.isInteger(p) ||
+          p < 1024 ||
+          p > 65535 ||
+          [3333, 3334].includes(p)
+      ))
+  ) {
+    throw new Error('Invalid saved sandbox ports.');
+  }
+  const servers = [];
+  const ports = Array(4);
+  const release = () =>
+    Promise.all(
+      servers
+        .splice(0)
+        .map((server) => new Promise((done) => server.close(done)))
+    );
+  const bind = async (port) => {
+    const server = createServer((socket) => socket.destroy());
+    await new Promise((done, fail) => {
+      server.once('error', fail);
+      server.listen(port, '127.0.0.1', done);
+    });
+    servers.push(server);
+    return server.address().port;
+  };
+  try {
+    for (const [i, port] of (saved ?? []).entries()) {
+      try {
+        ports[i] = await bind(port);
+      } catch (error) {
+        if (!['EADDRINUSE', 'EACCES'].includes(error.code)) throw error;
+        if (!reassign)
+          throw new Error(
+            'Sandbox port ' +
+              port +
+              ' is unavailable. Free it or use --reassign-ports.'
+          );
+      }
+    }
+    for (let i = 0; i < ports.length; i++) ports[i] ??= await bind(0);
+    return { ports, release };
+  } catch (error) {
+    await release();
+    throw error;
+  }
+}
 
 export function workspaceProject(root, endpoint, preflightRoot) {
   const id = digest(JSON.stringify([root, endpoint, preflightRoot])).slice(

@@ -216,7 +216,9 @@ export class AdminSponsorshipPublicationComponent {
   );
   readonly deliveryIssue = computed(() =>
     this.monitor().rows.some((row) =>
-      ['blocked', 'uncertain', 'rejected'].includes(row.delivery?.status ?? '')
+      ['blocked', 'uncertain', 'failed', 'rejected'].includes(
+        row.delivery?.status ?? row.publication?.deliveryStatus ?? ''
+      )
     )
   );
   readonly currentStage = computed(() =>
