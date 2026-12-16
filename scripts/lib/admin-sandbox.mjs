@@ -30,7 +30,7 @@ export async function finishSandboxSession({ stopRuntime, removeResources }) {
     throw new AggregateError(errors, 'SANDBOX_SHUTDOWN_FAILED');
 }
 
-/** A terminal or a pipe can request the same local shutdown; EOF is not a stop command. */
+/** A terminal, closed pipe or explicit command shares the same idempotent shutdown. */
 export function listenForSandboxStop(
   input,
   requestStop,
@@ -42,12 +42,24 @@ export function listenForSandboxStop(
     terminal: false,
     crlfDelay: Infinity
   });
+  let stopped = false;
+  const stopOnce = () => {
+    if (stopped) return;
+    stopped = true;
+    requestStop();
+  };
   const stop = (line) => {
-    if (line.trim().toLowerCase() === 'stop') requestStop();
+    if (line.trim().toLowerCase() === 'stop') stopOnce();
   };
   lines.on('line', stop);
+  lines.once('close', stopOnce);
+  lines.once('error', stopOnce);
+  input.once('close', stopOnce);
   return () => {
     lines.off('line', stop);
+    lines.off('close', stopOnce);
+    lines.off('error', stopOnce);
+    input.off('close', stopOnce);
     lines.close();
   };
 }
@@ -281,6 +293,22 @@ export async function cleanupSandboxResources({ project, readDocker, run }) {
     assertSandboxCleanupLabels(project, labels);
   }
   await run('docker', ['compose', 'down', '--remove-orphans']);
+  for (const list of [
+    ['ps', '--all'],
+    ['network', 'ls']
+  ]) {
+    if (
+      readDocker([
+        ...list,
+        '--quiet',
+        '--filter',
+        `label=com.docker.compose.project=${project}`
+      ]).trim()
+    )
+      throw new Error(
+        'Sandbox cleanup left resources; its session must be retained for recovery.'
+      );
+  }
 }
 
 /** Interactive lifetime: no browser runner or financial fixture seed is invoked. */

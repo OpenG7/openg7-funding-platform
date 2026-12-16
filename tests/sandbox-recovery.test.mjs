@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { recoverStoppedSandboxes } from '../scripts/lib/sandbox-recovery.mjs';
+import {
+  recoverSandboxSession,
+  recoverStoppedSandboxes
+} from '../scripts/lib/sandbox-recovery.mjs';
 import { sandboxLabel } from '../scripts/lib/admin-sandbox.mjs';
 
 const now = Date.parse('2030-06-20T12:00:00Z');
@@ -85,6 +88,86 @@ const recover = (f, options = {}) =>
     now,
     ...options
   });
+
+function activeSession() {
+  const f = fixture();
+  f.records.container[0].status = 'running';
+  f.records.network[0].connected = 1;
+  const remove = f.run;
+  f.run = async (command, args) => {
+    if (args[1] === 'stop') {
+      f.writes.push([command, ...args]);
+      f.records.container[0].status = 'exited';
+      f.records.network[0].connected = 0;
+    } else await remove(command, args);
+  };
+  return f;
+}
+
+const recoverSession = (f, options = {}) =>
+  recoverSandboxSession({
+    ...f,
+    project: project(1),
+    endpoint: 'npipe:////./pipe/docker_engine',
+    ...options
+  });
+
+test('a recorded orphan session stops and removes only its exact owned resources without removing volumes', async () => {
+  const f = activeSession();
+  const container = f.records.container[0].id;
+  const network = f.records.network[0].id;
+  await recoverSession(f);
+  assert.deepEqual(f.writes, [
+    ['docker', 'container', 'stop', '--time', '10', container],
+    ['docker', 'container', 'rm', container],
+    ['docker', 'network', 'rm', network]
+  ]);
+  assert.deepEqual(f.records, { container: [], network: [] });
+  await recoverSession(f);
+  assert.equal(f.writes.length, 3);
+});
+
+test('orphan recovery rejects foreign labels and remote daemons before stopping any container', async () => {
+  const f = activeSession();
+  f.records.network[0].labels = { ...labels(1), [sandboxLabel]: 'false' };
+  await assert.rejects(recoverSession(f), /Refusing cleanup/);
+  assert.deepEqual(f.writes, []);
+  await assert.rejects(
+    recoverSession(f, { endpoint: 'ssh://remote.example.test' }),
+    /local Docker/
+  );
+  assert.deepEqual(f.writes, []);
+});
+
+test('orphan recovery refuses to remove resources when stopping fails or a network remains connected', async () => {
+  for (const failure of ['stop', 'connection']) {
+    const f = activeSession();
+    f.run = async (command, args) => {
+      f.writes.push([command, ...args]);
+      assert.equal(args[1], 'stop');
+      if (failure === 'stop') throw new Error('Synthetic stop failure');
+      f.records.container[0].status = 'exited';
+    };
+    await assert.rejects(recoverSession(f));
+    assert.equal(f.writes.length, 1);
+    assert.equal(f.records.container.length, 1);
+    assert.equal(f.records.network.length, 1);
+  }
+});
+
+test('orphan recovery stops before network deletion if new resources appear after container removal', async () => {
+  const f = activeSession();
+  f.beforeWrite = (args) => {
+    if (args[0] === 'container' && args[1] === 'rm')
+      f.records.container.push({
+        ...f.records.container[0],
+        id: 'e'.repeat(64)
+      });
+  };
+  await assert.rejects(recoverSession(f), /changed before network removal/);
+  assert.equal(f.records.network.length, 1);
+  assert.ok(!f.writes.some((args) => args[1] === 'network'));
+});
 
 test('recovery defaults to a preview of exactly labelled stopped projects without reading env or secrets', async () => {
   const f = fixture();

@@ -56,10 +56,15 @@ function inspect(readDocker, kind, filter) {
   return records.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function snapshot(readDocker, project, cutoff) {
+function projectResources(readDocker, project) {
   const filter = `label=com.docker.compose.project=${project}`;
   const containers = inspect(readDocker, 'container', filter);
   const networks = inspect(readDocker, 'network', filter);
+  return { containers, networks };
+}
+
+function snapshot(readDocker, project, cutoff) {
+  const { containers, networks } = projectResources(readDocker, project);
   const resources = [...containers, ...networks];
   try {
     assertSandboxCleanupLabels(
@@ -85,6 +90,86 @@ function snapshot(readDocker, project, cutoff) {
   )
     return null;
   return { containers, networks };
+}
+
+/** Recover only the recorded session of a dead local launcher, including running services. */
+export async function recoverSandboxSession({
+  project,
+  readDocker,
+  run,
+  endpoint,
+  report = console.log
+}) {
+  assertLocalDockerEndpoint(endpoint);
+  if (!projectPattern.test(project))
+    throw new Error('Invalid sandbox session project.');
+  const observe = () => {
+    const current = projectResources(readDocker, project);
+    assertSandboxCleanupLabels(
+      project,
+      [...current.containers, ...current.networks].map((item) => item.labels)
+    );
+    return current;
+  };
+  const original = observe();
+  const ids = (items) => items.map((item) => item.id).join(',');
+  const sameResources = (current) => {
+    if (
+      ids(current.containers) !== ids(original.containers) ||
+      ids(current.networks) !== ids(original.networks)
+    )
+      throw new Error('Sandbox resources changed during session recovery.');
+  };
+  report(
+    `Recovering recorded sandbox ${project}: ${original.containers.length} container(s), ${original.networks.length} network(s). Volumes and images are preserved.`
+  );
+  if (original.containers.length) {
+    sameResources(observe());
+    const active = original.containers.filter(
+      (item) => !['created', 'exited', 'dead'].includes(item.status)
+    );
+    if (active.length)
+      await run('docker', [
+        'container',
+        'stop',
+        '--time',
+        '10',
+        ...active.map((item) => item.id)
+      ]);
+  }
+  const stopped = observe();
+  sameResources(stopped);
+  if (
+    stopped.containers.some(
+      (item) => !['created', 'exited', 'dead'].includes(item.status)
+    ) ||
+    stopped.networks.some((item) => item.connected !== 0)
+  )
+    throw new Error(
+      'Sandbox is still active or its networks have other connections.'
+    );
+  if (stopped.containers.length)
+    await run('docker', [
+      'container',
+      'rm',
+      ...stopped.containers.map((item) => item.id)
+    ]);
+  const remaining = observe();
+  if (
+    remaining.containers.length ||
+    JSON.stringify(remaining.networks) !== JSON.stringify(stopped.networks)
+  )
+    throw new Error('Sandbox resources changed before network removal.');
+  if (remaining.networks.length)
+    await run('docker', [
+      'network',
+      'rm',
+      ...remaining.networks.map((item) => item.id)
+    ]);
+  const final = observe();
+  if (final.containers.length || final.networks.length)
+    throw new Error('Sandbox session recovery is incomplete.');
+  report(`${project}: removed.`);
 }
 
 /** Opt-in, bounded recovery of abandoned local sandboxes; never removes volumes or images. */

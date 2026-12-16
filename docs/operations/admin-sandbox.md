@@ -353,11 +353,33 @@ ni relance automatique d’une suppression incertaine.
 
 ### Arrêt du lancement courant
 
-Appuyer sur **Ctrl+C**, ou taper `stop` puis **Entrée** dans le terminal du lanceur.
-La commande fonctionne aussi lorsque son entrée standard est un pipe Windows.
-Il vérifie les labels du projet puis retire uniquement ses conteneurs et réseaux.
+Une seule session interactive est conservée par checkout et daemon Docker local.
+Relancer `yarn 6` demande automatiquement à la session enregistrée précédente de
+s'arrêter et attend son nettoyage avant de lancer la nouvelle pile. La fermeture
+du lanceur, de son terminal ou de son entrée standard déclenche également l'arrêt.
+**Ctrl+C** et `stop` puis **Entrée** restent disponibles, y compris dans un pipe Windows.
+Le lanceur vérifie les labels du projet, retire uniquement ses conteneurs et réseaux,
+puis vérifie leur disparition avant de libérer la session.
 La base et les médias de cette session disparaissent ; l'installation habituelle reste indépendante.
 Ne pas utiliser la sandbox pour conserver des dossiers ou des données personnelles.
+
+Le suivi local est enregistré sous `test-results/admin-sandbox/sessions/`, sans
+identifiants d'accès. Deux remplacements simultanés sont sérialisés. Aucun signal
+de terminaison n'est envoyé à un PID enregistré : un lanceur vivant reçoit une
+demande liée à son identifiant de session. S'il ne termine pas son nettoyage dans
+le délai, le nouveau lancement échoue au lieu de créer une pile supplémentaire.
+
+Un arrêt forcé, un crash ou l'arrêt de la machine peut empêcher le nettoyage
+immédiat. Au lancement interactif suivant, si le processus enregistré est mort,
+seul son projet est récupéré après vérification du daemon local et des labels de
+chaque ressource. Les conteneurs sont arrêtés puis retirés sans suppression forcée;
+les réseaux doivent être sans connexion. Volumes et images sont conservés. Un
+résultat incertain conserve le suivi pour vérification à la prochaine invocation.
+
+Les piles créées par l'ancien lanceur ne disposent pas de ce suivi : elles ne
+sont pas choisies arbitrairement comme session précédente. Leur rattrapage reste
+celui décrit ci-dessus. `--cleanup-only` ne remplace aucune session et `--verify`
+conserve une recette indépendante, sans lecteur concurrent de l'entrée standard.
 
 Si le nettoyage échoue, le lanceur conserve ses fichiers temporaires et signale
 leur emplacement. Vérifier le projet `og7-acceptance-…` affiché au démarrage avant

@@ -10,7 +10,11 @@ import { fileURLToPath } from 'node:url';
 
 import { assertLocalDockerEndpoint } from './lib/admin-acceptance.mjs';
 import { startSandboxPreflightRuntime } from './lib/sandbox-preflight-runtime.mjs';
-import { recoverStoppedSandboxes } from './lib/sandbox-recovery.mjs';
+import {
+  recoverSandboxSession,
+  recoverStoppedSandboxes
+} from './lib/sandbox-recovery.mjs';
+import { claimSandboxSession } from './lib/sandbox-session.mjs';
 import {
   cleanupSandboxResources,
   finishSandboxSession,
@@ -34,7 +38,7 @@ if (preflightOption >= 0) {
 }
 if (args.includes('--help')) {
   console.log(
-    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped]\nRecovery previews old stopped sandboxes by default. --cleanup-only previews without starting; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Volumes and images are preserved. Relative checkout paths are resolved from Funding. Optional Preflight uses simulated AI. Choose owner to sign in. Ctrl+C or the line stop removes only the current sandbox. --verify runs the browser recipe and then removes it.'
+    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped]\nInteractive launches automatically replace the recorded session in this checkout and local Docker daemon. Closing stdin or the launcher stops its sandbox; after a forced exit the next launch recovers its recorded project. Recovery previews other old stopped sandboxes by default. --cleanup-only previews without starting or replacing a session; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Volumes and images are preserved. Relative checkout paths are resolved from Funding. Optional Preflight uses simulated AI. Choose owner to sign in. Ctrl+C or the line stop also removes the current sandbox. --verify runs an independent browser recipe and then removes it.'
   );
 } else if (
   args.some(
@@ -86,18 +90,24 @@ async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
   let removed = false;
   let runtimeAgent;
   let runtimeShutdownError;
+  let session;
   const stop = new AbortController();
   const interrupt = () => {
-    if (cleaning) return;
+    if (cleaning || interrupted) return;
     interrupted = true;
     stop.abort();
     activeChild?.kill('SIGTERM');
   };
-  process.on('SIGINT', interrupt);
-  process.on('SIGTERM', interrupt);
+  const signals = [
+    'SIGINT',
+    'SIGTERM',
+    'SIGHUP',
+    ...(process.platform === 'win32' ? ['SIGBREAK'] : [])
+  ];
+  for (const signal of signals) process.on(signal, interrupt);
   // Windows cannot share a pending pipe read with Playwright's inherited stdin.
   const detachInput = listenForSandboxStop(process.stdin, interrupt, {
-    enabled: !verify
+    enabled: !verify && !cleanupOnly
   });
   try {
     const envFile = join(temporary, 'empty.env');
@@ -211,6 +221,7 @@ async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
         ])
       );
     assertLocalDockerEndpoint(endpoint);
+    if (interrupted) throw new Error('Sandbox startup interrupted.');
     const builderName =
       env.DOCKER_CONTEXT ||
       (env.DOCKER_HOST ? 'default' : readDocker(['context', 'show']));
@@ -226,6 +237,38 @@ async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
     env.BUILDX_BUILDER = builderName;
     if (!env.DOCKER_HOST || env.DOCKER_CONTEXT)
       env.DOCKER_CONTEXT = builderName;
+    if (!cleanupOnly && !verify) {
+      session = await claimSandboxSession({
+        root,
+        endpoint,
+        project,
+        onStop: interrupt,
+        recover: (previousProject) =>
+          recoverSandboxSession({
+            project: previousProject,
+            endpoint,
+            readDocker,
+            run: async (command, args) => {
+              // This recovery uses fixed resource IDs, never the new session's Compose scope.
+              const child = spawn(command, dockerArguments(args), {
+                cwd: root,
+                env,
+                stdio: 'inherit',
+                windowsHide: true,
+                timeout: 120000
+              });
+              await new Promise((done, fail) => {
+                child.once('error', fail);
+                child.once('exit', (code) =>
+                  code === 0
+                    ? done()
+                    : fail(new Error('Previous sandbox recovery failed.'))
+                );
+              });
+            }
+          })
+      });
+    }
     const run = (command, arguments_) =>
       new Promise((done, fail) => {
         if (interrupted && !cleaning)
@@ -356,7 +399,7 @@ async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
         );
         if (!verify)
           console.log(
-            'Keep this terminal open. Ctrl+C or type stop then Enter to remove this sandbox, including its temporary database.'
+            'This sandbox is replaced automatically by the next yarn 6 in this checkout and Docker daemon. Closing the launcher also removes it. Ctrl+C and stop remain available.'
           );
       },
       waitForStop: () =>
@@ -380,8 +423,10 @@ async function main({ verify, preflightRoot, cleanupOnly, cleanupStopped }) {
       runtimeShutdownError = error;
     }
     detachInput();
-    process.off('SIGINT', interrupt);
-    process.off('SIGTERM', interrupt);
+    for (const signal of signals) process.off(signal, interrupt);
+    session?.release({
+      preserve: !!runtimeShutdownError || (cleaning && !removed)
+    });
     if (
       dirname(resolve(temporary)) !== resolve(tmpdir()) ||
       !basename(temporary).startsWith('og7-sandbox-')

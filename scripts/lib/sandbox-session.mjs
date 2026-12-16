@@ -1,0 +1,191 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { assertLocalDockerEndpoint } from './admin-acceptance.mjs';
+
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const projectPattern =
+  /^og7-acceptance-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+
+function readJson(path) {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error(
+      'Cannot read sandbox session state; no cleanup was requested.'
+    );
+  }
+}
+
+function running(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === 'ESRCH') return false;
+    throw new Error('Cannot verify the sandbox launcher process.');
+  }
+}
+
+/** An OS-owned pipe/loopback lock expires even after forced process termination. */
+async function replacementLock(key, deadline, intervalMs) {
+  const port = 49152 + (Number.parseInt(key.slice(0, 8), 16) % 16384);
+  while (true) {
+    const server = createServer((socket) => socket.destroy());
+    try {
+      await new Promise((done, fail) => {
+        server.once('error', fail);
+        server.listen(
+          process.platform === 'win32'
+            ? {
+                path: `\\\\.\\pipe\\openg7-sandbox-lock-${key}`,
+                exclusive: true
+              }
+            : { port, host: '127.0.0.1', exclusive: true },
+          done
+        );
+      });
+      return () => new Promise((done) => server.close(done));
+    } catch (error) {
+      if (
+        error.code !== 'EADDRINUSE' &&
+        !(process.platform === 'win32' && error.code === 'EACCES')
+      )
+        throw error;
+      if (Date.now() >= deadline)
+        throw new Error('Timed out waiting for another sandbox replacement.');
+      await delay(intervalMs);
+    }
+  }
+}
+
+/** One interactive launcher per checkout and local daemon; no PID is terminated. */
+export async function claimSandboxSession({
+  root,
+  endpoint,
+  project,
+  onStop,
+  recover,
+  report = console.log,
+  timeoutMs = 120000,
+  intervalMs = 100,
+  isRunning = running
+}) {
+  assertLocalDockerEndpoint(endpoint);
+  if (
+    !projectPattern.test(project) ||
+    typeof onStop !== 'function' ||
+    typeof recover !== 'function' ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs <= 0 ||
+    !Number.isFinite(intervalMs) ||
+    intervalMs < 1
+  )
+    throw new Error('Invalid sandbox session scope.');
+  root = resolve(root);
+  const key = createHash('sha256').update(`${root}\0${endpoint}`).digest('hex');
+  const directory = join(root, 'test-results', 'admin-sandbox', 'sessions');
+  const statePath = join(directory, `${key}.json`);
+  const requestPath = join(directory, `${key}.stop`);
+  const deadline = Date.now() + timeoutMs;
+  const unlock = await replacementLock(key, deadline, intervalMs);
+  try {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const previous = readJson(statePath);
+    if (previous) {
+      if (
+        previous.version !== 1 ||
+        previous.root !== root ||
+        previous.endpoint !== endpoint ||
+        !projectPattern.test(previous.project) ||
+        !uuid.test(previous.sessionId) ||
+        !Number.isSafeInteger(previous.pid) ||
+        previous.pid <= 0 ||
+        previous.pid > 2147483647
+      )
+        throw new Error(
+          'Invalid previous sandbox session; no cleanup was requested.'
+        );
+      report(`Replacing sandbox ${previous.project}.`);
+      if (isRunning(previous.pid)) {
+        writeFileSync(
+          requestPath,
+          JSON.stringify({ sessionId: previous.sessionId }),
+          { mode: 0o600 }
+        );
+      }
+      while (true) {
+        const current = readJson(statePath);
+        if (!current) break;
+        if (current.sessionId !== previous.sessionId)
+          throw new Error('Sandbox session changed during replacement.');
+        if (!isRunning(previous.pid)) {
+          // Only this saved session on this daemon can be recovered, without age guessing.
+          await recover(previous.project);
+          if (readJson(statePath)?.sessionId !== previous.sessionId)
+            throw new Error('Sandbox session changed during recovery.');
+          unlinkSync(statePath);
+          break;
+        }
+        if (Date.now() >= deadline)
+          throw new Error(
+            'The previous sandbox did not finish cleanup; no new sandbox was started.'
+          );
+        await delay(intervalMs);
+      }
+    }
+    // A request from an older session must never stop its replacement.
+    try {
+      unlinkSync(requestPath);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const sessionId = randomUUID();
+    writeFileSync(
+      statePath,
+      JSON.stringify({
+        version: 1,
+        root,
+        endpoint,
+        project,
+        sessionId,
+        pid: process.pid
+      }),
+      { flag: 'wx', mode: 0o600 }
+    );
+    let stopped = false;
+    let released = false;
+    const timer = setInterval(() => {
+      if (stopped) return;
+      let request;
+      try {
+        request = readJson(requestPath);
+      } catch {
+        return;
+      }
+      if (request?.sessionId !== sessionId) return;
+      stopped = true;
+      onStop();
+    }, intervalMs);
+    timer.unref();
+    return {
+      release({ preserve = false } = {}) {
+        if (released) return;
+        released = true;
+        stopped = true;
+        clearInterval(timer);
+        if (readJson(statePath)?.sessionId !== sessionId)
+          throw new Error('Sandbox session changed before release.');
+        if (!preserve) unlinkSync(statePath);
+        if (readJson(requestPath)?.sessionId === sessionId)
+          unlinkSync(requestPath);
+      }
+    };
+  } finally {
+    await unlock();
+  }
+}
