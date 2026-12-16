@@ -78,12 +78,14 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
     @if (!observation()?.available) {
       <p role="status">{{ t('unavailable') }}</p>
     }
-    @for (item of rows(); track item.obligationId) {
+    @for (item of rows(); track item.obligationId; let index = $index) {
       <article
         data-og7="calendar-obligation"
         [attr.data-og7-id]="item.obligationId"
       >
-        <strong>{{ item.slot?.feedId ?? item.obligationId }}</strong
+        <strong>{{
+          item.slot?.feedId ?? t('obligation') + ' ' + (index + 1)
+        }}</strong
         ><span>{{ t('states.' + item.state) }}</span>
         @if (item.slot; as slot) {
           @if (slot.publicationFormat) {
@@ -121,7 +123,22 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
           }
         }
         @if (item.job?.errorCode) {
-          <code>{{ item.job?.errorCode }}</code>
+          <p>
+            {{
+              t(
+                item.job?.errorCode === 'preflight_scope_mismatch'
+                  ? 'scopeMismatch'
+                  : 'blockedHelp'
+              )
+            }}
+          </p>
+          <details>
+            <summary>{{ t('technicalDetails') }}</summary>
+            <p>
+              {{ t('reference') }} <code>{{ item.obligationId }}</code>
+            </p>
+            <code>{{ item.job?.errorCode }}</code>
+          </details>
         }
       </article>
     }
