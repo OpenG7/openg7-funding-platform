@@ -1,0 +1,16 @@
+# Interactive sessions keep data when the launcher releases its Docker networks.
+services:
+  postgres:
+    tmpfs: !reset []
+    volumes:
+      - funding-db:/var/lib/postgresql/data
+  api:
+    volumes:
+      - funding-files:/app/var
+
+volumes:
+  funding-db:
+    labels: &sandbox-volume
+      org.openg7.admin-sandbox: 'true'
+  funding-files:
+    labels: *sandbox-volume

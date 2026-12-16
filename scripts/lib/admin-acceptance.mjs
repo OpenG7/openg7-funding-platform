@@ -11,6 +11,12 @@ import {
 const toolchainKeys =
   /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|DOCKER_HOST|DOCKER_CONTEXT|DOCKER_CONFIG|DOCKER_TLS_VERIFY|DOCKER_CERT_PATH|CI|PLAYWRIGHT_BROWSERS_PATH)$/i;
 
+export function acceptanceToolchain(parent) {
+  return Object.fromEntries(
+    Object.entries(parent).filter(([key]) => toolchainKeys.test(key))
+  );
+}
+
 export function acceptanceEnvironment({
   parent,
   root,
@@ -39,9 +45,7 @@ export function acceptanceEnvironment({
   if (!moderationNginxFile)
     throw new Error('Missing isolated OIDC proxy configuration.');
   return {
-    ...Object.fromEntries(
-      Object.entries(parent).filter(([key]) => toolchainKeys.test(key))
-    ),
+    ...acceptanceToolchain(parent),
     COMPOSE_PROJECT_NAME: project,
     COMPOSE_FILE: join(root, 'docker-compose.acceptance.yml'),
     COMPOSE_ENV_FILES: envFile,

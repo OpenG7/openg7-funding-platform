@@ -88,20 +88,25 @@ export async function sandboxPreflightRoot(requested) {
   return root;
 }
 
-function sandboxComposeFiles(root, preflight) {
+function sandboxComposeFiles(root, preflight, persistent) {
   return [
     join(root, 'docker-compose.acceptance.yml'),
     ...(preflight
       ? [join(root, 'docker-compose.acceptance-preflight.yml')]
       : []),
     join(root, 'docker-compose.sandbox.yml'),
-    ...(preflight ? [join(root, 'docker-compose.sandbox-preflight.yml')] : [])
+    ...(preflight ? [join(root, 'docker-compose.sandbox-preflight.yml')] : []),
+    ...(persistent ? [join(root, 'docker-compose.sandbox-storage.yml')] : []),
+    ...(persistent && preflight
+      ? [join(root, 'docker-compose.sandbox-preflight-storage.yml')]
+      : [])
   ];
 }
 
 /** Reuse the sanitized acceptance environment, never a local application's .env. */
 export function sandboxEnvironment(options) {
-  const { manifestFile, nginxFile, preflightRoot, ...acceptance } = options;
+  const { manifestFile, nginxFile, preflightRoot, persistent, ...acceptance } =
+    options;
   if (preflightRoot !== undefined && !isAbsolute(preflightRoot))
     throw new Error('Preflight checkout must be absolute.');
   if (
@@ -114,9 +119,11 @@ export function sandboxEnvironment(options) {
   return {
     ...env,
     DOCKER_BUILDKIT: '1',
-    COMPOSE_FILE: sandboxComposeFiles(acceptance.root, !!preflightRoot).join(
-      delimiter
-    ),
+    COMPOSE_FILE: sandboxComposeFiles(
+      acceptance.root,
+      !!preflightRoot,
+      persistent
+    ).join(delimiter),
     ...(preflightRoot
       ? {
           ACCEPTANCE_PREFLIGHT_ROOT: preflightRoot,
@@ -193,7 +200,8 @@ export function sandboxComposeArgs({
   root,
   project,
   envFile,
-  preflight = false
+  preflight = false,
+  persistent = false
 }) {
   if (!/^og7-acceptance-[a-f0-9-]+$/.test(project))
     throw new Error('Invalid sandbox project.');
@@ -205,7 +213,10 @@ export function sandboxComposeArgs({
     project,
     '--env-file',
     envFile,
-    ...sandboxComposeFiles(root, preflight).flatMap((file) => ['--file', file])
+    ...sandboxComposeFiles(root, preflight, persistent).flatMap((file) => [
+      '--file',
+      file
+    ])
   ];
 }
 

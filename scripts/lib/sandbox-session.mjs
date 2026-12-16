@@ -1,5 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -70,6 +76,8 @@ export async function claimSandboxSession({
   project,
   onStop,
   recover,
+  fingerprint,
+  reuse,
   report = console.log,
   timeoutMs = 120000,
   intervalMs = 100,
@@ -88,14 +96,19 @@ export async function claimSandboxSession({
     throw new Error('Invalid sandbox session scope.');
   root = resolve(root);
   const key = createHash('sha256').update(`${root}\0${endpoint}`).digest('hex');
-  const directory = join(root, 'test-results', 'admin-sandbox', 'sessions');
+  const directory = join(
+    root,
+    fingerprint ? '.local' : 'test-results',
+    'admin-sandbox',
+    'sessions'
+  );
   const statePath = join(directory, `${key}.json`);
   const requestPath = join(directory, `${key}.stop`);
   const deadline = Date.now() + timeoutMs;
   const unlock = await replacementLock(key, deadline, intervalMs);
   try {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    const previous = readJson(statePath);
+    let previous = readJson(statePath);
     if (previous) {
       if (
         previous.version !== 1 ||
@@ -110,6 +123,34 @@ export async function claimSandboxSession({
         throw new Error(
           'Invalid previous sandbox session; no cleanup was requested.'
         );
+      if (
+        reuse &&
+        previous.project === project &&
+        previous.fingerprint === fingerprint
+      ) {
+        const id = previous.sessionId;
+        while (previous && isRunning(previous.pid)) {
+          if (previous.sessionId !== id)
+            throw new Error('Sandbox owner changed during startup.');
+          if (previous.port) {
+            if (
+              (await reuse(previous.port)) &&
+              readJson(statePath)?.sessionId === id &&
+              isRunning(previous.pid)
+            )
+              return { reused: true, port: previous.port };
+            break;
+          }
+          if (Date.now() >= deadline)
+            throw new Error(
+              'The sandbox is still starting. Its launcher remains active.'
+            );
+          await delay(intervalMs);
+          previous = readJson(statePath);
+        }
+      }
+    }
+    if (previous) {
       report(`Replacing sandbox ${previous.project}.`);
       if (isRunning(previous.pid)) {
         writeFileSync(
@@ -145,18 +186,19 @@ export async function claimSandboxSession({
       if (error.code !== 'ENOENT') throw error;
     }
     const sessionId = randomUUID();
-    writeFileSync(
-      statePath,
-      JSON.stringify({
-        version: 1,
-        root,
-        endpoint,
-        project,
-        sessionId,
-        pid: process.pid
-      }),
-      { flag: 'wx', mode: 0o600 }
-    );
+    const record = {
+      version: 1,
+      root,
+      endpoint,
+      project,
+      sessionId,
+      pid: process.pid,
+      ...(fingerprint ? { fingerprint } : {})
+    };
+    writeFileSync(statePath, JSON.stringify(record), {
+      flag: 'wx',
+      mode: 0o600
+    });
     let stopped = false;
     let released = false;
     const timer = setInterval(() => {
@@ -173,6 +215,15 @@ export async function claimSandboxSession({
     }, intervalMs);
     timer.unref();
     return {
+      ready(port) {
+        if (!Number.isInteger(port) || port < 1024 || port > 65535 || released)
+          throw new Error('Invalid sandbox readiness record.');
+        const next = statePath + '.' + sessionId;
+        writeFileSync(next, JSON.stringify({ ...record, port }), {
+          mode: 0o600
+        });
+        renameSync(next, statePath);
+      },
       release({ preserve = false } = {}) {
         if (released) return;
         released = true;

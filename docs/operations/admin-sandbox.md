@@ -1,7 +1,7 @@
 # Administration et manette dans une sandbox locale
 
-La sandbox ouvre une seconde installation jetable : vraie API OpenG7, PostgreSQL
-privé en mémoire, Checkout Stripe simulé, courriels capturés et publications
+La sandbox ouvre une seconde installation locale : vraie API OpenG7, PostgreSQL
+privé, Checkout Stripe simulé, courriels capturés et publications
 sociales simulées. Elle ne lit pas `.env` et ne rejoint pas l'installation locale
 habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
 
@@ -89,9 +89,9 @@ Depuis la racine :
 yarn sandbox:admin
 ```
 
-Le lanceur construit les images, crée un projet Compose unique, applique les
-migrations sur sa base neuve et affiche deux URL sur `127.0.0.1` : administration
-et formulaire de contribution. Garder ce terminal ouvert.
+Le lanceur ouvre le projet Compose associé au dépôt, au daemon et au checkout
+Preflight choisi. Il applique les migrations en attente et affiche les adresses de
+l’administration et du formulaire sur `127.0.0.1`. Garder ce premier terminal ouvert.
 
 ### Relances et caches de construction
 
@@ -116,10 +116,13 @@ jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus
 Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
 la sandbox n’exécute aucune purge globale.
 
-Ces caches ne réutilisent ni les conteneurs, ni la base, ni les comptes ou paiements
-d’une session précédente. Les migrations sur une base neuve et les contrôles de
-santé restent exécutés à chaque lancement. Les fournisseurs restent simulés.
-Les Dockerfiles de l’installation habituelle et de production ne changent pas.
+Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affiche
+l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en
+reste propriétaire. Si les sources ont changé, y compris des modifications locales
+non commitées, le lanceur redémarre la pile et reconstruit les images concernées.
+Les ports, les deux bases et les fichiers des dossiers sont conservés. Les captures
+Mailpit et l’état en mémoire du simulateur Stripe expirent au redémarrage. Les paiements
+fictifs déjà enregistrés dans Funding restent consultables.
 
 Dans l'administration, choisir la connexion par identité, puis le compte de test
 `owner` chez le fournisseur **Identité simulée**. L'API crée le propriétaire
@@ -354,17 +357,18 @@ ni relance automatique d’une suppression incertaine.
 ### Arrêt du lancement courant
 
 Une seule session interactive est conservée par checkout et daemon Docker local.
-Relancer `yarn 6` demande automatiquement à la session enregistrée précédente de
-s'arrêter et attend son nettoyage avant de lancer la nouvelle pile. La fermeture
-du lanceur, de son terminal ou de son entrée standard déclenche également l'arrêt.
+La fermeture du terminal propriétaire ou de son entrée standard déclenche l’arrêt.
 **Ctrl+C** et `stop` puis **Entrée** restent disponibles, y compris dans un pipe Windows.
 Le lanceur vérifie les labels du projet, retire uniquement ses conteneurs et réseaux,
 puis vérifie leur disparition avant de libérer la session.
-La base et les médias de cette session disparaissent ; l'installation habituelle reste indépendante.
-Ne pas utiliser la sandbox pour conserver des dossiers ou des données personnelles.
+Les volumes Docker du projet conservent les bases Funding et Preflight et les
+médias. Relancer `yarn 6` pour reprendre la simulation à la même adresse.
+**`yarn 6 --reset` efface les données de simulation de ce projet**, puis repart
+sur des bases vides. Réserver cette commande aux essais à recommencer.
 
-Le suivi local est enregistré sous `test-results/admin-sandbox/sessions/`, sans
-identifiants d'accès. Deux remplacements simultanés sont sérialisés. Aucun signal
+Le suivi local est enregistré sous `.local/admin-sandbox/sessions/`, sans
+identifiants d'accès. Le fichier local sous `.local/admin-sandbox/` contient les
+ports et les empreintes de construction. Deux lancements simultanés sont sérialisés. Aucun signal
 de terminaison n'est envoyé à un PID enregistré : un lanceur vivant reçoit une
 demande liée à son identifiant de session. S'il ne termine pas son nettoyage dans
 le délai, le nouveau lancement échoue au lieu de créer une pile supplémentaire.

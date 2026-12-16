@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  healthyWorkspace,
+  prepareWorkspaceStorage,
+  workspaceProject,
+  workspaceSources,
+  workspaceVolumes
+} from '../scripts/lib/sandbox-workspace.mjs';
+
+test('a workspace is stable and specific to Funding, Preflight and the Docker daemon', () => {
+  const scope = ['/funding', 'unix:///docker.sock', '/preflight'];
+  const name = workspaceProject(...scope);
+  assert.equal(workspaceProject(...scope), name);
+  for (const i of [0, 1, 2])
+    assert.notEqual(
+      workspaceProject(...scope.map((v, j) => (i === j ? v + '2' : v))),
+      name
+    );
+});
+
+test('an uncommitted web edit or untracked source invalidates only the web build', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'og7-workspace-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = join(root, 'apps/funding-web/src');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'main.ts'), 'first');
+  const first = workspaceSources(root);
+  await writeFile(join(dir, 'main.ts'), 'modified');
+  const modified = workspaceSources(root);
+  assert.notEqual(modified.builds.web, first.builds.web);
+  assert.equal(modified.builds.api, first.builds.api);
+  await writeFile(join(dir, 'new.ts'), 'new');
+  assert.notEqual(workspaceSources(root).fingerprint, modified.fingerprint);
+});
+
+test('only exact volumes owned by this Compose project can be opened or reset', () => {
+  const project = workspaceProject('/root', 'unix:///d');
+  const name = project + '_funding-db';
+  const docker = (labels) => (args) =>
+    args[1] === 'ls' ? name + '\nother_funding-db' : JSON.stringify(labels);
+  const labels = {
+    'com.docker.compose.project': project,
+    'com.docker.compose.volume': 'funding-db',
+    'org.openg7.admin-sandbox': 'true'
+  };
+  assert.deepEqual(workspaceVolumes(project, true, docker(labels)), [name]);
+  for (const key of Object.keys(labels))
+    assert.throws(() =>
+      workspaceVolumes(project, false, docker({ ...labels, [key]: 'other' }))
+    );
+});
+
+test('incomplete services and invalid or unowned ports cannot be reused', async () => {
+  assert.equal(
+    await healthyWorkspace('project', 50000, false, () => ''),
+    false
+  );
+  assert.equal(
+    await healthyWorkspace('project', '50000', true, () => assert.fail()),
+    false
+  );
+  assert.equal(
+    await healthyWorkspace(
+      'project',
+      50000,
+      false,
+      () => 'true|web-oidc|running|Up (healthy)|127.0.0.1:50001->8080/tcp'
+    ),
+    false
+  );
+});
+
+test('reset removes only inspected and detached volumes, and ordinary resume refuses partial storage', async () => {
+  const project = workspaceProject('/checkout', 'unix:///d');
+  const name = project + '_funding-db';
+  const calls = [];
+  let attached = true;
+  const options = {
+    project,
+    initialized: true,
+    preflight: true,
+    readDocker(args) {
+      if (args[1] === 'ls') return name;
+      if (args[0] === 'ps') return attached ? 'associated-container' : '';
+      return JSON.stringify({
+        'com.docker.compose.project': project,
+        'com.docker.compose.volume': 'funding-db',
+        'org.openg7.admin-sandbox': 'true'
+      });
+    },
+    run: async (...args) => calls.push(args)
+  };
+  await assert.rejects(
+    prepareWorkspaceStorage(options),
+    /storage is incomplete/
+  );
+  await assert.rejects(
+    prepareWorkspaceStorage({ ...options, reset: true }),
+    /still in use/
+  );
+  assert.deepEqual(calls, []);
+  attached = false;
+  await prepareWorkspaceStorage({ ...options, reset: true });
+  assert.deepEqual(calls, [['docker', ['volume', 'rm', name]]]);
+});

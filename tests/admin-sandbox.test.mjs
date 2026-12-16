@@ -994,6 +994,8 @@ test('sandbox CLI help and rejected options run without a Docker daemon or inher
   assert.match(stdout, /line stop/);
   assert.match(stdout, /Relative checkout paths/);
   for (const [args, expected] of [
+    [['--reset', '--verify'], /Unknown sandbox option/],
+    [['--reset', '--cleanup-only'], /Unknown sandbox option/],
     [['--preflight-root'], /requires a local checkout path/],
     [['--preflight-root', '--verify'], /requires a local checkout path/],
     // A relative Funding path must resolve before manifest validation, without Docker.

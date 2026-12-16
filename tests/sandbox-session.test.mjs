@@ -49,8 +49,13 @@ async function fixture(t) {
     timeoutMs: 2000,
     intervalMs: 10
   };
-  const statePath = async () => {
-    const directory = join(root, 'test-results', 'admin-sandbox', 'sessions');
+  const statePath = async (persistent = false) => {
+    const directory = join(
+      root,
+      persistent ? '.local' : 'test-results',
+      'admin-sandbox',
+      'sessions'
+    );
     return join(
       directory,
       (await readdir(directory)).find((name) => name.endsWith('.json'))
@@ -94,6 +99,53 @@ test('an unresponsive live launcher is never forcibly stopped and its record rem
     );
   } finally {
     first.release();
+  }
+});
+
+test('a concurrent launch waits for readiness and reuses the owner without requesting a stop', async (t) => {
+  const { options, statePath } = await fixture(t);
+  const first = await claimSandboxSession({
+    ...options,
+    fingerprint: 'same',
+    onStop: () => assert.fail('Unexpected stop')
+  });
+  try {
+    const next = claimSandboxSession({
+      ...options,
+      fingerprint: 'same',
+      reuse: (port) => port === 50123
+    });
+    setTimeout(() => first.ready(50123), 35);
+    assert.deepEqual(await next, { reused: true, port: 50123 });
+    assert.equal(
+      JSON.parse(await readFile(await statePath(true), 'utf8')).port,
+      50123
+    );
+  } finally {
+    first.release();
+  }
+});
+
+test('changed sources or a failed health check hand ownership back to a new launcher', async (t) => {
+  for (const fingerprint of ['old', 'new']) {
+    const { options } = await fixture(t);
+    let stopped = false;
+    const first = await claimSandboxSession({
+      ...options,
+      fingerprint: 'old',
+      onStop: () => {
+        stopped = true;
+        first.release();
+      }
+    });
+    first.ready(50123);
+    const next = await claimSandboxSession({
+      ...options,
+      fingerprint,
+      reuse: () => false
+    });
+    assert.equal(stopped, true);
+    next.release();
   }
 });
 
