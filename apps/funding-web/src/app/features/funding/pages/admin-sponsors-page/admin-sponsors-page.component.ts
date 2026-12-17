@@ -117,6 +117,7 @@ import {
   assistantDossierQuery
 } from '../../models/admin-assistant-navigation.js';
 
+import { AdminSponsorPagePresentation } from './admin-sponsor-page-presentation.js';
 import { AdminSponsorsNavigationAdapter } from './admin-sponsors-navigation.adapter.js';
 
 type SponsorDossierTool = 'moderation' | 'access';
@@ -497,6 +498,10 @@ export class AdminSponsorsPageComponent implements OnInit {
     this.sponsorLibrary()?.inspectMedia(id);
   }
   private readonly i18n = inject(FundingI18nService);
+  private readonly sponsorPagePresentation = new AdminSponsorPagePresentation({
+    translate: (key) => this.i18n.t(key),
+    language: () => this.i18n.currentLanguage()
+  });
   private readonly confirmation = inject(AdminConfirmationService);
   private readonly moderation = inject(FundingModerationService);
   readonly inspection = inject(AdminInspectionService);
@@ -1387,15 +1392,7 @@ export class AdminSponsorsPageComponent implements OnInit {
   }
 
   reviewStatusLabel(status: SponsorshipReviewStatus): string {
-    if (status === 'approved') {
-      return this.i18n.t('admin.messages.approuvee');
-    }
-
-    if (status === 'rejected') {
-      return this.i18n.t('admin.messages.refusee');
-    }
-
-    return this.i18n.t('admin.legacy.en_attente');
+    return this.sponsorPagePresentation.reviewStatusLabel(status);
   }
 
   feedStatusLabel(status: SponsorFeedStatus): string {
@@ -1403,67 +1400,11 @@ export class AdminSponsorsPageComponent implements OnInit {
   }
 
   paymentStatusLabel(status: string): string {
-    if (status === 'paid') {
-      return this.i18n.t('admin.legacy.paye');
-    }
-
-    if (status === 'refunded') {
-      return this.i18n.t('admin.legacy.rembourse');
-    }
-
-    if (status === 'disputed') {
-      return this.i18n.t('admin.legacy.litige');
-    }
-
-    if (status === 'failed') {
-      return this.i18n.t('admin.messages.echec_de_paiement');
-    }
-
-    return this.i18n.t('admin.legacy.en_attente');
+    return this.sponsorPagePresentation.paymentStatusLabel(status);
   }
 
   paymentEligibilityMessage(sponsorship: AdminSponsorshipRecord): string {
-    if (sponsorship.sponsorship_refund_status === 'requested') {
-      return this.i18n.t(
-        'admin.messages.remboursement_demande_traitez_le_dossier_ou_lancez_le_remboursement_stripe_guide'
-      );
-    }
-
-    if (sponsorship.sponsorship_refund_status === 'processing') {
-      return this.i18n.t(
-        'admin.messages.remboursement_en_cours_attendez_la_confirmation_stripe_avant_de_relancer'
-      );
-    }
-
-    if (sponsorship.sponsorship_refund_status === 'completed') {
-      return sponsorship.payment_status === 'refunded'
-        ? this.i18n.t(
-            'admin.messages.remboursement_complet_les_nouvelles_approbations_et_publications_publiques_sont_bloquees'
-          )
-        : this.i18n.t(
-            'admin.messages.dernier_remboursement_complete_le_paiement_demeure_actif_pour_la_commandite'
-          );
-    }
-
-    if (sponsorship.sponsorship_refund_status === 'failed') {
-      return this.i18n.t(
-        'admin.messages.derniere_tentative_de_remboursement_en_echec_le_remboursement_stripe_peut_etre_relance_apres_ve'
-      );
-    }
-
-    if (sponsorship.payment_status === 'refunded') {
-      return this.i18n.t(
-        'admin.messages.paiement_rembourse_les_nouvelles_approbations_et_publications_publiques_sont_bloquees'
-      );
-    }
-
-    if (sponsorship.payment_status === 'disputed') {
-      return this.i18n.t(
-        'admin.messages.paiement_conteste_la_visibilite_et_les_nouvelles_publications_sont_bloquees_jusqu_a_resolution'
-      );
-    }
-
-    return '';
+    return this.sponsorPagePresentation.paymentEligibilityMessage(sponsorship);
   }
 
   publicationDecisionReviewMessage(
@@ -1504,41 +1445,15 @@ export class AdminSponsorsPageComponent implements OnInit {
   }
 
   formatAmount(amount: number, currency: string): string {
-    return new Intl.NumberFormat(this.i18n.currentLanguage(), {
-      currency: currency || 'CAD',
-      style: 'currency'
-    }).format(amount);
+    return this.sponsorPagePresentation.formatAmount(amount, currency);
   }
 
   dateOnlyLabel(value: string | null): string {
-    if (!value) {
-      return this.i18n.t('admin.dashboard.notAvailable');
-    }
-
-    const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) {
-      return this.i18n.t('admin.dashboard.notAvailable');
-    }
-
-    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium'
-    }).format(date);
+    return this.sponsorPagePresentation.dateOnlyLabel(value);
   }
 
   dateTimeLabel(value: string | null): string {
-    if (!value) {
-      return this.i18n.t('admin.dashboard.notAvailable');
-    }
-
-    const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) {
-      return this.i18n.t('admin.dashboard.notAvailable');
-    }
-
-    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }).format(date);
+    return this.sponsorPagePresentation.dateTimeLabel(value);
   }
 
   copyReference(sponsorship: AdminSponsorshipRecord): Promise<void> {

@@ -1,0 +1,359 @@
+<openg7-admin-drawer
+  [opened]="workflow().opened()"
+  [title]="t('approveAll.title')"
+  [closeLabel]="t('close')"
+  [busy]="workflow().busy()"
+  (closed)="closeRequested.emit()"
+>
+  <section class="approve-all-panel" data-og7="media-approve-all-panel">
+    @if (workflow().busy()) {
+      <p role="status">
+        {{
+          t(
+            workflow().unresolved()
+              ? 'approveAll.executing'
+              : 'approveAll.preparing'
+          )
+        }}
+      </p>
+    }
+    @if (workflow().error()) {
+      <p role="alert" class="notice error" data-og7="media-approve-all-error">
+        {{ t('approveAll.errors.' + workflow().error()) }}
+      </p>
+    }
+    @if (workflow().receipt(); as receipt) {
+      <section role="status" data-og7="media-approve-all-receipt">
+        <p>
+          {{
+            t(
+              receipt.status === 'in_progress' && !receipt.summary.pending
+                ? 'approveAll.finalizationPending'
+                : 'approveAll.receiptStatus.' + receipt.status
+            )
+          }}
+        </p>
+        <p>
+          {{
+            t('approveAll.resultSummary', {
+              approved: receipt.summary.approved,
+              unchanged:
+                receipt.summary.total -
+                receipt.summary.approved -
+                receipt.summary.pending,
+              pending: receipt.summary.pending
+            })
+          }}
+        </p>
+      </section>
+      <ul class="approve-all-results" data-og7="media-approve-all-results">
+        @for (item of receipt.items; track item.id) {
+          <li [attr.data-og7-id]="item.id" [attr.data-state]="item.result">
+            <strong>{{ item.originalFilename }}</strong>
+            <span>{{ t('approveAll.results.' + item.result) }}</span>
+            @for (reason of item.reasons; track reason) {
+              <p>{{ reasonLabel(reason) }}</p>
+            }
+          </li>
+        }
+      </ul>
+      @if (receipt.status === 'in_progress') {
+        <p>
+          {{
+            t(
+              receipt.summary.pending
+                ? 'approveAll.resumeHelp'
+                : 'approveAll.finalizationHelp'
+            )
+          }}
+        </p>
+        <button
+          type="button"
+          class="admin-button"
+          [disabled]="workflow().busy()"
+          (click)="workflow().reconcile()"
+          data-og7="media-approve-all-reconcile"
+        >
+          {{ t('verifyReceipt') }}
+        </button>
+        <button
+          type="button"
+          class="admin-button admin-button--primary"
+          [disabled]="!workflow().canResume()"
+          (click)="workflow().resume()"
+          data-og7="media-approve-all-resume"
+        >
+          {{
+            t(
+              receipt.summary.pending
+                ? 'approveAll.resume'
+                : 'approveAll.finalize'
+            )
+          }}
+        </button>
+      }
+      <button
+        type="button"
+        class="admin-button"
+        [disabled]="workflow().busy()"
+        (click)="closeRequested.emit()"
+      >
+        {{ t('close') }}
+      </button>
+    } @else if (workflow().unresolved()) {
+      <p>{{ t('approveAll.unresolved') }}</p>
+      <button
+        type="button"
+        class="admin-button"
+        [disabled]="workflow().busy()"
+        (click)="workflow().reconcile()"
+        data-og7="media-approve-all-reconcile"
+      >
+        {{ t('verifyReceipt') }}
+      </button>
+      <button
+        type="button"
+        class="admin-button"
+        [disabled]="workflow().busy()"
+        (click)="closeRequested.emit()"
+      >
+        {{ t('close') }}
+      </button>
+    } @else if (workflow().plan(); as plan) {
+      @if (approvalShortcut()) {
+        @if (plan.summary.eligible) {
+          <p data-og7="media-approve-all-question">
+            {{
+              t('approveAll.shortConfirmation', {
+                count: plan.summary.eligible
+              })
+            }}
+          </p>
+        } @else {
+          <section data-og7="media-approve-all-blocked" aria-live="polite">
+            <p>{{ t('approveAll.noneEligible') }}</p>
+            <ul class="approve-all-results">
+              @for (item of workflow().unchanged(); track item.asset.id) {
+                @if (item.reasons.length) {
+                  <li>
+                    <strong>{{ item.asset.originalFilename }}</strong>
+                    @for (reason of item.reasons; track reason) {
+                      <p>{{ reasonLabel(reason) }}</p>
+                    }
+                  </li>
+                }
+              }
+            </ul>
+            <a
+              class="admin-button"
+              data-og7="media-approve-all-open-library"
+              [href]="
+                '/admin/fundraiser/sponsors?sponsorshipId=' +
+                contributionId() +
+                '&tab=media'
+              "
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ t('approveAll.openLibrary') }}</a
+            >
+          </section>
+        }
+      } @else {
+        <p class="notice" data-og7="media-approve-all-summary">
+          {{
+            t('approveAll.planSummary', {
+              total: plan.summary.total,
+              eligible: plan.summary.eligible,
+              alreadyApproved: plan.summary.alreadyApproved,
+              blocked: plan.summary.blocked,
+              notProcessable: plan.summary.notProcessable
+            })
+          }}
+        </p>
+        @if (workflow().previewAsset(); as asset) {
+          <figure
+            class="approve-all-preview"
+            tabindex="-1"
+            data-og7="media-approve-all-preview"
+          >
+            <figcaption>{{ asset.originalFilename }}</figcaption>
+            @if (workflow().previewFailed()) {
+              <p role="alert">{{ t('previewUnavailable') }}</p>
+            } @else if (workflow().previewUrl(); as url) {
+              <img
+                [src]="url"
+                [alt]="asset.altText || asset.originalFilename"
+                (error)="workflow().previewFailed.set(true)"
+              />
+            } @else {
+              <p role="status">
+                {{ t('loading') }}
+              </p>
+            }
+            <button
+              type="button"
+              class="admin-button"
+              (click)="previewCloseRequested.emit()"
+            >
+              {{ t('approveAll.closePreview') }}
+            </button>
+          </figure>
+        }
+        @if (plan.summary.eligible) {
+          <p>{{ t('approveAll.scopeHelp') }}</p>
+          <div
+            class="approve-all-candidates"
+            data-og7="media-approve-all-candidates"
+          >
+            @for (item of workflow().eligible(); track item.asset.id) {
+              <article [attr.data-og7-id]="item.asset.id">
+                <button
+                  type="button"
+                  class="approve-all-thumbnail"
+                  [attr.aria-label]="
+                    t('approveAll.enlarge', {
+                      name: item.asset.originalFilename
+                    })
+                  "
+                  (click)="previewOpenRequested.emit(item.asset)"
+                  [disabled]="workflow().busy()"
+                  data-og7="media-approve-all-enlarge"
+                >
+                  @if (
+                    workflow().previews.previews()[
+                      workflow().previews.key(item.asset.id, item.asset.version)
+                    ];
+                    as preview
+                  ) {
+                    @if (preview.url && !preview.failed) {
+                      <img
+                        [src]="preview.url"
+                        [alt]="
+                          item.asset.altText || item.asset.originalFilename
+                        "
+                        (load)="
+                          workflow().previewLoaded(
+                            item.asset.id,
+                            item.asset.version
+                          )
+                        "
+                        (error)="
+                          workflow().markPreviewFailed(
+                            item.asset.id,
+                            item.asset.version
+                          )
+                        "
+                      />
+                    } @else {
+                      <span>{{
+                        t(preview.failed ? 'previewUnavailable' : 'loading')
+                      }}</span>
+                    }
+                  } @else {
+                    <span>{{ t('loading') }}</span>
+                  }
+                </button>
+                <h3>{{ item.asset.originalFilename }}</h3>
+                <p>{{ item.asset.altText }}</p>
+                <p>{{ usageSummary(item.asset) }}</p>
+                @if (item.asset.usage?.credit) {
+                  <p>{{ t('credit') }} : {{ item.asset.usage?.credit }}</p>
+                }
+                @if (item.asset.usage?.restrictions) {
+                  <p class="notice approve-all-restrictions">
+                    {{ t('restrictions') }} :
+                    {{ item.asset.usage?.restrictions }}
+                  </p>
+                }
+              </article>
+            }
+          </div>
+          @if (!workflow().previewsReady()) {
+            <p role="status">
+              {{
+                t(
+                  workflow().failedPreviews()
+                    ? 'approveAll.previewFailure'
+                    : 'approveAll.previewLoading'
+                )
+              }}
+            </p>
+            @if (workflow().failedPreviews()) {
+              <button
+                type="button"
+                class="admin-button"
+                (click)="workflow().retryPreviews()"
+                [disabled]="workflow().busy()"
+                data-og7="media-approve-all-preview-retry"
+              >
+                {{ t('approveAll.retryPreviews') }}
+              </button>
+            }
+          }
+          <p>
+            {{ t('approveAll.confirmHelp', { count: plan.summary.eligible }) }}
+          </p>
+        } @else {
+          <p role="status" data-og7="media-approve-all-empty">
+            {{ t('approveAll.noneEligible') }}
+          </p>
+        }
+        @if (workflow().unchanged().length) {
+          <details data-og7="media-approve-all-unchanged">
+            <summary>
+              {{
+                t('approveAll.unchanged', {
+                  count: workflow().unchanged().length
+                })
+              }}
+            </summary>
+            <ul class="approve-all-results">
+              @for (item of workflow().unchanged(); track item.asset.id) {
+                <li [attr.data-og7-id]="item.asset.id">
+                  <strong>{{ item.asset.originalFilename }}</strong>
+                  <span>{{
+                    t('approveAll.results.' + item.classification)
+                  }}</span>
+                  @for (reason of item.reasons; track reason) {
+                    <p>{{ reasonLabel(reason) }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        }
+      }
+      <p class="muted">{{ t('noPublication') }}</p>
+      <div class="approve-all-actions">
+        <button
+          type="button"
+          class="admin-button"
+          [disabled]="workflow().busy()"
+          (click)="closeRequested.emit()"
+          data-og7="media-approve-all-cancel"
+        >
+          {{ t('acceptanceCancel') }}
+        </button>
+        @if (plan.summary.eligible) {
+          <button
+            type="button"
+            class="admin-button admin-button--primary"
+            [disabled]="!workflow().canConfirm()"
+            (click)="workflow().confirm()"
+            data-og7="media-approve-all-confirm"
+          >
+            {{ t('approveAll.confirm') }}
+          </button>
+        }
+      </div>
+    } @else if (!workflow().busy()) {
+      <button
+        type="button"
+        class="admin-button"
+        (click)="closeRequested.emit()"
+      >
+        {{ t('close') }}
+      </button>
+    }
+  </section>
+</openg7-admin-drawer>

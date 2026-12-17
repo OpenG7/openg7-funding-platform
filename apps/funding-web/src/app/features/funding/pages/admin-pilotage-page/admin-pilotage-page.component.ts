@@ -75,6 +75,7 @@ import { MediaPreviewCollection } from '../../components/media-review/media-prev
 import { MediaReviewThumbnailComponent } from '../../components/media-review/media-review-thumbnail.component.js';
 
 import { AdminPilotageReadController } from './admin-pilotage-read.controller.js';
+import { AdminPilotageSession } from './admin-pilotage-session.js';
 import { PilotDossierMediaComponent } from './pilot-dossier-media.component.js';
 import {
   matchesControllerContext,
@@ -82,6 +83,14 @@ import {
   pilotageControllerContext,
   pilotageDeckActions
 } from './pilotage-controller-actions.js';
+import {
+  pilotageActionLabel,
+  pilotageConsequence,
+  pilotageDate,
+  pilotageDecisionKind,
+  pilotageDomainIcon,
+  pilotageErrorLabel
+} from './admin-pilotage-presentation.js';
 
 type Panel =
   | ''
@@ -241,9 +250,13 @@ export class AdminPilotagePageComponent {
     title: string;
   } | null>(null);
   readonly metrics = signal({ decisions: 0, details: 0, portal: 0 });
-  readonly sessionStart = signal(0);
-  readonly sessionDecisions = signal(0);
-  readonly sessionElapsed = signal(0);
+  private readonly session = new AdminPilotageSession({
+    actorId: () => this.admin.identity()?.id ?? 'token',
+    storage: () => this.document.defaultView?.sessionStorage ?? null
+  });
+  readonly sessionStart = this.session.startedAt;
+  readonly sessionDecisions = this.session.decisions;
+  readonly sessionElapsed = this.session.elapsedMinutes;
   private readonly commands = new AdminPilotageCommandWorkflow({
     admin: this.admin,
     state: {
@@ -266,10 +279,7 @@ export class AdminPilotagePageComponent {
     confirmed: () => {
       this.controller.feedback();
       this.metrics.update((m) => ({ ...m, decisions: m.decisions + 1 }));
-      if (this.sessionStart()) {
-        this.sessionDecisions.update((n) => n + 1);
-        this.saveSession();
-      }
+      this.session.recordDecision();
     },
     denyWrites: () =>
       this.state.update((s) => (s ? { ...s, writable: false } : s)),
@@ -287,7 +297,7 @@ export class AdminPilotagePageComponent {
   ];
   readonly queue = this.reads.queue;
   domainIcon(domain: PilotDomain): AdminIconName {
-    return this.domains.find((item) => item.id === domain)?.icon ?? 'audit';
+    return pilotageDomainIcon(domain, this.domains);
   }
   readonly pageCount = this.reads.pageCount;
   readonly preparing = computed(
@@ -550,28 +560,7 @@ export class AdminPilotagePageComponent {
         if (!this.route.snapshot.queryParamMap.get('decisionId'))
           void this.load(true);
       }
-      try {
-        const saved = JSON.parse(
-          this.document.defaultView!.sessionStorage.getItem(
-            this.sessionKey()
-          ) ?? 'null'
-        );
-        if (
-          saved &&
-          Number.isFinite(saved.start) &&
-          saved.start > Date.now() - 86400000 &&
-          saved.start <= Date.now()
-        ) {
-          this.sessionStart.set(saved.start);
-          this.sessionDecisions.set(
-            Number.isSafeInteger(saved.decisions) && saved.decisions >= 0
-              ? saved.decisions
-              : 0
-          );
-        }
-      } catch {
-        /* Optional session context. */
-      }
+      this.session.restore();
       this.route.queryParamMap
         .pipe(takeUntilDestroyed(destroy))
         .subscribe((params) => {
@@ -630,15 +619,7 @@ export class AdminPilotagePageComponent {
       destroy.onDestroy(() =>
         this.document.removeEventListener('focusin', focusChanged)
       );
-      const sessionTimer = setInterval(
-        () =>
-          this.sessionElapsed.set(
-            this.sessionStart()
-              ? Math.floor((Date.now() - this.sessionStart()) / 60000)
-              : 0
-          ),
-        5000
-      );
+      const sessionTimer = setInterval(() => this.session.tick(), 5000);
       destroy.onDestroy(() => clearInterval(sessionTimer));
       Object.assign(this.profile, structuredClone(this.controller.profile()));
       if (this.unresolved()) void this.recover();
@@ -648,35 +629,13 @@ export class AdminPilotagePageComponent {
       destroy.onDestroy(() => clearInterval(timer));
     });
   }
-  private sessionKey(): string {
-    return 'og7-pilot-session:' + (this.admin.identity()?.id ?? 'token');
-  }
   startSession(): void {
-    if (!this.sessionStart()) {
-      this.sessionStart.set(Date.now());
-      this.sessionDecisions.set(0);
-      this.sessionElapsed.set(0);
-    }
-    this.saveSession();
+    this.session.start();
     this.close();
     this.document.getElementById('admin-main')?.focus();
   }
   stopSession(): void {
-    this.sessionStart.set(0);
-    this.saveSession();
-  }
-  private saveSession(): void {
-    try {
-      this.document.defaultView?.sessionStorage.setItem(
-        this.sessionKey(),
-        JSON.stringify({
-          start: this.sessionStart(),
-          decisions: this.sessionDecisions()
-        })
-      );
-    } catch {
-      /* Optional counters only. */
-    }
+    this.session.stop();
   }
   async reviewDecision(id: string): Promise<void> {
     if (this.busy()) return;
@@ -734,36 +693,29 @@ export class AdminPilotagePageComponent {
     return this.i18n.t('admin.pilotage.' + key);
   }
   kind(d: PilotDecision): string {
-    if (d.kind.startsWith('publication_') && d.publication)
-      return this.t('kinds.' + d.kind);
-    if (d.kind === 'project_review') return this.t('kinds.project_review');
-    const key = 'admin.attention.types.' + d.kind;
-    const label = this.i18n.t(key);
-    return label === key ? this.t('domains.' + d.domain) : label;
+    return pilotageDecisionKind(
+      d,
+      (key) => this.i18n.t(key),
+      (key) => this.t(key)
+    );
   }
   actionLabel(action: PilotAction): string {
-    return this.t('actions.' + action.replace('.', '_'));
+    return pilotageActionLabel(action, (key) => this.t(key));
   }
   consequence(action?: PilotAction): string {
-    return this.t('consequences.' + (action?.replace('.', '_') ?? 'details'));
+    return pilotageConsequence(action, (key) => this.t(key));
   }
   date(value: string | null): string {
-    return value
-      ? new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-          dateStyle: 'medium',
-          timeStyle: 'short'
-        }).format(new Date(value))
-      : this.t('undated');
+    return pilotageDate(value, this.i18n.currentLanguage(), (key) =>
+      this.t(key)
+    );
   }
   errorLabel(code: string): string {
-    const programme = 'admin.programme.errors.' + code;
-    if (this.i18n.t(programme) !== programme) return this.i18n.t(programme);
-    const key = 'admin.pilotage.errors.' + code,
-      label = this.i18n.t(key);
-    if (label !== key) return label;
-    const existing = 'admin.publicationAutomation.errors.' + code,
-      translated = this.i18n.t(existing);
-    return translated !== existing ? translated : this.t('errors.generic');
+    return pilotageErrorLabel(
+      code,
+      (key) => this.i18n.t(key),
+      (key) => this.t(key)
+    );
   }
   async load(replace = false, page = this.state()?.page ?? 1): Promise<void> {
     if (replace) this.mediaRefresh.update((value) => value + 1);

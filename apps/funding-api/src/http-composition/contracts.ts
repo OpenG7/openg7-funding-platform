@@ -17,6 +17,7 @@ import type { AdminPublicationBatchesHttpDependencies } from '../admin-publicati
 import type { AdminSessionHttpDependencies } from '../admin-session.http.js';
 import type { AdminSetupHttpDependencies } from '../admin-setup.http.js';
 import type { AdminSponsorshipMediaHttpDependencies } from '../admin-sponsorship-media.http.js';
+import type { AdminSponsorshipLogoHttpDependencies } from '../admin-sponsorship-logo.http.js';
 import type { AdminSponsorshipRefundHttpDependencies } from '../admin-sponsorship-refund.http.js';
 import type { AdminStripeBackfillHttpDependencies } from '../admin-stripe-backfill.http.js';
 import type { ApiRuntimeConfig } from '../api-runtime-config.js';
@@ -27,7 +28,7 @@ import type { PublicFundingHttpDependencies } from '../public-funding.http.js';
 import type { PublicPaymentsHttpDependencies } from '../public-payments.http.js';
 import type { PublicSponsorMediaHttpDependencies } from '../public-sponsor-media.http.js';
 import type { SponsorshipFollowupHttpDependencies } from '../sponsorship-followup.http.js';
-import type { SponsorshipFollowupMediaHttpDependencies } from '../sponsorship-followup-media.http.js';
+import type { SponsorshipFollowupMediaHttpDependencies } from '../sponsorship-followup-media.contracts.js';
 
 export type ApiRequest = IncomingMessage;
 export type ApiResponse = ServerResponse<IncomingMessage>;
@@ -153,13 +154,16 @@ export interface AdminHttpCompositionContext
       AdminSponsorshipMediaHttpDependencies,
       | 'sponsorMediaMaxBytes'
       | 'sponsorMediaMaxSupportingImages'
-      | 'sponsorLogoMaxBytes'
-      | 'readBodyBuffer'
       | 'writeBinary'
       | 'routeAssetId'
       | 'sponsorMediaPublicUrl'
       | 'deleteSponsorMediaObjects'
       | 'writeSponsorMediaMutationFailure'
+    >,
+    Pick<
+      AdminSponsorshipLogoHttpDependencies,
+      | 'sponsorLogoMaxBytes'
+      | 'readBodyBuffer'
       | 'sponsorLogoStorage'
       | 'getSponsorLogoFilenameFromUrl'
       | 'deleteControlledSponsorLogoFile'
