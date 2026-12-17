@@ -133,6 +133,7 @@ import {
   type AdminSponsorshipListQuery
 } from './funding-admin-sponsorships.client.js';
 import { FundingAdminPublicationsClient } from './funding-admin-publications.client.js';
+import { FundingAdminEngineRoomClient } from './funding-admin-engine-room.client.js';
 import { FundingAdminOperationsClient } from './funding-admin-operations.client.js';
 import { FundingAdminDiagnosticsClient } from './funding-admin-diagnostics.client.js';
 import { FundingAdminDocumentsClient } from './funding-admin-documents.client.js';
@@ -176,6 +177,9 @@ export class FundingAdminService {
     this.session
   );
   private readonly publicationsClient = new FundingAdminPublicationsClient(
+    this.session
+  );
+  private readonly engineRoomClient = new FundingAdminEngineRoomClient(
     this.session
   );
   private readonly operationsClient = new FundingAdminOperationsClient(
@@ -465,39 +469,39 @@ export class FundingAdminService {
     return this.publicationsClient.publicationAutomation(command, filter);
   }
   sandboxFlowCapability(contributionId?: string) {
-    return this.publicationsClient.sandboxFlowCapability(contributionId);
+    return this.engineRoomClient.sandboxFlowCapability(contributionId);
   }
   sandboxFixture(contributionId: string, requestId?: string) {
-    return this.publicationsClient.sandboxFixture(contributionId, requestId);
+    return this.engineRoomClient.sandboxFixture(contributionId, requestId);
   }
   fillSandboxFixture(
     input: import('@openg7/funding-core').SandboxFixtureRequest
   ) {
-    return this.publicationsClient.fillSandboxFixture(input);
+    return this.engineRoomClient.fillSandboxFixture(input);
   }
   engineRoom(
     scope: import('@openg7/funding-core').EngineRoomScope = {}
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {
-    return this.publicationsClient.engineRoom(scope);
+    return this.engineRoomClient.engineRoom(scope);
   }
   preflightConnector(
     input?: import('@openg7/funding-core').PreflightConnectorControlRequest,
     requestId?: string
   ) {
-    return this.publicationsClient.preflightConnector(input, requestId);
+    return this.engineRoomClient.preflightConnector(input, requestId);
   }
   preflightRepair(
     input?: { requestId: string; confirmation: 'PREPARE_REPAIR_DIAGNOSIS' },
     requestId?: string
   ) {
-    return this.publicationsClient.preflightRepair(input, requestId);
+    return this.engineRoomClient.preflightRepair(input, requestId);
   }
 
   preflightRuntime(
     input?: import('@openg7/funding-core').PreflightRuntimeStartRequest,
     requestId?: string
   ): Promise<import('@openg7/funding-core').PreflightRuntimeStatus> {
-    return this.publicationsClient.preflightRuntime(input, requestId);
+    return this.engineRoomClient.preflightRuntime(input, requestId);
   }
   publicationMedia(
     deliveryId?: string
