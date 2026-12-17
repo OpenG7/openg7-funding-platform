@@ -10,6 +10,7 @@ import {
   untracked
 } from '@angular/core';
 
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
@@ -77,8 +78,7 @@ export class AdminPreflightPreparationsComponent {
     });
   }
   private identityKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return fundingAdminIdentityKey(this.admin);
   }
   t(key: string): string {
     return this.i18n.t('admin.preflight.preparations.' + key);

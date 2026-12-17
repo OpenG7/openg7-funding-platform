@@ -5,6 +5,7 @@ import type {
   PublicationWorkshopState
 } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import type { FundingAdminService } from './funding-admin.service.js';
 
 /** Read-only, session-scoped tracking. A refresh never prepares or adopts content. */
@@ -222,7 +223,6 @@ export class AdminPublicationMonitorController {
   }
 
   private identityKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return fundingAdminIdentityKey(this.admin);
   }
 }
