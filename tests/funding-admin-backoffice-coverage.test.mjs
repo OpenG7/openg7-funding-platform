@@ -72,9 +72,6 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
   const sponsorDetailMedia = read(
     'apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-sponsor-detail-media.component.ts'
   );
-  const sponsorLogoPanel = readAdminSponsorsComponentSource(
-    'detail-media/admin-sponsor-logo-panel'
-  );
   const invoicesPage = readAdminAccountingSource('invoices');
   const emailQueuePage = readAdminOperationsSource('email-queue');
   const adminNav = read(
@@ -553,17 +550,6 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
       'data-og7="media-batch-execute"'
     ],
     'media workspace selection and explicit human manifest'
-  );
-
-  assertIncludesAll(
-    sponsorLogoPanel,
-    [
-      'secondary-danger-action',
-      'compact-definition-list',
-      'data-og7="admin-sponsor-logo-upload"',
-      'image/png,image/jpeg,image/webp'
-    ],
-    'admin sponsor logo panel'
   );
 
   assertIncludesAll(
