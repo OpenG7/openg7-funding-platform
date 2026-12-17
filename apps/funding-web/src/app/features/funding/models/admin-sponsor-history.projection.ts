@@ -8,6 +8,11 @@ import type {
   SponsorshipReviewStatus
 } from '@openg7/funding-core';
 
+import type {
+  AdminSponsorAuditHistoryView,
+  AdminSponsorHistoryEntryView,
+  AdminSponsorRefundHistoryView
+} from './admin-sponsors-ui.models.js';
 import { adminHistoryActor } from './admin-history-actor.js';
 import type {
   AdminSponsorHistoryPresentation,
@@ -208,6 +213,55 @@ export class AdminSponsorHistoryProjection {
         ...this.adminAuditActor(entry)
       }))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }
+
+  refundHistoryView(
+    sponsorship: AdminSponsorshipRecord,
+    amountLabel: string
+  ): AdminSponsorRefundHistoryView {
+    return {
+      statusClass: this.refundWorkflowStatusClass(
+        sponsorship.sponsorship_refund_status
+      ),
+      statusLabel: this.refundWorkflowStatusLabel(
+        sponsorship.sponsorship_refund_status
+      ),
+      amountLabel,
+      refundAmountLabel: sponsorship.sponsorship_refund_amount
+        ? this.presentation.formatAmount(
+            sponsorship.sponsorship_refund_amount,
+            sponsorship.currency
+          )
+        : this.presentation.t('admin.legacy.non_associe'),
+      refundReasonLabel: sponsorship.sponsorship_refund_reason
+        ? this.stripeRefundReasonLabel(sponsorship.sponsorship_refund_reason)
+        : this.presentation.t('admin.legacy.non_associee'),
+      publicReferenceLabel:
+        sponsorship.public_reference ||
+        this.presentation.t('admin.legacy.non_attribuee_175'),
+      refundIdLabel:
+        sponsorship.sponsorship_refund_id ||
+        this.presentation.t('admin.legacy.non_associe'),
+      hasRefundWorkflow: this.hasRefundWorkflow(sponsorship),
+      refundNote: sponsorship.sponsorship_refund_note,
+      refundError: sponsorship.sponsorship_refund_error,
+      timelineEntries: this.refundHistoryEntriesFor(sponsorship).map((entry) =>
+        this.historyEntryView(entry, this.refundHistoryEntryClass(entry))
+      ),
+      auditEntries: this.refundAuditEntriesFor(sponsorship).map((entry) =>
+        this.historyEntryView(entry)
+      )
+    };
+  }
+
+  auditHistoryView(
+    sponsorship: AdminSponsorshipRecord
+  ): AdminSponsorAuditHistoryView {
+    return {
+      entries: this.auditEntriesFor(sponsorship).map((entry) =>
+        this.historyEntryView(entry)
+      )
+    };
   }
 
   private refundProcessingDetail(sponsorship: AdminSponsorshipRecord): string {
@@ -419,6 +473,23 @@ export class AdminSponsorHistoryProjection {
     return entries.sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
     );
+  }
+
+  private historyEntryView(
+    entry: SponsorAuditEntry,
+    stateClass?: string
+  ): AdminSponsorHistoryEntryView {
+    return {
+      id: entry.id,
+      dateTime: entry.date,
+      dateTimeLabel: this.presentation.dateTimeLabel(entry.date),
+      label: entry.label,
+      detail: entry.detail,
+      actorLabel: entry.actorLabel,
+      domain: entry.domain,
+      actorDetail: entry.actorDetail,
+      stateClass
+    };
   }
 
   trackByAuditEntry(_: number, entry: SponsorAuditEntry): string {

@@ -175,6 +175,7 @@ export interface AdminSponsorMediaPorts extends AdminSponsorActionPorts {
 export interface AdminSponsorHistoryPresentation extends AdminSponsorTranslation {
   formatAmount(amount: number, currency: string): string;
   dateOnlyLabel(value: string | null): string;
+  dateTimeLabel(value: string | null): string;
   paymentStatusLabel(status: string): string;
   reviewStatusLabel(status: SponsorshipReviewStatus): string;
   feedStatusLabel(status: SponsorFeedStatus): string;

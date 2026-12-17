@@ -1,5 +1,14 @@
+import { publicationBlockerTab } from '../../models/admin-sponsorship-workspace.js';
+
 /** Navigation identifiers only: never carry proposal contents or private contacts. */
 export const publicationDeskPath = '/admin/fundraiser/preflight';
+export const publicationMonitorSponsorsPath = '/admin/fundraiser/sponsors';
+
+export interface PublicationBlockerNavigation {
+  readonly path: string;
+  readonly queryParams: Record<string, string>;
+  readonly fragment: string | undefined;
+}
 
 export function publicationReturnId(
   value: string | null | undefined
@@ -46,5 +55,48 @@ export function publicationWorkshopParams(
     view: 'publication',
     workshopSponsorshipId: contributionId,
     publicationReturn: contributionId
+  };
+}
+
+/** Route a blocker to its owning dossier section or exact examination row. */
+export function publicationBlockerNavigation(
+  contributionId: string,
+  code: string,
+  unresolvedConsentObligationId: string | null
+): PublicationBlockerNavigation {
+  if (/consent/.test(code) && unresolvedConsentObligationId !== null)
+    return {
+      path: publicationDeskPath,
+      queryParams: publicationExaminationParams(
+        contributionId,
+        unresolvedConsentObligationId
+      ),
+      fragment: undefined
+    };
+
+  const ownerTab = /media|presentation/.test(code)
+    ? 'media'
+    : /identity|company|organization|contact|public_name/.test(code)
+      ? 'identity'
+      : /commitment|^review(?:_|$)/.test(code)
+        ? 'publication'
+        : /payment|refund/.test(code)
+          ? 'billing'
+          : publicationBlockerTab(code);
+  const fragment =
+    code === 'presentation_missing' || code === 'public_presentation'
+      ? 'dossier-website-settings'
+      : /commitment/.test(code)
+        ? 'dossier-agreement'
+        : /^review(?:_|$)/.test(code)
+          ? 'dossier-review'
+          : /payment|refund/.test(code)
+            ? 'dossier-payment'
+            : 'dossier-' + ownerTab;
+
+  return {
+    path: publicationMonitorSponsorsPath,
+    queryParams: { sponsorshipId: contributionId, tab: ownerTab },
+    fragment
   };
 }

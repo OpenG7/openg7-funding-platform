@@ -34,7 +34,6 @@ import {
   publicationMonitor,
   type PublicationMonitorRow
 } from '../../models/admin-sponsorship-publication-monitor.js';
-import { publicationBlockerTab } from '../../models/admin-sponsorship-workspace.js';
 import {
   publicationWarningCodes,
   type PublicationWarningContext
@@ -53,9 +52,13 @@ import {
   type PublicationPreflightStatus
 } from './admin-publication-preparation-status.component.js';
 import {
+  publicationBlockerNavigation,
   publicationDeskParams,
   publicationExaminationParams,
-  publicationWorkshopParams
+  publicationWorkshopParams,
+  publicationDeskPath,
+  publicationMonitorSponsorsPath,
+  type PublicationBlockerNavigation
 } from './publication-monitor-navigation.js';
 
 /** Individual monitor; owner workspaces retain every business decision. */
@@ -317,8 +320,8 @@ export class AdminSponsorshipPublicationComponent {
     const row = this.selected();
     return row ? [row] : [];
   });
-  readonly deskPath = '/admin/fundraiser/preflight';
-  readonly sponsorsPath = '/admin/fundraiser/sponsors';
+  readonly deskPath = publicationDeskPath;
+  readonly sponsorsPath = publicationMonitorSponsorsPath;
   readonly automationPath = '/admin/fundraiser/publications/automation';
   readonly contextBlockers = computed(() =>
     [
@@ -667,47 +670,26 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   blockerParams(code: string): Record<string, string> {
-    const row = /consent/.test(code)
-      ? this.monitor().rows.find((item) => !item.evidence)
-      : null;
-    if (row)
-      return publicationExaminationParams(
-        this.dossier().contributionId,
-        row.obligation.id
-      );
-    return this.ownerParams(this.blockerOwnerTab(code));
+    return this.blockerNavigation(code).queryParams;
   }
 
   blockerFragment(code: string): string | undefined {
-    if (this.blockerPath(code) === this.deskPath) return undefined;
-    if (code === 'presentation_missing' || code === 'public_presentation')
-      return 'dossier-website-settings';
-    return /commitment/.test(code)
-      ? 'dossier-agreement'
-      : /^review(?:_|$)/.test(code)
-        ? 'dossier-review'
-        : /payment|refund/.test(code)
-          ? 'dossier-payment'
-          : 'dossier-' + this.blockerOwnerTab(code);
+    return this.blockerNavigation(code).fragment;
   }
 
-  private blockerOwnerTab(code: string): string {
-    return /media|presentation/.test(code)
-      ? 'media'
-      : /identity|company|organization|contact|public_name/.test(code)
-        ? 'identity'
-        : /commitment|^review(?:_|$)/.test(code)
-          ? 'publication'
-          : /payment|refund/.test(code)
-            ? 'billing'
-            : publicationBlockerTab(code);
+  private blockerNavigation(code: string): PublicationBlockerNavigation {
+    const row = /consent/.test(code)
+      ? this.monitor().rows.find((item) => !item.evidence)
+      : null;
+    return publicationBlockerNavigation(
+      this.dossier().contributionId,
+      code,
+      row?.obligation.id ?? null
+    );
   }
 
   blockerPath(code: string): string {
-    return /consent/.test(code) &&
-      this.monitor().rows.some((row) => !row.evidence)
-      ? this.deskPath
-      : this.sponsorsPath;
+    return this.blockerNavigation(code).path;
   }
 
   differs(row: PublicationMonitorRow): boolean {

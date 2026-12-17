@@ -62,6 +62,10 @@ import {
 } from './media-review-approve-all-panel.component.js';
 import { MediaReviewConsentPreviews } from './media-review-consent-previews.js';
 import { MediaReviewExport } from './media-review-export.js';
+import {
+  projectMediaReviewAnalysisSummary,
+  projectMediaReviewHeroCounts
+} from './media-review-workspace-summary.js';
 
 /** Funding organism: paged gallery, one inspector and server-planned, explicitly confirmed commands. */
 @Component({
@@ -257,22 +261,9 @@ export class MediaReviewWorkspaceComponent {
     reasonLabel: (reason) => this.reasonLabel(reason),
     usageSummary: (asset) => this.usageSummary(asset)
   };
-  readonly mediaHeroCounts = computed(() => {
-    const assets = this.c.assets();
-    return {
-      total: assets.length,
-      toReview: assets.filter(
-        (asset) => asset.reviewStatus === 'pending_review'
-      ).length,
-      approved: assets.filter((asset) => asset.reviewStatus === 'approved')
-        .length,
-      authorizationRequired: assets.filter(
-        (asset) =>
-          asset.reviewStatus !== 'rejected' &&
-          asset.usage?.state !== 'confirmed'
-      ).length
-    };
-  });
+  readonly mediaHeroCounts = computed(() =>
+    projectMediaReviewHeroCounts(this.c.assets())
+  );
   readonly approvalAvailability = computed(() =>
     projectMediaApprovalAvailability(
       this.c.data()?.contributionId === this.contributionId() &&
@@ -319,31 +310,9 @@ export class MediaReviewWorkspaceComponent {
         (item) => item.id === this.targetObligationId()
       ) ?? null
   );
-  readonly analysisSummary = computed(() => {
-    const runs = this.analysis
-      .runs()
-      .filter((run) =>
-        this.c.assets().some((asset) => asset.id === run.assetId)
-      );
-    const current = runs.filter(
-      (run) => !run.stale && run.state === 'succeeded'
-    );
-    return {
-      complete: current.length,
-      proposals: current.filter(
-        (run) => !!run.suggestion && run.review?.decision !== 'rejected'
-      ).length,
-      stale: runs.filter((run) => run.stale).length,
-      processing: runs.filter(
-        (run) =>
-          !run.stale && (run.state === 'queued' || run.state === 'processing')
-      ).length,
-      signals: current.reduce(
-        (count, run) => count + (run.suggestion?.signals.length ?? 0),
-        0
-      )
-    };
-  });
+  readonly analysisSummary = computed(() =>
+    projectMediaReviewAnalysisSummary(this.c.assets(), this.analysis.runs())
+  );
   readonly logoCount = computed(
     () => this.c.assets().filter((asset) => asset.kind === 'logo').length
   );

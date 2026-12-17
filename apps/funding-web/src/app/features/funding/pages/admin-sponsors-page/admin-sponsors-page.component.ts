@@ -681,6 +681,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     currentLanguage: () => this.i18n.currentLanguage(),
     formatAmount: (amount, currency) => this.formatAmount(amount, currency),
     dateOnlyLabel: (value) => this.dateOnlyLabel(value),
+    dateTimeLabel: (value) => this.dateTimeLabel(value),
     paymentStatusLabel: (status) => this.paymentStatusLabel(status),
     reviewStatusLabel: (status) => this.reviewStatusLabel(status),
     feedStatusLabel: (status) => this.feedStatusLabel(status),
@@ -705,6 +706,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     t: (key, params) => this.i18n.t(key, params),
     formatAmount: (amount, currency) => this.formatAmount(amount, currency),
     dateOnlyLabel: (value) => this.dateOnlyLabel(value),
+    dateTimeLabel: (value) => this.dateTimeLabel(value),
     paymentStatusLabel: (status) => this.paymentStatusLabel(status),
     reviewStatusLabel: (status) => this.reviewStatusLabel(status),
     feedStatusLabel: (status) => this.feedStatusLabel(status)
@@ -885,74 +887,18 @@ export class AdminSponsorsPageComponent implements OnInit {
   readonly selectedSponsorRefundHistory =
     computed<AdminSponsorRefundHistoryView | null>(() => {
       const selected = this.selectedSponsorship();
-      if (!selected) return null;
-      const history = this.historyProjection;
-      return {
-        statusClass: history.refundWorkflowStatusClass(
-          selected.sponsorship_refund_status
-        ),
-        statusLabel: history.refundWorkflowStatusLabel(
-          selected.sponsorship_refund_status
-        ),
-        amountLabel: this.presentationProjection.formatMoney(selected),
-        refundAmountLabel: selected.sponsorship_refund_amount
-          ? this.formatAmount(
-              selected.sponsorship_refund_amount,
-              selected.currency
-            )
-          : this.i18n.t('admin.legacy.non_associe'),
-        refundReasonLabel: selected.sponsorship_refund_reason
-          ? history.stripeRefundReasonLabel(selected.sponsorship_refund_reason)
-          : this.i18n.t('admin.legacy.non_associee'),
-        publicReferenceLabel:
-          selected.public_reference ||
-          this.i18n.t('admin.legacy.non_attribuee_175'),
-        refundIdLabel:
-          selected.sponsorship_refund_id ||
-          this.i18n.t('admin.legacy.non_associe'),
-        hasRefundWorkflow: history.hasRefundWorkflow(selected),
-        refundNote: selected.sponsorship_refund_note,
-        refundError: selected.sponsorship_refund_error,
-        timelineEntries: history
-          .refundHistoryEntriesFor(selected)
-          .map((entry) => ({
-            id: entry.id,
-            dateTime: entry.date,
-            dateTimeLabel: this.dateTimeLabel(entry.date),
-            label: entry.label,
-            detail: entry.detail,
-            stateClass: history.refundHistoryEntryClass(entry)
-          })),
-        auditEntries: history.refundAuditEntriesFor(selected).map((entry) => ({
-          id: entry.id,
-          dateTime: entry.date,
-          dateTimeLabel: this.dateTimeLabel(entry.date),
-          label: entry.label,
-          detail: entry.detail,
-          actorLabel: entry.actorLabel,
-          domain: entry.domain,
-          actorDetail: entry.actorDetail
-        }))
-      };
+      return selected
+        ? this.historyProjection.refundHistoryView(
+            selected,
+            this.presentationProjection.formatMoney(selected)
+          )
+        : null;
     });
   readonly selectedSponsorAuditHistory =
     computed<AdminSponsorAuditHistoryView | null>(() => {
       const selected = this.selectedSponsorship();
       return selected
-        ? {
-            entries: this.historyProjection
-              .auditEntriesFor(selected)
-              .map((entry) => ({
-                id: entry.id,
-                dateTime: entry.date,
-                dateTimeLabel: this.dateTimeLabel(entry.date),
-                label: entry.label,
-                detail: entry.detail,
-                actorLabel: entry.actorLabel,
-                domain: entry.domain,
-                actorDetail: entry.actorDetail
-              }))
-          }
+        ? this.historyProjection.auditHistoryView(selected)
         : null;
     });
   readonly hasActiveFilters = this.listController.hasActiveFilters;

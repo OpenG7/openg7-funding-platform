@@ -30,7 +30,7 @@ import { highlightGuidanceRegions } from './admin-guidance-highlight.js';
 import { AdminPaymentJourneyComponent } from './admin-payment-journey.component.js';
 import { AdminPaymentJourneyService } from './admin-payment-journey.service.js';
 import {
-  ADMIN_GUIDANCE_LOAD_RETRIES,
+  guidanceChunkRetryAvailable,
   guidanceChunkRetrySource,
   loadGuidanceChunkRetry
 } from './admin-guidance-retry.js';
@@ -73,11 +73,12 @@ export class AdminGuidanceComponent {
   private readonly serviceDeliveryRequested = signal(false);
   private readonly serviceDeliveryLoadAttempt = signal(0);
   private readonly serviceDeliveryRetrySource = signal<string | null>(null);
-  readonly canRetryServiceDelivery = computed(
-    () =>
-      this.serviceDeliveryError() &&
-      this.serviceDeliveryRetrySource() !== null &&
-      this.serviceDeliveryLoadAttempt() < ADMIN_GUIDANCE_LOAD_RETRIES
+  readonly canRetryServiceDelivery = computed(() =>
+    guidanceChunkRetryAvailable(
+      this.serviceDeliveryError(),
+      this.serviceDeliveryRetrySource(),
+      this.serviceDeliveryLoadAttempt()
+    )
   );
   private readonly serviceDeliveryComponent =
     signal<ComponentRef<ServiceDeliveryEmbeddedComponent> | null>(null);
@@ -110,11 +111,12 @@ export class AdminGuidanceComponent {
       this.guidance.mode() === 'discovery' &&
       !this.serviceDeliverySelected()
   );
-  readonly canRetryActivityHub = computed(
-    () =>
-      this.activityHubError() &&
-      this.activityHubRetrySource() !== null &&
-      this.activityHubLoadAttempt() < ADMIN_GUIDANCE_LOAD_RETRIES
+  readonly canRetryActivityHub = computed(() =>
+    guidanceChunkRetryAvailable(
+      this.activityHubError(),
+      this.activityHubRetrySource(),
+      this.activityHubLoadAttempt()
+    )
   );
   private readonly pendingServiceDossier = signal<string | null>(null);
   private readonly departures = inject(AdminGuideNavigationService);
@@ -129,17 +131,19 @@ export class AdminGuidanceComponent {
   private readonly workflowLoadAttempt = signal(0);
   private readonly automaticRetrySource = signal<string | null>(null);
   private readonly workflowRetrySource = signal<string | null>(null);
-  readonly canRetryAutomatic = computed(
-    () =>
-      this.automaticError() &&
-      this.automaticRetrySource() !== null &&
-      this.automaticLoadAttempt() < ADMIN_GUIDANCE_LOAD_RETRIES
+  readonly canRetryAutomatic = computed(() =>
+    guidanceChunkRetryAvailable(
+      this.automaticError(),
+      this.automaticRetrySource(),
+      this.automaticLoadAttempt()
+    )
   );
-  readonly canRetryWorkflows = computed(
-    () =>
-      this.workflowError() &&
-      this.workflowRetrySource() !== null &&
-      this.workflowLoadAttempt() < ADMIN_GUIDANCE_LOAD_RETRIES
+  readonly canRetryWorkflows = computed(() =>
+    guidanceChunkRetryAvailable(
+      this.workflowError(),
+      this.workflowRetrySource(),
+      this.workflowLoadAttempt()
+    )
   );
   private readonly automaticComponent =
     signal<ComponentRef<AdminAutomaticComponent> | null>(null);

@@ -11,6 +11,13 @@ import type {
   AdminSponsorReviewPorts,
   SponsorRejectionDraft
 } from '../models/admin-sponsor-workflow.ports.js';
+import {
+  sponsorRejectionNotificationResultLabel,
+  sponsorRejectionRefundResultLabel,
+  sponsorReviewActionName,
+  sponsorReviewNoteStateLabel,
+  sponsorReviewSuccessMessage
+} from '../models/admin-sponsor-review-presentation.js';
 
 /** Local review forms; the page owns permissions, selection, locking and refresh. */
 export class AdminSponsorReviewWorkflow {
@@ -546,12 +553,9 @@ export class AdminSponsorReviewWorkflow {
   }
 
   reviewActionName(status: SponsorshipReviewStatus): string {
-    return this.ports.t(
-      status === 'approved'
-        ? 'admin.messages.acceptation'
-        : status === 'rejected'
-          ? 'admin.messages.refus'
-          : 'admin.messages.remise_en_attente'
+    return sponsorReviewActionName(
+      (key, params) => this.ports.t(key, params),
+      status
     );
   }
 
@@ -581,49 +585,31 @@ export class AdminSponsorReviewWorkflow {
   }
 
   reviewSuccessMessage(status: SponsorshipReviewStatus): string {
-    return this.ports.t(
-      status === 'approved'
-        ? 'admin.messages.action_confirmee_commandite_acceptee'
-        : status === 'rejected'
-          ? 'admin.messages.action_confirmee_commandite_refusee'
-          : 'admin.messages.action_confirmee_commandite_remise_en_attente'
+    return sponsorReviewSuccessMessage(
+      (key, params) => this.ports.t(key, params),
+      status
     );
   }
 
   rejectionNotificationResultLabel(
     result: AdminSponsorshipReviewResult
   ): string {
-    if (!result.notification)
-      return this.ports.t('admin.messages.aucun_courriel_envoye');
-    if (result.notification.sent)
-      return this.ports.t('admin.messages.courriel_envoye_au_commanditaire');
-    if (result.notification.queued)
-      return this.ports.t('admin.messages.courriel_mis_en_file');
-    return result.notification.error
-      ? this.ports.t('admin.messages.courriel_non_envoye_p0', {
-          p0: result.notification.error
-        })
-      : this.ports.t('admin.messages.courriel_non_envoye_');
+    return sponsorRejectionNotificationResultLabel(
+      (key, params) => this.ports.t(key, params),
+      result
+    );
   }
 
   rejectionRefundResultLabel(
     handling: AdminSponsorshipRejectionRefundHandling | undefined,
     workflowStatus?: AdminSponsorshipRefundWorkflowStatus
   ): string {
-    const workflow = workflowStatus
-      ? ` Suivi: ${this.ports.refundWorkflowStatusLabel(workflowStatus)}.`
-      : '';
-    if (handling === 'manual_required')
-      return this.ports.t(
-        'admin.messages.remboursement_a_traiter_manuellement_p0',
-        { p0: workflow }
-      );
-    if (handling === 'manual_completed')
-      return this.ports.t(
-        'admin.messages.remboursement_marque_comme_deja_traite_p0',
-        { p0: workflow }
-      );
-    return '';
+    return sponsorRejectionRefundResultLabel(
+      (key, params) => this.ports.t(key, params),
+      (status) => this.ports.refundWorkflowStatusLabel(status),
+      handling,
+      workflowStatus
+    );
   }
 
   isReviewNoteDirty(sponsorship: AdminSponsorshipRecord): boolean {
@@ -634,16 +620,11 @@ export class AdminSponsorReviewWorkflow {
   }
 
   reviewNoteStateLabel(sponsorship: AdminSponsorshipRecord): string {
-    return (
-      this.noteMessages()[sponsorship.id] ||
-      this.ports.t(
-        'admin.dossier.noteEditor.' +
-          (this.isReviewNoteDirty(sponsorship)
-            ? 'unsaved'
-            : sponsorship.sponsor_review_note?.trim()
-              ? 'saved'
-              : 'empty')
-      )
+    return sponsorReviewNoteStateLabel(
+      (key, params) => this.ports.t(key, params),
+      this.noteMessages()[sponsorship.id] ?? '',
+      this.isReviewNoteDirty(sponsorship),
+      sponsorship.sponsor_review_note
     );
   }
 

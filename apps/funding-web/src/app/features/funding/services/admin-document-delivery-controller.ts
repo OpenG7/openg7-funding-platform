@@ -1,10 +1,8 @@
 import { computed, signal } from '@angular/core';
-import { SPONSORSHIP_INVOICE_BACKFILL_CONFIRMATION } from '@openg7/funding-core';
 import type {
   AdminDocumentResendReceipt,
   AdminDocumentResendReceiptRequest,
   AdminSponsorshipCreditNoteRecord,
-  AdminSponsorshipInvoiceBackfillResult,
   AdminSponsorshipInvoiceRecord,
   AdminSponsorshipInvoiceResendResult
 } from '@openg7/funding-core';
@@ -18,6 +16,7 @@ import type {
 import type { FundingAdminService } from './funding-admin.service.js';
 import { AdminDashboardRequestError } from './funding-admin-session.js';
 import type { AdminDocumentDeliveryBrowser } from './admin-document-delivery-browser.js';
+import { AdminInvoiceBackfillController } from './admin-invoice-backfill-controller.js';
 
 export interface AdminDocumentDeliveryPorts {
   readonly admin: Pick<
@@ -43,7 +42,6 @@ export interface AdminDocumentDeliveryPorts {
   accessRevision?(): number;
 }
 
-type BackfillState = 'idle' | 'sending' | 'done' | 'error';
 interface InvoiceResend {
   state: DocumentResendState;
   message: string;
@@ -70,8 +68,8 @@ interface PendingDocumentResend {
 
 /** Per-page document operations. Server facts, routes and presentation stay with the page. */
 export class AdminDocumentDeliveryController {
-  readonly backfillState = signal<BackfillState>('idle');
-  readonly backfillMessage = signal('');
+  readonly backfillState: AdminInvoiceBackfillController['state'];
+  readonly backfillMessage: AdminInvoiceBackfillController['message'];
   private readonly invoiceResends = signal<
     Partial<Record<string, InvoiceResend>>
   >({});
@@ -120,11 +118,24 @@ export class AdminDocumentDeliveryController {
   readonly creditNoteResendMessages = signal<Record<string, string>>({});
   private scope = 0;
   private disposed = false;
-  private backfillPending = false;
   private readonly accessRevision: number | undefined;
+  private readonly invoiceBackfill: AdminInvoiceBackfillController;
 
   constructor(private readonly ports: AdminDocumentDeliveryPorts) {
     this.accessRevision = ports.accessRevision?.();
+    this.invoiceBackfill = new AdminInvoiceBackfillController(
+      {
+        ...ports,
+        messageFromError: (error) => this.messageFromError(error)
+      },
+      {
+        currentScope: () => this.scope,
+        isActive: (scope) => this.isActive(scope),
+        handleAccessError: (error) => this.handleAccessError(error)
+      }
+    );
+    this.backfillState = this.invoiceBackfill.state;
+    this.backfillMessage = this.invoiceBackfill.message;
   }
 
   resetScope(): void {
@@ -141,8 +152,7 @@ export class AdminDocumentDeliveryController {
     this.creditNoteResendEmails.set({});
     this.creditNoteResendStates.set({});
     this.creditNoteResendMessages.set({});
-    this.backfillState.set('idle');
-    this.backfillMessage.set('');
+    this.invoiceBackfill.resetScope();
   }
 
   dispose(): void {
@@ -636,49 +646,7 @@ export class AdminDocumentDeliveryController {
   }
 
   async backfillInvoices(): Promise<void> {
-    const scope = this.scope;
-    if (
-      !this.canBackfill(scope) ||
-      !this.ports.browser() ||
-      this.backfillPending
-    )
-      return;
-    const contributionId = this.ports.contributionId();
-    this.backfillPending = true;
-    try {
-      const confirmed = await this.ports.confirm(
-        this.ports
-          .t(
-            contributionId
-              ? 'admin.attention.confirmInvoice'
-              : 'admin.confirmation.backfill'
-          )
-          .replace('{{id}}', contributionId ?? '')
-      );
-      if (!confirmed || !this.canBackfill(scope)) return;
-      this.backfillState.set('sending');
-      this.backfillMessage.set('');
-      const result = await this.ports.admin.backfillSponsorshipInvoices(
-        this.ports.adminToken(),
-        {
-          limit: contributionId ? 1 : 250,
-          contributionId,
-          confirmation:
-            contributionId ?? SPONSORSHIP_INVOICE_BACKFILL_CONFIRMATION
-        }
-      );
-      if (!this.isActive(scope)) return;
-      this.backfillState.set(result.failed_count > 0 ? 'error' : 'done');
-      this.backfillMessage.set(this.backfillResultMessage(result));
-      await this.ports.refreshInvoices();
-    } catch (error) {
-      if (!this.isActive(scope)) return;
-      if (this.handleAccessError(error)) return;
-      this.backfillState.set('error');
-      this.backfillMessage.set(this.messageFromError(error));
-    } finally {
-      this.backfillPending = false;
-    }
+    await this.invoiceBackfill.run();
   }
 
   private async resendRequest(
@@ -836,35 +804,6 @@ export class AdminDocumentDeliveryController {
     return `openg7-${safeDocumentNumber || 'document'}.pdf`;
   }
 
-  private backfillResultMessage(
-    result: AdminSponsorshipInvoiceBackfillResult
-  ): string {
-    if (result.eligible_count === 0)
-      return this.ports.t(
-        'admin.messages.aucune_commandite_payee_admissible_a_facturer'
-      );
-    if (result.missing_count === 0)
-      return this.ports.t(
-        'admin.messages.backfill_termine_aucune_facture_manquante_p0_deja_presente_s',
-        { p0: result.skipped_count }
-      );
-    const remaining =
-      result.remaining_count > 0
-        ? this.ports.t('admin.messages.p0_restante_s_relancez_le_backfill', {
-            p0: result.remaining_count
-          })
-        : '';
-    return this.ports.t(
-      'admin.messages.backfill_termine_p0_facture_s_creee_s_p1_deja_presente_s_p2_erreur_s_p3',
-      {
-        p0: result.created_count,
-        p1: result.skipped_count,
-        p2: result.failed_count,
-        p3: remaining
-      }
-    );
-  }
-
   private messageFromError(error: unknown): string {
     return error instanceof Error
       ? error.message
@@ -894,14 +833,6 @@ export class AdminDocumentDeliveryController {
     return (
       this.isActive(scope) &&
       this.ports.canManage() &&
-      Boolean(this.ports.adminToken())
-    );
-  }
-
-  private canBackfill(scope: number): boolean {
-    return (
-      this.isActive(scope) &&
-      this.ports.canBackfill() &&
       Boolean(this.ports.adminToken())
     );
   }

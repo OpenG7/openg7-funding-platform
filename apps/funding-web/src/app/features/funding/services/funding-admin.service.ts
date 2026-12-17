@@ -117,10 +117,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { FundingAdminMediaReviewClient } from './funding-admin-media-review.client.js';
-import {
-  AdminDashboardRequestError,
-  FundingAdminSession
-} from './funding-admin-session.js';
+import { FundingAdminSession } from './funding-admin-session.js';
 import { FundingAdminPreflightDeskClient } from './funding-admin-preflight-desk.client.js';
 import { FundingAdminPreflightExaminationClient } from './funding-admin-preflight-examination.client.js';
 import { FundingAdminSponsorshipConsentClient } from './funding-admin-sponsorship-consent.client.js';
@@ -141,6 +138,7 @@ import { FundingAdminDiagnosticsClient } from './funding-admin-diagnostics.clien
 import { FundingAdminDocumentsClient } from './funding-admin-documents.client.js';
 import { FundingAdminAccountingClient } from './funding-admin-accounting.client.js';
 import { FundingAdminActivityClient } from './funding-admin-activity.client.js';
+import { FundingAdminWorkQueueClient } from './funding-admin-work-queue.client.js';
 import { FundingAdminPilotageClient } from './funding-admin-pilotage.client.js';
 import { FundingAdminAssistantClient } from './funding-admin-assistant.client.js';
 import { FundingAdminModerationClient } from './funding-admin-moderation.client.js';
@@ -163,14 +161,13 @@ export type {
 export class FundingAdminService {
   readonly mediaMutationBusy = signal(false);
   private mediaMutationCount = 0;
-  readonly workQueue = signal<AdminWorkQueueResponse | null>(null);
-  private queueGeneration = 0;
+  private readonly workQueueClient = new FundingAdminWorkQueueClient(
+    () => this.session
+  );
+  readonly workQueue = this.workQueueClient.state;
   private readonly session = new FundingAdminSession(
-    () => {
-      this.queueGeneration++;
-      this.workQueue.set(null);
-    },
-    () => this.workQueue.set(null)
+    () => this.workQueueClient.sessionCleared(),
+    () => this.workQueueClient.sessionSaved()
   );
   private readonly sponsorshipsClient = new FundingAdminSponsorshipsClient(
     this.session
@@ -556,13 +553,7 @@ export class FundingAdminService {
     this.session.selectSponsorship(id);
   }
   async refreshWorkQueue(): Promise<void> {
-    const token = this.getSavedAdminToken();
-    if (!token) return;
-    try {
-      await this.getWorkQueue(token, { pageSize: 1 });
-    } catch {
-      /* Count is unknown after a failed refresh. */
-    }
+    await this.workQueueClient.refresh();
   }
 
   getSponsorshipProgress(
@@ -632,49 +623,7 @@ export class FundingAdminService {
     token: string,
     query: AdminWorkQueueQuery = {}
   ): Promise<AdminWorkQueueResponse> {
-    const generation = ++this.queueGeneration;
-    const session = this.sessionGeneration();
-    const identity = this.identity();
-    const actor = `${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
-    const current = () => {
-      const profile = this.identity();
-      return (
-        generation === this.queueGeneration &&
-        session === this.sessionGeneration() &&
-        actor ===
-          `${profile?.id ?? 'token'}:${profile?.sessionId ?? 'token'}:${profile?.role ?? 'token'}`
-      );
-    };
-    try {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined && value !== '') params.set(key, String(value));
-      }
-      const data = await this.session.requestAdminData<AdminWorkQueueResponse>(
-        `/admin/attention?${params.toString()}`,
-        {
-          auth: { token },
-          method: 'GET',
-          cache: 'no-store'
-        }
-      );
-      if (current()) this.workQueue.set(data.available ? data : null);
-      return data;
-    } catch (error) {
-      if (current()) {
-        if (
-          error instanceof AdminDashboardRequestError &&
-          error.status === 401
-        ) {
-          // A late refusal must never revoke a replacement session or an
-          // explicit unauthenticated read's independently saved session.
-          const savedToken = this.getSavedAdminToken();
-          if (current() && token.trim() && savedToken === token.trim())
-            this.clearAdminSession();
-        } else this.workQueue.set(null);
-      }
-      throw error;
-    }
+    return this.workQueueClient.read(token, query);
   }
 
   getDashboard(token: string): Promise<AdminDashboardResponse> {

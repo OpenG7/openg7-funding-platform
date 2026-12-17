@@ -44,10 +44,7 @@ import {
   type PreflightConfigurationSection
 } from '../../components/engine-configuration-ring/engine-configuration-ring.component.js';
 import { EngineMotorComponent } from '../../components/admin-ui/engine-motor.component.js';
-import {
-  AdminStatusLightComponent,
-  type AdminStatusLightTone
-} from '../../components/admin-ui/admin-status-light.component.js';
+import { AdminStatusLightComponent } from '../../components/admin-ui/admin-status-light.component.js';
 import {
   engineFeedHealth,
   heartbeatState
@@ -64,6 +61,13 @@ import { EnginePreflightRuntimeComponent } from '../../components/engine-supervi
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { EngineSimulationLabComponent } from '../../components/engine-supervision/engine-simulation-lab.component.js';
+
+import {
+  engineRoomPresentation,
+  type EngineRoomMotorState,
+  type EngineRoomPresentationMessage,
+  type EngineRoomStatusTone
+} from './admin-engine-room-presentation.js';
 
 /** Funding supervision with contextual access to the shared destination editor. */
 @Component({
@@ -517,51 +521,9 @@ export class AdminEngineRoomPageComponent {
     );
   }
   readonly flowTotals = computed(() => {
-    const flow = this.data()?.flowMeasurement;
-    return flow?.status === 'available' ? flow.totals : null;
+    return this.presentation().flowTotals;
   });
-  readonly kpis = computed(() => {
-    const totals = this.flowTotals();
-    const queue = this.data()?.workQueue;
-    return [
-      {
-        key: 'created',
-        icon: 'publications' as const,
-        value: totals?.entries,
-        tone: 'cyan'
-      },
-      {
-        key: 'qualified',
-        icon: 'check' as const,
-        value: totals?.qualifiedExits,
-        tone: 'green'
-      },
-      {
-        key: 'open',
-        icon: 'transparency' as const,
-        value: totals?.open,
-        tone: 'gold'
-      },
-      {
-        key: 'overdue',
-        icon: 'clock' as const,
-        value: totals?.overdue,
-        tone: totals?.overdue ? 'alert' : 'amber'
-      },
-      {
-        key: 'human',
-        icon: 'sponsors' as const,
-        value: queue?.available ? queue.humanTotal : null,
-        tone: 'human'
-      },
-      {
-        key: 'platform',
-        icon: 'settings' as const,
-        value: queue?.available ? queue.platformTotal : null,
-        tone: 'cyan'
-      }
-    ];
-  });
+  readonly kpis = computed(() => this.presentation().kpis);
   number(value: number | null | undefined): string {
     return value == null
       ? this.t('unknownValue')
@@ -593,123 +555,29 @@ export class AdminEngineRoomPageComponent {
         );
   };
   readonly feedName = (feed: PublicationFeed): string =>
-    `${feed.id.endsWith(':facebook') ? 'Facebook' : 'LinkedIn'} · ${feed.id.split(':')[0].toUpperCase()}`;
-  readonly publicationState = (): string => {
-    const data = this.data()?.publications;
-    if (!data?.available) return this.t('unknown');
-    if (data.feeds.some((feed) => feed.mode === 'disabled' || !feed.configured))
-      return this.t('configurationReview');
-    if (this.attention()) return this.t('dependenciesReview');
-    return this.t(data.workerEnabled ? 'enabled' : 'disabled');
-  };
-  readonly preflightState = (): string => {
-    const runtime = this.observedPreflightRuntime();
-    if (runtime) return this.ct('runtime.' + runtime.state);
-    if (this.stale()) return this.t('staleState');
-    const data = this.data()?.preflight;
-    if (!data?.available) return this.t('unknown');
-    return this.t(
-      data.connectorEnabled
-        ? 'connectorConfigured'
-        : data.localPreparationEnabled
-          ? 'localPreparation'
-          : 'notConnected'
-    );
-  };
+    this.presentation().feedName(feed);
+  readonly publicationState = (): string =>
+    this.presentMessage(this.presentation().publicationState);
+  readonly preflightState = (): string =>
+    this.presentMessage(this.presentation().preflightState);
   readonly inspectionState = (): string =>
-    this.selected() === 'preflight'
-      ? this.preflightState()
-      : this.stale()
-        ? this.t('staleState')
-        : this.selectedFeed()
-          ? this.pt(engineFeedHealth(this.selectedFeed()!))
-          : this.selected() === 'publications'
-            ? this.publicationState()
-            : this.preflightState();
-  readonly consequence = (): string => {
-    if (this.stale()) return this.t('staleConsequence');
-    if (this.selected() === 'preflight') return this.t('preflightAuthority');
-    const data = this.data()?.publications;
-    if (!data?.available) return this.t('publicationsUnavailable');
-    const feed = this.selectedFeed();
-    if (feed) {
-      if (feed.mode === 'disabled') return this.t('moduleDisabledConsequence');
-      if (!feed.configured || feed.connection !== 'ready')
-        return this.t('moduleConnectionConsequence');
-      if (feed.paused) return this.t('modulePausedConsequence');
-    }
-    if (
-      data.feeds.length &&
-      data.feeds.every((item) => item.mode === 'disabled')
-    )
-      return this.t('allDisabledConsequence');
-    if (!data.workerEnabled) return this.t('workerDisabledConsequence');
-    if (!feed && this.attention()) return this.t('dependenciesConsequence');
-    return this.t('approvalBoundary');
-  };
-  motorState(
-    feed?: PublicationFeed
-  ): 'off' | 'unknown' | 'attention' | 'error' | 'verified' {
-    if (this.stale()) return 'unknown';
-    if (feed) {
-      if (feed.mode === 'disabled') return 'off';
-      if (
-        !feed.configured ||
-        feed.connection === 'error' ||
-        feed.connection === 'expired'
-      )
-        return 'error';
-      if (feed.connection !== 'ready') return 'attention';
-      // Account readiness is not a measurement of the publishing process.
-      return feed.paused || this.data()?.publications.workerEnabled === false
-        ? 'off'
-        : 'unknown';
-    }
-    const data = this.data()?.publications;
-    return !data?.available
-      ? 'unknown'
-      : data.workerEnabled === false
-        ? 'off'
-        : this.attention()
-          ? 'attention'
-          : 'unknown';
+    this.presentMessage(this.presentation().inspectionState);
+  readonly consequence = (): string =>
+    this.presentMessage(this.presentation().consequence);
+  motorState(feed?: PublicationFeed): EngineRoomMotorState {
+    return this.presentation().motorState(feed);
   }
-  motorTone(feed?: PublicationFeed): AdminStatusLightTone {
-    const state = this.motorState(feed);
-    return state === 'verified' ? 'ready' : state;
+  motorTone(feed?: PublicationFeed): EngineRoomStatusTone {
+    return this.presentation().motorTone(feed);
   }
   preflightMotorState(): 'off' | 'unknown' | 'running' {
-    const runtime = this.observedPreflightRuntime();
-    if (runtime)
-      return runtime.state === 'running'
-        ? 'running'
-        : runtime.state === 'stopped'
-          ? 'off'
-          : 'unknown';
-    const preflight = this.data()?.preflight;
-    return this.stale() ||
-      !preflight?.available ||
-      preflight.connectorEnabled ||
-      preflight.localPreparationEnabled
-      ? 'unknown'
-      : 'off';
+    return this.presentation().preflightMotorState;
   }
-  inspectionTone(): AdminStatusLightTone {
-    return this.selectedFeed()
-      ? this.motorTone(this.selectedFeed()!)
-      : this.selected() === 'preflight'
-        ? this.preflightMotorState()
-        : this.motorTone();
+  inspectionTone(): EngineRoomStatusTone {
+    return this.presentation().inspectionTone;
   }
-  relayTone(): AdminStatusLightTone {
-    const preflight = this.data()?.preflight;
-    if (this.stale() || !preflight?.available) return 'unknown';
-    if (!preflight.connectorEnabled) return 'off';
-    return this.heartbeat() === 'recent'
-      ? 'ready'
-      : this.heartbeat() === 'stale'
-        ? 'attention'
-        : 'unknown';
+  relayTone(): EngineRoomStatusTone {
+    return this.presentation().relayTone;
   }
   readonly motorSelection = signal({ id: '', revision: 0 });
   selectEngine(engine: 'publications' | 'preflight'): void {
@@ -753,12 +621,26 @@ export class AdminEngineRoomPageComponent {
   }
   private request = 0;
   private destroyed = false;
-  readonly attention = computed(
-    () =>
-      this.data()?.publications.feeds.filter(
-        (feed) => engineFeedHealth(feed) !== 'ready'
-      ).length ?? 0
+  private readonly presentation = computed(() =>
+    engineRoomPresentation({
+      data: this.data(),
+      stale: this.stale(),
+      selected: this.selected(),
+      selectedFeed: this.selectedFeed(),
+      preflightRuntime: this.observedPreflightRuntime(),
+      heartbeat: this.heartbeat()
+    })
   );
+  private presentMessage(message: EngineRoomPresentationMessage): string {
+    switch (message.namespace) {
+      case 'cockpit':
+        return this.ct(message.key);
+      case 'publicationHealth':
+        return this.pt(message.key);
+      case 'room':
+        return this.t(message.key);
+    }
+  }
   readonly ct = (key: string) => this.i18n.t('admin.engineRoom.cockpit.' + key);
   readonly t = (key: string) => this.i18n.t('admin.engineRoom.' + key);
   readonly pt = (key: string) =>

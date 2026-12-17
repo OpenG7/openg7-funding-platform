@@ -5,6 +5,57 @@ import type {
 
 export type PreflightExaminationTranslate = (key: string) => string;
 
+export type PreflightApprovalGuidance =
+  | 'readonly'
+  | 'busy'
+  | 'unavailable'
+  | 'uncertain'
+  | 'session-inactive'
+  | 'stale'
+  | 'dirty'
+  | 'buffer-readonly'
+  | 'recorded'
+  | 'missing-draft'
+  | 'incomplete'
+  | 'closed';
+
+export interface PreflightApprovalGuidanceInput {
+  readonly canApprove: boolean;
+  readonly readOnly: boolean;
+  readonly busy: boolean;
+  readonly ready: boolean;
+  readonly uncertain: boolean;
+  readonly sessionInactive: boolean;
+  readonly stale: boolean;
+  readonly draftDirty: boolean;
+  readonly socialEditable: boolean;
+  readonly hasDecision: boolean;
+  readonly hasDraft: boolean;
+  readonly serviceClosed: boolean;
+  readonly hasBlockers: boolean;
+  readonly canDecide: boolean;
+}
+
+/** Explain the component's existing approval guards; this does not grant authority. */
+export function preflightApprovalGuidance(
+  input: PreflightApprovalGuidanceInput
+): PreflightApprovalGuidance | null {
+  if (input.canApprove) return null;
+  if (input.readOnly) return 'readonly';
+  if (input.busy) return 'busy';
+  if (!input.ready) return 'unavailable';
+  if (input.uncertain) return 'uncertain';
+  if (input.sessionInactive) return 'session-inactive';
+  if (input.stale) return 'stale';
+  if (input.draftDirty)
+    return input.socialEditable ? 'dirty' : 'buffer-readonly';
+  if (input.hasDecision) return 'recorded';
+  if (!input.hasDraft) return 'missing-draft';
+  if (input.serviceClosed) return 'closed';
+  if (input.hasBlockers) return 'incomplete';
+  return input.canDecide ? 'incomplete' : 'closed';
+}
+
 const knownChecks = [
   'payment_confirmed',
   'accepted_offer',
