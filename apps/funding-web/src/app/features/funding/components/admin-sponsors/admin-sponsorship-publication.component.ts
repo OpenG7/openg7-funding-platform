@@ -48,6 +48,11 @@ import { PublicationDeliveryDrawerComponent } from '../admin-publications/public
 
 import { AdminPublicationChainComponent } from './admin-publication-chain.component.js';
 import {
+  AdminPublicationPreparationStatusComponent,
+  type PublicationPreparationEngineStatus,
+  type PublicationPreflightStatus
+} from './admin-publication-preparation-status.component.js';
+import {
   publicationDeskParams,
   publicationExaminationParams,
   publicationWorkshopParams
@@ -64,6 +69,7 @@ import {
     AdminIconComponent,
     AdminDrawerComponent,
     AdminPublicationChainComponent,
+    AdminPublicationPreparationStatusComponent,
     PublicationDeliveryDrawerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -281,8 +287,9 @@ export class AdminSponsorshipPublicationComponent {
     ['pending', 'pending_review'].includes(this.currentDossier().reviewStatus)
   );
   readonly preflightActivationOpen = signal(false);
-  private readonly preparationStatus =
-    viewChild<ElementRef<HTMLElement>>('preparationStatus');
+  private readonly preparationStatus = viewChild(
+    AdminPublicationPreparationStatusComponent
+  );
   readonly canConfigurePreparation = computed(
     () =>
       this.browser &&
@@ -363,20 +370,23 @@ export class AdminSponsorshipPublicationComponent {
       this.scheduling.loading() ||
       this.scheduling.busy()
   );
-  readonly preparationEngineState = computed(() => {
-    if (this.scheduling.workerChanging() && this.scheduling.busy())
-      return 'enabling';
-    if (this.scheduling.loading()) return 'checking';
-    if (this.scheduling.error() || !this.scheduling.state())
-      return 'unavailable';
-    return this.scheduling.state()?.workerEnabled ? 'enabled' : 'stopped';
-  });
-  readonly preparationPreflightState = computed(() => {
-    if (this.tracking.loading()) return 'checking';
-    if (this.tracking.error() || !this.tracking.workshop())
-      return 'unavailable';
-    return this.tracking.workshop()?.enabled ? 'configured' : 'disabled';
-  });
+  readonly preparationEngineState =
+    computed<PublicationPreparationEngineStatus>(() => {
+      if (this.scheduling.workerChanging() && this.scheduling.busy())
+        return 'enabling';
+      if (this.scheduling.loading()) return 'checking';
+      if (this.scheduling.error() || !this.scheduling.state())
+        return 'unavailable';
+      return this.scheduling.state()?.workerEnabled ? 'enabled' : 'stopped';
+    });
+  readonly preparationPreflightState = computed<PublicationPreflightStatus>(
+    () => {
+      if (this.tracking.loading()) return 'checking';
+      if (this.tracking.error() || !this.tracking.workshop())
+        return 'unavailable';
+      return this.tracking.workshop()?.enabled ? 'configured' : 'disabled';
+    }
+  );
   private context = '';
 
   constructor() {
@@ -540,12 +550,6 @@ export class AdminSponsorshipPublicationComponent {
     return row.obligation.channel === 'website' ? 'globe' : 'publications';
   }
 
-  preparationStatusIcon(state: string): AdminIconName {
-    if (state === 'checking' || state === 'enabling') return 'clock';
-    if (state === 'unavailable') return 'warning';
-    return ['enabled', 'configured'].includes(state) ? 'check' : 'minimize';
-  }
-
   openAnalysis(): void {
     this.analysisOpen.set(true);
     this.analysisPanel()
@@ -605,7 +609,7 @@ export class AdminSponsorshipPublicationComponent {
       this.canConfigurePreparation() &&
       (enabled || this.scheduling.error())
     )
-      this.preparationStatus()?.nativeElement.focus();
+      this.preparationStatus()?.focusStatus();
   }
 
   deskParams(row?: PublicationMonitorRow): Record<string, string | null> {
