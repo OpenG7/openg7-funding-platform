@@ -18,6 +18,8 @@ administration, avec confirmation Stripe et publication autorisée séparément.
 - Avant de coder, repérer le point d’entrée du parcours et les fichiers propriétaires
   des responsabilités touchées. Modifier chaque règle chez son propriétaire et
   garder le parcours traçable par des contrats typés.
+- Défragmentation : fixer le total de fichiers; indiquer le compte
+  traité/total à chaque bilan.
 - Lire uniquement les références déclenchées par le chemin ou le sujet traité,
   même pour un test ou un package. Chercher avec `rg`, lire la section utile;
   ne pas charger tout `docs/`, les registres ou les historiques par défaut.
