@@ -83,6 +83,7 @@ export class AdminSponsorshipPublicationComponent {
   readonly reviewDecisionState = input<AdminSponsorApprovalState | null>(null);
   readonly embedded = input(false);
   readonly active = input(true);
+  readonly reviewDisclosureOpen = input(false);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);

@@ -658,6 +658,9 @@
                       [reviewDecisionState]="approvalState(selected.id)"
                       [embedded]="true"
                       [active]="activeTab() === 'publication'"
+                      [reviewDisclosureOpen]="
+                        routeFragment() === 'dossier-review'
+                      "
                       (commitmentChanged)="loadSponsorships(true)"
                       (obligationRequested)="openPublicationObligation($event)"
                       [obligationActionsDisabled]="dossierToolBusy()"
@@ -691,7 +694,7 @@
                   [draft]="publicationWorkflow.publicationDraftFor(selected.id)"
                   [expanded]="
                     websiteSettingsOpen() ||
-                    websiteSettingsFragment() === 'dossier-website-settings'
+                    routeFragment() === 'dossier-website-settings'
                   "
                   [actionsDisabled]="actionsDisabled()"
                   [dirty]="publicationWorkflow.publicationDirtyFor(selected)"

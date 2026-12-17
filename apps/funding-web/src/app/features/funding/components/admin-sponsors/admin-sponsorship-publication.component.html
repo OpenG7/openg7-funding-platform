@@ -168,7 +168,12 @@
           <div
             class="service-progress"
             data-og7="publication-delivery-progress"
+            role="group"
+            aria-labelledby="publication-progress-title"
           >
+            <span id="publication-progress-title" class="sr-only">
+              {{ t('progressTitle') }}
+            </span>
             <span>{{
               agreementKnown()
                 ? t('progressLabel', {
@@ -628,6 +633,7 @@
         <details
           class="publication-review"
           data-og7="publication-recorded-review"
+          [open]="reviewDisclosureOpen()"
         >
           <summary>{{ t('workspace.adminReview') }}</summary>
           <ng-container [ngTemplateOutlet]="decisionSlot" />

@@ -2268,6 +2268,7 @@ test('dossier controls respect reader and operator permissions', async ({
 test('operator can review but owner controls are absent', async ({ page }) => {
   await fixtures(page, 'operator');
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   await expect(
     actions(page).getByRole('button', {
       name: 'Accepter la commandite',
@@ -2714,6 +2715,7 @@ test('review controls disable redundant decisions and retain mandatory refusal c
   const { calls, options } = await fixtures(page);
   options.reviewStatus = 200;
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   await expect(
     actions(page).getByRole('button', { name: 'Remettre en attente' })
   ).toHaveCount(0);
@@ -4401,6 +4403,7 @@ test('return to filtered queue survives tab navigation and badge counts refresh 
   await tabs(page)
     .getByRole('button', { name: 'Publication', exact: true })
     .click();
+  await openPublicationReview(page);
   await page
     .getByRole('button', { name: 'Accepter la commandite', exact: true })
     .click();
@@ -5478,6 +5481,7 @@ for (const width of [1920, 1280, 390]) {
       await tabs(page)
         .getByRole('button', { name: 'Publication', exact: true })
         .click();
+      await openPublicationReview(page);
       await expect(page.locator('[data-og7="dossier-actions"]')).toHaveCount(1);
       await expect(
         page.locator('[data-og7="dossier-actions"]')

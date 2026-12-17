@@ -6,6 +6,7 @@ import type {
 
 import { adminSessionHeaders } from './admin-auth.js';
 import { completeModeration } from './moderation.js';
+import { openPublicationReview } from './sponsorship-dossier.js';
 import { expect } from './test.js';
 
 /** Approve one submitted fixture before planning, without authorizing a delivery. */
@@ -37,6 +38,7 @@ export async function approveAcceptanceSponsorshipDossier(
       contributionId +
       '&tab=publication'
   );
+  await openPublicationReview(page);
   await page.locator('[data-og7="sponsorship-approve"]').click();
   await completeModeration(page);
   await expect

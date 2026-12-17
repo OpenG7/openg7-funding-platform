@@ -279,7 +279,7 @@ export class AdminSponsorsPageComponent implements OnInit {
         'dossier-agreement',
         'dossier-assistance-source',
         'dossier-assistance-review'
-      ].includes(this.websiteSettingsFragment() ?? '')
+      ].includes(this.routeFragment() ?? '')
     ) {
       this.pendingSection.set(null);
       void this.router.navigate([], {
@@ -541,7 +541,7 @@ export class AdminSponsorsPageComponent implements OnInit {
       this.versionConflict()
   );
   private readonly route = inject(ActivatedRoute);
-  readonly websiteSettingsFragment = toSignal(this.route.fragment);
+  readonly routeFragment = toSignal(this.route.fragment);
   private readonly actionParams = toSignal(this.route.queryParamMap);
   private consumingDossierAction = false;
   private readonly viewport = inject(ViewportScroller);
@@ -1092,7 +1092,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     });
     let agreementRoute = '';
     afterRenderEffect(() => {
-      const fragment = this.websiteSettingsFragment();
+      const fragment = this.routeFragment();
       const sponsorshipId = this.selectedSponsorshipId();
       const session = this.dossierToolSessionKey();
       const requested = [

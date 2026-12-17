@@ -1,6 +1,7 @@
 import type { ContributionActivityItem } from '@openg7/funding-core';
 import type { Page } from '@playwright/test';
 
+import { openPublicationReview } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 /** Real notification component and decision panels, with synthetic endpoint fixtures. */
@@ -81,6 +82,7 @@ export function registerContributionActivityOverlayTests(ports: {
           ports.sponsorshipId +
           '&tab=publication'
       );
+      await openPublicationReview(page);
       if (english)
         await page
           .getByRole('button', {
