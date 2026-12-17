@@ -524,6 +524,7 @@ export class AdminEngineRoomPageComponent {
     return this.presentation().flowTotals;
   });
   readonly kpis = computed(() => this.presentation().kpis);
+  readonly attention = computed(() => this.presentation().attention);
   number(value: number | null | undefined): string {
     return value == null
       ? this.t('unknownValue')

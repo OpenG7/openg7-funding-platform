@@ -42,6 +42,7 @@ export interface EngineRoomKpi {
 }
 
 export interface EngineRoomPresentation {
+  readonly attention: number;
   readonly publicationState: EngineRoomPresentationMessage;
   readonly preflightState: EngineRoomPresentationMessage;
   readonly inspectionState: EngineRoomPresentationMessage;
@@ -192,6 +193,7 @@ export function engineRoomPresentation(
   })();
 
   return {
+    attention,
     publicationState,
     preflightState,
     inspectionState,
