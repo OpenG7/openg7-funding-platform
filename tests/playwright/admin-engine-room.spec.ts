@@ -1387,7 +1387,9 @@ for (const locale of ['fr-CA', 'en'])
       ).toHaveText(locale === 'en' ? 'Journey finished' : 'Parcours terminé');
       await expect(
         lab.locator('[data-og7="simulation-scenario-evidence"]')
-      ).toContainText(locale === 'en' ? 'does not establish' : 'ne suffit pas');
+      ).toContainText(
+        locale === 'en' ? 'scenario not confirmed' : 'scénario non confirmé'
+      );
       await expect(
         lab.locator('[data-og7="simulation-timeline"] > li')
       ).toHaveCount(2);

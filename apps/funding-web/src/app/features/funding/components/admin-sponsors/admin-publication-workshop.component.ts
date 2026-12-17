@@ -1,4 +1,4 @@
-import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -31,7 +31,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 @Component({
   selector: 'openg7-admin-publication-workshop',
   standalone: true,
-  imports: [RouterLink, AdminIconComponent],
+  imports: [RouterLink, AdminIconComponent, NgTemplateOutlet],
   templateUrl: './admin-publication-workshop.component.html',
   styleUrls: [
     '../admin-ui/admin-controls.css',
@@ -55,6 +55,7 @@ export class AdminPublicationWorkshopComponent {
   readonly notice = signal('');
   readonly previewOpen = signal(false);
   readonly selectedProposalId = signal<string | null>(null);
+  readonly selectedObligationId = signal<string | null>(null);
   readonly proposal = computed(() => {
     const state = this.data(),
       id = this.selectedProposalId();
@@ -114,6 +115,42 @@ export class AdminPublicationWorkshopComponent {
       !this.busy() &&
       !this.loading()
   );
+  readonly selectedVariant = computed(() => {
+    const variants = this.proposal()?.editorialPreparation.variants ?? [];
+    return (
+      variants.find(
+        (variant) => variant.obligationId === this.selectedObligationId()
+      ) ??
+      variants[0] ??
+      null
+    );
+  });
+  readonly visibleVariants = computed(() =>
+    this.compact()
+      ? (this.proposal()?.editorialPreparation.variants ?? [])
+      : this.selectedVariant()
+        ? [this.selectedVariant()!]
+        : []
+  );
+  /** Presentation priority only; server capabilities remain the mutation guards. */
+  readonly nextAction = computed(() => {
+    if (this.loading() || this.busy()) return 'waiting';
+    if (this.error()) return 'refresh';
+    if (this.running()) return 'waiting';
+    if (!this.data()) return 'refresh';
+    if (!this.data()?.enabled) return 'controls';
+    const proposal = this.proposal();
+    if (!proposal || !this.active())
+      return this.canPrepare() ? 'prepare' : 'inspect';
+    if (proposal.adoptedAt && this.selectedVariant())
+      return this.readOnly() ? 'readDraft' : 'examine';
+    if (this.readOnly()) return this.previewOpen() ? 'inspect' : 'preview';
+    if (proposal.editorialPreparation.common.missingInformation.length)
+      return 'controls';
+    if (proposal.adoptedAt) return 'controls';
+    if (!this.previewOpen()) return 'preview';
+    return this.canAdopt() ? 'adopt' : 'controls';
+  });
   private identity = '';
   private contributionId = '';
   private refreshKey = '';
@@ -155,6 +192,7 @@ export class AdminPublicationWorkshopComponent {
           this.error.set('');
           this.notice.set('');
           this.selectedProposalId.set(null);
+          this.selectedObligationId.set(null);
           this.previewOpen.set(false);
           this.command = null;
           this.pollStarted = 0;
@@ -191,10 +229,35 @@ export class AdminPublicationWorkshopComponent {
   }
 
   selectProposal(proposal: WorkshopProposal): void {
+    this.selectedObligationId.set(null);
     this.selectedProposalId.set(
       proposal.id === this.data()?.proposal?.id ? null : proposal.id
     );
     this.previewOpen.set(true);
+  }
+
+  selectVariant(obligationId: string): void {
+    if (
+      this.proposal()?.editorialPreparation.variants.some(
+        (variant) => variant.obligationId === obligationId
+      )
+    )
+      this.selectedObligationId.set(obligationId);
+  }
+
+  variantLabel(obligationId: string, destination: string): string {
+    const obligation = this.dossier().commitment?.obligations.find(
+      (item) => item.id === obligationId
+    );
+    const destinationLabel =
+      this.t('destinations.' + destination) +
+      ' · ' +
+      this.targetLabel(obligationId);
+    return obligation
+      ? destinationLabel +
+          ' · ' +
+          this.t('passage', { ordinal: obligation.ordinal })
+      : destinationLabel;
   }
 
   missingLabel(code: string): string {

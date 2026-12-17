@@ -1,7 +1,7 @@
 # Administration et manette dans une sandbox locale
 
-La sandbox ouvre une seconde installation jetable : vraie API OpenG7, PostgreSQL
-privé en mémoire, Checkout Stripe simulé, courriels capturés et publications
+La sandbox ouvre une seconde installation locale : vraie API OpenG7, PostgreSQL
+privé, Checkout Stripe simulé, courriels capturés et publications
 sociales simulées. Elle ne lit pas `.env` et ne rejoint pas l'installation locale
 habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
 
@@ -89,9 +89,9 @@ Depuis la racine :
 yarn sandbox:admin
 ```
 
-Le lanceur construit les images, crée un projet Compose unique, applique les
-migrations sur sa base neuve et affiche deux URL sur `127.0.0.1` : administration
-et formulaire de contribution. Garder ce terminal ouvert.
+Le lanceur ouvre le projet Compose associé au dépôt, au daemon et au checkout
+Preflight choisi. Il applique les migrations en attente et affiche les adresses de
+l’administration et du formulaire sur `127.0.0.1`. Garder ce premier terminal ouvert.
 
 ### Relances et caches de construction
 
@@ -116,10 +116,18 @@ jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus
 Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
 la sandbox n’exécute aucune purge globale.
 
-Ces caches ne réutilisent ni les conteneurs, ni la base, ni les comptes ou paiements
-d’une session précédente. Les migrations sur une base neuve et les contrôles de
-santé restent exécutés à chaque lancement. Les fournisseurs restent simulés.
-Les Dockerfiles de l’installation habituelle et de production ne changent pas.
+Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affiche
+l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en
+reste propriétaire. Si les sources ont changé, y compris des modifications locales
+non commitées, le lanceur redémarre la pile et reconstruit les images concernées.
+Les ports, les deux bases et les fichiers des dossiers sont conservés. Si un port
+est occupé, le lancement s'arrête avant toute réinitialisation. Libérer le port
+pour garder les mêmes adresses, ou utiliser `yarn 6 --reassign-ports` pour
+remplacer uniquement les ports indisponibles en conservant les volumes. Un
+changement de port Web change l’origine du navigateur, et un changement de
+port du fournisseur d’identité change l’émetteur OIDC. Les captures
+Mailpit et l’état en mémoire du simulateur Stripe expirent au redémarrage. Les paiements
+fictifs déjà enregistrés dans Funding restent consultables.
 
 Dans l'administration, choisir la connexion par identité, puis le compte de test
 `owner` chez le fournisseur **Identité simulée**. L'API crée le propriétaire
@@ -314,11 +322,76 @@ le manifeste public et les réponses API ne sont pas remplacés par des fixtures
 
 ## Arrêter et limites
 
-Appuyer sur **Ctrl+C**, ou taper `stop` puis **Entrée** dans le terminal du lanceur.
-La commande fonctionne aussi lorsque son entrée standard est un pipe Windows.
-Il vérifie les labels du projet puis retire uniquement ses conteneurs et réseaux.
-La base et les médias de cette session disparaissent ; l'installation habituelle reste indépendante.
-Ne pas utiliser la sandbox pour conserver des dossiers ou des données personnelles.
+### Rattraper les bacs à sable abandonnés
+
+Au lancement, `yarn 6` affiche un aperçu des anciens projets admissibles sans les
+supprimer. Pour consulter cet aperçu sans démarrer une autre pile :
+
+```sh
+yarn 6 --cleanup-only
+```
+
+L’activation est explicite à chaque invocation :
+
+```sh
+yarn 6 --cleanup-stopped
+```
+
+Cette commande nettoie au maximum trois projets, puis lance la nouvelle sandbox.
+Pour nettoyer sans lancer une nouvelle installation :
+
+```sh
+yarn 6 --cleanup-only --cleanup-stopped
+```
+
+Le rattrapage exige un daemon Docker local, un nom de projet `og7-acceptance-UUID`
+et les labels exacts du projet et `org.openg7.admin-sandbox=true` sur **tous** ses
+conteneurs et réseaux. Chaque ressource doit avoir plus de sept jours, chaque
+conteneur doit être arrêté depuis plus de sept jours (ou créé sans démarrage), et
+aucun réseau ne doit avoir de connexion. Une date absente ou invalide, une ressource
+étrangère ou un conteneur actif exclut le projet. La session courante est exclue.
+
+L’état est relu avant suppression; une modification du périmètre annule son
+traitement. Les identifiants vérifiés sont retirés sans forcer l’arrêt. Les volumes,
+images, caches et autres installations sont conservés. Les couches inscriptibles
+des conteneurs supprimés disparaissent. La sortie horodatée indique le périmètre
+et le résultat, sans environnement ni secret. Un échec partiel arrête le rattrapage;
+relire `--cleanup-only` avant toute nouvelle tentative. Il n’y a ni purge globale,
+ni relance automatique d’une suppression incertaine.
+
+### Arrêt du lancement courant
+
+Une seule session interactive est conservée par checkout et daemon Docker local.
+La fermeture du terminal propriétaire ou de son entrée standard déclenche l’arrêt.
+**Ctrl+C** et `stop` puis **Entrée** restent disponibles, y compris dans un pipe Windows.
+Le lanceur vérifie les labels du projet, retire uniquement ses conteneurs et réseaux,
+puis vérifie leur disparition avant de libérer la session.
+Les volumes Docker du projet conservent les bases Funding et Preflight et les
+médias. Relancer `yarn 6` pour reprendre la simulation à la même adresse.
+**`yarn 6 --reset` efface les données de simulation de ce projet**, puis repart
+sur des bases vides. Réserver cette commande aux essais à recommencer.
+
+Le suivi local est enregistré sous `.local/admin-sandbox/sessions/`, sans
+identifiants d'accès. Le fichier local sous `.local/admin-sandbox/` contient les
+ports et les empreintes de construction. Le lanceur détient un canal local propre
+à sa session jusqu’à sa fermeture. Si le système réattribue son PID après un
+arrêt forcé, l’absence de ce canal permet de reprendre le projet enregistré.
+Deux lancements simultanés sont sérialisés. Aucun signal
+de terminaison n'est envoyé à un PID enregistré : un lanceur vivant reçoit une
+demande liée à son identifiant de session. S'il ne termine pas son nettoyage dans
+le délai, le nouveau lancement échoue au lieu de créer une pile supplémentaire.
+
+Un arrêt forcé, un crash ou l'arrêt de la machine peut empêcher le nettoyage
+immédiat. Au lancement interactif suivant, si le processus enregistré est mort,
+seul son projet est récupéré après vérification du daemon local et des labels de
+chaque ressource. Les conteneurs sont arrêtés puis retirés sans suppression forcée;
+les réseaux doivent être sans connexion. Volumes et images sont conservés. Un
+résultat incertain conserve le suivi pour vérification à la prochaine invocation.
+
+Les piles créées par l'ancien lanceur ne disposent pas de ce suivi : elles ne
+sont pas choisies arbitrairement comme session précédente. Leur rattrapage reste
+celui décrit ci-dessus. `--cleanup-only` ne remplace aucune session et `--verify`
+conserve une recette indépendante, sans lecteur concurrent de l'entrée standard.
 
 Si le nettoyage échoue, le lanceur conserve ses fichiers temporaires et signale
 leur emplacement. Vérifier le projet `og7-acceptance-…` affiché au démarrage avant

@@ -1,7 +1,11 @@
 # Suivi individuel et atelier de publication
 
-L’onglet Publication est un suivi individuel compact : état courant, exceptions,
-prestations promises, prochaine action et livraisons confirmées. Son ancien
+L’onglet Publication présente le parcours Preflight → Calendrier AI → Publications,
+une liste unique des prestations sociales et Web, puis les engagements contractuels,
+l’audit et la revue administrative, repliés par défaut. Les cartes ouvrent leurs
+espaces existants; le Calendrier AI cible la prestation sociale à examiner. Le
+compteur de réalisation repose uniquement sur les preuves qualifiées. Une
+prestation Web ne requiert aucun créneau social. Son ancien
 atelier administratif est remplacé intégralement. Preflight prépare les
 propositions privées; le Comptoir et Examiner accueillent leur traitement;
 Funding conserve les décisions et les moteurs de diffusion existants. Consulter
@@ -30,19 +34,19 @@ Transition, historique et retour : [transport commun](preflight-connector.md#tra
 | Présentation du dossier          | Funding Web : projection `admin-sponsorship-publication-monitor`, contrôleur de suivi et tiroir de détails |
 
 Les anciens blocs visuels ont les destinations suivantes. Les composants métier
-et leurs contrats restent réutilisés; les formulaires ne sont pas conservés dans
-des accordéons de Publication.
+et leurs contrats restent réutilisés; les engagements contractuels sont projetés
+dans leur accordéon, sans recopier leur formulaire.
 
-| Ancienne zone                                                 | Propriétaire dans le nouveau parcours                                                   |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Atelier, propositions complètes et adoption                   | Espace de préparation du Comptoir, `AdminPublicationWorkshopComponent`                  |
-| Contrôles administratifs et approbation du dossier            | Même espace, `AdminSponsorshipPreparationComponent`                                     |
-| Accord, qualification historique et ajustements               | Outils du dossier → Accord, `AdminSponsorshipCommitmentsComponent`, ouvert à la demande |
-| Réglages du profil, visibilité Web et suivi social déclaré    | Fiche et Médias, formulaire et workflow natifs                                          |
-| Édition et revue d’une prestation                             | Examiner sur l’obligation exacte                                                        |
-| Programmation, autorisation et incident de livraison          | Contrôleur et tiroir de livraison existants                                             |
-| Preuves et historique                                         | Détails de la prestation, Suivi des prestations et Historique                           |
-| Grandes synthèses, guide en six étapes et panneaux redondants | Retirés du suivi; aucune seconde procédure de validation                                |
+| Ancienne zone                                                 | Propriétaire dans le nouveau parcours                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Atelier, propositions complètes et adoption                   | Espace de préparation du Comptoir, `AdminPublicationWorkshopComponent`                |
+| Contrôles administratifs et approbation du dossier            | Même espace, `AdminSponsorshipPreparationComponent`                                   |
+| Accord, qualification historique et ajustements               | Engagements contractuels, `AdminSponsorshipCommitmentsComponent`, ouvert à la demande |
+| Réglages du profil, visibilité Web et suivi social déclaré    | Fiche et Médias, formulaire et workflow natifs                                        |
+| Édition et revue d’une prestation                             | Examiner sur l’obligation exacte                                                      |
+| Programmation, autorisation et incident de livraison          | Contrôleur et tiroir de livraison existants                                           |
+| Preuves et historique                                         | Détails de la prestation, Suivi des prestations et Historique                         |
+| Grandes synthèses, guide en six étapes et panneaux redondants | Retirés du suivi; aucune seconde procédure de validation                              |
 
 L’atelier Preflight ne compose pas de second panneau Calendrier AI. La consultation
 et la confirmation des créneaux restent dans le tiroir de la prestation du suivi
@@ -51,6 +55,42 @@ idempotente à réconcilier après un résultat incertain. L’atelier garde gé
 adoption, examen et approbation de préparation; il ne porte aucune autorisation
 de diffusion. Les préparations historiques du connecteur restent consultables,
 avec leur provenance distincte des propositions éditoriales de l’Atelier.
+
+L’espace ciblé sépare **Contenu** et **Contrôles et préparation**. Le paramètre
+`publicationPanel=controls` conserve la seconde vue au rechargement; sans ce
+paramètre, Contenu est la vue initiale. Le lien `#dossier-preparation` ouvre les
+contrôles et place le focus sur leur composant. Les deux composants restent
+montés pendant les changements d’onglet afin de conserver aperçu, sélection et
+commandes en cours. La navigation entre ces vues ne transmet aucune décision.
+Le retour depuis l’assistance conserve explicitement l’onglet des contrôles
+avant de restaurer la sélection et le focus sur le point examiné.
+
+Dans le dossier, sélectionner une prestation ouvre quatre rubriques repliées :
+contenu éditorial, créneau social, autorisation administrative et preuve de
+publication. La rubrique de créneau est absente pour le Web. Le panneau partage
+l’espace à partir de 1 100 px disponibles dans le composant; en dessous, il utilise
+le tiroir modal existant. Échap ferme le panneau et restitue le focus à la dernière
+prestation sélectionnée, y compris après un changement de largeur. Les autres
+tiroirs restent modaux par défaut. Le contrôleur de réservation demeure monté
+quand ses rubriques sont fermées; sa demande incertaine garde son identifiant
+jusqu’à réconciliation. Après ouverture des engagements, changer d’onglet conserve
+leur formulaire et ferme le détail de prestation. Ces navigations ne transmettent
+ni réservation, ni approbation, ni publication.
+
+Dans l’atelier complet, une sélection locale par identifiant d’obligation montre
+une seule variante. Destination, cible et passage restent explicites; changer
+de sélection ne lance aucune commande et conserve l’aperçu entre onglets. Une
+variante absente d’une nouvelle lecture cède la place à la première disponible.
+La simulation guidée conserve sa composition existante.
+
+La prochaine intervention est une priorité de présentation issue des capacités
+serveur : attente, relecture après erreur, génération disponible, aperçu, adoption,
+contrôles ou examen du brouillon sélectionné. Elle n’invente aucune admissibilité.
+L’adoption concerne toujours la proposition entière, même lorsqu’une seule variante
+est affichée; sa confirmation et sa portée restent inchangées. Les détails de
+mission, le contenu commun, les rappels de portée et la comparaison source sont
+repliés, tandis que simulation, obsolescence,
+informations manquantes et absence d’autorisation de publication restent visibles.
 
 ## Contrats et versions
 

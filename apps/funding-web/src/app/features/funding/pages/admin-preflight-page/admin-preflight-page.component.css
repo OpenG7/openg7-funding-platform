@@ -2,6 +2,39 @@
   display: block;
   min-width: 0;
 }
+.publication-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+  border-bottom: 1px solid var(--admin-border);
+}
+.publication-tabs button {
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--admin-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.publication-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--admin-gold);
+  color: var(--admin-text);
+  font-weight: 600;
+}
+.publication-tabs button:focus-visible,
+.publication-panel:focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: 3px;
+}
+.publication-panel {
+  min-width: 0;
+}
+.publication-panel[hidden] {
+  display: none;
+}
 .work-resume {
   display: flex;
   align-items: center;

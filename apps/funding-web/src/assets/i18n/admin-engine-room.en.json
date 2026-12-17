@@ -303,7 +303,7 @@
       "complete": "This journey’s steps are settled according to the latest observation.",
       "action_required": "A person needs to act to continue. Open the record’s journey.",
       "waiting": "The system is waiting for confirmation or processing. This view will check again.",
-      "blocked": "The journey is blocked. Examine the indicated step before retrying."
+      "blocked": "Review the blocked step before retrying."
     },
     "badge": "TEST BENCH · SYNTHETIC DATA",
     "title": "Simulation turbine",
@@ -352,7 +352,7 @@
         "paused": "Guidance paused"
       },
       "evidence": "Scenario evidence",
-      "unproven": "This reading does not establish that every scenario objective was met.",
+      "unproven": "Partial evidence: scenario not confirmed.",
       "unconfirmed": "The requested record could not be confirmed. Its type, amount and payment must match the retained request. Check the result before creating another order.",
       "reference": "Process overview · reference",
       "referenceHelp": "General reference: only the circuit steps above describe this record. Personal support does not follow the sponsorship journey.",

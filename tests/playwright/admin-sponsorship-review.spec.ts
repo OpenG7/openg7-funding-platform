@@ -17,7 +17,10 @@ import {
   approveCurrentModeration,
   completeModeration
 } from './support/moderation.js';
-import { openOtherPublicationDecisions } from './support/sponsorship-dossier.js';
+import {
+  openOtherPublicationDecisions,
+  openPublicationReview
+} from './support/sponsorship-dossier.js';
 
 const independentReviewMessage =
   'Cette décision nécessite la confirmation d’une autre personne habilitée. Les restrictions restent en place pendant cette revue indépendante.';
@@ -146,7 +149,8 @@ test.describe('Docker admin sponsorship review', () => {
     await openFixtureSponsorship(page, fixture.companyName);
 
     await openDossierTab(page, 'Publication');
-    await page
+    const decision = await openPublicationReview(page);
+    await decision
       .getByRole('button', { name: 'Accepter la commandite', exact: true })
       .click();
     await completeModeration(page);
@@ -167,7 +171,10 @@ test.describe('Docker admin sponsorship review', () => {
     await openFixtureSponsorship(page, fixture.companyName);
 
     await openDossierTab(page, 'Publication');
-    await page.getByRole('button', { name: 'Refuser', exact: true }).click();
+    const decision = await openPublicationReview(page);
+    await decision
+      .getByRole('button', { name: 'Refuser', exact: true })
+      .click();
     await page
       .getByLabel(/Justification interne/i)
       .fill('E2E Playwright: refus de test automatise.');
@@ -361,7 +368,10 @@ test.describe('Docker admin sponsorship review', () => {
     await openFixtureSponsorship(page, fixture.companyName);
 
     await openDossierTab(page, 'Publication');
-    await page.getByRole('button', { name: 'Refuser', exact: true }).click();
+    const decision = await openPublicationReview(page);
+    await decision
+      .getByRole('button', { name: 'Refuser', exact: true })
+      .click();
     await page
       .getByLabel(/Justification interne/i)
       .fill('E2E Playwright: refus avec remboursement deja traite.');

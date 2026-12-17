@@ -1,5 +1,24 @@
 {
+  "progressTitle": "Service delivery progress",
   "title": "Publication",
+  "workspace": {
+    "actionRequired": "Action required",
+    "groups": {
+      "social": "Social delivery",
+      "website": "Website visibility · no time slot"
+    },
+    "agreement": "Contractual commitments",
+    "audit": "Audit and evidence",
+    "adminReview": "Administrative review",
+    "content": "Editorial content",
+    "calendar": "Delivery time slot",
+    "calendarNotRequired": "No social time slot required",
+    "openCalendar": "View the calendar",
+    "authorization": "Administrative authorization",
+    "authorized": "Authorization recorded",
+    "authorizationPending": "Authorization to verify",
+    "proof": "Publication evidence"
+  },
   "overview": {
     "steps": "Publication stages",
     "received": "Proposals received",
@@ -130,7 +149,8 @@
     "noObservation": "No dated observation is available. Current visibility still needs verification.",
     "recordedSchedule": "Recorded schedule: {{date}} (Toronto)",
     "viewEvidence": "View evidence",
-    "emptyReferences": "No delivery evidence is recorded for this service."
+    "emptyReferences": "No delivery evidence is recorded for this service.",
+    "draftAvailable": "Draft available"
   },
   "close": "Close details",
   "proof": "Delivery evidence",

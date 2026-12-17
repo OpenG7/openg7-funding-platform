@@ -561,6 +561,7 @@ test('teardown rejects any container or network without both exact project and s
 
 test('sandbox cleanup inspects both resource kinds before its single scoped teardown', async () => {
   const events = [];
+  let removed = false;
   const owned = {
     'com.docker.compose.project': project,
     [sandboxLabel]: 'true'
@@ -569,6 +570,7 @@ test('sandbox cleanup inspects both resource kinds before its single scoped tear
     project,
     readDocker: (args) => {
       events.push(['read', ...args]);
+      if (removed) return '';
       if (args[0] === 'ps') return 'a'.repeat(12) + '\n' + 'b'.repeat(64);
       if (args[0] === 'network') return 'c'.repeat(12);
       assert.equal(args[0], 'inspect');
@@ -579,21 +581,42 @@ test('sandbox cleanup inspects both resource kinds before its single scoped tear
     },
     run: async (command, args) => {
       events.push(['mutate', command, ...args]);
+      removed = true;
     }
   });
   assert.deepEqual(
     events.map((event) => event[0]),
-    ['read', 'read', 'read', 'read', 'mutate']
+    ['read', 'read', 'read', 'read', 'mutate', 'read', 'read']
   );
   assert.equal(events[0].at(-1), `label=com.docker.compose.project=${project}`);
   assert.equal(events[2].at(-1), `label=com.docker.compose.project=${project}`);
-  assert.deepEqual(events.at(-1), [
+  assert.deepEqual(events[4], [
     'mutate',
     'docker',
     'compose',
     'down',
     '--remove-orphans'
   ]);
+});
+
+test('a successful Compose exit cannot hide resources left by an interrupted startup', async () => {
+  const owned = {
+    'com.docker.compose.project': project,
+    [sandboxLabel]: 'true'
+  };
+  let mutations = 0;
+  await assert.rejects(
+    cleanupSandboxResources({
+      project,
+      readDocker: (args) =>
+        args[0] === 'inspect' ? JSON.stringify(owned) : 'a'.repeat(12),
+      run: async () => {
+        mutations++;
+      }
+    }),
+    /cleanup left resources/
+  );
+  assert.equal(mutations, 1);
 });
 
 test('sandbox cleanup refuses foreign or uninspectable resources before any mutation', async (t) => {
@@ -758,20 +781,24 @@ test('a stop line from a pipe releases the interactive lifetime and performs cle
   }
 });
 
-test('ending stdin or detaching its listener never requests a sandbox shutdown', async () => {
-  for (const end of [false, true]) {
+test('closing stdin stops the sandbox once while detaching its listener does not request shutdown', async () => {
+  for (const ending of ['end', 'close', 'error', 'stop-and-end', 'detach']) {
     const input = new PassThrough();
     let stops = 0;
     const detach = listenForSandboxStop(input, () => {
       stops++;
     });
-    if (end) input.end('ordinary input\n');
+    if (ending === 'end') input.end('ordinary input\n');
+    else if (ending === 'close') input.destroy();
+    else if (ending === 'error')
+      input.destroy(new Error('Synthetic input failure'));
+    else if (ending === 'stop-and-end') input.end('stop\nstop\n');
     else {
       detach();
       input.write('stop\n');
     }
     await new Promise((done) => setImmediate(done));
-    assert.equal(stops, 0);
+    assert.equal(stops, ending === 'detach' ? 0 : 1);
     detach();
     input.destroy();
   }
@@ -967,6 +994,8 @@ test('sandbox CLI help and rejected options run without a Docker daemon or inher
   assert.match(stdout, /line stop/);
   assert.match(stdout, /Relative checkout paths/);
   for (const [args, expected] of [
+    [['--reset', '--verify'], /Unknown sandbox option/],
+    [['--reset', '--cleanup-only'], /Unknown sandbox option/],
     [['--preflight-root'], /requires a local checkout path/],
     [['--preflight-root', '--verify'], /requires a local checkout path/],
     // A relative Funding path must resolve before manifest validation, without Docker.

@@ -176,7 +176,7 @@ export function registerSponsorshipCommitmentTests(context: Context): void {
       await expect(
         page.locator('[data-og7="publication-terms-toggle"]')
       ).toHaveText(
-        locale === 'en' ? 'Services to document' : 'Prestations à documenter'
+        locale === 'en' ? 'Contractual commitments' : 'Engagements contractuels'
       );
       await expect(
         panel.locator('[data-og7="commitments-benefit-channel"]')
@@ -233,7 +233,7 @@ export function registerSponsorshipCommitmentTests(context: Context): void {
       await expect(
         page.locator('[data-og7="publication-terms-toggle"]')
       ).toHaveText(
-        locale === 'en' ? 'Agreed services' : 'Prestations convenues'
+        locale === 'en' ? 'Contractual commitments' : 'Engagements contractuels'
       );
       expect(
         base.calls.filter(

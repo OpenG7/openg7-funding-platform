@@ -145,6 +145,7 @@ export function preparationReturnOrigin(
     params.set('view', 'publication');
     params.set('workshopSponsorshipId', receipt.contributionId);
     params.set('publicationReturn', receipt.contributionId);
+    params.set('publicationPanel', 'controls');
   }
   const query = params.toString();
   return {

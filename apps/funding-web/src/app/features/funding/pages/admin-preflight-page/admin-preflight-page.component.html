@@ -50,25 +50,74 @@
               {{ 'admin.preflight.publicationOwner.unavailable' | translate }}
             </p>
           }
-          <p>{{ dossier.reference }}</p>
-          <h2 class="sr-only">
-            {{ 'admin.preflight.publicationOwner.proposals' | translate }}
-          </h2>
-          <openg7-admin-publication-workshop
-            [dossier]="dossier"
-            (changed)="loadPublicationOwner(true)"
-          />
-          <h2 id="publication-owner-controls-title" class="sr-only">
-            {{ 'admin.preflight.publicationOwner.controls' | translate }}
-          </h2>
-          <openg7-admin-sponsorship-preparation
-            #publicationPreparation
-            aria-labelledby="publication-owner-controls-title"
-            id="dossier-preparation"
-            tabindex="-1"
-            [contributionId]="dossier.contributionId"
-            [refreshKey]="dossier.version"
-          />
+          <p class="publication-dossier-identity">
+            <strong>{{ dossier.companyName || dossier.reference }}</strong>
+            @if (dossier.companyName) {
+              <span> · {{ dossier.reference }}</span>
+            }
+          </p>
+          <div
+            class="publication-tabs"
+            role="tablist"
+            [attr.aria-label]="
+              'admin.preflight.publicationOwner.workspace' | translate
+            "
+            data-og7="publication-workspace-tabs"
+          >
+            @for (panel of publicationPanels; track panel) {
+              <button
+                #publicationTab
+                type="button"
+                role="tab"
+                [id]="'publication-tab-' + panel"
+                [attr.aria-controls]="'publication-panel-' + panel"
+                [attr.aria-selected]="publicationPanel() === panel"
+                [tabIndex]="publicationPanel() === panel ? 0 : -1"
+                (click)="selectPublicationPanel(panel)"
+                (keydown)="publicationTabKey($event, panel)"
+              >
+                {{
+                  'admin.preflight.publicationOwner.tabs.' + panel | translate
+                }}
+              </button>
+            }
+          </div>
+          <section
+            class="publication-panel"
+            id="publication-panel-content"
+            role="tabpanel"
+            aria-labelledby="publication-tab-content"
+            [hidden]="publicationPanel() !== 'content'"
+            tabindex="0"
+          >
+            <h2 class="sr-only">
+              {{ 'admin.preflight.publicationOwner.proposals' | translate }}
+            </h2>
+            <openg7-admin-publication-workshop
+              [dossier]="dossier"
+              (changed)="loadPublicationOwner(true)"
+            />
+          </section>
+          <section
+            class="publication-panel"
+            id="publication-panel-controls"
+            role="tabpanel"
+            aria-labelledby="publication-tab-controls"
+            [hidden]="publicationPanel() !== 'controls'"
+            tabindex="0"
+          >
+            <h2 id="publication-owner-controls-title" class="sr-only">
+              {{ 'admin.preflight.publicationOwner.controls' | translate }}
+            </h2>
+            <openg7-admin-sponsorship-preparation
+              #publicationPreparation
+              aria-labelledby="publication-owner-controls-title"
+              id="dossier-preparation"
+              tabindex="-1"
+              [contributionId]="dossier.contributionId"
+              [refreshKey]="dossier.version"
+            />
+          </section>
         } @else {
           <p [attr.role]="workshopState() === 'loading' ? 'status' : 'alert'">
             {{

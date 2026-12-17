@@ -46,7 +46,7 @@ test('a dossier return preserves its Preflight publication owner without unrelat
     issueId
   );
   assert.deepEqual(origin, {
-    url: `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${contributionId}&publicationReturn=${contributionId}`,
+    url: `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${contributionId}&publicationReturn=${contributionId}&publicationPanel=controls`,
     contributionId,
     issueId,
     kind: 'dossier',

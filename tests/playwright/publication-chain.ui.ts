@@ -1,6 +1,7 @@
 import type {
   CalendarAiConfirmRequest,
-  CalendarAiJobView
+  CalendarAiJobView,
+  PublicationWorkshopState
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
@@ -11,6 +12,98 @@ import {
 } from './support/engine-room.js';
 
 export function registerPublicationChainTests() {
+  for (const locale of ['fr-CA', 'en']) {
+    test(`Publication chain explains blocked obligations and exposes diagnostics on demand in ${locale}`, async ({
+      page
+    }) => {
+      await engineRoomFixture(page, 'cookie');
+      await page.route('**/api/admin/auth/current', (route) =>
+        route.fulfill({
+          json: {
+            id: 'synthetic-reader',
+            role: 'reader',
+            expiresAt: '2099-01-01T00:00:00Z'
+          }
+        })
+      );
+      await page.addInitScript(
+        (language) => localStorage.setItem('openg7.language', language),
+        locale
+      );
+      const errors = ['preflight_scope_mismatch', 'calendar_unavailable'];
+      const ids = [engineSponsorId, engineDeliveryId];
+      await page.route(
+        '**/api/admin/sponsorships/publication-workshop**',
+        (route) =>
+          route.fulfill({
+            json: {
+              contributionId: engineSponsorId,
+              enabled: true,
+              canPrepare: false,
+              canAdopt: false,
+              sourceVersion: null,
+              sourceSnapshotDigest: null,
+              mission: null,
+              proposal: null,
+              history: [],
+              calendarAi: {
+                available: true,
+                partial: false,
+                jobs: errors.map((errorCode, i) => ({
+                  id: ids[i],
+                  contributionId: engineSponsorId,
+                  obligationIds: [ids[i]],
+                  state: 'blocked',
+                  errorCode,
+                  simulated: true,
+                  slots: []
+                }))
+              }
+            } satisfies PublicationWorkshopState
+          })
+      );
+      await page.goto(
+        '/admin/fundraiser/engine-room?engine=calendar&sponsorshipId=' +
+          engineSponsorId
+      );
+      const french = locale === 'fr-CA';
+      const messages = french
+        ? [
+            'Le périmètre de la réponse Preflight',
+            'Le calendrier n’a pas pu proposer de créneau'
+          ]
+        : [
+            'The Preflight response scope',
+            'The calendar could not propose a slot'
+          ];
+      for (const [i, id] of ids.entries()) {
+        const row = page.locator(
+          `[data-og7="calendar-obligation"][data-og7-id="${id}"]`
+        );
+        await expect(row.locator('strong')).toHaveText(
+          (french ? 'Prestation ' : 'Publication obligation ') + (i + 1)
+        );
+        await expect(row.getByText(messages[i])).toBeVisible();
+        const code = row.getByText(errors[i], { exact: true });
+        await expect(code).toBeHidden();
+        await row.locator('summary').press('Enter');
+        await expect(code).toBeVisible();
+        await expect(row.getByText(id, { exact: true })).toBeVisible();
+      }
+      await page.goto(
+        '/admin/fundraiser/publications/calendar?sponsorshipId=' +
+          engineSponsorId +
+          '&obligationId=' +
+          ids[1]
+      );
+      const scoped = page.locator('[data-og7="calendar-obligation"]');
+      await expect(scoped).toHaveCount(1);
+      await expect(scoped).toHaveAttribute('data-og7-id', ids[1]);
+      await expect(scoped.locator('strong')).toHaveText(
+        french ? 'Prestation 2' : 'Publication obligation 2'
+      );
+    });
+  }
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440])
       test(`Publication chain confirms exact dates and reconciles a lost response in ${locale} at ${width}`, async ({

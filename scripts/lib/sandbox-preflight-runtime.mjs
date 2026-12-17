@@ -62,14 +62,24 @@ export function sandboxRuntimeHost(
 
 /** Owned by one sandbox launcher, never by a browser-selected project or .env. */
 export async function startSandboxPreflightRuntime(
-  { root, project, envFile, temporary, context, expectedEndpoint, env },
+  {
+    root,
+    project,
+    envFile,
+    temporary,
+    context,
+    expectedEndpoint,
+    env,
+    persistent
+  },
   run = dockerCommand
 ) {
   const compose = sandboxComposeArgs({
     root,
     project,
     envFile,
-    preflight: true
+    preflight: true,
+    persistent
   });
   if (
     !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/.test(context ?? '') ||

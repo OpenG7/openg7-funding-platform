@@ -1,5 +1,24 @@
 {
+  "progressTitle": "Progression des prestations",
   "title": "Publication",
+  "workspace": {
+    "actionRequired": "Intervention requise",
+    "groups": {
+      "social": "Diffusion sociale",
+      "website": "Visibilité Web · sans créneau"
+    },
+    "agreement": "Engagements contractuels",
+    "audit": "Audit et preuves",
+    "adminReview": "Revue administrative",
+    "content": "Contenu éditorial",
+    "calendar": "Créneau de diffusion",
+    "calendarNotRequired": "Aucun créneau social requis",
+    "openCalendar": "Consulter le calendrier",
+    "authorization": "Autorisation administrative",
+    "authorized": "Autorisation enregistrée",
+    "authorizationPending": "Autorisation à vérifier",
+    "proof": "Preuve de publication"
+  },
   "overview": {
     "steps": "Étapes de publication",
     "received": "Propositions reçues",
@@ -130,7 +149,8 @@
     "noObservation": "Aucune observation datée. La visibilité actuelle reste à vérifier.",
     "recordedSchedule": "Horaire enregistré : {{date}} (Toronto)",
     "viewEvidence": "Consulter la preuve",
-    "emptyReferences": "Aucune preuve de livraison enregistrée pour cette prestation."
+    "emptyReferences": "Aucune preuve de livraison enregistrée pour cette prestation.",
+    "draftAvailable": "Brouillon disponible"
   },
   "close": "Fermer les détails",
   "proof": "Preuve de livraison",

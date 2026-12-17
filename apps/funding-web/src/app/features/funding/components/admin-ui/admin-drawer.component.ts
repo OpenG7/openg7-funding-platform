@@ -16,17 +16,20 @@ import {
   type AdminIconName
 } from './admin-icon.component.js';
 
-/** Presentation molecule: accessible modal shell, with no router or business client. */
+/** Accessible modal shell, optionally docked beside its workspace. */
 @Component({
   selector: 'openg7-admin-drawer',
   standalone: true,
   imports: [AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.docked-host]': 'docked()' },
   template: `
     <dialog
       #dialog
       [attr.aria-label]="title()"
       [class.wide]="wide()"
+      [class.docked]="docked()"
+      [attr.aria-modal]="docked() ? 'false' : 'true'"
       [class.industrial]="appearance() === 'industrial'"
       [attr.data-og7-appearance]="appearance()"
       [class.fixed-footer]="fixedFooter()"
@@ -79,6 +82,8 @@ export class AdminDrawerComponent {
   readonly closeLabel = input.required<string>();
   readonly busy = input(false);
   readonly wide = input(false);
+  readonly docked = input(false);
+  readonly restoreFocusTo = input<HTMLElement | null>(null);
   readonly appearance = input<'default' | 'industrial'>('default');
   readonly fixedFooter = input(false);
   readonly closed = output<void>();
@@ -93,27 +98,39 @@ export class AdminDrawerComponent {
   constructor() {
     afterRenderEffect(() => {
       const element = this.dialog().nativeElement;
-      if (this.opened() && !element.open) {
-        this.opener = this.document.activeElement as HTMLElement | null;
+      if (
+        element.open &&
+        this.opened() &&
+        element.matches(':modal') === this.docked()
+      ) {
         this.releaseModalFocus?.();
-        this.releaseModalFocus = ownModalFocus(this.document, element);
+        this.releaseModalFocus = null;
+        element.close();
+      }
+      if (this.opened() && !element.open) {
+        this.opener ??= this.document.activeElement as HTMLElement | null;
+        this.releaseModalFocus?.();
+        this.releaseModalFocus = this.docked()
+          ? null
+          : ownModalFocus(this.document, element);
         try {
-          element.showModal();
+          if (this.docked()) element.show();
+          else element.showModal();
         } catch (error) {
-          this.releaseModalFocus();
+          this.releaseModalFocus?.();
           this.releaseModalFocus = null;
           throw error;
         }
         this.closeButton().nativeElement.focus();
       } else if (!this.opened() && (element.open || this.releaseModalFocus)) {
-        const restore = this.releaseModalFocus?.() ?? false;
+        const restore = this.releaseModalFocus?.() ?? true;
         this.releaseModalFocus = null;
         if (element.open) element.close();
         this.restoreFocus(restore);
       }
     });
     inject(DestroyRef).onDestroy(() => {
-      const restore = this.releaseModalFocus?.() ?? false;
+      const restore = this.releaseModalFocus?.() ?? true;
       this.releaseModalFocus = null;
       if (this.opener) this.dialog().nativeElement.close();
       this.restoreFocus(restore);
@@ -131,7 +148,7 @@ export class AdminDrawerComponent {
       this.requestClose(event);
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || this.docked()) return;
     const controls = Array.from(
       this.dialog().nativeElement.querySelectorAll<HTMLElement>(
         'a[href], button, input, textarea, select, summary, [tabindex]'
@@ -165,7 +182,7 @@ export class AdminDrawerComponent {
 
   private restoreFocus(restore = true): void {
     if (!this.opener) return;
-    const opener = this.opener;
+    const opener = this.restoreFocusTo() ?? this.opener;
     this.opener = null;
     if (!restore) return;
     if (opener.isConnected && !opener.matches(':disabled')) opener.focus();

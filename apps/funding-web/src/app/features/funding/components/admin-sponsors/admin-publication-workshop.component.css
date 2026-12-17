@@ -148,8 +148,57 @@ dd {
 }
 .variants {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+.next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border-inline-start: 3px solid var(--admin-gold);
+  background: var(--admin-bg);
+}
+.next-action > div {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.next-action p {
+  margin-top: 0.4rem;
+}
+.mission-status {
+  color: var(--admin-muted);
+  font-size: 0.85rem;
+}
+.next-action a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.variant-selector {
+  display: grid;
+  gap: 0.5rem;
+}
+.variant-selector select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+  background: var(--admin-panel);
+  color: var(--admin-text);
+  font: inherit;
+}
+.variant-selector select:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 3px;
+}
+.technical-details {
+  margin-block: 0.75rem;
+  border-block: 1px solid var(--admin-border);
 }
 .variant {
   display: grid;
@@ -165,19 +214,13 @@ dd {
   justify-self: start;
 }
 .assistant {
-  display: grid;
-  align-content: start;
-  gap: 0.75rem;
   border-inline-start: 1px solid var(--admin-border);
   padding-inline-start: 1.2rem;
-}
-.assistant > openg7-admin-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--admin-gold, #e6b65a);
+  align-self: start;
 }
 .assistant p {
   font-size: 0.85rem;
+  margin-top: 0.75rem;
 }
 summary {
   cursor: pointer;
@@ -188,6 +231,11 @@ summary {
 .versions,
 .source-facts {
   border-top: 1px solid var(--admin-border);
+}
+.source-facts > p {
+  margin-top: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .versions ol {
   margin: 0.4rem 0 0;

@@ -1,595 +1,187 @@
 <ng-template #decisionSlot
   ><ng-content select="[publicationDecision]"
 /></ng-template>
-<section class="publication-monitor" data-og7="publication-monitor">
-  <header class="monitor-heading" data-og7="publication-identity">
-    @if (!embedded()) {
-      <span class="heading-icon"><openg7-admin-icon name="building" /></span>
-    }
-    <div>
+<div
+  class="publication-workspace"
+  [class.has-docked-detail]="dockedDetails() && !!selected()"
+>
+  <section class="publication-monitor" data-og7="publication-monitor">
+    <header class="monitor-heading" data-og7="publication-identity">
       @if (!embedded()) {
-        <p class="publication-eyebrow">{{ t('title') }}</p>
+        <span class="heading-icon"><openg7-admin-icon name="building" /></span>
       }
-      <h2 id="publication-monitor-title">
-        {{
-          embedded()
-            ? t('title')
-            : currentDossier().companyName || t('unnamedSponsor')
-        }}
-      </h2>
-      <p [class.sr-only]="embedded()">
-        {{ currentDossier().reference }} <span aria-hidden="true">·</span>
-        {{ t('dossierType') }}
-      </p>
-    </div>
-  </header>
-
-  @if (!accessDenied()) {
-    <ol
-      class="publication-steps"
-      data-og7="publication-steps"
-      [attr.aria-label]="t('overview.steps')"
-    >
-      <li
-        [attr.aria-current]="currentStage() === 1 ? 'step' : null"
-        [attr.data-state]="
-          currentStage() === 1
-            ? 'current'
-            : preparationReceived()
-              ? 'complete'
-              : 'unknown'
-        "
-      >
-        <strong>1 <span>Preflight</span></strong>
-        <span>{{
-          t(preparationReceived() ? 'overview.received' : 'overview.preparing')
-        }}</span>
-      </li>
-      <li
-        [attr.aria-current]="currentStage() === 2 ? 'step' : null"
-        [attr.data-state]="
-          currentStage() === 2
-            ? 'current'
-            : calendarComplete()
-              ? 'complete'
-              : 'unknown'
-        "
-      >
-        <strong
-          >2 <span>{{ t('overview.calendar') }}</span></strong
-        >
-        <span>{{
-          calendarRows().length
-            ? t('overview.reservations', {
-                done: reservedCount(),
-                total: calendarRows().length
-              })
-            : t('overview.notObserved')
-        }}</span>
-        @if (calendarObservation()?.partial) {
-          <span>{{ t('overview.partial') }}</span>
+      <div>
+        @if (!embedded()) {
+          <p class="publication-eyebrow">{{ t('title') }}</p>
         }
-      </li>
-      <li
-        [attr.aria-current]="currentStage() === 3 ? 'step' : null"
-        [attr.data-state]="
-          monitor().complete
-            ? 'complete'
-            : currentStage() === 3
-              ? 'current'
-              : 'waiting'
-        "
-      >
-        <strong
-          >3 <span>{{ t('overview.publications') }}</span></strong
-        >
-        <span>{{
-          t(
-            monitor().complete
-              ? 'overview.delivered'
-              : currentStage() < 3
-                ? 'overview.waiting'
-                : 'overview.authorization'
-          )
-        }}</span>
-      </li>
-    </ol>
-  }
+        <h2 id="publication-monitor-title">
+          {{
+            embedded()
+              ? t('title')
+              : currentDossier().companyName || t('unnamedSponsor')
+          }}
+        </h2>
+        <p [class.sr-only]="embedded()">
+          {{ currentDossier().reference }} <span aria-hidden="true">·</span>
+          {{ t('dossierType') }}
+        </p>
+      </div>
+    </header>
 
-  @if (!accessDenied()) {
-    @if (attentionCode(); as code) {
-      <aside
-        class="publication-attention"
-        data-og7="publication-monitor-blockers"
-        role="note"
+    @if (!accessDenied()) {
+      <ol
+        class="publication-steps"
+        data-og7="publication-steps"
+        [attr.aria-label]="t('overview.steps')"
       >
-        <openg7-admin-icon name="info" />
-        <div>
-          <h3>{{ t('analysis.attention') }}</h3>
-          <p>{{ warning(code) }}</p>
-        </div>
-        @if (isSourceIssue(code)) {
+        <li
+          [attr.data-state]="
+            preflightIssue()
+              ? 'attention'
+              : preparationReceived()
+                ? 'complete'
+                : currentStage() === 1
+                  ? 'current'
+                  : 'unknown'
+          "
+          [attr.aria-current]="currentStage() === 1 ? 'step' : null"
+        >
           <a
-            [routerLink]="blockerPath(code)"
-            [queryParams]="blockerParams(code)"
-            [fragment]="blockerFragment(code)"
-          >
-            {{ t('resolveSource') }}<openg7-admin-icon name="arrow" />
-          </a>
-        } @else {
+            [routerLink]="deskPath"
+            [queryParams]="workshopParams()"
+            data-og7="publication-stage-preflight"
+            ><openg7-admin-icon
+              [name]="preparationReceived() ? 'check' : 'publications'" /><span
+              ><strong>Preflight</strong
+              ><span>{{
+                t(
+                  preflightIssue()
+                    ? 'state.' + preflightIssue()!.status
+                    : preparationPreflightState() !== 'configured'
+                      ? 'automatic.states.' + preparationPreflightState()
+                      : preparationReceived()
+                        ? 'overview.received'
+                        : 'overview.preparing'
+                )
+              }}</span></span
+            ><openg7-admin-icon name="arrow"
+          /></a>
+        </li>
+        <li
+          [attr.data-state]="
+            calendarIssue()
+              ? 'attention'
+              : calendarComplete()
+                ? 'complete'
+                : currentStage() === 2
+                  ? 'current'
+                  : 'unknown'
+          "
+          [attr.aria-current]="currentStage() === 2 ? 'step' : null"
+        >
           <button
             type="button"
-            class="details-link"
-            data-og7="publication-attention-analysis"
-            (click)="openAnalysis()"
+            data-og7="publication-stage-calendar"
+            [disabled]="!socialRows().length"
+            (click)="openCalendar()"
           >
-            {{ t('analysis.open') }}<openg7-admin-icon name="arrow" />
+            <openg7-admin-icon name="calendar" /><span
+              ><strong>{{ t('overview.calendar') }}</strong
+              ><span>{{
+                t(
+                  !socialRows().length
+                    ? 'workspace.calendarNotRequired'
+                    : calendarRows().length
+                      ? 'overview.reservations'
+                      : 'overview.notObserved',
+                  { done: reservedCount(), total: calendarRows().length }
+                )
+              }}</span>
+              @if (calendarObservation()?.partial) {
+                <span>{{ t('overview.partial') }}</span>
+              }
+              @if (uncertainReservation()) {
+                <span>{{ t('overview.uncertainStatus') }}</span>
+              } @else if (calendarIssue()) {
+                <span>{{ t('workspace.actionRequired') }}</span>
+              }</span
+            ><openg7-admin-icon name="arrow" />
           </button>
-        }
-      </aside>
-    }
-    @if (tracking.error() || scheduling.error()) {
-      <p
-        class="publication-read-warning"
-        role="status"
-        data-og7="publication-tracking-warning"
-      >
-        <openg7-admin-icon name="info" />{{ t('analysis.readUnavailable') }}
-        <button type="button" class="details-link" (click)="openAnalysis()">
-          {{ t('analysis.open') }}
-        </button>
-      </p>
-    }
-    @if (currentDossier().reviewStatus !== 'approved') {
-      <div class="publication-decision-slot">
-        <ng-container [ngTemplateOutlet]="decisionSlot" />
-      </div>
+        </li>
+        <li
+          [attr.data-state]="
+            deliveryIssue()
+              ? 'attention'
+              : monitor().complete
+                ? 'complete'
+                : currentStage() === 3
+                  ? 'current'
+                  : 'waiting'
+          "
+          [attr.aria-current]="currentStage() === 3 ? 'step' : null"
+        >
+          <a
+            [routerLink]="automationPath"
+            [queryParams]="{ sponsorshipId: dossier().contributionId }"
+            data-og7="publication-stage-delivery"
+            ><openg7-admin-icon name="publications" /><span
+              ><strong>{{ t('overview.publications') }}</strong
+              ><span>{{
+                t(
+                  deliveryIssue()
+                    ? 'workspace.actionRequired'
+                    : monitor().complete
+                      ? 'overview.delivered'
+                      : currentStage() < 3
+                        ? 'overview.waiting'
+                        : 'overview.authorization'
+                )
+              }}</span></span
+            ><openg7-admin-icon name="arrow"
+          /></a>
+        </li>
+      </ol>
     }
 
-    @if (
-      !reviewPending() &&
-      (!attentionCode() || !isSourceIssue(attentionCode()!)) &&
-      !tracking.error() &&
-      !scheduling.error() &&
-      nextRow()
-    ) {
-      <section
-        class="publication-next"
-        data-og7="publication-next-action"
-        [attr.aria-label]="t('overview.next')"
-      >
-        <div>
-          <p class="publication-eyebrow">{{ t('overview.next') }}</p>
-          <h3>
+    @if (!accessDenied()) {
+      @if (tracking.error() || scheduling.error()) {
+        <p
+          class="publication-read-warning"
+          role="status"
+          data-og7="publication-tracking-warning"
+        >
+          <openg7-admin-icon name="info" />{{ t('analysis.readUnavailable') }}
+          <button type="button" class="details-link" (click)="openAnalysis()">
+            {{ t('workspace.audit') }}
+          </button>
+        </p>
+      }
+      <section class="services" aria-labelledby="publication-services-title">
+        <div class="services-heading">
+          <h3 id="publication-services-title">
             {{
-              t(
-                uncertainReservation()
-                  ? 'overview.uncertainTitle'
-                  : calendarNext()
-                    ? 'overview.calendarAction'
-                    : 'overview.serviceAction'
-              )
+              agreementKnown()
+                ? t('services', { count: monitor().total })
+                : t('servicesUnknown')
             }}
           </h3>
-          <p>
-            {{
-              t(
-                uncertainReservation()
-                  ? 'overview.uncertainHelp'
-                  : 'overview.separate'
-              )
-            }}
-          </p>
-        </div>
-        <button
-          class="admin-button admin-button--primary"
-          type="button"
-          data-og7="publication-next-open"
-          [disabled]="busy()"
-          (click)="nextDetails()"
-        >
-          {{
-            t(
-              uncertainReservation()
-                ? 'overview.uncertainAction'
-                : calendarNext()
-                  ? 'overview.examineDates'
-                  : 'overview.examineService'
-            )
-          }}<openg7-admin-icon name="arrow" />
-        </button>
-      </section>
-    }
-    <section class="services" aria-labelledby="publication-services-title">
-      <h3 id="publication-services-title">
-        {{
-          agreementKnown()
-            ? t('services', { count: monitor().total })
-            : t('servicesUnknown')
-        }}
-      </h3>
-      <table
-        class="service-list"
-        [attr.aria-labelledby]="'publication-services-title'"
-      >
-        <thead>
-          <tr>
-            <th scope="col">{{ t('overview.service') }}</th>
-            <th scope="col">{{ t('overview.format') }}</th>
-            <th scope="col">{{ t('overview.date') }}</th>
-            <th scope="col">{{ t('overview.status') }}</th>
-            <th scope="col">
-              <span class="sr-only">{{ t('details') }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of monitor().rows; track row.obligation.id) {
-            <tr
-              class="service-row"
-              data-og7="publication-service"
-              [attr.data-og7-id]="row.obligation.id"
-              [attr.data-state]="row.status"
-            >
-              <th scope="row">
-                <div class="service-identity">
-                  <span
-                    class="destination-icon"
-                    [class.social]="row.obligation.channel !== 'website'"
-                  >
-                    @if (row.obligation.channel === 'facebook') {
-                      <span class="brand-letter" aria-hidden="true">f</span>
-                    } @else if (row.obligation.channel === 'linkedin') {
-                      <span class="brand-in" aria-hidden="true">in</span>
-                    } @else {
-                      <openg7-admin-icon [name]="icon(row)" />
-                    }
-                  </span>
-                  <div class="service-copy">
-                    <h4>{{ t('channel.' + row.obligation.channel) }}</h4>
-                    <p class="service-meta">
-                      {{
-                        row.obligation.target === 'openg20'
-                          ? 'OpenG20'
-                          : 'OpenG7'
-                      }}
-                      &middot;
-                      {{
-                        t('passage', {
-                          number: row.obligation.ordinal,
-                          count: row.occurrenceCount
-                        })
-                      }}
-                    </p>
-                  </div>
-                </div>
-              </th>
-              <td [attr.data-label]="t('overview.format')">
-                {{
-                  row.obligation.channel === 'website'
-                    ? t('overview.webFormat')
-                    : ('admin.commitments.formats.' +
-                        (row.obligation.format ?? 'unknown') | translate)
-                }}
-              </td>
-              <td [attr.data-label]="t('overview.date')">
-                @if (rowDate(row); as at) {
-                  <time [attr.datetime]="at">{{
-                    date(at, row.calendar?.slot?.timezone)
-                  }}</time>
-                  @if (row.calendar?.slot?.timezone; as timezone) {
-                    <small>{{ timezone }}</small>
-                  }
-                  @if (row.evidence) {
-                    <small>{{ t('delivered') }}</small>
-                  }
-                } @else {
-                  <span>{{
-                    t(
-                      row.obligation.channel === 'website'
-                        ? 'overview.noDate'
-                        : 'overview.notScheduled'
-                    )
-                  }}</span>
-                }
-              </td>
-              <td [attr.data-label]="t('overview.status')">
-                <span
-                  class="status-badge"
-                  [attr.data-state]="
-                    uncertainReservation()?.obligationId === row.obligation.id
-                      ? 'exception'
-                      : row.status
-                  "
-                  [attr.data-tone]="
-                    serviceState(row).startsWith('awaiting_') ? 'neutral' : null
-                  "
-                  ><openg7-admin-icon
-                    [name]="
-                      serviceState(row).startsWith('awaiting_')
-                        ? 'clock'
-                        : row.status === 'delivered'
-                          ? 'check'
-                          : ['exception', 'obsolete', 'partial'].includes(
-                                row.status
-                              )
-                            ? 'warning'
-                            : 'clock'
-                    "
-                  />{{
-                    t(
-                      uncertainReservation()?.obligationId === row.obligation.id
-                        ? 'overview.uncertainStatus'
-                        : serviceState(row).startsWith('calendar_')
-                          ? 'overview.' + serviceState(row)
-                          : row.status === 'proposal'
-                            ? 'proposalAvailable'
-                            : 'state.' + serviceState(row)
-                    )
-                  }}</span
-                >
-              </td>
-              <td class="service-actions">
-                <button
-                  class="details-link"
-                  type="button"
-                  data-og7="publication-service-details"
-                  (click)="details(row)"
-                >
-                  {{ t('details') }}<openg7-admin-icon name="arrow" />
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      @if (!monitor().rows.length) {
-        <div class="empty-state" data-og7="publication-monitor-empty">
-          <openg7-admin-icon name="publications" />
-          <p>{{ t('help.' + monitor().state) }}</p>
-          @if (
-            monitor().agreementState === 'agreement_unknown' ||
-            monitor().agreementState === 'agreement_unconfirmed'
-          ) {
-            <a
-              class="admin-button"
-              [routerLink]="sponsorsPath"
-              [queryParams]="ownerParams('publication')"
-              fragment="dossier-agreement"
-              >{{ t('links.agreement') }}</a
-            >
-          }
-        </div>
-      }
-    </section>
-  }
-
-  @if (!accessDenied()) {
-    @if (
-      currentDossier().reviewStatus === 'approved' &&
-      reviewDecisionState() !== null
-    ) {
-      <details
-        class="publication-review"
-        data-og7="publication-recorded-review"
-        [open]="reviewDecisionState() !== 'idle'"
-      >
-        <summary>{{ t('overview.recordedReview') }}</summary>
-        <ng-container [ngTemplateOutlet]="decisionSlot" />
-      </details>
-    }
-    <details
-      class="publication-analysis"
-      data-og7="publication-analysis"
-      #analysisPanel
-      [open]="analysisOpen()"
-      (toggle)="analysisOpen.set(analysisPanel.open)"
-    >
-      <summary data-og7="publication-analysis-toggle">
-        <openg7-admin-icon name="search" />{{ t('analysis.open')
-        }}<openg7-admin-icon name="arrow" />
-      </summary>
-      <div class="analysis-content">
-        @if (
-          !reviewPending() &&
-          !attentionCode() &&
-          !tracking.error() &&
-          !scheduling.error()
-        ) {
-          <section
-            class="publication-followup"
-            data-og7="publication-monitor-summary"
-            [attr.data-state]="summaryState()"
-            role="status"
-          >
-            <openg7-admin-icon
-              [name]="monitor().complete ? 'check' : 'clock'"
-            />
-            <div>
-              <h3>{{ t('state.' + summaryState()) }}</h3>
-              <p>
-                {{
-                  t('help.' + summaryState(), {
-                    count: monitor().proposalCount
-                  })
-                }}
-              </p>
-            </div>
-          </section>
-        }
-
-        <header class="analysis-heading">
-          <div>
-            <h3>{{ t('analysis.title') }}</h3>
-            @if (tracking.checkedAt(); as checkedAt) {
-              <p class="checked-at">
-                {{ t('checked') }}
-                <time [attr.datetime]="checkedAt">{{ date(checkedAt) }}</time>
-              </p>
-            }
-          </div>
-          <div class="analysis-actions">
-            @if (currentDossier().preparationActivityId; as activityId) {
-              <button
-                type="button"
-                class="admin-button"
-                data-og7="publication-preparation-activity"
-                (click)="activity.openPreparation(activityId)"
-              >
-                {{ 'admin.contributionActivity.view' | translate }}
-              </button>
-            }
-            <button
-              class="admin-button"
-              type="button"
-              data-og7="publication-monitor-refresh"
-              [disabled]="busy()"
-              (click)="refresh()"
-            >
-              <openg7-admin-icon name="refresh" />{{ t('refresh') }}
-            </button>
-          </div>
-        </header>
-        @if (!accessDenied()) {
           <div
-            class="preparation-status"
-            #preparationStatus
-            tabindex="-1"
-            data-og7="publication-preparation-status"
-            role="status"
-            aria-atomic="true"
-          >
-            <span class="preparation-status-label">{{
-              t('automatic.title')
-            }}</span>
-            <span class="preparation-status-item">
-              <span
-                class="status-badge"
-                data-og7="publication-preparation-engine"
-                [attr.data-state]="preparationEngineState()"
-              >
-                <openg7-admin-icon
-                  [name]="preparationStatusIcon(preparationEngineState())"
-                />
-                {{ t('automatic.engine') }} :
-                {{ t('automatic.states.' + preparationEngineState()) }}
-              </span>
-              @if (
-                (preparationEngineState() === 'stopped' ||
-                  preparationEngineState() === 'enabling') &&
-                canConfigurePreparation()
-              ) {
-                <button
-                  type="button"
-                  class="preparation-shortcut"
-                  data-og7="publication-preparation-engine-activate"
-                  [disabled]="busy()"
-                  (click)="enablePreparationEngine()"
-                >
-                  {{ t('automatic.activateEngine')
-                  }}<openg7-admin-icon name="arrow" />
-                </button>
-              }
-            </span>
-            <span class="preparation-status-item">
-              <span
-                class="status-badge"
-                data-og7="publication-preparation-preflight"
-                [attr.data-state]="preparationPreflightState()"
-              >
-                <openg7-admin-icon
-                  [name]="preparationStatusIcon(preparationPreflightState())"
-                />
-                {{ t('automatic.preflight') }} :
-                {{ t('automatic.states.' + preparationPreflightState()) }}
-              </span>
-              @if (
-                (preparationPreflightState() === 'disabled' ||
-                  preflightActivationOpen()) &&
-                canConfigurePreparation()
-              ) {
-                <button
-                  type="button"
-                  class="preparation-shortcut"
-                  data-og7="publication-preparation-preflight-configure"
-                  aria-haspopup="dialog"
-                  (click)="preflightActivationOpen.set(true)"
-                >
-                  {{ t('automatic.configurePreflight')
-                  }}<openg7-admin-icon name="arrow" />
-                </button>
-              }
-            </span>
-          </div>
-        }
-        @if (tracking.error() || scheduling.error()) {
-          <div
-            class="monitor-alert"
-            data-og7="publication-monitor-error"
-            role="alert"
-          >
-            <openg7-admin-icon name="warning" />
-            <div>
-              <strong>{{
-                t(
-                  'error.' +
-                    (tracking.error() ||
-                      (accessDenied() ? 'forbidden' : 'unavailable'))
-                )
-              }}</strong>
-              @if (tracking.checkedAt(); as checkedAt) {
-                <p>{{ t('stale', { date: date(checkedAt) }) }}</p>
-              }
-            </div>
-          </div>
-        }
-        @if (busy()) {
-          <p class="loading-notice" role="status">{{ t('loading') }}</p>
-        }
-        @if (additionalIssues().length) {
-          <ul class="context-blockers" data-og7="publication-analysis-blockers">
-            @for (code of additionalIssues(); track code) {
-              <li>
-                <openg7-admin-icon name="info" /><span>{{
-                  warning(code)
-                }}</span>
-                @if (isSourceIssue(code)) {
-                  <a
-                    [routerLink]="blockerPath(code)"
-                    [queryParams]="blockerParams(code)"
-                    [fragment]="blockerFragment(code)"
-                  >
-                    {{ t('resolveSource') }}<openg7-admin-icon name="arrow" />
-                  </a>
-                } @else {
-                  <button
-                    type="button"
-                    class="details-link"
-                    data-og7="publication-issue-details"
-                    (click)="detailsForIssue(code)"
-                  >
-                    {{ t('details') }}
-                  </button>
-                }
-              </li>
-            }
-          </ul>
-        }
-        <aside class="monitor-sidebar">
-          <section
-            class="side-panel delivery-progress"
+            class="service-progress"
             data-og7="publication-delivery-progress"
+            role="group"
             aria-labelledby="publication-progress-title"
           >
-            <div class="panel-heading">
-              <openg7-admin-icon name="check" />
-              <h3 id="publication-progress-title">{{ t('deliveries') }}</h3>
-              <strong>{{
-                agreementKnown()
-                  ? monitor().delivered + ' / ' + monitor().total
-                  : '—'
-              }}</strong>
-            </div>
+            <span id="publication-progress-title" class="sr-only">
+              {{ t('progressTitle') }}
+            </span>
+            <span>{{
+              agreementKnown()
+                ? t('progressLabel', {
+                    done: monitor().delivered,
+                    total: monitor().total
+                  })
+                : '?'
+            }}</span>
             @if (monitor().total > 0) {
               <progress
                 [value]="monitor().delivered"
@@ -602,540 +194,996 @@
                 "
               ></progress>
             }
-            <dl>
-              <div>
-                <dt><openg7-admin-icon name="check" />{{ t('delivered') }}</dt>
-                <dd>{{ agreementKnown() ? monitor().delivered : '—' }}</dd>
-              </div>
-              <div>
-                <dt><openg7-admin-icon name="clock" />{{ t('remaining') }}</dt>
-                <dd>{{ agreementKnown() ? monitor().remaining : '—' }}</dd>
-              </div>
-            </dl>
-            <p class="unit-label">{{ t('counterUnit') }}</p>
-            @if (monitor().adjusted) {
-              <p class="unit-label">
-                {{ t('adjusted', { count: monitor().adjusted }) }}
-              </p>
-            }
-          </section>
-
-          <nav
-            class="side-panel useful-links"
-            [attr.aria-label]="t('links.title')"
-          >
-            <div class="panel-heading">
-              <openg7-admin-icon name="publications" />
-              <h3>{{ t('links.title') }}</h3>
-            </div>
-            <a [routerLink]="deskPath" [queryParams]="deskParams()"
-              ><openg7-admin-icon name="external" />{{ t('links.desk')
-              }}<openg7-admin-icon name="arrow"
-            /></a>
-            <a [routerLink]="deskPath" [queryParams]="workshopParams()"
-              ><openg7-admin-icon name="search" />{{ t('links.proposals')
-              }}<openg7-admin-icon name="arrow"
-            /></a>
-            <a [routerLink]="sponsorsPath" [queryParams]="ownerParams('audit')"
-              ><openg7-admin-icon name="clock" />{{ t('links.history')
-              }}<openg7-admin-icon name="arrow"
-            /></a>
-            <a
-              [routerLink]="sponsorsPath"
-              [queryParams]="ownerParams('media')"
-              fragment="dossier-website-settings"
-              ><openg7-admin-icon name="settings" />{{ t('links.profile')
-              }}<openg7-admin-icon name="arrow"
-            /></a>
-          </nav>
-          @if (tracking.queueError()) {
-            <p class="secondary-notice">{{ t('queueUnavailable') }}</p>
-          }
-        </aside>
-      </div>
-    </details>
-  } @else {
-    <div
-      class="monitor-alert"
-      data-og7="publication-monitor-error"
-      role="alert"
-    >
-      <openg7-admin-icon name="warning" /><strong>{{
-        t('error.' + (tracking.error() || 'forbidden'))
-      }}</strong>
-      <button
-        class="admin-button"
-        type="button"
-        data-og7="publication-monitor-refresh"
-        [disabled]="busy()"
-        (click)="refresh()"
-      >
-        {{ t('refresh') }}
-      </button>
-    </div>
-  }
-</section>
-
-<openg7-admin-drawer
-  [opened]="preflightActivationOpen() && canConfigurePreparation()"
-  [title]="t('automatic.setup.title')"
-  [closeLabel]="t('close')"
-  (closed)="preflightActivationOpen.set(false)"
->
-  <section
-    class="preflight-activation-help"
-    data-og7="publication-preflight-activation-help"
-  >
-    <p>{{ t('automatic.setup.intro') }}</p>
-    <p role="status" data-og7="publication-preflight-activation-state">
-      {{ t('automatic.preflight') }} :
-      {{ t('automatic.states.' + preparationPreflightState()) }}
-    </p>
-    <ol>
-      <li>{{ t('automatic.setup.connection') }}</li>
-      <li>{{ t('automatic.setup.relay') }}</li>
-      <li>{{ t('automatic.setup.refresh') }}</li>
-    </ol>
-    <button
-      type="button"
-      class="admin-button"
-      data-og7="publication-preflight-activation-refresh"
-      [disabled]="busy()"
-      (click)="refresh()"
-    >
-      <openg7-admin-icon name="refresh" />{{ t('automatic.setup.check') }}
-    </button>
-    <a
-      class="admin-button"
-      href="https://github.com/OpenG7/openg7-funding-platform/blob/main/docs/technical/publication-workshop.md"
-      target="_blank"
-      rel="noopener noreferrer"
-      data-og7="publication-preflight-activation-guide"
-    >
-      <openg7-admin-icon name="external" />{{ t('automatic.setup.guide') }}
-    </a>
-  </section>
-</openg7-admin-drawer>
-
-<openg7-admin-drawer
-  [opened]="!!selected()"
-  [title]="t('detailTitle')"
-  [closeLabel]="t('close')"
-  (closed)="selectedId.set(null)"
->
-  <section
-    class="service-details"
-    data-og7="publication-monitor-details"
-    [hidden]="!selected()"
-  >
-    @if (selected(); as row) {
-      <header class="detail-identity" data-og7="publication-detail-identity">
-        <p class="detail-context">
-          {{ currentDossier().companyName || t('unnamedSponsor') }} ·
-          {{ currentDossier().reference }}
-        </p>
-        <h3>
-          {{ t('channel.' + row.obligation.channel) }} ·
-          {{ row.obligation.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}
-        </h3>
-        <p>
-          {{
-            t('passage', {
-              number: row.obligation.ordinal,
-              count: row.occurrenceCount
-            })
-          }}
-        </p>
-      </header>
-    }
-    <openg7-admin-publication-chain
-      #calendarControl
-      [hidden]="
-        calendarControl.pending()
-          ? calendarControl.pending()?.obligationId !== selectedId()
-          : !selected()?.calendar?.job
-      "
-      [contributionId]="dossier().contributionId"
-      [state]="tracking.workshop()"
-      [calendar]="currentDossier().calendarAi ?? null"
-      [showOverview]="false"
-      [obligationId]="selectedId() ?? ''"
-      (changed)="tracking.workshop.set($event)"
-    />
-    @for (row of detailRows(); track row.obligation.id) {
-      <section
-        class="detail-next"
-        data-og7="publication-detail-next"
-        [attr.aria-label]="t('detail.status')"
-      >
-        <p class="detail-eyebrow">{{ t('detail.status') }}</p>
-        <h4>{{ t('state.' + serviceState(row)) }}</h4>
-        <p>{{ t('rowHelp.' + row.status) }}</p>
-        @if (row.action !== 'details' && row.action !== 'proof') {
-          <button
-            class="admin-button"
-            [class.admin-button--primary]="
-              ['resolve', 'review', 'queue'].includes(row.action) ||
-              row.status === 'approved'
-            "
-            type="button"
-            data-og7="publication-service-action"
-            [disabled]="busy()"
-            (click)="runServiceAction(row)"
-          >
-            {{ actionLabel(row) }}<openg7-admin-icon name="arrow" />
-          </button>
-        } @else if (row.evidence) {
-          <button
-            class="admin-button"
-            type="button"
-            data-og7="publication-detail-read-proof"
-            (click)="showEvidence(evidenceDetails)"
-          >
-            {{ t('detail.viewEvidence') }}<openg7-admin-icon name="arrow" />
-          </button>
-        }
-      </section>
-
-      @if (tracking.error() || scheduling.error()) {
-        <p
-          class="detail-warning"
-          role="alert"
-          data-og7="publication-detail-stale"
-        >
-          {{ t('error.unavailable') }}
-        </p>
-      }
-      @for (code of warningCodes(row); track code) {
-        <p
-          class="detail-warning"
-          data-og7="publication-service-warning"
-          [attr.data-og7-id]="code"
-        >
-          {{ warning(code) }}
-        </p>
-      }
-      @if (differs(row)) {
-        <p class="detail-warning" data-og7="publication-detail-difference">
-          {{ t('draftDifference') }}
-        </p>
-      }
-
-      <dl class="detail-facts">
-        @if (row.obligation.channel !== 'website') {
-          <div>
-            <dt>{{ 'admin.commitments.format' | translate }}</dt>
-            <dd>
-              {{
-                'admin.commitments.formats.' +
-                  (row.obligation.format ?? 'unknown') | translate
-              }}
-            </dd>
           </div>
-        }
-        @if (row.obligation.timing?.dueAt; as dueAt) {
-          <div>
-            <dt>{{ t('detail.due') }}</dt>
-            <dd>{{ date(dueAt) }}</dd>
-          </div>
-        }
-      </dl>
-
-      @if (row.evidence; as evidence) {
-        <section
-          class="detail-proof-summary"
-          data-og7="publication-detail-proof-summary"
-          [attr.aria-label]="t('proof')"
+        </div>
+        <table
+          class="service-list"
+          [attr.aria-labelledby]="'publication-services-title'"
         >
-          <p>
-            <openg7-admin-icon name="check" /><strong>{{
-              t('deliveredAt', { date: date(evidence.deliveredAt) })
-            }}</strong>
-          </p>
-          <div
-            [class.detail-warning]="
-              evidence.visibility !== 'visible' ||
-              !observedDate(evidence.visibilityObservedAt)
-            "
-          >
-            @if (observedDate(evidence.visibilityObservedAt); as observedAt) {
-              <p data-og7="publication-detail-visibility">
-                {{ t('visibilityState.' + evidence.visibility) }}
-              </p>
-              <p
-                class="detail-observation"
-                data-og7="publication-detail-observed-at"
-              >
-                {{ t('detail.observedAt', { date: observedAt }) }}
-              </p>
-            } @else {
-              <p data-og7="publication-detail-no-observation">
-                {{ t('detail.noObservation') }}
-              </p>
-            }
-          </div>
-        </section>
-      }
-
-      <div class="detail-disclosures">
-        <details
-          class="detail-disclosure"
-          data-og7="publication-detail-content"
-        >
-          <summary>{{ t('detail.content') }}</summary>
-          <div class="detail-section">
-            @if (row.delivery?.message; as message) {
-              <article
-                class="detail-content"
-                data-og7="publication-detail-delivery-content"
-              >
-                <h4>{{ t('detail.delivery') }}</h4>
-                <p>{{ message }}</p>
-              </article>
-            }
-            @if (safeUrl(row.delivery?.mediaUrl); as imageUrl) {
-              <img
-                class="detail-media"
-                [src]="imageUrl"
-                [alt]="t('mediaPreview')"
-                loading="lazy"
-                width="320"
-                height="180"
-              />
-            }
-            @if (row.queueService?.content; as content) {
-              <article
-                class="detail-content"
-                data-og7="publication-detail-draft-content"
-              >
-                <h4>{{ t('detail.draft') }}</h4>
-                <strong>{{ content.title }}</strong>
-                <p>{{ content.body }}</p>
-              </article>
-            }
-            @if (row.variant && (!row.queueService?.content || differs(row))) {
-              <article
-                class="detail-content"
-                data-og7="publication-detail-proposal-content"
-              >
-                <h4>{{ t('detail.proposal') }}</h4>
-                <strong>{{ row.variant.title }}</strong>
-                <p>{{ row.variant.body }}</p>
-              </article>
-            }
-            @if (
-              !row.delivery?.message &&
-              !row.queueService?.content &&
-              !row.variant
-            ) {
-              <p class="detail-context">{{ t('detail.noContent') }}</p>
-            }
-          </div>
-        </details>
-
-        <details
-          class="detail-disclosure"
-          data-og7="publication-detail-preparation"
-        >
-          <summary>{{ t('detail.preparation') }}</summary>
-          <div class="detail-section">
-            @if (row.proposal; as proposal) {
-              <p>
-                {{ t('proposalVersion', { version: proposal.version }) }} ·
-                {{ date(proposal.createdAt) }}
-              </p>
-              @if (proposal.adoptedAt) {
-                <p>{{ t('adoptedAt', { date: date(proposal.adoptedAt) }) }}</p>
+          <thead>
+            <tr>
+              <th scope="col">{{ t('overview.service') }}</th>
+              <th scope="col">{{ t('overview.format') }}</th>
+              <th scope="col">{{ t('overview.date') }}</th>
+              <th scope="col">{{ t('overview.status') }}</th>
+              <th scope="col">
+                <span class="sr-only">{{ t('details') }}</span>
+              </th>
+            </tr>
+          </thead>
+          @for (group of serviceGroups(); track group.id) {
+            <tbody [attr.aria-label]="t('workspace.groups.' + group.id)">
+              <tr class="service-group">
+                <th colspan="5" scope="rowgroup">
+                  {{ t('workspace.groups.' + group.id) }}
+                </th>
+              </tr>
+              @for (row of group.rows; track row.obligation.id) {
+                <tr
+                  class="service-row"
+                  data-og7="publication-service"
+                  [attr.data-og7-id]="row.obligation.id"
+                  [attr.data-state]="row.status"
+                  [attr.data-selected]="selectedId() === row.obligation.id"
+                  (click)="details(row)"
+                >
+                  <th scope="row">
+                    <div class="service-identity">
+                      <span
+                        class="destination-icon"
+                        [class.social]="row.obligation.channel !== 'website'"
+                      >
+                        @if (row.obligation.channel === 'facebook') {
+                          <span class="brand-letter" aria-hidden="true">f</span>
+                        } @else if (row.obligation.channel === 'linkedin') {
+                          <span class="brand-in" aria-hidden="true">in</span>
+                        } @else {
+                          <openg7-admin-icon [name]="icon(row)" />
+                        }
+                      </span>
+                      <div class="service-copy">
+                        <h4>{{ t('channel.' + row.obligation.channel) }}</h4>
+                        <p class="service-meta">
+                          {{
+                            row.obligation.target === 'openg20'
+                              ? 'OpenG20'
+                              : 'OpenG7'
+                          }}
+                          &middot;
+                          {{
+                            t('passage', {
+                              number: row.obligation.ordinal,
+                              count: row.occurrenceCount
+                            })
+                          }}
+                        </p>
+                      </div>
+                    </div>
+                  </th>
+                  <td [attr.data-label]="t('overview.format')">
+                    {{
+                      row.obligation.channel === 'website'
+                        ? t('overview.webFormat')
+                        : ('admin.commitments.formats.' +
+                            (row.obligation.format ?? 'unknown') | translate)
+                    }}
+                  </td>
+                  <td [attr.data-label]="t('overview.date')">
+                    @if (rowDate(row); as at) {
+                      <time [attr.datetime]="at">{{
+                        date(at, row.calendar?.slot?.timezone)
+                      }}</time>
+                      @if (row.calendar?.slot?.timezone; as timezone) {
+                        <small>{{ timezone }}</small>
+                      }
+                      @if (row.evidence) {
+                        <small>{{ t('delivered') }}</small>
+                      }
+                    } @else {
+                      <span>{{
+                        t(
+                          row.obligation.channel === 'website'
+                            ? 'overview.noDate'
+                            : 'overview.notScheduled'
+                        )
+                      }}</span>
+                    }
+                  </td>
+                  <td [attr.data-label]="t('overview.status')">
+                    <span
+                      class="status-badge"
+                      [attr.data-state]="
+                        uncertainReservation()?.obligationId ===
+                        row.obligation.id
+                          ? 'exception'
+                          : row.status
+                      "
+                      [attr.data-tone]="
+                        serviceState(row).startsWith('awaiting_')
+                          ? 'neutral'
+                          : null
+                      "
+                      ><openg7-admin-icon
+                        [name]="
+                          serviceState(row).startsWith('awaiting_')
+                            ? 'clock'
+                            : row.status === 'delivered'
+                              ? 'check'
+                              : ['exception', 'obsolete', 'partial'].includes(
+                                    row.status
+                                  )
+                                ? 'warning'
+                                : 'clock'
+                        "
+                      />{{
+                        t(
+                          uncertainReservation()?.obligationId ===
+                            row.obligation.id
+                            ? 'overview.uncertainStatus'
+                            : serviceState(row).startsWith('calendar_')
+                              ? 'overview.' + serviceState(row)
+                              : row.status === 'proposal'
+                                ? 'proposalAvailable'
+                                : 'state.' + serviceState(row)
+                        )
+                      }}</span
+                    >
+                  </td>
+                  <td class="service-actions">
+                    <button
+                      class="details-link"
+                      type="button"
+                      data-og7="publication-service-details"
+                      (click)="details(row); $event.stopPropagation()"
+                      [attr.aria-expanded]="selectedId() === row.obligation.id"
+                      aria-controls="publication-service-panel"
+                    >
+                      {{ t('details') }}<openg7-admin-icon name="arrow" />
+                    </button>
+                  </td>
+                </tr>
               }
+            </tbody>
+          }
+        </table>
+        @if (!monitor().rows.length) {
+          <div class="empty-state" data-og7="publication-monitor-empty">
+            <openg7-admin-icon name="publications" />
+            <p>{{ t('help.' + monitor().state) }}</p>
+            @if (
+              monitor().agreementState === 'agreement_unknown' ||
+              monitor().agreementState === 'agreement_unconfirmed'
+            ) {
               <a
                 class="admin-button"
-                [routerLink]="deskPath"
-                [queryParams]="workshopParams()"
-                >{{ t('links.proposals') }}</a
+                [routerLink]="sponsorsPath"
+                [queryParams]="ownerParams('publication')"
+                fragment="dossier-agreement"
+                >{{ t('links.agreement') }}</a
               >
             }
-            @if (row.queueService?.preparation?.serviceDecision; as decision) {
-              <dl>
-                <div>
-                  <dt>{{ t('reviewDecision') }}</dt>
-                  <dd>{{ t('decision.' + decision.decision) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('reviewedAt') }}</dt>
-                  <dd>{{ date(decision.createdAt) }}</dd>
-                </div>
-              </dl>
-            }
-            @if (row.delivery; as delivery) {
-              @if (delivery.approvedAt) {
-                <p>
-                  {{ t('authorizedAt', { date: date(delivery.approvedAt) }) }}
-                </p>
+          </div>
+        }
+      </section>
+    }
+
+    @if (!accessDenied()) {
+      <ng-content select="[publicationAgreement]" />
+      <details
+        class="publication-analysis"
+        data-og7="publication-analysis"
+        #analysisPanel
+        [open]="analysisOpen()"
+        (toggle)="analysisOpen.set(analysisPanel.open)"
+      >
+        <summary data-og7="publication-analysis-toggle">
+          <openg7-admin-icon name="search" />{{ t('workspace.audit')
+          }}<openg7-admin-icon name="arrow" />
+        </summary>
+        <div class="analysis-content">
+          @if (attentionCode(); as code) {
+            <aside
+              class="publication-attention"
+              data-og7="publication-monitor-blockers"
+              role="note"
+            >
+              <openg7-admin-icon name="info" />
+              <div>
+                <h3>{{ t('analysis.attention') }}</h3>
+                <p>{{ warning(code) }}</p>
+              </div>
+              @if (isSourceIssue(code)) {
+                <a
+                  [routerLink]="blockerPath(code)"
+                  [queryParams]="blockerParams(code)"
+                  [fragment]="blockerFragment(code)"
+                >
+                  {{ t('resolveSource') }}<openg7-admin-icon name="arrow" />
+                </a>
               }
-              @if (delivery.scheduledAt) {
+            </aside>
+          }
+
+          @if (
+            !reviewPending() &&
+            !attentionCode() &&
+            !tracking.error() &&
+            !scheduling.error()
+          ) {
+            <section
+              class="publication-followup"
+              data-og7="publication-monitor-summary"
+              [attr.data-state]="summaryState()"
+              role="status"
+            >
+              <openg7-admin-icon
+                [name]="monitor().complete ? 'check' : 'clock'"
+              />
+              <div>
+                <h3>{{ t('state.' + summaryState()) }}</h3>
                 <p>
                   {{
-                    t('detail.recordedSchedule', {
-                      date: date(delivery.scheduledAt)
+                    t('help.' + summaryState(), {
+                      count: monitor().proposalCount
                     })
                   }}
                 </p>
-              }
-            }
-            @if (
-              !row.proposal &&
-              !row.delivery &&
-              !row.queueService?.preparation?.serviceDecision
-            ) {
-              <p class="detail-context">{{ t('detail.noPreparation') }}</p>
-            }
-            <p class="authority-note">{{ t('detail.scope') }}</p>
-            <div class="detail-accesses">
-              @if (deliveryId(row); as id) {
-                <button
-                  class="admin-button"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="selectedId.set(null); scheduling.open(id)"
-                >
-                  {{ t('openDelivery') }}
-                </button>
-              }
-              @if (row.obligation.channel === 'website') {
-                <a
-                  class="admin-button"
-                  [routerLink]="sponsorsPath"
-                  [queryParams]="ownerParams('media')"
-                  fragment="dossier-website-settings"
-                  >{{ t('links.profile') }}</a
-                >
-              } @else {
-                <a
-                  class="admin-button"
-                  [routerLink]="automationPath"
-                  [queryParams]="automationParams(row)"
-                  >{{ t('links.engine') }}</a
-                >
-              }
-              @if (
-                (canConfigurePreparation() &&
-                  row.obligation.state !== 'fulfilled') ||
-                row.obligation.timing
-              ) {
-                <button
-                  type="button"
-                  class="admin-button"
-                  data-og7="publication-service-adjust"
-                  [disabled]="busy() || obligationActionsDisabled()"
-                  (click)="manageObligation(row)"
-                >
-                  {{
-                    t(
-                      canConfigurePreparation() &&
-                        row.obligation.state !== 'fulfilled'
-                        ? 'adjustService'
-                        : 'viewTiming'
-                    )
-                  }}
-                </button>
+              </div>
+            </section>
+          }
+
+          <header class="analysis-heading">
+            <div>
+              <h3>{{ t('analysis.title') }}</h3>
+              @if (tracking.checkedAt(); as checkedAt) {
+                <p class="checked-at">
+                  {{ t('checked') }}
+                  <time [attr.datetime]="checkedAt">{{ date(checkedAt) }}</time>
+                </p>
               }
             </div>
-          </div>
-        </details>
-
-        <details
-          #evidenceDetails
-          class="detail-disclosure"
-          data-og7="publication-detail-evidence"
-        >
-          <summary>
-            {{ t('detail.references') }}
-            <span class="detail-disclosure-state">{{
-              t(
-                row.evidence
-                  ? 'detail.evidenceAvailable'
-                  : 'detail.evidencePending'
-              )
-            }}</span>
-          </summary>
-          <div class="detail-section">
-            @if (row.evidence; as evidence) {
-              <section class="evidence" data-og7="publication-monitor-proof">
-                <h4>{{ t('proof') }}</h4>
-                <dl>
-                  <div>
-                    <dt>{{ t('deliveryDate') }}</dt>
-                    <dd>{{ date(evidence.deliveredAt) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ t('proofReference') }}</dt>
-                    <dd>{{ evidence.id }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ t('proofSource') }}</dt>
-                    <dd>{{ t('provenance.' + evidence.provenance) }}</dd>
-                  </div>
-                </dl>
-                @if (safeUrl(evidence.externalPostUrl); as url) {
-                  <a
-                    class="admin-button"
-                    [href]="url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ t('publicLink') }}<openg7-admin-icon name="external"
-                  /></a>
-                }
-              </section>
-            } @else {
-              <p class="detail-context">{{ t('detail.emptyReferences') }}</p>
-            }
-            <dl>
-              <div>
-                <dt>{{ t('obligationVersion') }}</dt>
-                <dd>{{ row.obligation.version }}</dd>
-              </div>
-              @if (row.proposal; as proposal) {
-                <div>
-                  <dt>{{ t('sourceVersion') }}</dt>
-                  <dd>{{ proposal.sourceVersion }}</dd>
-                </div>
+            <div class="analysis-actions">
+              @if (currentDossier().preparationActivityId; as activityId) {
+                <button
+                  type="button"
+                  class="admin-button"
+                  data-og7="publication-preparation-activity"
+                  (click)="activity.openPreparation(activityId)"
+                >
+                  {{ 'admin.contributionActivity.view' | translate }}
+                </button>
               }
-              @if (row.delivery; as delivery) {
-                <div>
-                  <dt>
-                    {{ t('deliveryVersion', { version: delivery.version }) }}
-                  </dt>
-                  <dd>{{ delivery.id }}</dd>
-                </div>
-              }
-            </dl>
-            @if (row.queueService?.preparation?.serviceDecision; as decision) {
-              <dl class="review-audit" data-og7="publication-review-audit">
-                <div>
-                  <dt>{{ t('reviewVersion') }}</dt>
-                  <dd>{{ decision.contentVersion }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('reviewReference') }}</dt>
-                  <dd>{{ decision.id }}</dd>
-                </div>
-              </dl>
-            }
-            <a
-              class="admin-button"
-              routerLink="/admin/fundraiser/campaigns"
-              [queryParams]="{
-                sponsorshipId: dossier().contributionId,
-                obligationId: row.obligation.id
-              }"
-              >{{ t('links.evidence') }}</a
+              <button
+                class="admin-button"
+                type="button"
+                data-og7="publication-monitor-refresh"
+                [disabled]="busy()"
+                (click)="refresh()"
+              >
+                <openg7-admin-icon name="refresh" />{{ t('refresh') }}
+              </button>
+            </div>
+          </header>
+          @if (!accessDenied()) {
+            <div
+              class="preparation-status"
+              #preparationStatus
+              tabindex="-1"
+              data-og7="publication-preparation-status"
+              role="status"
+              aria-atomic="true"
             >
-          </div>
+              <span class="preparation-status-label">{{
+                t('automatic.title')
+              }}</span>
+              <span class="preparation-status-item">
+                <span
+                  class="status-badge"
+                  data-og7="publication-preparation-engine"
+                  [attr.data-state]="preparationEngineState()"
+                >
+                  <openg7-admin-icon
+                    [name]="preparationStatusIcon(preparationEngineState())"
+                  />
+                  {{ t('automatic.engine') }} :
+                  {{ t('automatic.states.' + preparationEngineState()) }}
+                </span>
+                @if (
+                  (preparationEngineState() === 'stopped' ||
+                    preparationEngineState() === 'enabling') &&
+                  canConfigurePreparation()
+                ) {
+                  <button
+                    type="button"
+                    class="preparation-shortcut"
+                    data-og7="publication-preparation-engine-activate"
+                    [disabled]="busy()"
+                    (click)="enablePreparationEngine()"
+                  >
+                    {{ t('automatic.activateEngine')
+                    }}<openg7-admin-icon name="arrow" />
+                  </button>
+                }
+              </span>
+              <span class="preparation-status-item">
+                <span
+                  class="status-badge"
+                  data-og7="publication-preparation-preflight"
+                  [attr.data-state]="preparationPreflightState()"
+                >
+                  <openg7-admin-icon
+                    [name]="preparationStatusIcon(preparationPreflightState())"
+                  />
+                  {{ t('automatic.preflight') }} :
+                  {{ t('automatic.states.' + preparationPreflightState()) }}
+                </span>
+                @if (
+                  (preparationPreflightState() === 'disabled' ||
+                    preflightActivationOpen()) &&
+                  canConfigurePreparation()
+                ) {
+                  <button
+                    type="button"
+                    class="preparation-shortcut"
+                    data-og7="publication-preparation-preflight-configure"
+                    aria-haspopup="dialog"
+                    (click)="preflightActivationOpen.set(true)"
+                  >
+                    {{ t('automatic.configurePreflight')
+                    }}<openg7-admin-icon name="arrow" />
+                  </button>
+                }
+              </span>
+            </div>
+          }
+          @if (tracking.error() || scheduling.error()) {
+            <div
+              class="monitor-alert"
+              data-og7="publication-monitor-error"
+              role="alert"
+            >
+              <openg7-admin-icon name="warning" />
+              <div>
+                <strong>{{
+                  t(
+                    'error.' +
+                      (tracking.error() ||
+                        (accessDenied() ? 'forbidden' : 'unavailable'))
+                  )
+                }}</strong>
+                @if (tracking.checkedAt(); as checkedAt) {
+                  <p>{{ t('stale', { date: date(checkedAt) }) }}</p>
+                }
+              </div>
+            </div>
+          }
+          @if (busy()) {
+            <p class="loading-notice" role="status">{{ t('loading') }}</p>
+          }
+          @if (additionalIssues().length) {
+            <ul
+              class="context-blockers"
+              data-og7="publication-analysis-blockers"
+            >
+              @for (code of additionalIssues(); track code) {
+                <li>
+                  <openg7-admin-icon name="info" /><span>{{
+                    warning(code)
+                  }}</span>
+                  @if (isSourceIssue(code)) {
+                    <a
+                      [routerLink]="blockerPath(code)"
+                      [queryParams]="blockerParams(code)"
+                      [fragment]="blockerFragment(code)"
+                    >
+                      {{ t('resolveSource') }}<openg7-admin-icon name="arrow" />
+                    </a>
+                  } @else {
+                    <button
+                      type="button"
+                      class="details-link"
+                      data-og7="publication-issue-details"
+                      (click)="detailsForIssue(code)"
+                    >
+                      {{ t('details') }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          <aside class="monitor-sidebar">
+            <nav
+              class="side-panel useful-links"
+              [attr.aria-label]="t('links.title')"
+            >
+              <div class="panel-heading">
+                <openg7-admin-icon name="publications" />
+                <h3>{{ t('links.title') }}</h3>
+              </div>
+              <a [routerLink]="deskPath" [queryParams]="deskParams()"
+                ><openg7-admin-icon name="external" />{{ t('links.desk')
+                }}<openg7-admin-icon name="arrow"
+              /></a>
+              <a [routerLink]="deskPath" [queryParams]="workshopParams()"
+                ><openg7-admin-icon name="search" />{{ t('links.proposals')
+                }}<openg7-admin-icon name="arrow"
+              /></a>
+              <a
+                [routerLink]="sponsorsPath"
+                [queryParams]="ownerParams('audit')"
+                ><openg7-admin-icon name="clock" />{{ t('links.history')
+                }}<openg7-admin-icon name="arrow"
+              /></a>
+              <a
+                [routerLink]="sponsorsPath"
+                [queryParams]="ownerParams('media')"
+                fragment="dossier-website-settings"
+                ><openg7-admin-icon name="settings" />{{ t('links.profile')
+                }}<openg7-admin-icon name="arrow"
+              /></a>
+            </nav>
+            @if (tracking.queueError()) {
+              <p class="secondary-notice">{{ t('queueUnavailable') }}</p>
+            }
+          </aside>
+        </div>
+      </details>
+      @if (reviewDecisionState() !== null || reviewPending()) {
+        <details
+          class="publication-review"
+          data-og7="publication-recorded-review"
+          [open]="reviewDisclosureOpen()"
+        >
+          <summary>{{ t('workspace.adminReview') }}</summary>
+          <ng-container [ngTemplateOutlet]="decisionSlot" />
         </details>
+      }
+    } @else {
+      <div
+        class="monitor-alert"
+        data-og7="publication-monitor-error"
+        role="alert"
+      >
+        <openg7-admin-icon name="warning" /><strong>{{
+          t('error.' + (tracking.error() || 'forbidden'))
+        }}</strong>
+        <button
+          class="admin-button"
+          type="button"
+          data-og7="publication-monitor-refresh"
+          [disabled]="busy()"
+          (click)="refresh()"
+        >
+          {{ t('refresh') }}
+        </button>
       </div>
     }
   </section>
-</openg7-admin-drawer>
+
+  <openg7-admin-drawer
+    [opened]="preflightActivationOpen() && canConfigurePreparation()"
+    [title]="t('automatic.setup.title')"
+    [closeLabel]="t('close')"
+    (closed)="preflightActivationOpen.set(false)"
+  >
+    <section
+      class="preflight-activation-help"
+      data-og7="publication-preflight-activation-help"
+    >
+      <p>{{ t('automatic.setup.intro') }}</p>
+      <p role="status" data-og7="publication-preflight-activation-state">
+        {{ t('automatic.preflight') }} :
+        {{ t('automatic.states.' + preparationPreflightState()) }}
+      </p>
+      <ol>
+        <li>{{ t('automatic.setup.connection') }}</li>
+        <li>{{ t('automatic.setup.relay') }}</li>
+        <li>{{ t('automatic.setup.refresh') }}</li>
+      </ol>
+      <button
+        type="button"
+        class="admin-button"
+        data-og7="publication-preflight-activation-refresh"
+        [disabled]="busy()"
+        (click)="refresh()"
+      >
+        <openg7-admin-icon name="refresh" />{{ t('automatic.setup.check') }}
+      </button>
+      <a
+        class="admin-button"
+        href="https://github.com/OpenG7/openg7-funding-platform/blob/main/docs/technical/publication-workshop.md"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-og7="publication-preflight-activation-guide"
+      >
+        <openg7-admin-icon name="external" />{{ t('automatic.setup.guide') }}
+      </a>
+    </section>
+  </openg7-admin-drawer>
+
+  <openg7-admin-drawer
+    class="publication-context-panel"
+    id="publication-service-panel"
+    [docked]="dockedDetails()"
+    [restoreFocusTo]="detailOpener()"
+    [opened]="!!selected()"
+    [title]="t('detailTitle')"
+    [closeLabel]="t('close')"
+    (closed)="selectedId.set(null)"
+  >
+    <section
+      class="service-details"
+      data-og7="publication-monitor-details"
+      [hidden]="!selected()"
+    >
+      @if (selected(); as row) {
+        <header class="detail-identity" data-og7="publication-detail-identity">
+          <span class="destination-icon" aria-hidden="true">
+            @if (row.obligation.channel === 'facebook') {
+              <span class="brand-letter">f</span>
+            } @else if (row.obligation.channel === 'linkedin') {
+              <span class="brand-in">in</span>
+            } @else {
+              <openg7-admin-icon name="globe" />
+            }
+          </span>
+          <p class="detail-context">
+            {{ currentDossier().companyName || t('unnamedSponsor') }} ·
+            {{ currentDossier().reference }}
+          </p>
+          <h3>
+            {{ t('channel.' + row.obligation.channel) }} ·
+            {{ row.obligation.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}
+          </h3>
+          <p>
+            {{
+              t('passage', {
+                number: row.obligation.ordinal,
+                count: row.occurrenceCount
+              })
+            }}
+          </p>
+          <p>
+            {{
+              row.obligation.channel === 'website'
+                ? t('overview.webFormat')
+                : ('admin.commitments.formats.' +
+                    (row.obligation.format ?? 'unknown') | translate)
+            }}
+          </p>
+          <span class="status-badge" [attr.data-state]="row.status">{{
+            t(
+              serviceState(row).startsWith('calendar_')
+                ? 'overview.' + serviceState(row)
+                : 'state.' + serviceState(row)
+            )
+          }}</span>
+        </header>
+      }
+      @for (row of detailRows(); track row.obligation.id) {
+        @if (tracking.error() || scheduling.error()) {
+          <p
+            class="detail-warning"
+            role="alert"
+            data-og7="publication-detail-stale"
+          >
+            {{ t('error.unavailable') }}
+          </p>
+        }
+        @for (code of warningCodes(row); track code) {
+          <p
+            class="detail-warning"
+            data-og7="publication-service-warning"
+            [attr.data-og7-id]="code"
+          >
+            {{ warning(code) }}
+          </p>
+        }
+        @if (differs(row)) {
+          <p class="detail-warning" data-og7="publication-detail-difference">
+            {{ t('draftDifference') }}
+          </p>
+        }
+
+        <div class="detail-disclosures">
+          <details
+            class="detail-disclosure"
+            data-og7="publication-detail-content"
+          >
+            <summary>
+              <openg7-admin-icon name="invoices" />{{ t('workspace.content') }}
+              <span class="detail-disclosure-state">{{
+                contentLabel(row)
+              }}</span>
+            </summary>
+            <div class="detail-section">
+              @if (row.delivery?.message; as message) {
+                <article
+                  class="detail-content"
+                  data-og7="publication-detail-delivery-content"
+                >
+                  <h4>{{ t('detail.delivery') }}</h4>
+                  <p>{{ message }}</p>
+                </article>
+              }
+              @if (safeUrl(row.delivery?.mediaUrl); as imageUrl) {
+                <img
+                  class="detail-media"
+                  [src]="imageUrl"
+                  [alt]="t('mediaPreview')"
+                  loading="lazy"
+                  width="320"
+                  height="180"
+                />
+              }
+              @if (row.queueService?.content; as content) {
+                <article
+                  class="detail-content"
+                  data-og7="publication-detail-draft-content"
+                >
+                  <h4>{{ t('detail.draft') }}</h4>
+                  <strong>{{ content.title }}</strong>
+                  <p>{{ content.body }}</p>
+                </article>
+              }
+              @if (
+                row.variant && (!row.queueService?.content || differs(row))
+              ) {
+                <article
+                  class="detail-content"
+                  data-og7="publication-detail-proposal-content"
+                >
+                  <h4>{{ t('detail.proposal') }}</h4>
+                  <strong>{{ row.variant.title }}</strong>
+                  <p>{{ row.variant.body }}</p>
+                </article>
+              }
+              @if (
+                !row.delivery?.message &&
+                !row.queueService?.content &&
+                !row.variant
+              ) {
+                <p class="detail-context">{{ t('detail.noContent') }}</p>
+              }
+            </div>
+          </details>
+        </div>
+      }
+      <details
+        #calendarPanel
+        class="detail-disclosure"
+        data-og7="publication-detail-calendar"
+        [hidden]="!selected() || selected()?.obligation?.channel === 'website'"
+      >
+        <summary>
+          <openg7-admin-icon name="calendar" />{{ t('workspace.calendar') }}
+          <span class="detail-disclosure-state">{{
+            selected() ? calendarLabel(selected()!) : ''
+          }}</span>
+        </summary>
+        <openg7-admin-publication-chain
+          #calendarControl
+          [hidden]="
+            calendarControl.pending()
+              ? calendarControl.pending()?.obligationId !== selectedId()
+              : !selected()?.calendar?.job
+          "
+          [contributionId]="dossier().contributionId"
+          [state]="tracking.workshop()"
+          [calendar]="currentDossier().calendarAi ?? null"
+          [showOverview]="false"
+          [obligationId]="selectedId() ?? ''"
+          [obligationOrdinal]="selected()?.obligation?.ordinal ?? null"
+          (changed)="tracking.workshop.set($event)"
+        />
+        @if (selected(); as row) {
+          <a
+            class="admin-button"
+            routerLink="/admin/fundraiser/publications/calendar"
+            [queryParams]="{
+              sponsorshipId: dossier().contributionId,
+              obligationId: row.obligation.id
+            }"
+            >{{ t('workspace.openCalendar') }}</a
+          >
+        }
+      </details>
+      @for (row of detailRows(); track row.obligation.id) {
+        <div class="detail-disclosures">
+          <details
+            class="detail-disclosure"
+            data-og7="publication-detail-preparation"
+          >
+            <summary>
+              <openg7-admin-icon name="audit" />{{
+                t('workspace.authorization')
+              }}
+              <span class="detail-disclosure-state">{{
+                authorizationLabel(row)
+              }}</span>
+            </summary>
+            <div class="detail-section">
+              @if (row.action !== 'details' && row.action !== 'proof') {
+                <button
+                  class="admin-button"
+                  [class.admin-button--primary]="
+                    ['resolve', 'review', 'queue'].includes(row.action) ||
+                    row.status === 'approved'
+                  "
+                  type="button"
+                  data-og7="publication-service-action"
+                  [disabled]="busy()"
+                  (click)="runServiceAction(row)"
+                >
+                  {{ actionLabel(row) }}<openg7-admin-icon name="arrow" />
+                </button>
+              }
+
+              @if (row.proposal; as proposal) {
+                <p>
+                  {{ t('proposalVersion', { version: proposal.version }) }} ·
+                  {{ date(proposal.createdAt) }}
+                </p>
+                @if (proposal.adoptedAt) {
+                  <p>
+                    {{ t('adoptedAt', { date: date(proposal.adoptedAt) }) }}
+                  </p>
+                }
+                <a
+                  class="admin-button"
+                  [routerLink]="deskPath"
+                  [queryParams]="workshopParams()"
+                  >{{ t('links.proposals') }}</a
+                >
+              }
+              @if (
+                row.queueService?.preparation?.serviceDecision;
+                as decision
+              ) {
+                <dl>
+                  <div>
+                    <dt>{{ t('reviewDecision') }}</dt>
+                    <dd>{{ t('decision.' + decision.decision) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('reviewedAt') }}</dt>
+                    <dd>{{ date(decision.createdAt) }}</dd>
+                  </div>
+                </dl>
+              }
+              @if (row.delivery; as delivery) {
+                @if (delivery.approvedAt) {
+                  <p>
+                    {{ t('authorizedAt', { date: date(delivery.approvedAt) }) }}
+                  </p>
+                }
+                @if (delivery.scheduledAt) {
+                  <p>
+                    {{
+                      t('detail.recordedSchedule', {
+                        date: date(delivery.scheduledAt)
+                      })
+                    }}
+                  </p>
+                }
+              }
+              @if (
+                !row.proposal &&
+                !row.delivery &&
+                !row.queueService?.preparation?.serviceDecision
+              ) {
+                <p class="detail-context">{{ t('detail.noPreparation') }}</p>
+              }
+              <p class="authority-note">{{ t('detail.scope') }}</p>
+              <div class="detail-accesses">
+                @if (deliveryId(row); as id) {
+                  <button
+                    class="admin-button"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="selectedId.set(null); scheduling.open(id)"
+                  >
+                    {{ t('openDelivery') }}
+                  </button>
+                }
+                @if (row.obligation.channel === 'website') {
+                  <a
+                    class="admin-button"
+                    [routerLink]="sponsorsPath"
+                    [queryParams]="ownerParams('media')"
+                    fragment="dossier-website-settings"
+                    >{{ t('links.profile') }}</a
+                  >
+                } @else {
+                  <a
+                    class="admin-button"
+                    [routerLink]="automationPath"
+                    [queryParams]="automationParams(row)"
+                    >{{ t('links.engine') }}</a
+                  >
+                }
+                @if (
+                  (canConfigurePreparation() &&
+                    row.obligation.state !== 'fulfilled') ||
+                  row.obligation.timing
+                ) {
+                  <button
+                    type="button"
+                    class="admin-button"
+                    data-og7="publication-service-adjust"
+                    [disabled]="busy() || obligationActionsDisabled()"
+                    (click)="manageObligation(row)"
+                  >
+                    {{
+                      t(
+                        canConfigurePreparation() &&
+                          row.obligation.state !== 'fulfilled'
+                          ? 'adjustService'
+                          : 'viewTiming'
+                      )
+                    }}
+                  </button>
+                }
+              </div>
+            </div>
+          </details>
+
+          <details
+            class="detail-disclosure"
+            data-og7="publication-detail-evidence"
+          >
+            <summary>
+              <openg7-admin-icon name="check" />{{ t('workspace.proof') }}
+              <span class="detail-disclosure-state">{{
+                t(
+                  row.evidence
+                    ? 'detail.evidenceAvailable'
+                    : 'detail.evidencePending'
+                )
+              }}</span>
+            </summary>
+            <div class="detail-section">
+              <dl class="detail-facts">
+                @if (row.obligation.channel !== 'website') {
+                  <div>
+                    <dt>{{ 'admin.commitments.format' | translate }}</dt>
+                    <dd>
+                      {{
+                        'admin.commitments.formats.' +
+                          (row.obligation.format ?? 'unknown') | translate
+                      }}
+                    </dd>
+                  </div>
+                }
+                @if (row.obligation.timing?.dueAt; as dueAt) {
+                  <div>
+                    <dt>{{ t('detail.due') }}</dt>
+                    <dd>{{ date(dueAt) }}</dd>
+                  </div>
+                }
+              </dl>
+
+              @if (row.evidence; as evidence) {
+                <section
+                  class="detail-proof-summary"
+                  data-og7="publication-detail-proof-summary"
+                  [attr.aria-label]="t('proof')"
+                >
+                  <p>
+                    <openg7-admin-icon name="check" /><strong>{{
+                      t('deliveredAt', { date: date(evidence.deliveredAt) })
+                    }}</strong>
+                  </p>
+                  <div
+                    [class.detail-warning]="
+                      evidence.visibility !== 'visible' ||
+                      !observedDate(evidence.visibilityObservedAt)
+                    "
+                  >
+                    @if (
+                      observedDate(evidence.visibilityObservedAt);
+                      as observedAt
+                    ) {
+                      <p data-og7="publication-detail-visibility">
+                        {{ t('visibilityState.' + evidence.visibility) }}
+                      </p>
+                      <p
+                        class="detail-observation"
+                        data-og7="publication-detail-observed-at"
+                      >
+                        {{ t('detail.observedAt', { date: observedAt }) }}
+                      </p>
+                    } @else {
+                      <p data-og7="publication-detail-no-observation">
+                        {{ t('detail.noObservation') }}
+                      </p>
+                    }
+                  </div>
+                </section>
+              }
+
+              @if (row.evidence; as evidence) {
+                <section class="evidence" data-og7="publication-monitor-proof">
+                  <h4>{{ t('proof') }}</h4>
+                  <dl>
+                    <div>
+                      <dt>{{ t('deliveryDate') }}</dt>
+                      <dd>{{ date(evidence.deliveredAt) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('proofReference') }}</dt>
+                      <dd>{{ evidence.id }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ t('proofSource') }}</dt>
+                      <dd>{{ t('provenance.' + evidence.provenance) }}</dd>
+                    </div>
+                  </dl>
+                  @if (safeUrl(evidence.externalPostUrl); as url) {
+                    <a
+                      class="admin-button"
+                      [href]="url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ t('publicLink') }}<openg7-admin-icon name="external"
+                    /></a>
+                  }
+                </section>
+              } @else {
+                <p class="detail-context">{{ t('detail.emptyReferences') }}</p>
+              }
+              <dl>
+                <div>
+                  <dt>{{ t('obligationVersion') }}</dt>
+                  <dd>{{ row.obligation.version }}</dd>
+                </div>
+                @if (row.proposal; as proposal) {
+                  <div>
+                    <dt>{{ t('sourceVersion') }}</dt>
+                    <dd>{{ proposal.sourceVersion }}</dd>
+                  </div>
+                }
+                @if (row.delivery; as delivery) {
+                  <div>
+                    <dt>
+                      {{ t('deliveryVersion', { version: delivery.version }) }}
+                    </dt>
+                    <dd>{{ delivery.id }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (
+                row.queueService?.preparation?.serviceDecision;
+                as decision
+              ) {
+                <dl class="review-audit" data-og7="publication-review-audit">
+                  <div>
+                    <dt>{{ t('reviewVersion') }}</dt>
+                    <dd>{{ decision.contentVersion }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('reviewReference') }}</dt>
+                    <dd>{{ decision.id }}</dd>
+                  </div>
+                </dl>
+              }
+              <a
+                class="admin-button"
+                routerLink="/admin/fundraiser/campaigns"
+                [queryParams]="{
+                  sponsorshipId: dossier().contributionId,
+                  obligationId: row.obligation.id
+                }"
+                >{{ t('links.evidence') }}</a
+              >
+            </div>
+          </details>
+        </div>
+      }
+    </section>
+  </openg7-admin-drawer>
+</div>
 @if (!accessDenied()) {
   <openg7-publication-delivery-drawer
     [controller]="scheduling.delivery"

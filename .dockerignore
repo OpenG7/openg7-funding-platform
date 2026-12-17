@@ -19,6 +19,7 @@ var
 *.tsbuildinfo
 .codex-logs
 .local/preflight-runtime
+.local/admin-sandbox
 backups
 traefik/acme
 traefik/certs

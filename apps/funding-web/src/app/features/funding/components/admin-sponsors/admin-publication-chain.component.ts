@@ -83,7 +83,10 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
         data-og7="calendar-obligation"
         [attr.data-og7-id]="item.obligationId"
       >
-        <strong>{{ item.slot?.feedId ?? item.obligationId }}</strong
+        <strong>{{
+          item.slot?.feedId ??
+            t('obligation') + ' ' + (obligationOrdinal() ?? item.position)
+        }}</strong
         ><span>{{ t('states.' + item.state) }}</span>
         @if (item.slot; as slot) {
           @if (slot.publicationFormat) {
@@ -121,7 +124,22 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
           }
         }
         @if (item.job?.errorCode) {
-          <code>{{ item.job?.errorCode }}</code>
+          <p>
+            {{
+              t(
+                item.job?.errorCode === 'preflight_scope_mismatch'
+                  ? 'scopeMismatch'
+                  : 'blockedHelp'
+              )
+            }}
+          </p>
+          <details>
+            <summary>{{ t('technicalDetails') }}</summary>
+            <p>
+              {{ t('reference') }} <code>{{ item.obligationId }}</code>
+            </p>
+            <code>{{ item.job?.errorCode }}</code>
+          </details>
         }
       </article>
     }
@@ -252,6 +270,7 @@ export class AdminPublicationChainComponent {
   readonly autoRead = input(false);
   readonly illustrated = input(false);
   readonly showOverview = input(true);
+  readonly obligationOrdinal = input<number | null>(null);
   readonly obligationId = input<string | null>(null);
   readonly preflightMotorState =
     input<ReturnType<EngineMotorComponent['state']>>('unknown');
@@ -288,8 +307,9 @@ export class AdminPublicationChainComponent {
       ]) ?? []
     );
     return [...ids]
-      .map((obligationId) => ({
+      .map((obligationId, index) => ({
         obligationId,
+        position: index + 1,
         ...calendarAiObligationState(observation, obligationId)
       }))
       .filter(

@@ -303,7 +303,7 @@
       "complete": "Les étapes de ce parcours sont réglées selon le dernier relevé.",
       "action_required": "Une personne doit intervenir pour continuer. Ouvrez le parcours du dossier.",
       "waiting": "Le système attend une confirmation ou un traitement. Le suivi vérifiera la suite.",
-      "blocked": "Le parcours est bloqué. Examinez l’étape indiquée avant de réessayer."
+      "blocked": "Examinez l’étape bloquée avant de réessayer."
     },
     "badge": "BANC D’ESSAI · DONNÉES FICTIVES",
     "title": "Turbine Simulation",
@@ -352,7 +352,7 @@
         "paused": "Accompagnement en pause"
       },
       "evidence": "Preuves du scénario",
-      "unproven": "Ce relevé ne suffit pas à confirmer tous les objectifs du scénario.",
+      "unproven": "Preuves partielles : scénario non confirmé.",
       "unconfirmed": "Le dossier demandé ne peut pas être confirmé. Son type, son montant et le paiement doivent correspondre à la demande conservée. Relisez le résultat avant de créer une autre commande.",
       "reference": "Aperçu du processus · référence",
       "referenceHelp": "Repère général : seules les étapes du circuit ci-dessus décrivent ce dossier. Un soutien personnel ne suit pas le parcours de commandite.",

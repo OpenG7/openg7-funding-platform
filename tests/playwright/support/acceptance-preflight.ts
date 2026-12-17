@@ -220,11 +220,22 @@ export async function prepareAndAdoptAcceptancePreflight(
       ).toMatchObject({ provider: 'mock', simulated: true });
       expect(observed.proposalIds).toContain(proposal.id);
       await workshop.locator('[data-og7="workshop-preview"]').click();
-      await expect(
-        workshop.locator('[data-og7="workshop-variant"]')
-      ).toHaveCount(3);
+      const selection = workshop.locator(
+        '[data-og7="workshop-variant-select"]'
+      );
+      await expect(selection.locator('option')).toHaveCount(3);
+      for (const variant of proposal.editorialPreparation.variants) {
+        await selection.selectOption(variant.obligationId);
+        const preview = workshop.locator('[data-og7="workshop-variant"]');
+        await expect(preview).toHaveCount(1);
+        await expect(preview).toHaveAttribute(
+          'data-og7-id',
+          variant.obligationId
+        );
+        await expect(preview).toContainText(variant.body);
+      }
       await workshop.screenshot({
-        path: info.outputPath('preflight-three-current-variants.png')
+        path: info.outputPath('preflight-selected-current-variant.png')
       });
       return observed;
     });

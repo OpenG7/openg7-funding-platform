@@ -1,4 +1,22 @@
 {
+  "selectedDestination": "Destination and service to review",
+  "passage": "Occurrence {{ordinal}}",
+  "technicalDetails": "Mission and technical details",
+  "compareSource": "Compare with the source summary",
+  "scopeTitle": "Preparation scope",
+  "commonContent": "View the content shared across destinations",
+  "openControls": "Review preparation checks",
+  "next": {
+    "readDraft": "View the selected service’s Funding draft. Your access remains read-only and viewing it grants no authorization.",
+    "waiting": "Processing or a read is in progress. Wait for its result before continuing.",
+    "refresh": "Refresh the preparation to check its state before continuing.",
+    "prepare": "Request a proposal based on the dossier’s current information. It stays private and requires human review.",
+    "preview": "Open the selected destination’s preview and review the proposed content before adoption.",
+    "adopt": "The proposal can be transferred into Funding drafts. Confirmation covers the entire proposal, not only the displayed destination.",
+    "controls": "Review missing information and dossier checks in the preparation workspace. This step does not authorize delivery.",
+    "examine": "Open the selected service’s Funding draft to review and edit its current version. Delivery authorization remains separate.",
+    "inspect": "Consult the available content and versions. Editing capabilities depend on your permissions and the server state."
+  },
   "title": "Shared editorial preparation",
   "connectorActive": "The connector sends workshop requests to Preflight. Proposals still require review before publication.",
   "connectorSuspended": "The connector is paused. New preparations wait for reactivation. You can continue reviewing proposals already received.",

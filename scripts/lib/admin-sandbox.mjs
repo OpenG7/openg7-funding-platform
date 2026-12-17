@@ -30,7 +30,7 @@ export async function finishSandboxSession({ stopRuntime, removeResources }) {
     throw new AggregateError(errors, 'SANDBOX_SHUTDOWN_FAILED');
 }
 
-/** A terminal or a pipe can request the same local shutdown; EOF is not a stop command. */
+/** A terminal, closed pipe or explicit command shares the same idempotent shutdown. */
 export function listenForSandboxStop(
   input,
   requestStop,
@@ -42,12 +42,24 @@ export function listenForSandboxStop(
     terminal: false,
     crlfDelay: Infinity
   });
+  let stopped = false;
+  const stopOnce = () => {
+    if (stopped) return;
+    stopped = true;
+    requestStop();
+  };
   const stop = (line) => {
-    if (line.trim().toLowerCase() === 'stop') requestStop();
+    if (line.trim().toLowerCase() === 'stop') stopOnce();
   };
   lines.on('line', stop);
+  lines.once('close', stopOnce);
+  lines.once('error', stopOnce);
+  input.once('close', stopOnce);
   return () => {
     lines.off('line', stop);
+    lines.off('close', stopOnce);
+    lines.off('error', stopOnce);
+    input.off('close', stopOnce);
     lines.close();
   };
 }
@@ -76,20 +88,25 @@ export async function sandboxPreflightRoot(requested) {
   return root;
 }
 
-function sandboxComposeFiles(root, preflight) {
+function sandboxComposeFiles(root, preflight, persistent) {
   return [
     join(root, 'docker-compose.acceptance.yml'),
     ...(preflight
       ? [join(root, 'docker-compose.acceptance-preflight.yml')]
       : []),
     join(root, 'docker-compose.sandbox.yml'),
-    ...(preflight ? [join(root, 'docker-compose.sandbox-preflight.yml')] : [])
+    ...(preflight ? [join(root, 'docker-compose.sandbox-preflight.yml')] : []),
+    ...(persistent ? [join(root, 'docker-compose.sandbox-storage.yml')] : []),
+    ...(persistent && preflight
+      ? [join(root, 'docker-compose.sandbox-preflight-storage.yml')]
+      : [])
   ];
 }
 
 /** Reuse the sanitized acceptance environment, never a local application's .env. */
 export function sandboxEnvironment(options) {
-  const { manifestFile, nginxFile, preflightRoot, ...acceptance } = options;
+  const { manifestFile, nginxFile, preflightRoot, persistent, ...acceptance } =
+    options;
   if (preflightRoot !== undefined && !isAbsolute(preflightRoot))
     throw new Error('Preflight checkout must be absolute.');
   if (
@@ -102,9 +119,11 @@ export function sandboxEnvironment(options) {
   return {
     ...env,
     DOCKER_BUILDKIT: '1',
-    COMPOSE_FILE: sandboxComposeFiles(acceptance.root, !!preflightRoot).join(
-      delimiter
-    ),
+    COMPOSE_FILE: sandboxComposeFiles(
+      acceptance.root,
+      !!preflightRoot,
+      persistent
+    ).join(delimiter),
     ...(preflightRoot
       ? {
           ACCEPTANCE_PREFLIGHT_ROOT: preflightRoot,
@@ -181,7 +200,8 @@ export function sandboxComposeArgs({
   root,
   project,
   envFile,
-  preflight = false
+  preflight = false,
+  persistent = false
 }) {
   if (!/^og7-acceptance-[a-f0-9-]+$/.test(project))
     throw new Error('Invalid sandbox project.');
@@ -193,7 +213,10 @@ export function sandboxComposeArgs({
     project,
     '--env-file',
     envFile,
-    ...sandboxComposeFiles(root, preflight).flatMap((file) => ['--file', file])
+    ...sandboxComposeFiles(root, preflight, persistent).flatMap((file) => [
+      '--file',
+      file
+    ])
   ];
 }
 
@@ -281,6 +304,22 @@ export async function cleanupSandboxResources({ project, readDocker, run }) {
     assertSandboxCleanupLabels(project, labels);
   }
   await run('docker', ['compose', 'down', '--remove-orphans']);
+  for (const list of [
+    ['ps', '--all'],
+    ['network', 'ls']
+  ]) {
+    if (
+      readDocker([
+        ...list,
+        '--quiet',
+        '--filter',
+        `label=com.docker.compose.project=${project}`
+      ]).trim()
+    )
+      throw new Error(
+        'Sandbox cleanup left resources; its session must be retained for recovery.'
+      );
+  }
 }
 
 /** Interactive lifetime: no browser runner or financial fixture seed is invoked. */

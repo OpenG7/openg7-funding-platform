@@ -15,7 +15,8 @@
       @if (!compact() && data()?.enabled && !readOnly()) {
         <button
           type="button"
-          class="admin-button admin-button--primary"
+          class="admin-button"
+          [class.admin-button--primary]="nextAction() === 'prepare'"
           data-og7="workshop-prepare"
           [disabled]="!canPrepare()"
           (click)="prepare()"
@@ -28,6 +29,7 @@
       <button
         type="button"
         class="admin-button"
+        [class.admin-button--primary]="!compact() && nextAction() === 'refresh'"
         data-og7="workshop-refresh"
         [disabled]="loading() || busy()"
         (click)="load()"
@@ -36,6 +38,55 @@
       </button>
     </div>
   </header>
+  @if (!compact()) {
+    <section
+      class="next-action"
+      data-og7="workshop-next-action"
+      [attr.data-state]="nextAction()"
+      aria-labelledby="workshop-next-title"
+    >
+      <div>
+        <h4 id="workshop-next-title">{{ t('assistant.title') }}</h4>
+        <p aria-live="polite">{{ t('next.' + nextAction()) }}</p>
+        @if (data()?.enabled) {
+          <p class="mission-status" data-og7="workshop-mission" role="status">
+            {{ missionLabel() }}
+          </p>
+        }
+      </div>
+      @if (nextAction() === 'controls') {
+        <a
+          class="admin-button admin-button--primary"
+          routerLink="/admin/fundraiser/preflight"
+          [queryParams]="{
+            view: 'publication',
+            workshopSponsorshipId: dossier().contributionId,
+            publicationReturn: dossier().contributionId,
+            publicationPanel: 'controls'
+          }"
+          fragment="dossier-preparation"
+          data-og7="workshop-open-controls"
+          >{{ t('openControls') }}</a
+        >
+      } @else if (nextAction() === 'examine' || nextAction() === 'readDraft') {
+        @if (selectedVariant(); as variant) {
+          <a
+            class="admin-button admin-button--primary"
+            routerLink="/admin/fundraiser/preflight"
+            [queryParams]="{
+              sponsorshipId: dossier().contributionId,
+              obligationId: variant.obligationId,
+              publicationReturn: dossier().contributionId
+            }"
+            data-og7="workshop-examine"
+            [attr.data-og7-id]="variant.obligationId"
+            >{{ t(readOnly() ? 'viewFundingDraft' : 'examine') }} ·
+            {{ variantLabel(variant.obligationId, variant.destination) }}</a
+          >
+        }
+      }
+    </section>
+  }
   @if (error()) {
     <p class="workshop-error" role="alert" data-og7="workshop-error">
       {{ t('errors.' + error()) }}
@@ -64,28 +115,29 @@
           }}
         </p>
       }
-      <dl class="metadata" data-og7="workshop-mission" [hidden]="compact()">
-        <div>
-          <dt>{{ t('mission.title') }}</dt>
-          <dd>
-            <span role="status">{{ missionLabel() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('sourceVersion') }}</dt>
-          <dd>{{ state.sourceVersion ?? '—' }}</dd>
-        </div>
-        @if (state.mission) {
+      <details
+        class="technical-details"
+        data-og7="workshop-technical-details"
+        [hidden]="compact()"
+      >
+        <summary>{{ t('technicalDetails') }}</summary>
+        <dl class="metadata">
           <div>
-            <dt>{{ t('updatedAt') }}</dt>
-            <dd>
-              <time [attr.datetime]="state.mission.updatedAt">{{
-                date(state.mission.updatedAt)
-              }}</time>
-            </dd>
+            <dt>{{ t('sourceVersion') }}</dt>
+            <dd>{{ state.sourceVersion ?? '—' }}</dd>
           </div>
-        }
-      </dl>
+          @if (state.mission) {
+            <div>
+              <dt>{{ t('updatedAt') }}</dt>
+              <dd>
+                <time [attr.datetime]="state.mission.updatedAt">{{
+                  date(state.mission.updatedAt)
+                }}</time>
+              </dd>
+            </div>
+          }
+        </dl>
+      </details>
       @if (proposal(); as proposal) {
         @let editorial = proposal.editorialPreparation;
         <div class="workshop-layout">
@@ -113,12 +165,29 @@
               <strong>{{
                 t(proposal.provenance.simulated ? 'simulated' : 'real')
               }}</strong>
-              · {{ proposal.provenance.provider }} ·
-              {{ proposal.provenance.model }} ·
-              <time [attr.datetime]="proposal.createdAt">{{
-                date(proposal.createdAt)
-              }}</time>
             </p>
+            @if (!compact() && editorial.variants.length) {
+              <label class="variant-selector">
+                <span>{{ t('selectedDestination') }}</span>
+                <select
+                  #variantSelection
+                  data-og7="workshop-variant-select"
+                  [value]="selectedVariant()?.obligationId"
+                  (change)="selectVariant(variantSelection.value)"
+                >
+                  @for (
+                    variant of editorial.variants;
+                    track variant.obligationId
+                  ) {
+                    <option [value]="variant.obligationId">
+                      {{
+                        variantLabel(variant.obligationId, variant.destination)
+                      }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
             <p class="authorization" data-og7="workshop-not-authorized">
               <openg7-admin-icon name="audit" />{{ t('notAuthorized') }}
             </p>
@@ -139,6 +208,9 @@
               <button
                 type="button"
                 class="admin-button"
+                [class.admin-button--primary]="
+                  !compact() && nextAction() === 'preview'
+                "
                 data-og7="workshop-preview"
                 [hidden]="compact()"
                 [attr.aria-expanded]="previewOpen()"
@@ -150,7 +222,8 @@
               @if (!compact() && canAdopt()) {
                 <button
                   type="button"
-                  class="admin-button admin-button--primary"
+                  class="admin-button"
+                  [class.admin-button--primary]="nextAction() === 'adopt'"
                   data-og7="workshop-adopt"
                   [disabled]="busy() || loading()"
                   (click)="adopt()"
@@ -165,22 +238,35 @@
                 class="preview"
                 data-og7="workshop-preview-content"
               >
-                <h4>{{ editorial.common.title || t('partialTitle') }}</h4>
-                @if (editorial.common.presentation) {
-                  <p>{{ editorial.common.presentation }}</p>
-                }
-                @if (editorial.common.recognition) {
-                  <p>{{ editorial.common.recognition }}</p>
-                }
-                @if (
-                  !editorial.common.presentation &&
-                  !editorial.common.recognition
-                ) {
-                  <p>{{ t('partialContent') }}</p>
+                <ng-template #commonPreview>
+                  <h4>{{ editorial.common.title || t('partialTitle') }}</h4>
+                  @if (editorial.common.presentation) {
+                    <p>{{ editorial.common.presentation }}</p>
+                  }
+                  @if (editorial.common.recognition) {
+                    <p>{{ editorial.common.recognition }}</p>
+                  }
+                  @if (
+                    !editorial.common.presentation &&
+                    !editorial.common.recognition
+                  ) {
+                    <p>{{ t('partialContent') }}</p>
+                  }
+                </ng-template>
+                @if (compact()) {
+                  <ng-container [ngTemplateOutlet]="commonPreview" />
+                } @else {
+                  <details
+                    data-og7="workshop-common-content"
+                    class="source-facts"
+                  >
+                    <summary>{{ t('commonContent') }}</summary>
+                    <ng-container [ngTemplateOutlet]="commonPreview" />
+                  </details>
                 }
                 <div class="variants">
                   @for (
-                    variant of editorial.variants;
+                    variant of visibleVariants();
                     track variant.obligationId
                   ) {
                     <article
@@ -200,23 +286,31 @@
                       <h5>{{ variant.title || t('partialTitle') }}</h5>
                       <p>{{ variant.body || t('partialContent') }}</p>
                       @if (variant.destination === 'website') {
-                        <dl
-                          class="summary-comparison"
-                          data-og7="workshop-summary-comparison"
+                        <details
+                          class="comparison"
+                          data-og7="workshop-comparison"
                         >
-                          <div>
-                            <dt>{{ t('sourceSummary') }}</dt>
-                            <dd>
-                              {{ sourcePresentation() || t('noSourceSummary') }}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{{ t('proposedSummary') }}</dt>
-                            <dd>
-                              {{ variant.summary || t('partialContent') }}
-                            </dd>
-                          </div>
-                        </dl>
+                          <summary>{{ t('compareSource') }}</summary>
+                          <dl
+                            class="summary-comparison"
+                            data-og7="workshop-summary-comparison"
+                          >
+                            <div>
+                              <dt>{{ t('sourceSummary') }}</dt>
+                              <dd>
+                                {{
+                                  sourcePresentation() || t('noSourceSummary')
+                                }}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>{{ t('proposedSummary') }}</dt>
+                              <dd>
+                                {{ variant.summary || t('partialContent') }}
+                              </dd>
+                            </div>
+                          </dl>
+                        </details>
                       } @else if (variant.summary) {
                         <p>{{ variant.summary }}</p>
                       }
@@ -226,7 +320,7 @@
                         </p>
                       }
                       <p class="authorization">{{ t('notAuthorized') }}</p>
-                      @if (active() && proposal.adoptedAt) {
+                      @if (compact() && active() && proposal.adoptedAt) {
                         <a
                           class="admin-button"
                           routerLink="/admin/fundraiser/preflight"
@@ -247,6 +341,13 @@
                 </div>
                 <details class="source-facts" [hidden]="compact()">
                   <summary>{{ t('sourceFacts') }}</summary>
+                  <p>
+                    {{ proposal.provenance.provider }} ·
+                    {{ proposal.provenance.model }} ·
+                    <time [attr.datetime]="proposal.createdAt">{{
+                      date(proposal.createdAt)
+                    }}</time>
+                  </p>
                   <dl>
                     @for (fact of editorial.common.sourceFacts; track $index) {
                       <div>
@@ -280,27 +381,15 @@
               {{ t('adopt') }}
             </button>
           }
-          <aside
+          <details
             [hidden]="compact()"
             class="assistant"
             data-og7="workshop-assistant"
             aria-labelledby="workshop-assistant-title"
           >
-            <openg7-admin-icon name="info" />
-            <h4 id="workshop-assistant-title">{{ t('assistant.title') }}</h4>
-            <p>
-              {{
-                t(
-                  !active()
-                    ? 'assistant.obsolete'
-                    : editorial.state === 'partial'
-                      ? 'assistant.partial'
-                      : proposal.adoptedAt
-                        ? 'assistant.adopted'
-                        : 'assistant.ready'
-                )
-              }}
-            </p>
+            <summary id="workshop-assistant-title">
+              {{ t('scopeTitle') }}
+            </summary>
             <p>
               {{
                 t('assistant.versions', {
@@ -310,7 +399,7 @@
               }}
             </p>
             <p>{{ t('assistant.authority') }}</p>
-          </aside>
+          </details>
         </div>
       } @else {
         <p data-og7="workshop-empty">

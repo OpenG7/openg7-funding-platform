@@ -234,39 +234,44 @@ progress::-moz-progress-bar {
   text-align: center;
 }
 .simulation-result {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  align-self: start;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-content: start;
   align-items: center;
-  text-align: center;
+  gap: 0.4rem 0.75rem;
+  text-align: start;
   border-top: 2px solid var(--simulation-gold);
 }
 .simulation-result h3 {
-  font-size: 1.3rem;
-  margin: 0.8rem 0 0.4rem;
+  font-size: 1.05rem;
+  margin: 0;
+}
+.simulation-result > p {
+  grid-column: 2;
+  margin: 0;
+}
+.simulation-result > small {
+  grid-column: 1 / -1;
 }
 .result-beacon {
   display: grid;
   place-items: center;
-  margin: 0.5rem;
-  width: 3.5rem;
-  height: 3.5rem;
+  grid-row: span 2;
+  margin: 0;
+  width: 2rem;
+  height: 2rem;
   border: 1px solid #80c5d5;
   border-radius: 50%;
   color: var(--simulation-cyan);
-  box-shadow:
-    0 0 0 0.45rem #78e7f510,
-    0 0 30px #78e7f51c;
 }
 .result-beacon openg7-admin-icon {
-  width: 2rem;
-  height: 2rem;
+  width: 1.2rem;
+  height: 1.2rem;
 }
 .simulation-result[data-state='complete'] .result-beacon {
   color: var(--simulation-green);
   border-color: var(--simulation-green);
-  box-shadow:
-    0 0 0 0.45rem #8ef0b310,
-    0 0 30px #8ef0b329;
 }
 .simulation-result[data-state='action_required'] .result-beacon,
 .simulation-result[data-state='blocked'] .result-beacon {
@@ -278,10 +283,14 @@ progress::-moz-progress-bar {
   border-color: #ff9a94;
 }
 .simulation-evidence {
-  margin: 0.8rem 0;
-  padding-top: 0.8rem;
+  grid-column: 1 / -1;
+  margin: 0.35rem 0 0;
+  padding-top: 0.5rem;
   border-top: 1px solid var(--simulation-border);
   font-size: 0.85rem;
+}
+.simulation-evidence p {
+  margin: 0;
 }
 .simulation-guided-flow {
   margin-top: 0.9rem;
@@ -430,31 +439,6 @@ pre {
 @media (max-width: 850px) {
   .simulation-control-grid {
     grid-template-columns: 1fr;
-  }
-  .simulation-result {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 1rem;
-    text-align: start;
-    align-items: center;
-  }
-  .result-beacon {
-    grid-row: span 2;
-    width: 3rem;
-    height: 3rem;
-    margin: 0;
-  }
-  .result-beacon openg7-admin-icon {
-    width: 1.8rem;
-    height: 1.8rem;
-  }
-  .simulation-result h3,
-  .simulation-result p {
-    margin: 0;
-  }
-  .simulation-evidence,
-  .simulation-result > small {
-    grid-column: 1 / -1;
   }
   .simulation-process-overview ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));

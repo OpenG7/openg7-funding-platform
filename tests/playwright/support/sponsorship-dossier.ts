@@ -4,16 +4,18 @@ import type { AdminController } from './admin-controller.js';
 import { expect } from './test.js';
 
 /** Reveal the recorded review before reaching its existing decision controls. */
-export async function openPublicationReview(page: Page): Promise<Locator> {
-  // The initial fallback decision is replaced when the dossier monitor loads.
-  await expect(page.locator('[data-og7="publication-monitor"]')).toBeVisible();
+export async function openPublicationReview(
+  page: Page,
+  controller?: AdminController
+): Promise<Locator> {
   const recorded = page.locator('[data-og7="publication-recorded-review"]');
-  if (
-    (await recorded.count()) &&
-    (await recorded.getAttribute('open')) === null
-  )
-    await recorded.locator(':scope > summary').click();
-  const decision = page.locator('[data-og7="publication-decision"]');
+  await expect(recorded).toBeVisible();
+  if ((await recorded.getAttribute('open')) === null) {
+    const summary = recorded.locator(':scope > summary');
+    if (controller) await controller.activate(summary);
+    else await summary.click();
+  }
+  const decision = recorded.locator('[data-og7="publication-decision"]');
   await expect(decision).toBeVisible();
   return decision;
 }
@@ -80,6 +82,9 @@ export async function openPublicationSection(
         `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${id}&publicationReturn=${id}`
       );
     await expect(page.locator('[data-og7="publication-owner"]')).toBeVisible();
+    const controls = page.locator('#publication-tab-controls');
+    if ((await controls.getAttribute('aria-selected')) !== 'true')
+      await controls.click();
     return;
   }
   if (section === 'contract' || section === 'offer') {
@@ -114,7 +119,7 @@ export async function openPublicationAgreement(page: Page): Promise<Locator> {
 /** Read one service detail without activating a publication or preparation command. */
 export async function openPublicationServiceDetailSection(
   page: Page,
-  section: 'content' | 'preparation' | 'evidence',
+  section: 'content' | 'calendar' | 'preparation' | 'evidence',
   controller?: AdminController
 ): Promise<Locator> {
   const detail = page.locator('[data-og7="publication-monitor-details"]');

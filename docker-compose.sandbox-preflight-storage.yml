@@ -1,0 +1,10 @@
+services:
+  postgres-preflight:
+    tmpfs: !reset []
+    volumes:
+      - preflight-db:/var/lib/postgresql/data
+
+volumes:
+  preflight-db:
+    labels:
+      org.openg7.admin-sandbox: 'true'

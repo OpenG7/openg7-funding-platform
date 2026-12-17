@@ -35,5 +35,10 @@
     "blocked": "Planification bloquée · intervention requise",
     "obsolete": "Proposition obsolète",
     "unavailable": "Planification non observée"
-  }
+  },
+  "obligation": "Prestation",
+  "scopeMismatch": "Le périmètre de la réponse Preflight ne correspond pas à la demande. La planification ne peut pas continuer. Faites vérifier la configuration de l’intégration avant de reprendre.",
+  "blockedHelp": "Le calendrier n’a pas pu proposer de créneau. Consultez les détails techniques avec la personne responsable de l’intégration pour identifier le blocage.",
+  "technicalDetails": "Détails techniques pour le diagnostic",
+  "reference": "Référence de la prestation :"
 }

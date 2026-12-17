@@ -9,6 +9,7 @@ import {
   approveCurrentModeration,
   completeModeration
 } from '../playwright/support/moderation.js';
+import { openPublicationReview } from '../playwright/support/sponsorship-dossier.js';
 
 import { startIdentityStack } from './stack.mjs';
 import { signInAdminIdentity } from './support/admin-browser.js';
@@ -274,6 +275,7 @@ test('owner creates roles, operator reviews, role withdrawal blocks an open acti
         .locator('[data-og7="dossier-tabs"]')
         .getByRole('button', { name: 'Publication', exact: true })
         .click();
+      await openPublicationReview(operator);
       await expect(
         operator.locator('[data-og7="publication-monitor"]')
       ).toBeVisible();

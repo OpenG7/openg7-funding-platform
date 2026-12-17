@@ -35,5 +35,10 @@
     "blocked": "Scheduling blocked · intervention required",
     "obsolete": "Obsolete proposal",
     "unavailable": "Scheduling not observed"
-  }
+  },
+  "obligation": "Publication obligation",
+  "scopeMismatch": "The Preflight response scope does not match the request. Scheduling cannot continue. Have the integration configuration checked before continuing.",
+  "blockedHelp": "The calendar could not propose a slot. Review the technical details with the person responsible for the integration to identify the issue.",
+  "technicalDetails": "Technical diagnostic details",
+  "reference": "Obligation reference:"
 }

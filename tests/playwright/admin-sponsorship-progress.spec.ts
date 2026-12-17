@@ -16,6 +16,7 @@ import { classifySponsorMedia } from '@openg7/funding-core';
 import { expect, test } from './support/test.js';
 import { expectAdminFontsReady } from './support/admin-fonts.js';
 import {
+  openPublicationReview,
   openPublicationServiceDetailSection,
   openSponsorshipWebsiteSettings
 } from './support/sponsorship-dossier.js';
@@ -1790,13 +1791,14 @@ test('pending sponsor submission is explained from the dossier through identity 
 const actions = (page: Page) => page.locator('[data-og7="dossier-actions"]');
 
 for (const width of [1920, 1280, 390]) {
-  test(`review decision remains central in Publication and keyboard accessible at ${width}px`, async ({
+  test(`review decision remains accessible in its Publication disclosure at ${width}px`, async ({
     page
   }) => {
     const { calls } = await fixtures(page);
     await page.setViewportSize({ width, height: 844 });
     await page.goto(path('publication'));
     const panel = page.locator('[data-og7="sponsorship-dossier"]');
+    await openPublicationReview(page);
     const dock = actions(page);
     await expect(dock).toHaveAccessibleName('Actions de validation');
     await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
@@ -1806,7 +1808,7 @@ for (const width of [1920, 1280, 390]) {
       page.locator('[data-og7="publication-monitor"]')
     ).toContainText('DEMO-401');
 
-    // The decision remains in the dossier content before the service list.
+    // The decision remains available in the administrative review disclosure.
     await panel.evaluate((element) => {
       element.scrollTop = 0;
       window.scrollTo({
@@ -1833,6 +1835,7 @@ for (const width of [1920, 1280, 390]) {
       .getByRole('button', { name: 'Publication', exact: true })
       .click();
     const review = page.locator('#dossier-review');
+    await openPublicationReview(page);
     await review
       .getByRole('button', { name: 'Accepter la commandite', exact: true })
       .focus();
@@ -2265,6 +2268,7 @@ test('dossier controls respect reader and operator permissions', async ({
 test('operator can review but owner controls are absent', async ({ page }) => {
   await fixtures(page, 'operator');
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   await expect(
     actions(page).getByRole('button', {
       name: 'Accepter la commandite',
@@ -2298,6 +2302,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     options.reviewStatus = 200;
     await page.goto(path('publication'));
+    await openPublicationReview(page);
     const approve = page.locator('[data-og7="sponsorship-approve"]');
     await expect(approve).toHaveAttribute('data-state', 'idle');
     await approve.focus();
@@ -2404,6 +2409,7 @@ for (const english of [false, true]) {
           call.url.searchParams.get('sponsorshipId') === id
       ).length;
     const beforeProgressReads = progressReads();
+    await openPublicationReview(page);
     const approve = page.getByRole('button', {
       name: english ? 'Accept sponsorship' : 'Accepter la commandite',
       exact: true
@@ -2516,6 +2522,7 @@ for (const readFailure of ['stale', 'unavailable'] as const) {
       release = resolve;
     });
     await page.goto(path('publication'));
+    await openPublicationReview(page);
     const approve = page.locator('[data-og7="sponsorship-approve"]');
     await approve.click();
     await completeModeration(page);
@@ -2589,6 +2596,7 @@ test('approval decision keeps a legacy presentation-photo rejection visible with
     });
   });
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   const approve = page.locator('[data-og7="sponsorship-approve"]');
   await expect(approve).toBeEnabled();
   await approve.press('Enter');
@@ -2642,6 +2650,7 @@ for (const failure of ['http', 'not_updated'] as const) {
     options.reviewStatus = failure === 'http' ? 503 : 200;
     options.reviewUpdated = failure !== 'not_updated';
     await page.goto(path('publication'));
+    await openPublicationReview(page);
     const approve = page.locator('[data-og7="sponsorship-approve"]');
     await approve.click();
     await completeModeration(page);
@@ -2676,6 +2685,7 @@ test('late approval feedback stays bound to its dossier after navigation and ret
   await tabs(page)
     .getByRole('button', { name: 'Publication', exact: true })
     .click();
+  await openPublicationReview(page);
   const approve = page.locator('[data-og7="sponsorship-approve"]');
   await approve.click();
   await completeModeration(page);
@@ -2705,6 +2715,7 @@ test('review controls disable redundant decisions and retain mandatory refusal c
   const { calls, options } = await fixtures(page);
   options.reviewStatus = 200;
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   await expect(
     actions(page).getByRole('button', { name: 'Remettre en attente' })
   ).toHaveCount(0);
@@ -3047,6 +3058,7 @@ for (const blocked of [
     await tabs(page)
       .getByRole('button', { name: 'Publication', exact: true })
       .click();
+    await openPublicationReview(page);
     await expect(
       actions(page).getByRole('button', {
         name: 'Accepter la commandite',
@@ -4391,6 +4403,7 @@ test('return to filtered queue survives tab navigation and badge counts refresh 
   await tabs(page)
     .getByRole('button', { name: 'Publication', exact: true })
     .click();
+  await openPublicationReview(page);
   await page
     .getByRole('button', { name: 'Accepter la commandite', exact: true })
     .click();
@@ -4444,6 +4457,7 @@ test('version conflict offers reload; pending action is disabled and retry uses 
     release = resolve;
   });
   await page.goto(path('publication'));
+  await openPublicationReview(page);
   const approve = page.getByRole('button', {
     name: 'Accepter la commandite',
     exact: true
@@ -5414,6 +5428,7 @@ test('website visibility errors retain confirmed state and missing prerequisites
   await tabs(page)
     .getByRole('button', { name: 'Publication', exact: true })
     .click();
+  await openPublicationAnalysis(page);
   await expect(
     page.locator('[data-og7="publication-monitor-blockers"]')
   ).toContainText(/consentement/i);
@@ -5466,6 +5481,7 @@ for (const width of [1920, 1280, 390]) {
       await tabs(page)
         .getByRole('button', { name: 'Publication', exact: true })
         .click();
+      await openPublicationReview(page);
       await expect(page.locator('[data-og7="dossier-actions"]')).toHaveCount(1);
       await expect(
         page.locator('[data-og7="dossier-actions"]')
