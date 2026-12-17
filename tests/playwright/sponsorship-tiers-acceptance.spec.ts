@@ -30,6 +30,7 @@ import {
 import { completeModeration } from './support/moderation.js';
 import {
   openSponsorshipWebsiteSettings,
+  openPublicationReview,
   openDeclaredSponsorshipTracking,
   openSponsorshipModeration
 } from './support/sponsorship-dossier.js';
@@ -596,7 +597,8 @@ for (const amount of [5, 10, 15]) {
             .getByRole('button', { name: 'Publication', exact: true });
           if (xbox) await xbox.activate(publication);
           else await publication.click();
-          const accept = admin.locator('[data-og7="sponsorship-approve"]');
+          const review = await openPublicationReview(admin, xbox);
+          const accept = review.locator('[data-og7="sponsorship-approve"]');
           if (xbox) await xbox.activate(accept);
           else await accept.click();
           await completeModeration(admin, false, xbox);

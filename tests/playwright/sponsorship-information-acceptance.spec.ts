@@ -25,6 +25,7 @@ import { acceptDisplayedSponsorshipOffer } from './support/acceptance-offer.js';
 import { setAcceptanceSponsorshipAmount } from './support/acceptance-sponsorship-amount.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
 import { approveAcceptanceMedia } from './support/acceptance-media-review.js';
+import { openPublicationReview } from './support/sponsorship-dossier.js';
 
 const requestUrl = '/api/admin/sponsorships/request-information';
 const detailsUrl = '/api/admin/sponsorships/details';
@@ -628,7 +629,8 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
         .locator('[data-og7="dossier-tabs"]')
         .getByRole('button', { name: 'Publication', exact: true })
         .click();
-      await admin.locator('[data-og7="sponsorship-approve"]').click();
+      const review = await openPublicationReview(admin);
+      await review.locator('[data-og7="sponsorship-approve"]').click();
       await completeModeration(admin);
       await expect
         .poll(async () => (await sponsor()).sponsor_review_status)
