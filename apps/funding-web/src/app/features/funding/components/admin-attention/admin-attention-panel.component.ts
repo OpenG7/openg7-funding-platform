@@ -27,6 +27,7 @@ import {
   AdminDashboardRequestError,
   FundingAdminService
 } from '../../services/funding-admin.service.js';
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
 import { AdminAttentionListComponent } from './admin-attention-list.component.js';
@@ -153,8 +154,7 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
     if (this.initialized && this.compact()) void this.load();
   }
   private contextKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return fundingAdminIdentityKey(this.admin);
   }
 
   async load(quiet = false): Promise<void> {

@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { FundingAdminService } from './funding-admin.service.js';
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -79,8 +80,7 @@ export class AdminWorkQueueRefreshService {
   }
 
   private contextKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return fundingAdminIdentityKey(this.admin);
   }
 
   private schedule(): void {

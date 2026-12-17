@@ -21,6 +21,7 @@ import type {
 
 import en from '../../../../../assets/i18n/admin-publication-workshop.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-workshop.fr-CA.json' with { type: 'json' };
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
@@ -401,8 +402,7 @@ export class AdminPublicationWorkshopComponent {
   }
 
   private identityKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return fundingAdminIdentityKey(this.admin);
   }
 
   private current(generation: number): boolean {
