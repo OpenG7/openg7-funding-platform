@@ -2876,7 +2876,8 @@ test('Admin sponsorship invoices can be listed and resent from the back-office',
     );
   }
   assert.ok(
-    page.includes('backfillMessage') || page.includes('backfillResultMessage'),
+    translatedUiSource(page).includes('backfillMessage') ||
+      translatedUiSource(page).includes('backfillResultMessage'),
     'invoice page must expose backfill result feedback'
   );
 
