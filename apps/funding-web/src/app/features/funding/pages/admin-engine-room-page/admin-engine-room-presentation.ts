@@ -53,6 +53,7 @@ export interface EngineRoomPresentation {
   readonly preflightMotorState: 'off' | 'unknown' | 'running';
   readonly inspectionTone: EngineRoomStatusTone;
   readonly relayTone: EngineRoomStatusTone;
+  readonly attention: number;
   readonly flowTotals: AdminFlowCounters | null;
   readonly kpis: readonly EngineRoomKpi[];
 }
@@ -209,6 +210,7 @@ export function engineRoomPresentation(
         ? preflightMotorState
         : motorTone(),
     relayTone,
+    attention,
     flowTotals,
     kpis: [
       {
