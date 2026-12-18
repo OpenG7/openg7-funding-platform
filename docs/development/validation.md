@@ -61,7 +61,7 @@ identité, récupération et Keycloak. Runners et artefacts isolés; par pile Do
 un worker et un seed complet.
 
 Ubuntu 24.04 : la [préparation APT](../../.github/actions/prepare-ubuntu-apt/action.yml)
-privilégie Kernel.org en HTTPS; les listes gardent les archives Canonical en secours.
+privilégie les archives Canonical en HTTPS; Kernel.org reste un miroir de secours.
 Dépôt Microsoft inutilisé exclu; sources et signatures conservées.
 Délais : paquets 10 min, Playwright 15 min. Index indisponible : échec, aucun test sauté.
 

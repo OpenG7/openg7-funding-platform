@@ -56,6 +56,15 @@ import { publicationReturnId } from '../admin-sponsors/publication-monitor-navig
 
 import { PreflightServicePreviewComponent } from './preflight-service-preview.component.js';
 import { AdminSponsorshipConsentFormComponent } from './admin-sponsorship-consent-form.component.js';
+import {
+  blockerOwnerCode,
+  guidedCheckKey,
+  guidedOwnerUrl,
+  preflightBlockerLabel,
+  preflightCheckLabel,
+  preflightCheckState,
+  preflightOwnerUrl
+} from './admin-preflight-examination.presentation.js';
 
 type Section = 'preview' | 'text' | 'media' | 'checks' | 'details' | 'history';
 type Viewport = 'desktop' | 'tablet' | 'mobile';
@@ -577,76 +586,16 @@ export class AdminPreflightExaminationComponent {
     ).format(new Date(value));
   }
   checkLabel(check: AdminPreparationCheck): string {
-    const known = [
-      'payment_confirmed',
-      'accepted_offer',
-      'company',
-      'consent',
-      'consent_public',
-      'website',
-      'website_content',
-      'publication_draft',
-      'media',
-      'publication_content',
-      'source',
-      'draft',
-      'agreement',
-      'content',
-      'media_rights',
-      'editorial_review',
-      'public_consent',
-      'sponsor_review',
-      'moderation_review',
-      'service_draft_identified',
-      'draft_moderation_review'
-    ];
-    return this.t(
-      `checks.${known.includes(check.code) ? check.code : 'other'}`
-    );
+    return preflightCheckLabel((key) => this.t(key), check);
   }
   checkState(check: AdminPreparationCheck): string {
-    return this.t(`checkStates.${check.state}`);
+    return preflightCheckState((key) => this.t(key), check);
   }
   blockerLabel(code: string): string {
-    if (
-      [
-        'public_consent_missing',
-        'sponsor_review_required',
-        'moderation_review_required',
-        'company_missing',
-        'presentation_missing',
-        'required_media_missing',
-        'prepared_media_stale',
-        'prepared_media_unavailable',
-        'service_draft_missing',
-        'obligation_blocked',
-        'service_closed'
-      ].includes(code)
-    )
-      return this.t('blockerReasons.' + code);
-    const family = /payment|refund/.test(code)
-      ? 'payment'
-      : /consent/.test(code)
-        ? 'consent'
-        : /media|image|logo/.test(code)
-          ? 'media'
-          : /draft|content|preparation/.test(code)
-            ? 'content'
-            : /offer|commitment|agreement/.test(code)
-              ? 'agreement'
-              : /review|moderation/.test(code)
-                ? 'review'
-                : 'other';
-    return this.t(`blockers.${family}`);
+    return preflightBlockerLabel((key) => this.t(key), code);
   }
   ownerUrl(url: string | null | undefined): string | null {
-    return url &&
-      /^\/admin\/fundraiser\/(?:sponsors|campaigns|publications)(?:[/?]|$)/.test(
-        url
-      ) &&
-      !/[\\\x00-\x20]/.test(url)
-      ? url
-      : null;
+    return preflightOwnerUrl(url);
   }
   ownerLink(raw: string | null): UrlTree | null {
     const owner = this.ownerUrl(raw);
@@ -763,57 +712,17 @@ export class AdminPreflightExaminationComponent {
     );
   }
   guidedCheckKey(code: string): string {
-    if (/payment|refund/.test(code)) return 'payment';
-    if (/offer|agreement/.test(code)) return 'agreement';
-    if (/consent/.test(code)) return 'consent';
-    if (code === 'sponsor_review' || code === 'moderation_review')
-      return 'dossierReview';
-    if (/media|image|logo/.test(code)) return 'media';
-    if (code === 'draft_moderation_review' || code === 'editorial_review')
-      return 'textReview';
-    if (
-      code === 'service_draft_identified' ||
-      code === 'publication_draft' ||
-      code === 'draft'
-    )
-      return 'draft';
-    if (/company|identity/.test(code)) return 'identity';
-    if (/content|website/.test(code)) return 'content';
-    return 'other';
+    return guidedCheckKey(code);
   }
   guidedOwnerUrl(code: string): string | null {
-    const receipt = this.receipt();
-    if (!receipt) return null;
-    if (this.guidedCheckKey(code) === 'draft')
-      return (
-        this.ownerUrl(receipt.links.edit) ??
-        `/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=${receipt.contributionId}&publicationReturn=${receipt.contributionId}`
-      );
-    const targets: Record<string, readonly string[]> = {
-      payment: ['billing', 'dossier-billing'],
-      agreement: ['publication', 'dossier-agreement'],
-      dossierReview: ['publication', 'dossier-review'],
-      media: ['media', 'dossier-media-gallery'],
-      identity: ['identity', 'dossier-identity'],
-      content: ['media', 'dossier-website-settings'],
-      textReview: ['media', 'dossier-website-settings'],
-      other: ['publication', 'dossier-review']
-    };
-    const target = targets[this.guidedCheckKey(code)];
-    return target
-      ? `/admin/fundraiser/sponsors?sponsorshipId=${receipt.contributionId}&tab=${target[0]}#${target[1]}`
-      : null;
+    return guidedOwnerUrl(this.receipt(), code);
   }
   async guidedOwnerRequested(event: Event, code: string): Promise<void> {
     event.preventDefault();
     await this.navigateOwner(this.guidedOwnerUrl(code));
   }
   blockerOwnerCode(code: string): string {
-    if (code === 'company_missing') return 'company';
-    if (code === 'presentation_missing') return 'publication_content';
-    if (code === 'obligation_blocked' || code === 'service_closed')
-      return 'accepted_offer';
-    return code;
+    return blockerOwnerCode(code);
   }
   async openConsent(): Promise<void> {
     if (

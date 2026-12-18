@@ -6,6 +6,9 @@
   l'existant; une architecture cible ou une roadmap ne prouve pas une livraison.
 - Avant modification : `git status --short`, instructions des chemins concernés,
   code utile et équivalents existants. Préserver les changements de l'utilisateur.
+- Avant de coder, repérer le point d’entrée du parcours et les fichiers propriétaires
+  des responsabilités touchées. Modifier chaque règle chez son propriétaire et
+  garder le parcours traçable par des contrats typés.
 - Lire uniquement les références déclenchées par le chemin ou le sujet traité,
   même pour un test ou un package. Chercher avec `rg`, lire la section utile;
   ne pas charger tout `docs/`, les registres ou les historiques par défaut.

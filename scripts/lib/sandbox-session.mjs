@@ -88,7 +88,9 @@ async function ownerAlive(record, isRunning, recordedAt) {
       done(true);
     });
     socket.once('error', (error) => {
-      if (['ENOENT', 'ECONNREFUSED'].includes(error.code)) done(false);
+      // Release can unlink the record and close its listener after it was read.
+      if (['ENOENT', 'ECONNREFUSED', 'ECONNRESET'].includes(error.code))
+        done(false);
       else fail(error);
     });
   });

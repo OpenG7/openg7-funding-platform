@@ -21,7 +21,6 @@ import {
   type SponsorMediaWorkspaceAsset,
   type SponsorMediaWorkspace,
   type SponsorMediaPreparationObligation,
-  type SponsorMediaExportRequest,
   getSponsorMediaActions
 } from '@openg7/funding-core';
 
@@ -29,7 +28,6 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { BlobPreviewResource } from '../../services/blob-preview-resource.js';
 import { adminDocumentDeliveryBrowser } from '../../services/admin-document-delivery-browser.js';
-import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminAssistantContextComponent } from '../admin-assistant/admin-assistant-context.component.js';
@@ -58,7 +56,12 @@ import { MediaReviewCommandsComponent } from './media-review-commands.component.
 import { MediaReviewAnalysisComponent } from './media-review-analysis.component.js';
 import { MediaReviewHistoryComponent } from './media-review-history.component.js';
 import { MediaReviewApproveAll } from './media-review-approve-all.js';
+import {
+  MediaReviewApproveAllPanelComponent,
+  type MediaReviewApproveAllPanelLabels
+} from './media-review-approve-all-panel.component.js';
 import { MediaReviewConsentPreviews } from './media-review-consent-previews.js';
+import { MediaReviewExport } from './media-review-export.js';
 
 /** Funding organism: paged gallery, one inspector and server-planned, explicitly confirmed commands. */
 @Component({
@@ -68,6 +71,7 @@ import { MediaReviewConsentPreviews } from './media-review-consent-previews.js';
     MediaReviewCommandsComponent,
     MediaReviewAnalysisComponent,
     MediaReviewHistoryComponent,
+    MediaReviewApproveAllPanelComponent,
     FundingModerationActionsComponent,
     MediaReviewThumbnailComponent,
     MediaReviewCarouselComponent,
@@ -129,21 +133,6 @@ export class MediaReviewWorkspaceComponent {
   private consentRequestOpener: HTMLElement | null = null;
   private approveAllOpener: HTMLElement | null = null;
   private approveAllPreviewOpener: HTMLElement | null = null;
-  readonly exportOpen = signal(false);
-  readonly exportConfirmed = signal(false);
-  readonly exportBusy = signal(false);
-  readonly exportStarted = signal(false);
-  readonly exportManifest = signal<readonly SponsorMediaWorkspaceAsset[]>([]);
-  readonly exportItems = signal<
-    readonly {
-      id: string;
-      name: string;
-      state: 'waiting' | 'received' | 'failed' | 'uncertain' | 'not_processed';
-    }[]
-  >([]);
-  readonly pendingExport = signal<SponsorMediaExportRequest | null>(null);
-  readonly recoverableExport = signal<SponsorMediaExportRequest | null>(null);
-  private exportEpoch = 0;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly filters: readonly MediaReviewFilter[] = [
     'all',
@@ -173,6 +162,23 @@ export class MediaReviewWorkspaceComponent {
         });
       }
     });
+  readonly exportFlow = new MediaReviewExport({
+    admin: this.admin,
+    controller: this.c,
+    contributionId: () => this.contributionId(),
+    browser: () => this.browser,
+    alive: () => !this.destroyed,
+    save: (blob, filename) =>
+      adminDocumentDeliveryBrowser()?.saveBlob(blob, filename)
+  });
+  readonly exportOpen = this.exportFlow.open;
+  readonly exportConfirmed = this.exportFlow.confirmed;
+  readonly exportBusy = this.exportFlow.busy;
+  readonly exportStarted = this.exportFlow.started;
+  readonly exportManifest = this.exportFlow.manifest;
+  readonly exportItems = this.exportFlow.items;
+  readonly pendingExport = this.exportFlow.pending;
+  readonly recoverableExport = this.exportFlow.recoverable;
   readonly analysis: MediaReviewAnalysis = new MediaReviewAnalysis({
     admin: this.admin,
     controller: this.c,
@@ -246,6 +252,11 @@ export class MediaReviewWorkspaceComponent {
     },
     storage: () => adminDocumentDeliveryBrowser()?.storage() ?? null
   });
+  readonly approveAllPanelLabels: MediaReviewApproveAllPanelLabels = {
+    translate: (key, params) => this.t(key, params),
+    reasonLabel: (reason) => this.reasonLabel(reason),
+    usageSummary: (asset) => this.usageSummary(asset)
+  };
   readonly mediaHeroCounts = computed(() => {
     const assets = this.c.assets();
     return {
@@ -486,15 +497,7 @@ export class MediaReviewWorkspaceComponent {
         this.upload.reset();
         this.targetObligationId.set('');
         this.layout.set('grid');
-        this.exportEpoch++;
-        this.exportOpen.set(false);
-        this.exportBusy.set(false);
-        this.exportConfirmed.set(false);
-        this.exportStarted.set(false);
-        this.exportManifest.set([]);
-        this.exportItems.set([]);
-        this.pendingExport.set(null);
-        this.recoverableExport.set(null);
+        this.exportFlow.reset();
         if (authenticated) {
           void this.c.load();
           void this.analysis.loadAnalyses();
@@ -960,19 +963,7 @@ export class MediaReviewWorkspaceComponent {
     );
   }
   async reconcile(): Promise<void> {
-    const exportRequest = this.pendingExport();
-    if (exportRequest) {
-      await this.c.reconcile();
-      if (
-        !this.c.uncertain() &&
-        exportRequest.contributionId === this.contributionId()
-      ) {
-        this.pendingExport.set(null);
-        this.recoverableExport.set(exportRequest);
-        this.exportOpen.set(true);
-      }
-      return;
-    }
+    if (await this.exportFlow.reconcile()) return;
     if (this.analysis.receiptRequest()) {
       await this.analysis.reconcile();
       return;
@@ -981,136 +972,13 @@ export class MediaReviewWorkspaceComponent {
     if (!this.c.uncertain()) this.commands.reset();
   }
   openExport(): void {
-    if (this.pendingExport() || this.recoverableExport()) {
-      this.exportOpen.set(true);
-      return;
-    }
-    if (!this.c.canWrite() || !this.c.selected().length) return;
-    this.exportManifest.set([...this.c.selected()]);
-    this.exportItems.set(
-      this.c.selected().map((asset) => ({
-        id: asset.id,
-        name: asset.originalFilename,
-        state: 'waiting'
-      }))
-    );
-    this.exportConfirmed.set(false);
-    this.exportStarted.set(false);
-    this.exportOpen.set(true);
+    this.exportFlow.show(this.c.selected());
   }
   async exportFiles(): Promise<void> {
-    if (
-      !this.browser ||
-      !this.c.canWrite() ||
-      !this.exportConfirmed() ||
-      this.exportStarted() ||
-      this.pendingExport() ||
-      this.recoverableExport()
-    )
-      return;
-    const epoch = this.exportEpoch,
-      scope = this.contributionId();
-    this.exportBusy.set(true);
-    this.exportStarted.set(true);
-    try {
-      for (const asset of this.exportManifest()) {
-        if (this.destroyed || epoch !== this.exportEpoch) return;
-        const result = await this.exportOne(
-          {
-            requestId: crypto.randomUUID(),
-            contributionId: scope,
-            assetId: asset.id,
-            expectedVersion: asset.version,
-            confirmation: asset.id
-          },
-          epoch
-        );
-        if (this.destroyed || epoch !== this.exportEpoch) return;
-        this.exportItems.update((items) =>
-          items.map((item) =>
-            item.id === asset.id ? { ...item, state: result } : item
-          )
-        );
-        if (result !== 'received') {
-          this.exportItems.update((items) =>
-            items.map((item) =>
-              item.state === 'waiting'
-                ? { ...item, state: 'not_processed' }
-                : item
-            )
-          );
-          break;
-        }
-      }
-    } finally {
-      if (!this.destroyed && epoch === this.exportEpoch)
-        this.exportBusy.set(false);
-    }
+    await this.exportFlow.exportFiles();
   }
   async recoverExport(): Promise<void> {
-    const request = this.recoverableExport();
-    if (
-      !request ||
-      !this.c.canWrite() ||
-      request.contributionId !== this.contributionId()
-    )
-      return;
-    const epoch = this.exportEpoch;
-    this.exportBusy.set(true);
-    try {
-      const result = await this.exportOne(request, epoch);
-      if (this.destroyed || epoch !== this.exportEpoch) return;
-      this.exportItems.update((items) =>
-        items.map((item) =>
-          item.id === request.assetId ? { ...item, state: result } : item
-        )
-      );
-      if (result !== 'uncertain') this.recoverableExport.set(null);
-    } finally {
-      if (!this.destroyed && epoch === this.exportEpoch)
-        this.exportBusy.set(false);
-    }
-  }
-  private async exportOne(
-    request: SponsorMediaExportRequest,
-    epoch: number
-  ): Promise<'received' | 'failed' | 'uncertain'> {
-    try {
-      const blob = await this.admin.mediaExport(request);
-      if (
-        this.destroyed ||
-        epoch !== this.exportEpoch ||
-        request.contributionId !== this.contributionId()
-      )
-        return 'failed';
-      adminDocumentDeliveryBrowser()?.saveBlob(
-        blob,
-        'media-' + request.assetId.replace(/[^a-zA-Z0-9-]/g, '') + '.webp'
-      );
-      return 'received';
-    } catch (error) {
-      if (this.destroyed || epoch !== this.exportEpoch) return 'failed';
-      if (
-        !(error instanceof AdminDashboardRequestError) ||
-        error.status >= 500
-      ) {
-        this.pendingExport.set(request);
-        this.recoverableExport.set(null);
-        this.c.uncertainRequest.set(request.requestId);
-        this.c.uncertain.set(true);
-        this.c.error.set('uncertain');
-        return 'uncertain';
-      }
-      this.c.error.set(
-        error.status === 401
-          ? 'unauthorized'
-          : error.status === 403
-            ? 'forbidden'
-            : 'changed'
-      );
-      if (error.status === 401 || error.status === 409) await this.c.load();
-      return 'failed';
-    }
+    await this.exportFlow.recover();
   }
   setFilter(filter: MediaReviewFilter): void {
     this.c.filter.set(filter);
