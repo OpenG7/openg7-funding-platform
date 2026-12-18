@@ -51,14 +51,14 @@ export function rewriteAptSource(contents, format, mirrorFiles = new Set()) {
     if (!/^\/ubuntu\/?$/.test(archivePath))
       throw new Error('Unsupported Ubuntu archive path.');
     ++knownRepositories;
-    // The canonical archive and security hosts share the failure seen on hosted
-    // runners. Prefer the Kernel.org Ubuntu mirror, retaining canonical fallbacks
-    // in priority lists instead of rewriting every entry to the same endpoint.
+    // GitHub-hosted runners can time out on Kernel.org while the canonical
+    // archive responds. Prefer Canonical and retain Kernel.org as a distinct
+    // fallback in mirror priority lists.
     const host =
-      format !== 'mirrors' || knownRepositories === 1
-        ? 'https://mirrors.edge.kernel.org'
-        : archive[1] === 'security.ubuntu.com'
-          ? 'https://security.ubuntu.com'
+      archive[1] === 'security.ubuntu.com'
+        ? 'https://security.ubuntu.com'
+        : format === 'mirrors' && knownRepositories > 1
+          ? 'https://mirrors.edge.kernel.org'
           : 'https://archive.ubuntu.com';
     return host + archivePath;
   };

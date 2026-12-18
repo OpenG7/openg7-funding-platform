@@ -20,8 +20,8 @@ import {
 } from '../scripts/prepare-ubuntu-apt.mjs';
 
 const azure = 'http://azure.archive.ubuntu.com/ubuntu/';
-const official = 'https://mirrors.edge.kernel.org/ubuntu/';
 const canonical = 'https://archive.ubuntu.com/ubuntu/';
+const fallback = 'https://mirrors.edge.kernel.org/ubuntu/';
 
 function fixture(t, files = {}) {
   const root = mkdtempSync(join(tmpdir(), 'openg7-ci-apt-'));
@@ -88,7 +88,7 @@ test('runner Microsoft feed exclusion is opt-in, dry-run safe, narrowly scoped a
   );
   assert.match(
     f.read('etc/apt/sources.list'),
-    /https:\/\/mirrors\.edge\.kernel\.org/
+    /https:\/\/archive\.ubuntu\.com/
   );
 });
 
@@ -113,9 +113,7 @@ test('deb822 updates only Ubuntu archive URI tokens and preserves signing keys, 
     'Enabled: no',
     ''
   ].join('\r\n');
-  const expected = original
-    .replace('URIs: ' + azure, 'URIs: ' + official)
-    .replace(' https://security.ubuntu.com/ubuntu/', ' ' + official);
+  const expected = original.replace('URIs: ' + azure, 'URIs: ' + canonical);
   assert.equal(rewriteAptSource(original, 'sources').contents, expected);
   assert.equal(rewriteAptSource(expected, 'sources').contents, expected);
 });
@@ -130,10 +128,10 @@ test('one-line sources retain options, components and comments without changing 
     ''
   ].join('\n');
   const expected = original
-    .replace('] ' + azure, '] ' + official)
+    .replace('] ' + azure, '] ' + canonical)
     .replace(
       'deb-src https://azure.archive.ubuntu.com',
-      'deb-src https://mirrors.edge.kernel.org'
+      'deb-src https://archive.ubuntu.com'
     );
   assert.equal(rewriteAptSource(original, 'list').contents, expected);
   assert.equal(rewriteAptSource(expected, 'list').contents, expected);
@@ -158,7 +156,10 @@ test('GitHub mirror+file priorities retain official fallbacks and metadata while
   assert.equal(f.prepare().length, 2);
   assert.equal(f.read(mirrorPath), mirrorContents, 'Dry run never writes.');
   assert.equal(f.prepare(true).length, 2);
-  assert.equal(f.read(mirrorPath), mirrorContents.replace(azure, official));
+  const expectedMirrors = mirrorContents
+    .replace(azure, canonical)
+    .replace(`${canonical}\tpriority:2`, `${fallback}\tpriority:2`);
+  assert.equal(f.read(mirrorPath), expectedMirrors);
   assert.equal(f.read('etc/apt/sources.list.d/ubuntu.sources'), originalSource);
   assert.equal(
     f.read('etc/apt/apt.conf.d/99-openg7-ci-downloads'),
@@ -182,14 +183,14 @@ test('a referenced local mirror list is discovered from one-line sources too', (
   f.prepare(true);
   assert.equal(
     f.read('etc/apt/custom-mirrors.txt'),
-    official + '\tpriority:1\n'
+    canonical + '\tpriority:1\n'
   );
   assert.deepEqual(f.prepare(true), []);
 });
 
-test('already-normalized priority lists gain an independent primary while preserving canonical fallbacks', () => {
+test('canonical archives stay primary while Kernel.org remains an independent fallback', () => {
   const original = `${canonical}\tpriority:1\n${canonical}\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n`;
-  const expected = original.replace(canonical, official);
+  const expected = `${canonical}\tpriority:1\n${fallback}\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n`;
   const rewritten = rewriteAptSource(original, 'mirrors');
   assert.equal(rewritten.contents, expected);
   assert.equal(rewritten.knownRepositories, 3);
@@ -213,7 +214,7 @@ test('GitHub EC2 priority mirrors gain an independent HTTPS archive without losi
   assert.equal(f.prepare(true).length, 2);
   assert.equal(
     f.read('etc/apt/apt-mirrors.txt'),
-    `${official}\tpriority:1\n${canonical}\tpriority:2\n`
+    `${canonical}\tpriority:1\n${fallback}\tpriority:2\n`
   );
   assert.equal(f.read('etc/apt/sources.list.d/ubuntu.sources'), source);
   assert.deepEqual(f.prepare(true), []);
@@ -222,7 +223,7 @@ test('GitHub EC2 priority mirrors gain an independent HTTPS archive without losi
       'deb http://security.ubuntu.com/ubuntu noble-security main\n',
       'list'
     ).contents,
-    'deb https://mirrors.edge.kernel.org/ubuntu noble-security main\n'
+    'deb https://security.ubuntu.com/ubuntu noble-security main\n'
   );
   assert.equal(
     rewriteAptSource(

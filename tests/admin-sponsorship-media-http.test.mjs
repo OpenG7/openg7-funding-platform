@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 
+import { createAdminSponsorshipLogoHttpHandler } from '../dist/apps/funding-api/src/admin-sponsorship-logo.http.js';
 import { createAdminSponsorshipMediaHttpHandler } from '../dist/apps/funding-api/src/admin-sponsorship-media.http.js';
 import { adminRoleAllows } from '../dist/apps/funding-api/src/admin-identity.js';
 import { createMediaExposureHelpers } from '../dist/apps/funding-api/src/business-helpers/media-exposure.js';
@@ -137,7 +138,7 @@ const fixture = ({
     },
     reportWarning: (...args) => calls.push({ name: 'warning', value: args })
   });
-  const handler = createAdminSponsorshipMediaHttpHandler({
+  const dependencies = {
     publicBaseOrigin: origin,
     sponsorMediaMaxBytes: 1024,
     sponsorMediaMaxSupportingImages: 4,
@@ -303,7 +304,9 @@ const fixture = ({
     },
     insertAdminAuditLog: (input) => call('audit', input, true),
     reportFailure: (...args) => calls.push({ name: 'report', value: args })
-  });
+  };
+  const handler = createAdminSponsorshipMediaHttpHandler(dependencies);
+  const handleLogo = createAdminSponsorshipLogoHttpHandler(dependencies);
   return {
     asset,
     calls,
@@ -325,7 +328,9 @@ const fixture = ({
           this.headers[name] = value;
         }
       };
-      const handled = await handler(request, response);
+      const handled =
+        (await handler(request, response)) ||
+        (await handleLogo(request, response));
       return { handled, ...response };
     }
   };
