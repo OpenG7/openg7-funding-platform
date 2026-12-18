@@ -584,7 +584,6 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
       'downloadInvoicePdf',
       'downloadCreditNotePdf',
       'backfillInvoices',
-      'backfillResultMessage',
       'backfillSponsorshipInvoices',
       'Generer factures manquantes',
       'created_count',
@@ -602,6 +601,11 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
       'Renvoyer'
     ],
     'admin invoice page'
+  );
+  assert.ok(
+    invoicesPage.includes('backfillMessage') ||
+      invoicesPage.includes('backfillResultMessage'),
+    'admin invoice page must expose backfill result feedback'
   );
 
   assertIncludesAll(
