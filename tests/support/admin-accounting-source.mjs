@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Historical source coverage follows the page, presentation and delivery owner.
@@ -21,6 +21,10 @@ export function readAdminAccountingSource(page) {
         )
       )
     );
+    const backfillController =
+      'apps/funding-web/src/app/features/funding/services/admin-invoice-backfill-controller.ts';
+    if (existsSync(backfillController))
+      sources.push(readFileSync(backfillController, 'utf8'));
   }
   return sources.join('\n');
 }

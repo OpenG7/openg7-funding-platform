@@ -2851,7 +2851,6 @@ test('Admin sponsorship invoices can be listed and resent from the back-office',
     'downloadInvoicePdf',
     'downloadCreditNotePdf',
     'backfillInvoices',
-    'backfillResultMessage',
     'backfillSponsorshipInvoices',
     'Generer factures manquantes',
     'created_count',
@@ -2876,6 +2875,10 @@ test('Admin sponsorship invoices can be listed and resent from the back-office',
       `invoice page must include ${marker}`
     );
   }
+  assert.ok(
+    page.includes('backfillMessage') || page.includes('backfillResultMessage'),
+    'invoice page must expose backfill result feedback'
+  );
 
   assert.ok(api.includes("'/admin/sponsorship-invoices'"));
   assert.ok(api.includes("'/api/admin/sponsorship-invoices'"));

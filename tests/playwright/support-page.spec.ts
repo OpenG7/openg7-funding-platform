@@ -124,10 +124,14 @@ for (const prefix of ['', '/en']) {
     page
   }) => {
     let calls = 0;
-    await page.route('**/api/reference-recovery', (route) => {
+    const releaseCalls = new Map<number, () => void>();
+    await page.route('**/api/reference-recovery', async (route) => {
       calls++;
-      if (calls === 1) return route.abort('failed');
-      if (calls === 2) return route.fulfill({ json: { accepted: false } });
+      const call = calls;
+      if (call <= 3)
+        await new Promise<void>((resolve) => releaseCalls.set(call, resolve));
+      if (call === 1) return route.abort('failed');
+      if (call === 2) return route.fulfill({ json: { accepted: false } });
       return route.fulfill({ status: 202, json: { accepted: true } });
     });
     await page.goto(`${prefix}/support`, { waitUntil: 'domcontentloaded' });
@@ -142,14 +146,26 @@ for (const prefix of ['', '/en']) {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(calls).toBe(0);
     await input.fill('fixture@example.invalid');
-    for (let i = 0; i < 2; i++) {
+    const submitAndWaitForRequest = async (call: number) => {
+      const request = page.waitForRequest((candidate) =>
+        candidate.url().endsWith('/api/reference-recovery')
+      );
       await input.press('Enter');
+      await request;
+      await expect.poll(() => calls).toBe(call);
+      await expect(status).toContainText(english ? 'Sending...' : 'Envoi...');
+      const release = releaseCalls.get(call);
+      expect(release).toBeDefined();
+      release!();
+    };
+    for (let i = 0; i < 2; i++) {
+      await submitAndWaitForRequest(i + 1);
       await expect(status).toContainText(
         english ? 'did not complete' : 'n’a pas abouti'
       );
       await expect(input).toHaveAttribute('aria-invalid', 'false');
     }
-    await input.press('Enter');
+    await submitAndWaitForRequest(3);
     await expect(status).toContainText(
       english ? 'If a contribution matches' : 'Si une contribution correspond'
     );
