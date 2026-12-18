@@ -34,7 +34,6 @@ import {
   publicationMonitor,
   type PublicationMonitorRow
 } from '../../models/admin-sponsorship-publication-monitor.js';
-import { publicationBlockerTab } from '../../models/admin-sponsorship-workspace.js';
 import {
   publicationWarningCodes,
   type PublicationWarningContext
@@ -48,9 +47,18 @@ import { PublicationDeliveryDrawerComponent } from '../admin-publications/public
 
 import { AdminPublicationChainComponent } from './admin-publication-chain.component.js';
 import {
+  AdminPublicationPreparationStatusComponent,
+  type PublicationPreparationEngineStatus,
+  type PublicationPreflightStatus
+} from './admin-publication-preparation-status.component.js';
+import {
+  publicationBlockerNavigation,
   publicationDeskParams,
   publicationExaminationParams,
-  publicationWorkshopParams
+  publicationWorkshopParams,
+  publicationDeskPath,
+  publicationMonitorSponsorsPath,
+  type PublicationBlockerNavigation
 } from './publication-monitor-navigation.js';
 
 /** Individual monitor; owner workspaces retain every business decision. */
@@ -64,6 +72,7 @@ import {
     AdminIconComponent,
     AdminDrawerComponent,
     AdminPublicationChainComponent,
+    AdminPublicationPreparationStatusComponent,
     PublicationDeliveryDrawerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -281,8 +290,9 @@ export class AdminSponsorshipPublicationComponent {
     ['pending', 'pending_review'].includes(this.currentDossier().reviewStatus)
   );
   readonly preflightActivationOpen = signal(false);
-  private readonly preparationStatus =
-    viewChild<ElementRef<HTMLElement>>('preparationStatus');
+  private readonly preparationStatus = viewChild(
+    AdminPublicationPreparationStatusComponent
+  );
   readonly canConfigurePreparation = computed(
     () =>
       this.browser &&
@@ -310,8 +320,8 @@ export class AdminSponsorshipPublicationComponent {
     const row = this.selected();
     return row ? [row] : [];
   });
-  readonly deskPath = '/admin/fundraiser/preflight';
-  readonly sponsorsPath = '/admin/fundraiser/sponsors';
+  readonly deskPath = publicationDeskPath;
+  readonly sponsorsPath = publicationMonitorSponsorsPath;
   readonly automationPath = '/admin/fundraiser/publications/automation';
   readonly contextBlockers = computed(() =>
     [
@@ -363,20 +373,23 @@ export class AdminSponsorshipPublicationComponent {
       this.scheduling.loading() ||
       this.scheduling.busy()
   );
-  readonly preparationEngineState = computed(() => {
-    if (this.scheduling.workerChanging() && this.scheduling.busy())
-      return 'enabling';
-    if (this.scheduling.loading()) return 'checking';
-    if (this.scheduling.error() || !this.scheduling.state())
-      return 'unavailable';
-    return this.scheduling.state()?.workerEnabled ? 'enabled' : 'stopped';
-  });
-  readonly preparationPreflightState = computed(() => {
-    if (this.tracking.loading()) return 'checking';
-    if (this.tracking.error() || !this.tracking.workshop())
-      return 'unavailable';
-    return this.tracking.workshop()?.enabled ? 'configured' : 'disabled';
-  });
+  readonly preparationEngineState =
+    computed<PublicationPreparationEngineStatus>(() => {
+      if (this.scheduling.workerChanging() && this.scheduling.busy())
+        return 'enabling';
+      if (this.scheduling.loading()) return 'checking';
+      if (this.scheduling.error() || !this.scheduling.state())
+        return 'unavailable';
+      return this.scheduling.state()?.workerEnabled ? 'enabled' : 'stopped';
+    });
+  readonly preparationPreflightState = computed<PublicationPreflightStatus>(
+    () => {
+      if (this.tracking.loading()) return 'checking';
+      if (this.tracking.error() || !this.tracking.workshop())
+        return 'unavailable';
+      return this.tracking.workshop()?.enabled ? 'configured' : 'disabled';
+    }
+  );
   private context = '';
 
   constructor() {
@@ -540,12 +553,6 @@ export class AdminSponsorshipPublicationComponent {
     return row.obligation.channel === 'website' ? 'globe' : 'publications';
   }
 
-  preparationStatusIcon(state: string): AdminIconName {
-    if (state === 'checking' || state === 'enabling') return 'clock';
-    if (state === 'unavailable') return 'warning';
-    return ['enabled', 'configured'].includes(state) ? 'check' : 'minimize';
-  }
-
   openAnalysis(): void {
     this.analysisOpen.set(true);
     this.analysisPanel()
@@ -605,7 +612,7 @@ export class AdminSponsorshipPublicationComponent {
       this.canConfigurePreparation() &&
       (enabled || this.scheduling.error())
     )
-      this.preparationStatus()?.nativeElement.focus();
+      this.preparationStatus()?.focusStatus();
   }
 
   deskParams(row?: PublicationMonitorRow): Record<string, string | null> {
@@ -663,47 +670,26 @@ export class AdminSponsorshipPublicationComponent {
   }
 
   blockerParams(code: string): Record<string, string> {
-    const row = /consent/.test(code)
-      ? this.monitor().rows.find((item) => !item.evidence)
-      : null;
-    if (row)
-      return publicationExaminationParams(
-        this.dossier().contributionId,
-        row.obligation.id
-      );
-    return this.ownerParams(this.blockerOwnerTab(code));
+    return this.blockerNavigation(code).queryParams;
   }
 
   blockerFragment(code: string): string | undefined {
-    if (this.blockerPath(code) === this.deskPath) return undefined;
-    if (code === 'presentation_missing' || code === 'public_presentation')
-      return 'dossier-website-settings';
-    return /commitment/.test(code)
-      ? 'dossier-agreement'
-      : /^review(?:_|$)/.test(code)
-        ? 'dossier-review'
-        : /payment|refund/.test(code)
-          ? 'dossier-payment'
-          : 'dossier-' + this.blockerOwnerTab(code);
+    return this.blockerNavigation(code).fragment;
   }
 
-  private blockerOwnerTab(code: string): string {
-    return /media|presentation/.test(code)
-      ? 'media'
-      : /identity|company|organization|contact|public_name/.test(code)
-        ? 'identity'
-        : /commitment|^review(?:_|$)/.test(code)
-          ? 'publication'
-          : /payment|refund/.test(code)
-            ? 'billing'
-            : publicationBlockerTab(code);
+  private blockerNavigation(code: string): PublicationBlockerNavigation {
+    const row = /consent/.test(code)
+      ? this.monitor().rows.find((item) => !item.evidence)
+      : null;
+    return publicationBlockerNavigation(
+      this.dossier().contributionId,
+      code,
+      row?.obligation.id ?? null
+    );
   }
 
   blockerPath(code: string): string {
-    return /consent/.test(code) &&
-      this.monitor().rows.some((row) => !row.evidence)
-      ? this.deskPath
-      : this.sponsorsPath;
+    return this.blockerNavigation(code).path;
   }
 
   differs(row: PublicationMonitorRow): boolean {

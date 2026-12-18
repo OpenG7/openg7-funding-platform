@@ -60,30 +60,19 @@ import {
   blockerOwnerCode,
   guidedCheckKey,
   guidedOwnerUrl,
+  preflightApprovalGuidance,
   preflightBlockerLabel,
   preflightCheckLabel,
   preflightCheckState,
   preflightOwnerUrl
 } from './admin-preflight-examination.presentation.js';
+import type { PreflightApprovalGuidance } from './admin-preflight-examination.presentation.js';
+import { projectPreflightExaminationNavigation } from './admin-preflight-examination-navigation.js';
 
 type Section = 'preview' | 'text' | 'media' | 'checks' | 'details' | 'history';
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 type State =
   'loading' | 'ready' | 'unavailable' | 'forbidden' | 'not_found' | 'expired';
-type ApprovalGuidance =
-  | 'readonly'
-  | 'busy'
-  | 'unavailable'
-  | 'uncertain'
-  | 'session-inactive'
-  | 'stale'
-  | 'dirty'
-  | 'buffer-readonly'
-  | 'recorded'
-  | 'missing-draft'
-  | 'incomplete'
-  | 'closed';
-
 /** One exact promised passage, reviewed through Funding's existing preparation owner. */
 @Component({
   selector: 'openg7-admin-preflight-examination',
@@ -319,45 +308,41 @@ export class AdminPreflightExaminationComponent {
   readonly canApprove = computed(
     () => this.canDecide() && this.receipt()?.canApprove === true
   );
-  /** Explains the existing guards; it never grants or changes permission to approve. */
-  readonly approvalReason = computed<ApprovalGuidance | null>(() => {
-    if (this.canApprove()) return null;
-    if (this.readOnly()) return 'readonly';
-    if (
-      this.busy() ||
-      this.mediaBusy() ||
-      this.consent.busy() ||
-      this.consentRequestBusy() ||
-      this.textReviewBusy() ||
-      this.work.busy() ||
-      this.state() === 'loading'
-    )
-      return 'busy';
-    if (this.state() !== 'ready') return 'unavailable';
-    if (
-      this.work.unresolved() ||
-      this.consent.uncertain() ||
-      this.decisionUncertain() ||
-      this.draftUncertain()
-    )
-      return 'uncertain';
-    if (this.work.current() && this.work.current()?.status !== 'active')
-      return 'session-inactive';
-    if (
-      this.stale() ||
-      this.versionMismatch() ||
-      this.draftSourceConflict() ||
-      this.work.error() === 'conflict'
-    )
-      return 'stale';
-    if (this.draftDirty())
-      return this.socialEditable() ? 'dirty' : 'buffer-readonly';
+  /** Explains existing guards; the projection does not grant approval authority. */
+  readonly approvalReason = computed<PreflightApprovalGuidance | null>(() => {
     const receipt = this.receipt();
-    if (receipt?.decision) return 'recorded';
-    if (!receipt?.draft) return 'missing-draft';
-    if (receipt.blockers.includes('service_closed')) return 'closed';
-    if (receipt.blockers.length) return 'incomplete';
-    return receipt.canDecide ? 'incomplete' : 'closed';
+    return preflightApprovalGuidance({
+      canApprove: this.canApprove(),
+      readOnly: this.readOnly(),
+      busy:
+        this.busy() ||
+        this.mediaBusy() ||
+        this.consent.busy() ||
+        this.consentRequestBusy() ||
+        this.textReviewBusy() ||
+        this.work.busy() ||
+        this.state() === 'loading',
+      ready: this.state() === 'ready',
+      uncertain:
+        this.work.unresolved() ||
+        this.consent.uncertain() ||
+        this.decisionUncertain() ||
+        this.draftUncertain(),
+      sessionInactive:
+        !!this.work.current() && this.work.current()?.status !== 'active',
+      stale:
+        this.stale() ||
+        this.versionMismatch() ||
+        this.draftSourceConflict() ||
+        this.work.error() === 'conflict',
+      draftDirty: this.draftDirty(),
+      socialEditable: this.socialEditable(),
+      hasDecision: !!receipt?.decision,
+      hasDraft: !!receipt?.draft,
+      serviceClosed: receipt?.blockers.includes('service_closed') ?? false,
+      hasBlockers: (receipt?.blockers.length ?? 0) > 0,
+      canDecide: receipt?.canDecide === true
+    });
   });
   readonly needsPublicationDraft = computed(
     () =>
@@ -391,43 +376,12 @@ export class AdminPreflightExaminationComponent {
         .length ?? 0) + (this.receipt()?.canDecide ? 1 : 0)
   );
   readonly navigation = computed(() => {
-    const receipt = this.receipt();
-    const session = this.work.current();
-    const recorded = session?.items.find(
-      (item) =>
-        item.contributionId === receipt?.contributionId &&
-        item.obligationId === this.obligationId()
+    return projectPreflightExaminationNavigation(
+      this.receipt(),
+      this.work.current(),
+      this.obligationId(),
+      this.filters().deskStatus
     );
-    const stage = this.filters().deskStatus ?? 'all';
-    const items =
-      session?.status === 'active' && recorded
-        ? session.items.filter(
-            (item) =>
-              item.contributionId === receipt?.contributionId &&
-              (stage === 'all' || item.currentStatus === stage)
-          )
-        : (receipt?.siblings ?? []).map((service, index) => ({
-            contributionId: service.contributionId,
-            obligationId: service.id,
-            position: index + 1
-          }));
-    const sourcePosition =
-      session?.status === 'active' && recorded
-        ? recorded.position
-        : (receipt?.siblings.findIndex(
-            (service) => service.id === this.obligationId()
-          ) ?? -1) + 1;
-    const ordered = [...items].sort(
-      (left, right) => left.position - right.position
-    );
-    return {
-      position:
-        ordered.findIndex((item) => item.obligationId === this.obligationId()) +
-        1,
-      total: ordered.length,
-      previous: ordered.filter((item) => item.position < sourcePosition).at(-1),
-      next: ordered.find((item) => item.position > sourcePosition)
-    };
   });
   readonly position = computed(() => this.navigation().position);
   private serial = 0;

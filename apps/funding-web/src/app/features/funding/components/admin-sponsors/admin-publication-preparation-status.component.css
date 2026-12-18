@@ -1,0 +1,92 @@
+:host {
+  display: block;
+}
+
+.preparation-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+
+.preparation-status-label {
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.preparation-status-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.preparation-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--admin-accent);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.preparation-shortcut:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.preparation-shortcut:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.preparation-status:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+.preflight-activation-help {
+  display: grid;
+  gap: 1rem;
+  line-height: 1.5;
+}
+
+.preflight-activation-help ol {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.preflight-activation-help .admin-button {
+  justify-self: start;
+  white-space: normal;
+}
+
+.preparation-status .status-badge {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.preparation-status [data-state='enabled'],
+.preparation-status [data-state='configured'] {
+  background: var(--admin-success-bg);
+  color: var(--admin-success);
+}
+
+.preparation-status [data-state='stopped'] {
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
+}

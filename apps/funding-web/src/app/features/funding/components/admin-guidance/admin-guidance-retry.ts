@@ -2,6 +2,16 @@ import type { Type } from '@angular/core';
 
 export const ADMIN_GUIDANCE_LOAD_RETRIES = 3;
 
+export function guidanceChunkRetryAvailable(
+  failed: boolean,
+  retrySource: string | null,
+  attempts: number
+): boolean {
+  return (
+    failed && retrySource !== null && attempts < ADMIN_GUIDANCE_LOAD_RETRIES
+  );
+}
+
 function localChunk(source: string, baseURI: string): URL | null {
   try {
     const base = new URL('.', baseURI);

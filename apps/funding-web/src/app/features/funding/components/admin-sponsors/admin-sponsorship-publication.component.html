@@ -465,76 +465,17 @@
             </div>
           </header>
           @if (!accessDenied()) {
-            <div
-              class="preparation-status"
-              #preparationStatus
-              tabindex="-1"
-              data-og7="publication-preparation-status"
-              role="status"
-              aria-atomic="true"
-            >
-              <span class="preparation-status-label">{{
-                t('automatic.title')
-              }}</span>
-              <span class="preparation-status-item">
-                <span
-                  class="status-badge"
-                  data-og7="publication-preparation-engine"
-                  [attr.data-state]="preparationEngineState()"
-                >
-                  <openg7-admin-icon
-                    [name]="preparationStatusIcon(preparationEngineState())"
-                  />
-                  {{ t('automatic.engine') }} :
-                  {{ t('automatic.states.' + preparationEngineState()) }}
-                </span>
-                @if (
-                  (preparationEngineState() === 'stopped' ||
-                    preparationEngineState() === 'enabling') &&
-                  canConfigurePreparation()
-                ) {
-                  <button
-                    type="button"
-                    class="preparation-shortcut"
-                    data-og7="publication-preparation-engine-activate"
-                    [disabled]="busy()"
-                    (click)="enablePreparationEngine()"
-                  >
-                    {{ t('automatic.activateEngine')
-                    }}<openg7-admin-icon name="arrow" />
-                  </button>
-                }
-              </span>
-              <span class="preparation-status-item">
-                <span
-                  class="status-badge"
-                  data-og7="publication-preparation-preflight"
-                  [attr.data-state]="preparationPreflightState()"
-                >
-                  <openg7-admin-icon
-                    [name]="preparationStatusIcon(preparationPreflightState())"
-                  />
-                  {{ t('automatic.preflight') }} :
-                  {{ t('automatic.states.' + preparationPreflightState()) }}
-                </span>
-                @if (
-                  (preparationPreflightState() === 'disabled' ||
-                    preflightActivationOpen()) &&
-                  canConfigurePreparation()
-                ) {
-                  <button
-                    type="button"
-                    class="preparation-shortcut"
-                    data-og7="publication-preparation-preflight-configure"
-                    aria-haspopup="dialog"
-                    (click)="preflightActivationOpen.set(true)"
-                  >
-                    {{ t('automatic.configurePreflight')
-                    }}<openg7-admin-icon name="arrow" />
-                  </button>
-                }
-              </span>
-            </div>
+            <openg7-admin-publication-preparation-status
+              [engineState]="preparationEngineState()"
+              [preflightState]="preparationPreflightState()"
+              [canConfigure]="canConfigurePreparation()"
+              [busy]="busy()"
+              [activationOpen]="preflightActivationOpen()"
+              (activateWorker)="enablePreparationEngine()"
+              (configurePreflight)="preflightActivationOpen.set(true)"
+              (closeActivation)="preflightActivationOpen.set(false)"
+              (refreshRequested)="refresh()"
+            />
           }
           @if (tracking.error() || scheduling.error()) {
             <div
@@ -660,47 +601,6 @@
       </div>
     }
   </section>
-
-  <openg7-admin-drawer
-    [opened]="preflightActivationOpen() && canConfigurePreparation()"
-    [title]="t('automatic.setup.title')"
-    [closeLabel]="t('close')"
-    (closed)="preflightActivationOpen.set(false)"
-  >
-    <section
-      class="preflight-activation-help"
-      data-og7="publication-preflight-activation-help"
-    >
-      <p>{{ t('automatic.setup.intro') }}</p>
-      <p role="status" data-og7="publication-preflight-activation-state">
-        {{ t('automatic.preflight') }} :
-        {{ t('automatic.states.' + preparationPreflightState()) }}
-      </p>
-      <ol>
-        <li>{{ t('automatic.setup.connection') }}</li>
-        <li>{{ t('automatic.setup.relay') }}</li>
-        <li>{{ t('automatic.setup.refresh') }}</li>
-      </ol>
-      <button
-        type="button"
-        class="admin-button"
-        data-og7="publication-preflight-activation-refresh"
-        [disabled]="busy()"
-        (click)="refresh()"
-      >
-        <openg7-admin-icon name="refresh" />{{ t('automatic.setup.check') }}
-      </button>
-      <a
-        class="admin-button"
-        href="https://github.com/OpenG7/openg7-funding-platform/blob/main/docs/technical/publication-workshop.md"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-og7="publication-preflight-activation-guide"
-      >
-        <openg7-admin-icon name="external" />{{ t('automatic.setup.guide') }}
-      </a>
-    </section>
-  </openg7-admin-drawer>
 
   <openg7-admin-drawer
     class="publication-context-panel"
