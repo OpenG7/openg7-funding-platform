@@ -125,7 +125,14 @@ export class AdminDocumentDeliveryController {
     this.accessRevision = ports.accessRevision?.();
     this.invoiceBackfill = new AdminInvoiceBackfillController(
       {
-        ...ports,
+        admin: ports.admin,
+        adminToken: () => ports.adminToken(),
+        canBackfill: () => ports.canBackfill(),
+        contributionId: () => ports.contributionId(),
+        refreshInvoices: () => ports.refreshInvoices(),
+        confirm: (message) => ports.confirm(message),
+        t: (key, params) => ports.t(key, params),
+        browser: () => ports.browser(),
         messageFromError: (error) => this.messageFromError(error)
       },
       {
