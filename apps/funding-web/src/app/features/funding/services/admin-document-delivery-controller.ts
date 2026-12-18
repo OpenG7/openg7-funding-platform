@@ -17,6 +17,7 @@ import type { FundingAdminService } from './funding-admin.service.js';
 import { AdminDashboardRequestError } from './funding-admin-session.js';
 import type { AdminDocumentDeliveryBrowser } from './admin-document-delivery-browser.js';
 import { AdminInvoiceBackfillController } from './admin-invoice-backfill-controller.js';
+import { AdminDocumentPdfDownloadController } from './admin-document-pdf-download-controller.js';
 
 export interface AdminDocumentDeliveryPorts {
   readonly admin: Pick<
@@ -47,10 +48,6 @@ interface InvoiceResend {
   message: string;
   email: string;
 }
-interface DocumentDownload {
-  state: DocumentDownloadState;
-  message: string;
-}
 interface DocumentResendView {
   state(): DocumentResendState;
   setState(state: DocumentResendState): void;
@@ -70,6 +67,8 @@ interface PendingDocumentResend {
 export class AdminDocumentDeliveryController {
   readonly backfillState: AdminInvoiceBackfillController['state'];
   readonly backfillMessage: AdminInvoiceBackfillController['message'];
+  readonly invoicePdfState: AdminDocumentPdfDownloadController['invoiceState'];
+  readonly invoicePdfMessage: AdminDocumentPdfDownloadController['invoiceMessage'];
   private readonly invoiceResends = signal<
     Partial<Record<string, InvoiceResend>>
   >({});
@@ -98,19 +97,6 @@ export class AdminDocumentDeliveryController {
     Record<string, Extract<AdminDocumentResendReceipt, { found: true }>>
   >({});
   private readonly receiptChecks = signal<Record<string, boolean>>({});
-  private readonly pdfDownloads = signal<
-    Partial<Record<string, DocumentDownload>>
-  >({});
-  readonly invoicePdfState = computed(
-    () =>
-      this.pdfDownloads()[`invoice:${this.ports.selectedInvoice()?.id}`]
-        ?.state ?? 'idle'
-  );
-  readonly invoicePdfMessage = computed(
-    () =>
-      this.pdfDownloads()[`invoice:${this.ports.selectedInvoice()?.id}`]
-        ?.message ?? ''
-  );
   readonly creditNoteResendEmails = signal<Record<string, string>>({});
   readonly creditNoteResendStates = signal<Record<string, DocumentResendState>>(
     {}
@@ -120,9 +106,22 @@ export class AdminDocumentDeliveryController {
   private disposed = false;
   private readonly accessRevision: number | undefined;
   private readonly invoiceBackfill: AdminInvoiceBackfillController;
+  private readonly pdfDownloads: AdminDocumentPdfDownloadController;
 
   constructor(private readonly ports: AdminDocumentDeliveryPorts) {
     this.accessRevision = ports.accessRevision?.();
+    this.pdfDownloads = new AdminDocumentPdfDownloadController({
+      admin: ports.admin,
+      adminToken: () => ports.adminToken(),
+      selectedInvoice: () => ports.selectedInvoice(),
+      browser: () => ports.browser(),
+      messageFromError: (error) => this.messageFromError(error),
+      handleAccessError: (error) => this.handleAccessError(error),
+      isActive: (scope) => this.isActive(scope),
+      currentScope: () => this.scope
+    });
+    this.invoicePdfState = this.pdfDownloads.invoiceState;
+    this.invoicePdfMessage = this.pdfDownloads.invoiceMessage;
     this.invoiceBackfill = new AdminInvoiceBackfillController(
       {
         admin: ports.admin,
@@ -151,7 +150,7 @@ export class AdminDocumentDeliveryController {
       if (checking) this.activeResends.delete(id);
     this.scope++;
     this.invoiceResends.set({});
-    this.pdfDownloads.set({});
+    this.pdfDownloads.resetScope();
     this.resendMessageIds.set({});
     this.receiptRequests.set({});
     this.recoveredReceipts.set({});
@@ -213,11 +212,11 @@ export class AdminDocumentDeliveryController {
   }
 
   creditNotePdfStateFor(id: string): DocumentDownloadState {
-    return this.pdfDownloads()[`credit-note:${id}`]?.state ?? 'idle';
+    return this.pdfDownloads.creditNoteState(id);
   }
 
   creditNotePdfMessageFor(id: string): string {
-    return this.pdfDownloads()[`credit-note:${id}`]?.message ?? '';
+    return this.pdfDownloads.creditNoteMessage(id);
   }
 
   ensureCreditNoteResendDrafts(invoice: AdminSponsorshipInvoiceRecord): void {
@@ -299,56 +298,13 @@ export class AdminDocumentDeliveryController {
   async downloadInvoicePdf(
     invoice: AdminSponsorshipInvoiceRecord
   ): Promise<void> {
-    await this.downloadDocumentPdf(
-      { kind: 'invoice', id: invoice.id, number: invoice.invoice_number },
-      (token) => this.ports.admin.getSponsorshipInvoicePdf(token, invoice.id)
-    );
+    await this.pdfDownloads.downloadInvoice(invoice);
   }
 
   async downloadCreditNotePdf(
     creditNote: AdminSponsorshipCreditNoteRecord
   ): Promise<void> {
-    await this.downloadDocumentPdf(
-      {
-        kind: 'credit-note',
-        id: creditNote.id,
-        number: creditNote.credit_note_number
-      },
-      (token) =>
-        this.ports.admin.getSponsorshipCreditNotePdf(token, creditNote.id)
-    );
-  }
-
-  private async downloadDocumentPdf(
-    document: { kind: 'invoice' | 'credit-note'; id: string; number: string },
-    load: (token: string) => Promise<Blob>
-  ): Promise<void> {
-    const browser = this.ports.browser();
-    const token = this.ports.adminToken();
-    const scope = this.scope;
-    const key = `${document.kind}:${document.id}`;
-    if (
-      !this.isActive(scope) ||
-      !browser ||
-      !token ||
-      this.pdfDownloads()[key]?.state === 'loading'
-    )
-      return;
-    this.setPdfDownload(key, { state: 'loading', message: '' });
-    try {
-      const blob = await load(token);
-      if (!this.isActive(scope)) return;
-      browser.saveBlob(blob, this.pdfFilename(document.number));
-      this.setPdfDownload(key, { state: 'idle', message: '' });
-    } catch (error) {
-      if (this.isActive(scope)) {
-        if (this.handleAccessError(error)) return;
-        this.setPdfDownload(key, {
-          state: 'error',
-          message: this.messageFromError(error)
-        });
-      }
-    }
+    await this.pdfDownloads.downloadCreditNote(creditNote);
   }
 
   async resendInvoice(invoice: AdminSponsorshipInvoiceRecord): Promise<void> {
@@ -795,20 +751,6 @@ export class AdminDocumentDeliveryController {
         ...update
       }
     }));
-  }
-
-  private setPdfDownload(key: string, download: DocumentDownload): void {
-    this.pdfDownloads.update((downloads) => ({
-      ...downloads,
-      [key]: download
-    }));
-  }
-
-  private pdfFilename(documentNumber: string): string {
-    const safeDocumentNumber = documentNumber
-      .replace(/[^A-Za-z0-9._-]+/gu, '-')
-      .replace(/^-+|-+$/gu, '');
-    return `openg7-${safeDocumentNumber || 'document'}.pdf`;
   }
 
   private messageFromError(error: unknown): string {

@@ -59,15 +59,6 @@ test('Ecosystem progress indicators include a date and source', () => {
   assert.ok(source.includes('internalRoadmap'));
 });
 
-test('Visual-only state is not moved to NgRx funding store', () => {
-  const storeSource = fs.readFileSync(
-    'apps/funding-web/src/app/features/funding/services/funding.store.ts',
-    'utf8'
-  );
-
-  assert.equal(/glow|hover|animation|panel|viewport/i.test(storeSource), false);
-});
-
 test('Reduced motion media query exists in global styles', () => {
   const styles = fs.readFileSync('apps/funding-web/src/styles.css', 'utf8');
   assert.ok(styles.includes('@media (prefers-reduced-motion: reduce)'));

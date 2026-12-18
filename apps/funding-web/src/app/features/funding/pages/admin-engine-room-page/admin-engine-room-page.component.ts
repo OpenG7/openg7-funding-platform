@@ -523,8 +523,8 @@ export class AdminEngineRoomPageComponent {
   readonly flowTotals = computed(() => {
     return this.presentation().flowTotals;
   });
-  readonly attention = computed(() => this.presentation().attention);
   readonly kpis = computed(() => this.presentation().kpis);
+  readonly attention = computed(() => this.presentation().attention);
   number(value: number | null | undefined): string {
     return value == null
       ? this.t('unknownValue')

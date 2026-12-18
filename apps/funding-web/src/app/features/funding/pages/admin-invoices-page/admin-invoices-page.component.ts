@@ -32,11 +32,8 @@ import { adminFinancialCapabilities } from '../../services/admin-financial-capab
 
 import { AdminInvoiceListComponent } from './admin-invoice-list.component.js';
 import { AdminInvoiceDetailComponent } from './admin-invoice-detail.component.js';
-import type {
-  AdminDocumentRecipientChange,
-  AdminInvoiceDetailView,
-  AdminInvoiceListRow
-} from './admin-invoice.models.js';
+import { AdminInvoicesPresentation } from './admin-invoices-presentation.js';
+import type { AdminDocumentRecipientChange } from './admin-invoice.models.js';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -295,71 +292,18 @@ export class AdminInvoicesPageComponent implements OnInit {
   readonly resendMessageIds = this.delivery.resendMessageIds;
   readonly invoicePdfState = this.delivery.invoicePdfState;
   readonly invoicePdfMessage = this.delivery.invoicePdfMessage;
-
-  readonly invoiceListRows = computed<readonly AdminInvoiceListRow[]>(() =>
-    this.invoices().map((invoice) => ({
-      invoice,
-      dateLabel: this.dateLabel(invoice.paid_at || invoice.issued_at),
-      totalLabel: this.formatMoney(invoice.total, invoice.currency)
-    }))
-  );
-  readonly invoiceDetailView = computed<AdminInvoiceDetailView | null>(() => {
-    const invoice = this.selectedInvoice();
-    if (!invoice) return null;
-    return {
-      invoice,
-      totalLabel: this.formatMoney(invoice.total, invoice.currency),
-      subtotalLabel: this.formatMoney(invoice.subtotal, invoice.currency),
-      taxLabel: this.formatMoney(invoice.tax, invoice.currency),
-      creditedTotalLabel: this.formatMoney(
-        this.creditedTotal(invoice),
-        invoice.currency
-      ),
-      paidAtLabel: this.dateLabel(invoice.paid_at),
-      issuedAtLabel: this.dateLabel(invoice.issued_at),
-      lastEmailSentAtLabel: this.dateLabel(invoice.last_email_sent_at),
-      contactLabel: this.contactLabel(invoice),
-      lineItems: invoice.line_items.map((line) => ({
-        line,
-        unitAmountLabel: this.formatMoney(line.unit_amount, invoice.currency),
-        totalLabel: this.formatMoney(line.total, invoice.currency)
-      })),
-      creditNotes: invoice.credit_notes.map((creditNote) => ({
-        record: creditNote,
-        totalLabel: this.formatMoney(creditNote.total, creditNote.currency),
-        issuedAtLabel: this.dateLabel(creditNote.issued_at),
-        lastEmailSentAtLabel: this.dateLabel(creditNote.last_email_sent_at),
-        download: {
-          state: this.delivery.creditNotePdfStateFor(creditNote.id),
-          message: this.delivery.creditNotePdfMessageFor(creditNote.id)
-        },
-        delivery: {
-          id: creditNote.id,
-          serverStatus: creditNote.last_email_status,
-          canVerifyReceipt: this.delivery.canVerifyReceipt(creditNote.id),
-          checkingReceipt: this.delivery.checkingReceipt(creditNote.id),
-          email: this.delivery.creditNoteResendEmail(creditNote),
-          state: this.delivery.creditNoteResendStateFor(creditNote.id),
-          message: this.delivery.creditNoteResendMessageFor(creditNote.id),
-          messageId: this.resendMessageIds()[creditNote.id] ?? null
-        }
-      })),
-      download: {
-        state: this.invoicePdfState(),
-        message: this.invoicePdfMessage()
-      },
-      delivery: {
-        id: invoice.id,
-        serverStatus: invoice.last_email_status,
-        canVerifyReceipt: this.delivery.canVerifyReceipt(invoice.id),
-        checkingReceipt: this.delivery.checkingReceipt(invoice.id),
-        email: this.resendEmail(),
-        state: this.resendState(),
-        message: this.resendMessage(),
-        messageId: this.resendMessageIds()[invoice.id] ?? null
-      }
-    };
+  private readonly presentation = new AdminInvoicesPresentation({
+    language: () => this.i18n.currentLanguage(),
+    translate: (key) => this.i18n.t(key),
+    delivery: this.delivery
   });
+
+  readonly invoiceListRows = computed(() =>
+    this.presentation.listRows(this.invoices())
+  );
+  readonly invoiceDetailView = computed(() =>
+    this.presentation.detailView(this.selectedInvoice())
+  );
 
   constructor() {
     let generation = this.admin.sessionGeneration();
@@ -534,52 +478,23 @@ export class AdminInvoicesPageComponent implements OnInit {
   }
 
   creditedTotal(invoice: AdminSponsorshipInvoiceRecord): number {
-    return invoice.credit_notes.reduce(
-      (total, creditNote) => total + creditNote.total,
-      0
-    );
+    return this.presentation.creditedTotal(invoice);
   }
 
   formatMoney(value: number, currency: string): string {
-    return new Intl.NumberFormat(this.i18n.currentLanguage(), {
-      style: 'currency',
-      currency: currency || 'CAD'
-    }).format(value);
+    return this.presentation.formatMoney(value, currency);
   }
 
   dateLabel(value: string | null): string {
-    if (!value) {
-      return this.i18n.t('admin.legacy.absent');
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }).format(date);
+    return this.presentation.dateLabel(value);
   }
 
   shortDateLabel(value: string | null): string {
-    if (!value) {
-      return this.i18n.t('admin.legacy.absent');
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-
-    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium'
-    }).format(date);
+    return this.presentation.shortDateLabel(value);
   }
 
   contactLabel(invoice: AdminSponsorshipInvoiceRecord): string {
-    return invoice.sponsor_contact_name || invoice.sponsor_name;
+    return this.presentation.contactLabel(invoice);
   }
 
   private messageFromError(error: unknown): string {

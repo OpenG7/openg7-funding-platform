@@ -27,10 +27,7 @@ import type {
   PilotReceipt,
   PilotState
 } from '@openg7/funding-core';
-import type {
-  SponsorMediaWorkspace,
-  SponsorMediaApproveAllPlan
-} from '@openg7/funding-core';
+import type { SponsorMediaWorkspace } from '@openg7/funding-core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminGuideComponent } from '../../components/admin-guide/admin-guide.component.js';
@@ -70,12 +67,11 @@ import type {
   ControllerContext
 } from '../../models/context-controller.models.js';
 import { AdminPilotageCommandWorkflow } from '../../services/admin-pilotage-command-workflow.js';
-import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
-import { MediaPreviewCollection } from '../../components/media-review/media-preview-collection.js';
 import { MediaReviewThumbnailComponent } from '../../components/media-review/media-review-thumbnail.component.js';
 
 import { AdminPilotageReadController } from './admin-pilotage-read.controller.js';
 import { AdminPilotageSession } from './admin-pilotage-session.js';
+import { AdminPilotageSponsorApprovalController } from './admin-pilotage-sponsor-approval.controller.js';
 import { PilotDossierMediaComponent } from './pilot-dossier-media.component.js';
 import {
   matchesControllerContext,
@@ -151,29 +147,23 @@ export class AdminPilotagePageComponent {
   readonly queueVisible = signal(false);
   readonly mediaWorkspace = signal<SponsorMediaWorkspace | null>(null);
   readonly mediaRefresh = signal(0);
-  readonly approvalPlan = signal<SponsorMediaApproveAllPlan | null>(null);
   private readonly approvalContext = computed(
     () =>
       `${this.admin.sessionGeneration()}:${this.admin.identity()?.id ?? 'token'}:${this.admin.identity()?.role ?? 'token'}`
   );
-  readonly approvalPreviews = new MediaPreviewCollection(
-    async (id, version) => {
-      try {
-        return await this.admin.mediaThumbnail(id, version);
-      } catch (error) {
-        if (
-          error instanceof AdminDashboardRequestError &&
-          [401, 403].includes(error.status)
-        ) {
-          this.approvalPlan.set(null);
-          this.approvalPreviews.clear();
-          this.error.set('READ_ONLY');
-          if (error.status === 401) this.admin.clearAdminSession();
-        }
-        throw error;
-      }
+  private readonly sponsorApproval = new AdminPilotageSponsorApprovalController(
+    {
+      admin: this.admin,
+      context: () => this.approvalContext(),
+      selectedDecisionId: () => this.selected()?.id ?? null,
+      requestId: () => crypto.randomUUID(),
+      setBusy: (busy) => this.busy.set(busy),
+      setError: (error) => this.error.set(error),
+      clearAdminSession: () => this.admin.clearAdminSession()
     }
   );
+  readonly approvalPlan = this.sponsorApproval.plan;
+  readonly approvalPreviews = this.sponsorApproval.previews;
   readonly position = computed(() => {
     const index = this.queue().findIndex(
       (item) => item.id === this.selected()?.id
@@ -270,8 +260,7 @@ export class AdminPilotagePageComponent {
     requestId: () => this.document.defaultView!.crypto.randomUUID(),
     resetInput: () => this.controller.reset(),
     settleCommand: () => {
-      this.approvalPreviews.clear();
-      this.approvalPlan.set(null);
+      this.sponsorApproval.clear();
       this.panel.set('');
       this.pending.set(null);
     },
@@ -505,10 +494,7 @@ export class AdminPilotagePageComponent {
   constructor() {
     effect(() => {
       this.approvalContext();
-      untracked(() => {
-        this.approvalPlan.set(null);
-        this.approvalPreviews.clear();
-      });
+      untracked(() => this.sponsorApproval.clear());
     });
     effect(() => {
       const id = this.pendingTarget();
@@ -528,7 +514,7 @@ export class AdminPilotagePageComponent {
     });
     const destroy = inject(DestroyRef);
     destroy.onDestroy(() => {
-      this.approvalPreviews.dispose();
+      this.sponsorApproval.dispose();
       this.reads.dispose();
       this.releaseController?.();
       if (this.confirmationFocusFrame)
@@ -796,8 +782,7 @@ export class AdminPilotagePageComponent {
   }
   close(): void {
     if (!this.busy()) {
-      this.approvalPreviews.clear();
-      this.approvalPlan.set(null);
+      this.sponsorApproval.clear();
       this.reads.invalidatePanelReads();
       this.panel.set('');
       this.pending.set(null);
@@ -834,29 +819,14 @@ export class AdminPilotagePageComponent {
         this.busy.set(false);
       }
     }
-    this.approvalPlan.set(null);
-    this.approvalPreviews.clear();
+    this.sponsorApproval.clear();
     if (action === 'sponsor.approve') {
-      this.busy.set(true);
-      try {
-        const workspace = await this.admin.mediaWorkspace(d.targetId);
-        const plan = await this.admin.mediaApproveAllPlan({
-          requestId: crypto.randomUUID(),
-          contributionId: d.targetId,
-          expectedRevision: workspace.revision
-        });
-        if (
-          this.selected()?.id !== d.id ||
-          this.approvalContext() !== approvalContext
-        )
-          return;
-        this.approvalPlan.set(plan);
-      } catch {
-        this.error.set('MEDIA_APPROVAL_UNAVAILABLE');
-        return;
-      } finally {
-        this.busy.set(false);
-      }
+      const prepared = await this.sponsorApproval.prepare({
+        decisionId: d.id,
+        contributionId: d.targetId,
+        context: approvalContext
+      });
+      if (!prepared) return;
     }
     this.reason = '';
     this.pending.set({
