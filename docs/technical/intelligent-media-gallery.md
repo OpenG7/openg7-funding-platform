@@ -327,11 +327,11 @@ La préférence du commanditaire reste dans son composant propriétaire, dans
 Corrections et demandes. Examiner ne monte plus la galerie de gestion complète.
 
 Les contrôleurs de revue, droits, historique, import et analyse sont conservés.
-Le composant historique `detail-media/admin-sponsor-logo-panel` reste dans le
-dépôt : des tests de contrat source et deux blueprints historiques le référencent,
-mais aucune surface applicative ne l’importe après cette refonte. Il ne constitue
-pas une seconde interface active. Aucun fichier métier ou média n’est supprimé
-par le nettoyage de la composition.
+Le composant historique `detail-media/admin-sponsor-logo-panel` a été supprimé :
+aucune surface applicative ne l’importait. Les tests de couverture ne vérifient
+plus ce panneau inactif; les blueprints pointent maintenant vers la composition
+active du détail média. Aucun fichier métier ou média n’est supprimé par le
+nettoyage de la composition.
 
 ## G. Validation
 

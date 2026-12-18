@@ -106,15 +106,24 @@ test('the assistant prepares drafts (iteration 2) as generation only', () => {
 
 test('the admin assistant page exposes every required UI state', () => {
   const page = readPage();
+  const operationalQueueRoot =
+    'apps/funding-web/src/app/features/funding/components/admin-operational-queue/';
+  const operationalQueue = [
+    read(operationalQueueRoot + 'admin-operational-queue.component.ts'),
+    read(operationalQueueRoot + 'admin-operational-queue.component.html'),
+    read('apps/funding-web/src/assets/i18n/admin-operational-queue.fr-CA.json'),
+    read('apps/funding-web/src/assets/i18n/admin-operational-queue.en.json')
+  ].join('\n');
   assertIncludesAll(
-    page,
+    `${page}\n${operationalQueue}`,
     [
       "summaryState() === 'loading'",
       "summaryState() === 'error'",
       "answerState() === 'loading'",
-      'admin.attention.empty'
+      "t('noHuman')",
+      'humanNotObserved'
     ],
-    'admin-assistant-page states'
+    'admin-assistant and operational-queue states'
   );
   for (const language of ['fr-CA', 'en']) {
     const labels = fundingBaseTranslations(language).admin.context.queryStatus;

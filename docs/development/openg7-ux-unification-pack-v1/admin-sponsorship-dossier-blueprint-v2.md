@@ -1683,7 +1683,7 @@ instances explicitement marquées historiques, sans rendre actives leurs ancienn
 [edit]: ../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-sponsor-edit.component.html
 [edit-controller]: ../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-sponsor-edit-controller.ts
 [media-detail]: ../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-sponsor-detail-media.component.ts
-[logo]: ../../apps/funding-web/src/app/features/funding/components/admin-sponsors/detail-media/admin-sponsor-logo-panel.component.html
+[logo]: ../../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-sponsor-detail-media.component.ts
 [preference]: ../../apps/funding-web/src/app/features/funding/components/sponsor-media-usage/admin-sponsor-media-preference.component.ts
 [media-workspace]: ../../apps/funding-web/src/app/features/funding/components/media-review/media-review-workspace.component.html
 [media-controller]: ../../apps/funding-web/src/app/features/funding/components/media-review/media-review-workspace.controller.ts
