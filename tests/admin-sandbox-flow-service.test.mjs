@@ -97,6 +97,7 @@ function fixture() {
   const sandbox = {
     available: signal(true),
     preflightAvailable: signal(true),
+    preflightProvider: signal('mock'),
     journey: signal({
       contributionId: id,
       contributionType: 'sponsorship_interest',
@@ -322,86 +323,152 @@ test('periodic reads keep a delivery review mounted until its state is known', a
   assert.deepEqual(f.calls, []);
 });
 
-test('complete recipe stops at each human decision and only finishes after two mock delivery receipts', async (t) => {
+for (const provider of ['mock', 'cohere'])
+  test(`complete ${provider} recipe stops at each human decision and only finishes after two mock delivery receipts`, async (t) => {
+    const f = fixture();
+    t.after(() => TestBed.resetTestingModule());
+    f.sandbox.preflightProvider.set(provider);
+    const provenance = { simulated: provider === 'mock', provider };
+    Object.assign(f.workshop.calendarAi.jobs[0], provenance);
+    f.flow.accepted.set(true);
+    await f.flow.start();
+    assert.equal(f.calls[0][0], 'profile');
+    assert.equal(f.calls[0][1].confirmed, true);
+    await f.flow.advance();
+    assert.equal(f.calls[1][0], 'presentation');
+    assert.equal(f.calls[1][1].feedStatus, 'planned');
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'review');
+    assert.equal(f.calls.length, 2);
+    f.record.sponsor_review_status = 'approved';
+    await f.flow.advance();
+    assert.equal(f.calls[2][0], 'preflight');
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'preparing');
+    f.workshop.proposal = {
+      adoptedAt: null,
+      provenance
+    };
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'adoption');
+    assert.equal(f.calls.length, 3);
+    f.workshop.proposal.adoptedAt = 'synthetic-human-adoption';
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'calendar');
+    assert.equal(
+      f.calls.length,
+      3,
+      'A ready AI proposal cannot start Publications'
+    );
+    reserveCalendar(f);
+    await f.flow.advance();
+    assert.equal(f.calls[3][1].action, 'worker');
+    f.state.deliveries = f.state.feeds.map((feed, index) => ({
+      id: 'job-' + index,
+      feedId: feed.id,
+      publicationFormat: 'individual_text',
+      status: 'draft',
+      mode: 'mock',
+      sponsors: [{ id }],
+      scheduledAt: f.workshop.calendarAi.jobs[0].slots[index].startsAt,
+      externalPostId: null
+    }));
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'authorization');
+    const before = f.calls.length;
+    await f.flow.advance();
+    assert.equal(f.calls.length, before);
+    for (const job of f.state.deliveries) job.status = 'approved';
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'sending');
+    f.state.deliveries[0].status = 'published';
+    f.state.deliveries[0].externalPostId = 'mock-receipt-1';
+    await f.flow.advance();
+    assert.equal(f.flow.percent(), 85);
+    f.state.deliveries[1].status = 'published';
+    await f.flow.advance();
+    assert.notEqual(
+      f.flow.phase(),
+      'complete',
+      'Published without its receipt is insufficient'
+    );
+    f.state.deliveries[1].externalPostId = 'mock-receipt-2';
+    await f.flow.advance();
+    assert.equal(f.flow.phase(), 'complete');
+    assert.equal(f.flow.percent(), 100);
+    assert.equal(f.flow.active(), false);
+    assert.equal(
+      f.sandbox.journey().completed,
+      0,
+      'A simulated journey must not fulfill the business commitments'
+    );
+    assert.ok(
+      !/simulation.example|publicSummary|sessionToken/.test(
+        [...f.stored.values()].join('')
+      )
+    );
+  });
+
+test('guided calendar uses each receipt even while a different provider replans', (t) => {
   const f = fixture();
   t.after(() => TestBed.resetTestingModule());
-  f.flow.accepted.set(true);
-  await f.flow.start();
-  assert.equal(f.calls[0][0], 'profile');
-  assert.equal(f.calls[0][1].confirmed, true);
-  await f.flow.advance();
-  assert.equal(f.calls[1][0], 'presentation');
-  assert.equal(f.calls[1][1].feedStatus, 'planned');
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'review');
-  assert.equal(f.calls.length, 2);
-  f.record.sponsor_review_status = 'approved';
-  await f.flow.advance();
-  assert.equal(f.calls[2][0], 'preflight');
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'preparing');
-  f.workshop.proposal = {
-    adoptedAt: null,
-    provenance: { simulated: true, provider: 'mock' }
-  };
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'adoption');
-  assert.equal(f.calls.length, 3);
-  f.workshop.proposal.adoptedAt = 'synthetic-human-adoption';
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'calendar');
-  assert.equal(
-    f.calls.length,
-    3,
-    'A ready AI proposal cannot start Publications'
-  );
+  f.sandbox.preflightProvider.set('cohere');
   reserveCalendar(f);
-  await f.flow.advance();
-  assert.equal(f.calls[3][1].action, 'worker');
-  f.state.deliveries = f.state.feeds.map((feed, index) => ({
-    id: 'job-' + index,
-    feedId: feed.id,
-    publicationFormat: 'individual_text',
-    status: 'draft',
-    mode: 'mock',
-    sponsors: [{ id }],
-    scheduledAt: f.workshop.calendarAi.jobs[0].slots[index].startsAt,
-    externalPostId: null
-  }));
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'authorization');
-  const before = f.calls.length;
-  await f.flow.advance();
-  assert.equal(f.calls.length, before);
-  for (const job of f.state.deliveries) job.status = 'approved';
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'sending');
-  f.state.deliveries[0].status = 'published';
-  f.state.deliveries[0].externalPostId = 'mock-receipt-1';
-  await f.flow.advance();
-  assert.equal(f.flow.percent(), 85);
-  f.state.deliveries[1].status = 'published';
-  await f.flow.advance();
-  assert.notEqual(
-    f.flow.phase(),
-    'complete',
-    'Published without its receipt is insufficient'
+  const job = f.workshop.calendarAi.jobs[0];
+  job.slots[0].reservation.provenance = {
+    simulated: false,
+    provider: 'cohere',
+    model: 'fixture'
+  };
+  job.slots[1].reservation.provenance = { simulated: true, provider: 'mock' };
+  for (const state of ['queued', 'blocked', 'review_ready']) {
+    f.flow.workshop.set({
+      ...f.workshop,
+      calendarAi: {
+        ...f.workshop.calendarAi,
+        jobs: [{ ...job, state, simulated: true, provider: 'mock' }]
+      }
+    });
+    assert.deepEqual(
+      f.flow.calendarReservations().map((s) => s.slot.feedId),
+      ['openg7:facebook']
+    );
+  }
+  f.sandbox.preflightProvider.set('mock');
+  assert.deepEqual(
+    f.flow.calendarReservations().map((s) => s.slot.feedId),
+    ['openg7:linkedin']
   );
-  f.state.deliveries[1].externalPostId = 'mock-receipt-2';
-  await f.flow.advance();
-  assert.equal(f.flow.phase(), 'complete');
-  assert.equal(f.flow.percent(), 100);
-  assert.equal(f.flow.active(), false);
-  assert.equal(
-    f.sandbox.journey().completed,
-    0,
-    'A simulated journey must not fulfill the business commitments'
-  );
-  assert.ok(
-    !/simulation.example|publicSummary|sessionToken/.test(
-      [...f.stored.values()].join('')
-    )
-  );
+});
+
+test('a mismatched AI result cannot advance a guided sandbox', async (t) => {
+  for (const provider of ['mock', 'cohere']) {
+    await t.test(provider, async (t) => {
+      const f = fixture();
+      t.after(() => TestBed.resetTestingModule());
+      f.sandbox.preflightProvider.set(provider);
+      Object.assign(f.record, {
+        sponsor_details_admin_completed_at: 'synthetic',
+        sponsor_public_summary: 'Synthetic',
+        sponsor_public_slug: 'synthetic',
+        sponsor_review_status: 'approved'
+      });
+      f.workshop.proposal = {
+        adoptedAt: 'synthetic',
+        provenance: { provider, simulated: provider === 'mock' }
+      };
+      Object.assign(f.workshop.calendarAi.jobs[0], {
+        provider: provider === 'mock' ? 'cohere' : 'another',
+        simulated: false
+      });
+      reserveCalendar(f);
+      f.flow.accepted.set(true);
+      await f.flow.start();
+      assert.equal(f.flow.phase(), 'unavailable');
+      assert.equal(f.flow.calendarReservations().length, 0);
+      assert.deepEqual(f.calls, []);
+    });
+  }
 });
 
 test('unknown profile result is reconciled from facts before continuing, without replaying the mutation', async (t) => {

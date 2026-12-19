@@ -83,6 +83,9 @@ async function fixture(t, { disabled = false } = {}) {
     confirmCalendar: async (input, actor) => {
       calls.push({ method: 'calendar', input, actor });
     },
+    replanCalendar: async (input, actor) => {
+      calls.push({ method: 'calendar_replan', input, actor });
+    },
     publicBaseOrigin: origin,
     ensureAdminAuthorization: authorization.ensureAdminAuthorization,
     canManage: (request) =>
@@ -201,6 +204,54 @@ test('calendar confirmation requires role, origin, explicit confirmation and exa
   assert.equal((await send(body)).status, 200);
   assert.equal(app.calls[0].method, 'calendar');
   assert.equal(app.calls[0].input.obligationId, id(4));
+  assert.equal(app.calls[1].method, 'read');
+});
+
+test('calendar replan requires an explicit operator command and preserves its exact idempotency input', async (t) => {
+  const app = await fixture(t);
+  const body = {
+    contributionId: id(1),
+    jobId: id(3),
+    obligationId: id(4),
+    optionId: 'synthetic-option',
+    planDigest: 'a'.repeat(64),
+    requestId: id(6),
+    confirmed: true
+  };
+  const send = (body, extra = {}) =>
+    app.request(base + '/calendar/replan', {
+      method: 'POST',
+      role: 'operator',
+      headers: { origin },
+      body,
+      ...extra
+    });
+  assert.equal(
+    adminRoleAllows(
+      'operator',
+      'POST',
+      '/admin/sponsorships/publication-workshop/calendar/replan'
+    ),
+    true
+  );
+  assert.equal((await send(body, { role: 'reader' })).status, 403);
+  assert.equal(
+    (await send(body, { headers: { origin: 'https://foreign.invalid' } }))
+      .status,
+    403
+  );
+  for (const invalid of [
+    { ...body, confirmed: false },
+    { ...body, planDigest: 'wrong' },
+    { ...body, tenantId: 'foreign' },
+    { ...body, requestId: 'invalid' }
+  ])
+    assert.equal((await send(invalid)).status, 400);
+  assert.equal(app.calls.length, 0);
+  assert.equal((await send(body)).status, 200);
+  assert.equal(app.calls[0].method, 'calendar_replan');
+  assert.deepEqual(app.calls[0].input, body);
+  assert.equal(app.calls[0].actor, 'admin:' + id(9));
   assert.equal(app.calls[1].method, 'read');
 });
 

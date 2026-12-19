@@ -30,6 +30,7 @@ for (const locale of ['fr-CA', 'en'])
     (locale === 'fr-CA' && width === 390
       ? [
           'observe',
+          'cohere',
           'approve',
           'lost',
           'blocked',
@@ -49,6 +50,7 @@ for (const locale of ['fr-CA', 'en'])
         ]
       : [
           'observe',
+          'cohere',
           'media',
           'media-empty',
           'media-approved',
@@ -95,7 +97,8 @@ for (const locale of ['fr-CA', 'en'])
             version: 1,
             enabled: true,
             stripeBasePath: '/__sandbox/stripe',
-            preflight: true
+            preflight: true,
+            ...(scenario === 'cohere' ? { preflightProvider: 'cohere' } : {})
           }
         })
       );
@@ -709,6 +712,70 @@ for (const locale of ['fr-CA', 'en'])
         return;
       }
       const full = lab.locator('[data-og7="sandbox-full-flow"]');
+      if (scenario === 'cohere') {
+        await expect(
+          full.getByRole('checkbox', { name: /Cohere/ })
+        ).toBeVisible();
+        await expect(full).toContainText(
+          locale === 'en' ? 'may incur charges' : 'peuvent être facturés'
+        );
+        approved = true;
+        const provenance = {
+          provider: 'cohere',
+          model: 'synthetic',
+          simulated: false
+        };
+        await page.route('**/api/admin/sponsorships/progress?*', (route) =>
+          route.fulfill({
+            json: { status: 'ok', dossier: { contributionId: engineSponsorId } }
+          })
+        );
+        await page.route(
+          '**/api/admin/sponsorships/publication-workshop?*',
+          (route) =>
+            route.fulfill({
+              json: {
+                contributionId: engineSponsorId,
+                enabled: true,
+                canPrepare: false,
+                canAdopt: false,
+                sourceVersion: 1,
+                history: [],
+                proposal: {
+                  adoptedAt: '2026-01-01T00:00:00Z',
+                  provenance,
+                  editorialPreparation: { publicationAuthorized: false }
+                },
+                calendarAi: {
+                  available: true,
+                  partial: false,
+                  jobs: [
+                    {
+                      ...provenance,
+                      id: engineDeliveryId,
+                      contributionId: engineSponsorId,
+                      state: 'review_ready',
+                      requiresConfirmation: true,
+                      planDigest: 'c'.repeat(64),
+                      slots: ['facebook', 'linkedin'].map((channel, index) => ({
+                        id: 'option-' + channel,
+                        obligationId: [engineSponsorId, engineDeliveryId][
+                          index
+                        ],
+                        feedId: 'openg7:' + channel,
+                        publicationFormat: 'individual_text',
+                        startsAt: '2030-06-04T14:00:00.000Z',
+                        timezone: 'America/Toronto',
+                        reason: 'Synthetic Cohere response',
+                        canReplan: true
+                      }))
+                    }
+                  ]
+                }
+              }
+            })
+        );
+      }
       await expect(
         full.locator('[data-og7="sandbox-flow-start"]')
       ).toBeDisabled();
@@ -716,6 +783,19 @@ for (const locale of ['fr-CA', 'en'])
       await full.locator('[data-og7="sandbox-flow-start"]').focus();
       await page.keyboard.press('Enter');
       const status = full.locator('[data-og7="sandbox-flow-state"]');
+      if (scenario === 'cohere') {
+        await expect(status).toHaveAttribute('data-state', 'calendar');
+        const panel = lab.locator('[data-og7="sandbox-decision"]');
+        await expect(
+          panel.locator('[data-og7="calendar-confirm"]')
+        ).toHaveCount(2);
+        const replan = panel.locator('[data-og7="calendar-replan"]');
+        await expect(replan).toHaveCount(2);
+        await replan.first().press('Enter');
+        await expect(page.locator('[data-og7="confirm-action"]')).toBeVisible();
+        expect(commands).toBe(0);
+        return;
+      }
       await expect(status).toHaveAttribute('data-state', 'review');
       await expect(status).toBeFocused();
       await expect(

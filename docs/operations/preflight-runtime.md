@@ -74,7 +74,7 @@ Pour installer ou mettre à jour la pile, utiliser la procédure de terminal.
 
 ## Bac à sable jetable
 
-`yarn 6` (ou `yarn sandbox:admin --preflight-root ../openg7-preflight`) provisionne
+`yarn 6` (Cohere) ou `yarn 6 --preflight-mock` (simulation) provisionne
 son agent automatiquement dans le processus du lanceur, avec un port et un token
 propres au projet jetable. Ne pas lui fournir l’agent `--local`, qui supervise
 le projet voisin habituel. La cible du bac à sable est fixée sur `preflight-api`

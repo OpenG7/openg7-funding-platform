@@ -206,14 +206,14 @@ progress::-moz-progress-bar {
   min-width: 0;
   padding-block: 0.3rem;
 }
-.publication-step-workspace {
-  grid-column: 3 / -1;
-  min-width: 0;
+.simulation-control-grid:has(
+  .publication-step-workspace [data-og7='calendar-progress']
+) {
+  grid-template-columns: minmax(0, 1fr);
 }
-@media (max-width: 600px) {
-  .publication-step-workspace {
-    grid-column: 1 / -1;
-  }
+.publication-step-workspace {
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 .simulation-timeline .media-step-copy p {
   margin: 0;

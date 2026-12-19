@@ -1,0 +1,15 @@
+# Explicit opt-in for billable Cohere inference in the isolated admin sandbox.
+services:
+  preflight-worker:
+    environment:
+      AI_PROVIDER: cohere
+      AI_EXTERNAL_ENABLED: 'true'
+      COHERE_API_KEY_FILE: /run/secrets/cohere_api_key
+      COHERE_MODEL: '${SANDBOX_PREFLIGHT_COHERE_MODEL:-command-a-plus-05-2026}'
+      AI_INPUT_PRICE_PER_MILLION: '${SANDBOX_PREFLIGHT_COHERE_INPUT_PRICE_PER_MILLION:-}'
+      AI_OUTPUT_PRICE_PER_MILLION: '${SANDBOX_PREFLIGHT_COHERE_OUTPUT_PRICE_PER_MILLION:-}'
+    secrets: [cohere_api_key]
+
+secrets:
+  cohere_api_key:
+    file: '${SANDBOX_PREFLIGHT_COHERE_KEY_FILE:?Use --cohere-key-file with the Cohere profile}'

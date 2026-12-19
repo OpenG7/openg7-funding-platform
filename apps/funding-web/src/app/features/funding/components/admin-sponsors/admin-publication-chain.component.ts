@@ -3,19 +3,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  calendarAiObligationState,
+  matchesSandboxAi,
+  type SandboxAiProvider,
   type CalendarAiConfirmRequest,
+  type CalendarAiReplanRequest,
   type CalendarAiJobView,
   type CalendarAiObservation,
   type SponsorshipPublicationFormat,
@@ -27,237 +33,34 @@ import fr from '../../../../../assets/i18n/admin-publication-chain.fr-CA.json' w
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
+
+import {
+  calendarCards,
+  calendarDestination,
+  type CalendarCard,
+  type CalendarSlot
+} from './publication-calendar-cards.js';
+
+type CalendarAction =
+  | { readonly kind: 'confirm'; readonly request: CalendarAiConfirmRequest }
+  | { readonly kind: 'replan'; readonly request: CalendarAiReplanRequest };
+type CalendarOperation = {
+  action: CalendarAction;
+  phase: 'sending' | 'uncertain' | 'failed';
+};
 
 /** One dossier's assisted handoffs; the native services retain every reservation and authorization. */
 @Component({
   selector: 'openg7-admin-publication-chain',
   standalone: true,
-  imports: [RouterLink, EngineMotorComponent],
+  imports: [RouterLink, EngineMotorComponent, AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<section
-    class="chain"
-    data-og7="publication-chain"
-    [attr.aria-busy]="busy()"
-  >
-    @if (showOverview()) {
-      <ol>
-        <li>
-          <strong>1 · Preflight</strong>
-          @if (illustrated()) {
-            <openg7-engine-motor
-              data-og7="chain-preflight-motor"
-              symbol="PF"
-              [state]="preflightMotorState()"
-            />
-          }
-          <span>{{ t(prepared() ? 'prepared' : 'preparation') }}</span>
-        </li>
-        <li>
-          <strong>2 · {{ t('calendar') }}</strong>
-          @if (illustrated()) {
-            <openg7-engine-motor symbol="AI" state="unknown" />
-          }
-          <span>{{ t('planning') }}</span>
-        </li>
-        <li>
-          <strong>3 · {{ t('publication') }}</strong>
-          @if (illustrated()) {
-            <openg7-engine-motor symbol="G7" state="unknown" />
-          }
-          <span>{{ t('authority') }}</span>
-        </li>
-      </ol>
-      <p>{{ t('separate') }}</p>
-    }
-    @if (autoRead()) {
-      <button type="button" data-og7="calendar-refresh" (click)="refresh()">
-        {{ t('refresh') }}
-      </button>
-    }
-    @if (!observation()?.available) {
-      <p role="status">{{ t('unavailable') }}</p>
-    }
-    @for (item of rows(); track item.obligationId) {
-      <article
-        data-og7="calendar-obligation"
-        [attr.data-og7-id]="item.obligationId"
-      >
-        <strong>{{
-          item.slot?.feedId ??
-            t('obligation') + ' ' + (obligationOrdinal() ?? item.position)
-        }}</strong
-        ><span>{{ t('states.' + item.state) }}</span>
-        @if (item.slot; as slot) {
-          @if (slot.publicationFormat) {
-            <span>{{ t('formats.' + slot.publicationFormat) }}</span>
-          }
-          <time [attr.datetime]="slot.reservation?.startsAt ?? slot.startsAt">{{
-            date(slot.reservation?.startsAt ?? slot.startsAt, slot.timezone)
-          }}</time>
-          <p>{{ slot.reason }}</p>
-          <small>{{
-            t(
-              item.job?.simulated === true
-                ? 'simulated'
-                : item.job?.simulated === false
-                  ? 'inference'
-                  : 'unobserved'
-            )
-          }}</small>
-          @if (
-            allowConfirmation() &&
-            item.job?.requiresConfirmation &&
-            item.state === 'ready' &&
-            item.job?.planDigest &&
-            canManage() &&
-            (!simulatedOnly() || item.job?.simulated === true)
-          ) {
-            <button
-              type="button"
-              data-og7="calendar-confirm"
-              [disabled]="busy() || !!pending()"
-              (click)="confirm(item.job!, slot)"
-            >
-              {{ t('confirm') }}
-            </button>
-          }
-        }
-        @if (item.job?.errorCode) {
-          <p>
-            {{
-              t(
-                item.job?.errorCode === 'preflight_scope_mismatch'
-                  ? 'scopeMismatch'
-                  : 'blockedHelp'
-              )
-            }}
-          </p>
-          <details>
-            <summary>{{ t('technicalDetails') }}</summary>
-            <p>
-              {{ t('reference') }} <code>{{ item.obligationId }}</code>
-            </p>
-            <code>{{ item.job?.errorCode }}</code>
-          </details>
-        }
-      </article>
-    }
-    @if (observation()?.partial) {
-      <p>{{ t('partial') }}</p>
-    }
-    @if (error()) {
-      <p role="alert">{{ t('failed') }}</p>
-    }
-    @if (pending()) {
-      <p role="status">{{ t('uncertain') }}</p>
-      <button
-        type="button"
-        data-og7="calendar-reconcile"
-        [disabled]="busy()"
-        (click)="reconcile()"
-      >
-        {{ t('reconcile') }}
-      </button>
-    }
-    @if (showOverview()) {
-      <nav>
-        <a
-          routerLink="/admin/fundraiser/preflight"
-          [queryParams]="{
-            view: 'publication',
-            workshopSponsorshipId: contributionId(),
-            publicationReturn: contributionId()
-          }"
-          >{{ t('openPreflight') }}</a
-        >
-        <a
-          routerLink="/admin/fundraiser/publications/calendar"
-          [queryParams]="{ sponsorshipId: contributionId() }"
-          >{{ t('openCalendar') }}</a
-        >
-        <a
-          routerLink="/admin/fundraiser/publications/automation"
-          [queryParams]="{ sponsorshipId: contributionId() }"
-          >{{ t('openPublications') }}</a
-        >
-      </nav>
-    }
-  </section>`,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      :host([hidden]) {
-        display: none;
-      }
-      .chain {
-        border: 1px solid var(--admin-border, #52778a);
-        border-radius: 0.8rem;
-        padding: 1rem;
-        margin-block: 1rem;
-      }
-      ol {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
-      li,
-      article {
-        display: grid;
-        gap: 0.5rem;
-        min-width: 0;
-      }
-      article {
-        margin-block: 1rem;
-        padding-block: 1rem;
-        border-top: 1px solid var(--admin-border, #52778a);
-      }
-      p,
-      span,
-      small {
-        line-height: 1.5;
-      }
-      code,
-      strong {
-        overflow-wrap: anywhere;
-      }
-      button,
-      a {
-        font: inherit;
-        min-height: 44px;
-        padding: 0.6rem;
-      }
-      button {
-        cursor: pointer;
-        justify-self: start;
-        border: 1px solid currentColor;
-        border-radius: 0.4rem;
-        background: transparent;
-        color: inherit;
-      }
-      nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.7rem;
-      }
-      a {
-        color: inherit;
-      }
-      :is(button, a):focus-visible {
-        outline: 3px solid #c39743;
-        outline-offset: 3px;
-      }
-      @media (max-width: 700px) {
-        ol {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-    `
+  templateUrl: './admin-publication-chain.component.html',
+  styleUrls: [
+    '../admin-ui/admin-controls.css',
+    './admin-publication-chain.component.css'
   ]
 })
 export class AdminPublicationChainComponent {
@@ -265,7 +68,11 @@ export class AdminPublicationChainComponent {
   readonly state = input<PublicationWorkshopState | null>(null);
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
-  readonly simulatedOnly = input(false);
+  readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  providerAllowed(job: CalendarAiJobView): boolean {
+    const provider = this.sandboxProvider();
+    return !provider || matchesSandboxAi(provider, job);
+  }
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
   readonly illustrated = input(false);
@@ -280,16 +87,30 @@ export class AdminPublicationChainComponent {
     () => this.model()?.calendarAi ?? this.calendar()
   );
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly lifecycle = inject(DestroyRef);
   private serial = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private started = 0;
+  private watchingReplan = false;
   readonly changed = output<PublicationWorkshopState>();
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly confirmation = inject(AdminConfirmationService);
-  readonly busy = signal(false);
+  private readonly operations = signal(new Map<string, CalendarOperation>());
+  private readonly targets = signal(new Map<string, string>());
+  private writeQueue = Promise.resolve();
   readonly error = signal(false);
-  readonly pending = signal<CalendarAiConfirmRequest | null>(null);
+  readonly pending = computed(
+    () =>
+      [...this.operations().values()].find((op) => op.phase !== 'failed')
+        ?.action ?? null
+  );
+  readonly busy = computed(() =>
+    [...this.operations().values()].some((op) => op.phase === 'sending')
+  );
+  readonly destination = calendarDestination;
   readonly canManage = computed(() =>
     ['operator', 'owner'].includes(this.admin.identity()?.role ?? '')
   );
@@ -298,27 +119,82 @@ export class AdminPublicationChainComponent {
       !!this.model()?.proposal ||
       !!this.model()?.history.some((p) => p.adoptedAt)
   );
-  readonly rows = computed(() => {
-    const observation = this.observation();
-    const ids = new Set(
-      observation?.jobs.flatMap((j) => [
-        ...(j.obligationIds ?? []),
-        ...j.slots.flatMap((s) => (s.obligationId ? [s.obligationId] : []))
-      ]) ?? []
-    );
-    return [...ids]
-      .map((obligationId, index) => ({
-        obligationId,
-        position: index + 1,
-        ...calendarAiObligationState(observation, obligationId)
-      }))
-      .filter(
-        (item) =>
-          (!this.obligationId() || item.obligationId === this.obligationId()) &&
-          (!this.publicationFormat() ||
-            item.slot?.publicationFormat === this.publicationFormat())
-      );
+  private readonly cards = linkedSignal({
+    source: () => ({
+      id: this.contributionId(),
+      session: this.admin.sessionGeneration(),
+      observation: this.observation(),
+      targets: this.targets()
+    }),
+    computation: (source, previous): CalendarCard[] =>
+      calendarCards(
+        source.observation,
+        previous?.source.id === source.id &&
+          previous.source.session === source.session
+          ? (previous.value as CalendarCard[])
+          : [],
+        source.targets
+      )
   });
+  readonly rows = computed(() =>
+    this.cards().filter(
+      (item) =>
+        (!this.obligationId() || item.obligationId === this.obligationId()) &&
+        (!this.publicationFormat() ||
+          item.slot?.publicationFormat === this.publicationFormat())
+    )
+  );
+  readonly progress = computed(() => {
+    const proposals = this.rows().filter(
+      (item) =>
+        item.slot &&
+        ['ready', 'reserved', 'held', 'replanning'].includes(item.state)
+    );
+    return {
+      total: proposals.length,
+      confirmed: proposals.filter((item) => item.state === 'reserved').length
+    };
+  });
+  readonly missingReceipts = computed(() =>
+    [...this.operations().values()].filter(
+      (op) =>
+        op.phase === 'uncertain' &&
+        !this.rows().some(
+          (row) => row.obligationId === op.action.request.obligationId
+        )
+    )
+  );
+  operation(item: CalendarCard) {
+    return [...this.operations().values()].find(
+      (op) =>
+        op.action.request.obligationId === item.obligationId &&
+        (op.phase !== 'failed' || op.action.request.jobId === item.job?.id)
+    );
+  }
+  locked(job: CalendarAiJobView) {
+    const op = this.operations().get(job.id);
+    return (
+      job.state !== 'review_ready' ||
+      (!!op && op.phase !== 'failed') ||
+      [...this.operations().values()].some(
+        (other) =>
+          other.phase !== 'failed' &&
+          job.slots.some(
+            (slot) => slot.obligationId === other.action.request.obligationId
+          )
+      )
+    );
+  }
+  actionable(item: CalendarCard) {
+    return (
+      this.allowConfirmation() &&
+      this.canManage() &&
+      item.job?.requiresConfirmation &&
+      item.state === 'ready' &&
+      !!item.job.planDigest &&
+      this.providerAllowed(item.job)
+    );
+  }
   constructor() {
     this.i18n.mergeTranslations('fr-CA', { admin: { publicationChain: fr } });
     this.i18n.mergeTranslations('en', { admin: { publicationChain: en } });
@@ -330,15 +206,16 @@ export class AdminPublicationChainComponent {
         ++this.serial;
         clearTimeout(this.timer);
         this.local.set(null);
-        this.pending.set(null);
+        this.operations.set(new Map());
+        this.targets.set(new Map());
+        this.watchingReplan = false;
         this.error.set(false);
-        this.busy.set(false);
         this.started = Date.now();
         if (auto && this.browser && this.admin.hasValidAdminSession())
           void this.refresh();
       });
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.lifecycle.onDestroy(() => {
       ++this.serial;
       clearTimeout(this.timer);
     });
@@ -357,24 +234,75 @@ export class AdminPublicationChainComponent {
       )
         return;
       this.local.set(state);
+      if (this.watchingReplan && this.state()) this.changed.emit(state);
       this.error.set(false);
       if (
-        this.autoRead() &&
+        (this.autoRead() || this.watchingReplan) &&
         Date.now() - this.started < 120000 &&
         state.calendarAi?.jobs.some((j) =>
           ['queued', 'processing', 'waiting'].includes(j.state)
         )
       )
         this.timer = setTimeout(() => void this.refresh(), 5000);
+      else if (this.watchingReplan) this.watchingReplan = false;
     } catch {
       if (serial === this.serial) {
-        this.local.set(null);
+        if (!this.watchingReplan) this.local.set(null);
         this.error.set(true);
+        if (this.watchingReplan && Date.now() - this.started < 120000)
+          this.timer = setTimeout(() => void this.refresh(), 5000);
       }
     }
   }
-  t(key: string): string {
-    return this.i18n.t('admin.publicationChain.' + key);
+  t(key: string, params?: Record<string, unknown>): string {
+    return this.i18n.t('admin.publicationChain.' + key, params);
+  }
+  reason(slot: CalendarSlot): string {
+    const { platform } = calendarDestination(slot.feedId);
+    return this.t('reasons.' + (slot.selectionContext ?? 'other'), {
+      platform
+    });
+  }
+  label(item: CalendarCard): string {
+    const index =
+      this.t('obligation') + ' ' + (this.obligationOrdinal() ?? item.position);
+    if (!item.slot) return index;
+    const { platform, account } = calendarDestination(item.slot.feedId);
+    return [
+      index,
+      platform,
+      account,
+      this.date(
+        item.slot.reservation?.startsAt ?? item.slot.startsAt,
+        item.slot.timezone
+      )
+    ].join(' · ');
+  }
+  part(at: string, timeZone: string, part: 'date' | 'time') {
+    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      ...(part === 'date' ? { dateStyle: 'medium' } : { timeStyle: 'short' }),
+      timeZone
+    }).format(new Date(at));
+  }
+  blockedHelp(job: CalendarAiJobView): string {
+    if (job.state === 'review_ready') return this.t('replanRetained');
+    switch (job.errorCode) {
+      case 'preflight_scope_mismatch':
+        return this.t('scopeMismatch');
+      case 'CALENDAR_PROVIDER_OUTPUT_LIMIT':
+        return this.t('outputLimit');
+      case 'CALENDAR_PROVIDER_RESPONSE_INCOMPLETE':
+        return this.t('responseIncomplete');
+      case 'CALENDAR_PROVIDER_HTTP_400':
+      case 'CALENDAR_PROVIDER_HTTP_422':
+        return this.t('providerRequestRejected');
+      default:
+        return this.t(
+          job.errorCode?.startsWith('CALENDAR_PROVIDER_HTTP_')
+            ? 'providerHttpError'
+            : 'blockedHelp'
+        );
+    }
   }
   date(at: string, timezone: string): string {
     return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
@@ -383,82 +311,173 @@ export class AdminPublicationChainComponent {
       timeZone: timezone
     }).format(new Date(at));
   }
-  async confirm(
+
+  confirm(job: CalendarAiJobView, slot: CalendarSlot): Promise<void> {
+    return this.requestAction('confirm', job, slot);
+  }
+
+  replan(job: CalendarAiJobView, slot: CalendarSlot): Promise<void> {
+    return this.requestAction('replan', job, slot);
+  }
+
+  private async requestAction(
+    kind: CalendarAction['kind'],
     job: CalendarAiJobView,
-    slot: CalendarAiJobView['slots'][number]
+    slot: CalendarSlot
   ): Promise<void> {
     if (
       !this.allowConfirmation() ||
-      this.busy() ||
-      this.pending() ||
+      this.locked(job) ||
       !this.canManage() ||
+      (kind === 'replan' && !slot.canReplan) ||
       !slot.obligationId ||
       !job.planDigest ||
       !job.requiresConfirmation ||
       job.contributionId !== this.contributionId() ||
-      (this.simulatedOnly() && job.simulated !== true)
+      !this.providerAllowed(job)
     )
       return;
-    const contributionId = this.contributionId(),
-      session = this.admin.sessionGeneration();
+    const contributionId = this.contributionId();
+    const session = this.admin.sessionGeneration();
+    const selected = this.rows().find(
+      (item) => item.obligationId === slot.obligationId
+    );
+    if (!selected) return;
     const accepted = await this.confirmation.confirm(
-      this.t('confirmation'),
-      slot.feedId + ' · ' + this.date(slot.startsAt, slot.timezone)
+      this.t(kind === 'replan' ? 'replanConfirmation' : 'confirmation'),
+      this.label(selected)
     );
     if (
+      this.lifecycle.destroyed ||
       !accepted ||
+      this.locked(job) ||
+      !this.rows().some(
+        (item) =>
+          item.job?.id === job.id &&
+          item.job.planDigest === job.planDigest &&
+          item.obligationId === slot.obligationId &&
+          item.slot?.id === slot.id &&
+          (kind !== 'replan' || item.slot.canReplan) &&
+          this.actionable(item)
+      ) ||
       session !== this.admin.sessionGeneration() ||
       contributionId !== this.contributionId()
     )
       return;
-    const request: CalendarAiConfirmRequest = {
-      contributionId,
-      jobId: job.id,
-      obligationId: slot.obligationId,
-      optionId: slot.id,
-      planDigest: job.planDigest,
-      requestId: crypto.randomUUID(),
-      confirmed: true
+    const action: CalendarAction = {
+      kind,
+      request: {
+        contributionId,
+        jobId: job.id,
+        obligationId: slot.obligationId,
+        optionId: slot.id,
+        planDigest: job.planDigest,
+        requestId: crypto.randomUUID(),
+        confirmed: true
+      }
     };
-    this.pending.set(request);
-    await this.send(request);
+    await this.enqueue(action);
   }
-  private async send(request: CalendarAiConfirmRequest): Promise<void> {
+
+  private updateOperation(
+    action: CalendarAction,
+    phase?: CalendarOperation['phase']
+  ) {
+    this.operations.update((previous) => {
+      const next = new Map(previous);
+      if (phase) next.set(action.request.jobId, { action, phase });
+      else next.delete(action.request.jobId);
+      return next;
+    });
+  }
+
+  // Writes return full dossier snapshots. Serialize them so older results cannot undo newer ones.
+  private enqueue(action: CalendarAction) {
     const session = this.admin.sessionGeneration();
-    this.busy.set(true);
+    this.updateOperation(action, 'sending');
+    // The triggering button may disappear after confirmation. Keep keyboard focus in the card.
+    afterNextRender(
+      () => {
+        const element = this.host.nativeElement;
+        const card = Array.from(element.querySelectorAll('article')).find(
+          (node) => node.dataset['og7Id'] === action.request.obligationId
+        );
+        const doc = element.ownerDocument;
+        if (
+          card &&
+          (doc.activeElement === doc.body || card.contains(doc.activeElement))
+        )
+          card.focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+    const run = () =>
+      !this.lifecycle.destroyed &&
+      action.request.contributionId === this.contributionId() &&
+      session === this.admin.sessionGeneration() &&
+      this.operations().get(action.request.jobId)?.action === action
+        ? this.sendAction(action)
+        : undefined;
+    this.writeQueue = this.writeQueue.then(run, run);
+    return this.writeQueue;
+  }
+
+  private async sendAction(action: CalendarAction): Promise<void> {
+    const session = this.admin.sessionGeneration();
+    const isCurrent = () =>
+      !this.lifecycle.destroyed &&
+      action.request.contributionId === this.contributionId() &&
+      session === this.admin.sessionGeneration();
+    ++this.serial;
+    clearTimeout(this.timer);
     this.error.set(false);
     try {
+      const workshop = this.admin.publicationWorkshop;
       const state =
-        await this.admin.publicationWorkshop.confirmCalendar(request);
-      if (
-        request.contributionId === this.contributionId() &&
-        session === this.admin.sessionGeneration()
-      ) {
-        this.local.set(state);
-        this.changed.emit(state);
-        this.pending.set(null);
+        action.kind === 'replan'
+          ? await workshop.replanCalendar(action.request)
+          : await workshop.confirmCalendar(action.request);
+      if (!isCurrent()) return;
+      ++this.serial;
+      if (action.kind === 'replan')
+        this.targets.update((previous) =>
+          new Map(previous).set(
+            action.request.jobId,
+            action.request.obligationId
+          )
+        );
+      this.local.set(state);
+      this.changed.emit(state);
+      this.updateOperation(action);
+      if (action.kind === 'replan') {
+        this.started = Date.now();
+        this.watchingReplan = true;
       }
     } catch (error) {
-      if (
-        request.contributionId === this.contributionId() &&
-        session === this.admin.sessionGeneration()
-      ) {
-        this.error.set(true);
-        const status = (error as { status?: number }).status;
-        if (status && status < 500) this.pending.set(null);
-      }
+      if (!isCurrent()) return;
+      const status = (error as { status?: number }).status;
+      this.updateOperation(
+        action,
+        status && status < 500 ? 'failed' : 'uncertain'
+      );
     } finally {
       if (
-        request.contributionId === this.contributionId() &&
-        session === this.admin.sessionGeneration()
+        isCurrent() &&
+        (this.watchingReplan ||
+          (this.autoRead() &&
+            this.observation()?.jobs.some((job) =>
+              ['queued', 'processing', 'waiting'].includes(job.state)
+            )))
       )
-        this.busy.set(false);
+        void this.refresh();
     }
   }
-  async reconcile(): Promise<void> {
-    const pending = this.pending();
-    if (!pending || this.busy()) return;
-    // The server's immutable receipt makes this exact same request idempotent after a lost response.
-    await this.send(pending);
+
+  reconcile(op: CalendarOperation): void {
+    if (
+      op.phase === 'uncertain' &&
+      this.operations().get(op.action.request.jobId) === op
+    )
+      void this.enqueue(op.action);
   }
 }

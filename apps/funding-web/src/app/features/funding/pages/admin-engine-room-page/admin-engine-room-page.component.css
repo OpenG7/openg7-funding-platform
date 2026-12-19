@@ -527,6 +527,21 @@ summary {
   color: var(--room-text);
   box-shadow: 0 15px 60px #0009;
 }
+@media (min-width: 48rem) {
+  .engine-detail:has(> openg7-admin-publication-chain) {
+    width: min(78rem, calc(100vw - 2rem));
+  }
+  .engine-detail:has(> openg7-admin-publication-chain) .inspection-choice {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0;
+  }
+  .engine-detail:has(> openg7-admin-publication-chain)
+    .inspection-choice
+    select {
+    width: min(24rem, 60%);
+  }
+}
 .inspection-toolbar {
   position: sticky;
   top: -1rem;

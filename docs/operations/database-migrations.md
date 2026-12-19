@@ -71,6 +71,29 @@ sur `calendar_ai_reservations`. Les anciennes demandes gardent
 Elle ne lance aucun traitement, ne déplace aucun lot et n’autorise aucune
 publication. Contrat et reprise : [Calendrier AI](../technical/preflight-connector.md#relais-calendrier-ai).
 
+La migration [080](../../apps/funding-api/migrations/080_calendar_ai_provider_provenance.sql)
+ajoute fournisseur, modèle et coût estimé nullable aux demandes Calendrier AI.
+Les demandes existantes conservent leur résultat; la provenance fournisseur et
+le coût non enregistrés restent inconnus, sauf les simulations dont le coût est nul.
+Appliquer avant la nouvelle API. Elle ne lance aucune inférence, réservation ou
+publication; valider sur une base jetable.
+
+La migration [082](../../apps/funding-api/migrations/082_calendar_ai_replan_recovery.sql)
+ajoute deux colonnes JSONB facultatives, `calendar_ai_jobs.replan_payload`
+et `calendar_ai_reservations.provenance`. Prévoir un verrou exclusif bref sur
+chaque table, sans réécriture des données. Suspendre les relances et laisser
+finir celles en cours avant de mettre à jour le relais et l’API ensemble.
+Vérifier les colonnes avec la garde de schéma Preflight et le test d’intégration
+Calendrier AI. Les anciens reçus restent sans provenance vérifiée et un plan
+déjà effacé par l’ancien relais ne peut pas être reconstitué.
+
+La migration [081](../../apps/funding-api/migrations/081_calendar_ai_replans.sql)
+ajoute l’identité distante et les reçus de relance Calendrier AI, puis autorise
+`calendar_replan` dans les reçus immuables de l’Atelier. Appliquer avant l’API
+mise à jour et rafraîchir les grants existants sur ces tables. Elle ne lance
+aucune inférence, ne déplace aucune réservation et ne publie rien; valider sur
+une base jetable.
+
 La migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)
 ajoute la mesure globale du processus de publication Funding, sans signal initial,
 activation ni publication. Appliquer avant l’API mise à jour et rafraîchir les

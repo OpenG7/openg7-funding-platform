@@ -70,7 +70,8 @@ export async function startSandboxPreflightRuntime(
     context,
     expectedEndpoint,
     env,
-    persistent
+    persistent,
+    preflightCohere = false
   },
   run = dockerCommand
 ) {
@@ -79,7 +80,8 @@ export async function startSandboxPreflightRuntime(
     project,
     envFile,
     preflight: true,
-    persistent
+    persistent,
+    preflightCohere
   });
   if (
     !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/.test(context ?? '') ||

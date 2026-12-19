@@ -1,6 +1,7 @@
 import type {
   CalendarAiConfirmRequest,
   CalendarAiJobView,
+  CalendarAiReplanRequest,
   PublicationWorkshopState
 } from '@openg7/funding-core';
 
@@ -12,6 +13,195 @@ import {
 } from './support/engine-room.js';
 
 export function registerPublicationChainTests() {
+  test('Publication chain keeps three dated cards stable through a queued replan, a refusal and confirmation', async ({
+    page
+  }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await engineRoomFixture(page, 'cookie');
+    await page.addInitScript(() =>
+      localStorage.setItem('openg7.language', 'fr-CA')
+    );
+    await page.route('**/api/admin/auth/current', (route) =>
+      route.fulfill({
+        json: {
+          id: 'synthetic-owner',
+          role: 'owner',
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      })
+    );
+    const ids = [
+      engineSponsorId,
+      engineDeliveryId,
+      '10101010-1111-4111-8111-222222222222'
+    ];
+    let queued = false,
+      replaced = false,
+      reserved = false,
+      refused = true;
+    let release!: () => void;
+    const finish = new Promise<void>((done) => {
+      release = done;
+    });
+    const state = (): PublicationWorkshopState => ({
+      contributionId: engineSponsorId,
+      enabled: true,
+      canPrepare: false,
+      canAdopt: false,
+      sourceVersion: 1,
+      sourceSnapshotDigest: 'synthetic',
+      mission: null,
+      proposal: null,
+      history: [],
+      calendarAi: {
+        available: true,
+        partial: false,
+        jobs: [
+          {
+            id: engineDeliveryId,
+            contributionId: engineSponsorId,
+            state: queued ? 'processing' : 'review_ready',
+            simulated: false,
+            provider: 'cohere',
+            errorCode: null,
+            requiresConfirmation: true,
+            planDigest: queued ? null : (replaced ? 'b' : 'a').repeat(64),
+            obligationIds: reserved ? [...ids].reverse() : ids,
+            ...(queued ? { replanObligationId: ids[2] } : {}),
+            slots: queued
+              ? []
+              : ids.map((obligationId, index) => {
+                  const day = [29, 24, replaced ? 31 : 22][index];
+                  const startsAt = '2026-12-' + day + 'T15:00:00.000Z';
+                  return {
+                    obligationId,
+                    id: 'slot-' + day,
+                    startsAt,
+                    timezone: 'America/Toronto',
+                    feedId: index === 2 ? 'openg7:linkedin' : 'openg7:facebook',
+                    canReplan: true,
+                    publicationFormat:
+                      index === 1 ? 'individual_text' : 'collective_text',
+                    reason: 'Synthetic private explanation',
+                    selectionContext: index === 0 ? 'earliest' : 'only',
+                    reservation:
+                      reserved && index === 1
+                        ? {
+                            startsAt,
+                            slotId: engineSponsorId,
+                            batchId: engineDeliveryId,
+                            confirmedAt: '2026-12-01T15:00:00Z'
+                          }
+                        : null
+                  };
+                })
+          }
+        ]
+      }
+    });
+    await page.route(
+      '**/api/admin/sponsorships/publication-workshop**',
+      async (route) => {
+        if (route.request().method() === 'GET') {
+          if (queued) {
+            await finish;
+            queued = false;
+            replaced = true;
+          }
+        } else if (route.request().url().endsWith('/replan')) {
+          expect(route.request().postDataJSON().obligationId).toBe(ids[2]);
+          queued = true;
+        } else {
+          expect(route.request().postDataJSON().obligationId).toBe(ids[1]);
+          if (refused) {
+            refused = false;
+            return route.fulfill({
+              status: 409,
+              json: { code: 'CALENDAR_DATE_EXPIRED' }
+            });
+          }
+          reserved = true;
+        }
+        return route.fulfill({ json: state() });
+      }
+    );
+    await page.goto(
+      '/admin/fundraiser/engine-room?engine=calendar&sponsorshipId=' +
+        engineSponsorId
+    );
+    const chain = page.locator('[data-og7="publication-chain"]');
+    const cards = chain.locator('[data-og7="calendar-obligation"]');
+    const progress = chain.locator('[data-og7="calendar-progress"]');
+    const order = () =>
+      cards.evaluateAll((nodes) =>
+        nodes.map((el) => el.getAttribute('data-og7-id'))
+      );
+    await expect(cards).toHaveCount(3);
+    expect(await order()).toEqual([...ids].reverse());
+    await expect(progress).toContainText('0 / 3');
+    await expect(cards.first().locator('time')).toContainText('22 déc. 2026');
+    await expect(cards.first().locator('time')).toContainText(/10\s*h\s*00/);
+    await expect(
+      cards
+        .first()
+        .getByRole('button', { name: /Autre créneau.*LinkedIn.*OpenG7/ })
+    ).toBeEnabled();
+    expect(await chain.innerText()).not.toMatch(
+      /openg7:|Synthetic private|Proposition Calendrier AI/
+    );
+    await chain.scrollIntoViewIfNeeded();
+    for (const card of await cards.all())
+      await expect(card).toBeInViewport({ ratio: 1 });
+    const actions = cards.first().getByRole('button');
+    expect(
+      await actions.evaluateAll(
+        (nodes) =>
+          nodes[0].getBoundingClientRect().top ===
+          nodes[1].getBoundingClientRect().top
+      )
+    ).toBe(true);
+    await chain.screenshot({ path: info.outputPath('three-cards.png') });
+    const replan = cards.first().locator('[data-og7="calendar-replan"]');
+    await replan.press('Enter');
+    await page.locator('[data-og7="confirm-action"]').click();
+    try {
+      await expect(cards.first()).toHaveAttribute('data-state', 'replanning');
+      await expect(replan).toBeDisabled();
+      await expect(chain.locator('article[aria-busy=true]')).toHaveCount(1);
+      await expect(cards.locator('time')).toHaveCount(3);
+      await expect(
+        cards.nth(1).locator('[data-og7="calendar-confirm"]')
+      ).toBeDisabled();
+      await expect(cards.nth(1)).not.toContainText('Mode IA non observé');
+      await expect(progress).toContainText('0 / 3');
+    } finally {
+      release();
+    }
+    await expect(cards.first().locator('time')).toHaveAttribute(
+      'datetime',
+      '2026-12-31T15:00:00.000Z'
+    );
+    expect(await order()).toEqual([...ids].reverse());
+    const confirm = cards.nth(1).locator('[data-og7="calendar-confirm"]');
+    await confirm.click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(cards.nth(1).getByRole('alert')).toBeVisible();
+    await expect(chain.getByRole('alert')).toHaveCount(1);
+    await expect(replan).toBeEnabled();
+    await confirm.press('Enter');
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(progress).toContainText('1 / 3');
+    await expect(
+      cards.nth(1).getByText('Créneau confirmé', { exact: true })
+    ).toBeVisible();
+    await expect(cards.nth(1).getByRole('button')).toHaveCount(0);
+    expect(await order()).toEqual([...ids].reverse());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => chain.evaluate((el) => el.scrollWidth <= el.clientWidth))
+      .toBe(true);
+    await chain.screenshot({ path: info.outputPath('three-cards-mobile.png') });
+  });
   for (const locale of ['fr-CA', 'en']) {
     test(`Publication chain explains blocked obligations and exposes diagnostics on demand in ${locale}`, async ({
       page
@@ -32,6 +222,8 @@ export function registerPublicationChainTests() {
       );
       const errors = ['preflight_scope_mismatch', 'calendar_unavailable'];
       const ids = [engineSponsorId, engineDeliveryId];
+      let pending = true;
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.route(
         '**/api/admin/sponsorships/publication-workshop**',
         (route) =>
@@ -53,8 +245,12 @@ export function registerPublicationChainTests() {
                   id: ids[i],
                   contributionId: engineSponsorId,
                   obligationIds: [ids[i]],
-                  state: 'blocked',
-                  errorCode,
+                  state: pending
+                    ? i === 0
+                      ? 'queued'
+                      : 'processing'
+                    : 'blocked',
+                  errorCode: pending ? null : errorCode,
                   simulated: true,
                   slots: []
                 }))
@@ -67,6 +263,37 @@ export function registerPublicationChainTests() {
           engineSponsorId
       );
       const french = locale === 'fr-CA';
+      const statuses = page
+        .locator('[data-og7="calendar-obligation"]')
+        .getByRole('status');
+      await expect(statuses).toHaveText(
+        french
+          ? ['En attente du Calendrier AI', 'Calendrier AI en cours']
+          : ['Waiting for Calendar AI', 'Calendar AI processing']
+      );
+      const indicators = () =>
+        statuses.evaluateAll((elements) =>
+          elements.map((element) => {
+            const style = getComputedStyle(element, '::before');
+            return {
+              visible: style.content !== 'none',
+              animated: style.animationName !== 'none'
+            };
+          })
+        );
+      await expect
+        .poll(indicators)
+        .toEqual(Array(2).fill({ visible: true, animated: true }));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect
+        .poll(indicators)
+        .toEqual(Array(2).fill({ visible: true, animated: false }));
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      pending = false;
+      await page.locator('[data-og7="calendar-refresh"]').click();
+      await expect
+        .poll(indicators)
+        .toEqual(Array(2).fill({ visible: false, animated: false }));
       const messages = french
         ? [
             'Le périmètre de la réponse Preflight',
@@ -90,6 +317,30 @@ export function registerPublicationChainTests() {
         await expect(code).toBeVisible();
         await expect(row.getByText(id, { exact: true })).toBeVisible();
       }
+      errors[0] = 'CALENDAR_PROVIDER_RESPONSE_INCOMPLETE';
+      errors[1] = 'CALENDAR_PROVIDER_OUTPUT_LIMIT';
+      await page.locator('[data-og7="calendar-refresh"]').click();
+      await expect(
+        page.getByText(
+          french ? 'une réponse incomplète' : 'an incomplete response'
+        )
+      ).toBeVisible();
+      await expect(
+        page.getByText(french ? 'la limite de jetons' : 'its token limit')
+      ).toBeVisible();
+      errors[0] = 'CALENDAR_PROVIDER_HTTP_400';
+      errors[1] = 'CALENDAR_PROVIDER_HTTP_ERROR';
+      await page.locator('[data-og7="calendar-refresh"]').click();
+      await expect(
+        page.getByText(
+          french
+            ? 'a rejeté la demande de calendrier'
+            : 'rejected the calendar request'
+        )
+      ).toBeVisible();
+      await expect(
+        page.getByText(french ? 'une erreur HTTP' : 'an HTTP error')
+      ).toBeVisible();
       await page.goto(
         '/admin/fundraiser/publications/calendar?sponsorshipId=' +
           engineSponsorId +
@@ -179,6 +430,7 @@ export function registerPublicationChainTests() {
                   ...(reserved
                     ? {
                         reservation: {
+                          provenance: { provider: 'cohere', simulated: false },
                           slotId: engineDeliveryId,
                           batchId: engineDeliveryId,
                           startsAt: s.startsAt,
@@ -257,6 +509,13 @@ export function registerPublicationChainTests() {
         await expect(
           chain.locator('[data-og7-id="' + engineSponsorId + '"] time')
         ).toHaveAttribute('datetime', '2030-03-10T22:00:00.000Z');
+        await expect(
+          chain.locator('[data-og7-id="' + engineSponsorId + '"] small')
+        ).toHaveText(
+          locale === 'fr-CA'
+            ? 'Proposition Calendrier AI'
+            : 'Calendar AI proposal'
+        );
         expect(requests).toHaveLength(2);
         expect(
           fixture.writes.every((w) =>
@@ -269,5 +528,150 @@ export function registerPublicationChainTests() {
         await chain.screenshot({
           path: info.outputPath(`publication-chain-${locale}-${width}.png`)
         });
+      });
+
+  for (const locale of ['fr-CA', 'en'])
+    for (const width of [390, 1440])
+      test(`Publication chain replans one channel and keeps its sibling slot in ${locale} at ${width}px`, async ({
+        page
+      }) => {
+        await page.setViewportSize({ width, height: 1000 });
+        await engineRoomFixture(page, 'cookie');
+        await page.addInitScript(
+          (language) => localStorage.setItem('openg7.language', language),
+          locale
+        );
+        await page.route('**/api/admin/auth/current', (route) =>
+          route.fulfill({
+            json: {
+              id: 'synthetic-owner',
+              role: 'owner',
+              expiresAt: '2099-01-01T00:00:00Z'
+            }
+          })
+        );
+        const job: CalendarAiJobView = {
+          id: engineDeliveryId,
+          contributionId: engineSponsorId,
+          state: 'review_ready',
+          requiresConfirmation: true,
+          obligationIds: [engineSponsorId, engineDeliveryId],
+          planDigest: 'b'.repeat(64),
+          simulated: true,
+          errorCode: null,
+          slots: [
+            {
+              id: 'facebook-option',
+              obligationId: engineSponsorId,
+              feedId: 'openg7:facebook',
+              startsAt: '2030-03-10T22:00:00.000Z',
+              timezone: 'America/Toronto',
+              reason: 'Initial Facebook option',
+              canReplan: true
+            },
+            {
+              id: 'linkedin-option',
+              obligationId: engineDeliveryId,
+              feedId: 'openg7:linkedin',
+              startsAt: '2030-03-11T22:00:00.000Z',
+              timezone: 'America/Toronto',
+              reason: 'Initial LinkedIn option',
+              canReplan: true
+            }
+          ]
+        };
+        let replanned = false;
+        const requests: CalendarAiReplanRequest[] = [];
+        const state = () => ({
+          contributionId: engineSponsorId,
+          enabled: true,
+          canPrepare: false,
+          canAdopt: false,
+          sourceVersion: 1,
+          sourceSnapshotDigest: 'synthetic',
+          mission: null,
+          proposal: null,
+          history: [],
+          calendarAi: {
+            available: true,
+            partial: false,
+            jobs: [
+              {
+                ...job,
+                slots: job.slots.map((slot) => ({
+                  ...slot,
+                  ...(replanned && slot.obligationId === engineSponsorId
+                    ? {
+                        id: 'facebook-new-option',
+                        startsAt: '2030-03-12T22:00:00.000Z',
+                        reason: 'New AI proposal'
+                      }
+                    : {})
+                }))
+              }
+            ]
+          }
+        });
+        await page.route(
+          '**/api/admin/sponsorships/publication-workshop**',
+          async (route) => {
+            if (route.request().method() === 'GET')
+              return route.fulfill({ json: state() });
+            expect(new URL(route.request().url()).pathname).toBe(
+              '/api/admin/sponsorships/publication-workshop/calendar/replan'
+            );
+            const input = route
+              .request()
+              .postDataJSON() as CalendarAiReplanRequest;
+            requests.push(input);
+            expect(input).toMatchObject({
+              contributionId: engineSponsorId,
+              jobId: engineDeliveryId,
+              obligationId: engineSponsorId,
+              optionId: 'facebook-option',
+              planDigest: job.planDigest,
+              confirmed: true
+            });
+            replanned = true;
+            return route.fulfill({ json: state() });
+          }
+        );
+        await page.goto(
+          '/admin/fundraiser/engine-room?engine=calendar&sponsorshipId=' +
+            engineSponsorId
+        );
+        const chain = page.locator('[data-og7="publication-chain"]');
+        const rows = chain.locator('[data-og7="calendar-obligation"]');
+        await expect(rows).toHaveCount(2);
+        await expect(chain.locator('[data-og7="calendar-replan"]')).toHaveCount(
+          2
+        );
+        const target = chain.locator(
+          `[data-og7="calendar-obligation"][data-og7-id="${engineSponsorId}"]`
+        );
+        const replanButton = target.locator('[data-og7="calendar-replan"]');
+        await replanButton.focus();
+        await expect(replanButton).toBeFocused();
+        await page.keyboard.press('Enter');
+        await page.locator('[data-og7="confirm-action"]').click();
+        await expect(target.locator('time')).toHaveAttribute(
+          'datetime',
+          '2030-03-12T22:00:00.000Z'
+        );
+        const sibling = chain.locator(
+          `[data-og7="calendar-obligation"][data-og7-id="${engineDeliveryId}"]`
+        );
+        await expect(sibling.locator('time')).toHaveAttribute(
+          'datetime',
+          '2030-03-11T22:00:00.000Z'
+        );
+        expect(requests).toHaveLength(1);
+        await expect
+          .poll(() =>
+            chain.evaluate(
+              (element) => element.scrollWidth <= element.clientWidth
+            )
+          )
+          .toBe(true);
       });
 }

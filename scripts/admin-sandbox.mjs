@@ -39,7 +39,9 @@ import {
   listenForSandboxStop,
   sandboxComposeArgs,
   sandboxEnvironment,
+  withSandboxCohereKey,
   sandboxManifest,
+  sandboxPreflightProfile,
   sandboxPreflightRoot,
   sandboxNginxConfiguration,
   sandboxStages
@@ -52,14 +54,48 @@ if (preflightOption >= 0) {
   preflightRequested = args[preflightOption + 1] ?? '';
   args.splice(preflightOption, 2);
 }
+function readOption(name) {
+  const index = args.indexOf(name);
+  if (index < 0) return undefined;
+  if (
+    args.lastIndexOf(name) !== index ||
+    !args[index + 1] ||
+    args[index + 1].startsWith('--')
+  )
+    throw new Error(`${name} requires one value.`);
+  const value = args[index + 1];
+  args.splice(index, 2);
+  return value;
+}
+const keyFile = readOption('--cohere-key-file');
+const cohereModel = readOption('--cohere-model');
+const cohereInputPrice = readOption('--cohere-input-price-per-million');
+const cohereOutputPrice = readOption('--cohere-output-price-per-million');
+function parseOptionalPrice(value, name) {
+  if (value === undefined) return undefined;
+  if (
+    !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ||
+    !Number.isFinite(Number(value))
+  )
+    throw new Error(
+      `${name} must be a nonnegative USD price per million tokens.`
+    );
+  return Number(value);
+}
 if (args.includes('--help')) {
   console.log(
-    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--cleanup-only] [--cleanup-stopped] [--reset] [--reassign-ports]\nInteractive launches reuse the healthy sandbox for this checkout. Ctrl+C, EOF or the line stop release its containers and networks. Simulation databases and media survive. --reassign-ports replaces occupied ports while keeping simulation data. --reset deletes this workspace simulation and starts fresh. --cleanup-only previews old stopped projects; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Relative checkout paths are resolved from Funding. --verify runs a separate disposable browser recipe.'
+    'yarn 6 utilise Cohere pour Preflight et Calendrier AI. Appels externes potentiellement facturés. Par défaut, seule COHERE_API_KEY est utilisée depuis le .env de Preflight. Priorité à --cohere-key-file puis SANDBOX_PREFLIGHT_COHERE_KEY_FILE. Simulation sans clé avec yarn 6 --preflight-mock. Vérification et nettoyage utilisent la simulation.'
+  );
+  console.log(
+    'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--preflight-cohere | --preflight-mock] [--cohere-key-file <absolute file>] [--cohere-model <id>] [--cohere-input-price-per-million <usd>] [--cohere-output-price-per-million <usd>] [--cleanup-only] [--cleanup-stopped] [--reset] [--reassign-ports]\nInteractive launches reuse the healthy sandbox for this checkout. Ctrl+C, EOF or the line stop release its containers and networks. Simulation databases and media survive. --reassign-ports replaces occupied ports while keeping simulation data. --reset deletes this workspace simulation and starts fresh. --cleanup-only previews old stopped projects; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Relative checkout paths are resolved from Funding. --verify runs a separate disposable browser recipe and cannot use the Cohere profile. The opt-in Cohere profile makes real, potentially billable inference calls when enabled calendar work is processed. Prices are optional; without both prices, USD cost is reported as unknown and no USD budget check is possible.'
   );
 } else if (
   args.some(
     (arg) =>
       ![
+        '--preflight-cohere-default',
+        '--preflight-cohere',
+        '--preflight-mock',
         '--verify',
         '--cleanup-only',
         '--cleanup-stopped',
@@ -76,6 +112,11 @@ if (args.includes('--help')) {
   process.exitCode = 1;
 } else {
   try {
+    const { preflightCohere, cohereKeyFileRequested } = sandboxPreflightProfile(
+      args,
+      keyFile,
+      process.env
+    );
     if (
       preflightRequested !== undefined &&
       (!preflightRequested.trim() || preflightRequested.startsWith('--'))
@@ -91,14 +132,44 @@ if (args.includes('--help')) {
               preflightRequested
             )
           );
-    await main({
+    if (preflightCohere && !preflightRoot)
+      throw new Error('--preflight-cohere requires --preflight-root.');
+    if (
+      !preflightCohere &&
+      (cohereModel ||
+        cohereInputPrice !== undefined ||
+        cohereOutputPrice !== undefined)
+    )
+      throw new Error('Cohere options require --preflight-cohere.');
+    if (cohereModel && !/^[A-Za-z0-9_.:-]{1,128}$/.test(cohereModel))
+      throw new Error('--cohere-model contains unsupported characters.');
+    const options = {
       verify: args.includes('--verify'),
       preflightRoot,
+      preflightCohere,
+      cohereModel,
+      cohereInputPricePerMillion: parseOptionalPrice(
+        cohereInputPrice,
+        '--cohere-input-price-per-million'
+      ),
+      cohereOutputPricePerMillion: parseOptionalPrice(
+        cohereOutputPrice,
+        '--cohere-output-price-per-million'
+      ),
       reset: args.includes('--reset'),
       reassignPorts: args.includes('--reassign-ports'),
       cleanupOnly: args.includes('--cleanup-only'),
       cleanupStopped: args.includes('--cleanup-stopped')
-    });
+    };
+    await withSandboxCohereKey(
+      {
+        root: resolve(dirname(fileURLToPath(import.meta.url)), '..'),
+        preflightRoot,
+        preflightCohere,
+        cohereKeyFileRequested
+      },
+      (credential) => main({ ...options, ...credential })
+    );
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
@@ -108,6 +179,12 @@ if (args.includes('--help')) {
 async function main({
   verify,
   preflightRoot,
+  preflightCohere = false,
+  cohereKeyFile,
+  cohereSourceFile,
+  cohereModel,
+  cohereInputPricePerMillion,
+  cohereOutputPricePerMillion,
   cleanupOnly,
   cleanupStopped,
   reassignPorts,
@@ -116,6 +193,10 @@ async function main({
   const startedAt = performance.now();
   if (Number(process.versions.node.split('.')[0]) < 22)
     throw new Error('The admin sandbox requires Node.js 22 or newer.');
+  if (preflightCohere)
+    console.log(
+      'Preflight et Calendrier AI utilisent Cohere. Les inférences externes peuvent être facturées dès que le connecteur traite une tâche.'
+    );
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const temporary = await mkdtemp(join(tmpdir(), 'og7-sandbox-'));
   let activeChild;
@@ -188,7 +269,7 @@ async function main({
     if (!env.DOCKER_HOST || env.DOCKER_CONTEXT)
       env.DOCKER_CONTEXT = builderName;
     const project = persistent
-      ? workspaceProject(root, endpoint, preflightRoot)
+      ? workspaceProject(root, endpoint, preflightRoot, preflightCohere)
       : 'og7-acceptance-' + randomUUID();
     let composeArgs;
     const run = async (command, arguments_, timeout) => {
@@ -241,7 +322,18 @@ async function main({
     if (cleanupStopped || cleanupOnly) await recoverOld();
     if (cleanupOnly) return;
     const sources = persistent
-      ? workspaceSources(root, preflightRoot)
+      ? workspaceSources(
+          root,
+          preflightRoot,
+          preflightCohere
+            ? {
+                keyFile: cohereSourceFile,
+                model: cohereModel,
+                inputPricePerMillion: cohereInputPricePerMillion,
+                outputPricePerMillion: cohereOutputPricePerMillion
+              }
+            : undefined
+        )
       : undefined;
     if (persistent) {
       session = await claimSandboxSession({
@@ -318,7 +410,9 @@ async function main({
     await writeFile(envFile, '', { mode: 0o600 });
     await writeFile(
       manifestFile,
-      JSON.stringify(sandboxManifest({ preflight: !!preflightRoot })),
+      JSON.stringify(
+        sandboxManifest({ preflight: !!preflightRoot, preflightCohere })
+      ),
       {
         mode: 0o644
       }
@@ -350,7 +444,12 @@ async function main({
         moderationNginxFile,
         manifestFile,
         nginxFile,
-        preflightRoot
+        preflightRoot,
+        preflightCohere,
+        cohereKeyFile,
+        cohereModel,
+        cohereInputPricePerMillion,
+        cohereOutputPricePerMillion
       })
     );
     composeArgs = sandboxComposeArgs({
@@ -358,7 +457,8 @@ async function main({
       project,
       envFile,
       preflight: !!preflightRoot,
-      persistent
+      persistent,
+      preflightCohere
     });
     const artifacts = join(root, 'test-results', 'admin-sandbox');
     if (verify) {
@@ -416,6 +516,7 @@ async function main({
         context: builderName,
         expectedEndpoint: endpoint,
         persistent,
+        preflightCohere,
         env
       });
       Object.assign(env, runtimeAgent.environment);
@@ -508,7 +609,7 @@ async function main({
         );
         if (preflightRoot)
           console.log(
-            'Preflight and its runtime agent are ready. Activate the Funding connector in the Preflight turbine. AI is simulated; human review is still required.'
+            `Preflight et son agent sont prêts. ${preflightCohere ? 'IA Cohere configurée.' : 'IA simulée.'} Vérifiez le connecteur dans la turbine Preflight. Validation humaine requise.`
           );
         console.log(
           `Contribution form: ${env.SANDBOX_PUBLIC_BASE_URL}/fonds-des-batisseurs?intent=sponsorship#support`
@@ -518,7 +619,7 @@ async function main({
         );
         if (!verify)
           console.log(
-            'Relancez yarn 6 pour retrouver cette adresse. Fermer ce terminal libère les réseaux et conserve vos dossiers de simulation.'
+            'Relancez la même commande pour retrouver cette adresse. Fermer ce terminal libère les réseaux et conserve vos dossiers de simulation.'
           );
       },
       waitForStop: () =>

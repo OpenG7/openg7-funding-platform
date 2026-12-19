@@ -1,0 +1,298 @@
+<section class="chain" data-og7="publication-chain">
+  @if (showOverview()) {
+    <ol>
+      <li>
+        <strong>1 · Preflight</strong>
+        @if (illustrated()) {
+          <openg7-engine-motor
+            data-og7="chain-preflight-motor"
+            symbol="PF"
+            [state]="preflightMotorState()"
+          />
+        }
+        <span>{{ t(prepared() ? 'prepared' : 'preparation') }}</span>
+      </li>
+      <li>
+        <strong>2 · {{ t('calendar') }}</strong>
+        @if (illustrated()) {
+          <openg7-engine-motor symbol="AI" state="unknown" />
+        }
+        <span>{{ t('planning') }}</span>
+      </li>
+      <li>
+        <strong>3 · {{ t('publication') }}</strong>
+        @if (illustrated()) {
+          <openg7-engine-motor symbol="G7" state="unknown" />
+        }
+        <span>{{ t('authority') }}</span>
+      </li>
+    </ol>
+  }
+  @if (rows().length || autoRead()) {
+    <header class="heading">
+      <div>
+        <h3>{{ t('title') }}</h3>
+        @if (progress().total) {
+          <div
+            class="progress"
+            aria-live="polite"
+            aria-atomic="true"
+            data-og7="calendar-progress"
+          >
+            <span>{{
+              t(progress().total > 1 ? 'countPlural' : 'count', {
+                confirmed: progress().confirmed,
+                total: progress().total
+              })
+            }}</span>
+            <span class="segments" aria-hidden="true">
+              @for (
+                segment of rows().slice(0, progress().total);
+                track $index
+              ) {
+                <i [class.done]="$index < progress().confirmed"></i>
+              }
+            </span>
+          </div>
+        }
+      </div>
+      @if (autoRead()) {
+        <button
+          class="refresh"
+          type="button"
+          data-og7="calendar-refresh"
+          [attr.aria-label]="t('refresh')"
+          [title]="t('refresh')"
+          (click)="refresh()"
+        >
+          <openg7-admin-icon name="refresh" />
+        </button>
+      }
+    </header>
+  }
+  @if (!observation()?.available) {
+    <p role="status">{{ t('unavailable') }}</p>
+  }
+  @for (item of rows(); track item.obligationId) {
+    @let op = operation(item);
+    @let job = item.job;
+    @let working =
+      op?.phase === 'sending' ||
+      item.state === 'replanning' ||
+      (!item.error &&
+        (item.state === 'waiting' || item.state === 'processing'));
+    <article
+      data-og7="calendar-obligation"
+      [attr.data-og7-id]="item.obligationId"
+      [attr.data-state]="item.state"
+      [attr.aria-label]="label(item)"
+      [attr.aria-busy]="working"
+      [class.proposal]="!!item.slot"
+      tabindex="-1"
+    >
+      @if (item.slot; as slot) {
+        @let feed = destination(slot.feedId);
+        @let when = slot.reservation?.startsAt ?? slot.startsAt;
+        <div class="destination">
+          <openg7-admin-icon
+            class="logo"
+            [filled]="feed.icon !== 'globe'"
+            [attr.data-platform]="feed.icon"
+            [name]="feed.icon"
+          />
+          <div>
+            <strong>{{ feed.platform }}</strong>
+            <span class="account">{{ feed.account }}</span>
+            @if (slot.publicationFormat) {
+              <span class="format">{{
+                t('formats.' + slot.publicationFormat)
+              }}</span>
+            }
+          </div>
+        </div>
+        <div class="schedule">
+          <time
+            [attr.datetime]="when"
+            [title]="slot.timezone"
+            [attr.aria-label]="
+              date(when, slot.timezone) + ' · ' + slot.timezone
+            "
+          >
+            <openg7-admin-icon name="calendar" />
+            <span
+              >{{ part(when, slot.timezone, 'date') }}
+              <span class="hour">{{
+                part(when, slot.timezone, 'time')
+              }}</span></span
+            >
+          </time>
+          @if (slot.reason) {
+            <details class="reason">
+              <summary [attr.aria-label]="reason(slot) + ' · ' + t('original')">
+                {{ reason(slot) }}
+              </summary>
+              <div class="source">
+                <small>{{
+                  t(
+                    item.origin === true
+                      ? 'simulated'
+                      : item.origin === false
+                        ? 'inference'
+                        : 'unobserved'
+                  )
+                }}</small>
+                <p>{{ t('original') }}</p>
+                <p dir="auto">{{ slot.reason }}</p>
+              </div>
+            </details>
+          }
+          @if (item.origin !== false) {
+            <span class="mode">{{
+              t(item.origin === true ? 'simulated' : 'unobserved')
+            }}</span>
+          }
+        </div>
+      } @else {
+        <strong
+          >{{ t('obligation') }}
+          {{ obligationOrdinal() ?? item.position }}</strong
+        >
+      }
+      <div class="decision">
+        <span
+          class="badge"
+          role="status"
+          [class.admin-processing]="working"
+          [class.processing]="working"
+        >
+          @if (item.state === 'reserved') {
+            <openg7-admin-icon name="check" />
+          }
+          {{
+            t(
+              op?.phase === 'sending'
+                ? op?.action?.kind === 'replan'
+                  ? 'states.replanning'
+                  : 'confirming'
+                : 'states.' + item.state
+            )
+          }}
+        </span>
+        @if (
+          job &&
+          item.slot &&
+          (actionable(item) ||
+            ((item.state === 'replanning' || item.state === 'held') &&
+              job.requiresConfirmation &&
+              allowConfirmation() &&
+              canManage()))
+        ) {
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              data-og7="calendar-confirm"
+              [disabled]="locked(job)"
+              [attr.aria-label]="t('confirm') + ' · ' + label(item)"
+              (click)="confirm(job, item.slot)"
+            >
+              <openg7-admin-icon name="check" />{{ t('confirm') }}
+            </button>
+            @if (item.slot.canReplan) {
+              <button
+                type="button"
+                data-og7="calendar-replan"
+                [disabled]="locked(job)"
+                [attr.aria-label]="t('replan') + ' · ' + label(item)"
+                (click)="replan(job, item.slot)"
+              >
+                <openg7-admin-icon name="refresh" />{{ t('replan') }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+      @if (op && op.phase !== 'sending') {
+        <div class="notice" role="alert">
+          @if (op.phase === 'uncertain') {
+            <p>
+              {{
+                t(op.action.kind === 'replan' ? 'replanUncertain' : 'uncertain')
+              }}
+            </p>
+            <button
+              type="button"
+              data-og7="calendar-reconcile"
+              (click)="reconcile(op)"
+              [attr.aria-label]="
+                t(
+                  op.action.kind === 'replan' ? 'replanReconcile' : 'reconcile'
+                ) +
+                ' · ' +
+                label(item)
+              "
+            >
+              {{
+                t(op.action.kind === 'replan' ? 'replanReconcile' : 'reconcile')
+              }}
+            </button>
+          } @else {
+            {{ t(op.action.kind === 'replan' ? 'replanFailed' : 'failed') }}
+          }
+        </div>
+      }
+      @if (error() && item.state === 'replanning') {
+        <p class="notice" role="alert">{{ t('refreshFailed') }}</p>
+      }
+      @if (job && item.error) {
+        <div class="notice">
+          <p>{{ blockedHelp(job) }}</p>
+          <details>
+            <summary>{{ t('technicalDetails') }}</summary>
+            <p>
+              {{ t('reference') }} <code>{{ item.obligationId }}</code>
+            </p>
+            <code>{{ job.errorCode }}</code>
+          </details>
+        </div>
+      }
+    </article>
+  }
+  @if (observation()?.partial) {
+    <p>{{ t('partial') }}</p>
+  }
+  @for (op of missingReceipts(); track op.action.request.requestId) {
+    <p role="alert">
+      {{ t(op.action.kind === 'replan' ? 'replanUncertain' : 'uncertain') }}
+    </p>
+    <button type="button" data-og7="calendar-reconcile" (click)="reconcile(op)">
+      {{ t(op.action.kind === 'replan' ? 'replanReconcile' : 'reconcile') }}
+    </button>
+  }
+  @if (showOverview() || rows().length) {
+    <p class="separate">{{ t('separate') }}</p>
+  }
+  @if (showOverview()) {
+    <nav>
+      <a
+        routerLink="/admin/fundraiser/preflight"
+        [queryParams]="{
+          view: 'publication',
+          workshopSponsorshipId: contributionId(),
+          publicationReturn: contributionId()
+        }"
+        >{{ t('openPreflight') }}</a
+      >
+      <a
+        routerLink="/admin/fundraiser/publications/calendar"
+        [queryParams]="{ sponsorshipId: contributionId() }"
+        >{{ t('openCalendar') }}</a
+      >
+      <a
+        routerLink="/admin/fundraiser/publications/automation"
+        [queryParams]="{ sponsorshipId: contributionId() }"
+        >{{ t('openPublications') }}</a
+      >
+    </nav>
+  }
+</section>

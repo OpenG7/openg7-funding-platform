@@ -198,13 +198,16 @@ export class AdminSponsorshipPublicationComponent {
     viewChild<AdminPublicationChainComponent>('calendarControl');
   readonly uncertainReservation = computed(() => {
     const calendar = this.calendarControl();
-    return calendar && !calendar.busy() ? calendar.pending() : null;
+    return calendar && !calendar.busy()
+      ? (calendar.pending()?.request ?? null)
+      : null;
   });
   readonly nextRow = computed(
     () =>
       this.monitor().rows.find(
         (row) =>
-          row.obligation.id === this.calendarControl()?.pending()?.obligationId
+          row.obligation.id ===
+          this.calendarControl()?.pending()?.request.obligationId
       ) ??
       this.calendarNext() ??
       this.monitor().next

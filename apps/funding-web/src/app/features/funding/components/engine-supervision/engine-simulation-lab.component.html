@@ -1,6 +1,15 @@
 <section class="turbine-simulation" data-og7="simulation-lab">
   <div class="simulation-safety-strip">
-    <span><openg7-admin-icon name="audit" /> {{ t('console.safety') }}</span>
+    <span
+      ><openg7-admin-icon name="audit" />
+      {{
+        t(
+          sandbox.preflightProvider() === 'cohere'
+            ? 'preflightCohere'
+            : 'console.safety'
+        )
+      }}</span
+    >
     <small>{{
       t(sandbox.journey() ? 'console.identity' : 'configuration.title')
     }}</small>
@@ -340,6 +349,7 @@
                         >
                         @if (step.id === 'publication') {
                           <openg7-engine-sandbox-publications
+                            [sandboxProvider]="sandbox.preflightProvider()"
                             class="publication-step-workspace"
                             [engineSnapshot]="engineSnapshot()"
                             [runtime]="runtime()"
@@ -469,9 +479,11 @@
       <p>
         {{
           t(
-            sandbox.preflightAvailable()
-              ? 'preflightIncluded'
-              : 'preflightMissing'
+            sandbox.preflightProvider() === 'cohere'
+              ? 'preflightCohere'
+              : sandbox.preflightAvailable()
+                ? 'preflightIncluded'
+                : 'preflightMissing'
           )
         }}
       </p>

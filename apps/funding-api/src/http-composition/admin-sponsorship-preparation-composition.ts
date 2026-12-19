@@ -17,6 +17,7 @@ import { PreflightDeskService } from '../preflight/desk.js';
 import { createPreflightRehearsalHttpHandler } from '../preflight/rehearsal-routes.js';
 import { createPublicationWorkshopHttpHandler } from '../preflight/workshop-routes.js';
 import { confirmCalendarReservation } from '../preflight/calendar-confirmation.js';
+import { requestCalendarAiReplan } from '../preflight/calendar-ai.js';
 import { createAdminSponsorshipConsentHttpHandler } from '../admin-sponsorship-consent.http.js';
 import { AdminSponsorshipConsentService } from '../admin-sponsorship-consent.service.js';
 import { createSponsorshipCommitmentsHttpHandler } from '../sponsorship-commitments/admin-http.js';
@@ -269,6 +270,11 @@ export function createAdminSponsorshipPreparationComposition(
                 actor,
                 (db) => publicationAutomation.feeds!(db)
               )
+          : undefined,
+      replanCalendar:
+        dbPool && preflightConfig?.enabled
+          ? (input, actor) =>
+              requestCalendarAiReplan(dbPool, preflightConfig, input, actor)
           : undefined,
       service: publicationWorkshop ?? null,
       ensureAdminAuthorization,

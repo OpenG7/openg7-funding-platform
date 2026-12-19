@@ -16,11 +16,16 @@ import {
 } from '../publication-automation/preparation-calendar.js';
 
 import {
-  calendarFeedSettings,
   calendarPlanDigest,
-  currentCalendarSource,
+  calendarProvenance,
+  calendarProposalOption,
   type CalendarJob
-} from './calendar-ai.js';
+} from './calendar-job.js';
+import {
+  calendarFeedSettings,
+  currentCalendarSource,
+  calendarDeadline
+} from './calendar-source.js';
 import { requireWorkshop, workshopDigest } from './workshop-source.js';
 import {
   emptyCalendarRecurrenceSql,
@@ -68,7 +73,7 @@ export async function confirmCalendarReservation(
         'calendar-confirm:' + input.requestId
       ]);
       if (await replay(db)) return;
-      const job = (
+      let job = (
         await db.query<CalendarJob>(
           'SELECT * FROM calendar_ai_jobs WHERE id=$1::uuid AND tenant_id=$2 AND contribution_id=$3::uuid',
           [input.jobId, tenantId, input.contributionId]
@@ -78,19 +83,7 @@ export async function confirmCalendarReservation(
         job && job.state === 'review_ready' && job.plan && job.payload,
         'CALENDAR_PROPOSAL_NOT_READY'
       );
-      requireWorkshop(
-        calendarPlanDigest(job) === input.planDigest,
-        'CALENDAR_PLAN_CHANGED'
-      );
-      const choice = job.plan.selections.find(
-        (s) => s.itemId === input.obligationId && s.optionId === input.optionId
-      );
-      const context = job.payload.input
-        .calendarContext as unknown as import('@openg7/funding-core').CalendarAiContext;
-      const option = context.items
-        .find((i) => i.id === input.obligationId)
-        ?.options.find((o) => o.id === choice?.optionId);
-      requireWorkshop(option, 'CALENDAR_OPTION_NOT_ALLOWED');
+      const option = calendarProposalOption(job, input);
       await lockPublicationPlanningFeed(db, option.feedId);
       const initialFeeds = await feeds(db);
       const feed = initialFeeds.find((f) => f.id === option.feedId);
@@ -100,6 +93,22 @@ export async function confirmCalendarReservation(
         'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
         [input.contributionId]
       );
+      const lockedJob = (
+        await db.query<CalendarJob>(
+          'SELECT * FROM calendar_ai_jobs WHERE id=$1::uuid AND tenant_id=$2 AND contribution_id=$3::uuid FOR UPDATE',
+          [input.jobId, tenantId, input.contributionId]
+        )
+      ).rows[0];
+      requireWorkshop(
+        lockedJob &&
+          lockedJob.state === 'review_ready' &&
+          lockedJob.plan &&
+          lockedJob.payload &&
+          calendarPlanDigest(lockedJob) === input.planDigest,
+        'CALENDAR_PLAN_CHANGED'
+      );
+      job = lockedJob;
+      requireWorkshop(job.payload, 'CALENDAR_PROPOSAL_NOT_READY');
       let source;
       try {
         source = await currentCalendarSource(db, job, input.obligationId);
@@ -115,12 +124,7 @@ export async function confirmCalendarReservation(
           job.payload.input.calendarFeedDigest,
         'CALENDAR_SETTINGS_CHANGED'
       );
-      const deadline = (
-        await db.query<{ due_at: Date | null }>(
-          'SELECT due_at FROM sponsorship_obligation_timing WHERE obligation_id=$1::uuid',
-          [input.obligationId]
-        )
-      ).rows[0]?.due_at;
+      const deadline = await calendarDeadline(db, input.obligationId);
       requireWorkshop(
         !deadline || Date.parse(option.startsAt) <= deadline.getTime(),
         'CALENDAR_DEADLINE_CHANGED'
@@ -303,7 +307,7 @@ export async function confirmCalendarReservation(
         );
       }
       await db.query(
-        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11)`,
+        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor,provenance) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11,$12::jsonb)`,
         [
           input.requestId,
           tenantId,
@@ -315,7 +319,8 @@ export async function confirmCalendarReservation(
           requestHash,
           slotId,
           batchId,
-          actor
+          actor,
+          JSON.stringify(calendarProvenance(job))
         ]
       );
       await db.query(

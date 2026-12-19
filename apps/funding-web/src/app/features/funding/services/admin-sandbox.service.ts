@@ -13,6 +13,7 @@ import type {
   AdminPaymentJourney,
   ContributionType,
   PublicSponsorshipCharter,
+  SandboxAiProvider,
   SponsorshipOfferQuote
 } from '@openg7/funding-core';
 
@@ -50,6 +51,7 @@ const scenarioPresets = {
 export class AdminSandboxService {
   readonly available = signal(false);
   readonly preflightAvailable = signal(false);
+  readonly preflightProvider = signal<SandboxAiProvider>('mock');
   readonly virtualOpen = signal(false);
   readonly kind = signal<ContributionType>('personal_support');
   readonly amount = signal(scenarioPresets.personal_support.initialAmount);
@@ -175,6 +177,14 @@ export class AdminSandboxService {
         config['stripeBasePath'] !== providerPath
       )
         return;
+      const provider = config['preflightProvider'];
+      if (
+        provider !== undefined &&
+        (config['preflight'] !== true ||
+          (provider !== 'mock' && provider !== 'cohere'))
+      )
+        return;
+      this.preflightProvider.set(provider ?? 'mock');
       this.available.set(true);
       this.preflightAvailable.set(config['preflight'] === true);
       const retained: unknown = JSON.parse(

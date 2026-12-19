@@ -143,7 +143,15 @@
         </div>
         <div>
           <dt>{{ t('mode') }}</dt>
-          <dd>{{ t('modeValue') }}</dd>
+          <dd>
+            {{
+              t(
+                sandbox.preflightProvider() === 'cohere'
+                  ? 'modeCohere'
+                  : 'modeValue'
+              )
+            }}
+          </dd>
         </div>
       </dl>
       @if (sandbox.offer(); as offer) {

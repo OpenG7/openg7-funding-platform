@@ -38,6 +38,15 @@ test('a workspace is stable and specific to Funding, Preflight and the Docker da
       workspaceProject(...scope.map((v, j) => (i === j ? v + '2' : v))),
       name
     );
+  assert.notEqual(workspaceProject(...scope, true), name);
+  assert.equal(
+    workspaceProject(...scope, true),
+    workspaceProject(...scope, true)
+  );
+  assert.throws(
+    () => workspaceProject('/funding', 'unix:///docker.sock', undefined, true),
+    /requires Preflight/
+  );
 });
 
 test('an uncommitted web edit or untracked source invalidates only the web build', async (t) => {
@@ -53,6 +62,32 @@ test('an uncommitted web edit or untracked source invalidates only the web build
   assert.equal(modified.builds.api, first.builds.api);
   await writeFile(join(dir, 'new.ts'), 'new');
   assert.notEqual(workspaceSources(root).fingerprint, modified.fingerprint);
+});
+
+test('Cohere settings and key rotation invalidate reuse without rebuilding images', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'og7-runtime-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const keyFile = join(root, 'fixture.key');
+  const other = join(root, 'other.key');
+  await writeFile(keyFile, 'synthetic');
+  await writeFile(other, 'synthetic');
+  const sources = (overrides = {}) =>
+    workspaceSources(root, root, { keyFile, ...overrides });
+  const first = sources();
+  assert.deepEqual(sources(), first);
+  for (const change of [
+    { model: 'another' },
+    { keyFile: other },
+    { inputPricePerMillion: 0 },
+    { outputPricePerMillion: 1 }
+  ]) {
+    const changed = sources(change);
+    assert.notEqual(changed.fingerprint, first.fingerprint);
+    assert.deepEqual(changed.builds, first.builds);
+  }
+  await writeFile(keyFile, 'synthetic-rotation');
+  assert.notEqual(sources().fingerprint, first.fingerprint);
+  assert.ok(!JSON.stringify(first).includes(keyFile));
 });
 
 test('only exact volumes owned by this Compose project can be opened or reset', () => {

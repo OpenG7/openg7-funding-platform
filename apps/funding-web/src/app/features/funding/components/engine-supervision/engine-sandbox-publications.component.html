@@ -11,7 +11,7 @@
     <openg7-admin-publication-chain
       [contributionId]="contributionId()"
       [state]="tracking.workshop()"
-      [simulatedOnly]="true"
+      [sandboxProvider]="sandboxProvider()"
       [illustrated]="true"
       [preflightMotorState]="motorState()"
       (changed)="tracking.workshop.set($event)"

@@ -86,6 +86,29 @@ test('publication workshop client preserves explicit CAS and idempotency inputs 
   assert.equal(calls[1].options.abortBeforeFetch, false);
 });
 
+test('publication workshop client sends a confirmed calendar replan once through the Funding session', async () => {
+  const { client, calls } = fixture();
+  const request = {
+    contributionId: id,
+    jobId: '10000000-0000-4000-8000-000000000402',
+    obligationId: '10000000-0000-4000-8000-000000000403',
+    optionId: 'permitted-option',
+    planDigest: 'a'.repeat(64),
+    requestId: '20000000-0000-4000-8000-000000000004',
+    confirmed: true
+  };
+  await client.replanCalendar(request);
+  assert.equal(calls.length, 1);
+  assert.equal(
+    calls[0].path,
+    '/admin/sponsorships/publication-workshop/calendar/replan'
+  );
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.auth, 'saved');
+  assert.equal(calls[0].options.abortBeforeFetch, false);
+  assert.deepEqual(calls[0].options.body, request);
+});
+
 test('publication workshop client rejects a cross-dossier or invalid response', async () => {
   for (const invalid of [
     { ...state(), contributionId: 'other-dossier' },
