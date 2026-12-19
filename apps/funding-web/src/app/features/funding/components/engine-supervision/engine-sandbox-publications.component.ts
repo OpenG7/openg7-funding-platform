@@ -17,10 +17,12 @@ import type {
 
 import en from '../../../../../assets/i18n/admin-publication-monitor.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-monitor.fr-CA.json' with { type: 'json' };
+import { publicationWarningCodes } from '../../models/admin-publication-warning-presentation.js';
 import {
   publicationMonitor,
   type PublicationMonitorRow
 } from '../../models/admin-sponsorship-publication-monitor.js';
+import { publicHttpsUrl } from '../../models/public-sponsors.utils.js';
 import { AdminPublicationMonitorController } from '../../services/admin-publication-monitor.controller.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -42,6 +44,7 @@ import {
 import { heartbeatState } from './engine-room-view.js';
 import {
   calendarMotorState,
+  matchesCalendarProvider,
   publicationsMotorState
 } from './sandbox-publication-motors.js';
 
@@ -189,15 +192,6 @@ export class EngineSandboxPublicationsComponent {
       publications: publicationsMotorState(snapshot, monitor.rows, now)
     };
   });
-  readonly motorLabel = computed(
-    () =>
-      this.mechanicalIssue() ??
-      (this.productionActive()
-        ? 'processing'
-        : this.motorState() === 'verified'
-          ? 'running'
-          : 'unknown')
-  );
   readonly preparationFailure = computed(() => {
     const mission = this.tracking.workshop()?.mission;
     return !!(
@@ -244,27 +238,83 @@ export class EngineSandboxPublicationsComponent {
     });
     inject(DestroyRef).onDestroy(() => this.tracking.dispose());
   }
-  params(row: PublicationMonitorRow): Record<string, string> {
-    if (row.action === 'calendar')
-      return { sponsorshipId: this.contributionId(), simulationReturn: '1' };
+  readonly cards = computed(() =>
+    (this.monitor()?.rows ?? []).map((row) => {
+      const calendar = this.currentCalendar(row);
+      const draft = row.queueService?.content?.body?.trim();
+      const preview = draft || row.variant?.body?.trim() || row.summary;
+      return {
+        row,
+        ...this.shortcut(row, !!calendar),
+        authorized: this.authorized(row),
+        status: this.status(row, calendar),
+        tone: this.tone(row),
+        timing: this.timing(row, calendar),
+        warning: this.warning(row),
+        preview: preview?.slice(0, 220),
+        summary: !draft && row.summary !== preview ? row.summary : null,
+        previewSource: draft
+          ? this.t('draft')
+          : row.proposal
+            ? this.m('proposalVersion', {
+                version: row.variant?.version ?? row.proposal.version
+              })
+            : null,
+        publicUrl:
+          row.status === 'delivered'
+            ? publicHttpsUrl(row.evidence?.externalPostUrl)
+            : null
+      };
+    })
+  );
+
+  private currentCalendar(row: PublicationMonitorRow) {
+    if (!row.calendar) return undefined;
+    const { job, slot } = row.calendar;
+    const workshop = this.tracking.workshop();
+    if (
+      !job ||
+      job.contributionId !== this.contributionId() ||
+      (job.sourceVersion != null &&
+        workshop &&
+        job.sourceVersion !== workshop.sourceVersion) ||
+      (slot &&
+        slot.feedId !== `${row.obligation.target}:${row.obligation.channel}`) ||
+      !matchesCalendarProvider(this.sandboxProvider(), row.calendar)
+    )
+      return undefined;
+    return row.calendar;
+  }
+
+  private shortcut(row: PublicationMonitorRow, hasCalendar: boolean) {
+    const params = {
+      sponsorshipId: this.contributionId(),
+      simulationReturn: '1'
+    };
+    if (row.action === 'calendar' && hasCalendar)
+      return {
+        path: '/admin/fundraiser/publications/calendar',
+        params,
+        action: this.t('openCalendar')
+      };
     const deliveryId = row.delivery?.id ?? row.publication?.deliveryId;
     if (deliveryId)
       return {
-        sponsorshipId: this.contributionId(),
-        deliveryId,
-        simulationReturn: '1'
+        path: '/admin/fundraiser/publications/automation',
+        params: { ...params, deliveryId },
+        action: this.m('openDelivery')
       };
     return {
-      ...publicationExaminationParams(this.contributionId(), row.obligation.id),
-      simulationReturn: '1'
+      path: this.path,
+      params: {
+        ...publicationExaminationParams(
+          this.contributionId(),
+          row.obligation.id
+        ),
+        simulationReturn: '1'
+      },
+      action: this.t('examine')
     };
-  }
-  destination(row: PublicationMonitorRow): string {
-    return row.action === 'calendar'
-      ? '/admin/fundraiser/publications/calendar'
-      : (row.delivery?.id ?? row.publication?.deliveryId)
-        ? '/admin/fundraiser/publications/automation'
-        : this.path;
   }
   label(row: PublicationMonitorRow): string {
     return [
@@ -294,24 +344,108 @@ export class EngineSandboxPublicationsComponent {
   channel(row: PublicationMonitorRow): string {
     return this.m('channel.' + row.obligation.channel);
   }
-  status(row: PublicationMonitorRow): string {
+  private status(
+    row: PublicationMonitorRow,
+    calendar: PublicationMonitorRow['calendar']
+  ): string {
+    const reason = row.workflow?.reason;
+    if (row.status === 'exception') return this.t('blocked');
+    if (row.status === 'delivered') return this.m('state.delivered');
+    if (row.status === 'simulated') return this.t('simulated');
+    if (row.status === 'publishing') return this.m('state.publishing');
+    if (row.status === 'scheduled')
+      return reason === 'publication_retry_pending'
+        ? this.t('retry')
+        : this.m('state.scheduled');
+    if (row.publication?.deliveryStatus === 'approved')
+      return this.t(
+        row.publication.deliveryMode === 'mock'
+          ? 'simulationApproved'
+          : 'authorized'
+      );
     if (
-      row.calendar?.job &&
-      !['exception', 'obsolete', 'partial'].includes(row.status) &&
-      !row.delivery &&
-      !row.publication?.deliveryId &&
-      !row.evidence
+      reason === 'publication_authorization_required' ||
+      row.publication?.deliveryStatus === 'draft'
     )
-      return this.i18n.t('admin.publicationChain.states.' + row.calendar.state);
+      return this.t('authorization');
+    if (reason === 'website_publication_required')
+      return this.t('websiteReview');
+    if (reason === 'duration_in_progress') return this.t('displaying');
+    if (
+      calendar &&
+      !row.publication?.deliveryId &&
+      !['obsolete', 'partial'].includes(row.status)
+    ) {
+      if (calendar.state === 'reserved') return this.t('reserved');
+      return this.i18n.t('admin.publicationChain.states.' + calendar.state);
+    }
     return this.m('state.' + row.status);
+  }
+
+  private timing(
+    row: PublicationMonitorRow,
+    calendar: PublicationMonitorRow['calendar']
+  ) {
+    const moment = (
+      label: string,
+      at?: string | null,
+      timeZone = 'America/Toronto'
+    ) => {
+      if (!at || !Number.isFinite(Date.parse(at))) return null;
+      try {
+        const locale = this.i18n.currentLanguage();
+        const instant = new Date(at);
+        const date = new Intl.DateTimeFormat(locale, {
+          timeZone,
+          dateStyle: 'medium'
+        }).format(instant);
+        const time = new Intl.DateTimeFormat(locale, {
+          timeZone,
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZoneName: 'short'
+        }).format(instant);
+        return { label: this.t(label), at, date, time };
+      } catch {
+        return null;
+      }
+    };
+    if (row.evidence) return moment('deliveredAt', row.evidence.deliveredAt);
+    if (row.status === 'simulated')
+      return moment('simulatedAt', row.publication?.publishedAt);
+    if (row.obligation.channel === 'website') return null;
+    if (
+      row.workflow?.reason === 'publication_retry_pending' &&
+      row.publication?.nextAttemptAt
+    )
+      return moment('nextAttempt', row.publication.nextAttemptAt);
+    const scheduled = row.workflow?.scheduledAt ?? row.publication?.scheduledAt;
+    if (
+      scheduled &&
+      !['cancelled', 'rejected'].includes(row.publication?.status ?? '')
+    )
+      return moment('recorded', scheduled);
+    const slot = calendar?.slot;
+    if (slot && calendar.state === 'reserved')
+      return moment('confirmed', slot.reservation?.startsAt, slot.timezone);
+    if (slot && calendar.state === 'ready' && !row.publication?.deliveryId)
+      return moment('proposed', slot.startsAt, slot.timezone);
+    return null;
   }
   format(row: PublicationMonitorRow): string {
     const format = row.obligation.format;
     return row.obligation.channel === 'website'
-      ? this.t('website')
+      ? this.t('websiteVisibility')
       : format
         ? this.t('formats.' + format)
         : this.t('formatUnknown');
+  }
+  private authorized(row: PublicationMonitorRow): boolean {
+    return (
+      row.status === 'scheduled' ||
+      (row.status === 'approved' &&
+        row.publication?.deliveryStatus === 'approved')
+    );
   }
   tone(row: PublicationMonitorRow): AdminStatusLightTone {
     if (
@@ -325,26 +459,28 @@ export class EngineSandboxPublicationsComponent {
       row.publication?.deliveryStatus === 'failed'
     )
       return 'error';
-    if (['delivered', 'approved', 'simulated', 'adopted'].includes(row.status))
-      return 'ready';
+    if (row.status === 'delivered') return 'ready';
+    if (row.status === 'exception') return 'attention';
+    if (row.status === 'simulated') return 'configured';
+    if (this.authorized(row)) return 'enabled';
     if (['preparing', 'publishing'].includes(row.status)) return 'running';
     if (row.status === 'unavailable') return 'unknown';
     if (row.status === 'disabled') return 'off';
     return 'attention';
   }
-  preview(row: PublicationMonitorRow): string | null {
-    return (
-      row.summary || row.queueService?.content?.body?.slice(0, 180) || null
+  private warning(row: PublicationMonitorRow): string | null {
+    if (row.status !== 'exception' && row.status !== 'partial') return null;
+    const codes = publicationWarningCodes(
+      row.warnings.filter((code) => code !== 'preparation_simulated')
     );
-  }
-  warning(row: PublicationMonitorRow): string | null {
-    const code = row.warnings[0];
-    if (!code) return null;
-    const key = 'warning.' + code;
-    const label = this.m(key);
-    return label !== 'admin.publicationMonitor.' + key
-      ? label
-      : this.m('help.exception');
+    for (const code of codes) {
+      const label = this.m('warning.' + code);
+      if (label !== 'admin.publicationMonitor.warning.' + code) return label;
+      const key = 'admin.engineRoom.cockpit.simulation.stepReasons.' + code;
+      const reason = this.i18n.t(key);
+      if (reason !== key) return reason;
+    }
+    return this.m('rowHelp.' + row.status);
   }
   m(key: string, params?: Record<string, string | number>): string {
     return this.i18n.t('admin.publicationMonitor.' + key, params);

@@ -1,6 +1,11 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import type { CalendarAiObservation } from '@openg7/funding-core';
+import type {
+  CalendarAiObservation,
+  CalendarAiProvenance,
+  SponsorshipProgressPublication,
+  SponsorshipPublicationWorkflowObligation
+} from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
 import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
@@ -122,6 +127,14 @@ async function fixture(
     unknown: false,
     simulated: false,
     publishing: false,
+    publications: [] as SponsorshipProgressPublication[],
+    workflow: new Map<
+      string,
+      Partial<SponsorshipPublicationWorkflowObligation>
+    >(),
+    proofUrls: new Map<string, string>(),
+    drafts: [] as string[],
+    blockers: [] as string[],
     reads: 0,
     examined: ''
   };
@@ -170,6 +183,7 @@ async function fixture(
       adminUrl: '/admin/fundraiser/sponsors'
     },
     documents: [],
+    publicationBlockers: state.blockers,
     publications:
       state.simulated || state.publishing
         ? [
@@ -185,7 +199,7 @@ async function fixture(
               publishedAt: state.publishing ? null : '2026-12-05T12:00:00Z'
             }
           ]
-        : [],
+        : state.publications,
     publicationWorkflow: {
       state: state.complete ? 'complete' : 'action_required',
       responsibility: state.complete ? 'none' : 'admin',
@@ -199,7 +213,8 @@ async function fixture(
         responsibility: state.complete ? 'none' : 'admin',
         reason: 'publication_preparation_required',
         deliveryId: null,
-        scheduledAt: null
+        scheduledAt: null,
+        ...state.workflow.get(o.id)
       }))
     },
     qualifiedFulfilmentEvidenceIds: state.complete
@@ -215,7 +230,7 @@ async function fixture(
           provenance:
             o.channel === 'website' ? 'website_verified' : 'provider_verified',
           deliveredAt: '2026-12-05T12:00:00Z',
-          externalPostUrl: null,
+          externalPostUrl: state.proofUrls.get(o.id) ?? null,
           visibility: 'visible',
           visibilityObservedAt: '2026-12-05T12:00:00Z'
         }))
@@ -310,7 +325,22 @@ async function fixture(
   await page.route('**/api/admin/preflight/desk?*', (route) =>
     route.fulfill({
       json: {
-        orders: [],
+        orders: state.drafts.length
+          ? [
+              {
+                contributionId: engineSponsorId,
+                services: state.drafts.map((body, index) => ({
+                  ...obligations()[index],
+                  obligationState: 'pending',
+                  stage: 'to_deliver',
+                  blocked: false,
+                  blockers: [],
+                  preparation: {},
+                  content: { title: '', body }
+                }))
+              }
+            ]
+          : [],
         generatedAt: new Date().toISOString(),
         summary: {
           total: 0,
@@ -412,6 +442,275 @@ async function fixture(
 }
 
 export function registerSandboxPublicationShortcutsTests() {
+  test('Sandbox publication shortcuts distinguish the proposed and reserved times from authorization and delivery', async ({
+    page
+  }, info) => {
+    const machine = { calendar: calendarSlots() };
+    const { panel, state, writes } = await fixture(
+      page,
+      'fr-CA',
+      1440,
+      machine
+    );
+    const refresh = page.locator('[data-og7="simulation-refresh"]');
+    const cards = panel.locator('[data-og7="sandbox-publication-shortcut"]');
+    const first = cards.first();
+    const timing = first.locator('[data-og7="sandbox-publication-time"]');
+    const status = first.locator('[data-og7="sandbox-publication-status"]');
+    await expect(timing).toContainText('Créneau proposé');
+    await expect(timing.locator('time')).toHaveAttribute(
+      'datetime',
+      '2030-03-10T22:00:00Z'
+    );
+    await expect(timing).toContainText(/18\s*h\s*00/);
+    await expect(first).toHaveAttribute('href', /publications\/calendar\?/);
+    await expect(cards.nth(1).locator('time')).toHaveCount(0);
+    await expect(cards.last().locator('time')).toHaveCount(0);
+    const job = machine.calendar.jobs[0];
+    const reserved = '2030-03-11T14:00:00Z';
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [
+        {
+          ...job,
+          slots: [
+            {
+              ...job.slots[0],
+              reservation: {
+                slotId: 'slot-reserved',
+                batchId: 'batch-synthetic',
+                confirmedAt: '2030-03-09T15:00:00Z',
+                startsAt: reserved
+              }
+            }
+          ]
+        }
+      ]
+    };
+    state.workflow.set(ids[0], {
+      state: 'waiting',
+      responsibility: 'platform',
+      reason: 'publication_calendar_reserved'
+    });
+    await refresh.click();
+    await expect(timing).toContainText('Créneau confirmé');
+    await expect(timing.locator('time')).toHaveAttribute('datetime', reserved);
+    await expect(first).toHaveAttribute('data-authorized', 'false');
+    const draft: SponsorshipProgressPublication = {
+      id: 'draft',
+      deliveryId: 'delivery-synthetic',
+      obligationId: ids[0],
+      channel: 'facebook',
+      target: 'openg7',
+      status: 'draft',
+      batchStatus: null,
+      slotStatus: null,
+      deliveryMode: 'live',
+      deliveryStatus: 'draft',
+      scheduledAt: '2030-03-11T16:00:00Z',
+      publishedAt: null
+    };
+    state.publications = [draft];
+    state.workflow.set(ids[0], {
+      reason: 'publication_authorization_required',
+      deliveryId: draft.deliveryId,
+      scheduledAt: draft.scheduledAt
+    });
+    state.workflow.set(ids[4], { reason: 'website_publication_required' });
+    await refresh.click();
+    await expect(status).toHaveText('Autorisation en attente');
+    await expect(first).toHaveAttribute(
+      'href',
+      /publications\/automation\?.*deliveryId=delivery-synthetic/
+    );
+    await expect(timing.locator('time')).toHaveAttribute(
+      'datetime',
+      draft.scheduledAt!
+    );
+    await expect(first).toHaveAttribute('data-authorized', 'false');
+    await expect(cards.last()).toContainText('Visibilité à autoriser');
+    state.drafts = [
+      'Merci aux entreprises qui soutiennent les projets ouverts dans nos régions.',
+      'Découvrez comment Atelier Boréal accompagne les artisans de sa région.',
+      'Nos partenaires partagent leurs outils pour faciliter la collaboration locale.',
+      'La coopérative du Lac rejoint le réseau des partenaires OpenG7.',
+      'Atelier Boréal aide les petites entreprises à développer leurs savoir-faire.'
+    ];
+    state.publications = [
+      { ...draft, deliveryStatus: 'approved', status: 'approved' },
+      {
+        ...draft,
+        id: 'second-draft',
+        obligationId: ids[1],
+        deliveryId: 'second-delivery',
+        scheduledAt: '2030-03-12T14:30:00Z'
+      }
+    ];
+    state.workflow.set(ids[1], {
+      reason: 'publication_authorization_required',
+      deliveryId: 'second-delivery'
+    });
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [
+        {
+          ...job,
+          obligationIds: [ids[3]],
+          slots: [
+            {
+              ...job.slots[0],
+              obligationId: ids[3],
+              feedId: 'openg7:linkedin',
+              startsAt: '2030-03-14T19:00:00Z'
+            }
+          ]
+        }
+      ]
+    };
+    state.workflow.set(ids[0], {
+      state: 'waiting',
+      responsibility: 'platform',
+      reason: 'publication_scheduled',
+      deliveryId: draft.deliveryId
+    });
+    state.workflow.set(ids[2], {
+      state: 'uncertain',
+      reason: 'publication_uncertain'
+    });
+    await refresh.click();
+    await expect(status).toHaveText('Programmée');
+    await expect(first).toHaveAttribute('data-authorized', 'true');
+    const excerpt = first.locator('[data-og7="sandbox-publication-preview"]');
+    await expect(excerpt).toContainText('Aperçu du brouillon');
+    await expect(excerpt).toContainText(state.drafts[0]);
+    await expect(excerpt).not.toContainText('Synthetic saved content');
+    await expect(cards.nth(1)).toContainText(state.drafts[1]);
+    await expect(cards.nth(3)).toContainText('Créneau proposé');
+    await expect(
+      cards.nth(2).locator('[data-og7="sandbox-publication-warning"]')
+    ).toContainText('Le résultat reste inconnu');
+    await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+    await panel
+      .locator('[data-og7="sandbox-publication-cards"]')
+      .screenshot({ path: info.outputPath('tracking.png') });
+    state.workflow.clear();
+    state.drafts = [];
+    state.publications = [
+      {
+        ...draft,
+        status: 'published',
+        deliveryStatus: 'published',
+        publicUrl: 'https://example.org/unverified'
+      }
+    ];
+    await refresh.click();
+    await expect(first).toHaveAttribute('data-state', 'exception');
+    const link = panel.locator('[data-og7="sandbox-publication-link"]');
+    await expect(link).toHaveCount(0);
+    state.complete = true;
+    state.proofUrls.set(ids[0], 'https://example.org/verified');
+    state.proofUrls.set(ids[1], 'javascript:void(0)');
+    state.proofUrls.set(ids[2], 'https://user@example.org/invalid');
+    await refresh.click();
+    await expect(status).toHaveText('Livrée');
+    await expect(timing.locator('time')).toHaveAttribute(
+      'datetime',
+      '2026-12-05T12:00:00Z'
+    );
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAttribute('href', 'https://example.org/verified');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await first.focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+
+  test('Sandbox publication shortcuts follow the reservation provider when another provider replans', async ({
+    page
+  }) => {
+    const mock = { provider: 'mock', simulated: true };
+    const cohere = { provider: 'cohere', simulated: false };
+    const calendar = calendarSlots();
+    const job = calendar.jobs[0];
+    const slot = job.slots[0];
+    const reserved = (
+      provider: CalendarAiProvenance,
+      provenance: CalendarAiProvenance
+    ): CalendarAiObservation => ({
+      ...calendar,
+      jobs: [
+        {
+          ...job,
+          ...provider,
+          slots: [
+            {
+              ...slot,
+              reservation: {
+                provenance,
+                slotId: 'reserved',
+                batchId: 'synthetic-batch',
+                confirmedAt: '2030-03-09T15:00:00Z',
+                startsAt: slot.startsAt
+              }
+            }
+          ]
+        }
+      ]
+    });
+    const machine = { calendar: reserved(cohere, mock), signalAge: 0 };
+    const { panel, writes } = await fixture(page, 'en', 390, machine);
+    const card = panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .first();
+    const motor = panel.locator('[data-og7="chain-calendar-motor"]');
+    await expect(card).toContainText('Confirmed slot');
+    await expect(card).toHaveAttribute('data-authorized', 'false');
+    await expect(motor).toHaveAttribute('data-state', 'verified');
+
+    machine.calendar = reserved(mock, cohere);
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    await expect(card.locator('time')).toHaveCount(0);
+    await expect(motor).toHaveAttribute('data-state', 'unknown');
+    expect(writes).toEqual([]);
+  });
+
+  test('Sandbox publication shortcuts explain shared blockers alongside the correct time on mobile', async ({
+    page
+  }, info) => {
+    const machine = { calendar: calendarSlots() };
+    const { panel, state, writes } = await fixture(page, 'fr-CA', 390, machine);
+    const refresh = page.locator('[data-og7="simulation-refresh"]');
+    const cards = panel.locator('[data-og7="sandbox-publication-shortcut"]');
+    state.blockers = ['publication_blocked', 'review_pending'];
+    state.drafts = [
+      'Merci aux entreprises qui soutiennent les projets ouverts dans nos régions.'
+    ];
+    await refresh.click();
+    const warning = cards
+      .first()
+      .locator('[data-og7="sandbox-publication-warning"]');
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText(
+      'La revue du commanditaire est attendue'
+    );
+    await expect(cards.first()).toContainText('Créneau proposé');
+    await expect(
+      cards.first().locator('[data-og7="sandbox-publication-preview"]')
+    ).toBeVisible();
+    await cards
+      .first()
+      .screenshot({ path: info.outputPath('mobile-blocker.png') });
+    const job = machine.calendar.jobs[0];
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [{ ...job, contributionId: 'unrelated' }]
+    };
+    await refresh.click();
+    await expect(cards.first().locator('time')).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
   test('Sandbox production line distinguishes active jobs, handed-off slots and expired signals', async ({
     page
   }) => {
@@ -522,23 +821,30 @@ export function registerSandboxPublicationShortcutsTests() {
         const cards = panel.locator(
           '[data-og7="sandbox-publication-shortcut"]'
         );
-        const turbine = panel.locator(
-          '[data-og7="sandbox-publication-turbine"]'
-        );
-        await panel
-          .locator('[data-og7="sandbox-preflight-machine"] summary')
-          .click();
-        await expect(turbine).toBeVisible();
-        await expect(turbine).toContainText('Preflight');
-        const turbineUrl = new URL(
-          (await turbine.getAttribute('href'))!,
+        const workshop = panel.locator('[data-og7="sandbox-publication-open"]');
+        await expect(workshop).toBeVisible();
+        await expect(workshop).toContainText('Preflight');
+        const workshopUrl = new URL(
+          (await workshop.getAttribute('href'))!,
           page.url()
         );
-        expect(turbineUrl.pathname).toBe('/admin/fundraiser/preflight');
-        expect(turbineUrl.searchParams.get('workshopSponsorshipId')).toBe(
+        expect(workshopUrl.pathname).toBe('/admin/fundraiser/preflight');
+        expect(workshopUrl.searchParams.get('workshopSponsorshipId')).toBe(
           engineSponsorId
         );
-        expect(turbineUrl.searchParams.get('simulationReturn')).toBe('1');
+        expect(workshopUrl.searchParams.get('simulationReturn')).toBe('1');
+        await expect(
+          panel.locator('a[href*="workshopSponsorshipId="]')
+        ).toHaveCount(1);
+        await expect(
+          panel.locator('[data-og7="sandbox-publication-diagnostics"]')
+        ).toHaveCount(0);
+        const summary = panel.locator(
+          '[data-og7="sandbox-publications-summary"]'
+        );
+        await expect(summary).toContainText(
+          locale === 'en' ? '5 actions needed' : '5 interventions nécessaires'
+        );
         await expect(panel.locator('progress')).toHaveAttribute('value', '0');
         await expect(cards.nth(0)).toHaveAttribute('data-state', 'proposal');
         await expect(cards.nth(1)).toHaveAttribute('data-state', 'waiting');
@@ -549,6 +855,11 @@ export function registerSandboxPublicationShortcutsTests() {
           locale === 'en' ? 'Individual text' : 'Texte individuel'
         );
         await expect(cards.nth(0)).toContainText('v1');
+        const preview = cards
+          .first()
+          .locator('[data-og7="sandbox-publication-preview"]');
+        await expect(preview).toBeVisible();
+        await expect(preview).toContainText('Synthetic saved content');
         await expect(cards.nth(1)).not.toContainText('v1');
         const names = await cards.evaluateAll((elements) =>
           elements.map((el) => el.getAttribute('aria-label'))
@@ -611,6 +922,12 @@ export function registerSandboxPublicationShortcutsTests() {
         state.simulated = true;
         await page.locator('[data-og7="simulation-refresh"]').click();
         await expect(cards.nth(1)).toHaveAttribute('data-state', 'simulated');
+        await expect(cards.nth(1)).toContainText(
+          locale === 'en' ? 'Simulation complete' : 'Simulation terminée'
+        );
+        await expect(
+          panel.locator('[data-og7="sandbox-publication-link"]')
+        ).toHaveCount(0);
         await expect(panel.locator('progress')).toHaveAttribute('value', '0');
         state.complete = true;
         await page.locator('[data-og7="simulation-refresh"]').click();
@@ -622,17 +939,13 @@ export function registerSandboxPublicationShortcutsTests() {
             cards.nth(0).evaluate((el) => el.getBoundingClientRect().height)
           )
           .toBeLessThan(originalHeight);
+        await expect(workshop).toBeVisible();
+        await expect(summary).toHaveText(
+          locale === 'en' ? '5 / 5 completed' : '5 / 5 terminées'
+        );
         await expect(
-          panel.locator('[data-og7="sandbox-publication-open"]')
-        ).toBeVisible();
-        await panel
-          .locator('[data-og7="sandbox-publication-diagnostic-open"]')
-          .focus();
-        await page.keyboard.press('Enter');
-        await expect(
-          page.locator('[data-og7="sandbox-publications"]')
+          panel.locator('[data-og7="sandbox-publication-diagnostic-open"]')
         ).toHaveCount(0);
-        await expect(page).toHaveURL(/engine=preflight/);
         expect(writes).toEqual([]);
       });
     }
@@ -655,16 +968,14 @@ export function registerSandboxPublicationShortcutsTests() {
     {
       name: 'stopped service exposes a mechanical diagnostic',
       machine: { runtime: 'stopped' as const, processing: true },
-      expected: 'error',
-      indicator: 'off',
+      expected: 'off',
       error: true,
       moving: false
     },
     {
       name: 'disabled integration exposes a mechanical diagnostic',
       machine: { enabled: false },
-      expected: 'error',
-      indicator: 'off',
+      expected: 'off',
       error: true,
       moving: false
     },
@@ -685,16 +996,14 @@ export function registerSandboxPublicationShortcutsTests() {
     {
       name: 'stale integration observation never animates processing',
       machine: { snapshotAge: 240000, processing: true },
-      expected: 'verified',
-      indicator: 'unknown',
+      expected: 'unknown',
       error: false,
       moving: false
     },
     {
       name: 'missing source information is an operational intervention',
       machine: { processing: true, missionStatus: 'waiting_input' },
-      expected: 'verified',
-      indicator: 'attention',
+      expected: 'attention',
       error: false,
       moving: false
     },
@@ -716,8 +1025,7 @@ export function registerSandboxPublicationShortcutsTests() {
         missionStatus: 'failed',
         missionError: 'PREFLIGHT_LEASE_EXPIRED'
       },
-      expected: 'verified',
-      indicator: 'error',
+      expected: 'error',
       error: true,
       moving: false
     }
@@ -729,14 +1037,21 @@ export function registerSandboxPublicationShortcutsTests() {
         1440,
         scenario.machine
       );
-      const motor = panel.locator('[data-og7="sandbox-preflight-machine"]');
-      await expect(motor).toHaveAttribute('data-state', scenario.expected);
       await expect(
         panel.locator('[data-og7="chain-preflight-motor"]')
-      ).toHaveAttribute('data-state', scenario.indicator ?? scenario.expected);
-      await expect(
-        panel.locator('[data-og7="sandbox-publication-diagnostics"]')
-      ).toHaveAttribute('data-error', String(scenario.error));
+      ).toHaveAttribute('data-state', scenario.expected);
+      const diagnostics = panel.locator(
+        '[data-og7="sandbox-publication-diagnostics"]'
+      );
+      const open = diagnostics.locator(
+        '[data-og7="sandbox-publication-diagnostic-open"]'
+      );
+      if (scenario.error) {
+        await expect(diagnostics.getByRole('status')).toBeVisible();
+        await expect(open).toBeVisible();
+      } else {
+        await expect(diagnostics).toHaveCount(0);
+      }
       await expect(
         panel.locator(
           '[data-og7="sandbox-publication-shortcut"][data-moving="true"]'
@@ -762,6 +1077,16 @@ export function registerSandboxPublicationShortcutsTests() {
           .toBe(0);
       }
       await panel.screenshot({ path: info.outputPath('production-line.png') });
+      if (scenario.machine.runtime === 'stopped') {
+        await expect(diagnostics).toContainText('Services Preflight arrêtés');
+        await expect(
+          diagnostics.locator('[data-og7="sandbox-preflight-connector"]')
+        ).toBeVisible();
+        await open.focus();
+        await page.keyboard.press('Enter');
+        await expect(panel).toHaveCount(0);
+        await expect(page).toHaveURL(/engine=preflight/);
+      }
       expect(writes).toEqual([]);
     });
   test('Sandbox publication shortcuts follow changed membership and clear unavailable or forbidden data', async ({
@@ -769,9 +1094,13 @@ export function registerSandboxPublicationShortcutsTests() {
   }) => {
     const { state, panel, writes } = await fixture(page, 'fr-CA', 390);
     const cards = panel.locator('[data-og7="sandbox-publication-shortcut"]');
+    state.workflow.set(ids[0], { responsibility: 'platform' });
     state.count = 2;
     await page.locator('[data-og7="simulation-refresh"]').click();
     await expect(cards).toHaveCount(2);
+    await expect(
+      panel.locator('[data-og7="sandbox-publications-summary"]')
+    ).toContainText('1 intervention nécessaire');
     state.unavailable = true;
     await page.locator('[data-og7="simulation-refresh"]').click();
     await expect(panel.getByRole('alert')).toBeVisible();

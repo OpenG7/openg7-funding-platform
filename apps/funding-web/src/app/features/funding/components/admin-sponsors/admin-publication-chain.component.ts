@@ -96,6 +96,7 @@ export class AdminPublicationChainComponent {
   readonly autoRead = input(false);
   readonly motors = input<PublicationChainMotors | null>(null);
   readonly showOverview = input(true);
+  readonly showPreflightLink = input(true);
   readonly obligationOrdinal = input<number | null>(null);
   readonly obligationId = input<string | null>(null);
   private readonly local = signal<PublicationWorkshopState | null>(null);

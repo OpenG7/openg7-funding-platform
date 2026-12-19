@@ -7,52 +7,39 @@
   color: #e6f3f7;
   min-width: 0;
 }
-.publication-workspace .production-machine {
-  display: block;
-}
-.preflight-diagnostics {
-  margin-block: 1rem;
-  border: 1px solid #52778a;
-  border-radius: 0.7rem;
-  padding: 0.8rem;
-}
-.preflight-diagnostics summary {
-  cursor: pointer;
-  min-height: 44px;
-}
 .publication-workspace p {
   margin: 0.6rem 0;
   line-height: 1.5;
 }
-.service-summary {
-  color: #c9e5ee;
-  font-weight: 600;
-}
-header,
 footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.8rem;
 }
-header {
-  border-top: 1px solid #78e7f533;
-  padding-top: 0.9rem;
+.production-progress {
+  flex: 1 1 20rem;
+  min-width: 0;
 }
-h4 {
-  margin: 0;
+.service-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
   font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-header > span {
-  font-size: 0.85rem;
+.interventions {
   color: #ffd36a;
 }
 progress {
   display: block;
   width: 100%;
-  height: 0.45rem;
-  margin-block: 0.65rem 1rem;
+  height: 0.4rem;
+  margin-top: 0.45rem;
   accent-color: #78e7f5;
 }
 .publication-shortcuts {
@@ -63,26 +50,33 @@ progress {
   box-sizing: border-box;
   gap: 0.75rem;
 }
+.service-card {
+  display: flex;
+  flex: 1 0 14rem;
+  width: 14rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  scroll-snap-align: start;
+}
 .publication-shortcut {
-  flex: 1 0 8.5rem;
-  width: 8.5rem;
-  box-sizing: border-box;
-  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  padding: 1rem 0.65rem 0.75rem;
+  gap: 0.65rem;
+  padding: 0.85rem;
   border: 1px solid #78e7f57a;
   border-radius: 0.9rem;
   background: linear-gradient(155deg, #143848, #09232f);
   color: #e6f3f7;
   text-decoration: none;
-  text-align: center;
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  line-height: 1.4;
   box-shadow:
-    inset 0 1px 0 #c6f6ff17,
-    0 3px 10px #0003;
+    inset 0 1px 0 #c6f6ff33,
+    inset 0 -3px 0 #63e7f5a3,
+    0 5px 12px #0008;
   transition:
     border-color 150ms,
     box-shadow 150ms;
@@ -92,16 +86,24 @@ progress {
   border-color: #78e7f5;
   box-shadow: 0 0 14px #78e7f530;
 }
-.publication-shortcut strong {
+.service-heading {
+  display: grid;
+  min-height: 3.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+.service-heading strong {
+  display: block;
   font-size: 0.95rem;
-  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 .channel-icon {
   display: grid;
   place-items: center;
-  width: 3.25rem;
-  height: 3.25rem;
-  border-radius: 0.85rem;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 0.7rem;
   background: #087db3;
   color: #fff;
   box-shadow: inset 0 1px 0 #b7f8ff44;
@@ -111,44 +113,39 @@ progress {
   color: #86eeff;
 }
 .channel-icon openg7-admin-icon {
-  font-size: 2rem;
+  font-size: 1.65rem;
 }
 .brand-facebook {
   font:
-    800 3rem/1 Arial,
+    800 2.3rem/1 Arial,
     sans-serif;
 }
 .brand-linkedin {
   font:
-    800 2rem/1 Arial,
+    800 1.6rem/1 Arial,
     sans-serif;
   letter-spacing: -0.1rem;
-}
-.service-light {
-  position: absolute;
-  inset-block-start: 0.65rem;
-  inset-inline-end: 0.65rem;
 }
 .service-format,
 .service-passage,
 .proposal-version {
   font-size: 0.75rem;
-  line-height: 1.4;
   color: #c3dce8;
 }
 .service-status {
-  margin-top: auto;
+  align-self: flex-start;
   border: 1px solid #efcc6a80;
   border-radius: 1rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  line-height: 1.4;
+  padding: 0.25rem 0.6rem;
+  font-weight: 600;
+  font-size: 0.78rem;
   color: #ffe19a;
 }
 [data-tone='ready'] .service-status {
   color: #a7f5c8;
   border-color: #69d99b80;
 }
+[data-tone='enabled'] .service-status,
 [data-tone='running'] .service-status {
   color: #a6edf7;
   border-color: #78e7f580;
@@ -157,47 +154,92 @@ progress {
   color: #ffb5b0;
   border-color: #ff9a9480;
 }
+[data-tone='configured'] .service-status,
 [data-tone='unknown'] .service-status,
 [data-tone='off'] .service-status {
   color: #c8d7dd;
   border-color: #89a2af80;
 }
-.navigation-icon {
-  color: #b8f5fc;
+.service-info {
+  display: grid;
+  gap: 0.65rem;
+}
+.service-info:empty {
+  display: none;
+}
+.service-timing,
+.service-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: start;
+}
+.service-timing {
+  border-radius: 0.55rem;
+  padding: 0.55rem;
+  color: #abdfed;
+  background: #051b2699;
+  font-size: 0.75rem;
+}
+.service-timing time {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.4rem;
+  color: #f1fcff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.service-warning {
+  color: #ffe19a;
+}
+[data-tone='error'] .service-warning {
+  color: #ffb5b0;
+}
+.preview-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: #e0f2f8;
+}
+.service-action,
+.public-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #9df1ff;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.service-action {
+  margin-top: auto;
+  padding-top: 0.7rem;
+  border-top: 1px solid #78e7f533;
+}
+.public-link {
+  padding-inline: 0.85rem;
+  min-height: 44px;
+  border-radius: 0.6rem;
+  background: #103747;
 }
 .shortcut-info {
   display: none;
-  position: absolute;
-  z-index: 5;
-  inset-inline: 0;
-  inset-block-end: 0;
-  padding: 0.75rem;
+  margin-top: 0.35rem;
+  padding: 0.55rem;
   background: #112f3f;
   color: #e6f3f7;
   border: 1px solid #89b7c7;
   border-radius: 0.6rem;
   box-shadow: 0 5px 18px #0009;
-  text-align: start;
-  overflow-wrap: anywhere;
-  font-size: 0.8rem;
 }
-.shortcut-info > * {
-  display: block;
-  margin-bottom: 0.35rem;
-}
-.publication-shortcut:hover .shortcut-info,
+.service-preview:hover .shortcut-info,
 .publication-shortcut:focus .shortcut-info {
   display: block;
 }
 .workspace-help {
   color: #b8d1dc;
   font-size: 0.8rem;
-}
-footer {
-  border-top: 1px solid #78e7f533;
-  margin-top: 0.9rem;
-  padding-top: 0.8rem;
-  justify-content: flex-end;
 }
 .is-complete .publication-shortcut {
   padding-block: 0.65rem;
@@ -216,10 +258,8 @@ footer {
 .is-complete .brand-linkedin {
   font-size: 1.25rem;
 }
-.is-complete .service-format,
 .is-complete .service-passage,
-.is-complete .proposal-version,
-.is-complete .navigation-icon {
+.is-complete .service-preview {
   display: none;
 }
 
@@ -235,28 +275,15 @@ footer {
     inset 0 1px 0 #c6f6ff24,
     0 8px 24px #0004;
 }
-.publication-shortcut {
-  box-shadow:
-    inset 0 1px 0 #c6f6ff33,
-    inset 0 -3px 0 #63e7f5a3,
-    0 5px 12px #0008;
-}
 .publication-shortcut:focus-visible,
+.public-link:focus-visible,
 .conveyor-scroll:focus-visible,
 .publication-workspace .admin-button:focus-visible {
   outline: 2px solid #ffd36a;
   outline-offset: 2px;
 }
-.production-instructions {
-  color: #bedbe7;
-  font-size: 0.85rem;
-  max-width: 65rem;
-}
 .production-machine {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem;
-  align-items: end;
-  margin-block: 1.25rem;
+  margin-top: 1rem;
 }
 .publication-conveyor {
   position: relative;
@@ -265,6 +292,8 @@ footer {
 }
 .conveyor-scroll {
   overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.35rem;
   scrollbar-color: #79c9db #081a27;
   scrollbar-width: thin;
   border-radius: 0.6rem 0 0 0.6rem;
@@ -314,88 +343,13 @@ footer {
   white-space: nowrap;
   overflow: hidden;
 }
-.preflight-turbine {
-  position: relative;
-  z-index: 1;
-  padding: 0.6rem 0.75rem 0.85rem;
-  border: 1px solid #6c8794;
-  border-radius: 3rem 1rem 1rem 1rem;
-  background: linear-gradient(
-    130deg,
-    #2b4656,
-    #091b28 25%,
-    #102c3c 75%,
-    #426070
-  );
-  box-shadow:
-    inset 0 2px 0 #b5c6cb66,
-    -8px 4px 18px #0005;
-}
-.preflight-turbine::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: -0.4rem;
-  inset-block-end: 0.5rem;
-  width: 0.5rem;
-  height: 2.9rem;
-  border: 2px solid #b39b61;
-  background: #1b3e50;
-}
-.turbine-visual {
-  position: relative;
-  --motor-width: 17rem;
-  --motor-height: 12rem;
-}
-.turbine-name {
-  display: block;
-  width: fit-content;
-  margin: -0.5rem auto 0.5rem;
-  padding: 0.25rem 1rem;
-  border: 2px solid #cba45b;
-  border-radius: 0.3rem;
-  color: #ffe4a2;
-  background: linear-gradient(#493b24, #101718);
-  letter-spacing: 0.12em;
-  box-shadow:
-    0 0 10px #ffc65c20,
-    inset 0 0 0 2px #0009;
-}
-.turbine-health {
-  padding: 0.35rem 0.6rem;
-  margin-block: 0.6rem;
-  border: 1px solid #557f8e;
-  border-radius: 0.5rem;
-  background: #03111bd9;
-  font-size: 0.75rem;
-  color: #c3dce8;
-}
-.turbine-health p:first-child {
-  color: #e6f3f7;
-  font-weight: 600;
-}
-.preflight-turbine .admin-button {
-  width: 100%;
-  justify-content: center;
-  box-sizing: border-box;
-  text-align: center;
-  font-size: 0.8rem;
-}
-.production-progress {
-  padding: 0.5rem 0.8rem;
-  border: 1px solid #477a89;
-  border-radius: 0.65rem;
-  background: #03111bd9;
-}
 .mechanical-diagnostics {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-block: 0.5rem;
-  font-size: 0.8rem;
-}
-.mechanical-diagnostics[data-error='true'] {
+  font-size: 0.85rem;
   padding: 0.8rem;
   margin-top: 0.8rem;
   border: 1px solid #d47772;
@@ -437,34 +391,15 @@ footer {
     box-shadow: 0 0 14px #78e7f566;
   }
 }
-@container (max-width: 700px) {
-  .production-machine {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-  .preflight-turbine {
-    border-radius: 1rem;
-    display: grid;
-    grid-template-columns: 10rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.5rem 1rem;
-  }
-  .preflight-turbine::before {
-    display: none;
-  }
-  .turbine-visual {
-    grid-row: span 2;
-    --motor-width: 10rem;
-    --motor-height: 7rem;
-  }
-}
 @container (max-width: 420px) {
-  .preflight-turbine {
-    display: block;
+  .service-card {
+    width: min(16rem, 78cqi);
+    flex-basis: min(16rem, 78cqi);
   }
-  .turbine-visual {
-    --motor-width: 13rem;
-    --motor-height: 9rem;
+  .admin-button {
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

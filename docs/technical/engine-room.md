@@ -23,12 +23,19 @@ humaine en un clic pour le dossier fictif. Les médias doivent déjà être appr
 (ou absents). La commande native conserve les versions, le plan de médias, la
 décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
 incertain impose une relecture du reçu avant toute nouvelle commande.
-L’étape **Préparation et diffusion simulée** présente un convoyeur et une capsule par passage dû,
-issue de la même projection que le suivi Publication. Elle conserve les formats,
-destinations, versions connues et accès directs à l’examen du passage dans
-l’atelier. La turbine réutilise le moteur SVG existant; son action principale ouvre
-l’Atelier du dossier, tandis que le diagnostic rejoint la Salle des moteurs sur
-Preflight. Les observations existantes de la Salle des moteurs sont transmises
+L’étape **Préparation et diffusion simulée** présente sur le convoyeur une carte
+par passage dû, issue du suivi Publication. Chaque carte indique le canal, le
+format, la destination et l’étape en cours. Elle affiche l’extrait disponible
+du brouillon ou de la proposition et le motif connu d’un blocage sans survol.
+Le créneau proposé, la réservation et l’horaire enregistré se distinguent de
+l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
+La carte ouvre le calendrier, la livraison ou l’examen du passage dans Preflight.
+Un lien HTTPS vers la publication peut accompagner une preuve qualifiée.
+Sous les cartes, une barre compacte regroupe les livraisons terminées, les
+interventions nécessaires et un seul accès à l’Atelier Preflight du dossier.
+En cas de panne ou d’erreur de traitement, une alerte sous les turbines précise
+le problème et ouvre la Salle des moteurs sur Preflight. Une intervention humaine
+seule ne déclenche pas cette alerte. Les observations de la salle sont transmises
 à cette vue sans nouvelle sonde ni commande. Le convoyeur ne défile que pendant
 une préparation en cours avec les services démarrés. Les trois turbines de la
 simulation affichent aussi leur état en texte. Un traitement observé entraîne

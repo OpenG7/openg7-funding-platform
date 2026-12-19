@@ -274,15 +274,17 @@
   }
   @if (showOverview()) {
     <nav>
-      <a
-        routerLink="/admin/fundraiser/preflight"
-        [queryParams]="{
-          view: 'publication',
-          workshopSponsorshipId: contributionId(),
-          publicationReturn: contributionId()
-        }"
-        >{{ t('openPreflight') }}</a
-      >
+      @if (showPreflightLink()) {
+        <a
+          routerLink="/admin/fundraiser/preflight"
+          [queryParams]="{
+            view: 'publication',
+            workshopSponsorshipId: contributionId(),
+            publicationReturn: contributionId()
+          }"
+          >{{ t('openPreflight') }}</a
+        >
+      }
       <a
         routerLink="/admin/fundraiser/publications/calendar"
         [queryParams]="{ sponsorshipId: contributionId() }"
