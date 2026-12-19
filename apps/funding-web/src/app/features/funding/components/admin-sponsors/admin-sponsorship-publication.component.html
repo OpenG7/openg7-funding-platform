@@ -766,7 +766,7 @@
           #calendarControl
           [hidden]="
             calendarControl.pending()
-              ? calendarControl.pending()?.obligationId !== selectedId()
+              ? calendarControl.pending()?.request.obligationId !== selectedId()
               : !selected()?.calendar?.job
           "
           [contributionId]="dossier().contributionId"

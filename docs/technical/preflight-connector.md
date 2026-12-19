@@ -32,7 +32,7 @@ Aucun backfill historique automatique n’est effectué.
 Après un import valide au stade `review_ready` (ou `completed` pour l’Atelier),
 la transaction crée une demande dans `calendar_ai_jobs`. La clé tenant/mission
 parente déduplique les répétitions. Aucun historique n’est repris automatiquement.
-Les migrations additives 078 et 079 sont requises côté Funding ; Preflight doit fournir le
+Les migrations additives 078 à 082 sont requises côté Funding. Preflight doit fournir le
 workflow `publication-calendar-preparation-v1`, version 1.0. Les deux dépôts
 évoluent ensemble, sans import de leurs sources privées.
 
@@ -42,7 +42,25 @@ peut finir côté Preflight. Les IDs mission/événement sont persistés avant H
 réutilisés après une réponse incertaine. Les leases sont bornées à 120 secondes,
 les erreurs réseau à cinq tentatives, les appels au timeout existant du client.
 La mission IA a son propre plafond `maxCostUsd` existant ; elle n’est pas incluse
-dans le coût de la mission éditoriale. Aucun appel réel n’est activé par ce code.
+dans le coût de la mission éditoriale. Le [raccourci de la sandbox](../operations/admin-sandbox.md#créer-un-paiement-et-suivre-ses-actions)
+`yarn 6` sélectionne Cohere pour le worker Preflight. Le lanceur générique
+`yarn sandbox:admin --preflight-root <checkout>` conserve la simulation sauf
+avec `--preflight-cohere`. Le profil Cohere peut produire des appels réels facturés quand le connecteur
+traite une tâche. Le manifeste local annonce `preflightProvider: "cohere"` pour
+ce profil. Le parcours guidé signale les frais possibles et contrôle la provenance
+des textes et des créneaux. Les paiements et diffusions restent simulés.
+Changer de modèle, de tarifs ou de fichier de clé invalide la réutilisation de
+la session. Les tests et le profil d’acceptation restent sur mock.
+
+Le worker reçoit un secret monté hors des deux dépôts. Par défaut, le lanceur
+extrait `COHERE_API_KEY` du `.env` de Preflight dans un fichier privé temporaire.
+Un fichier de clé explicite reste prioritaire. Le lanceur ne transmet ni la
+valeur dans l’environnement ni le fichier `.env` à Docker. Les prix Cohere par million de
+jetons sont facultatifs dans ce profil. Quand ils sont absents ou incomplets,
+l’inférence continue, `estimatedCostUsd` reste inconnu et le plafond en dollars
+ne peut pas être vérifié; la taille d’entrée, les jetons de sortie et le délai
+restent bornés. Renseigner les deux tarifs du modèle sélectionné réactive le
+contrôle budgétaire et l’estimation affichée dans la turbine.
 
 Funding fournit au plus 20 obligations sociales, dont le prochain passage de
 chaque bénéfice collectif ou individuel, chacune avec au plus quatre options
@@ -61,13 +79,37 @@ résultats de contrôle Preflight, puis relit la source, les réglages et les
 disponibilités avant persistance. Un changement de source, un conflit ou une
 date expirée produit un blocage explicite.
 
-La turbine **Calendrier AI** de la salle des moteurs montre les demandes et les
-créneaux privés proposés, avec simulation explicite et lien vers le calendrier.
+Sur une mission en échec, Funding traduit les codes Preflight
+`provider_output_limit` et `provider_response_incomplete` en
+`CALENDAR_PROVIDER_OUTPUT_LIMIT` et `CALENDAR_PROVIDER_RESPONSE_INCOMPLETE`.
+Les erreurs HTTP du fournisseur conservent leur statut 4xx ou 5xx dans
+`CALENDAR_PROVIDER_HTTP_<statut>`. Le code Preflight historique
+`provider_http_error` donne `CALENDAR_PROVIDER_HTTP_ERROR` sans inventer de
+statut. Les autres échecs gardent `CALENDAR_REMOTE_FAILED`. Aucun texte d’erreur du
+fournisseur ni créneau partiel n’est importé. Ces diagnostics concernent les
+nouvelles observations et ne déclenchent aucune nouvelle inférence.
+
+La turbine **Calendrier AI** de la salle des moteurs montre les demandes, les
+créneaux privés proposés et la provenance fournisseur/modèle. Elle distingue
+le coût estimé du coût inconnu, avec simulation explicite et lien vers le calendrier.
 Ces propositions ne réservent, n’approuvent et ne publient rien. Dans Simulation,
 l’Atelier, le dossier ou le calendrier filtré par `sponsorshipId`, la chaîne
 **1 Preflight → 2 Calendrier AI → 3 Publications** montre les mêmes obligations.
 Une lecture ne déclenche aucune commande. Chaque créneau proposé se confirme
 séparément, après confirmation UI, par un opérateur ou propriétaire.
+
+L’affichage **Créneaux proposés** classe les dates initiales dans l’ordre
+chronologique puis garde la position de chaque prestation pendant la session.
+La progression compte les réservations observées parmi les propositions
+affichées, hors propositions obsolètes. Le champ facultatif `selectionContext`
+indique si le choix était unique (`only`), le plus tôt (`earliest`) ou autre
+(`other`). Il permet une explication localisée fondée sur les options transmises.
+La justification d’origine reste consultable dans la carte.
+
+Pendant une relance, le champ facultatif `replanObligationId` identifie la carte
+en attente. Les dates précédentes restent visibles à titre de repère. Sans
+`planDigest` courant, aucune action sur ce plan partagé n’est permise.
+Les clients existants peuvent ignorer ces deux champs.
 
 `POST /api/admin/sponsorships/publication-workshop/calendar/confirm` reçoit
 `contributionId`, `jobId`, `obligationId`, `optionId`, `planDigest`, `requestId`
@@ -77,6 +119,31 @@ Le reçu immuable de `calendar_ai_reservations` et l’audit `calendar_ai.reserv
 lient acteur, requête, obligation, créneau et lot natifs. Le rejeu exact avec le
 même acteur est idempotent, y compris après une réponse de commit perdue.
 Un changement d’acteur ou de contenu de requête est refusé.
+
+`POST /api/admin/sponsorships/publication-workshop/calendar/replan` reprend les
+mêmes champs et la confirmation explicite. Funding vérifie que le canal n’est
+pas déjà réservé et que son créneau n’est pas fixe, exclut son ancienne date,
+conserve les dates proposées pour les autres prestations admissibles et persiste une nouvelle
+mission Preflight avant tout appel réseau. Le reçu `calendar_replan` est
+idempotent; une réponse incertaine se réconcilie avec le même identifiant. Le
+résultat reste une proposition privée et demande une confirmation séparée avant
+réservation. La relance utilise le relais activé et peut entraîner une nouvelle
+inférence fournisseur. Les prestations terminées et les réservations actives
+sont exclues de la nouvelle demande. Les reçus natifs conservent les créneaux
+confirmés visibles pendant la relance. Chaque nouveau reçu conserve la provenance
+IA de la réservation, y compris le coût estimé éventuellement inconnu. La sandbox
+lit cette provenance même si le fournisseur change. Les anciens reçus sans preuve
+restent de provenance inconnue.
+
+Preflight déduplique aussi par source, version et workflow. Chaque relance
+explicite utilise son UUID de mission distante comme `source.subjectId`, sans
+changer la version métier ni la mission parente locale. Les reprises réutilisent
+la requête exacte stockée dans `replan_payload`. Le relais contrôle la prestation
+ciblée et les réglages avant la soumission et avant de remplacer le plan.
+Un refus définitif ou des tentatives épuisées libèrent le plan précédent avec
+son empreinte, un diagnostic et un audit `calendar_ai.replan_failed`. La
+confirmation vérifie à nouveau chaque créneau. Une nouvelle relance explicite
+exige un nouvel identifiant de requête.
 
 Les nouvelles demandes exigent cette confirmation avant le recrutement natif.
 Le planificateur conserve ensuite la date confirmée, sans substituer sa cadence

@@ -199,6 +199,56 @@ test('submission checks returned identity and a duplicate retains the mission id
   );
 });
 
+test('submission accepts the publication calendar scope only with its workflow', async () => {
+  const calendarMission = {
+    ...submitted,
+    source: { ...source, subjectType: 'publication-calendar' },
+    workflow: {
+      type: 'publication-calendar-preparation-v1',
+      version: '1.0'
+    }
+  };
+  let apiCalls = 0;
+  const client = new PreflightClient(loadPreflightConfig(env), {
+    fetch: async (url, init) => {
+      if (url.includes(':3001/')) return token();
+      apiCalls++;
+      const requestMission = JSON.parse(init.body);
+      return response({
+        mission: {
+          id: requestMission.missionId,
+          tenantId: requestMission.tenantId,
+          source: requestMission.source,
+          workflow: requestMission.workflow,
+          status: 'received',
+          input: requestMission.input,
+          revision: 1
+        },
+        duplicate: false
+      });
+    }
+  });
+
+  const result = await client.submit(calendarMission);
+  assert.equal(result.mission.source.subjectType, 'publication-calendar');
+  assert.equal(
+    result.mission.workflow.type,
+    'publication-calendar-preparation-v1'
+  );
+  await assert.rejects(
+    client.submit({ ...calendarMission, workflow: submitted.workflow }),
+    /preflight_scope_mismatch/
+  );
+  await assert.rejects(
+    client.submit({
+      ...calendarMission,
+      workflow: { ...calendarMission.workflow, version: '2.0' }
+    }),
+    /preflight_scope_mismatch/
+  );
+  assert.equal(apiCalls, 1);
+});
+
 test('token expiration and one 401 response cause bounded renewal without blind transport retries', async () => {
   let now = 0;
   let tokenCalls = 0;
@@ -276,6 +326,11 @@ test('results are imported as private proposed work with provenance and no busin
     Object.hasOwn(preparation.provenance, 'unnecessaryPrivateProviderField'),
     false
   );
+  const unpricedDetail = parseRemoteMissionDetail(detail(), tenantId);
+  delete unpricedDetail.results[2].provenance.estimatedCostUsd;
+  const unpriced = parseValidatedPreparation(unpricedDetail, expected);
+  assert.equal(unpriced.provenance.provider, 'mock');
+  assert.equal(Object.hasOwn(unpriced.provenance, 'estimatedCostUsd'), false);
 });
 
 test('stale versions, forged authority, invalid provenance and obsolete results cannot become imported proposals', () => {

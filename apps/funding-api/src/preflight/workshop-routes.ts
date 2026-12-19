@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
   CalendarAiConfirmRequest,
+  CalendarAiReplanRequest,
   PublicationWorkshopState
 } from '@openg7/funding-core';
 
@@ -35,6 +36,10 @@ interface Dependencies {
     input: CalendarAiConfirmRequest,
     actor: string
   ) => Promise<void>;
+  readonly replanCalendar?: (
+    input: CalendarAiReplanRequest,
+    actor: string
+  ) => Promise<void>;
 }
 
 const scopeHeader =
@@ -44,12 +49,12 @@ const invalid = () =>
 
 function parseCommand(
   raw: unknown,
-  action: 'prepare' | 'adopt' | 'calendar'
+  action: 'prepare' | 'adopt' | 'calendar' | 'replan'
 ): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid();
   const body = raw as Record<string, unknown>;
   const allowed =
-    action === 'calendar'
+    action === 'calendar' || action === 'replan'
       ? [
           'contributionId',
           'jobId',
@@ -70,7 +75,7 @@ function parseCommand(
     Object.keys(body).some((key) => !allowed.includes(key)) ||
     !isValidUuid(body.contributionId) ||
     !isValidUuid(body.requestId) ||
-    (action === 'calendar'
+    (action === 'calendar' || action === 'replan'
       ? !isValidUuid(body.jobId) ||
         !isValidUuid(body.obligationId) ||
         typeof body.optionId !== 'string' ||
@@ -111,7 +116,9 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
           ? 'adopt'
           : path === base + '/calendar/confirm'
             ? 'calendar'
-            : null;
+            : path === base + '/calendar/replan'
+              ? 'replan'
+              : null;
     if (path !== base && !action) return false;
     response.setHeader('Cache-Control', 'private, no-store');
     if (!deps.ensureAdminAuthorization(request, response)) return true;
@@ -178,6 +185,14 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
             throw new PublicationWorkshopError('CALENDAR_UNAVAILABLE', 503);
           await deps.confirmCalendar(
             body as unknown as CalendarAiConfirmRequest,
+            deps.getAdminAuditActor(request)
+          );
+          result = await deps.service.read(String(body.contributionId));
+        } else if (action === 'replan') {
+          if (!deps.replanCalendar)
+            throw new PublicationWorkshopError('CALENDAR_UNAVAILABLE', 503);
+          await deps.replanCalendar(
+            body as unknown as CalendarAiReplanRequest,
             deps.getAdminAuditActor(request)
           );
           result = await deps.service.read(String(body.contributionId));

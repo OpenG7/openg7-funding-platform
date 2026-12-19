@@ -114,9 +114,10 @@ export function parseValidatedPreparation(
     !Number.isFinite(Date.parse(provenance.generatedAt)) ||
     typeof provenance.inputHash !== 'string' ||
     !/^[a-f0-9]{64}$/.test(provenance.inputHash) ||
-    typeof provenance.estimatedCostUsd !== 'number' ||
-    !Number.isFinite(provenance.estimatedCostUsd) ||
-    provenance.estimatedCostUsd < 0
+    (provenance.estimatedCostUsd !== undefined &&
+      (typeof provenance.estimatedCostUsd !== 'number' ||
+        !Number.isFinite(provenance.estimatedCostUsd) ||
+        provenance.estimatedCostUsd < 0))
   )
     return bad('preflight_provenance_invalid');
   const inputHash = createHash('sha256')
@@ -131,7 +132,9 @@ export function parseValidatedPreparation(
     generatedAt: provenance.generatedAt,
     inputHash: provenance.inputHash,
     inputVersion: provenance.inputVersion,
-    estimatedCostUsd: provenance.estimatedCostUsd
+    ...(typeof provenance.estimatedCostUsd === 'number'
+      ? { estimatedCostUsd: provenance.estimatedCostUsd }
+      : {})
   };
   if (provenance.usage !== undefined) {
     const usage = record(provenance.usage);

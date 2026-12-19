@@ -1,0 +1,121 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+section {
+  height: 100%;
+  color: #eef7ff;
+}
+button {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  height: 100%;
+  padding: 1rem 0.65rem;
+  color: inherit;
+  background: linear-gradient(#193747, #0b202c);
+  border: 1px solid #587b8c;
+  border-radius: 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover,
+button[aria-pressed='true'] {
+  border-color: #ffd27a;
+  box-shadow:
+    inset 0 1px #ffe1a566,
+    0 0 18px #ffd27a22;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #ffe19e;
+  outline-offset: 4px;
+}
+openg7-engine-motor {
+  display: block;
+  width: 100%;
+  --motor-height: 10rem;
+  --motor-width: 15rem;
+  margin-top: auto;
+}
+.owner {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: #ffd27a;
+}
+strong {
+  font-size: 1.15rem;
+  line-height: 1.25;
+  min-height: 2.5em;
+  display: grid;
+  place-items: center;
+}
+.mission {
+  font-size: 0.8rem;
+  color: #bbcede;
+  line-height: 1.5;
+}
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #bbcede;
+}
+button .state {
+  border-top: 1px solid #416174;
+  padding-top: 0.7rem;
+  width: 100%;
+}
+article {
+  border-top: 1px solid #53768b;
+  padding-block: 1rem;
+}
+a {
+  display: inline-block;
+  color: #8ce5ff;
+  padding-block: 0.6rem;
+}
+p {
+  line-height: 1.6;
+}
+li,
+code {
+  overflow-wrap: anywhere;
+}
+@container (max-width: 68rem) {
+  .calendar-machine {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    padding: 1rem;
+    text-align: start;
+  }
+  .calendar-machine openg7-engine-motor {
+    grid-column: 1;
+    grid-row: 1 / 5;
+    margin: 0;
+    --motor-height: 7rem;
+    --motor-width: 10rem;
+  }
+  .calendar-machine > :not(openg7-engine-motor) {
+    grid-column: 2;
+  }
+  .calendar-machine strong {
+    min-height: 0;
+    display: block;
+  }
+  .calendar-machine .state {
+    justify-content: start;
+  }
+}
+@media (forced-colors: active) {
+  button {
+    border-color: ButtonText;
+  }
+}

@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import {
   createCalendarAiRelay,
-  readCalendarAi
+  readCalendarAi,
+  requestCalendarAiReplan
 } from '../../dist/apps/funding-api/src/preflight/calendar-ai.js';
 import { PublicationWorkshopService } from '../../dist/apps/funding-api/src/preflight/workshop.js';
+import { assertPreflightSchema } from '../../dist/apps/funding-api/src/preflight/repository.js';
 import { confirmCalendarReservation } from '../../dist/apps/funding-api/src/preflight/calendar-confirmation.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
 import { approveFixtureSubject } from './support/moderation-fixture.mjs';
@@ -35,7 +38,14 @@ test(
     const { pool } = db;
     let failAfterSubmit = false;
     let duringCalendar = null;
+    let calendarProvenance = {
+      provider: 'mock',
+      model: 'deterministic-v1',
+      simulated: true,
+      estimatedCostUsd: 0
+    };
     const missions = new Map();
+    const sources = new Map();
     const sent = [];
     const client = {
       async notifySourceUpdate() {
@@ -43,9 +53,39 @@ test(
       },
       async submit(mission) {
         sent.push(mission);
+        // PreflightService.submit also deduplicates a source revision across mission/event IDs.
+        const { tenantId, source, workflow, input, constraints } = mission;
+        const key = JSON.stringify([
+          tenantId,
+          source.application,
+          source.subjectType,
+          source.subjectId,
+          source.version,
+          workflow.type,
+          workflow.version
+        ]);
+        const existing = sources.get(key);
+        if (existing) {
+          if (!isDeepStrictEqual({ input, constraints }, existing.content))
+            throw new PreflightClientError('preflight_http_error', false, 409);
+          return {
+            mission: missions.get(existing.id).mission,
+            duplicate: true
+          };
+        }
+        sources.set(key, {
+          id: mission.missionId,
+          content: { input, constraints }
+        });
         if (!missions.has(mission.missionId)) {
           if (mission.workflow.type === 'publication-calendar-preparation-v1') {
             const detail = readyDetail(mission);
+            const provenance = detail.results.find(
+              (r) => r.kind === 'draft'
+            ).provenance;
+            Object.assign(provenance, calendarProvenance);
+            if (!Object.hasOwn(calendarProvenance, 'estimatedCostUsd'))
+              delete provenance.estimatedCostUsd;
             detail.results.find((r) => r.kind === 'draft').output.body =
               JSON.stringify({
                 selections: mission.input.calendarContext.items.map((item) => ({
@@ -85,15 +125,13 @@ test(
         return detail;
       }
     };
-    async function fixture(fixed = false) {
+    async function fixture(fixed = false, channels = ['website', 'facebook']) {
       const id = (
         await pool.query(
           `INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,sponsor_company_name,sponsor_contact_email,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held) VALUES('sponsorship_interest',25000,'CAD','paid',NOW(),'Synthetic calendar partner','private@example.invalid','Synthetic preparation',TRUE,'approved',TRUE) RETURNING id`
         )
       ).rows[0].id;
-      await recordFixtureSponsorshipAgreement(pool, id, {
-        channels: ['website', 'facebook']
-      });
+      await recordFixtureSponsorshipAgreement(pool, id, { channels });
       let fixedAt = null;
       if (fixed) {
         const { publicationDateTimeUtc } =
@@ -184,6 +222,9 @@ test(
     const observation = await readCalendarAi(pool, config.tenantId, first.id);
     assert.equal(observation.jobs[0].state, 'review_ready');
     assert.equal(observation.jobs[0].simulated, true);
+    assert.equal(observation.jobs[0].provider, 'mock');
+    assert.equal(observation.jobs[0].model, 'deterministic-v1');
+    assert.equal(observation.jobs[0].estimatedCostUsd, 0);
     assert.ok(observation.jobs[0].slots.length);
     const requests = sent.filter(
       (m) => m.workflow.type === 'publication-calendar-preparation-v1'
@@ -201,15 +242,38 @@ test(
       0,
       'no delivery or approval'
     );
+    calendarProvenance = {
+      provider: 'cohere',
+      model: 'fixture-cohere-model',
+      simulated: false
+    };
+    const unpriced = await fixture();
+    await tickJob(unpriced.job.id);
+    const unpricedObservation = await readCalendarAi(
+      pool,
+      config.tenantId,
+      unpriced.id
+    );
+    assert.equal(unpricedObservation.jobs[0].provider, 'cohere');
+    assert.equal(unpricedObservation.jobs[0].model, 'fixture-cohere-model');
+    assert.equal(unpricedObservation.jobs[0].simulated, false);
+    assert.equal(unpricedObservation.jobs[0].estimatedCostUsd, null);
+    calendarProvenance = {
+      provider: 'mock',
+      model: 'deterministic-v1',
+      simulated: true,
+      estimatedCostUsd: 0
+    };
     assert.equal(
       (
         await pool.query(
-          "SELECT * FROM admin_audit_log WHERE action='calendar_ai.prepared'"
+          "SELECT * FROM admin_audit_log WHERE action='calendar_ai.prepared' AND entity_id=$1",
+          [first.job.id]
         )
       ).rowCount,
       1
     );
-    const handoff = await fixture();
+    const handoff = await fixture(false, ['website', 'facebook', 'linkedin']);
     await tickJob(handoff.job.id);
     let proposal = (await handoff.workshop.read(handoff.id)).proposal;
     assert.ok(proposal);
@@ -249,18 +313,255 @@ test(
       'review_ready',
       'editorial adoption preserves an unchanged scheduling basis'
     );
-    const slot = planned.slots[0];
-    assert.ok(slot.obligationId);
-    const input = {
+    const oldSlot = planned.slots.find(
+      (candidate) => candidate.feedId === 'openg7:facebook'
+    );
+    const siblingSlot = planned.slots.find(
+      (candidate) => candidate.feedId === 'openg7:linkedin'
+    );
+    assert.ok(oldSlot && siblingSlot);
+    const replanInput = {
       contributionId: handoff.id,
       jobId: planned.id,
-      obligationId: slot.obligationId,
-      optionId: slot.id,
+      obligationId: oldSlot.obligationId,
+      optionId: oldSlot.id,
       planDigest: planned.planDigest,
       requestId: randomUUID(),
       confirmed: true
     };
+    const originalPlan = (
+      await pool.query('SELECT plan FROM calendar_ai_jobs WHERE id=$1::uuid', [
+        planned.id
+      ])
+    ).rows[0].plan;
+    await pool.query(
+      'UPDATE calendar_ai_jobs SET plan=$2::jsonb WHERE id=$1::uuid',
+      [
+        planned.id,
+        JSON.stringify({
+          ...originalPlan,
+          selections: originalPlan.selections.filter(
+            (selection) => selection.itemId === oldSlot.obligationId
+          )
+        })
+      ]
+    );
+    const malformedPlan = (
+      await readCalendarAi(pool, config.tenantId, handoff.id)
+    ).jobs[0];
+    await assert.rejects(
+      requestCalendarAiReplan(
+        pool,
+        config,
+        {
+          ...replanInput,
+          planDigest: malformedPlan.planDigest,
+          requestId: randomUUID()
+        },
+        'synthetic-admin'
+      ),
+      { code: 'CALENDAR_REPLAN_CONTEXT_INVALID', status: 409 },
+      'calendar validation failures are client conflicts, not transient service outages'
+    );
+    await pool.query(
+      'UPDATE calendar_ai_jobs SET plan=$2::jsonb WHERE id=$1::uuid',
+      [planned.id, JSON.stringify(originalPlan)]
+    );
+    const readHandoff = async () =>
+      (await readCalendarAi(pool, config.tenantId, handoff.id)).jobs[0];
+    for (const mode of ['rejected', 'exhausted']) {
+      const failed = { ...replanInput, requestId: randomUUID() };
+      await requestCalendarAiReplan(pool, config, failed, 'synthetic-admin');
+      if (mode === 'exhausted') {
+        await pool.query(
+          "UPDATE calendar_ai_jobs SET attempts=5,state='processing',lease_until=NOW()-INTERVAL '1 minute' WHERE id=$1",
+          [planned.id]
+        );
+      } else {
+        duringCalendar = async () => {
+          throw new PreflightClientError('preflight_http_error', false, 409);
+        };
+      }
+      await tickJob(planned.id);
+      const restored = await readHandoff();
+      assert.equal(restored.state, 'review_ready');
+      assert.equal(
+        restored.errorCode,
+        mode === 'exhausted'
+          ? 'CALENDAR_ATTEMPTS_EXHAUSTED'
+          : 'preflight_http_error'
+      );
+      assert.equal(restored.planDigest, planned.planDigest);
+      assert.deepEqual(restored.slots, planned.slots);
+      assert.equal(restored.provider, planned.provider);
+      await requestCalendarAiReplan(pool, config, failed, 'synthetic-admin');
+      assert.equal(
+        (await readHandoff()).state,
+        'review_ready',
+        'replaying the receipt never requeues an inference'
+      );
+      assert.equal(
+        (
+          await pool.query(
+            "SELECT 1 FROM admin_audit_log WHERE action='calendar_ai.replan_failed' AND metadata->>'requestId'=$1",
+            [failed.requestId]
+          )
+        ).rowCount,
+        1
+      );
+    }
+    let releaseConfirmReads;
+    let confirmReadStarted;
+    const confirmRead = new Promise((resolve) => {
+      confirmReadStarted = resolve;
+    });
+    const confirmContinue = new Promise((resolve) => {
+      releaseConfirmReads = resolve;
+    });
+    const staleConfirmation = confirmCalendarReservation(
+      pool,
+      config.tenantId,
+      { ...replanInput, requestId: randomUUID() },
+      'synthetic-admin',
+      async (db) => {
+        confirmReadStarted();
+        await confirmContinue;
+        return service.feeds(db);
+      }
+    );
+    await confirmRead;
+    let lostReplanCommit = false;
+    const uncertainReplanPool = {
+      query: (...args) => pool.query(...args),
+      async connect() {
+        const db = await pool.connect();
+        return {
+          release: (...args) => db.release(...args),
+          async query(sql, ...args) {
+            const result = await db.query(sql, ...args);
+            if (sql === 'COMMIT' && !lostReplanCommit) {
+              lostReplanCommit = true;
+              throw new Error('Synthetic lost replan commit response');
+            }
+            return result;
+          }
+        };
+      }
+    };
+    await assert.rejects(
+      requestCalendarAiReplan(
+        uncertainReplanPool,
+        config,
+        replanInput,
+        'synthetic-admin'
+      )
+    );
+    assert.equal(lostReplanCommit, true);
+    releaseConfirmReads();
+    await assert.rejects(staleConfirmation, { code: 'CALENDAR_PLAN_CHANGED' });
+    let queued = (
+      await pool.query('SELECT * FROM calendar_ai_jobs WHERE id=$1', [
+        planned.id
+      ])
+    ).rows[0];
+    const remoteMissionId = queued.remote_mission_id;
+    assert.notEqual(remoteMissionId, planned.id);
+    assert.deepEqual(queued.plan, originalPlan);
+    assert.equal(queued.replan_payload.source.subjectId, remoteMissionId);
+    assert.notEqual(
+      queued.replan_payload.source.subjectId,
+      queued.payload.source.subjectId
+    );
+    assert.equal(
+      queued.replan_payload.source.version,
+      queued.payload.source.version
+    );
+    const replanContext = queued.replan_payload.input.calendarContext;
+    assert.ok(
+      replanContext.items
+        .find((item) => item.id === oldSlot.obligationId)
+        .options.every((option) => option.startsAt !== oldSlot.startsAt)
+    );
+    assert.deepEqual(
+      replanContext.items
+        .find((item) => item.id === siblingSlot.obligationId)
+        .options.map((option) => option.startsAt),
+      [siblingSlot.startsAt],
+      'the other channel keeps its exact proposed time'
+    );
+    await requestCalendarAiReplan(pool, config, replanInput, 'synthetic-admin');
+    queued = (
+      await pool.query('SELECT * FROM calendar_ai_jobs WHERE id=$1', [
+        planned.id
+      ])
+    ).rows[0];
+    assert.equal(queued.remote_mission_id, remoteMissionId);
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT * FROM preflight_workshop_requests WHERE request_id=$1',
+          [replanInput.requestId]
+        )
+      ).rowCount,
+      1
+    );
+    failAfterSubmit = true;
+    await tickJob(planned.id);
+    assert.equal((await readHandoff()).state, 'waiting');
+    await pool.query(
+      'UPDATE calendar_ai_jobs SET next_attempt_at=NOW() WHERE id=$1',
+      [planned.id]
+    );
+    await tickJob(planned.id);
+    const replanned = (await readCalendarAi(pool, config.tenantId, handoff.id))
+      .jobs[0];
+    const slot = replanned.slots.find(
+      (candidate) => candidate.obligationId === oldSlot.obligationId
+    );
+    const preservedSlot = replanned.slots.find(
+      (candidate) => candidate.obligationId === siblingSlot.obligationId
+    );
+    assert.ok(slot && preservedSlot);
+    assert.notEqual(slot.startsAt, oldSlot.startsAt);
+    assert.equal(preservedSlot.startsAt, siblingSlot.startsAt);
+    const retries = sent.filter(
+      (mission) => mission.missionId === remoteMissionId
+    );
+    assert.equal(retries.length, 2);
+    assert.deepEqual(retries[0], retries[1]);
+    assert.deepEqual(retries[0], queued.replan_payload);
+    assert.ok(slot.obligationId);
+    const input = {
+      contributionId: handoff.id,
+      jobId: replanned.id,
+      obligationId: slot.obligationId,
+      optionId: slot.id,
+      planDigest: replanned.planDigest,
+      requestId: randomUUID(),
+      confirmed: true
+    };
     const feeds = (db) => service.feeds(db);
+    // A failed second replacement must restore the previous remote identity too.
+    await requestCalendarAiReplan(
+      pool,
+      config,
+      {
+        ...input,
+        requestId: randomUUID(),
+        obligationId: preservedSlot.obligationId,
+        optionId: preservedSlot.id
+      },
+      'synthetic-admin'
+    );
+    duringCalendar = async (detail) => {
+      detail.results.find((r) => r.kind === 'draft').output.body =
+        JSON.stringify({ selections: [] });
+    };
+    await tickJob(replanned.id);
+    const recovered = await readHandoff();
+    assert.equal(recovered.planDigest, input.planDigest);
+    assert.equal(recovered.errorCode, 'CALENDAR_OUTPUT_INVALID');
+    assert.deepEqual(recovered.slots, replanned.slots);
     await assert.rejects(
       confirmCalendarReservation(
         pool,
@@ -325,7 +626,7 @@ test(
       (
         await pool.query(
           'SELECT * FROM calendar_ai_reservations WHERE job_id=$1',
-          [planned.id]
+          [replanned.id]
         )
       ).rowCount,
       1
@@ -340,9 +641,23 @@ test(
       ),
       { code: 'CALENDAR_REQUEST_CONFLICT' }
     );
-    const confirmed = (await readCalendarAi(pool, config.tenantId, handoff.id))
-      .jobs[0].slots[0];
+    const confirmed = (
+      await readCalendarAi(pool, config.tenantId, handoff.id)
+    ).jobs[0].slots.find(
+      (candidate) => candidate.obligationId === slot.obligationId
+    );
     assert.equal(confirmed.reservation.startsAt, slot.startsAt);
+    assert.deepEqual(confirmed.reservation.provenance, calendarProvenance);
+    assert.equal(confirmed.canReplan, false);
+    await assert.rejects(
+      requestCalendarAiReplan(
+        pool,
+        config,
+        { ...input, requestId: randomUUID() },
+        'synthetic-admin'
+      ),
+      { code: 'CALENDAR_ALREADY_CONFIRMED' }
+    );
     await assert.rejects(
       confirmCalendarReservation(
         pool,
@@ -353,6 +668,82 @@ test(
       ),
       { code: 'CALENDAR_ALREADY_CONFIRMED' }
     );
+    async function replanLinkedIn(previous, hasReservation) {
+      const linkedin = previous.slots.find(
+        (s) => s.feedId === 'openg7:linkedin'
+      );
+      await requestCalendarAiReplan(
+        pool,
+        config,
+        {
+          ...input,
+          planDigest: previous.planDigest,
+          obligationId: linkedin.obligationId,
+          optionId: linkedin.id,
+          requestId: randomUUID()
+        },
+        'synthetic-admin'
+      );
+      const readJob = async () =>
+        (await readCalendarAi(pool, config.tenantId, handoff.id)).jobs[0];
+      const checkFacebook = (job) => {
+        const facebook = job.slots.find(
+          (s) => s.obligationId === slot.obligationId
+        );
+        if (hasReservation) {
+          assert.deepEqual(facebook.reservation, confirmed.reservation);
+          assert.equal(facebook.canReplan, false);
+        } else assert.equal(facebook, undefined);
+      };
+      const pending = await readJob();
+      assert.equal(pending.replanObligationId, linkedin.obligationId);
+      assert.equal(pending.planDigest, null);
+      assert.equal(pending.provider, null);
+      assert.equal(
+        pending.obligationIds.includes(slot.obligationId),
+        hasReservation
+      );
+      checkFacebook(pending);
+      await tickJob(previous.id);
+      const next = await readJob();
+      assert.equal(next.state, 'review_ready', next.errorCode);
+      assert.equal(next.replanObligationId, undefined);
+      const choices = sent.at(-1).input.calendarContext.items[0].options;
+      const selection = next.slots.find(
+        (s) => s.obligationId === linkedin.obligationId
+      );
+      assert.equal(
+        selection.selectionContext,
+        choices.length === 1
+          ? 'only'
+          : choices.some(
+                (o) => Date.parse(o.startsAt) < Date.parse(selection.startsAt)
+              )
+            ? 'other'
+            : 'earliest'
+      );
+      assert.deepEqual(
+        sent.at(-1).input.calendarContext.items.map((i) => i.id),
+        [linkedin.obligationId]
+      );
+      assert.notEqual(
+        next.slots.find((s) => s.obligationId === linkedin.obligationId)
+          .startsAt,
+        linkedin.startsAt
+      );
+      checkFacebook(next);
+      return next;
+    }
+    const mockProvenance = calendarProvenance;
+    calendarProvenance = {
+      provider: 'cohere',
+      model: 'fixture-cohere-model',
+      simulated: false
+    };
+    const afterConfirmation = await replanLinkedIn(replanned, true);
+    assert.equal(afterConfirmation.provider, 'cohere');
+    assert.equal(afterConfirmation.estimatedCostUsd, null);
+    calendarProvenance = mockProvenance;
     // Cadence edits after confirmation must not substitute a different execution date.
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{0,1,2,3,4,5,6}',local_time='23:59' WHERE id='openg7:facebook'"
@@ -360,7 +751,7 @@ test(
     await service.prepare('openg7:facebook', 'synthetic-planner');
     const deliveries = (
       await pool.query(
-        `SELECT job.status,job.scheduled_at FROM publication_deliveries job JOIN sponsor_publication_drafts draft ON draft.batch_id=job.batch_id WHERE draft.contribution_id=$1`,
+        `SELECT job.id,job.status,job.scheduled_at FROM publication_deliveries job JOIN sponsor_publication_drafts draft ON draft.batch_id=job.batch_id WHERE draft.contribution_id=$1`,
         [handoff.id]
       )
     ).rows;
@@ -375,6 +766,62 @@ test(
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{2,4}',local_time='10:00' WHERE id='openg7:facebook'"
     );
+    const withDraft = await replanLinkedIn(afterConfirmation, true);
+    await pool.query(
+      `WITH evidence AS (
+        INSERT INTO sponsorship_fulfilment_evidence(obligation_id,contribution_id,obligation_version,channel,target,delivery_id,delivery_version,
+          mode,account_id,provenance,external_post_id,message,source_snapshot,content_fingerprint,delivered_at,actor)
+        VALUES($1,$2,1,'facebook','openg7',$3,1,'live','synthetic','provider_acknowledged','synthetic-post',
+          'Synthetic fulfilment','[]',repeat('a',64),NOW(),'synthetic-admin') RETURNING id)
+       UPDATE sponsorship_obligations SET state='fulfilled',fulfilment_evidence_id=evidence.id FROM evidence WHERE sponsorship_obligations.id=$1`,
+      [slot.obligationId, handoff.id, deliveries[0].id]
+    );
+    await replanLinkedIn(withDraft, false);
+    for (const when of ['before', 'during']) {
+      const stale = await fixture(false, ['website', 'facebook', 'linkedin']);
+      await tickJob(stale.job.id);
+      const read = async () =>
+        (await readCalendarAi(pool, config.tenantId, stale.id)).jobs[0];
+      const before = await read();
+      const target = before.slots.find((s) => s.feedId === 'openg7:facebook');
+      const sibling = before.slots.find((s) => s.feedId === 'openg7:linkedin');
+      await requestCalendarAiReplan(
+        pool,
+        config,
+        {
+          ...replanInput,
+          jobId: before.id,
+          contributionId: stale.id,
+          planDigest: before.planDigest,
+          requestId: randomUUID(),
+          obligationId: target.obligationId,
+          optionId: target.id
+        },
+        'synthetic-admin'
+      );
+      const changeTarget = () =>
+        pool.query(
+          'UPDATE sponsorship_obligations SET version=version+1 WHERE id=$1',
+          [target.obligationId]
+        );
+      if (when === 'before') await changeTarget();
+      else duringCalendar = changeTarget;
+      const count = sent.length;
+      await tickJob(before.id);
+      assert.equal(sent.length - count, when === 'before' ? 0 : 1);
+      const after = await read();
+      assert.equal(after.errorCode, 'CALENDAR_SOURCE_OBSOLETE');
+      assert.equal(after.planDigest, before.planDigest);
+      assert.equal(
+        after.slots.find((s) => s.obligationId === target.obligationId)
+          .obsolete,
+        true
+      );
+      assert.deepEqual(
+        after.slots.find((s) => s.obligationId === sibling.obligationId),
+        sibling
+      );
+    }
     await pool.query(
       'UPDATE fund_contributions SET public_display_consent=FALSE WHERE id=$1',
       [first.id]
@@ -486,6 +933,30 @@ test(
     assert.equal(row.requires_confirmation, false);
     assert.equal(row.state, 'queued');
     assert.equal(row.source_digest, 'legacy');
+    await db.pool.query(
+      await readFile(
+        new URL('080_calendar_ai_provider_provenance.sql', directory),
+        'utf8'
+      )
+    );
+    await assert.rejects(
+      assertPreflightSchema(db.pool),
+      /PREFLIGHT_SCHEMA_REQUIRED/
+    );
+    await db.pool.query(
+      await readFile(new URL('081_calendar_ai_replans.sql', directory), 'utf8')
+    );
+    await assert.rejects(
+      assertPreflightSchema(db.pool),
+      /PREFLIGHT_SCHEMA_REQUIRED/
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('082_calendar_ai_replan_recovery.sql', directory),
+        'utf8'
+      )
+    );
+    await assertPreflightSchema(db.pool);
     assert.equal(
       (await db.pool.query('SELECT * FROM calendar_ai_reservations')).rowCount,
       0

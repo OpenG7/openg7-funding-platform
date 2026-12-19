@@ -10,6 +10,7 @@ import {
 import {
   publicationFeedSettingsSnapshot,
   calendarAiObligationState,
+  matchesSandboxAi,
   type PublicationAutomationState,
   type PublicationDelivery,
   type PublicationFeedId,
@@ -35,6 +36,15 @@ type Phase =
   | 'paused'
   | 'uncertain'
   | 'unavailable';
+interface FlowRun {
+  readonly id: string;
+  read<T>(action: () => Promise<T>): Promise<T>;
+  once(
+    tag: string,
+    action: (requestId: string) => Promise<unknown>
+  ): Promise<void>;
+}
+
 interface Checkpoint {
   version: 1;
   id: string;
@@ -79,7 +89,11 @@ export class AdminSandboxFlowService {
       .filter(
         (s) =>
           s.state === 'reserved' &&
-          s.job?.simulated === true &&
+          s.job &&
+          matchesSandboxAi(
+            this.sandbox.preflightProvider(),
+            s.slot?.reservation?.provenance ?? s.job
+          ) &&
           s.slot?.publicationFormat === 'individual_text' &&
           s.slot?.reservation
       );
@@ -110,21 +124,21 @@ export class AdminSandboxFlowService {
       this.checkpoint()?.contributionId ===
         this.sandbox.journey()?.contributionId && !!this.checkpoint()
   );
+  private readonly calendarReady = computed(() =>
+    feeds.every((feed) =>
+      this.calendarReservations().some((s) => s.slot?.feedId === feed)
+    )
+  );
   readonly steps = computed(() => [
     { id: 'payment', done: this.bound() && !!this.sandbox.journey() },
     { id: 'profile', done: this.profileReady() },
     { id: 'review', done: this.reviewReady() },
     { id: 'preflight', done: !!this.adopted() },
-    {
-      id: 'schedule',
-      done: feeds.every((feed) =>
-        this.calendarReservations().some((s) => s.slot?.feedId === feed)
-      )
-    },
+    { id: 'schedule', done: this.calendarReady() },
     {
       id: 'authorization',
       done:
-        this.deliveries().length === 2 &&
+        this.deliveries().length === feeds.length &&
         this.deliveries().every((job) =>
           ['approved', 'publishing', 'published'].includes(job.status)
         )
@@ -132,7 +146,7 @@ export class AdminSandboxFlowService {
     {
       id: 'delivery',
       done:
-        this.deliveries().length === 2 &&
+        this.deliveries().length === feeds.length &&
         this.deliveries().every(
           (job) =>
             job.status === 'published' &&
@@ -142,7 +156,10 @@ export class AdminSandboxFlowService {
     }
   ]);
   readonly percent = computed(() =>
-    Math.floor((this.steps().filter((step) => step.done).length * 100) / 7)
+    Math.floor(
+      (this.steps().filter((step) => step.done).length * 100) /
+        this.steps().length
+    )
   );
   readonly nextUrl = computed(() => {
     const id = this.checkpoint()?.contributionId;
@@ -337,232 +354,7 @@ export class AdminSandboxFlowService {
       await read(() => this.capabilityCheck());
       await read(() => this.sandbox.refreshJourney());
       if (this.sandbox.trackingFailed()) throw new Error('FLOW_UNAVAILABLE');
-      const token = this.admin.getSavedAdminToken();
-      const records = await read(() =>
-        this.admin.getSponsorships(token, { page: 1, pageSize: 10, search: id })
-      );
-      const record = records.items.find((item) => item.id === id);
-      if (
-        !record ||
-        record.payment_status !== 'paid' ||
-        record.amount !== 15 ||
-        record.currency !== 'CAD' ||
-        !record.public_display_consent
-      )
-        throw new Error('FLOW_UNAVAILABLE');
-      const identityDone = !!(
-        record.sponsor_details_submitted_at ||
-        record.sponsor_details_admin_completed_at
-      );
-      this.profileReady.set(
-        identityDone &&
-          !!record.sponsor_public_summary &&
-          !!record.sponsor_public_slug
-      );
-      this.reviewReady.set(
-        record.sponsor_review_status === 'approved' &&
-          this.capability()?.reviewCurrent === true
-      );
-      if (!identityDone) {
-        this.phase.set('profile');
-        await once('profile', (requestId) =>
-          this.admin.updateSponsorshipDetails(token, {
-            contributionId: id,
-            expectedVersion: record.version,
-            requestId,
-            confirmed: true,
-            reason: 'organization_update',
-            companyName: 'Simulation OpenG7 ' + id.slice(0, 8),
-            publicName: 'Simulation OpenG7 ' + id.slice(0, 8),
-            contactName: 'Contact fictif',
-            contactEmail: 'flow-' + id.slice(0, 8) + '@simulation.example.test',
-            websiteUrl: 'https://simulation.example.test'
-          })
-        );
-        return;
-      }
-      if (!record.sponsor_public_summary || !record.sponsor_public_slug) {
-        this.phase.set('profile');
-        await once('presentation', () =>
-          this.admin.updateSponsorshipPublication(token, {
-            contributionId: id,
-            expectedVersion: record.version,
-            publicSlug: record.sponsor_public_slug || 'simulation-' + id,
-            publicSummary:
-              record.sponsor_public_summary ||
-              'Organisation fictive soutenant le développement de l’écosystème OpenG7. Données de simulation uniquement.',
-            feedTarget: 'openg7',
-            feedChannels: ['facebook', 'linkedin'],
-            feedStatus: 'planned'
-          })
-        );
-        return;
-      }
-      if (!this.reviewReady()) {
-        this.phase.set('review');
-        return;
-      }
-      const workshop = await read(() =>
-        this.admin.publicationWorkshop.read(id)
-      );
-      this.workshop.set(workshop);
-      if (!workshop.enabled || workshop.transport?.enabled === false)
-        throw new Error('FLOW_UNAVAILABLE');
-      const adopted = this.adopted();
-      if (!adopted && !workshop.mission && !workshop.proposal) {
-        this.phase.set('preparing');
-        if (workshop.canPrepare)
-          await once('preflight', (requestId) =>
-            this.admin.publicationWorkshop.prepare({
-              contributionId: id,
-              expectedSourceVersion: workshop.sourceVersion,
-              requestId
-            })
-          );
-        return;
-      }
-      if (!adopted) {
-        if (workshop.mission?.delivery === 'uncertain')
-          throw new Error('FLOW_UNCERTAIN');
-        if (
-          workshop.mission?.delivery === 'failed' ||
-          workshop.mission?.status === 'failed'
-        )
-          throw new Error('FLOW_UNAVAILABLE');
-        if (!workshop.proposal) {
-          this.phase.set('preparing');
-          return;
-        }
-        if (
-          workshop.proposal.provenance.simulated !== true ||
-          workshop.proposal.provenance.provider !== 'mock' ||
-          workshop.proposal.obsolete
-        )
-          throw new Error('FLOW_UNAVAILABLE');
-        this.phase.set('adoption');
-        return;
-      }
-      if (
-        adopted.provenance.simulated !== true ||
-        adopted.provenance.provider !== 'mock'
-      )
-        throw new Error('FLOW_UNAVAILABLE');
-      if (
-        !feeds.every((feed) =>
-          this.calendarReservations().some((s) => s.slot?.feedId === feed)
-        )
-      ) {
-        const calendar = workshop.calendarAi;
-        const current =
-          calendar?.jobs.filter((job) => !['obsolete'].includes(job.state)) ??
-          [];
-        if (
-          !calendar?.available ||
-          (calendar.jobs.length > 0 && current.length === 0) ||
-          current.some(
-            (job) => job.simulated === false || job.state === 'blocked'
-          )
-        )
-          throw new Error('FLOW_UNAVAILABLE');
-        this.phase.set(
-          current.some((job) => job.state === 'review_ready')
-            ? 'calendar'
-            : 'calendar_waiting'
-        );
-        return;
-      }
-      // Keep an open human review stable during the periodic observation.
-      if (!['authorization', 'sending'].includes(this.phase()))
-        this.phase.set('scheduling');
-      const state = await read(
-        async () =>
-          (await this.admin.publicationAutomation(undefined, {
-            sponsorshipId: id
-          })) as PublicationAutomationState
-      );
-      if (!state.feeds.every((feed) => feed.mode === 'mock'))
-        throw new Error('FLOW_UNAVAILABLE');
-      for (const feedId of feeds) {
-        const feed = state.feeds.find((item) => item.id === feedId);
-        if (!feed || !feed.configured) throw new Error('FLOW_UNAVAILABLE');
-        if (feed.connection !== 'ready') {
-          await once('check-' + feedId, () =>
-            this.admin.publicationAutomation({ action: 'check', feedId })
-          );
-          return;
-        }
-        if (feed.paused || !feed.autoPrepare) {
-          await once('settings-' + feedId, () =>
-            this.admin.publicationAutomation({
-              action: 'settings',
-              expectedSettings: publicationFeedSettingsSnapshot(feed),
-              settings: {
-                ...publicationFeedSettingsSnapshot(feed),
-                paused: false,
-                autoPrepare: true
-              }
-            })
-          );
-          return;
-        }
-      }
-      if (!state.workerEnabled) {
-        await once('worker', () =>
-          this.admin.publicationAutomation({
-            action: 'worker',
-            enabled: true,
-            version: state.workerVersion,
-            confirmation: 'enable-worker'
-          })
-        );
-        return;
-      }
-      const jobs = feeds.flatMap((feedId) =>
-        state.deliveries
-          .filter(
-            (job) =>
-              job.feedId === feedId &&
-              job.publicationFormat === 'individual_text' &&
-              job.status !== 'cancelled' &&
-              job.sponsors.length === 1 &&
-              job.sponsors[0]?.id === id
-          )
-          .slice(0, 1)
-      );
-      if (
-        jobs.some(
-          (job) =>
-            job.mode !== 'mock' ||
-            ['uncertain', 'blocked', 'rejected'].includes(job.status)
-        )
-      )
-        throw new Error('FLOW_UNCERTAIN');
-      this.deliveries.set(jobs);
-      if (jobs.length !== 2) return; // Native planner owns creation and obligation binding.
-      if (
-        jobs.some(
-          (job) =>
-            !this.calendarReservations().some(
-              (s) =>
-                s.slot?.feedId === job.feedId &&
-                s.slot.reservation?.startsAt === job.scheduledAt
-            )
-        )
-      )
-        throw new Error('FLOW_UNAVAILABLE');
-      if (jobs.some((job) => job.status === 'draft')) {
-        this.phase.set('authorization');
-        return;
-      }
-      if (
-        jobs.every((job) => job.status === 'published' && !!job.externalPostId)
-      ) {
-        this.phase.set('complete');
-        this.active.set(false);
-        this.accepted.set(false);
-        return;
-      }
-      this.phase.set('sending');
+      await this.advanceProfile({ id, read, once });
     } catch (error) {
       if (generation === this.generation && session === this.session()) {
         this.phase.set(
@@ -577,5 +369,250 @@ export class AdminSandboxFlowService {
       if (generation === this.generation && session === this.session())
         this.busy.set(false);
     }
+  }
+
+  private async advanceProfile(run: FlowRun): Promise<void> {
+    const { id, read, once } = run;
+    const token = this.admin.getSavedAdminToken();
+    const records = await read(() =>
+      this.admin.getSponsorships(token, { page: 1, pageSize: 10, search: id })
+    );
+    const record = records.items.find((item) => item.id === id);
+    if (
+      !record ||
+      record.payment_status !== 'paid' ||
+      record.amount !== 15 ||
+      record.currency !== 'CAD' ||
+      !record.public_display_consent
+    )
+      throw new Error('FLOW_UNAVAILABLE');
+    const identityDone = !!(
+      record.sponsor_details_submitted_at ||
+      record.sponsor_details_admin_completed_at
+    );
+    this.profileReady.set(
+      identityDone &&
+        !!record.sponsor_public_summary &&
+        !!record.sponsor_public_slug
+    );
+    this.reviewReady.set(
+      record.sponsor_review_status === 'approved' &&
+        this.capability()?.reviewCurrent === true
+    );
+    if (!identityDone) {
+      this.phase.set('profile');
+      await once('profile', (requestId) =>
+        this.admin.updateSponsorshipDetails(token, {
+          contributionId: id,
+          expectedVersion: record.version,
+          requestId,
+          confirmed: true,
+          reason: 'organization_update',
+          companyName: 'Simulation OpenG7 ' + id.slice(0, 8),
+          publicName: 'Simulation OpenG7 ' + id.slice(0, 8),
+          contactName: 'Contact fictif',
+          contactEmail: 'flow-' + id.slice(0, 8) + '@simulation.example.test',
+          websiteUrl: 'https://simulation.example.test'
+        })
+      );
+      return;
+    }
+    if (!record.sponsor_public_summary || !record.sponsor_public_slug) {
+      this.phase.set('profile');
+      await once('presentation', () =>
+        this.admin.updateSponsorshipPublication(token, {
+          contributionId: id,
+          expectedVersion: record.version,
+          publicSlug: record.sponsor_public_slug || 'simulation-' + id,
+          publicSummary:
+            record.sponsor_public_summary ||
+            'Organisation fictive soutenant le développement de l’écosystème OpenG7. Données de simulation uniquement.',
+          feedTarget: 'openg7',
+          feedChannels: ['facebook', 'linkedin'],
+          feedStatus: 'planned'
+        })
+      );
+      return;
+    }
+    if (!this.reviewReady()) {
+      this.phase.set('review');
+      return;
+    }
+    return this.advanceWorkshop(run);
+  }
+
+  private async advanceWorkshop(run: FlowRun): Promise<void> {
+    const { id, read, once } = run;
+    const workshop = await read(() => this.admin.publicationWorkshop.read(id));
+    this.workshop.set(workshop);
+    if (!workshop.enabled || workshop.transport?.enabled === false)
+      throw new Error('FLOW_UNAVAILABLE');
+    const adopted = this.adopted();
+    if (!adopted && !workshop.mission && !workshop.proposal) {
+      this.phase.set('preparing');
+      if (workshop.canPrepare)
+        await once('preflight', (requestId) =>
+          this.admin.publicationWorkshop.prepare({
+            contributionId: id,
+            expectedSourceVersion: workshop.sourceVersion,
+            requestId
+          })
+        );
+      return;
+    }
+    if (!adopted) {
+      if (workshop.mission?.delivery === 'uncertain')
+        throw new Error('FLOW_UNCERTAIN');
+      if (
+        workshop.mission?.delivery === 'failed' ||
+        workshop.mission?.status === 'failed'
+      )
+        throw new Error('FLOW_UNAVAILABLE');
+      if (!workshop.proposal) {
+        this.phase.set('preparing');
+        return;
+      }
+      if (
+        !matchesSandboxAi(
+          this.sandbox.preflightProvider(),
+          workshop.proposal.provenance
+        ) ||
+        workshop.proposal.obsolete
+      )
+        throw new Error('FLOW_UNAVAILABLE');
+      this.phase.set('adoption');
+      return;
+    }
+    if (!matchesSandboxAi(this.sandbox.preflightProvider(), adopted.provenance))
+      throw new Error('FLOW_UNAVAILABLE');
+    if (!this.calendarReady()) {
+      const calendar = workshop.calendarAi;
+      const current =
+        calendar?.jobs.filter((job) => job.state !== 'obsolete') ?? [];
+      if (
+        !calendar?.available ||
+        (calendar.jobs.length > 0 && current.length === 0) ||
+        current.some(
+          (job) =>
+            job.state === 'blocked' ||
+            (job.state === 'review_ready' &&
+              !matchesSandboxAi(this.sandbox.preflightProvider(), job))
+        )
+      )
+        throw new Error('FLOW_UNAVAILABLE');
+      this.phase.set(
+        current.some((job) => job.state === 'review_ready')
+          ? 'calendar'
+          : 'calendar_waiting'
+      );
+      return;
+    }
+    return this.advancePublications(run);
+  }
+
+  private async advancePublications({
+    id,
+    read,
+    once
+  }: FlowRun): Promise<void> {
+    // Keep an open human review stable during the periodic observation.
+    if (!['authorization', 'sending'].includes(this.phase()))
+      this.phase.set('scheduling');
+    const state = await read(
+      async () =>
+        (await this.admin.publicationAutomation(undefined, {
+          sponsorshipId: id
+        })) as PublicationAutomationState
+    );
+    if (!state.feeds.every((feed) => feed.mode === 'mock'))
+      throw new Error('FLOW_UNAVAILABLE');
+    for (const feedId of feeds) {
+      const feed = state.feeds.find((item) => item.id === feedId);
+      if (!feed || !feed.configured) throw new Error('FLOW_UNAVAILABLE');
+      if (feed.connection !== 'ready') {
+        await once('check-' + feedId, () =>
+          this.admin.publicationAutomation({ action: 'check', feedId })
+        );
+        return;
+      }
+      if (feed.paused || !feed.autoPrepare) {
+        await once('settings-' + feedId, () =>
+          this.admin.publicationAutomation({
+            action: 'settings',
+            expectedSettings: publicationFeedSettingsSnapshot(feed),
+            settings: {
+              ...publicationFeedSettingsSnapshot(feed),
+              paused: false,
+              autoPrepare: true
+            }
+          })
+        );
+        return;
+      }
+    }
+    if (!state.workerEnabled) {
+      await once('worker', () =>
+        this.admin.publicationAutomation({
+          action: 'worker',
+          enabled: true,
+          version: state.workerVersion,
+          confirmation: 'enable-worker'
+        })
+      );
+      return;
+    }
+    this.observeDeliveries(id, state);
+  }
+
+  private observeDeliveries(
+    id: string,
+    state: PublicationAutomationState
+  ): void {
+    const jobs = feeds.flatMap((feedId) =>
+      state.deliveries
+        .filter(
+          (job) =>
+            job.feedId === feedId &&
+            job.publicationFormat === 'individual_text' &&
+            job.status !== 'cancelled' &&
+            job.sponsors.length === 1 &&
+            job.sponsors[0]?.id === id
+        )
+        .slice(0, 1)
+    );
+    if (
+      jobs.some(
+        (job) =>
+          job.mode !== 'mock' ||
+          ['uncertain', 'blocked', 'rejected'].includes(job.status)
+      )
+    )
+      throw new Error('FLOW_UNCERTAIN');
+    this.deliveries.set(jobs);
+    if (jobs.length !== feeds.length) return; // Native planner owns creation and obligation binding.
+    if (
+      jobs.some(
+        (job) =>
+          !this.calendarReservations().some(
+            (s) =>
+              s.slot?.feedId === job.feedId &&
+              s.slot.reservation?.startsAt === job.scheduledAt
+          )
+      )
+    )
+      throw new Error('FLOW_UNAVAILABLE');
+    if (jobs.some((job) => job.status === 'draft')) {
+      this.phase.set('authorization');
+      return;
+    }
+    if (
+      jobs.every((job) => job.status === 'published' && !!job.externalPostId)
+    ) {
+      this.phase.set('complete');
+      this.active.set(false);
+      this.accepted.set(false);
+      return;
+    }
+    this.phase.set('sending');
   }
 }

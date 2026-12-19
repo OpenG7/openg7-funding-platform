@@ -75,8 +75,8 @@ export type AdminIconName = keyof typeof paths;
   template: `
     <svg
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
+      [attr.fill]="filled() ? 'currentColor' : 'none'"
+      [attr.stroke]="filled() ? 'none' : 'currentColor'"
       stroke-width="1.7"
       stroke-linecap="round"
       stroke-linejoin="round"
@@ -102,6 +102,7 @@ export type AdminIconName = keyof typeof paths;
   ]
 })
 export class AdminIconComponent {
+  readonly filled = input(false);
   readonly name = input.required<AdminIconName>();
   readonly paths = paths;
 }

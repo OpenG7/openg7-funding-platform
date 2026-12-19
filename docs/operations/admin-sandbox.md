@@ -2,8 +2,9 @@
 
 La sandbox ouvre une seconde installation locale : vraie API OpenG7, PostgreSQL
 privé, Checkout Stripe simulé, courriels capturés et publications
-sociales simulées. Elle ne lit pas `.env` et ne rejoint pas l'installation locale
-habituelle. Ses paiements et justificatifs sont uniquement synthétiques.
+sociales simulées. Elle ignore le `.env` de Funding et reste séparée de
+l’installation habituelle. Seul le profil Cohere peut utiliser la clé du
+`.env` de Preflight. Les paiements et justificatifs sont uniquement synthétiques.
 
 ## Démarrer et se connecter
 
@@ -143,20 +144,50 @@ habituelle, mais y affiche seulement la commande de lancement : les données
 fictives sont créées exclusivement dans le bac à sable séparé. Sa lampe indique
 uniquement la confirmation du paiement fictif, jamais la réussite des autres moteurs.
 
-Pour inclure la préparation Preflight dans ce bac à sable :
+Le raccourci `yarn 6` utilise **Cohere** pour la préparation Preflight et
+Calendrier AI. Les inférences externes peuvent être facturées dès que le
+connecteur traite une tâche. Utiliser uniquement des données synthétiques.
+Les paiements et les diffusions sociales restent simulés.
+
+Si `COHERE_API_KEY` contient déjà la clé dans `../openg7-preflight/.env`,
+lancer simplement la commande depuis Funding.
 
 ```sh
 yarn 6
 ```
 
-Ce raccourci utilise `../openg7-preflight`, le dépôt voisin de Funding. Pour un
-autre emplacement : `yarn sandbox:admin --preflight-root "C:/chemin/openg7-preflight"`.
+Le lanceur extrait uniquement la valeur littérale de `COHERE_API_KEY` sans
+exécuter le fichier ni charger les autres variables dans l’environnement.
+Il monte une copie privée temporaire de cette clé dans le worker, puis la
+supprime à l’arrêt ou en cas d’échec du lancement. Modifier le fichier source
+invalide la réutilisation de la session au prochain lancement.
+
+Pour choisir un autre fichier contenant uniquement la clé, indiquer son chemin
+absolu hors des deux dépôts (droits `0600` sous Linux). L’option
+`--cohere-key-file` a priorité sur `SANDBOX_PREFLIGHT_COHERE_KEY_FILE` dans
+le terminal, puis sur le `.env` de Preflight. Un fichier explicite invalide
+arrête le lancement. Les tarifs sont facultatifs et le coût reste inconnu
+s’ils sont incomplets.
+
+Pour retrouver la sandbox simulée sans clé ni appel à Cohere, utiliser
+la commande suivante.
+
+```sh
+yarn 6 --preflight-mock
+```
+
+Les deux profils utilisent `../openg7-preflight`, le dépôt voisin de Funding.
+Chacun conserve ses propres données et ports. Les options `--verify`,
+`--cleanup-only` et `--cleanup-stopped` n’utilisent jamais Cohere.
+Pour un autre emplacement, utiliser
+`yarn sandbox:admin --preflight-root "C:/chemin/openg7-preflight"` et ajouter
+`--preflight-cohere` pour sélectionner Cohere.
 Les chemins relatifs sont résolus depuis le dépôt Funding; les chemins absolus
 restent acceptés. Sous Windows, utiliser `/` pour les chemins dans les scripts Yarn.
 Le dépôt choisi doit contenir son `package.json` OpenG7 Preflight et son `Dockerfile`.
 Le lanceur construit ce checkout
 sans le modifier et ajoute API, worker, identité signée locale et PostgreSQL privé
-Preflight au même projet jetable. L’IA est simulée, sans fournisseur IA externe.
+Preflight au même projet.
 Le relais Funding `preflight-connector` est démarré avec le transport éditorial
 unifié, en pause (`PREFLIGHT_ENABLED=false`, `PREFLIGHT_CONTROL_ENABLED=true`).
 Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire choisit
@@ -213,7 +244,7 @@ examine les trois textes et adopte la proposition directement dans Simulation,
 avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
 source, une nouvelle revue du contenu est exigée par la politique native. Le guide
 attend ensuite le Calendrier AI. La personne confirme séparément les deux
-créneaux individuels simulés dans la chaîne affichée. Les créneaux collectifs
+créneaux individuels proposés dans la chaîne affichée. Les créneaux collectifs
 conservent leur propre suivi dans les espaces complets; leur confirmation ne
 termine pas cette étape du guide. Une proposition prête ne suffit pas :
 sans réservation confirmée, Publications reste en attente. Le guide vérifie les
@@ -393,8 +424,9 @@ sont pas choisies arbitrairement comme session précédente. Leur rattrapage res
 celui décrit ci-dessus. `--cleanup-only` ne remplace aucune session et `--verify`
 conserve une recette indépendante, sans lecteur concurrent de l'entrée standard.
 
-Si le nettoyage échoue, le lanceur conserve ses fichiers temporaires et signale
-leur emplacement. Vérifier le projet `og7-acceptance-…` affiché au démarrage avant
+Si le nettoyage échoue, le lanceur conserve les fichiers de diagnostic et signale
+leur emplacement. La copie de la clé Cohere est supprimée séparément.
+Vérifier le projet `og7-acceptance-…` affiché au démarrage avant
 toute reprise manuelle ; ne pas lancer une suppression globale Docker.
 
 Le manifeste `/openg7-sandbox.json` annonce seulement la capacité de présentation

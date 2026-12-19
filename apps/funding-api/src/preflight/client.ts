@@ -265,11 +265,17 @@ export class PreflightClient {
     throw new PreflightClientError('preflight_authentication_failed');
   }
   async submit(mission: PreflightMission) {
+    const workflowMatchesSource =
+      (mission.source.subjectType === 'sponsorship-commitment' &&
+        mission.workflow.type === 'sponsorship-preparation-v1') ||
+      (mission.source.subjectType === 'publication-calendar' &&
+        mission.workflow.type === 'publication-calendar-preparation-v1');
     if (
       mission.tenantId !== this.config.tenantId ||
       mission.schemaVersion !== '1.0' ||
       mission.source.application !== 'funding-platform' ||
-      mission.source.subjectType !== 'sponsorship-commitment'
+      mission.workflow.version !== '1.0' ||
+      !workflowMatchesSource
     )
       throw new PreflightClientError('preflight_scope_mismatch');
     const body = record(await this.api('POST', '/missions', mission));

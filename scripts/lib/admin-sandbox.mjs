@@ -1,7 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import {
+  lstat,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
+import { parseEnv } from 'node:util';
 
 import {
   acceptanceEnvironment,
@@ -65,12 +74,16 @@ export function listenForSandboxStop(
 }
 
 /** Public presentation capability only; it contains no credential or financial fact. */
-export function sandboxManifest({ preflight = false } = {}) {
+export function sandboxManifest({
+  preflight = false,
+  preflightCohere = false
+} = {}) {
   return {
     version: 1,
     enabled: true,
     stripeBasePath: '/__sandbox/stripe',
-    ...(preflight ? { preflight: true } : {})
+    ...(preflight ? { preflight: true } : {}),
+    ...(preflight && preflightCohere ? { preflightProvider: 'cohere' } : {})
   };
 }
 
@@ -88,7 +101,9 @@ export async function sandboxPreflightRoot(requested) {
   return root;
 }
 
-function sandboxComposeFiles(root, preflight, persistent) {
+function sandboxComposeFiles(root, preflight, persistent, preflightCohere) {
+  if (preflightCohere && !preflight)
+    throw new Error('The Cohere profile requires --preflight-root.');
   return [
     join(root, 'docker-compose.acceptance.yml'),
     ...(preflight
@@ -99,16 +114,159 @@ function sandboxComposeFiles(root, preflight, persistent) {
     ...(persistent ? [join(root, 'docker-compose.sandbox-storage.yml')] : []),
     ...(persistent && preflight
       ? [join(root, 'docker-compose.sandbox-preflight-storage.yml')]
+      : []),
+    ...(preflightCohere
+      ? [join(root, 'docker-compose.sandbox-preflight-cohere.yml')]
       : [])
   ];
 }
 
+function isWithinDirectory(directory, file) {
+  const path = relative(directory, file);
+  return (
+    path === '' ||
+    (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path))
+  );
+}
+
+/** Only the interactive yarn 6 shortcut defaults to external inference. */
+export function sandboxPreflightProfile(args, keyFile, env) {
+  const mockOnly = [
+    '--verify',
+    '--cleanup-only',
+    '--cleanup-stopped',
+    '--preflight-mock'
+  ].some((flag) => args.includes(flag));
+  if (mockOnly && args.includes('--preflight-cohere'))
+    throw new Error(
+      'The requested sandbox mode cannot use --preflight-cohere.'
+    );
+  const preflightCohere =
+    !mockOnly &&
+    (args.includes('--preflight-cohere') ||
+      args.includes('--preflight-cohere-default'));
+  if (!preflightCohere && keyFile !== undefined)
+    throw new Error('--cohere-key-file requires the Cohere profile.');
+  return {
+    preflightCohere,
+    cohereKeyFileRequested: preflightCohere
+      ? (keyFile ?? env.SANDBOX_PREFLIGHT_COHERE_KEY_FILE)
+      : undefined
+  };
+}
+
+/** A provider key stays in a local file outside both source checkouts. */
+export async function sandboxCohereKeyFile(requested, { root, preflightRoot }) {
+  if (typeof requested !== 'string' || !isAbsolute(requested))
+    throw new Error('--cohere-key-file requires an absolute local file path.');
+  const path = resolve(requested);
+  let stat;
+  let file;
+  try {
+    stat = await lstat(path);
+    file = await realpath(path);
+  } catch {
+    throw new Error('The Cohere key file is unavailable.');
+  }
+  if (
+    !stat.isFile() ||
+    stat.isSymbolicLink() ||
+    stat.size < 1 ||
+    stat.size > 16_384
+  )
+    throw new Error('The Cohere key file must be a regular file under 16 KiB.');
+  if (process.platform !== 'win32' && (stat.mode & 0o077) !== 0)
+    throw new Error('The Cohere key file must be readable only by its owner.');
+  const repositories = await Promise.all(
+    [root, preflightRoot]
+      .filter(Boolean)
+      .map((directory) => realpath(directory))
+  );
+  if (repositories.some((directory) => isWithinDirectory(directory, file)))
+    throw new Error('Keep the Cohere key file outside both source checkouts.');
+  return file;
+}
+
+/** Extract one literal credential without evaluating or exporting Preflight's environment. */
+async function preflightCohereKey(source) {
+  try {
+    const stat = await lstat(source);
+    if (stat.isFile() && !stat.isSymbolicLink()) {
+      const value = parseEnv(
+        (await readFile(source, 'utf8'))
+          .replace(/^\uFEFF/, '')
+          .replaceAll('\r\n', '\n')
+      ).COHERE_API_KEY?.trim();
+      if (
+        value &&
+        Buffer.byteLength(value) <= 16_384 &&
+        !/[\s\p{Cc}$'"`]/u.test(value)
+      )
+        return value;
+    }
+  } catch {
+    // Never propagate parser diagnostics, file contents or private paths.
+  }
+  throw new Error(
+    'Clé Cohere absente ou invalide. Vérifiez COHERE_API_KEY dans le .env de Preflight, SANDBOX_PREFLIGHT_COHERE_KEY_FILE ou --cohere-key-file. Pour la simulation, utilisez yarn 6 --preflight-mock.'
+  );
+}
+
+/** Keep the disposable secret independent of any retained diagnostic files. */
+export async function withSandboxCohereKey(
+  { root, preflightRoot, preflightCohere, cohereKeyFileRequested },
+  launch
+) {
+  if (!preflightCohere) return launch({});
+  if (cohereKeyFileRequested !== undefined) {
+    const file = await sandboxCohereKeyFile(cohereKeyFileRequested, {
+      root,
+      preflightRoot
+    });
+    return launch({ cohereKeyFile: file, cohereSourceFile: file });
+  }
+
+  const cohereSourceFile = join(preflightRoot, '.env');
+  const key = await preflightCohereKey(cohereSourceFile);
+  const directory = await mkdtemp(join(tmpdir(), 'og7-cohere-'));
+  try {
+    const privateDir = await realpath(directory);
+    for (const checkout of [root, preflightRoot]) {
+      if (isWithinDirectory(await realpath(checkout), privateDir))
+        throw new Error(
+          'Keep the temporary Cohere secret outside both source checkouts.'
+        );
+    }
+    const cohereKeyFile = join(privateDir, 'cohere.key');
+    await writeFile(cohereKeyFile, key, { flag: 'wx', mode: 0o600 });
+    return await launch({ cohereKeyFile, cohereSourceFile });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 /** Reuse the sanitized acceptance environment, never a local application's .env. */
 export function sandboxEnvironment(options) {
-  const { manifestFile, nginxFile, preflightRoot, persistent, ...acceptance } =
-    options;
+  const {
+    manifestFile,
+    nginxFile,
+    preflightRoot,
+    persistent,
+    preflightCohere = false,
+    cohereKeyFile,
+    cohereModel,
+    cohereInputPricePerMillion,
+    cohereOutputPricePerMillion,
+    ...acceptance
+  } = options;
   if (preflightRoot !== undefined && !isAbsolute(preflightRoot))
     throw new Error('Preflight checkout must be absolute.');
+  if (preflightCohere && (!preflightRoot || !isAbsolute(cohereKeyFile ?? '')))
+    throw new Error(
+      'The Cohere profile requires Preflight and a local key file.'
+    );
+  if (!preflightCohere && cohereKeyFile !== undefined)
+    throw new Error('A Cohere key file requires the explicit Cohere profile.');
   if (
     ![manifestFile, nginxFile].every(
       (path) => typeof path === 'string' && isAbsolute(path)
@@ -122,12 +280,35 @@ export function sandboxEnvironment(options) {
     COMPOSE_FILE: sandboxComposeFiles(
       acceptance.root,
       !!preflightRoot,
-      persistent
+      persistent,
+      preflightCohere
     ).join(delimiter),
     ...(preflightRoot
       ? {
           ACCEPTANCE_PREFLIGHT_ROOT: preflightRoot,
           OPENG7_PREFLIGHT_ACCEPTANCE: '1'
+        }
+      : {}),
+    ...(preflightCohere
+      ? {
+          SANDBOX_PREFLIGHT_COHERE_KEY_FILE: cohereKeyFile,
+          ...(cohereModel
+            ? { SANDBOX_PREFLIGHT_COHERE_MODEL: cohereModel }
+            : {}),
+          ...(cohereInputPricePerMillion !== undefined
+            ? {
+                SANDBOX_PREFLIGHT_COHERE_INPUT_PRICE_PER_MILLION: String(
+                  cohereInputPricePerMillion
+                )
+              }
+            : {}),
+          ...(cohereOutputPricePerMillion !== undefined
+            ? {
+                SANDBOX_PREFLIGHT_COHERE_OUTPUT_PRICE_PER_MILLION: String(
+                  cohereOutputPricePerMillion
+                )
+              }
+            : {})
         }
       : {}),
     COMPOSE_PATH_SEPARATOR: delimiter,
@@ -201,7 +382,8 @@ export function sandboxComposeArgs({
   project,
   envFile,
   preflight = false,
-  persistent = false
+  persistent = false,
+  preflightCohere = false
 }) {
   if (!/^og7-acceptance-[a-f0-9-]+$/.test(project))
     throw new Error('Invalid sandbox project.');
@@ -213,10 +395,12 @@ export function sandboxComposeArgs({
     project,
     '--env-file',
     envFile,
-    ...sandboxComposeFiles(root, preflight, persistent).flatMap((file) => [
-      '--file',
-      file
-    ])
+    ...sandboxComposeFiles(
+      root,
+      preflight,
+      persistent,
+      preflightCohere
+    ).flatMap((file) => ['--file', file])
   ];
 }
 

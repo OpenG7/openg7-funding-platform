@@ -168,7 +168,7 @@
         <openg7-admin-publication-chain
           [contributionId]="flow.checkpoint()!.contributionId"
           [state]="flow.workshop()"
-          [simulatedOnly]="true"
+          [sandboxProvider]="flow.sandbox.preflightProvider()"
           [publicationFormat]="'individual_text'"
           (changed)="flow.workshop.set($event); flow.advance()"
         />

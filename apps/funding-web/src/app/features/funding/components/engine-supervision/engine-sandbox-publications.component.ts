@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import type {
   EngineRoomSnapshot,
+  SandboxAiProvider,
   PreflightRuntimeStatus
 } from '@openg7/funding-core';
 
@@ -53,6 +54,7 @@ import {
   ]
 })
 export class EngineSandboxPublicationsComponent {
+  readonly sandboxProvider = input.required<SandboxAiProvider>();
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
   readonly refreshToken = input<unknown>();

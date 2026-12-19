@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -15,12 +15,15 @@ import {
   finishSandboxSession,
   listenForSandboxStop,
   sandboxComposeArgs,
+  sandboxCohereKeyFile,
   sandboxEnvironment,
   sandboxLabel,
   sandboxManifest,
+  sandboxPreflightProfile,
   sandboxPreflightRoot,
   sandboxNginxConfiguration,
-  sandboxStages
+  sandboxStages,
+  withSandboxCohereKey
 } from '../scripts/lib/admin-sandbox.mjs';
 
 const root = resolve('.');
@@ -315,6 +318,43 @@ test('optional Preflight stays in the same explicit disposable project with sani
     ...sandboxManifest(),
     preflight: true
   });
+  const cohereKeyFile = join(tmpdir(), 'synthetic-cohere-key');
+  assert.deepEqual(
+    sandboxManifest({ preflight: true, preflightCohere: true, cohereKeyFile }),
+    {
+      ...sandboxManifest({ preflight: true }),
+      preflightProvider: 'cohere'
+    }
+  );
+  const cohereEnv = sandboxEnvironment({
+    ...input,
+    preflightRoot,
+    preflightCohere: true,
+    cohereKeyFile,
+    cohereModel: 'fixture-model',
+    cohereInputPricePerMillion: 0.2
+  });
+  const cohereFiles = [
+    ...files,
+    join(root, 'docker-compose.sandbox-preflight-cohere.yml')
+  ];
+  assert.equal(cohereEnv.COMPOSE_FILE, cohereFiles.join(delimiter));
+  assert.equal(cohereEnv.SANDBOX_PREFLIGHT_COHERE_KEY_FILE, cohereKeyFile);
+  assert.equal(cohereEnv.SANDBOX_PREFLIGHT_COHERE_MODEL, 'fixture-model');
+  assert.equal(
+    cohereEnv.SANDBOX_PREFLIGHT_COHERE_INPUT_PRICE_PER_MILLION,
+    '0.2'
+  );
+  assert.equal(cohereEnv.COHERE_API_KEY, undefined);
+  const cohereArgs = sandboxComposeArgs({
+    ...input,
+    preflight: true,
+    preflightCohere: true
+  });
+  assert.deepEqual(
+    cohereArgs.filter((_, index) => cohereArgs[index - 1] === '--file'),
+    cohereFiles
+  );
   const overlay = await readFile(
     join(root, 'docker-compose.sandbox-preflight.yml'),
     'utf8'
@@ -329,6 +369,235 @@ test('optional Preflight stays in the same explicit disposable project with sani
       overlay,
       new RegExp(`${service}:\\s+labels:\\s+org.openg7.admin-sandbox: 'true'`)
     );
+});
+
+test('yarn 6 selects Cohere for interactive work and isolates verification, cleanup and mock', async () => {
+  const manifest = JSON.parse(
+    await readFile(join(root, 'package.json'), 'utf8')
+  );
+  const command = manifest.scripts['6'].split(' ');
+  assert.deepEqual(command.slice(0, 7), [
+    'node',
+    'scripts/docker-ready.mjs',
+    '--',
+    'node',
+    'scripts/admin-sandbox.mjs',
+    '--preflight-root',
+    '../openg7-preflight'
+  ]);
+  const args = command.slice(7);
+  const file = join(tmpdir(), 'synthetic key');
+  const env = { SANDBOX_PREFLIGHT_COHERE_KEY_FILE: file };
+  assert.deepEqual(sandboxPreflightProfile(args, undefined, env), {
+    preflightCohere: true,
+    cohereKeyFileRequested: file
+  });
+  const override = join(tmpdir(), 'override');
+  assert.equal(
+    sandboxPreflightProfile(args, override, env).cohereKeyFileRequested,
+    override
+  );
+  for (const flags of [
+    [],
+    ...[
+      '--verify',
+      '--cleanup-only',
+      '--cleanup-stopped',
+      '--preflight-mock'
+    ].map((flag) => [...args, flag])
+  ]) {
+    assert.deepEqual(sandboxPreflightProfile(flags, undefined, env), {
+      preflightCohere: false,
+      cohereKeyFileRequested: undefined
+    });
+  }
+  assert.throws(
+    () => sandboxPreflightProfile([...args, '--verify'], file, env),
+    /requires the Cohere profile/
+  );
+  assert.throws(
+    () =>
+      sandboxPreflightProfile(['--preflight-cohere', '--verify'], file, env),
+    /cannot use/
+  );
+});
+
+test('yarn 6 mounts only the Preflight key and removes it after success, reuse or failure', async (t) => {
+  const preflightRoot = await mkdtemp(join(tmpdir(), 'og7-preflight-env-'));
+  t.after(() => rm(preflightRoot, { recursive: true, force: true }));
+  const source = join(preflightRoot, '.env');
+  const content =
+    '\uFEFFOTHER_PRIVATE_SETTING=unrelated\r\nexport COHERE_API_KEY = "synthetic-only" # comment\r\nMODEL=ignored\r\n';
+  await writeFile(source, content);
+  const originalKey = process.env.COHERE_API_KEY;
+  const run = (launch) =>
+    withSandboxCohereKey(
+      { root, preflightRoot, preflightCohere: true },
+      launch
+    );
+  let first;
+  let second;
+  await run(async ({ cohereKeyFile, cohereSourceFile }) => {
+    first = cohereKeyFile;
+    assert.equal(cohereSourceFile, source);
+    assert.notEqual(first, source);
+    assert.equal(await readFile(first, 'utf8'), 'synthetic-only');
+    if (process.platform !== 'win32')
+      assert.equal((await stat(first)).mode & 0o777, 0o600);
+    assert.ok(process.env.COHERE_API_KEY === originalKey);
+    const env = sandboxEnvironment({
+      ...options(),
+      preflightRoot,
+      preflightCohere: true,
+      cohereKeyFile
+    });
+    assert.equal(env.SANDBOX_PREFLIGHT_COHERE_KEY_FILE, first);
+    assert.equal(env.COHERE_API_KEY, undefined);
+    assert.doesNotMatch(JSON.stringify(env), /synthetic-only|unrelated/);
+    await assert.rejects(
+      run(async (other) => {
+        second = other.cohereKeyFile;
+        assert.notEqual(second, first);
+        assert.equal(other.cohereSourceFile, source);
+        throw new Error('fixture launch failure');
+      }),
+      /fixture launch failure/
+    );
+    await assert.rejects(stat(second), { code: 'ENOENT' });
+    assert.equal(await readFile(first, 'utf8'), 'synthetic-only');
+  });
+  await assert.rejects(stat(first), { code: 'ENOENT' });
+  assert.equal(await readFile(source, 'utf8'), content);
+});
+
+test('sandbox keeps explicit key files, ignores dotenv in mock and rejects invalid fallback values', async (t) => {
+  const preflightRoot = await mkdtemp(join(tmpdir(), 'og7-preflight-source-'));
+  const privateDir = await mkdtemp(join(tmpdir(), 'og7-override-'));
+  t.after(() =>
+    Promise.all(
+      [preflightRoot, privateDir].map((dir) =>
+        rm(dir, { recursive: true, force: true })
+      )
+    )
+  );
+  const config = { root, preflightRoot, preflightCohere: true };
+  const file = join(privateDir, 'override.key');
+  await writeFile(file, 'explicit-fixture', { mode: 0o600 });
+  await writeFile(
+    join(preflightRoot, '.env'),
+    'COHERE_API_KEY=synthetic-fallback'
+  );
+  await withSandboxCohereKey(
+    { ...config, cohereKeyFileRequested: file },
+    async ({ cohereKeyFile }) => {
+      assert.equal(await readFile(cohereKeyFile, 'utf8'), 'explicit-fixture');
+    }
+  );
+  assert.equal(await readFile(file, 'utf8'), 'explicit-fixture');
+  await assert.rejects(
+    withSandboxCohereKey(
+      { ...config, cohereKeyFileRequested: join(privateDir, 'missing') },
+      assert.fail
+    ),
+    /unavailable/
+  );
+  for (const value of [
+    '',
+    '"  "',
+    '${MISSING}',
+    '"private-canary\nsecond-line"'
+  ]) {
+    await writeFile(
+      join(preflightRoot, '.env'),
+      'COHERE_API_KEY=' + value + '\nUNRELATED=private-canary'
+    );
+    await assert.rejects(withSandboxCohereKey(config, assert.fail), (error) => {
+      assert.match(error.message, /COHERE_API_KEY/);
+      assert.doesNotMatch(error.message, /private-canary/);
+      return true;
+    });
+  }
+  await withSandboxCohereKey(
+    { ...config, preflightCohere: false },
+    (credential) => assert.deepEqual(credential, {})
+  );
+});
+
+test('yarn 6 refuses a missing key before Docker without reading raw credentials', async (t) => {
+  const checkout = await mkdtemp(join(tmpdir(), 'og7-synthetic-preflight-'));
+  t.after(() => rm(checkout, { recursive: true, force: true }));
+  await writeFile(
+    join(checkout, 'package.json'),
+    JSON.stringify({ name: 'openg7-preflight' })
+  );
+  await writeFile(join(checkout, 'Dockerfile'), 'FROM scratch');
+  await assert.rejects(
+    promisify(execFile)(
+      process.execPath,
+      [
+        'scripts/admin-sandbox.mjs',
+        '--preflight-root',
+        checkout,
+        '--preflight-cohere-default'
+      ],
+      {
+        cwd: root,
+        windowsHide: true,
+        env: { COHERE_API_KEY: 'synthetic-not-a-file', PATH: '' }
+      }
+    ),
+    (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /SANDBOX_PREFLIGHT_COHERE_KEY_FILE/);
+      assert.match(error.stderr, /--preflight-mock/);
+      assert.doesNotMatch(error.stderr, /synthetic-not-a-file/);
+      return true;
+    }
+  );
+});
+
+test('Cohere key files must be local regular files outside both checkouts', async (t) => {
+  const fundingCheckout = await mkdtemp(
+    join(tmpdir(), 'og7-funding-key-test-')
+  );
+  const preflightCheckout = await mkdtemp(
+    join(tmpdir(), 'og7-preflight-key-test-')
+  );
+  const privateDirectory = await mkdtemp(
+    join(tmpdir(), 'og7-private-key-test-')
+  );
+  t.after(async () => {
+    await Promise.all([
+      rm(fundingCheckout, { recursive: true, force: true }),
+      rm(preflightCheckout, { recursive: true, force: true }),
+      rm(privateDirectory, { recursive: true, force: true })
+    ]);
+  });
+  const keyFile = join(privateDirectory, 'cohere.key');
+  const checkoutKey = join(fundingCheckout, 'cohere.key');
+  await writeFile(keyFile, 'synthetic-key', { mode: 0o600 });
+  await writeFile(checkoutKey, 'synthetic-key', { mode: 0o600 });
+  assert.equal(
+    await sandboxCohereKeyFile(keyFile, {
+      root: fundingCheckout,
+      preflightRoot: preflightCheckout
+    }),
+    keyFile
+  );
+  await assert.rejects(
+    sandboxCohereKeyFile(checkoutKey, {
+      root: fundingCheckout,
+      preflightRoot: preflightCheckout
+    }),
+    /outside both source checkouts/
+  );
+  await assert.rejects(
+    sandboxCohereKeyFile('relative-key', {
+      root: fundingCheckout,
+      preflightRoot: preflightCheckout
+    }),
+    /absolute/
+  );
 });
 
 test('Preflight checkout is explicitly validated before any Docker operation', async () => {
@@ -1000,7 +1269,18 @@ test('sandbox CLI help and rejected options run without a Docker daemon or inher
     [['--preflight-root', '--verify'], /requires a local checkout path/],
     // A relative Funding path must resolve before manifest validation, without Docker.
     [['--preflight-root', '.'], /not OpenG7 Preflight/],
-    [['--preflight-root', root], /not OpenG7 Preflight/]
+    [['--preflight-root', root], /not OpenG7 Preflight/],
+    [['--preflight-cohere'], /requires --preflight-root/],
+    [
+      [
+        '--preflight-root',
+        root,
+        '--preflight-cohere',
+        '--cohere-key-file',
+        join(tmpdir(), 'missing-key')
+      ],
+      /not OpenG7 Preflight/
+    ]
   ])
     await assert.rejects(
       execute(process.execPath, ['scripts/admin-sandbox.mjs', ...args], {

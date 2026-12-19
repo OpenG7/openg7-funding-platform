@@ -4,6 +4,7 @@ import type {
   AdminSponsorshipProgress,
   AdminSponsorshipRecord,
   CalendarAiConfirmRequest,
+  CalendarAiReplanRequest,
   PublicationWorkshopState,
   PreflightDeskOrder,
   PreflightDeskResponse,
@@ -1228,6 +1229,124 @@ async function monitorFixtures(
 
 /** The individual monitor reads facts; the existing owners retain all mutations. */
 export function registerPublicationMonitorTests(context: Context): void {
+  test('publication monitor keeps an uncertain calendar replan available after closing and reopening the service drawer', async ({
+    page
+  }) => {
+    const fixture = await monitorFixtures(page, context, 'owner');
+    const commitment = fixture.base.options.progressOverrides.commitment!;
+    const facebook = commitment.obligations.find(
+      (item) => item.channel === 'facebook'
+    )!;
+    const start = '2030-06-03T14:00:00.000Z';
+    const next = '2030-06-04T14:00:00.000Z';
+    const job = {
+      id: '60000000-0000-4000-8000-000000000001',
+      contributionId: id,
+      state: 'review_ready' as const,
+      requiresConfirmation: true,
+      planDigest: 'c'.repeat(64),
+      simulated: true,
+      errorCode: null,
+      obligationIds: [facebook.id],
+      slots: [
+        {
+          id: 'facebook-option',
+          obligationId: facebook.id,
+          feedId: 'openg7:facebook' as const,
+          publicationFormat: 'collective_text' as const,
+          startsAt: start,
+          timezone: 'America/Toronto',
+          reason: 'Initial permitted option',
+          canReplan: true
+        }
+      ]
+    };
+    fixture.state.value = {
+      ...fixture.state.value,
+      calendarAi: { available: true, partial: false, jobs: [job] }
+    };
+    const requests: CalendarAiReplanRequest[] = [];
+    let replanned = false;
+    await page.route(
+      '**/api/admin/sponsorships/publication-workshop/calendar/replan',
+      async (route) => {
+        const request = route
+          .request()
+          .postDataJSON() as CalendarAiReplanRequest;
+        requests.push(request);
+        if (requests.length === 1) return route.abort('failed');
+        expect(request).toEqual(requests[0]);
+        replanned = true;
+        fixture.state.value = {
+          ...fixture.state.value,
+          calendarAi: {
+            available: true,
+            partial: false,
+            jobs: [
+              {
+                ...job,
+                slots: job.slots.map((slot) => ({
+                  ...slot,
+                  id: 'facebook-new-option',
+                  startsAt: next,
+                  reason: 'New AI proposal',
+                  canReplan: false
+                }))
+              }
+            ]
+          }
+        };
+        return route.fulfill({
+          json: {
+            ...fixture.state.value,
+            calendarAi: {
+              available: true,
+              partial: false,
+              jobs: [
+                {
+                  ...job,
+                  state: 'queued',
+                  slots: [],
+                  planDigest: null,
+                  simulated: null
+                }
+              ]
+            }
+          }
+        });
+      }
+    );
+    await page.goto(context.path('publication'));
+    const row = monitor(page).locator(
+      `[data-og7="publication-service"][data-og7-id="${facebook.id}"]`
+    );
+    const opener = row.locator('[data-og7="publication-service-details"]');
+    await opener.click();
+    const dialog = page.getByRole('dialog');
+    const calendar = dialog.locator('[data-og7="publication-detail-calendar"]');
+    await calendar.locator(':scope > summary').click();
+    const chain = calendar.locator('[data-og7="publication-chain"]');
+    await chain.locator('[data-og7="calendar-replan"]').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(
+      chain.locator('[data-og7="calendar-reconcile"]')
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(row).toContainText('Résultat à vérifier');
+    await opener.click();
+    await expect(calendar).toBeVisible();
+    await calendar.locator(':scope > summary').click();
+    await expect(
+      chain.locator('[data-og7="calendar-reconcile"]')
+    ).toBeVisible();
+    await chain.locator('[data-og7="calendar-reconcile"]').click();
+    await expect(chain.locator('time')).toHaveAttribute('datetime', next);
+    expect(replanned).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(fixture.writes).toHaveLength(0);
+  });
+
   test('publication workspace keeps service selection and focus while docking, switching services and resizing', async ({
     page
   }, info) => {

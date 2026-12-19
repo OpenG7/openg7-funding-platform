@@ -1,0 +1,103 @@
+<section data-og7="engine-calendar-ai" [attr.aria-label]="t('title')">
+  @if (!detailsOnly()) {
+    <button
+      type="button"
+      class="calendar-machine"
+      [attr.aria-pressed]="selected()"
+      aria-controls="room-inspector"
+      (click)="inspected.emit()"
+    >
+      <span class="owner">AI</span>
+      <strong>{{ t('title') }}</strong>
+      <span class="mission">{{ t('mission') }}</span>
+      <openg7-engine-motor symbol="AI" [state]="motorState()" />
+      <span class="state"
+        ><openg7-status-light [tone]="tone()" />{{
+          t('states.' + status())
+        }}</span
+      >
+    </button>
+  } @else {
+    <div id="calendar-ai-proposals">
+      <p class="state">
+        <openg7-status-light [tone]="tone()" />{{ t('states.' + status()) }}
+      </p>
+      <p>{{ t('help') }}</p>
+      @for (job of observation()?.jobs ?? []; track job.id) {
+        <article>
+          <p>
+            {{ t('states.' + job.state) }} ·
+            {{
+              job.simulated === true
+                ? t('simulation')
+                : job.simulated === false
+                  ? t('inference')
+                  : t('notObserved')
+            }}
+          </p>
+          @if (job.provider) {
+            <p>
+              {{ t('provider') }}: <code>{{ job.provider }}</code>
+              @if (job.model) {
+                / <code>{{ job.model }}</code>
+              }
+            </p>
+          }
+          @if (job.estimatedCostUsd === null) {
+            <p>{{ t('costUnknown') }}</p>
+          } @else if (job.estimatedCostUsd !== undefined) {
+            <p>
+              {{ t('estimatedCost') }}:
+              {{ cost(job.estimatedCostUsd) }}
+            </p>
+          }
+          @if (job.errorCode) {
+            <p>
+              {{
+                t(job.state === 'review_ready' ? 'replanRetained' : 'blocked')
+              }}
+              <code>{{ job.errorCode }}</code>
+            </p>
+          }
+          @if (job.slots.length) {
+            <ul>
+              @for (slot of job.slots; track slot.obligationId ?? slot.id) {
+                <li>
+                  @let feed = destination(slot.feedId);
+                  @if (slot.reservation?.provenance; as origin) {
+                    <span
+                      >{{ origin.provider ?? t('notObserved') }}
+                      {{ origin.model }}</span
+                    >
+                  }
+                  <details>
+                    <summary>
+                      {{ feed.platform }} · {{ feed.account }} ·
+                      {{
+                        date(
+                          slot.reservation?.startsAt ?? slot.startsAt,
+                          slot.timezone
+                        )
+                      }}
+                    </summary>
+                    <p dir="auto">{{ slot.reason }}</p>
+                  </details>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      } @empty {
+        @if (observation()?.available && !stale()) {
+          <p>{{ t('empty') }}</p>
+        }
+      }
+      @if (observation()?.partial) {
+        <p>{{ t('partial') }}</p>
+      }
+      <a routerLink="/admin/fundraiser/publications/calendar">{{
+        t('openCalendar')
+      }}</a>
+    </div>
+  }
+</section>

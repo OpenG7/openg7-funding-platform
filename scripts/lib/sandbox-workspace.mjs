@@ -62,11 +62,17 @@ export async function reserveWorkspacePorts(saved, reassign = false) {
   }
 }
 
-export function workspaceProject(root, endpoint, preflightRoot) {
-  const id = digest(JSON.stringify([root, endpoint, preflightRoot])).slice(
-    0,
-    32
-  );
+export function workspaceProject(
+  root,
+  endpoint,
+  preflightRoot,
+  preflightCohere = false
+) {
+  if (preflightCohere && !preflightRoot)
+    throw new Error('The Cohere workspace requires Preflight.');
+  const scope = [root, endpoint, preflightRoot];
+  if (preflightCohere) scope.push('cohere');
+  const id = digest(JSON.stringify(scope)).slice(0, 32);
   return (
     'og7-acceptance-' +
     [
@@ -108,7 +114,7 @@ function sourceTree(root, patterns) {
   return hash.digest('hex');
 }
 
-export function workspaceSources(root, preflightRoot) {
+export function workspaceSources(root, preflightRoot, cohere) {
   const shared = [
     'tests/sandbox/*',
     'scripts/lib/admin-sandbox.mjs',
@@ -168,7 +174,22 @@ export function workspaceSources(root, preflightRoot) {
     'tests/playwright/fixtures/e2e-fixtures.mjs',
     'apps/funding-api/migrations/**/*'
   ]);
-  return { builds, fingerprint: digest(JSON.stringify([builds, runtime])) };
+  const scope = [builds, runtime];
+  if (cohere) {
+    // Track the stable source file, never the random temporary mount or its contents.
+    const stat = lstatSync(cohere.keyFile, { bigint: true });
+    scope.push([
+      cohere.keyFile,
+      String(stat.ino),
+      String(stat.ctimeNs),
+      String(stat.mtimeNs),
+      String(stat.size),
+      cohere.model,
+      cohere.inputPricePerMillion,
+      cohere.outputPricePerMillion
+    ]);
+  }
+  return { builds, fingerprint: digest(JSON.stringify(scope)) };
 }
 
 export async function healthyWorkspace(project, port, preflight, readDocker) {

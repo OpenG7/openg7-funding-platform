@@ -20,7 +20,10 @@ import {
   startSandboxPreflightRuntime
 } from '../scripts/lib/sandbox-preflight-runtime.mjs';
 
-async function fixture(t, { dockerHost, explicitContext } = {}) {
+async function fixture(
+  t,
+  { dockerHost, explicitContext, preflightCohere } = {}
+) {
   const temporary = await mkdtemp(join(tmpdir(), 'og7-sandbox-runtime-test-'));
   const envFile = join(temporary, 'empty.env');
   await writeFile(envFile, '');
@@ -45,6 +48,7 @@ async function fixture(t, { dockerHost, explicitContext } = {}) {
     context: 'synthetic-local',
     expectedEndpoint:
       dockerHost && !explicitContext ? dockerHost : contextEndpoint,
+    preflightCohere,
     env: {
       COMPOSE_PROJECT_NAME: project,
       ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}),
@@ -127,6 +131,21 @@ async function fixture(t, { dockerHost, explicitContext } = {}) {
   };
   return { input, run, calls, state, start };
 }
+
+test('the Preflight runtime retains the explicit Cohere Compose overlay', async (t) => {
+  const { input, calls, start } = await fixture(t, { preflightCohere: true });
+  const { url, headers } = await start();
+  await fetch(url, { headers });
+  const observed = calls.find(
+    (args) => args.includes('compose') && args.includes('ps')
+  );
+  assert.ok(observed);
+  assert.ok(
+    observed.includes(
+      join(input.root, 'docker-compose.sandbox-preflight-cohere.yml')
+    )
+  );
+});
 
 test('sandbox agent authenticates its own token, refuses browser origins and arbitrary targets, and holds a single lock', async (t) => {
   const { input, run, calls, start } = await fixture(t);

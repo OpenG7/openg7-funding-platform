@@ -21,7 +21,13 @@ export interface CalendarAiPlan {
     readonly reason: string;
   }[];
 }
-export interface CalendarAiJobView {
+export interface CalendarAiProvenance {
+  readonly simulated: boolean | null;
+  readonly provider?: string | null;
+  readonly model?: string | null;
+  readonly estimatedCostUsd?: number | null;
+}
+export interface CalendarAiJobView extends CalendarAiProvenance {
   readonly id: string;
   readonly contributionId: string;
   readonly parentMissionId?: string;
@@ -30,6 +36,8 @@ export interface CalendarAiJobView {
   readonly planDigest?: string | null;
   readonly requiresConfirmation?: boolean;
   readonly obligationIds?: readonly string[];
+  /** Only the named obligation is changing while the shared plan is locked. */
+  readonly replanObligationId?: string;
   readonly state:
     | 'queued'
     | 'processing'
@@ -38,13 +46,16 @@ export interface CalendarAiJobView {
     | 'blocked'
     | 'obsolete';
   readonly errorCode: string | null;
-  readonly simulated: boolean | null;
   readonly slots: readonly (CalendarAiOption & {
     readonly reason: string;
+    /** Facts about the options sent to the provider, for localized presentation. */
+    readonly selectionContext?: 'only' | 'earliest' | 'other';
     readonly obligationId?: string;
     readonly obsolete?: boolean;
+    readonly canReplan?: boolean;
     readonly publicationFormat?: import('./sponsorship-publication-formats.js').SponsorshipPublicationFormat;
     readonly reservation?: {
+      readonly provenance?: CalendarAiProvenance;
       readonly slotId: string;
       readonly batchId: string;
       readonly confirmedAt: string;
@@ -63,6 +74,9 @@ export interface CalendarAiConfirmRequest {
   readonly requestId: string;
   readonly confirmed: true;
 }
+
+/** Requests a fresh private proposal for one obligation. It never moves a reservation. */
+export type CalendarAiReplanRequest = CalendarAiConfirmRequest;
 
 export interface CalendarAiObligationState {
   readonly state:
@@ -90,7 +104,7 @@ export function calendarAiObligationState(
   );
   const reserved = matches.find(
     (j) =>
-      j.state === 'review_ready' &&
+      j.state !== 'obsolete' &&
       j.slots.some(
         (s) => s.obligationId === obligationId && s.reservation && !s.obsolete
       )

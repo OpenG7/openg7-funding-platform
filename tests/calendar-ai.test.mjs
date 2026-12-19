@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateCalendarPlan,
-  allocateCalendarOptions
+  allocateCalendarOptions,
+  calendarPlanDigest
 } from '../dist/apps/funding-api/src/preflight/calendar-ai.js';
 import { calendarObligationMatches } from '../dist/apps/funding-api/src/preflight/calendar-basis.js';
+import { readCalendarResult } from '../dist/apps/funding-api/src/preflight/calendar-plan.js';
+import { parseRemoteMissionDetail } from '../dist/apps/funding-api/src/preflight/contracts.js';
 import { calendarAiObligationState } from '../dist/packages/funding-core/src/index.js';
 const context = {
   items: [
@@ -32,6 +35,63 @@ const context = {
     }
   ]
 };
+
+test('calendar keeps only known interruption diagnostics from the matching failed mission', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const input = { calendarContext: context };
+  const payload = { missionId: id, input };
+  for (const [status, errorCode, code] of [
+    ['failed', 'provider_output_limit', 'CALENDAR_PROVIDER_OUTPUT_LIMIT'],
+    ['failed', 'provider_http_error', 'CALENDAR_PROVIDER_HTTP_ERROR'],
+    ['failed', 'provider_http_400', 'CALENDAR_PROVIDER_HTTP_400'],
+    ['failed', 'provider_http_503', 'CALENDAR_PROVIDER_HTTP_503'],
+    ['failed', 'provider_http_200', 'CALENDAR_REMOTE_FAILED'],
+    ['failed', 'provider_http_400_private', 'CALENDAR_REMOTE_FAILED'],
+    ['failed', 'provider_http_429\n', 'CALENDAR_REMOTE_FAILED'],
+    [
+      'failed',
+      'provider_response_incomplete',
+      'CALENDAR_PROVIDER_RESPONSE_INCOMPLETE'
+    ],
+    ['failed', 'unknown upstream detail', 'CALENDAR_REMOTE_FAILED'],
+    ['failed', null, 'CALENDAR_REMOTE_FAILED'],
+    ['cancelled', 'provider_output_limit', 'CALENDAR_REMOTE_FAILED']
+  ]) {
+    const detail = parseRemoteMissionDetail(
+      {
+        mission: {
+          id,
+          input,
+          tenantId: 'test',
+          status,
+          errorCode,
+          revision: 1,
+          workflow: {
+            type: 'publication-calendar-preparation-v1',
+            version: '1.0'
+          },
+          source: {
+            application: 'funding-platform',
+            subjectType: 'publication-calendar',
+            subjectId: id,
+            version: 1
+          }
+        },
+        results: [],
+        proposals: []
+      },
+      'test'
+    );
+    if (code === 'CALENDAR_REMOTE_FAILED')
+      assert.equal(detail.mission.errorCode, undefined);
+    const client = { getMission: async () => detail };
+    await assert.rejects(readCalendarResult(client, { id }, payload), { code });
+    await assert.rejects(
+      readCalendarResult(client, { id }, { ...payload, input: {} }),
+      { code: 'CALENDAR_RESPONSE_MISMATCH' }
+    );
+  }
+});
 
 test('calendar options retain a distinct authoritative date for every benefit even when a shared collective date is constrained', () => {
   const option = (at) => ({
@@ -153,6 +213,37 @@ test('AI calendar accepts only a complete selection from authoritative options',
     }
   ])
     assert.throws(() => validateCalendarPlan(bad, context));
+});
+
+test('calendar plan digest changes for a replan remote mission while legacy identities remain stable', () => {
+  const job = {
+    id: '20000000-0000-4000-8000-000000000001',
+    parent_mission_id: '20000000-0000-4000-8000-000000000002',
+    contribution_id: '20000000-0000-4000-8000-000000000003',
+    source_version: 1,
+    source_digest: 'source',
+    origin: 'workshop',
+    state: 'review_ready',
+    payload: { input: { calendarFeedDigest: 'feed-settings' } },
+    plan,
+    simulated: true,
+    attempts: 0,
+    claim_token: '',
+    error_code: null,
+    basis_digest: 'basis'
+  };
+  const initial = calendarPlanDigest(job);
+  assert.equal(
+    calendarPlanDigest({ ...job, remote_mission_id: job.id }),
+    initial
+  );
+  assert.notEqual(
+    calendarPlanDigest({
+      ...job,
+      remote_mission_id: '30000000-0000-4000-8000-000000000001'
+    }),
+    initial
+  );
 });
 
 test('calendar stages retain exact obligation membership and never infer a reservation from readiness', () => {

@@ -3,7 +3,10 @@ import type {
   PublicationWorkshopPrepareRequest,
   PublicationWorkshopState
 } from '@openg7/funding-core';
-import type { CalendarAiConfirmRequest } from '@openg7/funding-core';
+import type {
+  CalendarAiConfirmRequest,
+  CalendarAiReplanRequest
+} from '@openg7/funding-core';
 
 import {
   AdminDashboardRequestError,
@@ -18,6 +21,12 @@ export class FundingAdminPublicationWorkshopClient {
     request: CalendarAiConfirmRequest
   ): Promise<PublicationWorkshopState> {
     return this.request(request.contributionId, '/calendar/confirm', request);
+  }
+
+  replanCalendar(
+    request: CalendarAiReplanRequest
+  ): Promise<PublicationWorkshopState> {
+    return this.request(request.contributionId, '/calendar/replan', request);
   }
 
   read(
@@ -45,7 +54,8 @@ export class FundingAdminPublicationWorkshopClient {
     body?:
       | PublicationWorkshopPrepareRequest
       | PublicationWorkshopAdoptRequest
-      | CalendarAiConfirmRequest,
+      | CalendarAiConfirmRequest
+      | CalendarAiReplanRequest,
     signal?: AbortSignal
   ): Promise<PublicationWorkshopState> {
     const response = await this.session.requestAdminJson(

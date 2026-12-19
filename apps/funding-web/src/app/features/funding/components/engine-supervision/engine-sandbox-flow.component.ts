@@ -39,7 +39,13 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
               [disabled]="readFailed() || fixtureBusy()"
               (change)="accept($event)"
             />
-            {{ t('confirm') }}</label
+            {{
+              t(
+                flow.sandbox.preflightProvider() === 'cohere'
+                  ? 'confirmCohere'
+                  : 'confirm'
+              )
+            }}</label
           >
           <button
             type="button"

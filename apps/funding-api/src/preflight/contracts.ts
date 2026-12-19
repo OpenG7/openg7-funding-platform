@@ -45,12 +45,28 @@ export const remoteMissionStates = [
   'superseded'
 ] as const;
 export type RemoteMissionState = (typeof remoteMissionStates)[number];
+type RemoteProviderError =
+  | 'provider_response_incomplete'
+  | 'provider_output_limit'
+  | 'provider_http_error'
+  | `provider_http_${number}`;
+
+function isRemoteProviderError(code: unknown): code is RemoteProviderError {
+  return (
+    code === 'provider_response_incomplete' ||
+    code === 'provider_output_limit' ||
+    code === 'provider_http_error' ||
+    (typeof code === 'string' && /^provider_http_[45]\d{2}$/.test(code))
+  );
+}
+
 export interface RemoteMission {
   id: string;
   tenantId: string;
   source: PreflightSource;
   workflow: { type: string; version: string };
   status: RemoteMissionState;
+  errorCode?: RemoteProviderError;
   input: Record<string, unknown>;
   revision: number;
 }
@@ -181,6 +197,9 @@ export function parseRemoteMission(
       version: text(workflow.version, 20)
     },
     status: value.status as RemoteMissionState,
+    ...(value.status === 'failed' && isRemoteProviderError(value.errorCode)
+      ? { errorCode: value.errorCode }
+      : {}),
     input: record(value.input),
     revision: integer(value.revision)
   };
