@@ -11,6 +11,10 @@
 yarn install
 ```
 
+For local post-commit analysis, run `yarn structure install`. See the
+[structural review guide](docs/decisions/2026-12-18-structural-review.md)
+for reports, optional Codex proposals, CI and removal.
+
 ## Validation
 
 Use the [validation matrix](docs/development/validation.md) to select the required

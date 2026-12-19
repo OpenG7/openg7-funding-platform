@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --path-format=absolute --git-common-dir)/openg7-structure/runtime/structure.mjs\" session-end",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
