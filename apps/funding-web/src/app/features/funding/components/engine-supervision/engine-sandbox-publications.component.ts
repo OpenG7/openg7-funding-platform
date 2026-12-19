@@ -9,7 +9,6 @@ import {
   untracked
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { matchesSandboxAi } from '@openg7/funding-core';
 import type {
   EngineRoomSnapshot,
   SandboxAiProvider,
@@ -45,6 +44,7 @@ import {
 import { heartbeatState } from './engine-room-view.js';
 import {
   calendarMotorState,
+  matchesCalendarProvider,
   publicationsMotorState
 } from './sandbox-publication-motors.js';
 
@@ -269,7 +269,8 @@ export class EngineSandboxPublicationsComponent {
   );
 
   private currentCalendar(row: PublicationMonitorRow) {
-    const { job, slot } = row.calendar ?? {};
+    if (!row.calendar) return undefined;
+    const { job, slot } = row.calendar;
     const workshop = this.tracking.workshop();
     if (
       !job ||
@@ -279,8 +280,7 @@ export class EngineSandboxPublicationsComponent {
         job.sourceVersion !== workshop.sourceVersion) ||
       (slot &&
         slot.feedId !== `${row.obligation.target}:${row.obligation.channel}`) ||
-      (job.provider && job.provider !== this.sandboxProvider()) ||
-      (job.simulated !== null && !matchesSandboxAi(this.sandboxProvider(), job))
+      !matchesCalendarProvider(this.sandboxProvider(), row.calendar)
     )
       return undefined;
     return row.calendar;

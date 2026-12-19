@@ -1,5 +1,6 @@
 import {
   matchesSandboxAi,
+  type CalendarAiObligationState,
   type EngineRoomSnapshot,
   type PublicationWorkshopState,
   type SandboxAiProvider
@@ -12,6 +13,20 @@ import { heartbeatState } from './engine-room-view.js';
 import { engineSupervision } from './engine-supervision.js';
 
 type MotorState = PublicationChainMotors['calendar'];
+
+export function matchesCalendarProvider(
+  provider: SandboxAiProvider,
+  passage: CalendarAiObligationState
+): boolean {
+  const { job, slot, state } = passage;
+  if (!job) return false;
+  // A replan can change the job's provider while earlier reservations survive.
+  if (state === 'reserved')
+    return matchesSandboxAi(provider, slot?.reservation?.provenance ?? job);
+  if (job.simulated === null && state !== 'ready')
+    return !job.provider || job.provider === provider;
+  return matchesSandboxAi(provider, job);
+}
 
 /** A service signal alone says nothing about the selected sponsorship. */
 export function calendarMotorState(
@@ -35,8 +50,7 @@ export function calendarMotorState(
       (job.sourceVersion != null &&
         job.sourceVersion !== workshop.sourceVersion) ||
       passage.state === 'obsolete' ||
-      (job.provider && job.provider !== provider) ||
-      (job.simulated !== null && !matchesSandboxAi(provider, job))
+      !matchesCalendarProvider(provider, passage)
     )
       return [];
     return [passage];
@@ -55,11 +69,7 @@ export function calendarMotorState(
     return 'unknown';
   if (passages.some(({ state }) => state === 'processing')) return 'running';
   return passages.some(
-    ({ state, slot, job }) =>
-      (state === 'ready' || state === 'reserved') &&
-      slot &&
-      job &&
-      matchesSandboxAi(provider, job)
+    ({ state, slot }) => (state === 'ready' || state === 'reserved') && slot
   )
     ? 'verified'
     : 'unknown';

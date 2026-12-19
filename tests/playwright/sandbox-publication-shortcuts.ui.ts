@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import type {
   CalendarAiObservation,
+  CalendarAiProvenance,
   SponsorshipProgressPublication,
   SponsorshipPublicationWorkflowObligation
 } from '@openg7/funding-core';
@@ -622,6 +623,55 @@ export function registerSandboxPublicationShortcutsTests() {
     await first.focus();
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+
+  test('Sandbox publication shortcuts follow the reservation provider when another provider replans', async ({
+    page
+  }) => {
+    const mock = { provider: 'mock', simulated: true };
+    const cohere = { provider: 'cohere', simulated: false };
+    const calendar = calendarSlots();
+    const job = calendar.jobs[0];
+    const slot = job.slots[0];
+    const reserved = (
+      provider: CalendarAiProvenance,
+      provenance: CalendarAiProvenance
+    ): CalendarAiObservation => ({
+      ...calendar,
+      jobs: [
+        {
+          ...job,
+          ...provider,
+          slots: [
+            {
+              ...slot,
+              reservation: {
+                provenance,
+                slotId: 'reserved',
+                batchId: 'synthetic-batch',
+                confirmedAt: '2030-03-09T15:00:00Z',
+                startsAt: slot.startsAt
+              }
+            }
+          ]
+        }
+      ]
+    });
+    const machine = { calendar: reserved(cohere, mock), signalAge: 0 };
+    const { panel, writes } = await fixture(page, 'en', 390, machine);
+    const card = panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .first();
+    const motor = panel.locator('[data-og7="chain-calendar-motor"]');
+    await expect(card).toContainText('Confirmed slot');
+    await expect(card).toHaveAttribute('data-authorized', 'false');
+    await expect(motor).toHaveAttribute('data-state', 'verified');
+
+    machine.calendar = reserved(mock, cohere);
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    await expect(card.locator('time')).toHaveCount(0);
+    await expect(motor).toHaveAttribute('data-state', 'unknown');
     expect(writes).toEqual([]);
   });
 
