@@ -6,6 +6,15 @@
     "collective_composite": "Visuel collectif",
     "image_collection": "Collection d’images"
   },
+  "preflight": "Preflight",
+  "motor": {
+    "running": "Traitement en cours",
+    "verified": "Activité vérifiée",
+    "attention": "Intervention requise",
+    "error": "Erreur technique",
+    "off": "À l’arrêt",
+    "unknown": "Activité non vérifiée"
+  },
   "prepared": "Propositions reçues · adoption du contenu distincte",
   "preparation": "Préparation des contenus",
   "calendar": "Calendrier AI",

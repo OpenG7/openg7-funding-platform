@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import type { CalendarAiObservation } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
 import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
@@ -24,6 +25,35 @@ const benefits = [
   'website_mention'
 ];
 
+function calendarSlots(): CalendarAiObservation {
+  return {
+    available: true,
+    partial: false,
+    jobs: [
+      {
+        id: 'synthetic-calendar',
+        contributionId: engineSponsorId,
+        sourceVersion: 1,
+        state: 'review_ready',
+        simulated: true,
+        errorCode: null,
+        requiresConfirmation: true,
+        obligationIds: [ids[0]],
+        slots: [
+          {
+            id: 'synthetic-slot',
+            obligationId: ids[0],
+            startsAt: '2030-03-10T22:00:00Z',
+            feedId: 'openg7:facebook',
+            timezone: 'America/Toronto',
+            reason: 'Synthetic slot'
+          }
+        ]
+      }
+    ]
+  };
+}
+
 async function fixture(
   page: Page,
   locale: string,
@@ -37,16 +67,37 @@ async function fixture(
     snapshotAge?: number;
     missionStatus?: string;
     missionError?: string;
+    calendar?: CalendarAiObservation;
+    signalAge?: number;
   } = {}
 ) {
   const { writes, options } = await engineRoomFixture(page);
+  const signalAt =
+    machine.signalAge === undefined
+      ? null
+      : new Date(Date.now() - machine.signalAge).toISOString();
   options.snapshot = {
     ...options.snapshot,
     observedAt: new Date(Date.now() - (machine.snapshotAge ?? 0)).toISOString(),
     preflight: {
       ...options.snapshot.preflight,
+      lastWorkerSeenAt: signalAt,
       available: machine.available ?? true,
       connectorEnabled: machine.enabled ?? true
+    },
+    publications: {
+      ...options.snapshot.publications,
+      workerActivity: signalAt
+        ? {
+            available: true,
+            lastSeenAt: signalAt,
+            lastCycleStartedAt: signalAt,
+            lastCycleCompletedAt: null,
+            lastPausedAt: null,
+            lastErrorAt: null,
+            lastErrorCode: null
+          }
+        : null
     }
   };
   await page.route('**/api/admin/engine-room/preflight-runtime', (route) =>
@@ -70,6 +121,7 @@ async function fixture(
     unavailable: false,
     unknown: false,
     simulated: false,
+    publishing: false,
     reads: 0,
     examined: ''
   };
@@ -118,21 +170,22 @@ async function fixture(
       adminUrl: '/admin/fundraiser/sponsors'
     },
     documents: [],
-    publications: state.simulated
-      ? [
-          {
-            id: 'simulated-draft',
-            obligationId: ids[1],
-            channel: 'facebook',
-            target: 'openg7',
-            status: 'published',
-            deliveryStatus: 'published',
-            deliveryMode: 'mock',
-            scheduledAt: null,
-            publishedAt: '2026-12-05T12:00:00Z'
-          }
-        ]
-      : [],
+    publications:
+      state.simulated || state.publishing
+        ? [
+            {
+              id: 'simulated-draft',
+              obligationId: ids[1],
+              channel: 'facebook',
+              target: 'openg7',
+              status: state.publishing ? 'approved' : 'published',
+              deliveryStatus: state.publishing ? 'publishing' : 'published',
+              deliveryMode: 'mock',
+              scheduledAt: null,
+              publishedAt: state.publishing ? null : '2026-12-05T12:00:00Z'
+            }
+          ]
+        : [],
     publicationWorkflow: {
       state: state.complete ? 'complete' : 'action_required',
       responsibility: state.complete ? 'none' : 'admin',
@@ -283,6 +336,7 @@ async function fixture(
           enabled: true,
           sourceVersion: 1,
           sourceSnapshotDigest: 'synthetic-digest',
+          calendarAi: machine.calendar,
           mission: machine.processing
             ? {
                 id: 'synthetic-mission',
@@ -358,12 +412,113 @@ async function fixture(
 }
 
 export function registerSandboxPublicationShortcutsTests() {
+  test('Sandbox production line distinguishes active jobs, handed-off slots and expired signals', async ({
+    page
+  }) => {
+    await page.clock.install();
+    const machine = { calendar: calendarSlots(), signalAge: 0 };
+    const { panel, state, writes } = await fixture(
+      page,
+      'fr-CA',
+      1440,
+      machine
+    );
+    const calendar = panel.locator('[data-og7="chain-calendar-motor"]');
+    const publications = panel.locator('[data-og7="chain-publications-motor"]');
+    const blades = calendar.locator('[data-og7="motor-rotor"]');
+    await expect(calendar).toHaveAttribute('data-state', 'verified');
+    await expect(
+      panel.getByText('Activité vérifiée', { exact: true })
+    ).toHaveCount(2);
+    await expect(blades).toHaveCSS('animation-name', 'none');
+    await expect(publications).toHaveAttribute('data-state', 'unknown');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(blades).toHaveCSS('animation-duration', '8s');
+    const refresh = page.locator('[data-og7="simulation-refresh"]');
+    const job = machine.calendar.jobs[0];
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [{ ...job, state: 'processing', slots: [] }]
+    };
+    state.publishing = true;
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'running');
+    await expect(blades).toHaveCSS('animation-duration', '2s');
+    await expect(publications).toHaveAttribute('data-state', 'running');
+    machine.calendar = calendarSlots();
+    state.publishing = false;
+    state.simulated = true;
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'verified');
+    await expect(publications).toHaveAttribute('data-state', 'verified');
+    await page.clock.fastForward(61000);
+    await expect(calendar).toHaveAttribute('data-state', 'unknown');
+    await expect(publications).toHaveAttribute('data-state', 'unknown');
+    await expect(blades).toHaveCSS('animation-name', 'none');
+    expect(writes).toEqual([]);
+  });
+
+  test('Sandbox production line rejects unrelated or incomplete calendar results and shows explicit failures', async ({
+    page
+  }) => {
+    const machine = { calendar: calendarSlots(), signalAge: 0 };
+    const { panel, writes } = await fixture(page, 'en', 390, machine);
+    const calendar = panel.locator('[data-og7="chain-calendar-motor"]');
+    const job = machine.calendar.jobs[0];
+    const refresh = page.locator('[data-og7="simulation-refresh"]');
+    await expect(calendar).toHaveAttribute('data-state', 'verified');
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [{ ...job, contributionId: 'another-dossier' }]
+    };
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'unknown');
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [{ ...job, state: 'blocked', slots: [] }]
+    };
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'attention');
+    await expect(
+      panel.getByText('Action required', { exact: true })
+    ).toBeVisible();
+    machine.calendar = {
+      ...machine.calendar,
+      jobs: [
+        {
+          ...job,
+          state: 'blocked',
+          slots: [],
+          errorCode: 'CALENDAR_PROVIDER_HTTP_503'
+        }
+      ]
+    };
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'error');
+    await expect(
+      panel.getByText('Technical error', { exact: true })
+    ).toBeVisible();
+    machine.calendar = { ...calendarSlots(), partial: true };
+    await refresh.click();
+    await expect(calendar).toHaveAttribute('data-state', 'unknown');
+    expect(writes).toEqual([]);
+  });
+
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440]) {
       test(`Sandbox publication shortcuts preserve each service and its exact navigation in ${locale} at ${width}`, async ({
         page
       }, info) => {
         const { state, panel, writes } = await fixture(page, locale, width);
+        const motors = panel.locator(
+          '[data-og7="publication-chain"] openg7-engine-motor svg'
+        );
+        await expect(motors).toHaveCount(3);
+        for (const motor of await motors.all()) {
+          const box = (await motor.boundingBox())!;
+          expect(box.width).toBeGreaterThan(width === 1440 ? 200 : 56);
+          expect(box.height / box.width).toBeCloseTo(224 / 320, 2);
+        }
         const cards = panel.locator(
           '[data-og7="sandbox-publication-shortcut"]'
         );
@@ -501,6 +656,7 @@ export function registerSandboxPublicationShortcutsTests() {
       name: 'stopped service exposes a mechanical diagnostic',
       machine: { runtime: 'stopped' as const, processing: true },
       expected: 'error',
+      indicator: 'off',
       error: true,
       moving: false
     },
@@ -508,6 +664,7 @@ export function registerSandboxPublicationShortcutsTests() {
       name: 'disabled integration exposes a mechanical diagnostic',
       machine: { enabled: false },
       expected: 'error',
+      indicator: 'off',
       error: true,
       moving: false
     },
@@ -529,6 +686,7 @@ export function registerSandboxPublicationShortcutsTests() {
       name: 'stale integration observation never animates processing',
       machine: { snapshotAge: 240000, processing: true },
       expected: 'verified',
+      indicator: 'unknown',
       error: false,
       moving: false
     },
@@ -536,6 +694,7 @@ export function registerSandboxPublicationShortcutsTests() {
       name: 'missing source information is an operational intervention',
       machine: { processing: true, missionStatus: 'waiting_input' },
       expected: 'verified',
+      indicator: 'attention',
       error: false,
       moving: false
     },
@@ -558,6 +717,7 @@ export function registerSandboxPublicationShortcutsTests() {
         missionError: 'PREFLIGHT_LEASE_EXPIRED'
       },
       expected: 'verified',
+      indicator: 'error',
       error: true,
       moving: false
     }
@@ -571,6 +731,9 @@ export function registerSandboxPublicationShortcutsTests() {
       );
       const motor = panel.locator('[data-og7="sandbox-preflight-machine"]');
       await expect(motor).toHaveAttribute('data-state', scenario.expected);
+      await expect(
+        panel.locator('[data-og7="chain-preflight-motor"]')
+      ).toHaveAttribute('data-state', scenario.indicator ?? scenario.expected);
       await expect(
         panel.locator('[data-og7="sandbox-publication-diagnostics"]')
       ).toHaveAttribute('data-error', String(scenario.error));

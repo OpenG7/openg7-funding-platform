@@ -43,6 +43,24 @@ import {
   type CalendarSlot
 } from './publication-calendar-cards.js';
 
+const stages = [
+  { id: 'preflight', symbol: 'PF', title: 'preflight', caption: 'preparation' },
+  { id: 'calendar', symbol: 'AI', title: 'calendar', caption: 'planning' },
+  {
+    id: 'publications',
+    symbol: 'G7',
+    title: 'publication',
+    caption: 'authority'
+  }
+] as const;
+
+export type PublicationChainMotors = Readonly<
+  Record<
+    (typeof stages)[number]['id'],
+    ReturnType<EngineMotorComponent['state']>
+  >
+>;
+
 type CalendarAction =
   | { readonly kind: 'confirm'; readonly request: CalendarAiConfirmRequest }
   | { readonly kind: 'replan'; readonly request: CalendarAiReplanRequest };
@@ -64,6 +82,7 @@ type CalendarOperation = {
   ]
 })
 export class AdminPublicationChainComponent {
+  readonly stages = stages;
   readonly contributionId = input.required<string>();
   readonly state = input<PublicationWorkshopState | null>(null);
   readonly calendar = input<CalendarAiObservation | null>(null);
@@ -75,12 +94,10 @@ export class AdminPublicationChainComponent {
   }
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
-  readonly illustrated = input(false);
+  readonly motors = input<PublicationChainMotors | null>(null);
   readonly showOverview = input(true);
   readonly obligationOrdinal = input<number | null>(null);
   readonly obligationId = input<string | null>(null);
-  readonly preflightMotorState =
-    input<ReturnType<EngineMotorComponent['state']>>('unknown');
   private readonly local = signal<PublicationWorkshopState | null>(null);
   readonly model = computed(() => this.state() ?? this.local());
   readonly observation = computed(

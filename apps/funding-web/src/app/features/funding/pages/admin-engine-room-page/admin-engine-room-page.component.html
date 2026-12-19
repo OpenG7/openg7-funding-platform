@@ -947,6 +947,7 @@
     @if (simulationOpen()) {
       <openg7-engine-simulation-lab
         [engineSnapshot]="stale() ? null : data()"
+        [now]="clock()"
         [runtime]="observedPreflightRuntime()"
       />
     }

@@ -30,11 +30,20 @@ import {
   publicationWorkshopParams
 } from '../admin-sponsors/publication-monitor-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
-import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
+import {
+  AdminPublicationChainComponent,
+  type PublicationChainMotors
+} from '../admin-sponsors/admin-publication-chain.component.js';
 import {
   AdminStatusLightComponent,
   type AdminStatusLightTone
 } from '../admin-ui/admin-status-light.component.js';
+
+import { heartbeatState } from './engine-room-view.js';
+import {
+  calendarMotorState,
+  publicationsMotorState
+} from './sandbox-publication-motors.js';
 
 /** Read-only sandbox organism: shortcuts to recorded services, not another publication editor. */
 @Component({
@@ -60,6 +69,7 @@ export class EngineSandboxPublicationsComponent {
   readonly refreshToken = input<unknown>();
   /** Already observed by the engine room; this view never starts or probes a service. */
   readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
+  readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
@@ -138,6 +148,46 @@ export class EngineSandboxPublicationsComponent {
     return runtime?.target === 'preflight' && runtime.state === 'running'
       ? 'verified'
       : 'unknown';
+  });
+  readonly chainMotors = computed<PublicationChainMotors>(() => {
+    const snapshot = this.engineSnapshot();
+    const workshop = this.tracking.workshop();
+    const monitor = this.monitor();
+    const now = Math.max(this.now(), Date.now());
+    if (
+      !snapshot ||
+      !monitor ||
+      !workshop ||
+      workshop.contributionId !== this.contributionId() ||
+      heartbeatState(this.tracking.checkedAt(), now) !== 'recent'
+    )
+      return {
+        preflight: 'unknown',
+        calendar: 'unknown',
+        publications: 'unknown'
+      };
+
+    const stopped = this.mechanicalIssue() === 'stopped';
+    return {
+      preflight:
+        stopped || this.mechanicalIssue() === 'unconfigured'
+          ? 'off'
+          : this.preparationFailure()
+            ? 'error'
+            : workshop.mission?.status === 'waiting_input'
+              ? 'attention'
+              : this.motorState(),
+      calendar: stopped
+        ? 'off'
+        : calendarMotorState(
+            snapshot,
+            workshop,
+            monitor.rows,
+            this.sandboxProvider(),
+            now
+          ),
+      publications: publicationsMotorState(snapshot, monitor.rows, now)
+    };
   });
   readonly motorLabel = computed(
     () =>
