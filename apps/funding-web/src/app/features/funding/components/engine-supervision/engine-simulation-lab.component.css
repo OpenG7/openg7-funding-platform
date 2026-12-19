@@ -226,6 +226,12 @@ progress::-moz-progress-bar {
   border-top: 1px solid #89a2af30;
 }
 .step-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 8.5rem;
+  min-height: 2rem;
   font-size: 0.75rem;
   border: 1px solid var(--step-color);
   border-radius: 0.5rem;

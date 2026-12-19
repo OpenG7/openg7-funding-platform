@@ -17,17 +17,6 @@
       >
         {{ t('inlineReview') }}
       </button>
-      @if (busy()) {
-        <p
-          role="status"
-          class="admin-processing"
-          data-og7="sandbox-review-processing"
-        >
-          {{ t('processing') }}
-        </p>
-      } @else if (loading()) {
-        <p role="status">{{ t('loading') }}</p>
-      }
       @if (!loading() && mediaPlan() && !mediaReady()) {
         <p role="status">{{ t('approveMediaFirst') }}</p>
       }

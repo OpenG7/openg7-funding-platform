@@ -1,6 +1,7 @@
 # État de la plateforme
 
-Référence : état du dépôt au 4 octobre 2026. Le code et les contrats présents
+Référence générale : état du dépôt au 4 octobre 2026, complété par la vérification
+locale ciblée du 18 décembre 2026 ci-dessous. Le code et les contrats présents
 font foi; les analyses MVP antérieures sont historiques. Une fonctionnalité
 visible et une preuve sur les fournisseurs réels sont deux informations distinctes.
 L'[index documentaire](README.md) oriente vers les guides actuels et les archives.
@@ -20,6 +21,22 @@ L'[index documentaire](README.md) oriente vers les guides actuels et les archive
 | Fournisseurs                 | Stripe, SMTP et stockage S3 intégrés                                                   | Authentification/accès en lecture seule vérifiés; [recette et preuves](operations/integration-rehearsal.md). Livraison courriel et publication média réelles restent à exercer sur une cible de test. |
 | Reprise                      | Restauration PostgreSQL/local/S3 et audit en lecture seule                             | Recette applicative sur cibles jetables; rapprochement des URL et fournisseurs requis avant activation. Pas de qualification complète VPS/OVH.                                                        |
 | Navigateurs et accessibilité | Suite FR/EN Chromium, Firefox, WebKit et mobile WebKit                                 | Axe, clavier et réagencement automatisés; lecteur d'écran humain, iPhone physique et zoom natif restent à vérifier.                                                                                   |
+
+## Vérification locale du parcours de financement — 18 décembre 2026
+
+La tranche API/persistance du parcours personnel et ses projections comptables
+ont été revalidées localement. Ces contrôles ne qualifient pas les fournisseurs
+réels ni une cible de production.
+
+- `yarn build` : réussi sous Node 24.21.0.
+- `node --test tests/integration/checkout-idempotency.integration.mjs tests/integration/database-migrations.integration.mjs tests/integration/funding-payment-trust.integration.mjs tests/integration/funding-transparency.integration.mjs` : **42/42 réussis**. PostgreSQL 16 est jetable; Stripe est simulé ou remplacé par un serveur HTTP local. Aucun service externe n'a été appelé.
+- `yarn workspace @openg7/funding-web build --configuration production` : réussi; 27 routes prérendues.
+
+Le navigateur, OIDC/MFA, un compte Stripe de test, SMTP/S3 réels, VPS et
+restauration externe n'ont pas été requalifiés dans cette vérification. Le build
+Angular ne prouve pas le parcours navigateur. Les conditions de lancement et
+qualifications externes restent celles de la checklist; ce bilan local ne les
+ferme pas.
 
 ## Revue de préparation à la production du 4 octobre 2026
 

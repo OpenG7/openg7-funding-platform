@@ -191,9 +191,11 @@ for (const locale of ['fr-CA', 'en'])
       const heldCapability = new Promise<void>((resolve) => {
         releaseCapability = resolve;
       });
+      let capabilityReads = 0;
       await page.route(
         '**/api/admin/engine-room/sandbox-flow*',
         async (route) => {
+          capabilityReads++;
           if (holdCapability) {
             capabilityHeld = true;
             await heldCapability;
@@ -414,6 +416,8 @@ for (const locale of ['fr-CA', 'en'])
           json: { ...approvalRequest, status: 'completed', code: 'APPROVED' }
         });
       });
+      if (scenario === 'inline-review' && locale === 'fr-CA' && width === 390)
+        await page.clock.install();
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(path);
       await page.locator('[data-og7="engine-simulation"]').click();
@@ -464,6 +468,26 @@ for (const locale of ['fr-CA', 'en'])
         );
         await expect(button).toBeVisible();
         expect(commands).toBe(0);
+        if (
+          scenario === 'inline-review' &&
+          locale === 'fr-CA' &&
+          width === 390
+        ) {
+          await expect(
+            lab.locator('[data-og7="simulation-media-status"]')
+          ).toHaveText('OK');
+          const beforeReads = capabilityReads;
+          const reviewStatus = lab.locator(
+            '[data-og7="simulation-review-status"]'
+          );
+          await expect(reviewStatus).toHaveText('À vous de jouer');
+          await page.clock.fastForward(5000);
+          await expect.poll(() => capabilityReads).toBe(beforeReads);
+          await expect(reviewStatus).toHaveText('À vous de jouer');
+          await expect(
+            review.locator('[data-og7="sandbox-review-processing"]')
+          ).toHaveCount(0);
+        }
         if (scenario === 'inline-blocked') {
           await expect(button).toBeDisabled();
           approved = true;
@@ -481,8 +505,8 @@ for (const locale of ['fr-CA', 'en'])
         await button.focus();
         await page.keyboard.press('Enter');
         if (scenario === 'inline-review' || scenario === 'inline-active') {
-          const processing = review.locator(
-            '[data-og7="sandbox-review-processing"]'
+          const processing = lab.locator(
+            '[data-og7="simulation-review-status"]'
           );
           await expect(processing).toBeVisible();
           await expect(processing).toHaveText(
@@ -490,24 +514,10 @@ for (const locale of ['fr-CA', 'en'])
           );
           await expect(button).toBeDisabled();
           await expect(review).toHaveAttribute('aria-busy', 'true');
-          await page.emulateMedia({ reducedMotion: 'no-preference' });
-          await expect
-            .poll(() =>
-              processing.evaluate(
-                (el) => getComputedStyle(el, '::before').animationName
-              )
-            )
-            .not.toBe('none');
-          await page.emulateMedia({ reducedMotion: 'reduce' });
-          await expect
-            .poll(() =>
-              processing.evaluate(
-                (el) => getComputedStyle(el, '::before').animationName
-              )
-            )
-            .toBe('none');
           releaseReview?.();
-          await expect(processing).toHaveCount(0);
+          await expect(processing).toHaveText(
+            locale === 'en' ? 'Complete' : 'Terminée'
+          );
         }
         if (scenario === 'inline-failed') {
           await expect(review.getByRole('alert')).toContainText(
@@ -545,6 +555,7 @@ for (const locale of ['fr-CA', 'en'])
         const carousel = lab.locator('[data-og7="sandbox-media-carousel"]');
         const track = carousel.locator('[data-og7="media-carousel-track"]');
         await expect(track.locator('li')).toHaveCount(12);
+        await track.scrollIntoViewIfNeeded();
         await expect(
           carousel.locator('[data-og7="media-carousel-previous"]')
         ).toBeDisabled();
