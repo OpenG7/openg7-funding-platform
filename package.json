@@ -103,6 +103,7 @@
     "email:test": "yarn workspace @openg7/funding-api email:test",
     "playwright:install": "playwright install chromium",
     "lint": "eslint . --ext .ts,.mts",
+    "structure": "node scripts/structure.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "yarn build && node --test \"tests/**/*.test.mjs\"",

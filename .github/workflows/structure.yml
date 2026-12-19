@@ -1,0 +1,41 @@
+name: OpenG7 structural analysis
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --immutable --mode=skip-build
+      - name: Compare the PR merge with its base or scan the entire revision
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node scripts/structure.mjs pr 'HEAD^1' | tee structure.txt
+          else
+            node scripts/structure.mjs all | tee structure.txt
+          fi
+          head -n 1 structure.txt >> "$GITHUB_STEP_SUMMARY"
+          cp .git/openg7-structure/reports/*.json structure.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: structural-analysis
+          path: structure.json
+          retention-days: 90
