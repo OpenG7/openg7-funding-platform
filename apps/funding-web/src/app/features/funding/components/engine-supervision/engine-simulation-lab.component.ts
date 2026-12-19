@@ -60,6 +60,7 @@ import { EngineSandboxPublicationsComponent } from './engine-sandbox-publication
 })
 export class EngineSimulationLabComponent {
   readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
+  readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);

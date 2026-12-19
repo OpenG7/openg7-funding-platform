@@ -50,8 +50,16 @@ li strong {
   font-size: 1rem;
   color: white;
 }
+li:has(openg7-engine-motor) {
+  text-align: center;
+}
+li span b {
+  display: block;
+  color: white;
+}
 openg7-engine-motor {
-  width: min(100%, 5.5rem);
+  --motor-height: auto;
+  align-self: center;
 }
 .heading,
 .progress,
@@ -387,9 +395,15 @@ summary:hover {
   li {
     grid-template-columns: 1fr;
   }
+}
+@container calendar (14rem < width <= 32rem) {
   li:has(openg7-engine-motor) {
-    grid-template-columns: 3.5rem minmax(0, 1fr);
+    grid-template-columns: min(30%, 7rem) minmax(0, 1fr);
     column-gap: 0.6rem;
+    text-align: start;
+  }
+  li:has(openg7-engine-motor) strong {
+    align-self: end;
   }
   openg7-engine-motor {
     grid-column: 1;

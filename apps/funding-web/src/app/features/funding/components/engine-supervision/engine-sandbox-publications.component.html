@@ -12,8 +12,7 @@
       [contributionId]="contributionId()"
       [state]="tracking.workshop()"
       [sandboxProvider]="sandboxProvider()"
-      [illustrated]="true"
-      [preflightMotorState]="motorState()"
+      [motors]="chainMotors()"
       (changed)="tracking.workshop.set($event)"
     />
     @if (monitor.agreementState === 'ready') {

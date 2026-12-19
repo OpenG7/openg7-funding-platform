@@ -1,31 +1,31 @@
 <section class="chain" data-og7="publication-chain">
   @if (showOverview()) {
     <ol>
-      <li>
-        <strong>1 · Preflight</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor
-            data-og7="chain-preflight-motor"
-            symbol="PF"
-            [state]="preflightMotorState()"
-          />
-        }
-        <span>{{ t(prepared() ? 'prepared' : 'preparation') }}</span>
-      </li>
-      <li>
-        <strong>2 · {{ t('calendar') }}</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor symbol="AI" state="unknown" />
-        }
-        <span>{{ t('planning') }}</span>
-      </li>
-      <li>
-        <strong>3 · {{ t('publication') }}</strong>
-        @if (illustrated()) {
-          <openg7-engine-motor symbol="G7" state="unknown" />
-        }
-        <span>{{ t('authority') }}</span>
-      </li>
+      @for (stage of stages; track stage.id) {
+        @let state = motors()?.[stage.id];
+        <li>
+          <strong>{{ $index + 1 }} · {{ t(stage.title) }}</strong>
+          @if (state) {
+            <openg7-engine-motor
+              [attr.data-og7]="'chain-' + stage.id + '-motor'"
+              [symbol]="stage.symbol"
+              [state]="state"
+            />
+          }
+          <span>
+            @if (state) {
+              <b>{{ t('motor.' + state) }}</b>
+            }
+            {{
+              t(
+                stage.id === 'preflight' && prepared()
+                  ? 'prepared'
+                  : stage.caption
+              )
+            }}
+          </span>
+        </li>
+      }
     </ol>
   }
   @if (rows().length || autoRead()) {

@@ -29,10 +29,20 @@ destinations, versions connues et accès directs à l’examen du passage dans
 l’atelier. La turbine réutilise le moteur SVG existant; son action principale ouvre
 l’Atelier du dossier, tandis que le diagnostic rejoint la Salle des moteurs sur
 Preflight. Les observations existantes de la Salle des moteurs sont transmises
-à cette vue sans nouvelle sonde ni commande. Une préparation réellement en cours
-et des services observés démarrés sont nécessaires aux animations; une observation
-absente ou périmée les arrête. Les interventions humaines restent ambre, distinctes
-du diagnostic technique (raccordement désactivé, indisponibilité ou service arrêté).
+à cette vue sans nouvelle sonde ni commande. Le convoyeur ne défile que pendant
+une préparation en cours avec les services démarrés. Les trois turbines de la
+simulation affichent aussi leur état en texte. Un traitement observé entraîne
+une rotation rapide (2 s par tour, voyant vert). La rotation lente (8 s, cyan)
+indique une activité vérifiée. Preflight utilise le relevé de son service.
+Calendrier AI exige un signal récent du relais et un créneau proposé ou réservé
+pour une prestation du dossier, avec la provenance IA attendue. La confirmation
+du créneau reste une action séparée. Publications croise la présence du worker
+avec une diffusion en cours ou terminée du dossier, y compris en simulation.
+Un signal du relais ou du worker de plus de 45 secondes ne suffit plus à la
+rotation. L’état est réévalué avec l’horloge de la salle. Les turbines restent
+immobiles en cas d’arrêt, de données insuffisantes (gris), de blocage demandant
+une intervention (ambre) ou d’erreur technique (rouge). Le diagnostic distingue
+un raccordement désactivé, une indisponibilité et un arrêt du service.
 Le convoyeur défile localement au clavier et sur mobile; les animations respectent
 la réduction des mouvements. Le lien de retour rouvre la turbine. Les lectures suivent
 l’actualisation du circuit sans second polling; aucun raccourci ne prépare,
