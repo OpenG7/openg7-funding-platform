@@ -230,7 +230,7 @@
 }
 .admin-login-shell {
   @apply tw:items-center;
-  background: var(--admin-bg);
+  background: var(--admin-bg, #f5f7fb);
   @apply tw:text-admin-text tw:grid;
   font-family: inherit;
   @apply tw:min-h-screen tw:p-4 tw:min-w-0;
