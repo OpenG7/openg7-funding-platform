@@ -748,6 +748,14 @@ aside:focus-visible,
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+.approval-receipt-slot {
+  display: flex;
+  align-items: center;
+  min-height: 2.15rem;
+}
+.approval-receipt-slot > p {
+  margin: 0;
+}
 @container media-workspace (max-width: 36rem) {
   .preparation-copy {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1184,8 +1192,16 @@ aside:focus-visible,
     grid-column: 1 / -1;
     max-width: none;
   }
+  .approval-receipt-slot {
+    min-height: 3.5rem;
+    align-items: flex-start;
+  }
 }
-
+@container media-workspace (max-width: 28rem) {
+  .approval-receipt-slot {
+    min-height: 4.25rem;
+  }
+}
 .shortcut-toolbar {
   display: flex;
   flex-wrap: wrap;

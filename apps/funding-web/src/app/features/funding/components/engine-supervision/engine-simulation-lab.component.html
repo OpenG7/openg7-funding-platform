@@ -264,15 +264,6 @@
                                   >
                                     {{ t('decision.inlineReview') }}
                                   </button>
-                                  @if (decision()?.busy()) {
-                                    <p
-                                      role="status"
-                                      class="admin-processing"
-                                      data-og7="sandbox-review-processing"
-                                    >
-                                      {{ t('decision.processing') }}
-                                    </p>
-                                  }
                                   @if (
                                     decision()?.error() ||
                                     decision()?.uncertain()
@@ -286,7 +277,7 @@
                             } @else {
                               <openg7-engine-sandbox-decision
                                 [reviewContributionId]="journey.contributionId"
-                                [refreshToken]="journey"
+                                [refreshToken]="decisionRefreshToken()"
                                 [disabled]="
                                   sandbox.trackingFailed() ||
                                   mediaApprovalBusy() ||
@@ -322,21 +313,11 @@
                           [attr.data-og7]="
                             step.id === 'media'
                               ? 'simulation-media-status'
-                              : null
+                              : step.id === 'review'
+                                ? 'simulation-review-status'
+                                : null
                           "
-                          >{{
-                            mediaOk(step)
-                              ? t('mediaOk')
-                              : mediaRequiresReview(step) &&
-                                  step.state === 'not_required'
-                                ? t('console.humanStep')
-                                : stepActivity(step) === 'running'
-                                  ? t('console.runningStep')
-                                  : stepActivity(step) === 'attention' &&
-                                      step.state !== 'blocked'
-                                    ? t('console.humanStep')
-                                    : t('stepStates.' + step.state)
-                          }}</span
+                          >{{ stepStatus(step) }}</span
                         >
                         @if (step.id === 'publication') {
                           <openg7-engine-sandbox-publications

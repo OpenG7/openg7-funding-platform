@@ -81,6 +81,36 @@ export class EngineSimulationLabComponent {
   readonly profileMethod = signal<'manual' | 'demo'>('manual');
   readonly mediaApprovalBusy = signal(false);
   readonly mediaInventory = signal<SponsorMediaWorkspace | null>(null);
+  readonly decisionRefreshToken = computed(() => {
+    const journey = this.sandbox.journey();
+    if (!journey) return null;
+    const relevantSteps = journey.steps
+      .filter((step) => ['identity', 'media', 'review'].includes(step.id))
+      .map((step) => [
+        step.id,
+        step.state,
+        step.reason,
+        step.adminUrl,
+        step.target ?? null,
+        step.responsibility ?? null
+      ]);
+    const inventory = this.mediaInventory();
+    const mediaAssets =
+      inventory?.contributionId === journey.contributionId
+        ? inventory.assets.map((asset) => [
+            asset.id,
+            asset.version,
+            asset.reviewStatus
+          ])
+        : null;
+    return JSON.stringify([
+      journey.contributionId,
+      journey.state,
+      journey.next,
+      relevantSteps,
+      mediaAssets
+    ]);
+  });
   mediaOk(step: AdminPaymentJourneyStep): boolean {
     const inventory = this.mediaInventory();
     if (
@@ -146,6 +176,7 @@ export class EngineSimulationLabComponent {
   stepActivity(
     step: AdminPaymentJourneyStep
   ): 'ready' | 'running' | 'attention' | 'error' | 'unknown' {
+    if (step.id === 'review' && this.decision()?.busy()) return 'running';
     if (
       this.mediaRequiresReview(step) &&
       ['complete', 'not_required'].includes(step.state)
@@ -173,6 +204,19 @@ export class EngineSimulationLabComponent {
         return 'attention';
     }
     return 'unknown';
+  }
+  stepStatus(step: AdminPaymentJourneyStep): string {
+    if (step.id === 'review' && this.decision()?.busy())
+      return this.t('decision.processing');
+    return this.mediaOk(step)
+      ? this.t('mediaOk')
+      : this.mediaRequiresReview(step) && step.state === 'not_required'
+        ? this.t('console.humanStep')
+        : this.stepActivity(step) === 'running'
+          ? this.t('console.runningStep')
+          : this.stepActivity(step) === 'attention' && step.state !== 'blocked'
+            ? this.t('console.humanStep')
+            : this.t('stepStates.' + step.state);
   }
   stepTone(step: AdminPaymentJourneyStep) {
     return this.stepActivity(step);
