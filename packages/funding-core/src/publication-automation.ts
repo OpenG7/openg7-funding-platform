@@ -17,6 +17,17 @@ export type PublicationFeedId =
   | 'openg7:linkedin'
   | 'openg20:facebook'
   | 'openg20:linkedin';
+/** Public timetable only. A social message and its sources stay private. */
+export interface PublicPublicationSchedule {
+  readonly available: boolean;
+  readonly entries: readonly {
+    readonly feed: PublicationFeedId;
+    readonly startsAt: string;
+    readonly flow: 'continuous' | 'planned';
+    readonly kind: PublicationDelivery['kind'];
+    readonly simulated: boolean;
+  }[];
+}
 /** Global Funding process observations; not evidence of a provider delivery. */
 export interface PublicationWorkerActivity {
   readonly available: boolean;
@@ -45,6 +56,8 @@ export interface PublicationFeedSettings {
   localTime: string;
   capacity: number;
   horizonDays: number;
+  /** 0 disables continuous proposals. Older clients use the six-minute default. */
+  continuousIntervalMinutes?: number;
 }
 /** Safe diagnostic codes only; provider bodies, URLs and tokens are never public. */
 export const PUBLICATION_CONNECTION_FAILURE_CODES = [
@@ -95,7 +108,11 @@ export function publicationFeedSettingsSnapshot(
     weekdays: [...feed.weekdays].sort((a, b) => a - b),
     localTime: feed.localTime,
     capacity: feed.capacity,
-    horizonDays: feed.horizonDays
+    horizonDays: feed.horizonDays,
+    ...(feed.continuousIntervalMinutes === undefined ||
+    feed.continuousIntervalMinutes === 6
+      ? {}
+      : { continuousIntervalMinutes: feed.continuousIntervalMinutes })
   };
 }
 export function samePublicationFeedSettings(
@@ -326,6 +343,7 @@ export type PublicationAutomationCommand =
     }
   | {
       action: 'approve';
+      announceSchedule?: boolean;
       id: string;
       version: number;
       confirmation: string;

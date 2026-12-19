@@ -98,7 +98,11 @@ const fixture = ({ failing, overrides = {} } = {}) => {
     failure,
     async run(url, method = 'GET') {
       const request = { method, url, headers: {} };
-      const response = {};
+      const response = Object.defineProperty({}, 'setHeader', {
+        value(name, value) {
+          this[name] = value;
+        }
+      });
       const handled = await handler(request, response);
       return { handled, ...response };
     }
@@ -130,6 +134,32 @@ test('public funding reads retain both aliases and dispatch only their public re
     ).status,
     200
   );
+});
+
+test('public schedule is read-only, uncached and does not disclose diagnostics', async () => {
+  for (const prefix of ['/public/', '/api/public/']) {
+    const url = prefix + 'publication-schedule';
+    const schedule = { available: true, entries: [] };
+    const ok = fixture({
+      overrides: { getPublicationSchedule: async () => schedule }
+    });
+    assert.equal((await ok.run(url, 'POST')).handled, false);
+    const response = await ok.run(url);
+    assert.equal(response.status, 200);
+    assert.equal(response['Cache-Control'], 'no-store');
+    assert.deepEqual(response.payload, schedule);
+    const failed = fixture({
+      overrides: {
+        getPublicationSchedule: async () => {
+          throw Error('private diagnostic');
+        }
+      }
+    });
+    const unavailable = await failed.run(url);
+    assert.equal(unavailable.status, 503);
+    assert.equal(unavailable['Cache-Control'], 'no-store');
+    assert.doesNotMatch(JSON.stringify(unavailable), /private diagnostic/);
+  }
 });
 
 test('directories preserve their distinct defaults and strict bounded pagination', async (t) => {

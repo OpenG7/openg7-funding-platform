@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   FundTransparencyPublicResponse,
   PublicBuildersResponse,
+  PublicPublicationSchedule,
   PublicFundingRuntimeConfig,
   PublicSponsorshipBatchAvailabilityResponse,
   PublicSponsorshipsResponse
@@ -29,6 +30,7 @@ export interface PublicFundingHttpDependencies {
   readonly listPublicSponsorships: (
     pagination: PublicSponsorshipPagination
   ) => Promise<PublicSponsorshipsResponse>;
+  readonly getPublicationSchedule: () => Promise<PublicPublicationSchedule>;
   readonly listPublicBuilders: (
     pagination: PublicDirectoryPagination
   ) => Promise<PublicBuildersResponse>;
@@ -44,6 +46,7 @@ export const createPublicFundingHttpHandler = ({
   writeJson,
   listPublicSponsorships,
   listPublicBuilders,
+  getPublicationSchedule,
   getPublicSponsorshipBatchAvailability,
   getPublicFundingRuntimeConfig,
   getPublicTransparencySummary,
@@ -84,6 +87,25 @@ export const createPublicFundingHttpHandler = ({
       return true;
     }
 
+    if (
+      request.method === 'GET' &&
+      routeMatches(
+        request.url,
+        '/public/publication-schedule',
+        '/api/public/publication-schedule'
+      )
+    ) {
+      response.setHeader('Cache-Control', 'no-store');
+      try {
+        writeJson(request, response, 200, await getPublicationSchedule());
+      } catch {
+        reportFailure('Failed to load public schedule.');
+        writeJson(request, response, 503, {
+          error: 'Public schedule unavailable.'
+        });
+      }
+      return true;
+    }
     if (
       request.method === 'GET' &&
       routeMatches(request.url, '/public/builders', '/api/public/builders')

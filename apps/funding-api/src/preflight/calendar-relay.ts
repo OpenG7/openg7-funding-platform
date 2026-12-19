@@ -10,10 +10,13 @@ import {
   calendarContext,
   requireCalendar
 } from './calendar-job.js';
-import { currentRelaySource, calendarFeedSettings } from './calendar-source.js';
+import {
+  currentRelaySource,
+  calendarFeedDigest,
+  calendarFeedSettings
+} from './calendar-source.js';
 import { prepareCalendarRequest } from './calendar-options.js';
 import { readCalendarResult, validateSelectedSlots } from './calendar-plan.js';
-import { workshopDigest } from './workshop-source.js';
 import { PreflightClientError } from './client.js';
 import type { EnabledPreflightConfig } from './config.js';
 import type { PreflightTransport } from './worker.js';
@@ -77,7 +80,7 @@ export function createCalendarAiRelay(
             (await prepareCalendarRequest(db, job, config));
           if (job.replan_obligation_id)
             requireCalendar(
-              workshopDigest(await calendarFeedSettings(db)) ===
+              calendarFeedDigest(await calendarFeedSettings(db)) ===
                 request.input.calendarFeedDigest,
               'CALENDAR_SETTINGS_CHANGED'
             );
@@ -98,9 +101,9 @@ export function createCalendarAiRelay(
             [job.contribution_id]
           );
           const current = await currentRelaySource(db, job);
+          const feeds = await calendarFeedSettings(db);
           requireCalendar(
-            workshopDigest(await calendarFeedSettings(db)) ===
-              payload.input.calendarFeedDigest,
+            calendarFeedDigest(feeds) === payload.input.calendarFeedDigest,
             'CALENDAR_SETTINGS_CHANGED'
           );
           if (!result) {
@@ -118,7 +121,8 @@ export function createCalendarAiRelay(
             job,
             current,
             calendarContext(payload),
-            plan
+            plan,
+            feeds
           );
           const changed = await db.query(
             `UPDATE calendar_ai_jobs SET state='review_ready',payload=COALESCE(replan_payload,payload),

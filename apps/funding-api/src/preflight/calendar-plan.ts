@@ -1,7 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { CalendarAiContext, CalendarAiPlan } from '@openg7/funding-core';
+import type {
+  CalendarAiContext,
+  CalendarAiPlan,
+  PublicationFeedSettings
+} from '@openg7/funding-core';
 
+import {
+  continuousCalendar,
+  continuousTimeAvailable
+} from './calendar-continuous.js';
 import {
   type CalendarDb,
   type CalendarJob,
@@ -51,6 +59,7 @@ export function validateCalendarPlan(
       context.items.some(
         (item) =>
           item.id === choice.itemId &&
+          (!item.cadence || item.options[0]?.id === choice.optionId) &&
           item.options.some((option) => option.id === choice.optionId)
       ),
       'CALENDAR_OPTION_NOT_ALLOWED'
@@ -112,14 +121,27 @@ export async function validateSelectedSlots(
   job: CalendarJob,
   current: Awaited<ReturnType<typeof currentCalendarSource>>,
   context: CalendarAiContext,
-  plan: CalendarAiPlan
+  plan: CalendarAiPlan,
+  feeds: readonly PublicationFeedSettings[]
 ) {
+  const calendars = new Map<
+    string,
+    Awaited<ReturnType<typeof continuousCalendar>>
+  >();
   for (const selection of plan.selections) {
     if (!current.destinations.some((d) => d.obligationId === selection.itemId))
       continue;
-    const option = context.items
-      .find((i) => i.id === selection.itemId)!
-      .options.find((o) => o.id === selection.optionId)!;
+    const item = context.items.find((i) => i.id === selection.itemId)!;
+    const option = item.options.find((o) => o.id === selection.optionId)!;
+    // Keep a late initial result available for explicit replanning. Never
+    // overwrite a reviewed plan with an expired replacement or reserve it.
+    if (
+      !job.replan_request_id &&
+      job.requires_confirmation &&
+      item.cadence &&
+      Date.parse(option.startsAt) <= Date.now()
+    )
+      continue;
     requireCalendar(
       Date.parse(option.startsAt) > Date.now(),
       'CALENDAR_DATE_EXPIRED'
@@ -129,7 +151,18 @@ export async function validateSelectedSlots(
       !deadline || Date.parse(option.startsAt) <= deadline.getTime(),
       'CALENDAR_DEADLINE_CHANGED'
     );
-    if (option.id.startsWith('fixed-')) {
+    if (option.id.startsWith('flow-')) {
+      const feed = feeds.find((f) => f.id === option.feedId);
+      requireCalendar(feed, 'CALENDAR_FEED_MISSING');
+      const calendar =
+        calendars.get(option.feedId) ??
+        (await continuousCalendar(db, feed!, new Date()));
+      calendars.set(option.feedId, calendar);
+      requireCalendar(
+        continuousTimeAvailable(calendar, option.startsAt),
+        'CALENDAR_SLOT_CONFLICT'
+      );
+    } else if (option.id.startsWith('fixed-')) {
       const same = await db.query(
         `SELECT s.id FROM sponsor_publication_drafts d LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id JOIN publication_slots s ON s.id=COALESCE(d.slot_id,b.slot_id) WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.status<>'cancelled' AND d.obligation_id=$3::uuid`,
         [option.id.slice(6), option.startsAt, selection.itemId]

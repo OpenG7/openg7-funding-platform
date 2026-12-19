@@ -4,6 +4,8 @@ import type {
   PublicationFeedSettings
 } from '@openg7/funding-core';
 
+import { continuousBatchSql } from '../publication-automation/continuum.js';
+
 import {
   type CalendarDb,
   type CalendarJob,
@@ -15,7 +17,7 @@ import {
   loadCalendarSource,
   type CalendarSourceBasis
 } from './calendar-basis.js';
-import { loadWorkshopSource } from './workshop-source.js';
+import { loadWorkshopSource, workshopDigest } from './workshop-source.js';
 import { readFundingSource } from './repository.js';
 import { snapshotHash } from './source.js';
 
@@ -95,12 +97,23 @@ export async function currentCalendarSource(
   };
 }
 
+// Keep plans created before the six-minute default verifiable without rewriting their payload.
+export function calendarFeedDigest(feeds: PublicationFeedSettings[]) {
+  return workshopDigest(
+    feeds.map(({ continuousIntervalMinutes, ...feed }) =>
+      continuousIntervalMinutes === 6
+        ? feed
+        : { ...feed, continuousIntervalMinutes }
+    )
+  );
+}
+
 export async function calendarFeedSettings(db: CalendarDb) {
   return (
     await db.query<
       PublicationFeedSettings & { id: CalendarAiOption['feedId'] }
     >(
-      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays" FROM publication_feeds ORDER BY id`
+      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",continuous_interval_minutes AS "continuousIntervalMinutes" FROM publication_feeds ORDER BY id`
     )
   ).rows;
 }
@@ -119,8 +132,10 @@ export async function calendarReceipts(
   tenantId: string,
   contributions: string[]
 ) {
-  return (
+  const result = (
     await db.query<{
+      request_id: string;
+      renewable: boolean;
       job_id: string;
       provenance: CalendarAiProvenance | null;
       source_basis: CalendarSourceBasis;
@@ -134,16 +149,31 @@ export async function calendarReceipts(
       feed_id: CalendarAiOption['feedId'];
       active: boolean;
     }>(
-      `SELECT r.job_id,r.provenance,j.source_basis,r.obligation_id,r.option_id,r.slot_id,r.batch_id,r.created_at,
+      `SELECT r.request_id,r.job_id,r.provenance,j.source_basis,r.obligation_id,r.option_id,r.slot_id,r.batch_id,r.created_at,
        s.starts_at,s.timezone,s.feed_target || ':' || s.channel AS feed_id,
+       (s.starts_at <= $3 AND s.status='open' AND b.slot_id=s.id
+        AND ${continuousBatchSql('b.id', 's.starts_at')}
+        AND NOT EXISTS (SELECT 1 FROM sponsor_publication_drafts d
+          WHERE d.obligation_id=r.obligation_id AND (d.batch_id=b.id OR d.slot_id=s.id))
+        AND NOT EXISTS (SELECT 1 FROM publication_deliveries d WHERE d.batch_id=b.id AND d.status<>'cancelled')
+        AND (b.status='open' OR (b.status='cancelled' AND EXISTS (
+          SELECT 1 FROM publication_deliveries d WHERE d.batch_id=b.id AND d.status='cancelled'
+          AND d.auto_managed AND d.approved_at IS NULL AND d.scheduled_at=s.starts_at
+          AND EXISTS (SELECT 1 FROM admin_audit_log a WHERE a.entity_type='publication_delivery'
+            AND a.entity_id=d.id::text AND a.action='publication_automation.reschedule_proposal')
+        )))) AS renewable,
        (s.status<>'cancelled' AND b.status<>'cancelled' AND b.slot_id=s.id) AS active
     FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
     JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id
     WHERE r.tenant_id=$1 AND r.contribution_id=ANY($2::uuid[])
+      AND NOT EXISTS (SELECT 1 FROM calendar_ai_reservations successor
+        WHERE successor.job_id=r.job_id AND successor.obligation_id=r.obligation_id
+        AND successor.replaces_request_id=r.request_id)
     ORDER BY r.created_at DESC`,
-      [tenantId, contributions]
+      [tenantId, contributions, new Date()]
     )
   ).rows;
+  return result.map((r) => ({ ...r, active: r.active && !r.renewable }));
 }
 
 export async function currentRelaySource(db: CalendarDb, job: CalendarJob) {
@@ -162,7 +192,7 @@ export async function currentRelaySource(db: CalendarDb, job: CalendarJob) {
       !receipts.some(
         (r) =>
           r.obligation_id === target &&
-          (r.job_id === job.id ||
+          ((r.job_id === job.id && !r.renewable) ||
             (r.active &&
               calendarObligationMatches(r.source_basis, basis, target)))
       ),

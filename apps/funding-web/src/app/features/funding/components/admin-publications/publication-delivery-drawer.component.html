@@ -624,7 +624,17 @@
                   : 'admin.publicationAutomation.approval'
                 ) | translate
               }}</label
-            ><button
+            >
+            <label class="check">
+              <input
+                type="checkbox"
+                data-og7="announce-schedule"
+                [(ngModel)]="c.announceSchedule"
+                [disabled]="c.busy() || c.dirty() || c.missingPresentation()"
+              />
+              {{ 'admin.publicationAutomation.announceSchedule' | translate }}
+            </label>
+            <button
               type="button"
               class="admin-button admin-button--primary"
               [disabled]="

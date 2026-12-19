@@ -50,6 +50,66 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const prefix of ['', '/en']) {
+  test(`Continuum filters both streams and moves between future posts ${prefix ? 'EN mobile' : 'FR desktop'}`, async ({
+    page
+  }, info) => {
+    await page.setViewportSize(
+      prefix ? { width: 390, height: 844 } : { width: 1280, height: 900 }
+    );
+    const entries = Array.from({ length: 7 }, (_, index) => ({
+      feed: index % 2 ? 'openg7:facebook' : 'openg20:linkedin',
+      startsAt: new Date(Date.now() + (index * 6 - 1) * 60000).toISOString(),
+      kind: index % 2 ? 'sponsorship' : 'news',
+      flow: index % 2 ? 'continuous' : 'planned',
+      simulated: false
+    }));
+    await page.route('**/api/public/publication-schedule', (route) =>
+      route.fulfill({ json: { available: true, entries } })
+    );
+    await page.goto(`${prefix}/commanditaires`);
+    const carousel = hook(page, 'publication-continuum');
+    const cards = hook(page, 'continuum-entry');
+    await expect(cards).toHaveCount(6);
+    await expect(carousel).toContainText(
+      prefix ? 'Upcoming posts' : 'Prochaines publications'
+    );
+    await expect(cards.first().locator('time')).toHaveAttribute(
+      'datetime',
+      entries[1]!.startsAt
+    );
+    const prev = carousel.getByRole('button', {
+      name: prefix ? 'Previous posts' : 'Publications précédentes'
+    });
+    const next = carousel.getByRole('button', {
+      name: prefix ? 'Next posts' : 'Publications suivantes'
+    });
+    await expect(prev).toBeDisabled();
+    await carousel.screenshot({ path: info.outputPath('continuum.png') });
+    await next.click();
+    await expect(prev).toBeEnabled();
+    await carousel.locator('button[data-flow="planned"]').click();
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText('LinkedIn');
+    await expect
+      .poll(() => carousel.locator('ol').evaluate((el) => el.scrollLeft))
+      .toBe(0);
+    await carousel.locator('button[data-flow="continuous"]').click();
+    await expect(cards.first()).toContainText('Facebook');
+    await expect(carousel).not.toContainText('LinkedIn');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    ).toBe(true);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="publication-continuum"]')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+  });
+
   test(`image usage public directory preserves the exact qualified photo and logo credits ${prefix ? 'EN mobile' : 'FR desktop'}`, async ({
     page
   }) => {

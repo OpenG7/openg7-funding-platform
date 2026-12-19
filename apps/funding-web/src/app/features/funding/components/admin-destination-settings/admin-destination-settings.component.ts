@@ -152,6 +152,15 @@ export class AdminDestinationSettingsComponent {
         Validators.pattern(/^\d+$/)
       ]
     }),
+    continuousIntervalMinutes: new FormControl(6, {
+      nonNullable: true,
+      validators: [
+        Validators.required,
+        Validators.min(0),
+        Validators.max(1440),
+        Validators.pattern(/^\d+$/)
+      ]
+    }),
     horizonDays: new FormControl(1, {
       nonNullable: true,
       validators: [
@@ -345,6 +354,7 @@ export class AdminDestinationSettingsComponent {
       localTime: feed.localTime,
       timezone: feed.timezone,
       capacity: feed.capacity,
+      continuousIntervalMinutes: feed.continuousIntervalMinutes ?? 6,
       horizonDays: feed.horizonDays
     });
   }
@@ -428,6 +438,7 @@ export class AdminDestinationSettingsComponent {
         timezone,
         capacity,
         horizonDays,
+        continuousIntervalMinutes: feed.continuousIntervalMinutes,
         paused: !feed.paused
       }
     });

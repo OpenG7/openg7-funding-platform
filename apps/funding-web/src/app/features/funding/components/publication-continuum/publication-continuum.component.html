@@ -1,0 +1,123 @@
+<section
+  data-og7="publication-continuum"
+  [attr.aria-label]="t('title')"
+  [attr.aria-roledescription]="t('role')"
+>
+  <header>
+    <div>
+      <span class="brand"
+        ><svg
+          width="30"
+          height="18"
+          viewBox="0 0 30 18"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M15 9C8 0 2 2 2 9s6 9 13 0 13-7 13 0-6 9-13 0"
+            stroke="currentColor"
+            stroke-width="2.5"
+          /></svg
+        >{{ t('brand') }}</span
+      >
+      <h2>{{ t('title') }}</h2>
+      <p>{{ t('description') }}</p>
+    </div>
+    @if (entries().length) {
+      <div class="filters" role="group" [attr.aria-label]="t('filter')">
+        @for (key of filters; track key) {
+          <button
+            type="button"
+            [attr.aria-pressed]="filter() === key"
+            [attr.data-flow]="key"
+            (click)="select(key)"
+          >
+            {{ t(key) }}
+          </button>
+        }
+      </div>
+    }
+  </header>
+  @if (status() === 'error') {
+    <p class="notice" role="status">
+      {{ t('unavailable') }}
+      <button type="button" (click)="load()">{{ t('retry') }}</button>
+    </p>
+  } @else if (!visible().length) {
+    <p class="notice" role="status">
+      {{
+        t(
+          status() === 'loading'
+            ? 'loading'
+            : entries().length
+              ? 'none'
+              : 'empty'
+        )
+      }}
+    </p>
+  }
+  <ol
+    #track
+    [attr.tabindex]="visible().length ? 0 : null"
+    [attr.aria-label]="t('title')"
+    (scroll)="measure()"
+    (keydown.arrowleft)="$event.preventDefault(); move(-1)"
+    (keydown.arrowright)="$event.preventDefault(); move(1)"
+  >
+    @for (item of visible(); track $index) {
+      <li [attr.data-flow]="item.flow" data-og7="continuum-entry">
+        <span class="marker">{{ t(item.flow) }}</span>
+        <article>
+          <div class="network">
+            <b>{{ item.feed.startsWith('openg20:') ? 'OpenG20' : 'OpenG7' }}</b>
+            <span>{{
+              item.feed.endsWith(':facebook') ? 'Facebook' : 'LinkedIn'
+            }}</span>
+          </div>
+          <time [attr.datetime]="item.startsAt"
+            >{{ format().day.format(instant(item.startsAt)) }}
+            <strong>{{ format().time.format(instant(item.startsAt)) }}</strong>
+          </time>
+          <p>{{ t(item.kind) }}</p>
+          @if (item.simulated) {
+            <small>{{ t('simulated') }}</small>
+          }
+        </article>
+      </li>
+    }
+  </ol>
+  @if (index() || !end()) {
+    <footer>
+      <span aria-live="polite">{{
+        t(lastVisible() > index() + 1 ? 'range' : 'count', {
+          count: index() + 1,
+          last: lastVisible(),
+          total: visible().length
+        })
+      }}</span>
+      <div class="meter">
+        <i
+          [style.width.%]="
+            end() ? 100 : (100 * lastVisible()) / visible().length
+          "
+        ></i>
+      </div>
+      <button
+        type="button"
+        [attr.aria-label]="t('prev')"
+        [disabled]="!index()"
+        (click)="move(-1)"
+      >
+        ←
+      </button>
+      <button
+        type="button"
+        [attr.aria-label]="t('next')"
+        [disabled]="end()"
+        (click)="move(1)"
+      >
+        →
+      </button>
+    </footer>
+  }
+</section>

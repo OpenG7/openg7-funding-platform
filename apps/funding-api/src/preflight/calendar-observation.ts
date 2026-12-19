@@ -68,7 +68,18 @@ export async function readCalendarAi(
       );
       // A replan omits confirmed obligations from the AI input. Their native receipts
       // remain visible even while the replacement is queued or blocked.
-      const retained = reservations.filter(
+      const retained = [
+        ...reservations,
+        ...receipts.filter(
+          (r) =>
+            r.renewable &&
+            job.state === 'review_ready' &&
+            calendarObligationMatches(r.source_basis, basis, r.obligation_id) &&
+            !reservations.some(
+              (active) => active.obligation_id === r.obligation_id
+            )
+        )
+      ].filter(
         (r) =>
           r.job_id === job.id &&
           !selections.some((s) => s.itemId === r.obligation_id)
@@ -111,12 +122,17 @@ export async function readCalendarAi(
             const receipt = reservations.find(
               (r) => r.obligation_id === s.itemId
             );
-            const options = context!.items.find(
-              (i) => i.id === s.itemId
-            )!.options;
+            const item = context!.items.find((i) => i.id === s.itemId)!;
+            const options = item.options;
             const selected = options.find((o) => o.id === s.optionId)!;
             return {
               ...selected,
+              ...(item.cadence || selected.id.startsWith('flow-')
+                ? {
+                    expired:
+                      !receipt && Date.parse(selected.startsAt) <= Date.now()
+                  }
+                : {}),
               selectionContext:
                 options.length === 1
                   ? ('only' as const)
@@ -134,7 +150,10 @@ export async function readCalendarAi(
                 !receipt &&
                 !s.optionId.startsWith('fixed-') &&
                 !receipts.some(
-                  (r) => r.job_id === job.id && r.obligation_id === s.itemId
+                  (r) =>
+                    r.job_id === job.id &&
+                    r.obligation_id === s.itemId &&
+                    !r.renewable
                 ),
               publicationFormat:
                 job.source_basis?.destinations.find(
@@ -155,11 +174,12 @@ export async function readCalendarAi(
             startsAt: r.starts_at.toISOString(),
             timezone: r.timezone,
             reason: '',
-            canReplan: false,
+            canReplan: r.renewable,
+            ...(r.renewable ? { expired: true } : {}),
             publicationFormat: basis?.destinations.find(
               (d) => d.obligationId === r.obligation_id
             )?.publicationFormat,
-            reservation: receiptView(r)
+            reservation: r.renewable ? null : receiptView(r)
           }))
         ]
       };

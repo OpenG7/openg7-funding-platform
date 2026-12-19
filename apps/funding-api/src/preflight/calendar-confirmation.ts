@@ -16,13 +16,19 @@ import {
 } from '../publication-automation/preparation-calendar.js';
 
 import {
+  continuousCalendar,
+  continuousTimeAvailable
+} from './calendar-continuous.js';
+import {
   calendarPlanDigest,
   calendarProvenance,
   calendarProposalOption,
   type CalendarJob
 } from './calendar-job.js';
 import {
+  calendarFeedDigest,
   calendarFeedSettings,
+  calendarReceipts,
   currentCalendarSource,
   calendarDeadline
 } from './calendar-source.js';
@@ -120,7 +126,7 @@ export async function confirmCalendarReservation(
         'CALENDAR_DATE_EXPIRED'
       );
       requireWorkshop(
-        workshopDigest(await calendarFeedSettings(db)) ===
+        calendarFeedDigest(await calendarFeedSettings(db)) ===
           job.payload.input.calendarFeedDigest,
         'CALENDAR_SETTINGS_CHANGED'
       );
@@ -133,26 +139,21 @@ export async function confirmCalendarReservation(
         'LOCK TABLE publication_slots IN SHARE ROW EXCLUSIVE MODE'
       );
       const previous = (
-        await db.query<{
-          job_id: string;
-          source_basis: import('./calendar-basis.js').CalendarSourceBasis;
-        }>(
-          `SELECT r.job_id,j.source_basis FROM calendar_ai_reservations r JOIN calendar_ai_jobs j ON j.id=r.job_id
-           JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
-           WHERE r.tenant_id=$3 AND r.obligation_id=$2::uuid
-             AND (r.job_id=$1::uuid OR (s.status<>'cancelled' AND b.status<>'cancelled'))`,
-          [job.id, input.obligationId, tenantId]
-        )
-      ).rows;
+        await calendarReceipts(db, tenantId, [input.contributionId])
+      ).filter((r) => r.obligation_id === input.obligationId);
+      const predecessor = previous.find(
+        (r) => r.job_id === job.id && r.renewable
+      );
       requireWorkshop(
         !previous.some(
           (r) =>
-            r.job_id === job.id ||
-            calendarObligationMatches(
-              r.source_basis,
-              calendarSourceBasis(source!),
-              input.obligationId
-            )
+            (r.job_id === job.id && !r.renewable) ||
+            (r.active &&
+              calendarObligationMatches(
+                r.source_basis,
+                calendarSourceBasis(source!),
+                input.obligationId
+              ))
         ),
         'CALENDAR_ALREADY_CONFIRMED'
       );
@@ -227,6 +228,13 @@ export async function confirmCalendarReservation(
             own?.slot_id === option.id.slice(7),
             'CALENDAR_SLOT_CONFLICT'
           );
+        if (option.id.startsWith('flow-')) {
+          const calendar = await continuousCalendar(db, feed, new Date());
+          requireWorkshop(
+            continuousTimeAvailable(calendar, option.startsAt),
+            'CALENDAR_SLOT_CONFLICT'
+          );
+        }
         const calendar = await preparationCalendar(
           db,
           initialFeeds,
@@ -287,10 +295,21 @@ export async function confirmCalendarReservation(
             'UPDATE sponsor_publication_batches SET publication_format=$2 WHERE id=$1::uuid',
             [batchId, format]
           );
-          await db.query(
-            'INSERT INTO publication_recurrences(feed_id,starts_at,batch_id) VALUES($1,$2::timestamptz,$3::uuid)',
+          // The feed and slot locks above serialize this with planning and
+          // manual moves. Only reclaim a key whose original slot left it.
+          const recurrence = await db.query(
+            `INSERT INTO publication_recurrences AS previous(feed_id,starts_at,batch_id)
+             VALUES($1,$2::timestamptz,$3::uuid)
+             ON CONFLICT (feed_id,starts_at) DO UPDATE SET batch_id=EXCLUDED.batch_id
+             WHERE EXISTS (
+               SELECT 1 FROM sponsor_publication_batches old
+               LEFT JOIN publication_slots original ON original.id=old.slot_id
+               WHERE old.id=previous.batch_id AND
+                 (original.starts_at IS DISTINCT FROM previous.starts_at OR original.status='cancelled')
+             )`,
             [option.feedId, option.startsAt, batchId]
           );
+          requireWorkshop(recurrence.rowCount, 'CALENDAR_SLOT_CONFLICT');
         }
         const capacity = (
           await db.query<{ capacity: number; used: number }>(
@@ -307,7 +326,7 @@ export async function confirmCalendarReservation(
         );
       }
       await db.query(
-        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor,provenance) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11,$12::jsonb)`,
+        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor,provenance,replaces_request_id) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11,$12::jsonb,$13::uuid)`,
         [
           input.requestId,
           tenantId,
@@ -320,7 +339,8 @@ export async function confirmCalendarReservation(
           slotId,
           batchId,
           actor,
-          JSON.stringify(calendarProvenance(job))
+          JSON.stringify(calendarProvenance(job)),
+          predecessor?.request_id ?? null
         ]
       );
       await db.query(
@@ -330,6 +350,7 @@ export async function confirmCalendarReservation(
           job.id,
           JSON.stringify({
             requestId: input.requestId,
+            replacesRequestId: predecessor?.request_id ?? null,
             obligationId: input.obligationId,
             slotId,
             batchId

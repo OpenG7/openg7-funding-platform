@@ -6,6 +6,7 @@ import {
   calendarPlanDigest
 } from '../dist/apps/funding-api/src/preflight/calendar-ai.js';
 import { calendarObligationMatches } from '../dist/apps/funding-api/src/preflight/calendar-basis.js';
+import { prepareCalendarRequest } from '../dist/apps/funding-api/src/preflight/calendar-options.js';
 import { readCalendarResult } from '../dist/apps/funding-api/src/preflight/calendar-plan.js';
 import { parseRemoteMissionDetail } from '../dist/apps/funding-api/src/preflight/contracts.js';
 import { calendarAiObligationState } from '../dist/packages/funding-core/src/index.js';
@@ -91,6 +92,75 @@ test('calendar keeps only known interruption diagnostics from the matching faile
       { code: 'CALENDAR_RESPONSE_MISMATCH' }
     );
   }
+});
+
+test('calendar fills the four choices only after applying the deadline and replan exclusion', async (t) => {
+  t.mock.timers.enable({
+    apis: ['Date'],
+    now: Date.parse('2030-01-01T13:00:00Z')
+  });
+  const at = (day, hour = 12) => new Date(Date.UTC(2030, 0, 1 + day, hour));
+  const feed = {
+    id: 'openg7:facebook',
+    timezone: 'UTC',
+    localTime: '12:00',
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    horizonDays: 14
+  };
+  const destination = {
+    obligationId: 'one',
+    target: 'openg7',
+    destination: 'facebook',
+    format: 'collective'
+  };
+  async function dates(sharedDays, deadline, excluded) {
+    const db = {
+      async query(sql) {
+        if (sql.includes('FROM publication_feeds')) return { rows: [feed] };
+        if (sql.startsWith('SELECT due_at'))
+          return { rows: [{ due_at: deadline }] };
+        if (
+          sql.startsWith(
+            'SELECT s.id,s.starts_at,s.timezone FROM publication_slots'
+          )
+        )
+          return {
+            rows: sharedDays.map((day) => ({
+              id: String(day),
+              starts_at: at(day, 16),
+              timezone: 'UTC'
+            }))
+          };
+        assert.match(sql, /^SELECT /);
+        return { rows: [] };
+      }
+    };
+    const job = excluded
+      ? { replan_obligation_id: 'one', replan_excluded_starts_at: excluded }
+      : {};
+    const mission = await prepareCalendarRequest(
+      db,
+      job,
+      { maxCostUsd: 0 },
+      { destinations: [destination] }
+    );
+    return mission.input.calendarContext.items[0].options.map(
+      (o) => new Date(o.startsAt)
+    );
+  }
+  const free = [at(1), at(2), at(3)];
+  assert.deepEqual(await dates([], at(3)), free);
+  assert.deepEqual(await dates([1, 6, 7, 8], at(3)), [at(1, 16), ...free]);
+  assert.deepEqual(await dates([5, 6, 7, 8], at(3)), free);
+  assert.deepEqual(await dates([], null, at(1).toISOString()), [
+    at(2),
+    at(3),
+    at(4),
+    at(5)
+  ]);
+  await assert.rejects(dates([], at(1), at(1)), {
+    code: 'CALENDAR_NO_AVAILABLE_SLOT'
+  });
 });
 
 test('calendar options retain a distinct authoritative date for every benefit even when a shared collective date is constrained', () => {

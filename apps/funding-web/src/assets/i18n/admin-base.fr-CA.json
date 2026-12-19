@@ -3312,6 +3312,8 @@
       "time": "Heure locale",
       "timezone": "Fuseau horaire IANA",
       "capacity": "Commanditaires par lot",
+      "announceSchedule": "Annoncer aussi cet horaire sur le site public (réseau, date, flux et catégorie uniquement).",
+      "interval": "Flux continu · intervalle en minutes (1 à 1 440, 0 pour désactiver)",
       "horizon": "Jours à préparer",
       "saveSettings": "Enregistrer les réglages",
       "prepareNow": "Préparer maintenant",

@@ -59,7 +59,11 @@ export class PublicationAutomationSettingsController {
   configure(feed: PublicationFeed): void {
     if (this.busy()) return;
     this.ports.clearFeedback();
-    this.settings.set({ ...feed, weekdays: [...feed.weekdays] });
+    this.settings.set({
+      ...feed,
+      continuousIntervalMinutes: feed.continuousIntervalMinutes ?? 6,
+      weekdays: [...feed.weekdays]
+    });
     this.reference.set(publicationFeedSettingsSnapshot(feed));
   }
 
@@ -79,6 +83,8 @@ export class PublicationAutomationSettingsController {
         draft.timezone !== saved.timezone ||
         draft.capacity !== saved.capacity ||
         draft.horizonDays !== saved.horizonDays ||
+        (draft.continuousIntervalMinutes ?? 6) !==
+          (saved.continuousIntervalMinutes ?? 6) ||
         draft.weekdays.length !== saved.weekdays.length ||
         draft.weekdays.some((day) => !saved.weekdays.includes(day)))
     );

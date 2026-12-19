@@ -1,0 +1,240 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  max-width: 76rem;
+  min-width: 0;
+  margin: 1.5rem auto;
+  padding-inline: 1rem;
+}
+section {
+  --sea: #7df1ed;
+  --soft: #b8d5e3;
+  --rail: #366072;
+  --gap: 1rem;
+  padding: clamp(1rem, 3cqi, 2rem);
+  background:
+    radial-gradient(ellipse at top left, #0d414d, transparent 68%), #061e30;
+  border: 1px solid #2b5261;
+  border-radius: 1.5rem;
+  color: #f6fdff;
+}
+header,
+.filters,
+.brand,
+.network,
+footer,
+.marker {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+.brand {
+  color: var(--sea);
+  font-size: 0.8rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 750;
+}
+h2 {
+  color: inherit;
+  font-size: clamp(1.4rem, 4cqi, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  margin: 0.65rem 0 0.5rem;
+}
+p,
+.notice,
+footer {
+  font-size: 0.92rem;
+  color: var(--soft);
+  margin: 0;
+}
+header p {
+  max-width: 51ch;
+}
+button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--rail);
+  border-radius: 2rem;
+  background: #0d2c3d;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover:enabled {
+  border-color: var(--sea);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:focus-visible,
+ol:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.filters {
+  font-size: 0.88rem;
+  gap: 0.4rem;
+  color: white;
+}
+[data-flow] {
+  --accent: var(--sea);
+}
+[data-flow='planned'] {
+  --accent: #ffd389;
+}
+button[aria-pressed='true'] {
+  color: #062531;
+  background: var(--accent);
+  border-color: transparent;
+}
+.notice {
+  margin-top: 1.1rem;
+  border-top: 1px solid var(--rail);
+  padding-top: 1rem;
+}
+.notice button {
+  margin-inline-start: 0.4rem;
+}
+ol {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 2 * var(--gap)) / 3);
+  gap: var(--gap);
+  overflow-x: auto;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+ol::-webkit-scrollbar {
+  display: none;
+}
+li {
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  min-width: 0;
+  padding-top: 1.6rem;
+}
+.marker {
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 650;
+  margin-bottom: 0.85rem;
+}
+.marker::before,
+.marker::after {
+  content: '';
+}
+.marker::before {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+li[data-flow='planned'] .marker::before {
+  border-radius: 2px;
+  transform: rotate(45deg);
+  margin-left: 0.12rem;
+}
+.marker::after {
+  flex: 1;
+  height: 1px;
+  background: var(--rail);
+}
+article {
+  flex: 1;
+  border: 1px solid var(--rail);
+  border-radius: 1rem;
+  padding: 1.1rem;
+  background: linear-gradient(140deg, #123747, #092337);
+  overflow-wrap: anywhere;
+}
+.network {
+  justify-content: space-between;
+  font-size: 0.95rem;
+}
+.network span {
+  font-size: 0.82rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  background: #071e30;
+  color: #d6eaf4;
+}
+time {
+  display: block;
+  margin: 1.1rem 0 0.8rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+strong {
+  display: block;
+  font-size: 1.85rem;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+small {
+  display: inline-block;
+  margin-top: 0.7rem;
+  color: #ffdc9d;
+}
+footer {
+  margin-top: 1rem;
+}
+footer button {
+  font-size: 1.3rem;
+  padding: 0;
+  color: white;
+}
+.meter {
+  flex: 1;
+  height: 0.22rem;
+  background: var(--rail);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+i {
+  display: block;
+  height: 100%;
+  background: var(--sea);
+}
+@media (prefers-reduced-motion: no-preference) {
+  ol {
+    scroll-behavior: smooth;
+  }
+  i {
+    transition: width 0.2s ease;
+  }
+}
+@container (max-width:54rem) {
+  ol {
+    grid-auto-columns: calc((100% - var(--gap)) / 2);
+  }
+}
+@container (max-width:37rem) {
+  ol {
+    grid-auto-columns: 92%;
+  }
+  li:only-child {
+    grid-column: 1/-1;
+    min-width: calc(100% / 0.92);
+  }
+  .filters {
+    font-size: 0.82rem;
+  }
+  .filters button {
+    padding-inline: 0.7rem;
+  }
+}

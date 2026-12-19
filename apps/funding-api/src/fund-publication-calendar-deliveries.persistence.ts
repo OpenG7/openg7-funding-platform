@@ -82,7 +82,7 @@ export async function rescheduleSlotDeliveries(
     await releasePublicationObligations(db, row.id);
     await db.query(
       `UPDATE publication_deliveries SET scheduled_at=$2,status='draft',auto_managed=FALSE,
-       approved_at=NULL,approved_by=NULL,lease_until=NULL,error_code=NULL,next_attempt_at=NULL,
+       approved_at=NULL,approved_by=NULL,public_schedule=FALSE,lease_until=NULL,error_code=NULL,next_attempt_at=NULL,
        provider_media_id=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
       [row.id, scheduledAt]
     );

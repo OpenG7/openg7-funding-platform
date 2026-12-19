@@ -11,9 +11,14 @@ import {
 } from './calendar-job.js';
 import {
   calendarDeadline,
+  calendarFeedDigest,
   calendarFeedSettings,
   currentCalendarSource
 } from './calendar-source.js';
+import {
+  continuousCalendar,
+  continuousOptions
+} from './calendar-continuous.js';
 import { workshopDigest } from './workshop-source.js';
 import {
   emptyCalendarRecurrenceSql,
@@ -21,6 +26,8 @@ import {
 } from './calendar-reservation-policy.js';
 import type { PreflightMission } from './contracts.js';
 import type { EnabledPreflightConfig } from './config.js';
+
+const MAX_OPTIONS_PER_OBLIGATION = 4;
 
 /** One dossier cannot promise two incompatible passages at the same feed/date. Keep at least one authoritative option per item. */
 export function allocateCalendarOptions(
@@ -62,7 +69,8 @@ export async function prepareCalendarRequest(
   db: CalendarDb,
   job: CalendarJob,
   config: EnabledPreflightConfig,
-  eligibleSource?: Awaited<ReturnType<typeof currentCalendarSource>>
+  eligibleSource?: Awaited<ReturnType<typeof currentCalendarSource>>,
+  expiredReceipts: ReadonlySet<string> = new Set()
 ): Promise<PreflightMission> {
   const source = eligibleSource ?? (await currentCalendarSource(db, job));
   const feeds = await calendarFeedSettings(db);
@@ -76,7 +84,12 @@ export async function prepareCalendarRequest(
       `SELECT feed_id,scheduled_at FROM publication_deliveries WHERE status NOT IN ('cancelled','failed') AND scheduled_at>NOW() AND scheduled_at<NOW()+INTERVAL '29 days'`
     )
   ).rows;
-  const items: { id: string; options: CalendarAiOption[] }[] = [];
+  const items: CalendarAiContext['items'][number][] = [];
+  const now = new Date();
+  const calendars = new Map<
+    string,
+    Awaited<ReturnType<typeof continuousCalendar>>
+  >();
   const priorContext = job.payload ? calendarContext(job.payload) : undefined;
   const priorSelections = new Map(
     (job.plan?.selections ?? []).map((selection) => [
@@ -100,10 +113,22 @@ export async function prepareCalendarRequest(
     ).rows;
     requireCalendar(fixed.length <= 1, 'CALENDAR_FIXED_SLOT_AMBIGUOUS');
     const deadline = await calendarDeadline(db, destination.obligationId);
+    const replanning = destination.obligationId === job.replan_obligation_id;
+    let excluded: string | null = null;
+    if (replanning) {
+      requireCalendar(!fixed.length, 'CALENDAR_FIXED_SLOT_CANNOT_REPLAN');
+      const previousDate = job.replan_excluded_starts_at;
+      if (!previousDate)
+        throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
+      excluded = new Date(previousDate).toISOString();
+    }
+    // A rejected shared lot must not consume one of the available choices.
     const shared = (
       await db.query<{ id: string; starts_at: Date; timezone: string }>(
         `SELECT s.id,s.starts_at,s.timezone FROM publication_slots s WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at>NOW() AND s.starts_at<NOW()+INTERVAL '29 days'
-       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT 4`,
+       AND ($5::timestamptz IS NULL OR s.starts_at <= $5)
+       AND s.starts_at IS DISTINCT FROM $6::timestamptz
+       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT $7`,
         [
           destination.target,
           destination.destination,
@@ -111,10 +136,32 @@ export async function prepareCalendarRequest(
             (destination.format === 'individual'
               ? 'individual_text'
               : 'collective_text'),
-          job.contribution_id
+          job.contribution_id,
+          deadline ?? null,
+          excluded,
+          MAX_OPTIONS_PER_OBLIGATION
         ]
       )
     ).rows;
+    const previousItem = priorContext?.items.find(
+      (item) => item.id === destination.obligationId
+    );
+    const previousOption = previousItem?.options.find(
+      (o) => o.id === priorSelections.get(destination.obligationId)
+    );
+    // Never strand a multi-channel dossier when several short-lived proposals expire together.
+    const refreshExpired = previousOption
+      ? (previousItem?.cadence || previousOption.id.startsWith('flow-')) &&
+        Date.parse(previousOption.startsAt) <= now.getTime()
+      : expiredReceipts.has(destination.obligationId);
+    const keepPrevious =
+      job.replan_obligation_id && !replanning && !refreshExpired;
+    const continuous =
+      job.requires_confirmation &&
+      (feed!.continuousIntervalMinutes ?? 6) > 0 &&
+      !fixed.length &&
+      !keepPrevious;
+    let cadence: CalendarAiContext['items'][number]['cadence'];
     let options: CalendarAiOption[] = fixed.length
       ? fixed.map((s) => ({
           id: 'fixed-' + s.id,
@@ -129,7 +176,7 @@ export async function prepareCalendarRequest(
             feedId,
             timezone: s.timezone
           })),
-          ...recurrenceTimes(feed!, new Date())
+          ...(continuous ? [] : recurrenceTimes(feed!, now))
             .filter(
               (at) =>
                 !occupied.some(
@@ -149,50 +196,87 @@ export async function prepareCalendarRequest(
               feedId,
               timezone: feed!.timezone
             }))
-        ].slice(0, 4);
-    if (job.replan_obligation_id) {
-      if (destination.obligationId === job.replan_obligation_id) {
-        requireCalendar(!fixed.length, 'CALENDAR_FIXED_SLOT_CANNOT_REPLAN');
-        const previousDate = job.replan_excluded_starts_at;
-        const excluded = previousDate
-          ? typeof previousDate === 'string'
-            ? new Date(previousDate).toISOString()
-            : previousDate.toISOString()
-          : null;
-        requireCalendar(excluded, 'CALENDAR_REPLAN_CONTEXT_INVALID');
-        options = options.filter((option) => option.startsAt !== excluded);
-      } else {
-        const previousOptionId = priorSelections.get(destination.obligationId);
-        const previousOption = priorContext?.items
-          .find((item) => item.id === destination.obligationId)
-          ?.options.find((option) => option.id === previousOptionId);
-        if (!previousOption || previousOption.feedId !== feedId)
-          throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
-        requireCalendar(
-          !fixed.length ||
-            (previousOption.id.startsWith('fixed-') &&
-              fixed.some(
-                (slot) =>
-                  'fixed-' + slot.id === previousOption.id &&
-                  slot.starts_at.toISOString() === previousOption.startsAt
-              )),
-          'CALENDAR_REPLAN_CONTEXT_INVALID'
-        );
-        options = [previousOption];
-      }
-    }
-    if (deadline)
-      options.splice(
-        0,
-        options.length,
-        ...options.filter((o) => Date.parse(o.startsAt) <= deadline.getTime())
+        ];
+    if (keepPrevious) {
+      if (!previousOption || previousOption.feedId !== feedId)
+        throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
+      requireCalendar(
+        !fixed.length ||
+          (previousOption.id.startsWith('fixed-') &&
+            fixed.some(
+              (slot) =>
+                'fixed-' + slot.id === previousOption.id &&
+                slot.starts_at.toISOString() === previousOption.startsAt
+            )),
+        'CALENDAR_REPLAN_CONTEXT_INVALID'
       );
+      options = [previousOption];
+      cadence = previousItem?.cadence;
+    }
+    if (continuous) {
+      const calendar =
+        calendars.get(feedId) ?? (await continuousCalendar(db, feed!, now));
+      calendars.set(feedId, calendar);
+      cadence = calendar.cadence;
+      const held =
+        priorContext?.items.flatMap((item) =>
+          item.id === destination.obligationId
+            ? []
+            : item.options
+                .filter(
+                  (o) =>
+                    o.feedId === feedId &&
+                    o.id === priorSelections.get(item.id) &&
+                    Date.parse(o.startsAt) > now.getTime()
+                )
+                .map((o) => Date.parse(o.startsAt))
+        ) ?? [];
+      if (excluded && Date.parse(excluded) > now.getTime())
+        held.push(Date.parse(excluded));
+      const near = continuousOptions(
+        feed!,
+        calendar,
+        held,
+        MAX_OPTIONS_PER_OBLIGATION
+      );
+      const sharedOptions = options.filter(
+        (o) =>
+          o.id.startsWith('shared-') &&
+          Date.parse(o.startsAt) >=
+            Math.max(
+              Date.parse(calendar.cadence.notBefore),
+              calendar.cadence.lastPublishedAt
+                ? Date.parse(calendar.cadence.lastPublishedAt) +
+                    calendar.cadence.intervalMinutes * 60000
+                : 0
+            ) &&
+          !held.some(
+            (at) =>
+              Math.abs(at - Date.parse(o.startsAt)) <
+              calendar.cadence.intervalMinutes * 60000
+          )
+      );
+      options = [...sharedOptions, ...near].sort(
+        (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)
+      );
+    }
+    options = options
+      .filter(
+        (option) =>
+          option.startsAt !== excluded &&
+          (!deadline || Date.parse(option.startsAt) <= deadline.getTime())
+      )
+      .slice(0, MAX_OPTIONS_PER_OBLIGATION);
     requireCalendar(
       options.length &&
         options.every((o) => Date.parse(o.startsAt) > Date.now()),
       'CALENDAR_NO_AVAILABLE_SLOT'
     );
-    items.push({ id: destination.obligationId, options });
+    items.push({
+      id: destination.obligationId,
+      options,
+      ...(cadence ? { cadence } : {})
+    });
   }
   requireCalendar(
     items.length > 0 && items.length <= 20,
@@ -222,7 +306,7 @@ export async function prepareCalendarRequest(
     },
     input: {
       calendarContext: context,
-      calendarFeedDigest: workshopDigest(feeds),
+      calendarFeedDigest: calendarFeedDigest(feeds),
       sourceSnapshotDigest: workshopDigest(context)
     }
   };

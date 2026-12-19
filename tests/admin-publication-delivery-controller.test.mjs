@@ -880,6 +880,18 @@ test('approval without pending sponsors binds editorial evidence to the delivery
   });
 });
 
+test('listing a time is opt-in for this delivery version only', async (t) => {
+  const f = fixture(t);
+  f.controller.open(delivery());
+  assert.equal(f.controller.announceSchedule, false);
+  f.controller.approved = true;
+  f.controller.announceSchedule = true;
+  await f.controller.approve();
+  assert.equal(f.calls.commands[0].command.announceSchedule, true);
+  f.controller.changeEdit('message', 'A new version');
+  assert.equal(f.controller.announceSchedule, false);
+});
+
 test('every edit revokes the checked approval even when its original value is restored', async (t) => {
   const f = fixture(t);
   f.controller.open(delivery());
