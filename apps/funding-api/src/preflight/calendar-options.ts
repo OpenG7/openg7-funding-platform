@@ -22,6 +22,8 @@ import {
 import type { PreflightMission } from './contracts.js';
 import type { EnabledPreflightConfig } from './config.js';
 
+const MAX_OPTIONS_PER_OBLIGATION = 4;
+
 /** One dossier cannot promise two incompatible passages at the same feed/date. Keep at least one authoritative option per item. */
 export function allocateCalendarOptions(
   items: CalendarAiContext['items']
@@ -100,10 +102,22 @@ export async function prepareCalendarRequest(
     ).rows;
     requireCalendar(fixed.length <= 1, 'CALENDAR_FIXED_SLOT_AMBIGUOUS');
     const deadline = await calendarDeadline(db, destination.obligationId);
+    const replanning = destination.obligationId === job.replan_obligation_id;
+    let excluded: string | null = null;
+    if (replanning) {
+      requireCalendar(!fixed.length, 'CALENDAR_FIXED_SLOT_CANNOT_REPLAN');
+      const previousDate = job.replan_excluded_starts_at;
+      if (!previousDate)
+        throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
+      excluded = new Date(previousDate).toISOString();
+    }
+    // A rejected shared lot must not consume one of the available choices.
     const shared = (
       await db.query<{ id: string; starts_at: Date; timezone: string }>(
         `SELECT s.id,s.starts_at,s.timezone FROM publication_slots s WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at>NOW() AND s.starts_at<NOW()+INTERVAL '29 days'
-       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT 4`,
+       AND ($5::timestamptz IS NULL OR s.starts_at <= $5)
+       AND s.starts_at IS DISTINCT FROM $6::timestamptz
+       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT $7`,
         [
           destination.target,
           destination.destination,
@@ -111,7 +125,10 @@ export async function prepareCalendarRequest(
             (destination.format === 'individual'
               ? 'individual_text'
               : 'collective_text'),
-          job.contribution_id
+          job.contribution_id,
+          deadline ?? null,
+          excluded,
+          MAX_OPTIONS_PER_OBLIGATION
         ]
       )
     ).rows;
@@ -149,44 +166,33 @@ export async function prepareCalendarRequest(
               feedId,
               timezone: feed!.timezone
             }))
-        ].slice(0, 4);
-    if (job.replan_obligation_id) {
-      if (destination.obligationId === job.replan_obligation_id) {
-        requireCalendar(!fixed.length, 'CALENDAR_FIXED_SLOT_CANNOT_REPLAN');
-        const previousDate = job.replan_excluded_starts_at;
-        const excluded = previousDate
-          ? typeof previousDate === 'string'
-            ? new Date(previousDate).toISOString()
-            : previousDate.toISOString()
-          : null;
-        requireCalendar(excluded, 'CALENDAR_REPLAN_CONTEXT_INVALID');
-        options = options.filter((option) => option.startsAt !== excluded);
-      } else {
-        const previousOptionId = priorSelections.get(destination.obligationId);
-        const previousOption = priorContext?.items
-          .find((item) => item.id === destination.obligationId)
-          ?.options.find((option) => option.id === previousOptionId);
-        if (!previousOption || previousOption.feedId !== feedId)
-          throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
-        requireCalendar(
-          !fixed.length ||
-            (previousOption.id.startsWith('fixed-') &&
-              fixed.some(
-                (slot) =>
-                  'fixed-' + slot.id === previousOption.id &&
-                  slot.starts_at.toISOString() === previousOption.startsAt
-              )),
-          'CALENDAR_REPLAN_CONTEXT_INVALID'
-        );
-        options = [previousOption];
-      }
-    }
-    if (deadline)
-      options.splice(
-        0,
-        options.length,
-        ...options.filter((o) => Date.parse(o.startsAt) <= deadline.getTime())
+        ];
+    if (job.replan_obligation_id && !replanning) {
+      const previousOptionId = priorSelections.get(destination.obligationId);
+      const previousOption = priorContext?.items
+        .find((item) => item.id === destination.obligationId)
+        ?.options.find((option) => option.id === previousOptionId);
+      if (!previousOption || previousOption.feedId !== feedId)
+        throw new CalendarError('CALENDAR_REPLAN_CONTEXT_INVALID');
+      requireCalendar(
+        !fixed.length ||
+          (previousOption.id.startsWith('fixed-') &&
+            fixed.some(
+              (slot) =>
+                'fixed-' + slot.id === previousOption.id &&
+                slot.starts_at.toISOString() === previousOption.startsAt
+            )),
+        'CALENDAR_REPLAN_CONTEXT_INVALID'
       );
+      options = [previousOption];
+    }
+    options = options
+      .filter(
+        (option) =>
+          option.startsAt !== excluded &&
+          (!deadline || Date.parse(option.startsAt) <= deadline.getTime())
+      )
+      .slice(0, MAX_OPTIONS_PER_OBLIGATION);
     requireCalendar(
       options.length &&
         options.every((o) => Date.parse(o.startsAt) > Date.now()),

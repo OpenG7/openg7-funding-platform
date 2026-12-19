@@ -64,14 +64,18 @@ contrôle budgétaire et l’estimation affichée dans la turbine.
 
 Funding fournit au plus 20 obligations sociales, dont le prochain passage de
 chaque bénéfice collectif ou individuel, chacune avec au plus quatre options
-issues des cadences de destination et de l’échéance contractuelle. L’Atelier
+issues des cadences de destination et de l’échéance contractuelle. Pour une
+nouvelle proposition, Funding écarte les dates après l’échéance et, en cas de
+replanification, l’ancienne date de l’obligation ciblée avant de retenir quatre
+options au maximum. Les lots collectifs compatibles gardent la priorité sur les
+récurrences libres. Un rejeu conserve la demande déjà enregistrée. L’Atelier
 éditorial conserve son périmètre par canal; aucune autre prestation sociale du
 dossier assisté ne peut rejoindre Publications sans sa propre réservation.
 Après adoption éditoriale, les sources natives complémentaires ne sont créées
 qu’après confirmation de leur créneau. Les options des différents bénéfices d’un
 même dossier conservent des dates distinctes par destination.
-Une date déjà
-affectée à un brouillon n’a qu’une option fixe. L’IA reçoit des IDs opaques,
+Une date déjà affectée à un brouillon n’a qu’une option fixe.
+L’IA reçoit des IDs opaques,
 dates, canaux et fuseaux, sans coordonnées, paiement ou texte privé du dossier.
 Son résultat choisit exactement une option par obligation et explique le choix.
 Funding contrôle l’identité, les versions, l’empreinte, la provenance et les

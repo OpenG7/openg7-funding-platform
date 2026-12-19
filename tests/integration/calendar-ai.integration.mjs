@@ -11,6 +11,7 @@ import {
 import { PublicationWorkshopService } from '../../dist/apps/funding-api/src/preflight/workshop.js';
 import { assertPreflightSchema } from '../../dist/apps/funding-api/src/preflight/repository.js';
 import { confirmCalendarReservation } from '../../dist/apps/funding-api/src/preflight/calendar-confirmation.js';
+import { prepareCalendarRequest } from '../../dist/apps/funding-api/src/preflight/calendar-options.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
 import { approveFixtureSubject } from './support/moderation-fixture.mjs';
 import { PreflightClientError } from '../../dist/apps/funding-api/src/preflight/client.js';
@@ -892,6 +893,90 @@ test(
     const scoped = await readCalendarAi(pool, config.tenantId, randomUUID());
     assert.equal(scoped.jobs.length, 0);
     assert.equal((await readCalendarAi(pool, 'other-tenant')).jobs.length, 0);
+  }
+);
+
+test(
+  'replanning can reach the fifth shared lot without reserving a place',
+  { timeout: 120000 },
+  async (t) => {
+    const { pool, stop } = await startDisposablePostgres();
+    t.after(stop);
+    async function partner(quantity) {
+      const {
+        rows: [partner]
+      } = await pool.query(
+        `INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,public_display_consent)
+       VALUES('sponsorship_interest',25000,'CAD','paid',NOW(),TRUE) RETURNING id`
+      );
+      await recordFixtureSponsorshipAgreement(pool, partner.id, {
+        channel: 'facebook',
+        quantity
+      });
+      return (
+        await pool.query(
+          `INSERT INTO calendar_ai_jobs(tenant_id,parent_mission_id,contribution_id,source_version,source_digest,origin)
+       VALUES($1,$2,$3,1,'synthetic','workshop') RETURNING *`,
+          [config.tenantId, randomUUID(), partner.id]
+        )
+      ).rows[0];
+    }
+    const owner = await partner(5);
+    const target = await partner(1);
+    const { rows: slots } = await pool.query(
+      `WITH slots AS (
+       INSERT INTO publication_slots(feed_target,channel,starts_at,capacity)
+       SELECT 'openg7','facebook',date_trunc('hour',NOW())+ordinal*INTERVAL '1 day',5
+       FROM sponsorship_obligations WHERE contribution_id=$1 RETURNING id,starts_at
+     ), batches AS (
+       INSERT INTO sponsor_publication_batches(channel,capacity,slot_id,publication_format)
+       SELECT 'facebook',5,id,'collective_text' FROM slots RETURNING id,slot_id
+     ), receipts AS (
+       INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor)
+       SELECT gen_random_uuid(),$2,$3,$1,o.id,'shared-'||s.id,'plan','hash',s.id,b.id,'synthetic'
+       FROM slots s JOIN batches b ON b.slot_id=s.id JOIN sponsorship_obligations o
+       ON o.contribution_id=$1 AND s.starts_at=date_trunc('hour',NOW())+o.ordinal*INTERVAL '1 day'
+     ) SELECT * FROM slots ORDER BY starts_at`,
+      [owner.contribution_id, config.tenantId, owner.id]
+    );
+    assert.equal(slots.length, 5);
+    const {
+      rows: [{ id: obligationId }]
+    } = await pool.query(
+      'SELECT id FROM sponsorship_obligations WHERE contribution_id=$1',
+      [target.contribution_id]
+    );
+    const mission = await prepareCalendarRequest(
+      pool,
+      {
+        ...target,
+        replan_obligation_id: obligationId,
+        replan_excluded_starts_at: slots[0].starts_at
+      },
+      config,
+      {
+        destinations: [
+          {
+            obligationId,
+            target: 'openg7',
+            destination: 'facebook',
+            format: 'collective'
+          }
+        ]
+      }
+    );
+    assert.deepEqual(
+      mission.input.calendarContext.items[0].options.map((o) => o.id),
+      slots.slice(1).map((s) => 'shared-' + s.id)
+    );
+    assert.equal(
+      (await pool.query('SELECT 1 FROM calendar_ai_reservations')).rowCount,
+      5
+    );
+    assert.equal(
+      (await pool.query('SELECT 1 FROM publication_deliveries')).rowCount,
+      0
+    );
   }
 );
 
