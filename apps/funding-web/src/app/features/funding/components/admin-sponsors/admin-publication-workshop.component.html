@@ -2,17 +2,22 @@
   class="workshop"
   [class.workshop-guided]="compact()"
   data-og7="publication-workshop"
-  aria-labelledby="workshop-title"
+  [attr.aria-label]="t('title')"
   [attr.aria-busy]="loading() || busy()"
 >
   <header class="workshop-heading">
     <div>
       <span class="eyebrow">Preflight</span>
-      <h3 id="workshop-title">{{ t('title') }}</h3>
-      <p>{{ t('help') }}</p>
+      <h3>{{ t('title') }}</h3>
+      <p>{{ t(inWorkspace() && canAdopt() ? 'next.adopt' : 'help') }}</p>
     </div>
     <div class="workshop-actions">
-      @if (!compact() && data()?.enabled && !readOnly()) {
+      @if (
+        (!compact() || inWorkspace()) &&
+        data()?.enabled &&
+        !readOnly() &&
+        sandboxStatus() !== 'otherPassage'
+      ) {
         <button
           type="button"
           class="admin-button"
@@ -38,6 +43,131 @@
       </button>
     </div>
   </header>
+  @if (data()?.enabled && sandboxStatus(); as status) {
+    @if (status === 'wrongProvider') {
+      <p
+        class="workshop-error"
+        role="alert"
+        data-og7="workshop-provider-mismatch"
+      >
+        {{
+          t('sandbox.wrongProvider', {
+            provider: sandboxProvider() === 'cohere' ? 'Cohere' : t('simulated')
+          })
+        }}
+      </p>
+    }
+    @if (inWorkspace() && status !== 'ready' && status !== 'adopted') {
+      <section
+        class="next-action"
+        data-og7="workshop-controls"
+        [attr.data-state]="status"
+      >
+        <div role="status">
+          @if (status === 'otherPassage') {
+            <h4>{{ t('sandbox.otherPassage') }}</h4>
+          } @else if (status === 'controls') {
+            <h4>
+              {{ t(readOnly() ? 'sandbox.readOnly' : 'sandbox.controls') }}
+            </h4>
+          }
+          @if (data()?.mission) {
+            <p>{{ missionLabel() }}</p>
+          }
+          @if (data()?.transport?.enabled === false) {
+            <p>{{ t('connectorSuspended') }}</p>
+          }
+          @if (!dossier().publicConsent) {
+            <p>{{ t('sandbox.consent') }}</p>
+          }
+          @if (needsWebsiteHold()) {
+            <p>{{ t('sandbox.hold') }}</p>
+          }
+        </div>
+        <div class="workshop-actions">
+          @if (!dossier().publicConsent && consentService(); as id) {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="workshop-consent"
+              [disabled]="busy() || loading()"
+              (click)="consentRequested.emit(id)"
+            >
+              {{ t('sandbox.openConsent') }}
+            </button>
+          }
+          @if (needsProfile()) {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="workshop-identity"
+              [disabled]="busy()"
+              (click)="controlRequested.emit('identity')"
+            >
+              {{ t('sandbox.identity') }}
+            </button>
+          }
+          @if (currentPassage(); as passage) {
+            <button
+              #passageOpener
+              type="button"
+              class="admin-button admin-button--primary"
+              data-og7="workshop-current-passage"
+              [disabled]="busy() || loading()"
+              (click)="
+                examineRequested.emit({
+                  obligationId: passage.obligationId,
+                  opener: passageOpener
+                })
+              "
+            >
+              {{ t('examine') }} ·
+              {{ variantLabel(passage.obligationId, passage.destination) }}
+            </button>
+          }
+          @if (dossier().reviewStatus !== 'approved') {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="workshop-review"
+              [disabled]="busy()"
+              (click)="controlRequested.emit('review')"
+            >
+              {{ t('sandbox.review') }}
+            </button>
+          }
+          @if (
+            needsWebsiteHold() ||
+            status === 'controls' ||
+            proposal()?.editorialPreparation?.common?.missingInformation?.includes(
+              'public_presentation'
+            )
+          ) {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="workshop-website"
+              [disabled]="busy()"
+              (click)="controlRequested.emit('website')"
+            >
+              {{ t('sandbox.website') }}
+            </button>
+          }
+          @if (status === 'controls') {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="workshop-media"
+              [disabled]="busy()"
+              (click)="controlRequested.emit('media')"
+            >
+              {{ t('sandbox.media') }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+  }
   @if (!compact()) {
     <section
       class="next-action"
@@ -214,7 +344,9 @@
                 data-og7="workshop-preview"
                 [hidden]="compact()"
                 [attr.aria-expanded]="previewOpen()"
-                aria-controls="workshop-preview-content"
+                [attr.aria-controls]="
+                  compact() ? null : 'workshop-preview-content'
+                "
                 (click)="previewOpen.set(!previewOpen())"
               >
                 {{ t('preview') }}
@@ -234,7 +366,7 @@
             </div>
             @if (previewOpen() || compact()) {
               <div
-                id="workshop-preview-content"
+                [attr.id]="compact() ? null : 'workshop-preview-content'"
                 class="preview"
                 data-og7="workshop-preview-content"
               >
@@ -276,8 +408,12 @@
                     >
                       <header>
                         <h4>
-                          {{ t('destinations.' + variant.destination) }} ·
-                          {{ targetLabel(variant.obligationId) }}
+                          {{
+                            variantLabel(
+                              variant.obligationId,
+                              variant.destination
+                            )
+                          }}
                         </h4>
                         <span>{{
                           t('contentVersion', { version: variant.version })
@@ -320,21 +456,28 @@
                         </p>
                       }
                       <p class="authorization">{{ t('notAuthorized') }}</p>
-                      @if (compact() && active() && proposal.adoptedAt) {
-                        <a
+                      @if (
+                        compact() &&
+                        active() &&
+                        proposal.adoptedAt &&
+                        sandboxStatus() !== 'wrongProvider'
+                      ) {
+                        <button
+                          #examine
+                          type="button"
                           class="admin-button"
-                          routerLink="/admin/fundraiser/preflight"
-                          [queryParams]="{
-                            sponsorshipId: state.contributionId,
-                            obligationId: variant.obligationId,
-                            publicationReturn: state.contributionId
-                          }"
+                          [disabled]="busy() || loading()"
+                          (click)="
+                            examineRequested.emit({
+                              obligationId: variant.obligationId,
+                              opener: examine
+                            })
+                          "
                           data-og7="workshop-examine"
                           [attr.data-og7-id]="variant.obligationId"
-                          >{{
-                            t(readOnly() ? 'viewFundingDraft' : 'examine')
-                          }}</a
                         >
+                          {{ t(readOnly() ? 'viewFundingDraft' : 'examine') }}
+                        </button>
                       }
                     </article>
                   }
@@ -370,7 +513,7 @@
               </div>
             }
           </div>
-          @if (compact() && canAdopt()) {
+          @if (compact() && !inWorkspace() && canAdopt()) {
             <button
               type="button"
               class="admin-button admin-button--primary"
@@ -385,9 +528,8 @@
             [hidden]="compact()"
             class="assistant"
             data-og7="workshop-assistant"
-            aria-labelledby="workshop-assistant-title"
           >
-            <summary id="workshop-assistant-title">
+            <summary>
               {{ t('scopeTitle') }}
             </summary>
             <p>

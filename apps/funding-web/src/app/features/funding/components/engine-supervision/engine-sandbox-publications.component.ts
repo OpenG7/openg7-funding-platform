@@ -24,13 +24,10 @@ import {
   type PublicationMonitorRow
 } from '../../models/admin-sponsorship-publication-monitor.js';
 import { publicHttpsUrl } from '../../models/public-sponsors.utils.js';
+import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { AdminPublicationMonitorController } from '../../services/admin-publication-monitor.controller.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
-import {
-  publicationDeskPath,
-  publicationWorkshopParams
-} from '../admin-sponsors/publication-monitor-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import {
   AdminPublicationChainComponent,
@@ -55,12 +52,22 @@ export interface SandboxPublicationTiming {
   time: string;
 }
 
-export type SandboxPublicationTarget = {
-  contributionId: string;
-  obligationId: string;
-} & (
-  | { kind: 'examination' | 'calendar' }
-  | { kind: 'delivery'; deliveryId: string; feedId: string }
+export type SandboxPublicationTarget = { contributionId: string } & (
+  | {
+      kind: 'control';
+      control: SandboxControl;
+      obligationId: string | null;
+      fromWorkshop: boolean;
+    }
+  | { kind: 'workshop'; obligationId: string | null }
+  | { kind: 'examination'; obligationId: string; focusConsent?: boolean }
+  | { kind: 'calendar'; obligationId: string }
+  | {
+      kind: 'delivery';
+      obligationId: string;
+      deliveryId: string;
+      feedId: string;
+    }
 );
 
 export interface SandboxPublicationRequest {
@@ -100,7 +107,6 @@ export class EngineSandboxPublicationsComponent {
   readonly tracking = new AdminPublicationMonitorController(this.admin, {
     poll: false
   });
-  readonly path = publicationDeskPath;
   private context = '';
   readonly monitor = computed(() => {
     const dossier = this.tracking.progress();
@@ -123,10 +129,6 @@ export class EngineSandboxPublicationsComponent {
           row.queueService?.stage === 'to_review'
       ).length ?? 0
   );
-  readonly workshopParams = computed(() => ({
-    ...publicationWorkshopParams(this.contributionId()),
-    simulationReturn: '1'
-  }));
   readonly mechanicalIssue = computed(() => {
     const engine = this.engineSnapshot()?.preflight;
     if (engine && (!engine.available || engine.connection === 'unavailable'))

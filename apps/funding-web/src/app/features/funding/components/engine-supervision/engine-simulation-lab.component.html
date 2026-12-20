@@ -18,8 +18,8 @@
       t(sandbox.journey() ? 'console.identity' : 'configuration.title')
     }}</small>
   </div>
-  @if (flow.bound()) {
-    <openg7-engine-sandbox-decision />
+  @if (flow.bound() && activeControl() !== 'review') {
+    <openg7-engine-sandbox-decision (openRequested)="openPublication($event)" />
   }
   <div class="simulation-workspace">
     @if (sandbox.available()) {
@@ -246,7 +246,9 @@
                           class="simulation-fixture-panel"
                           [hidden]="profileMethod() !== 'demo'"
                         >
-                          <openg7-engine-sandbox-fixture />
+                          @if (activeControl() !== 'identity') {
+                            <openg7-engine-sandbox-fixture />
+                          }
                         </div>
                       </div>
                     } @else {
@@ -289,6 +291,7 @@
                         }
                         @if (
                           step.id === 'review' &&
+                          activeControl() !== 'review' &&
                           step.state !== 'complete' &&
                           sandbox.available()
                         ) {
@@ -448,18 +451,140 @@
     <small>{{ workspaceTitle() }}</small>
   </div>
   @defer (on immediate) {
-    <openg7-engine-publication-workspace
-      #workspace
-      data-og7="simulation-publication-workspace"
-      [target]="service"
-      [timing]="serviceTiming()"
-      [workshop]="publications()?.tracking?.workshop() ?? null"
-      [provider]="sandbox.preflightProvider()"
-      (changed)="publications()?.tracking?.workshop?.set($event)"
-      (deliveryChanged)="sandbox.refreshJourney()"
-      (siblingRequested)="openSibling($event)"
-      (returnRequested)="returnToEngines()"
-    />
+    @if (service.kind === 'control') {
+      @if (workshopDossier(); as dossier) {
+        <section
+          data-og7="sandbox-control"
+          [attr.data-og7-id]="service.control"
+        >
+          <h3>{{ dossier.companyName }} · {{ dossier.reference }}</h3>
+          @switch (service.control) {
+            @case ('website') {
+              <openg7-engine-sandbox-website
+                #website
+                [dossier]="dossier"
+                (changed)="sandbox.refreshJourney()"
+              />
+            }
+            @case ('identity') {
+              <openg7-engine-sandbox-fixture #controlProfile />
+            }
+            @case ('payment') {
+              <p>
+                {{ t('console.amount') }} ·
+                {{ amount(dossier.amountMinor, dossier.currency) }}
+              </p>
+              <p>
+                {{ t('publications.paymentStatus') }} ·
+                {{ dossier.paymentStatus }}
+              </p>
+            }
+            @case ('agreement') {
+              @if (dossier.commitment; as agreement) {
+                <p>{{ agreement.id }} · v{{ agreement.version }}</p>
+                <ul>
+                  @for (
+                    card of publications()?.cards();
+                    track card.row.obligation.id
+                  ) {
+                    <li
+                      [attr.aria-current]="
+                        card.row.obligation.id === service.obligationId
+                      "
+                    >
+                      {{ publications()?.label(card.row) }}
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p role="status">{{ t('publications.noAgreement') }}</p>
+              }
+            }
+            @case ('review') {
+              @if (flow.active()) {
+                @if (flow.phase() === 'review') {
+                  <openg7-engine-sandbox-decision #controlReview />
+                } @else {
+                  <p role="status">{{ t('publications.guideActive') }}</p>
+                }
+              } @else {
+                <openg7-engine-sandbox-decision
+                  #controlReview
+                  [reviewContributionId]="dossier.contributionId"
+                  [refreshToken]="decisionRefreshToken()"
+                  [disabled]="
+                    controlMediaBusy() || mediaApprovalBusy() || flow.busy()
+                  "
+                />
+              }
+            }
+          }
+          @if (
+            service.control === 'media' ||
+            (service.control === 'review' && !flow.active())
+          ) {
+            <openg7-media-review-workspace
+              [contributionId]="dossier.contributionId"
+              [refreshToken]="dossier.version"
+              [disabled]="
+                flow.active() ||
+                flow.busy() ||
+                flow.humanBusy() ||
+                !!controlReview()?.busy()
+              "
+              (changed)="controlReview()?.load(); sandbox.refreshJourney()"
+              (busyChange)="controlMediaBusy.set($event)"
+            />
+          }
+        </section>
+      } @else {
+        <p role="alert">{{ t('publications.workspaceError') }}</p>
+      }
+    } @else if (service.kind === 'workshop') {
+      @if (workshopDossier(); as dossier) {
+        @if (sandbox.preflightProvider() === 'cohere') {
+          <p role="status">{{ t('preflightCohere') }}</p>
+        }
+        <openg7-admin-publication-workshop
+          #workshop
+          [dossier]="dossier"
+          [compact]="true"
+          [inWorkspace]="true"
+          [sandboxProvider]="sandbox.preflightProvider()"
+          [obligationId]="service.obligationId"
+          (consentRequested)="openSibling($event, true)"
+          (controlRequested)="openControl($event)"
+          (examineRequested)="openSibling($event.obligationId)"
+          (changed)="workshopAdopted()"
+        />
+      } @else if (publications()?.tracking?.loading()) {
+        <p role="status">{{ t('publications.loading') }}</p>
+      } @else {
+        <p role="alert">{{ t('publications.workspaceError') }}</p>
+        <button
+          type="button"
+          class="admin-button"
+          (click)="sandbox.refreshJourney()"
+        >
+          {{ t('console.refresh') }}
+        </button>
+      }
+    } @else {
+      <openg7-engine-publication-workspace
+        #workspace
+        data-og7="simulation-publication-workspace"
+        [target]="service"
+        [timing]="serviceTiming()"
+        [workshop]="publications()?.tracking?.workshop() ?? null"
+        [provider]="sandbox.preflightProvider()"
+        (changed)="publications()?.tracking?.workshop?.set($event)"
+        (deliveryChanged)="sandbox.refreshJourney()"
+        (siblingRequested)="openSibling($event)"
+        (workshopRequested)="openWorkshop()"
+        (controlRequested)="openControl($event)"
+        (returnRequested)="returnToEngines()"
+      />
+    }
   } @placeholder {
     <p role="status">{{ t('publications.loading') }}</p>
   } @error {
@@ -467,22 +592,36 @@
   }
 }
 <ng-template #footer>
-  @if (target()) {
+  @if (target(); as service) {
     <div class="workspace-footer" data-og7="simulation-publication-footer">
       <button
         type="button"
         class="admin-button"
         data-og7="publication-simulation-return"
-        [disabled]="workspace()?.busy()"
+        [disabled]="workspaceBusy()"
         (click)="returnToEngines()"
       >
-        <span aria-hidden="true">←</span> {{ t('publications.backToEngines') }}
+        <span aria-hidden="true">←</span>
+        {{ backLabel() }}
       </button>
-      <ng-container
-        [ngTemplateOutlet]="
-          workspace()?.examination()?.decisionActions() ?? null
-        "
-      />
+      @if (workshop(); as editor) {
+        @if (editor.canAdopt()) {
+          <button
+            type="button"
+            class="admin-button admin-button--primary"
+            data-og7="workshop-adopt"
+            (click)="editor.adopt()"
+          >
+            {{ editor.t('adopt') }}
+          </button>
+        }
+      } @else {
+        <ng-container
+          [ngTemplateOutlet]="
+            workspace()?.examination()?.decisionActions() ?? null
+          "
+        />
+      }
     </div>
   } @else {
     <ng-container [ngTemplateOutlet]="simulationActions" />

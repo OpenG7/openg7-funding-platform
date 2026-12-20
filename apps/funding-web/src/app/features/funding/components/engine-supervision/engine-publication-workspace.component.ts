@@ -18,6 +18,7 @@ import type {
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminPreflightWorkSessionCoordinator } from '../../services/admin-preflight-work-session-coordinator.js';
 import { AdminSponsorSchedulingController } from '../../services/admin-sponsor-scheduling-controller.js';
+import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingModerationService } from '../../services/funding-moderation.service.js';
@@ -83,6 +84,8 @@ export class EnginePublicationWorkspaceComponent implements OnInit {
   readonly provider = input.required<SandboxAiProvider>();
   readonly changed = output<PublicationWorkshopState>();
   readonly siblingRequested = output<string>();
+  readonly workshopRequested = output<void>();
+  readonly controlRequested = output<SandboxControl>();
   readonly returnRequested = output<void>();
   readonly examination = viewChild(AdminPreflightExaminationComponent);
   readonly calendar = viewChild(AdminPublicationChainComponent);

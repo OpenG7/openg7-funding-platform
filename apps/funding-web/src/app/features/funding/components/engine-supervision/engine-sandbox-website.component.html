@@ -1,0 +1,63 @@
+<section data-og7="sandbox-website" [attr.aria-busy]="loading() || busy()">
+  <h3>{{ t('title') }} · {{ dossier().reference }}</h3>
+  @if (loading()) {
+    <p role="status">{{ t('loading') }}</p>
+  } @else if (failed() || !dossier().website) {
+    <p role="alert">{{ t('error') }}</p>
+    <button type="button" class="admin-button" (click)="changed.emit(); load()">
+      {{ t('refresh') }}
+    </button>
+  } @else if (record(); as item) {
+    @if (!dossier().website?.held) {
+      <p>{{ t('holdHelp') }}</p>
+      <button
+        type="button"
+        class="admin-button"
+        data-og7="sandbox-website-hold"
+        [disabled]="!writable() || busy()"
+        (click)="workflow.changeWebsiteVisibility(item, false)"
+      >
+        {{ t('hold') }}
+      </button>
+    } @else {
+      <p>{{ t('private') }}</p>
+      <label
+        >{{ t('summary') }}
+        <textarea
+          data-og7="sandbox-website-summary"
+          rows="5"
+          maxlength="500"
+          [disabled]="!writable() || busy()"
+          [value]="workflow.publicationDraftFor(item.id).publicSummary"
+          (input)="
+            workflow.setPublicationField(item.id, 'publicSummary', $event)
+          "
+        ></textarea>
+      </label>
+      <button
+        type="button"
+        class="admin-button admin-button--primary"
+        data-og7="sandbox-website-save"
+        [disabled]="
+          !writable() ||
+          busy() ||
+          !workflow.canSavePublication(item) ||
+          !workflow.publicationDirtyFor(item) ||
+          !workflow.publicationDraftFor(item.id).publicSummary.trim()
+        "
+        (click)="workflow.savePublication(item)"
+      >
+        {{ t('save') }}
+      </button>
+    }
+    @if (!writable()) {
+      <p>{{ t('readOnly') }}</p>
+    }
+    <p role="status">
+      {{
+        workflow.publicationMessages()[item.id] ||
+          workflow.websiteMessages()[item.id]
+      }}
+    </p>
+  }
+</section>

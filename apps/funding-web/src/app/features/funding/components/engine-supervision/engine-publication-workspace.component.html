@@ -3,9 +3,14 @@
   @case ('examination') {
     <openg7-admin-preflight-examination
       [embedded]="true"
+      [workshopState]="workshop()"
+      [focusConsent]="!!service.focusConsent"
+      [sandboxProvider]="provider()"
+      (controlRequested)="controlRequested.emit($event)"
       [contributionId]="service.contributionId"
       [obligationId]="service.obligationId"
       (siblingRequested)="siblingRequested.emit($event)"
+      (workshopRequested)="workshopRequested.emit()"
       (returnRequested)="returnRequested.emit()"
     >
       @if (timing(); as moment) {

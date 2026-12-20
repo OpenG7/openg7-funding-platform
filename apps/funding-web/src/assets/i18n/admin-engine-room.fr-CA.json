@@ -1,8 +1,35 @@
 {
   "simulation": {
     "publications": {
+      "backToWorkshop": "Retour à l’atelier",
+      "paymentStatus": "État du paiement",
+      "noAgreement": "Aucun accord vérifié pour cette commande.",
+      "guideActive": "La revue est gérée par le guide en cours.",
+      "controls": {
+        "identity": "Compléter la fiche",
+        "review": "Examiner le dossier",
+        "media": "Gérer les médias",
+        "website": "Paramètres Web",
+        "payment": "Vérifier le paiement",
+        "agreement": "Consulter l’accord"
+      },
+      "webSettings": {
+        "title": "Présentation Web",
+        "loading": "Lecture de la fiche…",
+        "error": "La fiche Web n’a pas pu être vérifiée. Actualisez les données.",
+        "refresh": "Actualiser",
+        "holdHelp": "Le résumé doit rester privé pendant la préparation. Si la fiche est visible, cette action la retirera de l’annuaire après confirmation.",
+        "hold": "Masquer la fiche Web",
+        "private": "La fiche reste privée. Enregistrer ce résumé ne publie rien.",
+        "summary": "Résumé de la commandite",
+        "save": "Enregistrer le résumé",
+        "readOnly": "Votre rôle permet uniquement de consulter la fiche.",
+        "discard": "Quitter les paramètres Web et perdre le résumé non enregistré ?"
+      },
       "workspaceError": "L’espace de travail est indisponible. Revenez aux moteurs et réessayez.",
       "backToEngines": "Retour aux moteurs",
+      "backToService": "Retour à la prestation",
+      "workshopTitle": "Atelier Preflight",
       "deliveryTitle": "Envoi simulé",
       "slotUnavailable": "Le calendrier ne contient plus de créneau pour cette prestation.",
       "deliveryUnavailable": "Aucun envoi simulé ne correspond à cette prestation dans ce dossier.",

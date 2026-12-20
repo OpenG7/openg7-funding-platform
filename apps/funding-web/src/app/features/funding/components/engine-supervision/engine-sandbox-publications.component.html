@@ -243,12 +243,23 @@
         ></progress>
       </div>
     }
-    <a
+    <button
+      #workshopOpener
+      type="button"
       class="admin-button"
       data-og7="sandbox-publication-open"
-      [routerLink]="path"
-      [queryParams]="workshopParams()"
-      >{{ t('openWorkshop') }} <openg7-admin-icon name="arrow"
-    /></a>
+      (click)="
+        openRequested.emit({
+          target: {
+            kind: 'workshop',
+            contributionId: contributionId(),
+            obligationId: null
+          },
+          opener: workshopOpener
+        })
+      "
+    >
+      {{ t('openWorkshop') }} <openg7-admin-icon name="arrow" />
+    </button>
   </footer>
 </section>

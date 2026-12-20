@@ -302,7 +302,7 @@
   @if (showOverview() || rows().length) {
     <p class="separate">{{ t('separate') }}</p>
   }
-  @if (showOverview()) {
+  @if (showOverview() && !sandboxProvider()) {
     <nav>
       @if (showPreflightLink()) {
         <a

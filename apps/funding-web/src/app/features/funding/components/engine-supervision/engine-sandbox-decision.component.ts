@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild
@@ -36,6 +37,8 @@ import { AdminPublicationWorkshopComponent } from '../admin-sponsors/admin-publi
 import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { MediaPreviewCollection } from '../media-review/media-preview-collection.js';
 
+import type { SandboxPublicationRequest } from './engine-sandbox-publications.component.js';
+
 /** One human decision in the isolated recipe. Native review/adoption/authorization remain authoritative. */
 @Component({
   selector: 'openg7-engine-sandbox-decision',
@@ -49,6 +52,7 @@ import { MediaPreviewCollection } from '../media-review/media-preview-collection
   ]
 })
 export class EngineSandboxDecisionComponent {
+  readonly openRequested = output<SandboxPublicationRequest>();
   readonly reviewContributionId = input('');
   readonly disabled = input(false);
   readonly refreshToken = input<unknown>();

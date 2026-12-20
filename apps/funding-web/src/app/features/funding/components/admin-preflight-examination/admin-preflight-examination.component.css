@@ -319,6 +319,49 @@ dd {
   font-size: 1.1rem;
   border-inline-start: 1px solid var(--admin-border);
 }
+.draft-steps {
+  padding: clamp(0.85rem, 3vw, 1.5rem);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.draft-steps ol {
+  display: grid;
+  gap: 1.2rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.draft-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8rem;
+  counter-increment: step;
+}
+.draft-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--admin-selected);
+  color: var(--admin-accent);
+  font-weight: 750;
+}
+.draft-steps p,
+.draft-required {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--admin-muted);
+}
+.draft-steps p {
+  border-top: 1px solid var(--admin-border);
+  padding-top: 1rem;
+  margin: 1.2rem 0 0;
+}
 .preview-stage {
   background: var(--admin-subtle);
   padding: 1rem;
@@ -573,6 +616,27 @@ details[open] > summary .chevron {
 .embedded-actions {
   gap: 0.5rem;
   flex: 0 1 auto;
+  align-items: center;
+}
+.approval-help {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--admin-accent);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.approval-guidance:focus {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 3px;
+}
+.embedded-actions .approve-action:enabled {
+  color: var(--og7-admin-on-primary, #25220f);
+  background: var(--og7-admin-primary, #edca72);
+  border-color: var(--og7-admin-primary, #edca72);
 }
 .embedded-actions .decision-action {
   justify-content: center;
@@ -590,8 +654,16 @@ details[open] > summary .chevron {
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
-  .embedded-actions .correction-action {
+  .embedded-actions .correction-action,
+  .embedded-actions .approval-help,
+  .embedded-actions .draft-required {
     grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .embedded-actions .decision-action {
+    min-width: 0;
+    padding-inline: 0.4rem;
+    overflow-wrap: anywhere;
   }
 }
 .secondary-actions {

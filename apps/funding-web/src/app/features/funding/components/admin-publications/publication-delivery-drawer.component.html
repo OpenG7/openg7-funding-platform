@@ -1,10 +1,14 @@
 @let c = controller();
 <ng-template #sponsorDossierLink let-sponsor let-tab="tab">
-  <a
-    routerLink="/admin/fundraiser/sponsors"
-    [queryParams]="{ sponsorshipId: sponsor.id, tab }"
-    >{{ sponsor.name }}</a
-  >
+  @if (embedded()) {
+    {{ sponsor.name }}
+  } @else {
+    <a
+      routerLink="/admin/fundraiser/sponsors"
+      [queryParams]="{ sponsorshipId: sponsor.id, tab }"
+      >{{ sponsor.name }}</a
+    >
+  }
 </ng-template>
 @if (embedded()) {
   <ng-container [ngTemplateOutlet]="reviewBody" />
@@ -155,11 +159,13 @@
                       | translate
                   }}
                 </p>
-                <a routerLink="/admin/fundraiser/publications/drafts">
-                  {{
-                    'admin.publicationAutomation.editSourceDrafts' | translate
-                  }}
-                </a>
+                @if (!embedded()) {
+                  <a routerLink="/admin/fundraiser/publications/drafts">
+                    {{
+                      'admin.publicationAutomation.editSourceDrafts' | translate
+                    }}
+                  </a>
+                }
               </section>
             }
             @if (
@@ -392,14 +398,19 @@
                       }}
                     </p>
                   }
-                  <a
-                    routerLink="/admin/fundraiser/sponsors"
-                    [queryParams]="{ sponsorshipId: sponsor.id, tab: 'media' }"
-                    >{{
-                      'funding.followup.media.usage.reviewOwnPhoto'
-                        | translate: { name: sponsor.name }
-                    }}</a
-                  >
+                  @if (!embedded()) {
+                    <a
+                      routerLink="/admin/fundraiser/sponsors"
+                      [queryParams]="{
+                        sponsorshipId: sponsor.id,
+                        tab: 'media'
+                      }"
+                      >{{
+                        'funding.followup.media.usage.reviewOwnPhoto'
+                          | translate: { name: sponsor.name }
+                      }}</a
+                    >
+                  }
                 }
               } @else {
                 <label
@@ -593,11 +604,15 @@
             <ul>
               @for (sponsor of c.pendingSponsors(); track sponsor.id) {
                 <li>
-                  <a
-                    routerLink="/admin/fundraiser/sponsors"
-                    [queryParams]="{ sponsorshipId: sponsor.id }"
-                    >{{ sponsor.name }}</a
-                  >
+                  @if (embedded()) {
+                    {{ sponsor.name }}
+                  } @else {
+                    <a
+                      routerLink="/admin/fundraiser/sponsors"
+                      [queryParams]="{ sponsorshipId: sponsor.id }"
+                      >{{ sponsor.name }}</a
+                    >
+                  }
                   @if (!sponsor.presentationApproved) {
                     <span class="alert">
                       —

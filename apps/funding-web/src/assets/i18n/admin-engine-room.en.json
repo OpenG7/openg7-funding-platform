@@ -1,8 +1,35 @@
 {
   "simulation": {
     "publications": {
+      "backToWorkshop": "Back to workshop",
+      "paymentStatus": "Payment status",
+      "noAgreement": "No verified agreement for this order.",
+      "guideActive": "The active guide manages the review.",
+      "controls": {
+        "identity": "Complete profile",
+        "review": "Review sponsorship",
+        "media": "Manage media",
+        "website": "Website settings",
+        "payment": "Check payment",
+        "agreement": "View agreement"
+      },
+      "webSettings": {
+        "title": "Website profile",
+        "loading": "Loading profile…",
+        "error": "The website profile could not be verified. Refresh the data.",
+        "refresh": "Refresh",
+        "holdHelp": "Keep the summary private during preparation. If the profile is visible, this action removes it from the directory after confirmation.",
+        "hold": "Hide website profile",
+        "private": "The profile stays private. Saving this summary does not publish it.",
+        "summary": "Sponsorship summary",
+        "save": "Save summary",
+        "readOnly": "Your role only allows viewing this profile.",
+        "discard": "Leave website settings and discard the unsaved summary?"
+      },
       "workspaceError": "The workspace is unavailable. Return to the engines and try again.",
       "backToEngines": "Back to engines",
+      "backToService": "Back to service",
+      "workshopTitle": "Preflight workshop",
       "deliveryTitle": "Simulated delivery",
       "slotUnavailable": "The calendar no longer has a slot for this service.",
       "deliveryUnavailable": "No simulated delivery matches this service in this record.",

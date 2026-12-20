@@ -191,15 +191,17 @@
     @if (unavailable()) {
       <p class="preview-note warning" role="status">{{ t('unavailable') }}</p>
     }
-    <button
-      type="button"
-      class="owner-link"
-      data-og7="examination-media-owner"
-      [disabled]="navigationDisabled()"
-      (click)="ownerRequested.emit('media')"
-    >
-      {{ t('mediaOwner') }}
-    </button>
+    @if (showLibraryLink()) {
+      <button
+        type="button"
+        class="owner-link"
+        data-og7="examination-media-owner"
+        [disabled]="navigationDisabled()"
+        (click)="ownerRequested.emit('media')"
+      >
+        {{ t('mediaOwner') }}
+      </button>
+    }
   } @else {
     <div class="preview-canvas" [attr.data-og7-viewport]="viewport()">
       @if (draft(); as content) {

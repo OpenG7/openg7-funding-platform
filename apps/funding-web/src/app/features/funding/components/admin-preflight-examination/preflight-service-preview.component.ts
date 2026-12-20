@@ -52,6 +52,7 @@ export class PreflightServicePreviewComponent {
   readonly channel = input<'website' | 'facebook' | 'linkedin'>('website');
   readonly target = input<'openg7' | 'openg20'>('openg7');
   readonly view = input<'preview' | 'media'>('preview');
+  readonly showLibraryLink = input(true);
   readonly navigationDisabled = input(false);
   readonly ownerRequested = output<'media' | 'delivery'>();
   readonly accessLost = output<401 | 403>();

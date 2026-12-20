@@ -1,4 +1,17 @@
 {
+  "sandbox": {
+    "openConsent": "Vérifier le consentement",
+    "identity": "Compléter la fiche",
+    "wrongProvider": "Cette simulation utilise {{provider}}. Le transfert est bloqué car la proposition provient d’un autre fournisseur.",
+    "otherPassage": "Cette proposition ne contient pas la prestation choisie. Traitez d’abord le passage disponible pour cette destination.",
+    "controls": "Le transfert exige encore des vérifications du dossier.",
+    "readOnly": "Votre rôle permet uniquement la consultation.",
+    "consent": "Le consentement public reste à vérifier dans la prestation.",
+    "hold": "Le résumé Web doit être privé avant le transfert.",
+    "review": "Examiner le dossier",
+    "website": "Paramètres Web",
+    "media": "Gérer les médias"
+  },
   "title": "Préparation éditoriale commune",
   "selectedDestination": "Destination et prestation à examiner",
   "passage": "Passage {{ordinal}}",

@@ -15,12 +15,17 @@ import {
 import { RouterLink } from '@angular/router';
 import type {
   AdminSponsorshipProgress,
+  SandboxAiProvider,
   PublicationWorkshopState,
   WorkshopProposal
 } from '@openg7/funding-core';
 
 import en from '../../../../../assets/i18n/admin-publication-workshop.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-workshop.fr-CA.json' with { type: 'json' };
+import {
+  sandboxWorkshopStatus,
+  type SandboxControl
+} from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -42,6 +47,60 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 export class AdminPublicationWorkshopComponent {
   readonly dossier = input.required<AdminSponsorshipProgress>();
   readonly compact = input(false);
+  readonly inWorkspace = input(false);
+  readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly obligationId = input<string | null>(null);
+  readonly controlRequested = output<SandboxControl>();
+  readonly consentRequested = output<string>();
+  readonly consentService = computed(
+    () =>
+      this.obligationId() ??
+      this.dossier().commitment?.obligations.find(
+        (o) => o.state === 'pending' || o.state === 'blocked'
+      )?.id ??
+      null
+  );
+  readonly needsProfile = computed(() =>
+    this.proposal()?.editorialPreparation.common.missingInformation.some(
+      (code) => ['organization', 'contact_email', 'public_name'].includes(code)
+    )
+  );
+  readonly sandboxStatus = computed(() => {
+    const provider = this.sandboxProvider();
+    return provider
+      ? sandboxWorkshopStatus(
+          this.data(),
+          this.dossier().contributionId,
+          this.obligationId(),
+          provider
+        )
+      : null;
+  });
+  readonly currentPassage = computed(() => {
+    const obligations = this.dossier().commitment?.obligations ?? [];
+    const requested = obligations.find((o) => o.id === this.obligationId());
+    if (!requested || this.sandboxStatus() !== 'otherPassage') return null;
+    return (
+      this.proposal()?.editorialPreparation.variants.find(
+        (v) =>
+          v.destination === requested.channel &&
+          obligations.some(
+            (o) => o.id === v.obligationId && o.target === requested.target
+          )
+      ) ?? null
+    );
+  });
+  readonly needsWebsiteHold = computed(
+    () =>
+      this.dossier().website?.held === false &&
+      this.proposal()?.editorialPreparation.variants.some(
+        (v) => v.destination === 'website'
+      )
+  );
+  readonly examineRequested = output<{
+    obligationId: string;
+    opener: HTMLElement;
+  }>();
   readonly changed = output<void>();
   readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
@@ -108,6 +167,7 @@ export class AdminPublicationWorkshopComponent {
   readonly canAdopt = computed(
     () =>
       this.data()?.canAdopt === true &&
+      (!this.sandboxProvider() || this.sandboxStatus() === 'ready') &&
       this.admin.hasValidAdminSession() &&
       this.active() &&
       !this.proposal()?.adoptedAt &&

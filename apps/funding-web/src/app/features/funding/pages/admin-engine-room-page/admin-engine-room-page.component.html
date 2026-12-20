@@ -934,7 +934,7 @@
     [title]="ct('simulation.console.title')"
     [closeLabel]="
       simulationLab()?.target()
-        ? ct('simulation.publications.backToEngines')
+        ? simulationLab()!.backLabel()
         : t('configuration.close')
     "
     [wide]="true"
@@ -942,7 +942,7 @@
     [fixedFooter]="true"
     [busy]="
       simulationLab()?.target()
-        ? !!simulationLab()?.workspace()?.busy()
+        ? !!simulationLab()?.workspaceBusy()
         : sandbox.busy() || sandbox.preparing()
     "
     (closed)="closeSimulation()"
