@@ -67,14 +67,16 @@ import {
 export class AdminPublicationSlotsPanelComponent {
   readonly active = input(false);
   readonly state = input.required<PublicationLoadState>();
-  readonly adminToken = input.required<string>();
+  adminToken(): string {
+    return this.admin.getSavedAdminToken();
+  }
   readonly slots = input.required<readonly AdminPublicationSlotRecord[]>();
   readonly drafts = input.required<readonly AdminPublicationDraftRecord[]>();
   readonly batches = input.required<readonly AdminPublicationBatchRecord[]>();
   readonly reload = input.required<() => Promise<void>>();
   readonly selectedSlotId = model<string | null>(null);
   readonly newSlotOpen = model(false);
-  readonly failed = output<void>();
+  readonly failed = output<unknown>();
   readonly focusRequested = output<string>();
 
   readonly i18n = inject(FundingI18nService);
@@ -109,14 +111,14 @@ export class AdminPublicationSlotsPanelComponent {
       newSlotOpen: this.newSlotOpen,
       selectedSlotId: this.selectedSlotId
     },
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
     reload: () => this.reload()(),
     confirm: (action, target) =>
       this.confirmation.confirm(
         this.i18n.t(`admin.confirmation.${action}`),
         target
       ),
-    failed: () => this.failed.emit(),
+    failed: (error) => this.failed.emit(error),
     invalidDateTime: () => this.dateTimeError.set(true),
     focusRequested: (id) => this.focusRequested.emit(id),
     batchSelection: (id) => this.slotBatchSelection(id),

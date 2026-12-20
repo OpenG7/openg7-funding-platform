@@ -21,6 +21,8 @@ async function setup(page: Page, role = 'owner', authMode = 'oidc') {
   const state = {
     current: null as AdminStripeBackfillRun | null,
     posts: [] as Record<string, unknown>[],
+    actor: 'owner',
+    sessionReads: 0,
     contributionReads: 0,
     receiptReads: 0,
     previewGate: null as Promise<void> | null,
@@ -37,13 +39,14 @@ async function setup(page: Page, role = 'owner', authMode = 'oidc') {
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/auth/config'))
       return route.fulfill({ json: { mode: authMode } });
-    if (path.endsWith('/auth/current'))
+    if (path.endsWith('/auth/current')) {
+      state.sessionReads++;
       return route.fulfill(
         state.signedIn && authMode === 'oidc'
           ? {
               json: {
-                id: 'owner',
-                sessionId: 'owner-session',
+                id: state.actor,
+                sessionId: state.actor + '-session',
                 displayName: 'Synthetic owner',
                 role,
                 expiresAt: '2099-01-01T00:00:00Z'
@@ -51,6 +54,7 @@ async function setup(page: Page, role = 'owner', authMode = 'oidc') {
             }
           : { status: 401, json: {} }
       );
+    }
     if (path.endsWith('/contributions')) {
       state.contributionReads++;
       return route.fulfill({
@@ -870,4 +874,37 @@ test('Stripe recovery clears its private preview when the session expires', asyn
     0
   );
   await expect(page).toHaveURL(/\/admin\/login/);
+});
+
+test('contributions preserve the preview for a return link and replace it on an owner switch', async ({
+  page
+}) => {
+  const state = await setup(page);
+  const preview = page.locator('[data-og7="stripe-backfill-preview"]');
+  const execute = page.locator('[data-og7="stripe-backfill-execute"]');
+  await expect(preview).toBeEnabled();
+  expect(state.sessionReads).toBe(1);
+  await preview.click();
+  await expect(execute).toBeEnabled();
+  const receipts = state.receiptReads;
+  const contributions = state.contributionReads;
+  const navigate = async (value: string) =>
+    page.evaluate((value) => {
+      history.pushState({}, '', location.pathname + '?returnTo=' + value);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, value);
+  await navigate('first');
+  await expect.poll(() => state.sessionReads).toBe(2);
+  await expect(execute).toBeEnabled();
+  expect(state.contributionReads).toBe(contributions);
+  expect(state.receiptReads).toBe(receipts);
+  state.actor = 'next-owner';
+  state.current = null;
+  await navigate('second');
+  await expect.poll(() => state.receiptReads).toBe(receipts + 1);
+  await expect(preview).toBeEnabled();
+  await expect(execute).toHaveCount(0);
+  expect(state.contributionReads).toBe(contributions + 1);
+  expect(state.sessionReads).toBe(3);
+  expect(state.posts.map((post) => post.action)).toEqual(['preview']);
 });

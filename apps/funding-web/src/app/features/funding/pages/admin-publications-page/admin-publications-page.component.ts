@@ -7,6 +7,9 @@ import {
   OnInit,
   afterNextRender,
   computed,
+  effect,
+  output,
+  untracked,
   inject,
   signal
 } from '@angular/core';
@@ -24,14 +27,18 @@ import type {
   AdminPublicationDraftsResponse,
   AdminPublicationSlotsResponse,
   AdminSocialPublicationJobsResponse,
-  AdminSponsorshipRecord
+  AdminPublicationCandidate
 } from '@openg7/funding-core';
 
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminPublicationQueueComponent } from '../../components/admin-publications/admin-publication-queue.component.js';
 import { AdminAutomaticPreparationDirective } from '../../components/admin-automatic/admin-automatic-preparation.directive.js';
-import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
+import {
+  AdminDashboardRequestError,
+  FundingAdminService
+} from '../../services/funding-admin.service.js';
 import { AdminPublicationChainComponent } from '../../components/admin-sponsors/admin-publication-chain.component.js';
 
 import { AdminPublicationDraftsPanelComponent } from './panels/admin-publication-drafts-panel.component.js';
@@ -68,7 +75,7 @@ type PublicationView = 'overview' | 'drafts' | 'batches' | 'calendar';
     './admin-publications-page.component.css'
   ]
 })
-export class AdminPublicationsPageComponent implements OnInit {
+class AdminPublicationsWorkspaceComponent implements OnInit {
   readonly calendarObligationId = signal<string | null>(null);
   readonly calendarSponsorshipId = signal<string | null>(null);
   private readonly admin = inject(FundingAdminService);
@@ -77,7 +84,12 @@ export class AdminPublicationsPageComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly destroy = inject(DestroyRef);
-  private loadGeneration = 0;
+  private readonly session = this.admin.identityKey();
+  private readonly confirmation = inject(AdminConfirmationService);
+  readonly accessDenied = output<void>();
+  private readonly denied = signal(false);
+  private read?: AbortController;
+  readonly candidatesLoading = signal(false);
   readonly publicationPath = '/admin/fundraiser/publications';
   readonly publicationSpaces = ['drafts', 'batches', 'calendar'] as const;
   readonly navigationParams = signal<Record<string, string>>({});
@@ -97,15 +109,11 @@ export class AdminPublicationsPageComponent implements OnInit {
   readonly targetFound = computed(
     () =>
       !this.targetId ||
-      [
-        ...this.slots(),
-        ...this.batches(),
-        ...this.drafts(),
-        ...this.sponsorships()
-      ].some((item) => item.id === this.targetId)
+      [...this.slots(), ...this.batches(), ...this.drafts()].some(
+        (item) => item.id === this.targetId
+      )
   );
-  readonly adminToken = signal('');
-  readonly sponsorships = signal<readonly AdminSponsorshipRecord[]>([]);
+  readonly sponsorships = signal<readonly AdminPublicationCandidate[]>([]);
   readonly draftsResponse = signal<AdminPublicationDraftsResponse | null>(null);
   readonly batchesResponse = signal<AdminPublicationBatchesResponse | null>(
     null
@@ -118,11 +126,10 @@ export class AdminPublicationsPageComponent implements OnInit {
   readonly batches = computed(() => this.batchesResponse()?.batches ?? []);
   readonly slots = computed(() => this.slotsResponse()?.slots ?? []);
   // A stable callback lets panels await the single shared refresh after mutations.
-  readonly reload = (): Promise<void> => this.load();
+  readonly reload = (scope?: 'drafts'): Promise<void> => this.load(scope);
 
   ngOnInit(): void {
-    this.adminToken.set(this.admin.getSavedAdminToken());
-    this.destroy.onDestroy(() => this.loadGeneration++);
+    this.destroy.onDestroy(() => this.read?.abort());
     // Read both path and query parameters after a completed navigation so a
     // history traversal cannot briefly apply parameters from two different URLs.
     this.router.events
@@ -193,71 +200,138 @@ export class AdminPublicationsPageComponent implements OnInit {
       });
   }
 
-  async load(): Promise<void> {
-    const generation = ++this.loadGeneration;
-    this.state.set('loading');
+  private current(signal?: AbortSignal): boolean {
+    return (
+      !this.destroy.destroyed &&
+      !signal?.aborted &&
+      this.session === this.admin.identityKey() &&
+      !this.denied()
+    );
+  }
 
+  // A refused write can leave read access intact. Keep the local edit in that case.
+  mutationFailed(error: unknown): void {
+    if (error instanceof AdminDashboardRequestError && error.status === 403) {
+      this.state.set('error');
+      return;
+    }
+    this.failed(error);
+  }
+
+  private failed(error: unknown): void {
+    if (!this.current()) return;
+    if (
+      error instanceof AdminDashboardRequestError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      this.denied.set(true);
+      this.read?.abort();
+      this.confirmation.answer(false);
+      this.accessDenied.emit();
+      if (error.status === 401) {
+        this.admin.clearAdminSession();
+        void this.router.navigate(['/admin/login'], {
+          queryParams: { returnUrl: this.router.url, sessionExpired: '1' }
+        });
+      }
+      return;
+    }
+    this.state.set('error');
+  }
+
+  async load(scope: 'all' | 'drafts' = 'all'): Promise<void> {
+    if (!this.current()) return;
+    this.read?.abort();
+    this.read = new AbortController();
+    const { signal } = this.read;
+    const params = this.route.snapshot.queryParamMap;
+    const token = this.admin.getSavedAdminToken();
+    const draftsOnly = scope === 'drafts' && this.state() === 'ready';
+    this.state.set('loading');
+    if (!draftsOnly) this.socialJobsResponse.set(null);
     try {
-      const [sponsorships, drafts, batches, slots, socialJobs] =
-        await Promise.all([
-          this.loadApprovedSponsorships(generation),
-          this.admin.getPublicationDrafts(
-            this.adminToken(),
-            this.route.snapshot.queryParamMap.get('draftId') ?? undefined
-          ),
-          this.admin.getPublicationBatches(
-            this.adminToken(),
-            this.route.snapshot.queryParamMap.get('batchId') ?? undefined
-          ),
-          this.admin.getPublicationSlots(
-            this.adminToken(),
-            this.route.snapshot.queryParamMap.get('slotId') ?? undefined
-          ),
-          this.admin.getSocialPublicationJobs(this.adminToken())
-        ]);
-      if (generation !== this.loadGeneration) return;
-      this.sponsorships.set(sponsorships);
+      const [drafts, batches, slots] = await Promise.all([
+        this.admin.getPublicationDrafts(
+          token,
+          params.get('draftId') ?? undefined,
+          signal
+        ),
+        draftsOnly
+          ? this.batchesResponse()
+          : this.admin.getPublicationBatches(
+              token,
+              params.get('batchId') ?? undefined,
+              signal
+            ),
+        draftsOnly
+          ? this.slotsResponse()
+          : this.admin.getPublicationSlots(
+              token,
+              params.get('slotId') ?? undefined,
+              signal
+            )
+      ]);
+      if (!this.current(signal)) return;
       this.draftsResponse.set(drafts);
       this.batchesResponse.set(batches);
       this.slotsResponse.set(slots);
-      this.socialJobsResponse.set(socialJobs);
       this.state.set('ready');
-      if (this.targetId)
-        afterNextRender(
-          () => {
-            if (generation !== this.loadGeneration) return;
-            const target = this.document.getElementById(
-              'attention-object-' + this.targetId
-            );
-            target?.focus({ preventScroll: true });
-            target?.scrollIntoView({ block: 'center' });
-          },
-          { injector: this.injector }
-        );
-      this.admin.saveAdminToken(this.adminToken());
-    } catch {
-      if (generation !== this.loadGeneration) return;
-      this.state.set('error');
+      if (this.targetId) this.focusObject(this.targetId);
+    } catch (error) {
+      if (this.current(signal)) this.failed(error);
     }
   }
 
-  private async loadApprovedSponsorships(
-    generation: number
-  ): Promise<readonly AdminSponsorshipRecord[]> {
-    const sponsors: AdminSponsorshipRecord[] = [];
-    const token = this.adminToken();
-    for (let page = 1; ; page++) {
-      const response = await this.admin.getSponsorships(token, {
-        page,
-        pageSize: 25,
-        reviewStatus: 'approved',
-        paymentStatus: 'paid',
-        sort: 'company',
-        direction: 'asc'
+  // Load private, view-specific data only while its panel is in use.
+  constructor() {
+    effect((onCleanup) => {
+      const view = this.activeView();
+      const candidates = view === 'drafts' && this.showEligible();
+      if (!candidates) this.sponsorships.set([]);
+      if (this.state() !== 'ready' || (!candidates && view !== 'batches'))
+        return;
+      const request = new AbortController();
+      onCleanup(() => request.abort());
+      untracked(() => {
+        if (candidates) void this.loadCandidates(request.signal);
+        else if (!this.socialJobsResponse()) void this.loadJobs(request.signal);
       });
-      if (generation !== this.loadGeneration) return [];
-      sponsors.push(...response.sponsorships);
-      if (!response.pagination.hasNextPage) return sponsors;
+    });
+  }
+
+  private async loadJobs(signal: AbortSignal): Promise<void> {
+    try {
+      const jobs = await this.admin.getSocialPublicationJobs(
+        this.admin.getSavedAdminToken(),
+        signal
+      );
+      if (this.current(signal)) this.socialJobsResponse.set(jobs);
+    } catch (error) {
+      if (this.current(signal)) this.failed(error);
+    }
+  }
+
+  private async loadCandidates(signal: AbortSignal): Promise<void> {
+    this.sponsorships.set([]);
+    this.candidatesLoading.set(true);
+    const candidates: AdminPublicationCandidate[] = [];
+    const token = this.admin.getSavedAdminToken();
+    try {
+      for (let page = 1; ; page++) {
+        const result = await this.admin.getPublicationCandidates(
+          token,
+          page,
+          signal
+        );
+        if (!this.current(signal)) return;
+        candidates.push(...result.candidates);
+        if (!result.hasNextPage) break;
+      }
+      this.sponsorships.set(candidates);
+    } catch (error) {
+      if (this.current(signal)) this.failed(error);
+    } finally {
+      if (this.current(signal)) this.candidatesLoading.set(false);
     }
   }
 
@@ -273,8 +347,11 @@ export class AdminPublicationsPageComponent implements OnInit {
   }
 
   focusObject(id: string): void {
+    if (!this.current()) return;
+    const read = this.read;
     afterNextRender(
       () => {
+        if (!this.current(read?.signal)) return;
         const target = this.document.getElementById('attention-object-' + id);
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center' });
@@ -292,4 +369,34 @@ export class AdminPublicationsPageComponent implements OnInit {
       queryParams: { batchId: target.batchId, feedId: target.feedId }
     });
   }
+}
+
+@Component({
+  selector: 'openg7-admin-publications-route',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AdminPublicationsWorkspaceComponent,
+    AdminLayoutComponent,
+    TranslatePipe
+  ],
+  template: `@for (key of sessions(); track key) {
+    @if (deniedKey() === key) {
+      <openg7-admin-layout>
+        <p role="alert">{{ 'admin.dashboard.forbiddenHelp' | translate }}</p>
+        <button
+          type="button"
+          class="admin-button"
+          (click)="deniedKey.set(null)"
+        >
+          {{ 'admin.legacy.actualiser' | translate }}
+        </button>
+      </openg7-admin-layout>
+    } @else {
+      <openg7-admin-publications-page (accessDenied)="deniedKey.set(key)" />
+    }
+  }`
+})
+export class AdminPublicationsPageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
+  readonly deniedKey = signal<string | null>(null);
 }

@@ -104,7 +104,6 @@ export class AdminContributionsController {
         this.selectedContributionId.set(this.contributionId.trim() || null);
       }
       this.state.set('ready');
-      this.ports.admin.saveAdminToken(token);
     } catch (error) {
       if (!this.currentAccess(generation, accessRevision)) return;
       if (

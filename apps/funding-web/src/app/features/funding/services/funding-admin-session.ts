@@ -376,7 +376,11 @@ export class FundingAdminSession {
     }
 
     if (this.isAdminSessionToken(trimmed)) {
-      this.saveAdminToken(trimmed);
+      if (
+        typeof window !== 'undefined' &&
+        window.sessionStorage.getItem(sessionTokenStorageKey) !== trimmed
+      )
+        this.saveAdminToken(trimmed);
       return trimmed;
     }
 

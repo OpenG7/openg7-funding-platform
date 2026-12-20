@@ -154,6 +154,8 @@
       />
     </ng-container>
 
-    <openg7-admin-stripe-backfill (completed)="loadContributions()" />
+    @for (key of sessions(); track key) {
+      <openg7-admin-stripe-backfill (completed)="loadContributions()" />
+    }
   </section>
 </openg7-admin-layout>

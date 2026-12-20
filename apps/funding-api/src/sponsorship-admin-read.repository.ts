@@ -1,6 +1,7 @@
 import type {
   AdminAuditLogEntry,
   AdminPagination,
+  AdminPublicationCandidatesResponse,
   AdminSponsorshipStripeRefundReason,
   AdminSponsorshipRefundWorkflowStatus,
   AdminSponsorshipRecord,
@@ -299,6 +300,49 @@ const adminSponsorshipListOrderBy = (
     COALESCE(sponsor_details_submitted_at, paid_at, updated_at, created_at) DESC
   `;
 };
+
+// Preparation only. The draft command rechecks eligibility independently.
+export async function listAdminPublicationCandidates(
+  pool: Pool | null,
+  { page, pageSize }: Pick<AdminSponsorshipListInput, 'page' | 'pageSize'>
+): Promise<AdminPublicationCandidatesResponse> {
+  if (!pool) return { candidates: [], hasNextPage: false };
+  const { rows } = await pool.query<
+    Pick<
+      AdminSponsorshipRow,
+      | 'id'
+      | 'sponsor_company_name'
+      | 'sponsor_feed_target'
+      | 'sponsor_feed_channels'
+    >
+  >(
+    `SELECT id::text AS id, sponsor_company_name, sponsor_feed_target, sponsor_feed_channels
+     FROM fund_contributions
+     WHERE contribution_type = 'sponsorship_interest' AND status = 'paid'
+       AND sponsor_review_status = 'approved' AND public_display_consent IS TRUE
+       AND sponsor_feed_target IS NOT NULL AND sponsor_feed_channels <> '[]'::jsonb
+     ORDER BY LOWER(COALESCE(sponsor_company_name, public_name, '')), updated_at DESC, id
+     LIMIT $1 OFFSET $2`,
+    [pageSize + 1, (page - 1) * pageSize]
+  );
+  return {
+    candidates: rows.slice(0, pageSize).flatMap((row) => {
+      const target = normalizeSponsorFeedTarget(row.sponsor_feed_target);
+      const channels = parseSponsorFeedChannels(row.sponsor_feed_channels);
+      return target && channels.length
+        ? [
+            {
+              id: row.id,
+              sponsor_company_name: row.sponsor_company_name,
+              sponsor_feed_target: target,
+              sponsor_feed_channels: channels
+            }
+          ]
+        : [];
+    }),
+    hasNextPage: rows.length > pageSize
+  };
+}
 
 export const listAdminSponsorships = async (
   pool: Pool | null,

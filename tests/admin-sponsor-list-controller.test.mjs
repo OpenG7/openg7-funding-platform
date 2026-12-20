@@ -5,6 +5,7 @@ import test from 'node:test';
 import { moderationDecision } from './support/moderation-ui-fixture.mjs';
 
 import '@angular/compiler';
+import { AdminDashboardRequestError } from '../dist/apps/funding-web/src/app/features/funding/services/funding-admin-session.js';
 import { AdminSponsorListController } from '../dist/apps/funding-web/src/app/features/funding/services/admin-sponsor-list-controller.js';
 import { AdminSponsorReviewWorkflow } from '../dist/apps/funding-web/src/app/features/funding/services/admin-sponsor-review-workflow.js';
 
@@ -109,6 +110,7 @@ function fixture(t, locale = null) {
         calls.push({ token, query });
         return result();
       },
+      identityKey: () => 'synthetic-session',
       getSavedAdminToken: () => 'synthetic-token',
       saveAdminToken: (token) => saved.push(token),
       selectSponsorship: (id) => selections.push(id),
@@ -149,11 +151,11 @@ function fixture(t, locale = null) {
   const workflowPorts = {
     t: translate,
     admin: {},
-    adminToken: () => controller.adminToken(),
+    adminToken: () => ports.admin.getSavedAdminToken(),
     canActOn: () => false,
     actionPending: () => controller.actionState() !== null,
     setActionState: (value) => controller.actionState.set(value),
-    reloadSponsorships: () => controller.loadSponsorships(),
+    reloadSponsorships: () => controller.reloadAfterMutation(),
     currentReviewStatus: (id) =>
       controller.state() === 'ready'
         ? (controller.sponsorships().find((item) => item.id === id)
@@ -175,7 +177,6 @@ function fixture(t, locale = null) {
     review.dispose();
     publication.dispose();
   });
-  controller.initialize();
   return {
     controller,
     ports,
@@ -256,8 +257,8 @@ test('listing sends typed filters and server pagination, then refreshes existing
   assert.deepEqual(f.reconciliations, [
     { previous: [], current: records, preserveDrafts: false }
   ]);
-  assert.deepEqual(f.saved, ['synthetic-token']);
-  assert.deepEqual(f.queue, ['refresh']);
+  assert.deepEqual(f.saved, []);
+  assert.deepEqual(f.queue, []);
   assert.deepEqual(f.logos, [records]);
   assert.deepEqual(f.media, [null]);
 });
@@ -286,7 +287,7 @@ test('newer filter result wins over a late success and a late authentication fai
   assert.deepEqual(c.sponsorships(), [newest]);
   assert.equal(c.state(), 'ready');
   assert.equal(f.reconciliations.length, 1);
-  assert.equal(f.saved.length, 1);
+  assert.equal(f.saved.length, 0);
   assert.deepEqual(f.errors, []);
   assert.equal(f.logos.length, 1);
   assert.deepEqual(f.media, [null]);
@@ -341,7 +342,7 @@ test('current load failure clears facts, keeps an explicit error, and can recove
   assert.deepEqual(c.sponsorships(), []);
   assert.equal(c.progress(), null);
   assert.deepEqual(f.errors, [{ error, fallback: '' }]);
-  assert.equal(f.saved.length, 1);
+  assert.equal(f.saved.length, 0);
   f.ports.admin.getSponsorships = async () => ({ sponsorships: [] });
   await c.loadSponsorships();
   assert.equal(c.state(), 'ready');
@@ -496,7 +497,7 @@ test('accepted dossier leaves a pending-review filter and refreshes the related 
   assert.equal(c.approvalFeedback(), null);
   assert.equal(f.review.refreshRequired(), null);
   assert.equal(c.assistantRefresh(), 2);
-  assert.equal(f.queue.length, 2);
+  assert.equal(f.queue.length, 1);
   assert.equal(f.logos.length, 2);
   assert.equal(f.media.at(-1), null);
   assert.equal(f.calls.at(-1).query.reviewStatus, 'pending_review');
@@ -568,7 +569,7 @@ test('a page-handled list reload failure after acceptance recovers through a rea
   assert.equal(c.selectedSponsorship(), approved);
   assert.equal(c.visibleCount(), 1);
   assert.equal(c.assistantRefresh(), 2);
-  assert.equal(f.queue.length, 2);
+  assert.equal(f.queue.length, 1);
   assert.equal(f.review.refreshRequired(), null);
   assert.equal(f.review.reviewMessageFor(initial.id), '');
   assert.equal(writes.length, 1);
@@ -859,3 +860,70 @@ for (const locale of ['fr-CA', 'en']) {
     });
   });
 }
+
+test('typing cancels the previous read immediately and sends only the final search', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = fixture(t),
+    c = f.controller,
+    pending = deferred();
+  let first;
+  f.ports.admin.getSponsorships = (token, query, signal) => {
+    f.calls.push(query.search);
+    if (!first) {
+      first = signal;
+      return pending.promise;
+    }
+    return Promise.resolve(result());
+  };
+  const read = c.loadSponsorships();
+  for (const value of ['a', 'ab', 'abc']) {
+    c.setSearchValue(value);
+    t.mock.timers.tick(100);
+  }
+  assert.equal(first.aborted, true);
+  pending.reject(Object.assign(new Error('Old session'), { status: 401 }));
+  await read;
+  assert.deepEqual(f.calls, ['']);
+  assert.deepEqual(f.errors, []);
+  t.mock.timers.tick(250);
+  await flush();
+  assert.deepEqual(f.calls, ['', 'abc']);
+  assert.deepEqual(f.queue, []);
+  assert.equal(c.state(), 'ready');
+});
+
+test('a changed account invalidates a pending dossier read even before view destruction', async (t) => {
+  const f = fixture(t),
+    c = f.controller,
+    pending = deferred();
+  f.ports.admin.getSponsorships = () => pending.promise;
+  const read = c.loadSponsorships();
+  f.ports.admin.identityKey = () => 'other-session';
+  pending.resolve(result());
+  await read;
+  assert.deepEqual(c.sponsorships(), []);
+  assert.deepEqual(f.logos, []);
+  assert.deepEqual(f.reconciliations, []);
+  assert.deepEqual(f.queue, []);
+});
+
+test('a forbidden list read purges private dossier selection, counts, media and decisions', async (t) => {
+  const f = fixture(t),
+    c = f.controller;
+  await c.loadSponsorships();
+  c.selectSponsorshipById(c.sponsorships()[0].id);
+  const closed = f.closedPanels();
+  f.ports.admin.getSponsorships = async () => {
+    throw new AdminDashboardRequestError(403);
+  };
+  await c.loadSponsorships(true);
+  assert.equal(c.state(), 'error');
+  assert.equal(c.selectedSponsorshipId(), null);
+  assert.equal(c.pagination().totalItems, 0);
+  assert.equal(f.selections.at(-1), null);
+  assert.equal(f.closedPanels(), closed + 1);
+  assert.deepEqual(f.logos.at(-1), []);
+  assert.equal(f.media.at(-1), null);
+  assert.equal(f.reconciliations.at(-1).preserveDrafts, false);
+  assert.deepEqual(f.reconciliations.at(-1).current, []);
+});

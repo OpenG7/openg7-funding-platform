@@ -168,7 +168,7 @@ type SponsorDossierTool = 'moderation' | 'access';
     './admin-sponsors-page.component.css'
   ]
 })
-export class AdminSponsorsPageComponent implements OnInit {
+class AdminSponsorsWorkspaceComponent implements OnInit {
   readonly reservedDossierHeight = signal<number | null>(null);
   private readonly layoutNavigationSettled = signal(true);
 
@@ -197,7 +197,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     return (state === 'loading' ||
       (state === 'ready' && current?.contributionId === id)) &&
       previous?.dossier.contributionId === id &&
-      previous?.session === this.dossierToolSessionKey()
+      previous?.session === this.admin.identityKey()
       ? previous.dossier
       : null;
   });
@@ -221,10 +221,6 @@ export class AdminSponsorsPageComponent implements OnInit {
       !!this.dossierModeration()?.busy() ||
       !!this.dossierAgreement()?.busy()
   );
-  private readonly dossierToolSessionKey = computed(() => {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'owner'}`;
-  });
   readonly isFinanceTab = computed(
     () => this.activeTab() === 'billing' || this.activeTab() === 'refund'
   );
@@ -450,14 +446,14 @@ export class AdminSponsorsPageComponent implements OnInit {
       }));
       return;
     }
-    const session = this.dossierToolSessionKey();
+    const session = this.admin.identityKey();
     if (
       !this.admin.hasValidAdminSession() ||
       this.state() !== 'ready' ||
       this.publicationTermsSnapshot()?.session !== session ||
       this.publicationTermsSnapshot()?.dossier.contributionId !==
         contributionId ||
-      session !== this.dossierToolSessionKey()
+      session !== this.admin.identityKey()
     )
       return;
     this.mediaWorkflow.adoptMediaWorkspace(selected, workspace);
@@ -506,6 +502,7 @@ export class AdminSponsorsPageComponent implements OnInit {
   private readonly moderation = inject(FundingModerationService);
   readonly inspection = inject(AdminInspectionService);
   private readonly admin = inject(FundingAdminService);
+  private readonly session = this.admin.identityKey();
   private readonly workflowGuidance = inject(AdminGuidanceService);
   private readonly injector = inject(Injector);
   private readonly rejectionPanel = viewChild(
@@ -519,9 +516,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     AdminSponsorPublicationDecisionComponent
   );
   readonly canManage = computed(() => this.admin.identity()?.role !== 'reader');
-  readonly canUseOwnerActions = computed(
-    () => !this.admin.identity() || this.admin.identity()?.role === 'owner'
-  );
+  readonly canUseOwnerActions = this.admin.canUseOwnerActions;
   readonly actionsDisabled = computed(
     () =>
       !this.canManage() ||
@@ -617,7 +612,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     canActOn: (sponsorship) => this.canActOn(sponsorship),
     actionPending: () => this.actionState() !== null,
     setActionState: (action) => this.actionState.set(action),
-    reloadSponsorships: () => this.loadSponsorships(),
+    reloadSponsorships: () => this.listController.reloadAfterMutation(),
     messageFromError: (error, fallback) =>
       this.messageFromError(error, fallback)
   };
@@ -656,8 +651,7 @@ export class AdminSponsorsPageComponent implements OnInit {
   });
   readonly publicationWorkflow = new AdminSponsorPublicationWorkflow({
     ...this.sponsorSelectionPorts,
-    identityKey: () =>
-      `${this.admin.sessionGeneration()}:${this.admin.identity()?.id ?? 'token'}:${this.admin.identity()?.sessionId ?? 'token'}:${this.admin.identity()?.role ?? 'owner'}`,
+    identityKey: this.admin.identityKey,
     currentAction: () => this.actionState(),
     canReplayWebsite: (sponsorship) =>
       !this.destroyRef.destroyed &&
@@ -766,7 +760,9 @@ export class AdminSponsorsPageComponent implements OnInit {
       { eagerMediaPreviews: false }
     );
 
-  readonly adminToken = this.listController.adminToken;
+  adminToken(): string {
+    return this.admin.getSavedAdminToken();
+  }
   readonly sponsorships = this.listController.sponsorships;
   readonly state = this.listController.state;
   readonly actionState = this.listController.actionState;
@@ -925,7 +921,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     effect(() => {
       const dossier = this.progress();
       // Capture the reading's session; changing identity alone must not relabel it.
-      const session = untracked(() => this.dossierToolSessionKey());
+      const session = untracked(() => this.admin.identityKey());
       const selected = this.selectedSponsorshipId();
       if (dossier?.contributionId === selected)
         this.publicationTermsSnapshot.set({ session, dossier });
@@ -976,26 +972,20 @@ export class AdminSponsorsPageComponent implements OnInit {
     });
     let toolSelection: string | null = null;
     let toolTab = this.activeTab();
-    let toolSessionKey = this.dossierToolSessionKey();
     effect(() => {
       const selectedId = this.selectedSponsorshipId();
       const tab = this.activeTab();
-      const sessionKey = this.dossierToolSessionKey();
-      const resetTools =
-        selectedId !== toolSelection || sessionKey !== toolSessionKey;
+      const resetTools = selectedId !== toolSelection;
       if (resetTools) {
         this.visitedDossierTools.set(new Set());
         this.publicationTermsOpen.set(false);
         this.publicationTermsVisited.set(false);
         this.publicationTermsSnapshot.set(null);
-        if (sessionKey !== toolSessionKey && this.admin.hasValidAdminSession())
-          untracked(() => void this.sponsorProgress()?.load());
       }
       if (resetTools || (tab !== toolTab && !this.dossierToolBusy())) {
         this.dossierTool.set(null);
         toolSelection = selectedId;
         toolTab = tab;
-        toolSessionKey = sessionKey;
       }
       const tool = this.dossierTool();
       if (
@@ -1045,7 +1035,7 @@ export class AdminSponsorsPageComponent implements OnInit {
     afterRenderEffect(() => {
       const fragment = this.routeFragment();
       const sponsorshipId = this.selectedSponsorshipId();
-      const session = this.dossierToolSessionKey();
+      const session = this.admin.identityKey();
       const requested = [
         'dossier-agreement',
         'dossier-assistance-source',
@@ -1194,7 +1184,6 @@ export class AdminSponsorsPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.listController.initialize();
     this.router.events
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => {
@@ -1274,11 +1263,6 @@ export class AdminSponsorsPageComponent implements OnInit {
   closeRefundPanel(): void {
     if (!this.refundWorkflow.closeRefundPanel()) return;
     this.decisionActions()?.focusRefundButton();
-  }
-
-  setAdminToken(event: Event): void {
-    this.adminToken.set(this.valueFromEvent(event));
-    this.listController.saveToken();
   }
 
   setSearchValue(value: string): void {
@@ -1407,6 +1391,8 @@ export class AdminSponsorsPageComponent implements OnInit {
   }
 
   private messageFromError(error: unknown, fallback: string): string {
+    if (this.destroyRef.destroyed || this.admin.identityKey() !== this.session)
+      return fallback;
     if (
       error instanceof AdminDashboardRequestError &&
       error.code === 'SPONSORSHIP_PRESENTATION_PHOTO_REQUIRED'
@@ -1428,13 +1414,15 @@ export class AdminSponsorsPageComponent implements OnInit {
       ? error.message
       : fallback;
   }
+}
 
-  private valueFromEvent(event: Event): string {
-    return (
-      (
-        event.target as
-          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null
-      )?.value ?? ''
-    );
-  }
+@Component({
+  selector: 'openg7-admin-sponsors-route',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AdminSponsorsWorkspaceComponent],
+  template:
+    '@for (key of sessions(); track key) { <openg7-admin-sponsors-page /> }'
+})
+export class AdminSponsorsPageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
 }

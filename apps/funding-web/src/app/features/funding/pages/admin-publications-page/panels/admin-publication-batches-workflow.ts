@@ -26,7 +26,7 @@ export interface AdminPublicationBatchesWorkflowPorts {
     action: 'publish' | 'cancelPublication',
     target: string
   ): Promise<boolean>;
-  failed(): void;
+  failed(error?: unknown): void;
   focusRequested(id: string): void;
   scheduleFor(id: string): string;
 }
@@ -57,8 +57,8 @@ export class AdminPublicationBatchesWorkflow {
       state.selectedBatchId.set(result.batch?.id ?? null);
       await this.ports.reload();
       if (result.batch) this.ports.focusRequested(result.batch.id);
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.batchActionState.set(null);
     }
@@ -77,8 +77,8 @@ export class AdminPublicationBatchesWorkflow {
         scheduledAt: new Date(scheduledAt).toISOString()
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.batchActionState.set(null);
     }
@@ -94,8 +94,8 @@ export class AdminPublicationBatchesWorkflow {
         batchId: batch.id
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.batchActionState.set(null);
     }

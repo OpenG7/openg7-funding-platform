@@ -21,7 +21,8 @@ import type {
   AdminSponsorshipRefundResult,
   AdminSponsorshipReviewRequest,
   AdminSponsorshipReviewResult,
-  AdminSponsorshipsResponse,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidatesResponse,
   SponsorMediaDeleteResult,
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
@@ -268,10 +269,22 @@ export class FundingAdminSponsorshipsClient {
     );
   }
 
+  getPublicationCandidates(
+    token: string,
+    page: number,
+    signal: AbortSignal
+  ): Promise<AdminPublicationCandidatesResponse> {
+    return this.session.requestAdminData(
+      '/admin/sponsorships?view=candidates&page=' + page + '&pageSize=25',
+      { auth: { token }, method: 'GET', signal, abortBeforeFetch: true }
+    );
+  }
+
   async getSponsorships(
     token: string,
-    query?: AdminSponsorshipListQuery
-  ): Promise<AdminSponsorshipsResponse> {
+    query?: AdminSponsorshipListQuery,
+    signal?: AbortSignal
+  ): Promise<AdminSponsorshipListResponse> {
     const params = new URLSearchParams();
     if (query) {
       params.set('page', String(query.page));
@@ -296,13 +309,15 @@ export class FundingAdminSponsorshipsClient {
       }
     }
 
-    const url = `/admin/sponsorships${
-      params.toString() ? `?${params.toString()}` : ''
-    }`;
-    const response = await this.session.requestAdminJson(url, {
-      auth: { token },
-      method: 'GET'
-    });
+    params.set('view', 'list');
+    const response = await this.session.requestAdminJson(
+      '/admin/sponsorships?' + params.toString(),
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
+    );
 
     if (!response.ok) {
       throw new AdminDashboardRequestError(
@@ -314,7 +329,7 @@ export class FundingAdminSponsorshipsClient {
       );
     }
 
-    return (await response.json()) as AdminSponsorshipsResponse;
+    return (await response.json()) as AdminSponsorshipListResponse;
   }
 
   async uploadSponsorLogo(

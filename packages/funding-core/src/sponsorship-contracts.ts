@@ -99,12 +99,30 @@ export interface AdminSponsorshipRecord {
   readonly updated_at: string;
 }
 
-export interface AdminSponsorshipsResponse {
+export interface AdminSponsorshipListResponse {
+  /** Older servers also send the same collection under this name. */
+  readonly sponsorships?: readonly AdminSponsorshipRecord[];
   readonly data_source: 'database';
   readonly items: readonly AdminSponsorshipRecord[];
-  readonly sponsorships: readonly AdminSponsorshipRecord[];
   readonly pagination: AdminPagination;
   readonly last_updated_at: string;
+}
+
+export interface AdminSponsorshipsResponse extends AdminSponsorshipListResponse {
+  readonly sponsorships: readonly AdminSponsorshipRecord[];
+}
+
+export type AdminPublicationCandidate = Pick<
+  AdminSponsorshipRecord,
+  | 'id'
+  | 'sponsor_company_name'
+  | 'sponsor_feed_target'
+  | 'sponsor_feed_channels'
+>;
+
+export interface AdminPublicationCandidatesResponse {
+  readonly candidates: readonly AdminPublicationCandidate[];
+  readonly hasNextPage: boolean;
 }
 
 export interface AdminSponsorshipReviewRequest {

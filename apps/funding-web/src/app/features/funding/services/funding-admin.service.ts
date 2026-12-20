@@ -18,7 +18,7 @@ import type {
   PublicationFeedId,
   EditorialIntent
 } from '@openg7/funding-core';
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type {
   SponsorMediaRuleRequest,
   SponsorMediaBatchRequest,
@@ -110,13 +110,15 @@ import type {
   AdminSponsorshipRefundResult,
   AdminSponsorshipReviewRequest,
   AdminSponsorshipReviewResult,
-  AdminSponsorshipsResponse,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidatesResponse,
   AdminTransparencyResponse,
   SponsorMediaDeleteResult,
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
 import { FundingAdminMediaReviewClient } from './funding-admin-media-review.client.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { FundingAdminSession } from './funding-admin-session.js';
 import { FundingAdminPreflightDeskClient } from './funding-admin-preflight-desk.client.js';
 import { FundingAdminPreflightExaminationClient } from './funding-admin-preflight-examination.client.js';
@@ -236,6 +238,19 @@ export class FundingAdminService {
   );
   readonly dataRevision = this.session.dataRevision.asReadonly();
   readonly identity = this.session.identity;
+  readonly identityKey = computed(() => fundingAdminIdentityKey(this.session));
+  // A reused route must destroy its local forms, media and pending actions on account or role change.
+  readonly activeSessionKeys = computed(() => {
+    const key = this.identityKey();
+    return this.hasValidAdminSession() ? [key] : [];
+  });
+  readonly canUseOwnerActions = computed(() => {
+    this.sessionGeneration();
+    const identity = this.identity();
+    return identity
+      ? identity.role === 'owner' && this.hasValidAdminSession()
+      : this.session.hasTokenSession();
+  });
   private readonly commitmentsClient = new FundingAdminCommitmentsClient(
     this.session
   );
@@ -885,9 +900,10 @@ export class FundingAdminService {
 
   getPublicationDrafts(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationDraftsResponse> {
-    return this.publicationsClient.getPublicationDrafts(token, id);
+    return this.publicationsClient.getPublicationDrafts(token, id, signal);
   }
 
   createPublicationDraft(
@@ -906,9 +922,10 @@ export class FundingAdminService {
 
   getPublicationBatches(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationBatchesResponse> {
-    return this.publicationsClient.getPublicationBatches(token, id);
+    return this.publicationsClient.getPublicationBatches(token, id, signal);
   }
 
   createPublicationBatch(
@@ -920,9 +937,10 @@ export class FundingAdminService {
 
   getPublicationSlots(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationSlotsResponse> {
-    return this.publicationsClient.getPublicationSlots(token, id);
+    return this.publicationsClient.getPublicationSlots(token, id, signal);
   }
 
   publicationSeries(
@@ -1004,9 +1022,10 @@ export class FundingAdminService {
   }
 
   getSocialPublicationJobs(
-    token: string
+    token: string,
+    signal?: AbortSignal
   ): Promise<AdminSocialPublicationJobsResponse> {
-    return this.publicationsClient.getSocialPublicationJobs(token);
+    return this.publicationsClient.getSocialPublicationJobs(token, signal);
   }
 
   publishSocialPublicationBatch(
@@ -1030,11 +1049,24 @@ export class FundingAdminService {
     return this.diagnosticsClient.getAuditLog(token, entryId);
   }
 
+  getPublicationCandidates(
+    token: string,
+    page: number,
+    signal: AbortSignal
+  ): Promise<AdminPublicationCandidatesResponse> {
+    return this.sponsorshipsClient.getPublicationCandidates(
+      token,
+      page,
+      signal
+    );
+  }
+
   getSponsorships(
     token: string,
-    query?: AdminSponsorshipListQuery
-  ): Promise<AdminSponsorshipsResponse> {
-    return this.sponsorshipsClient.getSponsorships(token, query);
+    query?: AdminSponsorshipListQuery,
+    signal?: AbortSignal
+  ): Promise<AdminSponsorshipListResponse> {
+    return this.sponsorshipsClient.getSponsorships(token, query, signal);
   }
 
   uploadSponsorLogo(

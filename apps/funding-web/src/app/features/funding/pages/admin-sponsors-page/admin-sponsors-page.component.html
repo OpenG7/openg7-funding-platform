@@ -310,7 +310,7 @@
                 [canResendAccess]="canUseOwnerActions()"
                 [disabled]="actionsDisabled()"
                 (accessRequested)="openFollowupAccess()"
-                (saved)="loadSponsorships()"
+                (saved)="listController.reloadAfterMutation()"
               />
               <a
                 class="admin-button"
@@ -327,7 +327,7 @@
                 #sponsorEdit
                 [sponsorship]="selected"
                 [disabled]="actionsDisabled()"
-                (saved)="loadSponsorships()"
+                (saved)="listController.reloadAfterMutation()"
                 (conflicted)="versionConflict.set(true)"
               />
               @if (canUseOwnerActions()) {
@@ -448,7 +448,7 @@
                   [automaticFor]="selected.id"
                   [headingLevel]="3"
                   [disabled]="actionsDisabled()"
-                  (changed)="loadSponsorships(true)"
+                  (changed)="listController.reloadAfterMutation(true)"
                 />
               </div>
             }
@@ -458,7 +458,7 @@
                   [contributionId]="selected.id"
                   [token]="adminToken()"
                   [disabled]="actionsDisabled()"
-                  (queued)="loadSponsorships()"
+                  (queued)="listController.reloadAfterMutation()"
                 />
               </div>
             }
@@ -571,7 +571,7 @@
                   (identityRequested)="openDossierSection('identity')"
                   (inspectRequested)="inspectGalleryServices()"
                   (workspaceRead)="mediaWorkspaceRead($event, selected.id)"
-                  (moderationChanged)="loadSponsorships(true)"
+                  (moderationChanged)="listController.reloadAfterMutation(true)"
                 />
               </ng-container>
 
@@ -609,7 +609,7 @@
                         [dossier]="dossier"
                         [disabled]="actionsDisabled()"
                         [embedded]="true"
-                        (changed)="loadSponsorships(true)"
+                        (changed)="listController.reloadAfterMutation(true)"
                       />
                     }
                   </details>
@@ -661,7 +661,9 @@
                       [reviewDisclosureOpen]="
                         routeFragment() === 'dossier-review'
                       "
-                      (commitmentChanged)="loadSponsorships(true)"
+                      (commitmentChanged)="
+                        listController.reloadAfterMutation(true)
+                      "
                       (obligationRequested)="openPublicationObligation($event)"
                       [obligationActionsDisabled]="dossierToolBusy()"
                     >

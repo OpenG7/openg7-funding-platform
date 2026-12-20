@@ -63,7 +63,6 @@ import { AdminPublicationBatchesWorkflow } from './admin-publication-batches-wor
 export class AdminPublicationBatchesPanelComponent {
   readonly active = input.required<boolean>();
   readonly state = input.required<PublicationLoadState>();
-  readonly adminToken = input.required<string>();
   readonly batches = input.required<readonly AdminPublicationBatchRecord[]>();
   readonly drafts = input.required<readonly AdminPublicationDraftRecord[]>();
   readonly socialJobsResponse =
@@ -71,7 +70,7 @@ export class AdminPublicationBatchesPanelComponent {
   readonly reload = input.required<() => Promise<void>>();
   readonly selectedBatchId = model<string | null>(null);
   readonly newBatchOpen = model(false);
-  readonly failed = output<void>();
+  readonly failed = output<unknown>();
   readonly focusRequested = output<string>();
   readonly automationRequested = output<PublicationAutomationTarget>();
   private readonly admin = inject(FundingAdminService);
@@ -125,7 +124,7 @@ export class AdminPublicationBatchesPanelComponent {
       newBatchOpen: this.newBatchOpen,
       selectedBatchId: this.selectedBatchId
     },
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
     reload: () => this.reload()(),
     confirm: (action, target) =>
       this.confirmation.confirm(
@@ -136,7 +135,7 @@ export class AdminPublicationBatchesPanelComponent {
         ),
         target
       ),
-    failed: () => this.failed.emit(),
+    failed: (error) => this.failed.emit(error),
     focusRequested: (id) => this.focusRequested.emit(id),
     scheduleFor: (id) => this.batchScheduleFor(id)
   });
@@ -207,6 +206,7 @@ export class AdminPublicationBatchesPanelComponent {
   canPublishSocialBatch(batch: AdminPublicationBatchRecord): boolean {
     const job = this.socialJobForBatch(batch.id);
     return (
+      !!this.socialJobsResponse() &&
       ['open', 'scheduled'].includes(batch.status) &&
       batch.capacityUsed > 0 &&
       !['publishing', 'published', 'failed'].includes(job?.status ?? '')
