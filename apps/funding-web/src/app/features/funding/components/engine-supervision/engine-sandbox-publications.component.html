@@ -59,10 +59,13 @@
               @for (card of cards(); track card.row.obligation.id) {
                 @let row = card.row;
                 <div class="service-card">
-                  <a
+                  <button
+                    #opener
+                    type="button"
                     class="publication-shortcut"
-                    [attr.href]="card.href"
-                    (click)="openShortcut($event, card.target)"
+                    (click)="
+                      openRequested.emit({ target: card.target, opener })
+                    "
                     [attr.data-og7-id]="row.obligation.id"
                     data-og7="sandbox-publication-shortcut"
                     [attr.data-state]="row.status"
@@ -168,7 +171,7 @@
                     <span class="service-action"
                       >{{ card.action }} <openg7-admin-icon name="arrow"
                     /></span>
-                  </a>
+                  </button>
                   @if (card.publicUrl; as url) {
                     <a
                       class="public-link"
@@ -240,12 +243,23 @@
         ></progress>
       </div>
     }
-    <a
+    <button
+      #workshopOpener
+      type="button"
       class="admin-button"
       data-og7="sandbox-publication-open"
-      [routerLink]="path"
-      [queryParams]="workshopParams()"
-      >{{ t('openWorkshop') }} <openg7-admin-icon name="arrow"
-    /></a>
+      (click)="
+        openRequested.emit({
+          target: {
+            kind: 'workshop',
+            contributionId: contributionId(),
+            obligationId: null
+          },
+          opener: workshopOpener
+        })
+      "
+    >
+      {{ t('openWorkshop') }} <openg7-admin-icon name="arrow" />
+    </button>
   </footer>
 </section>

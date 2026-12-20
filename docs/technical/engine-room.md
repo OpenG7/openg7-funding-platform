@@ -29,7 +29,22 @@ format, la destination et l’étape en cours. Elle affiche l’extrait disponib
 du brouillon ou de la proposition et le motif connu d’un blocage sans survol.
 Le créneau proposé, la réservation et l’horaire enregistré se distinguent de
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
-La carte ouvre le calendrier, la livraison ou l’examen du passage dans Preflight.
+Chaque carte ouvre le calendrier, la livraison simulée ou l’examen Preflight du
+passage dans le même panneau **Turbine / Simulation**, sans changer d’URL.
+L’atelier Preflight s’ouvre aussi dans ce panneau. Depuis une prestation,
+**Retour à la prestation** ou Échap revient à son examen. Après confirmation
+du transfert de la proposition complète dans les brouillons Funding, le panneau
+relit cette même prestation. L’approbation et la diffusion restent distinctes.
+Le transfert exige une proposition courante du fournisseur de la simulation
+et, depuis une prestation, une déclinaison portant son identifiant exact.
+Si un autre passage est prioritaire, l’atelier propose de l’examiner sans
+transférer les textes. Les contrôles du dossier, des médias et du consentement
+restent dans le panneau. Les paramètres Web permettent de masquer la fiche
+après confirmation puis de modifier son résumé privé. Le retour prévient
+de la perte de modifications locales. Aucune action ici ne rend la fiche publique.
+Depuis le convoyeur, l’atelier permet d’examiner chaque brouillon adopté.
+**Retour aux moteurs** ou Échap ramène à la carte ou au bouton d’origine après
+vérification des modifications en cours.
 Un lien HTTPS vers la publication peut accompagner une preuve qualifiée.
 Sous les cartes, une barre compacte regroupe les livraisons terminées, les
 interventions nécessaires et un seul accès à l’Atelier Preflight du dossier.

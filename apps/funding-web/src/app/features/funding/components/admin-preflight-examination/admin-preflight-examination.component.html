@@ -161,6 +161,29 @@
   }
 
   @if (receipt(); as item) {
+    <ng-template #controlAction let-control>
+      <button
+        type="button"
+        class="admin-button"
+        data-og7="examination-control"
+        [attr.data-og7-id]="control"
+        [disabled]="continuationBlocked()"
+        (click)="openControl(control)"
+      >
+        {{ t('approvalSteps.controls.' + control) }}
+      </button>
+    </ng-template>
+    <ng-template #workshopAction>
+      <button
+        type="button"
+        class="admin-button admin-button--primary"
+        data-og7="examination-open-workshop"
+        [disabled]="continuationBlocked()"
+        (click)="openPublicationWorkshop()"
+      >
+        {{ t('approvalSteps.workshop') }}<openg7-admin-icon name="arrow" />
+      </button>
+    </ng-template>
     <section
       class="preparation-summary"
       [class.compact-summary]="embedded() && item.draft"
@@ -169,7 +192,13 @@
       <h2 id="examination-summary-title">
         <openg7-admin-icon name="assistant" />{{ t('summary.title') }}
       </h2>
-      <p>{{ t(item.draft ? 'summary.prepared' : 'summary.notReady') }}</p>
+      <p>
+        {{
+          showDraftSteps()
+            ? t('approvalSteps.missing', { channel: channel() })
+            : t(item.draft ? 'summary.prepared' : 'summary.notReady')
+        }}
+      </p>
       <div class="summary-totals">
         <span class="summary-count confirmed"
           ><openg7-admin-icon name="check" />{{
@@ -256,9 +285,15 @@
       >
         <header class="central-header">
           <h2 id="examination-content-title" tabindex="-1">
-            {{ t('sections.' + section()) }}
+            {{
+              t(
+                section() === 'preview' && showDraftSteps()
+                  ? 'approvalSteps.title'
+                  : 'sections.' + section()
+              )
+            }}
           </h2>
-          @if (section() === 'preview') {
+          @if (section() === 'preview' && !showDraftSteps()) {
             <div
               class="preview-tools"
               role="group"
@@ -292,25 +327,59 @@
 
         @switch (section()) {
           @case ('preview') {
-            <div
-              class="preview-stage"
-              data-og7="examination-preview"
-              [attr.data-viewport]="viewport()"
-            >
-              <openg7-preflight-service-preview
-                [companyName]="item.companyName || t('organizationUnavailable')"
-                [contributionId]="item.contributionId"
-                [obligationId]="item.service.id"
-                [draft]="item.draft"
-                [channel]="item.service.channel"
-                [target]="item.service.target"
-                [viewport]="viewport()"
-                [navigationDisabled]="continuationBlocked()"
-                (ownerRequested)="openOwner($event)"
-                (accessLost)="mediaAccessLost($event)"
-              />
-            </div>
-            <p class="preview-caption">{{ t('preview.caption') }}</p>
+            @if (showDraftSteps()) {
+              <div class="draft-steps" data-og7="examination-draft-steps">
+                @if (draftStep() === 'ready') {
+                  <ol>
+                    <li>{{ t('approvalSteps.review') }}</li>
+                    <li>{{ t('approvalSteps.adopt') }}</li>
+                    <li>
+                      {{ t('approvalSteps.approve', { channel: channel() }) }}
+                    </li>
+                  </ol>
+                } @else {
+                  <p data-og7="examination-workshop-status" role="status">
+                    {{ t('approvalSteps.states.' + draftStep()) }}
+                  </p>
+                  @if (draftStep() === 'controls') {
+                    <button
+                      type="button"
+                      class="admin-button"
+                      (click)="openGuided()"
+                    >
+                      {{ t('guided.complete') }}
+                    </button>
+                  }
+                }
+                <p>
+                  <openg7-admin-icon name="info" />{{
+                    t('approvalSteps.scope')
+                  }}
+                </p>
+              </div>
+            } @else {
+              <div
+                class="preview-stage"
+                data-og7="examination-preview"
+                [attr.data-viewport]="viewport()"
+              >
+                <openg7-preflight-service-preview
+                  [companyName]="
+                    item.companyName || t('organizationUnavailable')
+                  "
+                  [contributionId]="item.contributionId"
+                  [obligationId]="item.service.id"
+                  [draft]="item.draft"
+                  [channel]="item.service.channel"
+                  [target]="item.service.target"
+                  [viewport]="viewport()"
+                  [navigationDisabled]="continuationBlocked()"
+                  (ownerRequested)="openOwner($event)"
+                  (accessLost)="mediaAccessLost($event)"
+                />
+              </div>
+              <p class="preview-caption">{{ t('preview.caption') }}</p>
+            }
           }
           @case ('text') {
             @if (item.draft; as draft) {
@@ -432,6 +501,7 @@
               [channel]="item.service.channel"
               [target]="item.service.target"
               view="media"
+              [showLibraryLink]="!embedded()"
               [navigationDisabled]="continuationBlocked()"
               (ownerRequested)="openOwner($event)"
               (accessLost)="mediaAccessLost($event)"
@@ -520,6 +590,12 @@
                         </button></span
                       >
                     } @else if (
+                      showDraftSteps() &&
+                      (guidedCheckKey(check.code) === 'draft' ||
+                        guidedCheckKey(check.code) === 'textReview')
+                    ) {
+                      <ng-container [ngTemplateOutlet]="workshopAction" />
+                    } @else if (
                       guidedCheckKey(check.code) === 'textReview' &&
                       item.draft?.kind === 'publication'
                     ) {
@@ -533,6 +609,11 @@
                       >
                         {{ t('guided.actions.textReview') }}
                       </button>
+                    } @else if (embeddedControl(check.code); as control) {
+                      <ng-container
+                        [ngTemplateOutlet]="controlAction"
+                        [ngTemplateOutletContext]="{ $implicit: control }"
+                      />
                     } @else if (guidedOwnerUrl(check.code); as owner) {
                       <a
                         class="admin-button"
@@ -761,6 +842,15 @@
                       {{ t('guided.actions.consent') }}
                     </button>
                   } @else if (
+                    showDraftSteps() && code === 'service_draft_missing'
+                  ) {
+                    <ng-container [ngTemplateOutlet]="workshopAction" />
+                  } @else if (embeddedControl(code); as control) {
+                    <ng-container
+                      [ngTemplateOutlet]="controlAction"
+                      [ngTemplateOutletContext]="{ $implicit: control }"
+                    />
+                  } @else if (
                     guidedOwnerUrl(blockerOwnerCode(code));
                     as owner
                   ) {
@@ -816,6 +906,8 @@
       @if (approvalReason(); as reason) {
         <div
           class="approval-guidance"
+          tabindex="-1"
+          #approvalGuidance
           data-og7="examination-decision-guidance"
           [attr.data-reason]="reason"
           role="status"
@@ -978,7 +1070,9 @@
                   >{{ t('approvalActions.completeDossier') }}</a
                 >
               }
-              @if (needsPublicationDraft()) {
+              @if (showDraftSteps()) {
+                <ng-container [ngTemplateOutlet]="workshopAction" />
+              } @else if (needsPublicationDraft()) {
                 @if (ownerLink(item.links.delivery); as url) {
                   <a
                     class="admin-button"
@@ -1007,7 +1101,9 @@
                 (click)="startDecision('approved')"
               >
                 <openg7-admin-icon name="check" /><span
-                  ><strong>{{ t('decision.approve') }}</strong
+                  ><strong>{{
+                    t(embedded() ? 'approvalSteps.action' : 'decision.approve')
+                  }}</strong
                   ><small>{{ t('decision.approveHelp') }}</small></span
                 >
               </button>
@@ -1015,30 +1111,48 @@
             @if (!embedded()) {
               <ng-container [ngTemplateOutlet]="approval" />
             }
-            <button
-              type="button"
-              class="decision-action correction-action"
-              data-og7="examination-correction"
-              [disabled]="!canDecide()"
-              (click)="startDecision('correction_requested')"
-            >
-              <openg7-admin-icon name="publications" /><span
-                ><strong>{{ t('decision.correction') }}</strong
-                ><small>{{ t('decision.correctionHelp') }}</small></span
+            @if (showDraftSteps()) {
+              <span class="draft-required">
+                <openg7-admin-icon name="warning" />
+                {{ t('approvalSteps.required', { channel: channel() }) }}
+              </span>
+              <ng-container [ngTemplateOutlet]="workshopAction" />
+            } @else {
+              @if (embedded() && approvalReason()) {
+                <button
+                  type="button"
+                  class="approval-help"
+                  data-og7="examination-approval-help"
+                  (click)="focusApprovalGuidance()"
+                >
+                  {{ t('approvalSteps.why') }}
+                </button>
+              }
+              <button
+                type="button"
+                class="decision-action correction-action"
+                data-og7="examination-correction"
+                [disabled]="!canDecide()"
+                (click)="startDecision('correction_requested')"
               >
-            </button>
-            <button
-              type="button"
-              class="decision-action reject-action"
-              data-og7="examination-reject"
-              [disabled]="!canDecide()"
-              (click)="startDecision('rejected')"
-            >
-              <openg7-admin-icon name="close" /><span
-                ><strong>{{ t('decision.reject') }}</strong
-                ><small>{{ t('decision.rejectHelp') }}</small></span
+                <openg7-admin-icon name="publications" /><span
+                  ><strong>{{ t('decision.correction') }}</strong
+                  ><small>{{ t('decision.correctionHelp') }}</small></span
+                >
+              </button>
+              <button
+                type="button"
+                class="decision-action reject-action"
+                data-og7="examination-reject"
+                [disabled]="!canDecide()"
+                (click)="startDecision('rejected')"
               >
-            </button>
+                <openg7-admin-icon name="close" /><span
+                  ><strong>{{ t('decision.reject') }}</strong
+                  ><small>{{ t('decision.rejectHelp') }}</small></span
+                >
+              </button>
+            }
             @if (embedded()) {
               <ng-container [ngTemplateOutlet]="approval" />
             }
@@ -1275,15 +1389,17 @@
                     {{ work.t('schedule') }}
                   </button>
                 }
-                <button
-                  class="admin-button"
-                  type="button"
-                  data-og7="work-session-evidence"
-                  [disabled]="continuationBlocked()"
-                  (click)="openOwner('evidence')"
-                >
-                  {{ work.t('evidence') }}
-                </button>
+                @if (!embedded()) {
+                  <button
+                    class="admin-button"
+                    type="button"
+                    data-og7="work-session-evidence"
+                    [disabled]="continuationBlocked()"
+                    (click)="openOwner('evidence')"
+                  >
+                    {{ work.t('evidence') }}
+                  </button>
+                }
               </div>
             </details>
             <button
@@ -1431,6 +1547,9 @@
                         >{{ attention.companyName || attention.reference }} ·
                         {{ work.t('attentionKinds.' + attention.kind) }}</a
                       >
+                    } @else {
+                      {{ attention.companyName || attention.reference }} ·
+                      {{ work.t('attentionKinds.' + attention.kind) }}
                     }
                   </li>
                 }

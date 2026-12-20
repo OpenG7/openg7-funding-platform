@@ -166,6 +166,17 @@
           <openg7-admin-publication-workshop
             [dossier]="dossier"
             [compact]="true"
+            [sandboxProvider]="flow.sandbox.preflightProvider()"
+            (examineRequested)="
+              openRequested.emit({
+                target: {
+                  kind: 'examination',
+                  contributionId: dossier.contributionId,
+                  obligationId: $event.obligationId
+                },
+                opener: $event.opener
+              })
+            "
             (changed)="changed()"
           />
         }

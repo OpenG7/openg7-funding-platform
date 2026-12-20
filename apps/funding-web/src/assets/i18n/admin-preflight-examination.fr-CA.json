@@ -49,6 +49,34 @@
     "confirmed": "Contrôles confirmés : {{count}}",
     "attention": "Interventions attendues : {{count}}"
   },
+  "approvalSteps": {
+    "states": {
+      "otherPassage": "La proposition actuelle ne couvre pas ce passage. Ouvrez l’atelier pour vérifier quel passage doit être traité en premier.",
+      "wrongProvider": "La proposition vient d’un autre fournisseur IA. Ouvrez l’atelier pour vérifier sa provenance avant de préparer une nouvelle version.",
+      "prepare": "Aucun texte à transférer pour le moment. Consultez l’état de la préparation dans l’atelier.",
+      "controls": "Le transfert est bloqué. Vérifiez les prérequis du dossier avant de poursuivre.",
+      "adopted": "La proposition a déjà été transférée. Relisez la prestation et vérifiez les contrôles du brouillon.",
+      "unavailable": "Ouvrez l’atelier pour vérifier la disponibilité de la préparation."
+    },
+    "controls": {
+      "identity": "Compléter la fiche",
+      "review": "Examiner le dossier",
+      "media": "Gérer les médias",
+      "website": "Paramètres Web",
+      "payment": "Vérifier le paiement",
+      "agreement": "Consulter l’accord"
+    },
+    "title": "Comment approuver cette prestation ?",
+    "missing": "Il manque le brouillon {{channel}}. La fiche du commanditaire et le texte de publication se valident séparément.",
+    "workshop": "Ouvrir l’atelier Preflight",
+    "review": "Ouvrez l’atelier Preflight dans ce panneau et examinez les textes de la commande.",
+    "adopt": "Choisissez « Utiliser dans les brouillons Funding » après avoir vérifié toutes les destinations. Cette confirmation concerne toute la proposition.",
+    "approve": "Après le transfert, la prestation {{channel}} se rouvre ici. Vérifiez le brouillon et les contrôles restants, puis sélectionnez « Approuver la prestation ».",
+    "scope": "L’approbation reste privée. La diffusion exige une autorisation distincte.",
+    "required": "Brouillon {{channel}} requis",
+    "why": "Pourquoi l’approbation est-elle bloquée ?",
+    "action": "Approuver la prestation"
+  },
   "contentTitle": "Contenu de la prestation",
   "contentNavigation": "Contenu à examiner",
   "sections": {

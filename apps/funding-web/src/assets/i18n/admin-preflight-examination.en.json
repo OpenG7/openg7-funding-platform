@@ -49,6 +49,34 @@
     "confirmed": "Confirmed checks: {{count}}",
     "attention": "Pending interventions: {{count}}"
   },
+  "approvalSteps": {
+    "states": {
+      "otherPassage": "This proposal does not cover this occurrence. Open the workshop to check which occurrence to handle first.",
+      "wrongProvider": "The proposal came from another AI provider. Check its origin in the workshop before preparing a new version.",
+      "prepare": "No text is ready to transfer yet. Check preparation status in the workshop.",
+      "controls": "Transfer is blocked. Check the sponsorship requirements before continuing.",
+      "adopted": "The proposal has already been transferred. Reload the service and check the draft requirements.",
+      "unavailable": "Open the workshop to check preparation availability."
+    },
+    "controls": {
+      "identity": "Complete profile",
+      "review": "Review sponsorship",
+      "media": "Manage media",
+      "website": "Website settings",
+      "payment": "Check payment",
+      "agreement": "View agreement"
+    },
+    "title": "How do I approve this service?",
+    "missing": "The {{channel}} draft is missing. The sponsor profile and publication text require separate approvals.",
+    "workshop": "Open Preflight workshop",
+    "review": "Open the Preflight workshop in this panel and review the texts for this order.",
+    "adopt": "After checking all destinations, select “Use in Funding drafts”. This confirmation covers the entire proposal.",
+    "approve": "After the transfer, the {{channel}} service reopens here. Review the draft and complete the remaining checks, then select “Approve service”.",
+    "scope": "Approval is private. Publishing requires separate authorization.",
+    "required": "{{channel}} draft required",
+    "why": "Why is approval blocked?",
+    "action": "Approve service"
+  },
   "contentTitle": "Service content",
   "contentNavigation": "Content to review",
   "sections": {

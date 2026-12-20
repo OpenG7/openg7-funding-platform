@@ -24,6 +24,7 @@ import type {
   AdminPaymentJourneyStep
 } from '@openg7/funding-core';
 
+import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
@@ -32,8 +33,10 @@ import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.compon
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { MediaReviewWorkspaceComponent } from '../media-review/media-review-workspace.component.js';
+import { AdminPublicationWorkshopComponent } from '../admin-sponsors/admin-publication-workshop.component.js';
 
 import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
+import { EngineSandboxWebsiteComponent } from './engine-sandbox-website.component.js';
 import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
 import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
@@ -56,9 +59,11 @@ import {
     AdminStatusLightComponent,
     AdminIconComponent,
     EngineSandboxFlowComponent,
+    EngineSandboxWebsiteComponent,
     EngineSandboxFixtureComponent,
     EngineSandboxDecisionComponent,
     EngineSandboxPublicationsComponent,
+    AdminPublicationWorkshopComponent,
     EnginePublicationWorkspaceComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,6 +86,33 @@ export class EngineSimulationLabComponent {
   readonly publications = viewChild(EngineSandboxPublicationsComponent);
   readonly workspace =
     viewChild<EnginePublicationWorkspaceComponent>('workspace');
+  readonly workshop = viewChild<AdminPublicationWorkshopComponent>('workshop');
+  readonly website = viewChild<EngineSandboxWebsiteComponent>('website');
+  readonly controlReview =
+    viewChild<EngineSandboxDecisionComponent>('controlReview');
+  readonly controlProfile =
+    viewChild<EngineSandboxFixtureComponent>('controlProfile');
+  readonly controlMediaBusy = linkedSignal({
+    source: () => this.target(),
+    computation: () => false
+  });
+  readonly workshopDossier = computed(() => {
+    const target = this.target();
+    const dossier = this.publications()?.tracking.progress();
+    return (target?.kind === 'workshop' || target?.kind === 'control') &&
+      dossier?.contributionId === target.contributionId
+      ? dossier
+      : null;
+  });
+  readonly workspaceBusy = computed(
+    () =>
+      this.workspace()?.busy() ||
+      this.workshop()?.busy() ||
+      this.website()?.busy() ||
+      this.controlReview()?.busy() ||
+      this.controlProfile()?.busy() ||
+      this.controlMediaBusy()
+  );
   private readonly workspaceContext = computed(() => {
     const source = this.publications();
     if (
@@ -110,9 +142,28 @@ export class EngineSimulationLabComponent {
         ?.timing ?? null
     );
   });
+  readonly roomTitle = computed(() => this.i18n.t('admin.engineRoom.title'));
+  readonly activeControl = computed(() => {
+    const target = this.target();
+    return target?.kind === 'control' ? target.control : null;
+  });
+  readonly backLabel = computed(() => {
+    const target = this.target();
+    if (target?.kind === 'control' && target.fromWorkshop)
+      return this.t('publications.backToWorkshop');
+    return this.t(
+      (target?.kind === 'workshop' || target?.kind === 'control') &&
+        target.obligationId
+        ? 'publications.backToService'
+        : 'publications.backToEngines'
+    );
+  });
   readonly workspaceTitle = computed(() => {
     const target = this.target();
     if (!target) return null;
+    if (target.kind === 'control')
+      return this.t('publications.controls.' + target.control);
+    if (target.kind === 'workshop') return this.t('publications.workshopTitle');
     return this.t(
       'publications.' +
         (target.kind === 'examination'
@@ -144,11 +195,56 @@ export class EngineSimulationLabComponent {
     this.focusPublication();
   }
 
-  openSibling(obligationId: string): void {
+  openSibling(obligationId: string, focusConsent = false): void {
+    const target = this.target();
+    if (
+      target?.kind !== 'examination' &&
+      target?.kind !== 'workshop' &&
+      target?.kind !== 'control'
+    )
+      return;
+    this.target.set({
+      kind: 'examination',
+      focusConsent,
+      contributionId: target.contributionId,
+      obligationId
+    });
+    this.focusPublication();
+  }
+
+  openWorkshop(): void {
     const target = this.target();
     if (target?.kind !== 'examination') return;
-    this.target.set({ ...target, obligationId });
+    this.target.set({
+      kind: 'workshop',
+      contributionId: target.contributionId,
+      obligationId: target.obligationId
+    });
     this.focusPublication();
+  }
+  openControl(control: SandboxControl): void {
+    const target = this.target();
+    if (
+      !target ||
+      (target.kind !== 'workshop' && target.kind !== 'examination') ||
+      this.workspaceBusy()
+    )
+      return;
+    this.target.set({
+      kind: 'control',
+      control,
+      contributionId: target.contributionId,
+      obligationId: target.obligationId,
+      fromWorkshop: target.kind === 'workshop'
+    });
+    this.focusPublication();
+  }
+
+  workshopAdopted(): void {
+    const target = this.target();
+    if (target?.kind !== 'workshop') return;
+    void this.sandbox.refreshJourney();
+    if (target.obligationId) this.openSibling(target.obligationId);
   }
 
   private focusPublication(): void {
@@ -166,6 +262,22 @@ export class EngineSimulationLabComponent {
   async returnToEngines(): Promise<void> {
     const target = this.target();
     if (!target || !(await this.canLeave()) || target !== this.target()) return;
+    if (target.kind === 'control') {
+      void this.sandbox.refreshJourney();
+      if (target.fromWorkshop) {
+        this.target.set({
+          kind: 'workshop',
+          contributionId: target.contributionId,
+          obligationId: target.obligationId
+        });
+        this.focusPublication();
+      } else if (target.obligationId) this.openSibling(target.obligationId);
+      return;
+    }
+    if (target.kind === 'workshop' && target.obligationId) {
+      this.openSibling(target.obligationId);
+      return;
+    }
     const origin = this.origin;
     this.origin = undefined;
     this.target.set(null);
@@ -182,6 +294,8 @@ export class EngineSimulationLabComponent {
   }
 
   async canLeave(): Promise<boolean> {
+    if (this.workspaceBusy()) return false;
+    if (this.website()) return this.website()!.canLeave();
     return this.workspace()?.canLeave() ?? true;
   }
 

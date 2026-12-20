@@ -439,14 +439,8 @@ for (const locale of ['fr-CA', 'en'])
       if (scenario === 'publication-link') {
         const open = lab.locator('[data-og7="sandbox-publication-open"]');
         await expect(open).toBeVisible();
-        await expect(open).toHaveAttribute(
-          'href',
-          '/admin/fundraiser/preflight?view=publication&workshopSponsorshipId=' +
-            engineSponsorId +
-            '&publicationReturn=' +
-            engineSponsorId +
-            '&simulationReturn=1'
-        );
+        await expect(open).toHaveRole('button');
+        await expect(open).not.toHaveAttribute('href');
         await open.focus();
         await expect(open).toBeFocused();
         expect(commands).toBe(0);

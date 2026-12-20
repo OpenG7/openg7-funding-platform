@@ -83,9 +83,56 @@ async function fixture(
     missionError?: string;
     calendar?: CalendarAiObservation;
     signalAge?: number;
+    laterPassage?: boolean;
+    wrongProvider?: boolean;
+    controls?: boolean;
+    role?: 'owner' | 'operator' | 'reader';
   } = {}
 ) {
-  const { writes, options } = await engineRoomFixture(page);
+  const { writes, options } = await engineRoomFixture(
+    page,
+    machine.controls ? 'cookie' : 'token'
+  );
+  if (machine.controls) {
+    await page.route('**/api/admin/auth/current', (route) =>
+      route.fulfill({
+        json: {
+          id: 'synthetic-owner',
+          sessionId: 'synthetic-session',
+          displayName: 'Synthetic owner',
+          role: machine.role ?? 'owner',
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      })
+    );
+    await page.route(
+      '**/api/admin/sponsorships/media/approve-all/plan',
+      (route) =>
+        route.fulfill({
+          json: {
+            kind: 'approve_all',
+            contributionId: engineSponsorId,
+            revision: 'synthetic-media-v1',
+            candidates: [],
+            summary: { blocked: 0, notProcessable: 0 }
+          }
+        })
+    );
+  }
+  await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
+    route.fulfill({
+      json: {
+        contributionId: engineSponsorId,
+        revision: 'synthetic-media-v1',
+        assets: [],
+        preparationObligations: [],
+        preparationAssignments: [],
+        rules: [],
+        batches: [],
+        writable: false
+      }
+    })
+  );
   const signalAt =
     machine.signalAge === undefined
       ? null
@@ -145,7 +192,10 @@ async function fixture(
     drafts: [] as string[],
     blockers: [] as string[],
     reads: 0,
-    examined: ''
+    examined: '',
+    adoptions: 0,
+    held: !machine.controls,
+    summary: 'Synthetic initial summary'
   };
   const obligations = () =>
     ids.slice(0, state.count).map((id, index) => ({
@@ -155,7 +205,7 @@ async function fixture(
       benefitId: benefits[index],
       channel: channels[index],
       target: 'openg7',
-      ordinal: 1,
+      ordinal: machine.laterPassage && index === 3 ? 2 : 1,
       state: state.complete ? 'fulfilled' : 'pending',
       version: 1,
       blockedReason: null,
@@ -170,8 +220,15 @@ async function fixture(
     amountMinor: 1500,
     currency: 'CAD',
     paymentStatus: 'paid',
-    reviewStatus: 'approved',
-    publicConsent: true,
+    reviewStatus: machine.controls ? 'pending_review' : 'approved',
+    website: {
+      visible: !state.held,
+      held: state.held,
+      version: state.held ? 'v2' : 'v1',
+      canPublish: false,
+      blockers: []
+    },
+    publicConsent: !machine.controls,
     publicEligible: false,
     feedStatus: 'hidden',
     commitment: state.unknown
@@ -272,6 +329,7 @@ async function fixture(
         version: 1,
         enabled: true,
         stripeBasePath: '/__sandbox/stripe',
+        preflightProvider: machine.wrongProvider ? 'cohere' : 'mock',
         preflight: true
       }
     })
@@ -367,9 +425,18 @@ async function fixture(
     })
   );
   await page.route(
-    '**/api/admin/sponsorships/publication-workshop?*',
-    (route) =>
-      route.fulfill({
+    /\/api\/admin\/sponsorships\/publication-workshop(?:\?.*|\/adopt)$/,
+    (route) => {
+      if (route.request().method() === 'POST') {
+        expect(route.request().url()).toMatch(/\/adopt$/);
+        expect(route.request().postDataJSON()).toMatchObject({
+          contributionId: engineSponsorId,
+          proposalId: 'synthetic-proposal',
+          expectedSourceVersion: 1
+        });
+        state.adoptions++;
+      }
+      return route.fulfill({
         json: {
           contributionId: engineSponsorId,
           enabled: true,
@@ -388,7 +455,7 @@ async function fixture(
             : null,
           history: [],
           canPrepare: true,
-          canAdopt: true,
+          canAdopt: state.adoptions === 0 && !machine.controls,
           proposal: machine.processing
             ? null
             : {
@@ -396,7 +463,7 @@ async function fixture(
                 version: state.version,
                 sourceVersion: 1,
                 obsolete: false,
-                adoptedAt: null,
+                adoptedAt: state.adoptions ? '2026-01-02T12:00:00Z' : null,
                 provenance: { simulated: true, provider: 'mock' },
                 editorialPreparation: {
                   sourceVersion: 1,
@@ -405,13 +472,17 @@ async function fixture(
                   commitmentVersion: 1,
                   state: 'ready_for_review',
                   publicationAuthorized: false,
-                  common: { missingInformation: [] },
+                  common: { missingInformation: [], sourceFacts: [] },
                   variants: obligations()
                     .filter((_, index) => index % 2 === 0)
                     .map((o) => ({
                       obligationId: o.id,
                       obligationVersion: 1,
                       destination: o.channel,
+                      format:
+                        o.format === 'collective_text'
+                          ? 'collective'
+                          : 'individual',
                       version: state.version,
                       summary: 'Synthetic existing proposal for ' + o.channel,
                       title: 'Synthetic title',
@@ -420,7 +491,8 @@ async function fixture(
                 }
               }
         }
-      })
+      });
+    }
   );
   await page.route(
     '**/api/admin/sponsorships/preparation/service?*',
@@ -450,12 +522,406 @@ async function fixture(
   return { state, panel, writes };
 }
 
+async function missingDraft(
+  page: Page,
+  locale: string,
+  width: number,
+  machine: Parameters<typeof fixture>[3] = {}
+) {
+  const { panel, writes, state } = await fixture(page, locale, width, machine);
+  const selected = machine.laterPassage ? ids[3] : ids[2];
+  await page.route('**/api/admin/preflight/work-sessions*', (route) =>
+    route.fulfill({ json: { current: null, recent: [], command: null } })
+  );
+  await page.route(
+    '**/api/admin/sponsorships/preparation/service?*',
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get('sponsorshipId')).toBe(engineSponsorId);
+      const id = params.get('obligationId')!;
+      expect([selected, ids[2]]).toContain(id);
+      state.examined = id;
+      const receipt = serviceReceipt(1, engineSponsorId, [ids[4], id]);
+      const service = {
+        ...receipt.service,
+        channel: 'linkedin',
+        workflow: { ...receipt.service.workflow, channel: 'linkedin' },
+        content: null
+      };
+      return route.fulfill({
+        json: state.adoptions
+          ? {
+              ...receipt,
+              service,
+              siblings: [receipt.siblings[0], service],
+              draft: {
+                ...receipt.draft,
+                channel: 'linkedin',
+                status: 'draft',
+                body: 'Synthetic adopted LinkedIn text'
+              }
+            }
+          : {
+              ...receipt,
+              service,
+              siblings: [receipt.siblings[0], service],
+              dossier: { ...receipt.dossier, drafts: [] },
+              draft: null,
+              status: 'not_ready',
+              canDecide: false,
+              canApprove: false,
+              blockers: machine.controls
+                ? [
+                    'service_draft_missing',
+                    'sponsor_review_required',
+                    'public_consent_missing'
+                  ]
+                : ['service_draft_missing'],
+              checks: [
+                {
+                  code: 'public_consent',
+                  state: machine.controls ? 'missing' : 'complete'
+                },
+                {
+                  code: 'sponsor_review',
+                  state: machine.controls ? 'missing' : 'complete'
+                },
+                { code: 'draft_moderation_review', state: 'missing' },
+                { code: 'service_draft_identified', state: 'missing' }
+              ]
+            }
+      });
+    }
+  );
+  await panel
+    .locator(
+      `[data-og7="sandbox-publication-shortcut"][data-og7-id="${selected}"]`
+    )
+    .click();
+  return { writes, state };
+}
+
 export function registerSandboxPublicationShortcutsTests() {
+  for (const role of ['operator', 'reader'] as const) {
+    test(`Engine workspace keeps website settings scoped to the ${role} role`, async ({
+      page
+    }) => {
+      const { writes, panel } = await fixture(page, 'en', 1440, {
+        controls: true,
+        role
+      });
+      const url = page.url();
+      await page.route(/\/api\/admin\/sponsorships\?/, (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: engineSponsorId,
+                version: 'record-v1',
+                payment_status: 'paid',
+                sponsor_feed_channels: [],
+                sponsor_feed_status: 'hidden'
+              }
+            ]
+          }
+        })
+      );
+      await panel
+        .locator('[data-og7="sandbox-publication-open"]')
+        .press('Enter');
+      await page.locator('[data-og7="workshop-website"]').click();
+      const hold = page.locator('[data-og7="sandbox-website-hold"]');
+      if (role === 'reader') await expect(hold).toBeDisabled();
+      else await expect(hold).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(
+        page.locator('[data-og7="workshop-controls"]')
+      ).toBeVisible();
+      await expect(page).toHaveURL(url);
+      expect(writes).toEqual([]);
+    });
+  }
+
+  test('Engine workspace protects later passages and opens only the exact available occurrence', async ({
+    page
+  }) => {
+    const { state, writes } = await missingDraft(page, 'fr-CA', 1440, {
+      laterPassage: true
+    });
+    const url = page.url();
+    const footer = page.locator('[data-og7="simulation-publication-footer"]');
+    await expect(
+      page.locator('[data-og7="examination-workshop-status"]')
+    ).toContainText('passage');
+    await footer.locator('[data-og7="examination-open-workshop"]').click();
+    const previous = page.locator('[data-og7="workshop-current-passage"]');
+    await expect(previous).toContainText('LinkedIn');
+    await expect(footer.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-og7="workshop-prepare"]:visible')
+    ).toHaveCount(0);
+    await previous.click();
+    await expect(
+      page.locator('[data-og7="examination-draft-steps"] li')
+    ).toHaveCount(3);
+    expect(state.examined).toBe(ids[2]);
+    await expect(page).toHaveURL(url);
+    expect(writes).toEqual([]);
+  });
+
+  test('Engine workspace blocks mock proposals when Cohere is selected, including from the conveyor', async ({
+    page
+  }) => {
+    const { writes } = await missingDraft(page, 'en', 390, {
+      wrongProvider: true
+    });
+    const url = page.url();
+    const footer = page.locator('[data-og7="simulation-publication-footer"]');
+    await expect(
+      page.locator('[data-og7="examination-workshop-status"]')
+    ).toContainText('provider');
+    await footer.locator('[data-og7="examination-open-workshop"]').click();
+    const warning = page.locator(
+      '[data-og7="workshop-provider-mismatch"]:visible'
+    );
+    await expect(warning).toContainText('Cohere');
+    await expect(footer.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(
+      footer.locator('[data-og7="examination-open-workshop"]')
+    ).toBeVisible();
+    await footer.locator('[data-og7="publication-simulation-return"]').click();
+    await page.locator('[data-og7="sandbox-publication-open"]').press('Enter');
+    await expect(warning).toBeVisible();
+    await expect(footer.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    await expect(page).toHaveURL(url);
+    expect(writes).toEqual([]);
+  });
+
+  test('Engine workspace resolves review and private Web prerequisites without leaving the workshop', async ({
+    page
+  }) => {
+    const { state, writes } = await missingDraft(page, 'fr-CA', 390, {
+      controls: true
+    });
+    const url = page.url();
+    await page.route('**/api/admin/engine-room/sandbox-flow*', (route) =>
+      route.fulfill({
+        json: { enabled: true, canRun: true, reviewCurrent: false }
+      })
+    );
+    await page.route(/\/api\/admin\/sponsorships\?/, (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: engineSponsorId,
+              version: 'record-v1',
+              payment_status: 'paid',
+              sponsor_review_status: 'pending_review',
+              sponsor_public_summary: state.summary,
+              sponsor_public_slug: 'synthetic',
+              sponsor_feed_channels: ['linkedin'],
+              sponsor_feed_status: 'planned',
+              sponsor_feed_target: 'openg7'
+            }
+          ]
+        }
+      })
+    );
+    await page.route(
+      '**/api/admin/sponsorships/website-visibility',
+      (route) => {
+        expect(route.request().postDataJSON()).toMatchObject({
+          contributionId: engineSponsorId,
+          visible: false,
+          confirmed: true,
+          expectedVersion: 'v1'
+        });
+        state.held = true;
+        return route.fulfill({ json: {} });
+      }
+    );
+    await page.route('**/api/admin/sponsorships/publication', (route) => {
+      const payload = route.request().postDataJSON();
+      expect(payload).toMatchObject({
+        contributionId: engineSponsorId,
+        expectedVersion: 'record-v1',
+        publicSummary: 'Synthetic updated summary',
+        feedChannels: ['linkedin'],
+        feedTarget: 'openg7',
+        feedStatus: 'planned'
+      });
+      state.summary = payload.publicSummary;
+      return route.fulfill({ json: { updated: true } });
+    });
+    const footer = page.locator('[data-og7="simulation-publication-footer"]');
+    await expect(
+      page.locator('[data-og7="examination-workshop-status"]')
+    ).toContainText('bloqué');
+    await footer.locator('[data-og7="examination-open-workshop"]').click();
+    await expect(page.locator('[data-og7="workshop-controls"]')).toContainText(
+      'privé'
+    );
+    await expect(footer.locator('[data-og7="workshop-adopt"]')).toHaveCount(0);
+    await page.locator('[data-og7="workshop-review"]').click();
+    await expect(
+      page.locator('[data-og7="sandbox-inline-review-confirm"]:visible')
+    ).toBeEnabled();
+    await footer.locator('[data-og7="publication-simulation-return"]').click();
+    await page.locator('[data-og7="workshop-website"]').click();
+    const hold = page.locator('[data-og7="sandbox-website-hold"]');
+    await expect(hold).toBeEnabled();
+    await hold.click();
+    const confirm = page.locator('[data-og7="confirm-action"]');
+    await expect(confirm).toBeVisible();
+    expect(state.held).toBe(false);
+    await confirm.click();
+    const summary = page.locator('[data-og7="sandbox-website-summary"]');
+    await summary.fill('Synthetic updated summary');
+    await footer.locator('[data-og7="publication-simulation-return"]').click();
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(summary).toHaveValue('Synthetic updated summary');
+    await page.locator('[data-og7="sandbox-website-save"]').click();
+    await expect.poll(() => state.summary).toBe('Synthetic updated summary');
+    await footer.locator('[data-og7="publication-simulation-return"]').click();
+    await expect(page.locator('[data-og7="workshop-controls"]')).toBeVisible();
+    await page.locator('[data-og7="workshop-consent"]').click();
+    const consent = page.locator(
+      '[data-og7="examination-guided-check"][data-og7-id="public_consent"]'
+    );
+    await expect(consent).toBeFocused();
+    await expect(
+      consent.locator('[data-og7="examination-consent-open"]')
+    ).toBeVisible();
+    await expect(
+      footer.locator('[data-og7="examination-approve"]')
+    ).toBeDisabled();
+    await expect(page).toHaveURL(url);
+    expect(state.adoptions).toBe(0);
+    expect(writes.map((request) => request.split('/sponsorships/')[1])).toEqual(
+      ['media/approve-all/plan', 'website-visibility', 'publication']
+    );
+  });
+
+  test('Engine workspace keeps the proposal open on adoption conflict and returns to the blocked service', async ({
+    page
+  }) => {
+    const { writes, state } = await missingDraft(page, 'fr-CA', 390);
+    const url = page.url();
+    const footer = page.locator('[data-og7="simulation-publication-footer"]');
+    await page.route(
+      '**/api/admin/sponsorships/publication-workshop/adopt',
+      (route) => route.fulfill({ status: 409, json: { error: 'conflict' } })
+    );
+    await footer.locator('[data-og7="examination-open-workshop"]').click();
+    await footer.locator('[data-og7="workshop-adopt"]').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(
+      page.locator('[data-og7="workshop-error"]:visible')
+    ).toBeVisible();
+    await expect(page).toHaveURL(url);
+    await footer.locator('[data-og7="publication-simulation-return"]').click();
+    await expect(
+      page.locator('[data-og7="examination-draft-steps"]')
+    ).toContainText('LinkedIn');
+    await expect(
+      footer.locator('[data-og7="examination-approve"]')
+    ).toBeDisabled();
+    await expect(page).toHaveURL(url);
+    expect(state.adoptions).toBe(0);
+    expect(writes).toHaveLength(1);
+  });
+
   for (const [locale, width] of [
     ['fr-CA', 1440],
     ['fr-CA', 390],
     ['en', 390]
   ] as const) {
+    test(`Engine workspace guides approval of a missing social draft in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { writes, state } = await missingDraft(page, locale, width);
+      const url = page.url();
+      await page.setViewportSize({ width, height: 844 });
+      const footer = page.locator('[data-og7="simulation-publication-footer"]');
+      const steps = page.locator('[data-og7="examination-draft-steps"]');
+      await expect(steps.locator('li')).toHaveCount(3);
+      await expect(steps).toContainText(
+        locale === 'en'
+          ? 'Use in Funding drafts'
+          : 'Utiliser dans les brouillons Funding'
+      );
+      await expect(steps).toContainText('LinkedIn');
+      await expect(
+        footer.locator('[data-og7="examination-approve"]')
+      ).toBeDisabled();
+      const open = footer.locator('[data-og7="examination-open-workshop"]');
+      await expect(open).toBeInViewport();
+      expect(
+        await footer.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
+      await page.screenshot({ path: info.outputPath('approval.png') });
+      await page.locator('[data-og7="examination-guided-open"]').click();
+      const textReview = page.locator(
+        '[data-og7="examination-guided-check"][data-og7-id="draft_moderation_review"]'
+      );
+      await expect(
+        textReview.locator('[data-og7="examination-open-workshop"]')
+      ).toBeVisible();
+      await expect(textReview.getByRole('link')).toHaveCount(0);
+      await open.press('Enter');
+      const workshop = page.locator(
+        'dialog[open] [data-og7="publication-workshop"]:visible'
+      );
+      const adopt = footer.locator('[data-og7="workshop-adopt"]');
+      await expect(adopt).toBeInViewport();
+      await expect(workshop).toBeVisible();
+      await expect(workshop.locator('a[href]')).toHaveCount(0);
+      await expect(page).toHaveURL(url);
+      await page.screenshot({ path: info.outputPath('inline-workshop.png') });
+      await page.keyboard.press('Escape');
+      await expect(steps).toBeVisible();
+      await open.click();
+      await adopt.click();
+      const confirm = page.locator('[data-og7="confirm-action"]');
+      await expect(confirm).toBeVisible();
+      await page.keyboard.press('Escape');
+      expect(state.adoptions).toBe(0);
+      await adopt.click();
+      await confirm.click();
+      await expect(steps).toHaveCount(0);
+      await expect(
+        page.locator('[data-og7="examination-preview"]')
+      ).toContainText('Synthetic adopted LinkedIn text');
+      await expect(
+        footer.locator('[data-og7="examination-approve"]')
+      ).toBeEnabled();
+      await footer
+        .locator('[data-og7="publication-simulation-return"]')
+        .click();
+      await page
+        .locator('[data-og7="sandbox-publication-open"]')
+        .press('Enter');
+      await expect(
+        workshop.locator('[data-og7="workshop-notice"]')
+      ).toBeVisible();
+      await workshop
+        .locator(`[data-og7="workshop-examine"][data-og7-id="${ids[2]}"]`)
+        .click();
+      await expect(
+        page.locator('[data-og7="examination-preview"]')
+      ).toContainText('Synthetic adopted LinkedIn text');
+      await expect(page).toHaveURL(url);
+      expect(state.adoptions).toBe(1);
+      expect(writes).toEqual([
+        'POST ' +
+          new URL('/api/admin/sponsorships/publication-workshop/adopt', url)
+            .href
+      ]);
+    });
+
     test(`Engine workspace reviews siblings and protects edits in ${locale} at ${width}`, async ({
       page
     }, info) => {
@@ -471,20 +937,6 @@ export function registerSandboxPublicationShortcutsTests() {
           json: { current: null, recent: [], command: null }
         });
       });
-      await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
-        route.fulfill({
-          json: {
-            contributionId: engineSponsorId,
-            revision: 'synthetic-media-v1',
-            assets: [],
-            preparationObligations: [],
-            preparationAssignments: [],
-            rules: [],
-            batches: [],
-            writable: false
-          }
-        })
-      );
       await page.route(
         '**/api/admin/sponsorships/preparation/service?*',
         (route) => {
@@ -500,9 +952,21 @@ export function registerSandboxPublicationShortcutsTests() {
       const opener = panel
         .locator('[data-og7="sandbox-publication-shortcut"]')
         .last();
-      await opener.focus();
-      await page.keyboard.press('Enter');
-      const workspace = page.locator(
+      if (width === 1440) await opener.click();
+      else await opener.press('Enter');
+      const simulation = page.getByRole('dialog', {
+        name: 'Turbine / Simulation',
+        exact: true
+      });
+      await expect(
+        simulation.getByText(
+          locale === 'en'
+            ? 'Intelligent engine room'
+            : 'Salle des moteurs intelligents',
+          { exact: true }
+        )
+      ).toBeInViewport();
+      const workspace = simulation.locator(
         '[data-og7="simulation-publication-workspace"]'
       );
       const footer = page.locator('[data-og7="simulation-publication-footer"]');
@@ -555,6 +1019,13 @@ export function registerSandboxPublicationShortcutsTests() {
         .click();
       const editor = workspace.locator('[data-og7="examination-draft-body"]');
       await editor.fill('Texte synthétique modifié');
+      await expect(
+        footer.locator('[data-og7="examination-approve"]')
+      ).toBeDisabled();
+      await footer.locator('[data-og7="examination-approval-help"]').click();
+      await expect(
+        workspace.locator('[data-og7="examination-decision-guidance"]')
+      ).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(
         workspace.locator('[data-og7="examination-unsaved-dialog"]')
@@ -618,7 +1089,7 @@ export function registerSandboxPublicationShortcutsTests() {
       scheduledAt
     });
     await page.locator('[data-og7="simulation-refresh"]').click();
-    await expect(first).toHaveAttribute('href', /automation\?/);
+    await expect(first).toHaveAccessibleName(/Ouvrir la livraison/);
     const publications = engineSnapshot().publications;
     let mode = 'live';
     const mediaReads: string[] = [];
@@ -684,7 +1155,7 @@ export function registerSandboxPublicationShortcutsTests() {
       '2030-03-10T22:00:00Z'
     );
     await expect(timing).toContainText(/18\s*h\s*00/);
-    await expect(first).toHaveAttribute('href', /publications\/calendar\?/);
+    await expect(first).toHaveAccessibleName(/Voir le calendrier/);
     await expect(cards.nth(1).locator('time')).toHaveCount(0);
     await expect(cards.last().locator('time')).toHaveCount(0);
     const job = machine.calendar.jobs[0];
@@ -740,10 +1211,7 @@ export function registerSandboxPublicationShortcutsTests() {
     state.workflow.set(ids[4], { reason: 'website_publication_required' });
     await refresh.click();
     await expect(status).toHaveText('Autorisation en attente');
-    await expect(first).toHaveAttribute(
-      'href',
-      /publications\/automation\?.*deliveryId=delivery-synthetic/
-    );
+    await expect(first).toHaveAccessibleName(/Ouvrir la livraison/);
     await expect(timing.locator('time')).toHaveAttribute(
       'datetime',
       draft.scheduledAt!
@@ -1026,7 +1494,7 @@ export function registerSandboxPublicationShortcutsTests() {
 
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440]) {
-      test(`Sandbox publication shortcuts preserve each service and its exact navigation in ${locale} at ${width}`, async ({
+      test(`Sandbox publication shortcuts open each service inside the engine room in ${locale} at ${width}`, async ({
         page
       }, info) => {
         const { state, panel, writes } = await fixture(page, locale, width);
@@ -1045,18 +1513,21 @@ export function registerSandboxPublicationShortcutsTests() {
         const workshop = panel.locator('[data-og7="sandbox-publication-open"]');
         await expect(workshop).toBeVisible();
         await expect(workshop).toContainText('Preflight');
-        const workshopUrl = new URL(
-          (await workshop.getAttribute('href'))!,
-          page.url()
-        );
-        expect(workshopUrl.pathname).toBe('/admin/fundraiser/preflight');
-        expect(workshopUrl.searchParams.get('workshopSponsorshipId')).toBe(
-          engineSponsorId
-        );
-        expect(workshopUrl.searchParams.get('simulationReturn')).toBe('1');
+        await expect(workshop).toHaveRole('button');
         await expect(
-          panel.locator('a[href*="workshopSponsorshipId="]')
-        ).toHaveCount(1);
+          panel.locator('a[href*="/admin/fundraiser/preflight"]')
+        ).toHaveCount(0);
+        const roomUrl = page.url();
+        if (width === 1440) await workshop.click();
+        else await workshop.press('Enter');
+        await expect(
+          page.locator('[data-og7="workshop-adopt"]:visible')
+        ).toBeVisible();
+        await expect(page).toHaveURL(roomUrl);
+        await page
+          .locator('[data-og7="publication-simulation-return"]')
+          .click();
+        await expect(workshop).toBeFocused();
         await expect(
           panel.locator('[data-og7="sandbox-publication-diagnostics"]')
         ).toHaveCount(0);
@@ -1123,22 +1594,26 @@ export function registerSandboxPublicationShortcutsTests() {
           path: info.outputPath(`publication-shortcuts-${locale}-${width}.png`)
         });
         await page.setViewportSize({ width, height: 1100 });
-        const expected = new URL(
-          (await cards.nth(1).getAttribute('href'))!,
-          page.url()
+        const url = page.url();
+        const simulation = page.getByRole('dialog', {
+          name: 'Turbine / Simulation',
+          exact: true
+        });
+        const back = simulation.locator(
+          '[data-og7="publication-simulation-return"]'
         );
-        expect(expected.pathname).toBe('/admin/fundraiser/preflight');
-        expect(expected.searchParams.get('sponsorshipId')).toBe(
-          engineSponsorId
-        );
-        expect(expected.searchParams.get('obligationId')).toBe(ids[1]);
-        await cards.nth(1).focus();
-        await page.keyboard.press('Enter');
-        await expect.poll(() => state.examined).toBe(ids[1]);
-        const back = page.locator('[data-og7="publication-simulation-return"]');
-        await expect(back).toBeVisible();
-        state.version = 2;
-        await back.click();
+        for (const [index, id] of ids.entries()) {
+          const card = cards.nth(index);
+          await expect(card).toHaveRole('button');
+          if (index === 1) await card.press('Space');
+          else await card.click();
+          await expect.poll(() => state.examined).toBe(id);
+          await expect(back).toBeVisible();
+          await expect(page).toHaveURL(url);
+          if (index === ids.length - 1) state.version = 2;
+          await back.click();
+          await expect(card).toBeFocused();
+        }
         await expect(cards.nth(0)).toContainText('v2');
         state.simulated = true;
         await page.locator('[data-og7="simulation-refresh"]').click();

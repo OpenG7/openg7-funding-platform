@@ -1,4 +1,17 @@
 {
+  "sandbox": {
+    "openConsent": "Check consent",
+    "identity": "Complete profile",
+    "wrongProvider": "This proposal came from another provider. The simulation expects {{provider}}. Transfer is blocked.",
+    "otherPassage": "This proposal does not include the selected service. Handle the available occurrence for this destination first.",
+    "controls": "Complete the remaining sponsorship checks before transferring.",
+    "readOnly": "Your role only allows viewing.",
+    "consent": "Public consent still needs to be checked in the service.",
+    "hold": "The website summary must be private before transfer.",
+    "review": "Review sponsorship",
+    "website": "Website settings",
+    "media": "Manage media"
+  },
   "selectedDestination": "Destination and service to review",
   "passage": "Occurrence {{ordinal}}",
   "technicalDetails": "Mission and technical details",

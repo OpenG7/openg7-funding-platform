@@ -33,6 +33,8 @@ import {
 } from '@angular/router';
 import type {
   AdminPreparationCheck,
+  PublicationWorkshopState,
+  SandboxAiProvider,
   AdminPreflightWorkSessionCheckpoint,
   AdminPreflightWorkSessionFilters,
   AdminServicePreparationDecisionRequest,
@@ -43,6 +45,10 @@ import type {
 
 import en from '../../../../../assets/i18n/admin-preflight-examination.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-preflight-examination.fr-CA.json' with { type: 'json' };
+import {
+  sandboxWorkshopStatus,
+  type SandboxControl
+} from '../../models/sandbox-workshop.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
@@ -104,9 +110,28 @@ export class AdminPreflightExaminationComponent {
   readonly contributionId = input.required<string>();
   readonly obligationId = input.required<string>();
   readonly embedded = input(false);
+  readonly focusConsent = input(false);
+  private consentFocused = false;
   readonly siblingRequested = output<string>();
+  readonly workshopRequested = output<void>();
+  readonly workshopState = input<PublicationWorkshopState | null>(null);
+  readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly controlRequested = output<SandboxControl>();
+  readonly draftStep = computed(() => {
+    const provider = this.sandboxProvider();
+    return provider
+      ? sandboxWorkshopStatus(
+          this.workshopState(),
+          this.contributionId(),
+          this.obligationId(),
+          provider
+        )
+      : 'unavailable';
+  });
   readonly returnRequested = output<void>();
   readonly decisionActions = viewChild<TemplateRef<unknown>>('decisionActions');
+  private readonly approvalGuidance =
+    viewChild<ElementRef<HTMLElement>>('approvalGuidance');
   readonly admin = inject(FundingAdminService);
   readonly work = inject(AdminPreflightWorkSessionCoordinator);
   readonly i18n = inject(FundingI18nService);
@@ -368,6 +393,54 @@ export class AdminPreflightExaminationComponent {
       this.receipt()?.service.channel !== 'website' &&
       (this.receipt()?.blockers.includes('service_draft_missing') ?? false)
   );
+  readonly showDraftSteps = computed(
+    () =>
+      this.embedded() &&
+      this.approvalReason() === 'missing-draft' &&
+      this.needsPublicationDraft() &&
+      !this.receipt()?.blockers.includes('service_closed')
+  );
+  async openPublicationWorkshop(): Promise<void> {
+    const key = this.selectionKey;
+    if (!this.embedded() || !(await this.prepareDeparture())) return;
+    if (this.sameSelection(key)) this.workshopRequested.emit();
+  }
+  embeddedControl(code: string): SandboxControl | null {
+    if (!this.embedded()) return null;
+    if (
+      code === 'sponsor_review_required' ||
+      code === 'moderation_review_required'
+    )
+      return 'review';
+    switch (guidedCheckKey(blockerOwnerCode(code))) {
+      case 'dossierReview':
+        return 'review';
+      case 'media':
+        return 'media';
+      case 'identity':
+        return 'identity';
+      case 'payment':
+        return 'payment';
+      case 'agreement':
+        return 'agreement';
+      case 'draft':
+      case 'textReview':
+        return this.receipt()?.service.channel === 'website' ? 'website' : null;
+      case 'content':
+        return 'website';
+      default:
+        return null;
+    }
+  }
+  async openControl(control: SandboxControl): Promise<void> {
+    const key = this.selectionKey;
+    if (
+      this.embedded() &&
+      (await this.prepareDeparture()) &&
+      this.sameSelection(key)
+    )
+      this.controlRequested.emit(control);
+  }
   readonly needsSponsorProfile = computed(() =>
     this.receipt()?.blockers.some((code) =>
       [
@@ -572,7 +645,7 @@ export class AdminPreflightExaminationComponent {
     return preflightBlockerLabel((key) => this.t(key), code);
   }
   ownerUrl(url: string | null | undefined): string | null {
-    return preflightOwnerUrl(url);
+    return this.embedded() ? null : preflightOwnerUrl(url);
   }
   ownerLink(raw: string | null): UrlTree | null {
     const owner = this.ownerUrl(raw);
@@ -629,7 +702,15 @@ export class AdminPreflightExaminationComponent {
         (acceptVersion || !this.params()?.get('preparationVersion'))
       )
         await this.recordVersion(receipt.version);
-      if (focus)
+      if (
+        this.embedded() &&
+        this.focusConsent() &&
+        !this.consentFocused &&
+        this.current(ticket, key)
+      ) {
+        this.consentFocused = true;
+        this.openGuided('public_consent');
+      } else if (focus)
         afterNextRender(
           () => this.title()?.nativeElement.focus({ preventScroll: true }),
           { injector: this.injector }
@@ -688,11 +769,16 @@ export class AdminPreflightExaminationComponent {
       { injector: this.injector }
     );
   }
+  focusApprovalGuidance(): void {
+    const guidance = this.approvalGuidance()?.nativeElement;
+    guidance?.focus({ preventScroll: true });
+    guidance?.scrollIntoView({ block: 'center' });
+  }
   guidedCheckKey(code: string): string {
     return guidedCheckKey(code);
   }
   guidedOwnerUrl(code: string): string | null {
-    return guidedOwnerUrl(this.receipt(), code);
+    return this.embedded() ? null : guidedOwnerUrl(this.receipt(), code);
   }
   async guidedOwnerRequested(event: Event, code: string): Promise<void> {
     event.preventDefault();
@@ -1402,8 +1488,9 @@ export class AdminPreflightExaminationComponent {
     );
   }
   async openOwner(kind: 'delivery' | 'evidence' | 'media'): Promise<void> {
-    if (this.embedded() && kind === 'media' && this.section() !== 'media') {
-      this.selectSection('media');
+    if (this.embedded()) {
+      if (kind === 'delivery') await this.openPublicationWorkshop();
+      else this.selectSection(kind === 'media' ? 'media' : 'history');
       return;
     }
     const receipt = this.receipt();
@@ -1413,13 +1500,15 @@ export class AdminPreflightExaminationComponent {
         : this.ownerUrl(receipt?.links[kind] ?? null);
     await this.navigateOwner(url);
   }
+  private async prepareDeparture(): Promise<boolean> {
+    if (this.continuationBlocked() || !(await this.canLeave())) return false;
+    return (
+      this.work.current()?.status !== 'active' ||
+      this.persistCheckpoint('checkpoint')
+    );
+  }
   private async navigateOwner(url: string | null): Promise<void> {
-    if (!url || this.continuationBlocked() || !(await this.canLeave())) return;
-    if (
-      this.work.current()?.status === 'active' &&
-      !(await this.persistCheckpoint('checkpoint'))
-    )
-      return;
+    if (!url || !(await this.prepareDeparture())) return;
     await this.router.navigateByUrl(url);
   }
   mediaAccessLost(status: 401 | 403): void {

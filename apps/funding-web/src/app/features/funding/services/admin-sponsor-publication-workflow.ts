@@ -220,6 +220,13 @@ export class AdminSponsorPublicationWorkflow {
     );
   }
 
+  /** Editing only the Web profile must not add suggested channels or a generated slug. */
+  useRecordedPublication(record: AdminSponsorshipRecord): void {
+    this.publicationDrafts.set({
+      [record.id]: this.toPublicationDraft(record, false, false)
+    });
+  }
+
   async changeWebsiteVisibility(
     sponsorship: AdminSponsorshipRecord,
     visible: boolean
