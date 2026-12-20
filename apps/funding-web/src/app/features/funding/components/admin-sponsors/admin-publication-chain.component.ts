@@ -341,9 +341,13 @@ export class AdminPublicationChainComponent {
       platform
     });
   }
+  private reference(item: CalendarCard): string {
+    return (
+      this.t('obligation') + ' ' + (this.obligationOrdinal() ?? item.position)
+    );
+  }
   label(item: CalendarCard): string {
-    const index =
-      this.t('obligation') + ' ' + (this.obligationOrdinal() ?? item.position);
+    const index = this.reference(item);
     if (!item.slot) return index;
     const { platform, account } = calendarDestination(item.slot.feedId);
     return [
@@ -418,6 +422,52 @@ export class AdminPublicationChainComponent {
     );
   }
 
+  private reviewSchedule(
+    intent: CalendarIntent,
+    selected: readonly Proposal[]
+  ) {
+    const entries = selected.map((item) => {
+      const { slot } = item;
+      const { icon, platform, account } = calendarDestination(slot.feedId);
+      const at = slot.reservation?.startsAt ?? slot.startsAt;
+      return {
+        icon,
+        name: platform,
+        account,
+        reference: this.reference(item),
+        at,
+        timezone: slot.timezone,
+        date: this.part(at, slot.timezone, 'date'),
+        time: this.part(at, slot.timezone, 'time')
+      };
+    });
+    if (intent === 'confirm') {
+      const count = entries.length;
+      return this.confirmation.confirm(
+        this.t(count > 1 ? 'confirmAll' : 'confirmation'),
+        {
+          title: this.t(count > 1 ? 'reserveMany' : 'reserveOne', { count }),
+          acceptLabel: this.t('reserve'),
+          notice: this.t('noPublication'),
+          entries
+        }
+      );
+    }
+    const all = intent === 'replanAll';
+    return this.confirmation.confirm(
+      this.t(all ? 'replanAllConfirmation' : 'replanConfirmation'),
+      {
+        title: this.t(intent),
+        acceptLabel: this.t(all ? 'replanAll' : 'requestSlot'),
+        notice:
+          this.sandboxProvider() === 'cohere'
+            ? this.t(all ? 'replanAllCost' : 'replanCost')
+            : undefined,
+        entries
+      }
+    );
+  }
+
   async requestAction(
     intent: CalendarIntent,
     selected: readonly CalendarCard[]
@@ -439,22 +489,7 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const message = this.t(
-      replanAll
-        ? 'replanAllConfirmation'
-        : batch
-          ? 'confirmAll'
-          : kind === 'replan'
-            ? 'replanConfirmation'
-            : 'confirmation',
-      { count: selected.length }
-    );
-    const accepted = await this.confirmation.confirm(
-      kind === 'replan' && this.sandboxProvider() === 'cohere'
-        ? message + ' ' + this.t(replanAll ? 'replanAllCost' : 'replanCost')
-        : message,
-      selected.map((item) => this.label(item)).join(' • ')
-    );
+    const accepted = await this.reviewSchedule(intent, selected);
     if (!accepted || !current() || this.batchAction()) return;
     this.batchChanged.set(false);
     if (batch) this.batchAction.set(kind);

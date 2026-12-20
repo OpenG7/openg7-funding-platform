@@ -9,26 +9,74 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 
 import { AdminDrawerComponent } from './admin-drawer.component.js';
+import { AdminIconComponent } from './admin-icon.component.js';
 
 @Component({
   selector: 'openg7-admin-confirmation',
   standalone: true,
-  imports: [AdminDrawerComponent, TranslatePipe],
+  imports: [AdminDrawerComponent, AdminIconComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @let decision = confirmation.pending();
+    @let schedule = decision?.schedule;
     <openg7-admin-drawer
-      [opened]="!!confirmation.pending()"
-      [title]="'admin.confirmation.title' | translate"
+      [opened]="!!decision"
+      [title]="schedule?.title ?? ('admin.confirmation.title' | translate)"
       [closeLabel]="'admin.confirmation.cancel' | translate"
       [fixedFooter]="true"
       (closed)="confirmation.answer(false)"
     >
-      @if (confirmation.pending(); as decision) {
+      @if (decision) {
         <p>{{ decision.message }}</p>
-        <p class="target">{{ decision.target }}</p>
+        @if (schedule) {
+          <ol class="schedule" role="list" data-og7="confirmation-schedule">
+            @for (entry of schedule.entries; track $index) {
+              @let previous = schedule.entries[$index - 1];
+              <li>
+                @if (
+                  $first ||
+                  previous.date !== entry.date ||
+                  previous.timezone !== entry.timezone
+                ) {
+                  <div class="day" data-og7="confirmation-day">
+                    <openg7-admin-icon name="calendar" />
+                    <strong>{{ entry.date }}</strong>
+                    <span>{{ entry.timezone }}</span>
+                  </div>
+                }
+                <div class="entry">
+                  <openg7-admin-icon
+                    class="logo"
+                    [attr.data-icon]="entry.icon"
+                    [name]="entry.icon"
+                    [filled]="entry.icon !== 'globe'"
+                  />
+                  <strong class="network">{{ entry.name }}</strong>
+                  <span class="account">{{ entry.account }}</span>
+                  <span class="reference">{{ entry.reference }}</span>
+                  <time
+                    [attr.datetime]="entry.at"
+                    [attr.aria-label]="
+                      entry.date + ' · ' + entry.time + ' · ' + entry.timezone
+                    "
+                    >{{ entry.time }}</time
+                  >
+                </div>
+              </li>
+            }
+          </ol>
+          @if (schedule.notice) {
+            <p class="notice">
+              <openg7-admin-icon name="info" />
+              {{ schedule.notice }}
+            </p>
+          }
+        } @else if (decision.target) {
+          <p class="target">{{ decision.target }}</p>
+        }
       }
       <footer adminDrawerFooter>
-        @if (confirmation.pending()) {
+        @if (decision) {
           <button
             type="button"
             class="admin-button"
@@ -42,7 +90,9 @@ import { AdminDrawerComponent } from './admin-drawer.component.js';
             (click)="confirmation.answer(true)"
             data-og7="confirm-action"
           >
-            {{ 'admin.confirmation.accept' | translate }}
+            {{
+              schedule?.acceptLabel ?? ('admin.confirmation.accept' | translate)
+            }}
           </button>
         }
       </footer>
