@@ -6,9 +6,10 @@ import {
   effect,
   inject,
   input,
+  output,
   untracked
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type {
   EngineRoomSnapshot,
   SandboxAiProvider,
@@ -48,6 +49,26 @@ import {
   publicationsMotorState
 } from './sandbox-publication-motors.js';
 
+export interface SandboxPublicationTiming {
+  label: string;
+  at: string;
+  date: string;
+  time: string;
+}
+
+export type SandboxPublicationTarget = {
+  contributionId: string;
+  obligationId: string;
+} & (
+  | { kind: 'examination' | 'calendar' }
+  | { kind: 'delivery'; deliveryId: string; feedId: string }
+);
+
+export interface SandboxPublicationRequest {
+  target: SandboxPublicationTarget;
+  opener: HTMLElement;
+}
+
 /** Read-only sandbox organism: shortcuts to recorded services, not another publication editor. */
 @Component({
   selector: 'openg7-engine-sandbox-publications',
@@ -66,6 +87,8 @@ import {
   ]
 })
 export class EngineSandboxPublicationsComponent {
+  readonly openRequested = output<SandboxPublicationRequest>();
+  private readonly router = inject(Router);
   readonly sandboxProvider = input.required<SandboxAiProvider>();
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
@@ -243,9 +266,16 @@ export class EngineSandboxPublicationsComponent {
       const calendar = this.currentCalendar(row);
       const draft = row.queueService?.content?.body?.trim();
       const preview = draft || row.variant?.body?.trim() || row.summary;
+      const shortcut = this.shortcut(row, !!calendar);
       return {
         row,
-        ...this.shortcut(row, !!calendar),
+        href: this.router.serializeUrl(
+          this.router.createUrlTree([shortcut.path], {
+            queryParams: shortcut.params
+          })
+        ),
+        action: shortcut.action,
+        target: shortcut.target,
         authorized: this.authorized(row),
         status: this.status(row, calendar),
         tone: this.tone(row),
@@ -286,13 +316,34 @@ export class EngineSandboxPublicationsComponent {
     return row.calendar;
   }
 
+  openShortcut(event: MouseEvent, target: SandboxPublicationTarget): void {
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    this.openRequested.emit({
+      target,
+      opener: event.currentTarget as HTMLElement
+    });
+  }
+
   private shortcut(row: PublicationMonitorRow, hasCalendar: boolean) {
     const params = {
       sponsorshipId: this.contributionId(),
       simulationReturn: '1'
     };
+    const service = {
+      contributionId: this.contributionId(),
+      obligationId: row.obligation.id
+    };
     if (row.action === 'calendar' && hasCalendar)
       return {
+        target: { ...service, kind: 'calendar' as const },
         path: '/admin/fundraiser/publications/calendar',
         params,
         action: this.t('openCalendar')
@@ -300,11 +351,18 @@ export class EngineSandboxPublicationsComponent {
     const deliveryId = row.delivery?.id ?? row.publication?.deliveryId;
     if (deliveryId)
       return {
+        target: {
+          ...service,
+          kind: 'delivery' as const,
+          deliveryId,
+          feedId: `${row.obligation.target}:${row.obligation.channel}`
+        },
         path: '/admin/fundraiser/publications/automation',
         params: { ...params, deliveryId },
         action: this.m('openDelivery')
       };
     return {
+      target: { ...service, kind: 'examination' as const },
       path: this.path,
       params: {
         ...publicationExaminationParams(
@@ -385,7 +443,7 @@ export class EngineSandboxPublicationsComponent {
   private timing(
     row: PublicationMonitorRow,
     calendar: PublicationMonitorRow['calendar']
-  ) {
+  ): SandboxPublicationTiming | null {
     const moment = (
       label: string,
       at?: string | null,

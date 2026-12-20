@@ -144,6 +144,18 @@ habituelle, mais y affiche seulement la commande de lancement : les données
 fictives sont créées exclusivement dans le bac à sable séparé. Sa lampe indique
 uniquement la confirmation du paiement fictif, jamais la réussite des autres moteurs.
 
+Sur une carte de prestation, **Examiner la prestation** agrandit la turbine.
+Les flèches parcourent les prestations du dossier. L’aperçu, le texte, les médias,
+les vérifications et l’horaire disponible restent accessibles pendant le suivi.
+La barre fixe permet de demander une correction, de refuser ou d’approuver le
+contenu. L’approbation ne réserve aucun créneau et n’autorise aucun envoi.
+
+Selon l’étape, **Voir le calendrier** ouvre le créneau de la prestation et
+**Ouvrir l’envoi** présente uniquement un envoi simulé lié au dossier.
+**Retour aux moteurs**, la croix ou Échap ramènent à la carte d’origine après
+vérification des modifications en cours. Pour consulter la page complète,
+ouvrir le lien de la carte dans un autre onglet.
+
 Le raccourci `yarn 6` utilise **Cohere** pour la préparation Preflight et
 Calendrier AI. Les inférences externes peuvent être facturées dès que le
 connecteur traite une tâche. Utiliser uniquement des données synthétiques.
@@ -240,8 +252,19 @@ les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
 ### Parcours guidé jusqu’aux deux diffusions individuelles simulées
 
 Dans la turbine, créer une **commandite de 15 CAD**, avec consentement public.
-Le propriétaire coche l’autorisation détaillée puis choisit **Lancer le parcours
-complet**. Le guide complète la fiche fictive et sa présentation privée, puis
+Sous le circuit de traitement, **Scénarios de test** s’ouvre par défaut.
+Vous pouvez replier la section. Elle se replie au lancement du guide et
+s’ouvre à la mise en pause pour permettre la reprise. Son ouverture ne lance
+aucune opération.
+Si les deux créneaux individuels issus de Cohere sont déjà proposés ou réservés
+pour ce dossier, choisir **Continuer la simulation**. Le guide réutilise les
+résultats existants. Cette autorisation ne permet pas de lancer une nouvelle
+préparation. **Autre créneau** demande une confirmation distincte avant une
+nouvelle inférence potentiellement facturable.
+
+Pour un nouveau parcours, le propriétaire coche l’autorisation détaillée puis
+choisit **Lancer le parcours complet**. Le guide complète au besoin la fiche
+fictive et sa présentation privée, puis
 s’arrête pour la revue du dossier. **Vérifier la fiche ici** rejoint la décision
 dans la même fenêtre Simulation. La personne examine le contenu dans le panneau
 de modération natif, sans chercher parmi les prestations de l’onglet Publication.
@@ -271,6 +294,16 @@ Le checkout Preflight utilisé doit accepter les trois destinations du contrat
 à 2 500 caractères et chaque média conserve ses autorisations par destination.
 Un ancien contrat qui refuse LinkedIn bloque la préparation; le guide n’enlève
 pas silencieusement cette destination pour poursuivre.
+
+La coche verte du paiement indique sa confirmation par le serveur. Le circuit
+précise les actions attendues à chaque étape. Pendant le scénario et après sa
+réussite, le compteur sous la progression indique les diffusions simulées
+confirmées sur les deux attendues. Lorsqu’une validation est requise, le bouton
+du guide place le focus sur la décision à prendre dans la même fenêtre. Cette
+navigation ne valide rien. **Parcours et reçus** affiche le nombre d’étapes
+terminées et le pourcentage, même replié. Dépliez-le pour voir les sept étapes,
+l’étape en cours et les reçus disponibles. La pause reste accessible lorsque
+les instructions de lancement sont repliées.
 
 L’étape de planification des sept étapes exige les deux réservations confirmées.
 Le scénario atteint 100 % seulement après deux livraisons

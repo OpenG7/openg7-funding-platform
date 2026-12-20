@@ -61,8 +61,8 @@
                 <div class="service-card">
                   <a
                     class="publication-shortcut"
-                    [routerLink]="card.path"
-                    [queryParams]="card.params"
+                    [attr.href]="card.href"
+                    (click)="openShortcut($event, card.target)"
                     [attr.data-og7-id]="row.obligation.id"
                     data-og7="sandbox-publication-shortcut"
                     [attr.data-state]="row.status"

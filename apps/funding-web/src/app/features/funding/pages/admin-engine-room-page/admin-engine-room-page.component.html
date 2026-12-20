@@ -931,13 +931,24 @@
   </section>
   <openg7-admin-drawer
     [opened]="simulationOpen()"
-    [title]="ct('simulation.console.title')"
-    [closeLabel]="t('configuration.close')"
+    [title]="
+      simulationLab()?.workspaceTitle() ?? ct('simulation.console.title')
+    "
+    [expanded]="!!simulationLab()?.target()"
+    [closeLabel]="
+      simulationLab()?.target()
+        ? ct('simulation.publications.backToEngines')
+        : t('configuration.close')
+    "
     [wide]="true"
     appearance="industrial"
     [fixedFooter]="true"
-    [busy]="sandbox.busy() || sandbox.preparing()"
-    (closed)="simulationOpen.set(false)"
+    [busy]="
+      simulationLab()?.target()
+        ? !!simulationLab()?.workspace()?.busy()
+        : sandbox.busy() || sandbox.preparing()
+    "
+    (closed)="closeSimulation()"
   >
     <span adminDrawerHeaderActions class="simulation-header-badge">
       <openg7-engine-motor symbol="SIM" state="unknown" />{{

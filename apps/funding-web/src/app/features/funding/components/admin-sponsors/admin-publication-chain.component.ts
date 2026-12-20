@@ -69,6 +69,7 @@ type Proposal = CalendarCard & {
 type CalendarAction =
   | { readonly kind: 'confirm'; readonly request: CalendarAiConfirmRequest }
   | { readonly kind: 'replan'; readonly request: CalendarAiReplanRequest };
+type CalendarIntent = CalendarAction['kind'] | 'replanAll';
 type CalendarOperation = {
   action: CalendarAction;
   phase: 'sending' | 'uncertain' | 'failed';
@@ -125,7 +126,11 @@ export class AdminPublicationChainComponent {
   private readonly targets = signal(new Map<string, string>());
   private writeQueue: Promise<PublicationWorkshopState | undefined> =
     Promise.resolve(undefined);
-  readonly approvingAll = signal(false);
+  readonly batchAction = signal<CalendarAction['kind'] | null>(null);
+  readonly batchDisabled = computed(
+    () =>
+      !!this.batchAction() || !!this.pending() || !!this.observation()?.partial
+  );
   readonly batchChanged = signal(false);
   readonly error = signal(false);
   readonly pending = computed(
@@ -227,6 +232,12 @@ export class AdminPublicationChainComponent {
       (item): item is Proposal => this.actionable(item) && !this.expired(item)
     )
   );
+  readonly expiredProposals = computed(() =>
+    this.rows().filter(
+      (item) =>
+        this.actionable(item) && item.slot.canReplan && this.expired(item)
+    )
+  );
   actionable(
     item: Pick<CalendarCard, 'job' | 'slot' | 'state'>
   ): item is Proposal {
@@ -272,7 +283,7 @@ export class AdminPublicationChainComponent {
         clearTimeout(this.timer);
         this.local.set(null);
         this.operations.set(new Map());
-        this.approvingAll.set(false);
+        this.batchAction.set(null);
         this.batchChanged.set(false);
         this.targets.set(new Map());
         this.watchingReplan = false;
@@ -381,19 +392,20 @@ export class AdminPublicationChainComponent {
 
   private stillProposed(
     selected: Proposal,
-    kind: CalendarAction['kind'],
+    intent: CalendarIntent,
     latest?: PublicationWorkshopState
   ): boolean {
     const { job, slot, obligationId } = selected;
     const matches = (item: Pick<CalendarCard, 'job' | 'slot' | 'state'>) =>
       this.actionable(item) &&
-      (kind !== 'confirm' || !this.expired(item)) &&
+      (intent !== 'confirm' || !this.expired(item)) &&
+      (intent !== 'replanAll' || this.expired(item)) &&
       item.job.id === job.id &&
       item.job.planDigest === job.planDigest &&
       item.slot.id === slot.id &&
       item.slot.startsAt === slot.startsAt &&
       item.slot.feedId === slot.feedId &&
-      (kind !== 'replan' || !!item.slot.canReplan);
+      (intent === 'confirm' || !!item.slot.canReplan);
     // Parent inputs can lag behind the last reply until the next render.
     return (
       !this.locked(job) &&
@@ -407,23 +419,18 @@ export class AdminPublicationChainComponent {
   }
 
   async requestAction(
-    kind: CalendarAction['kind'],
+    intent: CalendarIntent,
     selected: readonly CalendarCard[]
   ): Promise<void> {
-    const batch = selected.length > 1;
+    const replanAll = intent === 'replanAll';
+    const kind = replanAll ? 'replan' : intent;
+    const batch = replanAll || selected.length > 1;
     if (
       !selected.length ||
       !selected.every((item): item is Proposal => this.actionable(item)) ||
-      this.approvingAll() ||
-      (batch &&
-        (kind !== 'confirm' ||
-          this.pending() ||
-          this.observation()?.partial)) ||
-      selected.some(
-        (item) =>
-          this.locked(item.job) ||
-          (kind === 'replan' ? !item.slot.canReplan : this.expired(item))
-      )
+      this.batchAction() ||
+      (batch && (intent === 'replan' || this.batchDisabled())) ||
+      selected.some((item) => !this.stillProposed(item, intent))
     )
       return;
     const contributionId = this.contributionId();
@@ -432,28 +439,36 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const accepted = await this.confirmation.confirm(
-      this.t(
-        batch
+    const message = this.t(
+      replanAll
+        ? 'replanAllConfirmation'
+        : batch
           ? 'confirmAll'
           : kind === 'replan'
             ? 'replanConfirmation'
             : 'confirmation',
-        { count: selected.length }
-      ),
+      { count: selected.length }
+    );
+    const accepted = await this.confirmation.confirm(
+      kind === 'replan' && this.sandboxProvider() === 'cohere'
+        ? message + ' ' + this.t(replanAll ? 'replanAllCost' : 'replanCost')
+        : message,
       selected.map((item) => this.label(item)).join(' • ')
     );
-    if (!accepted || !current() || this.approvingAll()) return;
+    if (!accepted || !current() || this.batchAction()) return;
     this.batchChanged.set(false);
-    if (batch) this.approvingAll.set(true);
+    if (batch) this.batchAction.set(kind);
     try {
       // Keep the reviewed selection fixed, even when a response replaces the plan.
       let latest: PublicationWorkshopState | undefined;
+      // The API refreshes every expired slot in a shared plan in one request.
+      const replannedJobs = new Set<string>();
       for (const item of selected) {
         if (!current()) return;
+        if (replanAll && replannedJobs.has(item.job.id)) continue;
         if (
           (batch && (this.pending() || this.observation()?.partial)) ||
-          !this.stillProposed(item, kind, latest)
+          !this.stillProposed(item, intent, latest)
         ) {
           this.batchChanged.set(batch);
           return;
@@ -472,9 +487,10 @@ export class AdminPublicationChainComponent {
           }
         });
         if (!latest) return;
+        if (replanAll) replannedJobs.add(job.id);
       }
     } finally {
-      if (batch && current()) this.approvingAll.set(false);
+      if (batch && current()) this.batchAction.set(null);
     }
   }
 
@@ -549,7 +565,7 @@ export class AdminPublicationChainComponent {
         );
       this.local.set(state);
       this.changed.emit(state);
-      if (action.kind === 'confirm' && this.approvingAll()) {
+      if (action.kind === 'confirm' && this.batchAction() === 'confirm') {
         const receipt = calendarAiObligationState(
           state.calendarAi,
           action.request.obligationId

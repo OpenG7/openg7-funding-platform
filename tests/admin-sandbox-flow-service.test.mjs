@@ -51,6 +51,7 @@ function fixture() {
     sponsor_review_status: 'pending_review'
   };
   const workshop = {
+    contributionId: id,
     enabled: true,
     canPrepare: true,
     sourceVersion: 1,
@@ -214,6 +215,87 @@ function reserveCalendar(f) {
     };
 }
 
+test('Cohere reuse needs both current individual destinations and their actual provenance', (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  const { flow, sandbox, workshop } = f;
+  assert.equal(flow.launchMode(workshop), 'mock');
+  sandbox.preflightProvider.set('cohere');
+  assert.equal(flow.launchMode(null), 'cohere');
+  assert.equal(flow.launchMode(workshop), 'cohere');
+  const provenance = { provider: 'cohere', simulated: false };
+  Object.assign(workshop.calendarAi.jobs[0], provenance, { sourceVersion: 1 });
+  assert.equal(flow.launchMode(workshop), 'reuse');
+  for (const invalidate of [
+    (w) => {
+      w.contributionId = 'other';
+    },
+    (w) => {
+      w.calendarAi.partial = true;
+    },
+    (w) => {
+      w.calendarAi.jobs[0].contributionId = 'other';
+    },
+    (w) => {
+      w.calendarAi.jobs[0].sourceVersion = 2;
+    },
+    (w) => {
+      w.calendarAi.jobs[0].slots.pop();
+    },
+    (w) => {
+      w.calendarAi.jobs[0].slots[0].expired = true;
+    },
+    (w) => {
+      w.calendarAi.jobs[0].slots[0].obsolete = true;
+    },
+    (w) => {
+      w.calendarAi.jobs[0].slots[0].publicationFormat = 'collective_text';
+    }
+  ]) {
+    const changed = structuredClone(workshop);
+    invalidate(changed);
+    assert.equal(flow.launchMode(changed), 'cohere');
+  }
+  reserveCalendar(f);
+  for (const slot of workshop.calendarAi.jobs[0].slots)
+    slot.reservation.provenance = provenance;
+  Object.assign(workshop.calendarAi.jobs[0], {
+    provider: 'mock',
+    simulated: true
+  });
+  assert.equal(flow.launchMode(workshop), 'reuse');
+  workshop.calendarAi.jobs[0].slots[0].reservation.provenance = {
+    provider: 'mock',
+    simulated: true
+  };
+  assert.equal(flow.launchMode(workshop), 'cohere');
+});
+
+test('continuing a Cohere schedule cannot trigger a paid preparation if the proposal disappears', async (t) => {
+  const f = fixture();
+  t.after(() => TestBed.resetTestingModule());
+  f.sandbox.preflightProvider.set('cohere');
+  const provenance = { provider: 'cohere', simulated: false };
+  Object.assign(f.record, {
+    sponsor_details_admin_completed_at: 'synthetic-confirmation',
+    sponsor_public_summary: 'Synthetic',
+    sponsor_public_slug: 'synthetic',
+    sponsor_review_status: 'approved'
+  });
+  Object.assign(f.workshop.calendarAi.jobs[0], provenance);
+  f.workshop.proposal = { adoptedAt: 'synthetic-adoption', provenance };
+  f.flow.accepted.set(f.flow.launchMode(f.workshop));
+  await f.flow.start();
+  assert.equal(f.flow.phase(), 'calendar');
+  f.workshop.proposal = null;
+  f.workshop.calendarAi.jobs = [];
+  await f.flow.advance();
+  assert.equal(f.flow.phase(), 'unavailable');
+  assert.equal(f.flow.active(), false);
+  assert.equal(f.flow.accepted(), null);
+  assert.deepEqual(f.calls, []);
+});
+
 test('queued and partial calendar observations never start Publications', async (t) => {
   for (const kind of ['queued', 'partial', 'unavailable', 'collective'])
     await t.test(kind, async () => {
@@ -241,7 +323,7 @@ test('queued and partial calendar observations never start Publications', async 
           f.workshop.calendarAi.jobs[0].state = 'queued';
           f.workshop.calendarAi.jobs[0].slots = [];
         }
-        f.flow.accepted.set(true);
+        f.flow.accepted.set(f.sandbox.preflightProvider());
         await f.flow.start();
         assert.equal(
           f.flow.phase(),
@@ -262,7 +344,7 @@ test('an open human decision prevents the recipe from issuing automatic commands
   const f = fixture();
   t.after(() => TestBed.resetTestingModule());
   f.flow.humanBusy.set(true);
-  f.flow.accepted.set(true);
+  f.flow.accepted.set(f.sandbox.preflightProvider());
   await f.flow.start();
   await f.flow.advance();
   assert.deepEqual(f.calls, []);
@@ -297,7 +379,7 @@ test('periodic reads keep a delivery review mounted until its state is known', a
     scheduledAt: f.workshop.calendarAi.jobs[0].slots[index].startsAt,
     externalPostId: null
   }));
-  f.flow.accepted.set(true);
+  f.flow.accepted.set(f.sandbox.preflightProvider());
   await f.flow.start();
   assert.equal(f.flow.phase(), 'authorization');
   let release;
@@ -330,7 +412,7 @@ for (const provider of ['mock', 'cohere'])
     f.sandbox.preflightProvider.set(provider);
     const provenance = { simulated: provider === 'mock', provider };
     Object.assign(f.workshop.calendarAi.jobs[0], provenance);
-    f.flow.accepted.set(true);
+    f.flow.accepted.set(f.sandbox.preflightProvider());
     await f.flow.start();
     assert.equal(f.calls[0][0], 'profile');
     assert.equal(f.calls[0][1].confirmed, true);
@@ -339,22 +421,31 @@ for (const provider of ['mock', 'cohere'])
     assert.equal(f.calls[1][1].feedStatus, 'planned');
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'review');
+    assert.equal(f.flow.decisionPhase(), 'review');
+    f.sandbox.trackingFailed.set(true);
+    assert.equal(f.flow.decisionPhase(), null);
+    f.sandbox.trackingFailed.set(false);
     assert.equal(f.calls.length, 2);
     f.record.sponsor_review_status = 'approved';
     await f.flow.advance();
     assert.equal(f.calls[2][0], 'preflight');
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'preparing');
+    assert.equal(f.flow.decisionPhase(), null);
     f.workshop.proposal = {
       adoptedAt: null,
       provenance
     };
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'adoption');
+    assert.equal(f.flow.decisionPhase(), 'adoption');
+    assert.equal(f.flow.completedSteps(), 3);
+    assert.equal(f.flow.percent(), 42);
     assert.equal(f.calls.length, 3);
     f.workshop.proposal.adoptedAt = 'synthetic-human-adoption';
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'calendar');
+    assert.equal(f.flow.decisionPhase(), 'calendar');
     assert.equal(
       f.calls.length,
       3,
@@ -375,18 +466,24 @@ for (const provider of ['mock', 'cohere'])
     }));
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'authorization');
+    assert.equal(f.flow.decisionPhase(), 'authorization');
     const before = f.calls.length;
     await f.flow.advance();
     assert.equal(f.calls.length, before);
     for (const job of f.state.deliveries) job.status = 'approved';
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'sending');
+    assert.equal(f.flow.decisionPhase(), null);
+    assert.equal(f.flow.deliveryGoal, 2);
+    assert.equal(f.flow.confirmedDeliveries(), 0);
     f.state.deliveries[0].status = 'published';
     f.state.deliveries[0].externalPostId = 'mock-receipt-1';
     await f.flow.advance();
     assert.equal(f.flow.percent(), 85);
+    assert.equal(f.flow.confirmedDeliveries(), 1);
     f.state.deliveries[1].status = 'published';
     await f.flow.advance();
+    assert.equal(f.flow.confirmedDeliveries(), 1);
     assert.notEqual(
       f.flow.phase(),
       'complete',
@@ -395,7 +492,10 @@ for (const provider of ['mock', 'cohere'])
     f.state.deliveries[1].externalPostId = 'mock-receipt-2';
     await f.flow.advance();
     assert.equal(f.flow.phase(), 'complete');
+    assert.equal(f.flow.completedSteps(), 7);
+    assert.equal(f.flow.decisionPhase(), null);
     assert.equal(f.flow.percent(), 100);
+    assert.equal(f.flow.confirmedDeliveries(), 2);
     assert.equal(f.flow.active(), false);
     assert.equal(
       f.sandbox.journey().completed,
@@ -462,7 +562,7 @@ test('a mismatched AI result cannot advance a guided sandbox', async (t) => {
         simulated: false
       });
       reserveCalendar(f);
-      f.flow.accepted.set(true);
+      f.flow.accepted.set(f.sandbox.preflightProvider());
       await f.flow.start();
       assert.equal(f.flow.phase(), 'unavailable');
       assert.equal(f.flow.calendarReservations().length, 0);
@@ -478,10 +578,10 @@ test('unknown profile result is reconciled from facts before continuing, without
       try {
         f.options.throwProfile = true;
         f.options.commitBeforeThrow = committed;
-        f.flow.accepted.set(true);
+        f.flow.accepted.set(f.sandbox.preflightProvider());
         await f.flow.start();
         assert.equal(f.flow.active(), false);
-        f.flow.accepted.set(true);
+        f.flow.accepted.set(f.sandbox.preflightProvider());
         await f.flow.start();
         assert.equal(
           f.calls.filter(([action]) => action === 'profile').length,
@@ -514,7 +614,7 @@ test('an obsolete source review or a live destination cannot start the delivery 
           f.state.feeds[0].mode = 'live';
           reserveCalendar(f);
         }
-        f.flow.accepted.set(true);
+        f.flow.accepted.set(f.sandbox.preflightProvider());
         await f.flow.start();
         assert.equal(
           f.flow.phase(),
@@ -541,7 +641,7 @@ test('a revoked session during the source read cannot cause a later mutation', a
       resolveRead = resolve;
     });
   };
-  f.flow.accepted.set(true);
+  f.flow.accepted.set(f.sandbox.preflightProvider());
   const started = f.flow.start();
   await reading;
   f.generation.set(1);
@@ -567,7 +667,8 @@ test('missing confirmation, a reader, server refusal, a pause and changed sessio
         if (failure === 'reader')
           f.admin.identity.set({ id: 'synthetic-owner', role: 'reader' });
         if (failure === 'capability') f.options.enabled = false;
-        if (failure !== 'confirmation') f.flow.accepted.set(true);
+        if (failure !== 'confirmation')
+          f.flow.accepted.set(f.sandbox.preflightProvider());
         if (failure === 'pause' || failure === 'session') {
           await f.flow.start();
           const before = f.calls.length;

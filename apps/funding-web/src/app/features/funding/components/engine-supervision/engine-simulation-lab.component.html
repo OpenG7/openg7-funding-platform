@@ -1,4 +1,8 @@
-<section class="turbine-simulation" data-og7="simulation-lab">
+<section
+  class="turbine-simulation"
+  data-og7="simulation-lab"
+  [hidden]="!!target()"
+>
   <div class="simulation-safety-strip">
     <span
       ><openg7-admin-icon name="audit" />
@@ -41,9 +45,12 @@
                 <span
                   ><openg7-admin-icon name="contributions" />
                   {{ t('console.amount') }}</span
-                ><strong>{{
-                  amount(journey.amountMinor, journey.currency)
-                }}</strong>
+                ><strong
+                  data-og7="sandbox-payment-state"
+                  data-state="confirmed"
+                  [attr.data-contribution-id]="journey.contributionId"
+                  >{{ amount(journey.amountMinor, journey.currency) }}</strong
+                >
               </div>
               <div>
                 <span>{{ t('progress') }}</span
@@ -63,338 +70,319 @@
                   [attr.aria-label]="t('progress')"
                 ></progress>
               }
+              @if (
+                flow.bound() && (flow.active() || flow.phase() === 'complete')
+              ) {
+                <small
+                  class="simulation-receipts"
+                  role="status"
+                  data-og7="simulation-scenario-evidence"
+                >
+                  {{ t('fullFlow.confirmedDeliveries') }} ·
+                  {{ flow.confirmedDeliveries() }} / {{ flow.deliveryGoal }}
+                </small>
+              }
             </section>
-            <div class="simulation-control-grid">
-              <section
-                class="simulation-circuit"
-                [attr.aria-label]="t('console.circuit')"
-              >
-                <h3>
-                  <openg7-admin-icon name="settings" />
-                  {{ t('console.circuit') }}
-                </h3>
-                <ol class="simulation-timeline" data-og7="simulation-timeline">
-                  @for (
-                    step of journey.steps;
-                    track step.id;
-                    let index = $index
-                  ) {
-                    <li
-                      [class.sponsor-profile-step]="
-                        step.id === 'identity' &&
-                        journey.contributionType === 'sponsorship_interest'
-                      "
-                      [attr.data-og7]="
-                        step.id === 'identity' &&
-                        journey.contributionType === 'sponsorship_interest'
-                          ? 'profile-step'
-                          : step.id === 'media'
-                            ? 'simulation-media-step'
-                            : null
-                      "
-                      [attr.data-profile-state]="
-                        step.id === 'identity' ? profileState(step) : null
-                      "
-                      [attr.data-state]="step.state"
-                      [attr.data-activity]="stepActivity(step)"
-                      [class.media-step-ready]="mediaOk(step)"
-                      [attr.aria-current]="
-                        stepActivity(step) === 'running' ? 'step' : null
-                      "
-                    >
-                      @if (
-                        step.id === 'identity' &&
-                        journey.contributionType === 'sponsorship_interest'
-                      ) {
-                        <header class="profile-step-header">
-                          <div
-                            class="profile-step-indicator"
-                            aria-hidden="true"
+            <section
+              class="simulation-circuit"
+              [attr.aria-label]="t('console.circuit')"
+            >
+              <h3>
+                <openg7-admin-icon name="settings" />
+                {{ t('console.circuit') }}
+                @if (resultState() !== 'action_required') {
+                  <small
+                    role="status"
+                    class="simulation-state"
+                    data-og7="simulation-result-title"
+                    [attr.data-state]="resultState()"
+                  >
+                    {{ t('console.results.' + resultState()) }}
+                  </small>
+                }
+              </h3>
+              <ol class="simulation-timeline" data-og7="simulation-timeline">
+                @for (
+                  step of journey.steps;
+                  track step.id;
+                  let index = $index
+                ) {
+                  <li
+                    [class.sponsor-profile-step]="
+                      step.id === 'identity' &&
+                      journey.contributionType === 'sponsorship_interest'
+                    "
+                    [attr.data-og7]="
+                      step.id === 'identity' &&
+                      journey.contributionType === 'sponsorship_interest'
+                        ? 'profile-step'
+                        : step.id === 'media'
+                          ? 'simulation-media-step'
+                          : null
+                    "
+                    [attr.data-profile-state]="
+                      step.id === 'identity' ? profileState(step) : null
+                    "
+                    [attr.data-state]="step.state"
+                    [attr.data-activity]="stepActivity(step)"
+                    [class.media-step-ready]="mediaOk(step)"
+                    [attr.aria-current]="
+                      stepActivity(step) === 'running' ? 'step' : null
+                    "
+                  >
+                    @if (
+                      step.id === 'identity' &&
+                      journey.contributionType === 'sponsorship_interest'
+                    ) {
+                      <header class="profile-step-header">
+                        <div class="profile-step-indicator" aria-hidden="true">
+                          <span class="step-number">{{
+                            (index + 1).toString().padStart(2, '0')
+                          }}</span>
+                          <openg7-status-light [tone]="profileTone(step)" />
+                        </div>
+                        <div>
+                          <h4
+                            #profileHeading
+                            tabindex="-1"
+                            data-og7="profile-step-heading"
                           >
-                            <span class="step-number">{{
-                              (index + 1).toString().padStart(2, '0')
-                            }}</span>
-                            <openg7-status-light [tone]="profileTone(step)" />
-                          </div>
-                          <div>
-                            <h4
-                              #profileHeading
-                              tabindex="-1"
-                              data-og7="profile-step-heading"
-                            >
-                              {{ stepTitle(step) }}
-                            </h4>
+                            {{ stepTitle(step) }}
+                          </h4>
+                          <p>
+                            {{ t('profile.summaries.' + profileState(step)) }}
+                          </p>
+                        </div>
+                        <span class="step-state" role="status">{{
+                          profileState(step) === 'working' ||
+                          profileState(step) === 'review' ||
+                          profileState(step) === 'error'
+                            ? t('profile.states.' + profileState(step))
+                            : t('stepStates.' + step.state)
+                        }}</span>
+                      </header>
+                      <div
+                        class="profile-resolution"
+                        data-og7="profile-resolution"
+                        [hidden]="profileState(step) === 'complete'"
+                      >
+                        @if (
+                          step.state === 'blocked' &&
+                          profileState(step) !== 'working'
+                        ) {
+                          <div class="profile-blocking-reason">
+                            <strong>{{
+                              t(
+                                step.reason === 'identity_missing'
+                                  ? 'profile.blockingTitle'
+                                  : 'profile.requirementsTitle'
+                              )
+                            }}</strong>
                             <p>
-                              {{ t('profile.summaries.' + profileState(step)) }}
+                              {{
+                                step.reason === 'identity_missing'
+                                  ? t('profile.missingContact')
+                                  : reason(step.reason)
+                              }}
                             </p>
                           </div>
-                          <span class="step-state" role="status">{{
-                            profileState(step) === 'working' ||
-                            profileState(step) === 'review' ||
-                            profileState(step) === 'error'
-                              ? t('profile.states.' + profileState(step))
-                              : t('stepStates.' + step.state)
-                          }}</span>
-                        </header>
-                        <div
-                          class="profile-resolution"
-                          data-og7="profile-resolution"
-                          [hidden]="profileState(step) === 'complete'"
+                        }
+                        <fieldset
+                          class="profile-methods"
+                          [disabled]="
+                            fixture()?.commandPending() || fixture()?.busy()
+                          "
                         >
-                          @if (
-                            step.state === 'blocked' &&
-                            profileState(step) !== 'working'
-                          ) {
-                            <div class="profile-blocking-reason">
-                              <strong>{{
-                                t(
-                                  step.reason === 'identity_missing'
-                                    ? 'profile.blockingTitle'
-                                    : 'profile.requirementsTitle'
-                                )
-                              }}</strong>
-                              <p>
-                                {{
-                                  step.reason === 'identity_missing'
-                                    ? t('profile.missingContact')
-                                    : reason(step.reason)
-                                }}
-                              </p>
-                            </div>
-                          }
-                          <fieldset
-                            class="profile-methods"
-                            [disabled]="
-                              fixture()?.commandPending() || fixture()?.busy()
-                            "
-                          >
-                            <legend>{{ t('profile.chooseMethod') }}</legend>
-                            @for (method of profileMethods; track method.id) {
-                              <label
-                                class="profile-method"
-                                [class.is-selected]="
-                                  profileMethod() === method.id
-                                "
-                              >
-                                <input
-                                  type="radio"
-                                  name="profile-resolution-method"
-                                  [value]="method.id"
-                                  [checked]="profileMethod() === method.id"
-                                  (change)="selectProfileMethod(method.id)"
-                                  [attr.data-og7]="
-                                    'profile-method-' + method.id
-                                  "
-                                />
-                                <openg7-admin-icon [name]="method.icon" />
-                                <span
-                                  ><strong>{{
-                                    t('profile.methods.' + method.id + '.title')
-                                  }}</strong
-                                  ><small>{{
-                                    t(
-                                      'profile.methods.' +
-                                        method.id +
-                                        '.description'
-                                    )
-                                  }}</small></span
-                                >
-                              </label>
-                            }
-                          </fieldset>
-                          <div
-                            class="profile-manual"
-                            [hidden]="profileMethod() !== 'manual'"
-                          >
-                            <a
-                              class="admin-button admin-button--primary"
-                              data-og7="profile-edit-identity"
-                              [routerLink]="['/admin/fundraiser/sponsors']"
-                              [queryParams]="{
-                                sponsorshipId: journey.contributionId,
-                                tab: 'identity'
-                              }"
-                              >{{ t('fixture.editIdentity') }}
-                              <openg7-admin-icon name="arrow"
-                            /></a>
-                          </div>
-                          <div
-                            id="sandbox-fixture-panel"
-                            class="simulation-fixture-panel"
-                            [hidden]="profileMethod() !== 'demo'"
-                          >
-                            <openg7-engine-sandbox-fixture />
-                          </div>
-                        </div>
-                      } @else {
-                        <span class="step-number">{{ index + 1 }}</span>
-                        <span
-                          class="step-beacon"
-                          data-og7="simulation-step-beacon"
-                          aria-hidden="true"
-                          ><openg7-status-light
-                            [tone]="stepTone(step)"
-                          /><span>{{
-                            mediaOk(step) || step.state === 'complete'
-                              ? '✓'
-                              : step.state === 'error'
-                                ? '×'
-                                : stepActivity(step) === 'attention'
-                                  ? '!'
-                                  : '·'
-                          }}</span></span
-                        >
-                        <div [class.media-step-copy]="step.id === 'media'">
-                          <strong>{{ stepTitle(step) }}</strong>
-                          @if (step.id !== 'publication') {
-                            <p>{{ reason(step.reason) }}</p>
-                          }
-                          @if (
-                            step.id === 'review' &&
-                            step.state !== 'complete' &&
-                            sandbox.available()
-                          ) {
-                            @if (flow.active()) {
-                              @if (flow.phase() === 'review') {
-                                <div
-                                  data-og7="sandbox-inline-review"
-                                  [attr.aria-busy]="decision()?.busy()"
-                                >
-                                  <button
-                                    type="button"
-                                    class="admin-button admin-button--spaced"
-                                    data-og7="sandbox-inline-review-confirm"
-                                    [disabled]="
-                                      !decision()?.canReviewInline() ||
-                                      mediaApprovalBusy() ||
-                                      !!fixture()?.busy()
-                                    "
-                                    (click)="decision()?.review(true)"
-                                  >
-                                    {{ t('decision.inlineReview') }}
-                                  </button>
-                                  @if (
-                                    decision()?.error() ||
-                                    decision()?.uncertain()
-                                  ) {
-                                    <p role="alert">
-                                      {{ decision()?.reviewErrorMessage() }}
-                                    </p>
-                                  }
-                                </div>
-                              }
-                            } @else {
-                              <openg7-engine-sandbox-decision
-                                [reviewContributionId]="journey.contributionId"
-                                [refreshToken]="decisionRefreshToken()"
-                                [disabled]="
-                                  sandbox.trackingFailed() ||
-                                  mediaApprovalBusy() ||
-                                  flow.busy() ||
-                                  !!fixture()?.busy() ||
-                                  !!fixture()?.commandPending()
-                                "
+                          <legend>{{ t('profile.chooseMethod') }}</legend>
+                          @for (method of profileMethods; track method.id) {
+                            <label
+                              class="profile-method"
+                              [class.is-selected]="
+                                profileMethod() === method.id
+                              "
+                            >
+                              <input
+                                type="radio"
+                                name="profile-resolution-method"
+                                [value]="method.id"
+                                [checked]="profileMethod() === method.id"
+                                (change)="selectProfileMethod(method.id)"
+                                [attr.data-og7]="'profile-method-' + method.id"
                               />
-                            }
+                              <openg7-admin-icon [name]="method.icon" />
+                              <span
+                                ><strong>{{
+                                  t('profile.methods.' + method.id + '.title')
+                                }}</strong
+                                ><small>{{
+                                  t(
+                                    'profile.methods.' +
+                                      method.id +
+                                      '.description'
+                                  )
+                                }}</small></span
+                              >
+                            </label>
                           }
-                          @if (step.id === 'media') {
-                            <openg7-media-review-workspace
-                              [contributionId]="journey.contributionId"
-                              [approvalShortcut]="true"
-                              [singleClickApproval]="sandbox.available()"
-                              [refreshToken]="journey"
-                              (workspaceRead)="mediaInventory.set($event)"
+                        </fieldset>
+                        <div
+                          class="profile-manual"
+                          [hidden]="profileMethod() !== 'manual'"
+                        >
+                          <a
+                            class="admin-button admin-button--primary"
+                            data-og7="profile-edit-identity"
+                            [routerLink]="['/admin/fundraiser/sponsors']"
+                            [queryParams]="{
+                              sponsorshipId: journey.contributionId,
+                              tab: 'identity'
+                            }"
+                            >{{ t('fixture.editIdentity') }}
+                            <openg7-admin-icon name="arrow"
+                          /></a>
+                        </div>
+                        <div
+                          id="sandbox-fixture-panel"
+                          class="simulation-fixture-panel"
+                          [hidden]="profileMethod() !== 'demo'"
+                        >
+                          <openg7-engine-sandbox-fixture />
+                        </div>
+                      </div>
+                    } @else {
+                      <span class="step-number">{{ index + 1 }}</span>
+                      <span
+                        class="step-beacon"
+                        data-og7="simulation-step-beacon"
+                        aria-hidden="true"
+                        ><openg7-status-light [tone]="stepTone(step)" /><span>{{
+                          mediaOk(step) || step.state === 'complete'
+                            ? '✓'
+                            : step.state === 'error'
+                              ? '×'
+                              : stepActivity(step) === 'attention'
+                                ? '!'
+                                : '·'
+                        }}</span></span
+                      >
+                      <div [class.media-step-copy]="step.id === 'media'">
+                        <strong>{{ stepTitle(step) }}</strong>
+                        @if (step.id === 'publication') {
+                          @if (
+                            stepActivity(step) === 'attention' ||
+                            stepActivity(step) === 'error'
+                          ) {
+                            <p
+                              role="status"
+                              data-og7="simulation-publication-action"
+                            >
+                              {{ reason(step.reason) }}
+                            </p>
+                          }
+                        } @else if (
+                          step.id !== 'payment' ||
+                          step.state !== 'complete' ||
+                          (step.reason !== 'payment_recorded' &&
+                            step.reason !== 'payment_confirmed')
+                        ) {
+                          <p>{{ reason(step.reason) }}</p>
+                        }
+                        @if (
+                          step.id === 'review' &&
+                          step.state !== 'complete' &&
+                          sandbox.available()
+                        ) {
+                          @if (flow.active()) {
+                            @if (flow.phase() === 'review') {
+                              <div
+                                data-og7="sandbox-inline-review"
+                                [attr.aria-busy]="decision()?.busy()"
+                              >
+                                <button
+                                  type="button"
+                                  class="admin-button admin-button--spaced"
+                                  data-og7="sandbox-inline-review-confirm"
+                                  [disabled]="
+                                    !decision()?.canReviewInline() ||
+                                    mediaApprovalBusy() ||
+                                    !!fixture()?.busy()
+                                  "
+                                  (click)="decision()?.review(true)"
+                                >
+                                  {{ t('decision.inlineReview') }}
+                                </button>
+                                @if (
+                                  decision()?.error() || decision()?.uncertain()
+                                ) {
+                                  <p role="alert">
+                                    {{ decision()?.reviewErrorMessage() }}
+                                  </p>
+                                }
+                              </div>
+                            }
+                          } @else {
+                            <openg7-engine-sandbox-decision
+                              [reviewContributionId]="journey.contributionId"
+                              [refreshToken]="decisionRefreshToken()"
                               [disabled]="
                                 sandbox.trackingFailed() ||
-                                flow.active() ||
+                                mediaApprovalBusy() ||
                                 flow.busy() ||
-                                flow.humanBusy() ||
                                 !!fixture()?.busy() ||
                                 !!fixture()?.commandPending()
                               "
-                              (changed)="sandbox.refreshJourney()"
-                              (busyChange)="mediaApprovalBusy.set($event)"
                             />
                           }
-                        </div>
-                        <span
-                          class="step-state"
-                          [attr.data-og7]="
-                            step.id === 'media'
-                              ? 'simulation-media-status'
-                              : step.id === 'review'
-                                ? 'simulation-review-status'
-                                : null
-                          "
-                          >{{ stepStatus(step) }}</span
-                        >
-                        @if (step.id === 'publication') {
-                          <openg7-engine-sandbox-publications
-                            [sandboxProvider]="sandbox.preflightProvider()"
-                            class="publication-step-workspace"
-                            [engineSnapshot]="engineSnapshot()"
-                            [now]="now()"
-                            [runtime]="runtime()"
+                        }
+                        @if (step.id === 'media') {
+                          <openg7-media-review-workspace
                             [contributionId]="journey.contributionId"
-                            [reference]="journey.reference"
+                            [approvalShortcut]="true"
+                            [singleClickApproval]="sandbox.available()"
                             [refreshToken]="journey"
+                            (workspaceRead)="mediaInventory.set($event)"
+                            [disabled]="
+                              sandbox.trackingFailed() ||
+                              flow.active() ||
+                              flow.busy() ||
+                              flow.humanBusy() ||
+                              !!fixture()?.busy() ||
+                              !!fixture()?.commandPending()
+                            "
+                            (changed)="sandbox.refreshJourney()"
+                            (busyChange)="mediaApprovalBusy.set($event)"
                           />
                         }
+                      </div>
+                      <span
+                        class="step-state"
+                        [attr.data-og7]="
+                          step.id === 'media'
+                            ? 'simulation-media-status'
+                            : step.id === 'review'
+                              ? 'simulation-review-status'
+                              : null
+                        "
+                        >{{ stepStatus(step) }}</span
+                      >
+                      @if (step.id === 'publication') {
+                        <openg7-engine-sandbox-publications
+                          (openRequested)="openPublication($event)"
+                          [sandboxProvider]="sandbox.preflightProvider()"
+                          class="publication-step-workspace"
+                          [engineSnapshot]="engineSnapshot()"
+                          [now]="now()"
+                          [runtime]="runtime()"
+                          [contributionId]="journey.contributionId"
+                          [reference]="journey.reference"
+                          [refreshToken]="journey"
+                        />
                       }
-                    </li>
-                  }
-                </ol>
-              </section>
-              <aside
-                class="simulation-result"
-                [attr.data-state]="resultState()"
-                [attr.aria-label]="t('console.result')"
-              >
-                <div class="result-beacon" aria-hidden="true">
-                  <openg7-admin-icon
-                    [name]="
-                      resultState() === 'complete'
-                        ? 'check'
-                        : resultState() === 'error' ||
-                            resultState() === 'blocked'
-                          ? 'warning'
-                          : resultState() === 'action_required'
-                            ? 'person'
-                            : 'clock'
-                    "
-                  />
-                </div>
-                <h3 data-og7="simulation-result-title">
-                  {{ t('console.results.' + resultState()) }}
-                </h3>
-                <p role="status" data-og7="simulation-situation">
-                  {{ t('situations.' + journey.state) }}
-                </p>
-                @if (flow.bound()) {
-                  <p>{{ t('fullFlow.phases.' + flow.phase()) }}</p>
+                    }
+                  </li>
                 }
-                <div
-                  class="simulation-evidence"
-                  data-og7="simulation-scenario-evidence"
-                >
-                  <p>
-                    {{
-                      t(
-                        flow.bound() && flow.phase() === 'complete'
-                          ? 'fullFlow.phases.complete'
-                          : 'console.unproven'
-                      )
-                    }}
-                  </p>
-                </div>
-                <small
-                  data-og7="sandbox-payment-state"
-                  data-state="confirmed"
-                  [attr.data-contribution-id]="journey.contributionId"
-                  >{{ t('confirmed') }}</small
-                >
-              </aside>
-            </div>
+              </ol>
+            </section>
           } @else {
             <p
               class="simulation-alert"
@@ -406,7 +394,12 @@
           }
           @if (journey.contributionType === 'sponsorship_interest') {
             <openg7-engine-sandbox-flow
-              [readFailed]="sandbox.trackingFailed()"
+              (openDecision)="decision()?.focus()"
+              [observedWorkshop]="
+                publications()?.tracking?.error()
+                  ? null
+                  : (publications()?.tracking?.workshop() ?? flow.workshop())
+              "
               [fixtureBusy]="
                 mediaApprovalBusy() || (fixture()?.commandPending() ?? false)
               "
@@ -415,30 +408,6 @@
         </section>
       } @else {
         <openg7-engine-simulation-configuration />
-      }
-      @if (sandbox.journey()) {
-        <section
-          class="simulation-process-overview"
-          [attr.aria-label]="t('console.reference')"
-        >
-          <h3>{{ t('console.reference') }}</h3>
-          <ol>
-            @for (stage of stages; track stage.id) {
-              <li>
-                <openg7-admin-icon [name]="stage.icon" />
-                <div>
-                  <strong>{{
-                    t('console.overview.' + stage.id + '.title')
-                  }}</strong
-                  ><small>{{
-                    t('console.overview.' + stage.id + '.detail')
-                  }}</small>
-                </div>
-              </li>
-            }
-          </ol>
-          <small>{{ t('console.referenceHelp') }}</small>
-        </section>
       }
     } @else {
       <section class="simulation-setup">
@@ -450,7 +419,7 @@
         <p>{{ t('openSandbox') }}</p>
       </section>
     }
-    <details class="simulation-documentation">
+    <details class="simulation-documentation" data-og7="simulation-help">
       <summary>
         <openg7-admin-icon name="info" /> {{ t('console.help') }}
       </summary>
@@ -473,7 +442,49 @@
     </details>
   </div>
 </section>
+@if (target(); as service) {
+  @defer (on immediate) {
+    <openg7-engine-publication-workspace
+      #workspace
+      data-og7="simulation-publication-workspace"
+      [target]="service"
+      [timing]="serviceTiming()"
+      [workshop]="publications()?.tracking?.workshop() ?? null"
+      [provider]="sandbox.preflightProvider()"
+      (changed)="publications()?.tracking?.workshop?.set($event)"
+      (deliveryChanged)="sandbox.refreshJourney()"
+      (siblingRequested)="openSibling($event)"
+      (returnRequested)="returnToEngines()"
+    />
+  } @placeholder {
+    <p role="status">{{ t('publications.loading') }}</p>
+  } @error {
+    <p role="alert">{{ t('publications.workspaceError') }}</p>
+  }
+}
 <ng-template #footer>
+  @if (target()) {
+    <div class="workspace-footer" data-og7="simulation-publication-footer">
+      <button
+        type="button"
+        class="admin-button"
+        data-og7="publication-simulation-return"
+        [disabled]="workspace()?.busy()"
+        (click)="returnToEngines()"
+      >
+        <span aria-hidden="true">←</span> {{ t('publications.backToEngines') }}
+      </button>
+      <ng-container
+        [ngTemplateOutlet]="
+          workspace()?.examination()?.decisionActions() ?? null
+        "
+      />
+    </div>
+  } @else {
+    <ng-container [ngTemplateOutlet]="simulationActions" />
+  }
+</ng-template>
+<ng-template #simulationActions>
   <div class="simulation-footer" data-og7="simulation-footer">
     @if (sandbox.journey()) {
       <div class="simulation-sync" role="status">
@@ -506,7 +517,7 @@
     @if (sandbox.available() && sandbox.journey()) {
       <nav class="simulation-actions" [attr.aria-label]="t('console.actions')">
         @if (!sandbox.trackingFailed()) {
-          @if (humanStep()) {
+          @if (flow.decisionPhase(); as phase) {
             <button
               type="button"
               class="admin-button simulation-primary"
@@ -514,13 +525,13 @@
               (click)="decision()?.focus()"
             >
               <openg7-admin-icon name="audit" />
-              {{ t('decision.open.' + flow.phase()) }}
+              {{ t('decision.open.' + phase) }}
             </button>
           }
           <button
             type="button"
             class="admin-button"
-            [class.simulation-primary]="!humanStep()"
+            [class.simulation-primary]="!flow.decisionPhase()"
             data-og7="simulation-open-dossier"
             (click)="sandbox.openDossier()"
           >

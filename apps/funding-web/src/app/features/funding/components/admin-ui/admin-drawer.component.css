@@ -98,6 +98,13 @@ dialog.industrial[open] {
 dialog.industrial.wide {
   width: min(90rem, calc(100% - 2rem));
 }
+dialog.industrial.expanded {
+  width: calc(100% - 2rem);
+  height: calc(100dvh - 2rem);
+}
+dialog.industrial.expanded > .body {
+  flex: 1 1 auto;
+}
 .industrial > header {
   position: relative;
   flex-shrink: 0;

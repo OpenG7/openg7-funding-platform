@@ -8,7 +8,16 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
-import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
+import {
+  serviceReceipt,
+  webBody
+} from './support/preparation-receipts-fixtures.js';
+import {
+  engineRoomFixture,
+  engineSponsorId,
+  engineDeliveryId,
+  engineSnapshot
+} from './support/engine-room.js';
 
 const ids = Array.from(
   { length: 5 },
@@ -442,6 +451,218 @@ async function fixture(
 }
 
 export function registerSandboxPublicationShortcutsTests() {
+  for (const [locale, width] of [
+    ['fr-CA', 1440],
+    ['fr-CA', 390],
+    ['en', 390]
+  ] as const) {
+    test(`Engine workspace reviews siblings and protects edits in ${locale} at ${width}`, async ({
+      page
+    }, info) => {
+      const { panel, writes } = await fixture(page, locale, width, {
+        calendar: calendarSlots()
+      });
+      const url = page.url();
+      if (width === 390) await page.setViewportSize({ width, height: 844 });
+      const siblings = [ids[4], ids[0]];
+      await page.route('**/api/admin/preflight/work-sessions*', (route) => {
+        expect(route.request().method()).toBe('GET');
+        return route.fulfill({
+          json: { current: null, recent: [], command: null }
+        });
+      });
+      await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
+        route.fulfill({
+          json: {
+            contributionId: engineSponsorId,
+            revision: 'synthetic-media-v1',
+            assets: [],
+            preparationObligations: [],
+            preparationAssignments: [],
+            rules: [],
+            batches: [],
+            writable: false
+          }
+        })
+      );
+      await page.route(
+        '**/api/admin/sponsorships/preparation/service?*',
+        (route) => {
+          const params = new URL(route.request().url()).searchParams;
+          expect(params.get('sponsorshipId')).toBe(engineSponsorId);
+          const index = siblings.indexOf(params.get('obligationId')!);
+          const receipt = serviceReceipt(index, engineSponsorId, siblings);
+          return route.fulfill({
+            json: { ...receipt, draft: { ...receipt.draft, status: 'draft' } }
+          });
+        }
+      );
+      const opener = panel
+        .locator('[data-og7="sandbox-publication-shortcut"]')
+        .last();
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      const workspace = page.locator(
+        '[data-og7="simulation-publication-workspace"]'
+      );
+      const footer = page.locator('[data-og7="simulation-publication-footer"]');
+      await expect(
+        workspace.locator('[data-og7="examination-preview"]')
+      ).toContainText(webBody);
+      await expect(
+        footer.locator('[data-og7="examination-approve"]')
+      ).toBeEnabled();
+      await expect(
+        footer.locator('[data-og7="examination-reject"]')
+      ).toBeEnabled();
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await expect(page).toHaveURL(url);
+      await footer.locator('[data-og7="examination-approve"]').click();
+      await expect(page.locator('[data-og7="confirm-action"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await workspace.locator('[data-og7="examination-next"]').click();
+      await expect(
+        workspace.locator('[data-og7="examination-preview"]')
+      ).toContainText('Facebook');
+      await expect(
+        workspace.locator('[data-og7="simulation-service-time"]')
+      ).toHaveAttribute('data-og7-id', ids[0]);
+      await expect(
+        footer.locator('[data-og7="examination-correction"]')
+      ).toBeInViewport();
+      const body = page.locator('[data-og7="admin-drawer-content"]:visible');
+      expect(
+        await body.evaluate(
+          (element) => element.scrollWidth - element.clientWidth
+        )
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath('service.png') });
+      await footer.locator('[data-og7="examination-correction"]').click();
+      await expect(
+        workspace.locator('[data-og7="examination-reason"]')
+      ).toBeFocused();
+      await workspace.locator('[data-og7="examination-previous"]').click();
+      await workspace
+        .locator('[data-og7="examination-unsaved-discard"]')
+        .click();
+      await expect(
+        workspace.locator('[data-og7="examination-preview"]')
+      ).toContainText(webBody);
+      await workspace.locator('[data-og7="examination-next"]').click();
+      await workspace
+        .locator('[data-og7="examination-section"][data-og7-id="text"]')
+        .click();
+      const editor = workspace.locator('[data-og7="examination-draft-body"]');
+      await editor.fill('Texte synthétique modifié');
+      await page.keyboard.press('Escape');
+      await expect(
+        workspace.locator('[data-og7="examination-unsaved-dialog"]')
+      ).toBeVisible();
+      await workspace
+        .locator('[data-og7="examination-unsaved-cancel"]')
+        .click();
+      await expect(editor).toHaveValue('Texte synthétique modifié');
+      await footer
+        .locator('[data-og7="publication-simulation-return"]')
+        .click();
+      await workspace
+        .locator('[data-og7="examination-unsaved-discard"]')
+        .click();
+      await expect(opener).toBeFocused();
+      await expect(opener).toBeInViewport();
+      await expect(page).toHaveURL(url);
+      expect(writes).toEqual([]);
+    });
+  }
+
+  test('Engine workspace opens the exact slot and only a matching simulated delivery', async ({
+    page
+  }, info) => {
+    const { panel, writes, state } = await fixture(page, 'fr-CA', 1440, {
+      calendar: calendarSlots()
+    });
+    const url = page.url();
+    const first = panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .first();
+    const workspace = page.locator(
+      '[data-og7="simulation-publication-workspace"]'
+    );
+    await first.click();
+    await expect(
+      workspace.locator('[data-og7="calendar-obligation"]')
+    ).toHaveAttribute('data-og7-id', ids[0]);
+    await page.keyboard.press('Escape');
+    await expect(first).toBeFocused();
+    const scheduledAt = '2030-03-11T16:00:00Z';
+    state.publications = [
+      {
+        id: 'draft',
+        deliveryId: engineDeliveryId,
+        obligationId: ids[0],
+        channel: 'facebook',
+        target: 'openg7',
+        status: 'draft',
+        batchStatus: null,
+        slotStatus: null,
+        deliveryMode: 'mock',
+        deliveryStatus: 'draft',
+        scheduledAt,
+        publishedAt: null
+      }
+    ];
+    state.workflow.set(ids[0], {
+      reason: 'publication_authorization_required',
+      deliveryId: engineDeliveryId,
+      scheduledAt
+    });
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    await expect(first).toHaveAttribute('href', /automation\?/);
+    const publications = engineSnapshot().publications;
+    let mode = 'live';
+    const mediaReads: string[] = [];
+    await page.route('**/api/admin/publication-automation/media?*', (route) => {
+      mediaReads.push(
+        new URL(route.request().url()).searchParams.get('deliveryId')!
+      );
+      return route.fulfill({ json: [] });
+    });
+    await page.route('**/api/admin/publication-automation?*', (route) => {
+      expect(route.request().method()).toBe('GET');
+      expect(
+        new URL(route.request().url()).searchParams.get('sponsorshipId')
+      ).toBe(engineSponsorId);
+      return route.fulfill({
+        json: {
+          ...publications,
+          deliveries: publications.deliveries.map((job) => ({ ...job, mode }))
+        }
+      });
+    });
+    await first.click();
+    await expect(workspace.getByRole('alert')).toContainText(
+      'Aucun envoi simulé'
+    );
+    await expect(
+      workspace.locator('[data-og7="publication-review-layout"]')
+    ).toHaveCount(0);
+    expect(mediaReads).toEqual([]);
+    mode = 'mock';
+    await workspace.getByRole('button', { name: 'Relire l’envoi' }).click();
+    await expect(
+      workspace.locator('[data-og7="publication-review-layout"]')
+    ).toBeVisible();
+    await expect(page.locator('dialog[open]')).toHaveCount(1);
+    await expect.poll(() => mediaReads).toEqual([engineDeliveryId]);
+    await expect(workspace.getByRole('alert')).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('delivery.png') });
+    await page.keyboard.press('Escape');
+    await expect(first).toBeFocused();
+    await expect(page).toHaveURL(url);
+    expect(writes).toEqual([]);
+  });
+
   test('Sandbox publication shortcuts distinguish the proposed and reserved times from authorization and delivery', async ({
     page
   }, info) => {

@@ -6,15 +6,24 @@
     >{{ sponsor.name }}</a
   >
 </ng-template>
-<openg7-admin-drawer
-  [opened]="!!c.selected() || (canWrite() && c.composing())"
-  [title]="'admin.publicationAutomation.preview' | translate"
-  [closeLabel]="'admin.publicationAutomation.close' | translate"
-  [busy]="c.busy()"
-  [wide]="true"
-  [fixedFooter]="true"
-  (closed)="c.requestClose()"
->
+@if (embedded()) {
+  <ng-container [ngTemplateOutlet]="reviewBody" />
+  <ng-container [ngTemplateOutlet]="reviewActions" />
+} @else {
+  <openg7-admin-drawer
+    [opened]="!!c.selected() || (canWrite() && c.composing())"
+    [title]="'admin.publicationAutomation.preview' | translate"
+    [closeLabel]="'admin.publicationAutomation.close' | translate"
+    [busy]="c.busy()"
+    [wide]="true"
+    [fixedFooter]="true"
+    (closed)="c.requestClose()"
+  >
+    <ng-container [ngTemplateOutlet]="reviewBody" />
+    <ng-container adminDrawerFooter [ngTemplateOutlet]="reviewActions" />
+  </openg7-admin-drawer>
+}
+<ng-template #reviewBody>
   @if (c.selected() || c.composing()) {
     @if (navigationNotice()) {
       <p role="status" data-og7="publication-navigation-notice">
@@ -695,8 +704,9 @@
       }
     </section>
   }
+</ng-template>
+<ng-template #reviewActions>
   <footer
-    adminDrawerFooter
     class="review-footer"
     data-og7="publication-review-footer"
     [hidden]="!canWrite() || !c.editing() || previewExpanded()"
@@ -737,4 +747,4 @@
       }
     }
   </footer>
-</openg7-admin-drawer>
+</ng-template>

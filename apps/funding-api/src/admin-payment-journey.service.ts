@@ -115,10 +115,16 @@ export function buildPaymentJourney(
           target: 'contribution-detail'
         }
       ];
+  // Website authorization opens the media tab but belongs to the publication
+  // milestone, even when a social delivery is the workflow's current action.
+  const publicationAction =
+    dossier?.publicationWorkflow &&
+    (dossier.next.tab === 'publication' ||
+      dossier.next.reason === 'website_publication_required');
   if (
     dossier &&
     dossier.next.reason !== 'complete' &&
-    !(dossier.next.tab === 'publication' && dossier.publicationWorkflow) &&
+    !publicationAction &&
     !(
       unsent &&
       ['email_failed', 'email_uncertain'].includes(dossier.next.reason)

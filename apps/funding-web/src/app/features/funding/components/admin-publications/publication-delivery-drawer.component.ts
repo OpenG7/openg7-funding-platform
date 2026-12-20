@@ -49,6 +49,7 @@ import { PublicationDeliverySecondaryActionsComponent } from './publication-deli
   ]
 })
 export class PublicationDeliveryDrawerComponent {
+  readonly embedded = input(false);
   readonly controller = input.required<PublicationDeliveryController>();
   readonly navigationNotice = input('');
   private readonly navigation = inject(AdminPublicationNavigationService);

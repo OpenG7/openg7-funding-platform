@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   TemplateRef,
   afterNextRender,
   afterRenderEffect,
@@ -12,6 +13,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild
 } from '@angular/core';
@@ -22,6 +24,8 @@ import type {
   AdminPaymentJourneyStep
 } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
+import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
@@ -33,7 +37,12 @@ import { EngineSandboxFlowComponent } from './engine-sandbox-flow.component.js';
 import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.component.js';
 import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
-import { EngineSandboxPublicationsComponent } from './engine-sandbox-publications.component.js';
+import { EnginePublicationWorkspaceComponent } from './engine-publication-workspace.component.js';
+import {
+  EngineSandboxPublicationsComponent,
+  type SandboxPublicationRequest,
+  type SandboxPublicationTarget
+} from './engine-sandbox-publications.component.js';
 
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
@@ -49,7 +58,8 @@ import { EngineSandboxPublicationsComponent } from './engine-sandbox-publication
     EngineSandboxFlowComponent,
     EngineSandboxFixtureComponent,
     EngineSandboxDecisionComponent,
-    EngineSandboxPublicationsComponent
+    EngineSandboxPublicationsComponent,
+    EnginePublicationWorkspaceComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: [
@@ -66,6 +76,115 @@ export class EngineSimulationLabComponent {
   readonly flow = inject(AdminSandboxFlowService);
   private readonly i18n = inject(FundingI18nService);
   private readonly document = inject(DOCUMENT);
+  private readonly admin = inject(FundingAdminService);
+  private readonly injector = inject(Injector);
+  readonly publications = viewChild(EngineSandboxPublicationsComponent);
+  readonly workspace =
+    viewChild<EnginePublicationWorkspaceComponent>('workspace');
+  private readonly workspaceContext = computed(() => {
+    const source = this.publications();
+    if (
+      !source ||
+      ['session', 'forbidden', 'not_found'].includes(source.tracking.error())
+    )
+      return null;
+    return [
+      fundingAdminIdentityKey(this.admin),
+      this.sandbox.journey()?.contributionId,
+      this.sandbox.preflightProvider()
+    ].join(':');
+  });
+  readonly target = linkedSignal<
+    string | null,
+    SandboxPublicationTarget | null
+  >({
+    source: this.workspaceContext,
+    computation: () => null
+  });
+  readonly serviceTiming = computed(() => {
+    const target = this.target();
+    return (
+      this.publications()
+        ?.cards()
+        .find((card) => card.row.obligation.id === target?.obligationId)
+        ?.timing ?? null
+    );
+  });
+  readonly workspaceTitle = computed(() => {
+    const target = this.target();
+    if (!target) return null;
+    return this.t(
+      'publications.' +
+        (target.kind === 'examination'
+          ? 'examine'
+          : target.kind === 'calendar'
+            ? 'openCalendar'
+            : 'deliveryTitle')
+    );
+  });
+  private origin?: {
+    opener: HTMLElement;
+    body: HTMLElement;
+    scrollTop: number;
+  };
+
+  openPublication({ target, opener }: SandboxPublicationRequest): void {
+    const body = opener.closest<HTMLElement>(
+      '[data-og7="admin-drawer-content"]'
+    );
+    if (
+      !body ||
+      !this.workspaceContext() ||
+      this.target() ||
+      target.contributionId !== this.sandbox.journey()?.contributionId
+    )
+      return;
+    this.origin = { opener, body, scrollTop: body.scrollTop };
+    this.target.set(target);
+    this.focusPublication();
+  }
+
+  openSibling(obligationId: string): void {
+    const target = this.target();
+    if (target?.kind !== 'examination') return;
+    this.target.set({ ...target, obligationId });
+    this.focusPublication();
+  }
+
+  private focusPublication(): void {
+    afterNextRender(
+      () => {
+        const body = this.origin?.body;
+        if (!body || !this.target()) return;
+        body.scrollTop = 0;
+        body.focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+  }
+
+  async returnToEngines(): Promise<void> {
+    const target = this.target();
+    if (!target || !(await this.canLeave()) || target !== this.target()) return;
+    const origin = this.origin;
+    this.origin = undefined;
+    this.target.set(null);
+    afterNextRender(
+      () => {
+        if (!origin || this.target()) return;
+        const { opener, body, scrollTop } = origin;
+        body.scrollTop = scrollTop;
+        (opener.isConnected ? opener : body).focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+    void this.sandbox.refreshJourney();
+  }
+
+  async canLeave(): Promise<boolean> {
+    return this.workspace()?.canLeave() ?? true;
+  }
+
   readonly percent = computed(() => {
     const journey = this.sandbox.journey();
     return journey && journey.total > 0
@@ -137,28 +256,13 @@ export class EngineSimulationLabComponent {
     viewChild<ElementRef<HTMLElement>>('profileHeading');
   readonly fixture = viewChild(EngineSandboxFixtureComponent);
   readonly decision = viewChild(EngineSandboxDecisionComponent);
-  readonly humanStep = computed(
-    () =>
-      this.flow.bound() &&
-      this.flow.active() &&
-      ['review', 'adoption', 'calendar', 'authorization'].includes(
-        this.flow.phase()
-      )
-  );
-  readonly stages = [
-    { id: 'payment', icon: 'invoices' },
-    { id: 'preparation', icon: 'settings' },
-    { id: 'review', icon: 'audit' },
-    { id: 'delivery', icon: 'send' }
-  ] as const;
   readonly resultState = computed(() => {
     const journey = this.sandbox.journey();
     if (!journey) return 'ready';
     if (this.flow.bound()) {
       const phase = this.flow.phase();
       if (['uncertain', 'unavailable'].includes(phase)) return 'error';
-      if (['review', 'adoption', 'calendar', 'authorization'].includes(phase))
-        return 'action_required';
+      if (this.flow.decisionPhase()) return 'action_required';
       if (phase === 'paused') return 'paused';
     }
     if (journey.steps.some((step) => step.state === 'error')) return 'error';
@@ -207,6 +311,8 @@ export class EngineSimulationLabComponent {
     return 'unknown';
   }
   stepStatus(step: AdminPaymentJourneyStep): string {
+    if (step.id === 'payment' && step.state === 'complete')
+      return this.t('confirmed');
     if (step.id === 'review' && this.decision()?.busy())
       return this.t('decision.processing');
     return this.mediaOk(step)

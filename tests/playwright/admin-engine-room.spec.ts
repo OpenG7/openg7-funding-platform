@@ -8,6 +8,7 @@ import type {
 import { samePublicationFeedSettings } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { proposal as workshopProposal } from './publication-workshop.ui.js';
 import { reliabilityFixture } from './publication-reliability.ui.js';
 import { moderationFixture, completeModeration } from './support/moderation.js';
 import { sandboxPaymentFixtures } from './support/sandbox-payment.fixtures.js';
@@ -31,6 +32,7 @@ for (const locale of ['fr-CA', 'en'])
       ? [
           'observe',
           'cohere',
+          'adoption',
           'approve',
           'lost',
           'blocked',
@@ -51,6 +53,7 @@ for (const locale of ['fr-CA', 'en'])
       : [
           'observe',
           'cohere',
+          'adoption',
           'media',
           'media-empty',
           'media-approved',
@@ -66,6 +69,7 @@ for (const locale of ['fr-CA', 'en'])
       page
     }, info) => {
       const { writes } = await engineRoomFixture(page, 'cookie');
+      const cohere = scenario === 'cohere' || scenario === 'adoption';
       const inlineReview = scenario.startsWith('inline-');
       let reviewApproved = false;
       await page.addInitScript((language) => {
@@ -98,7 +102,7 @@ for (const locale of ['fr-CA', 'en'])
             enabled: true,
             stripeBasePath: '/__sandbox/stripe',
             preflight: true,
-            ...(scenario === 'cohere' ? { preflightProvider: 'cohere' } : {})
+            ...(cohere ? { preflightProvider: 'cohere' } : {})
           }
         })
       );
@@ -134,7 +138,7 @@ for (const locale of ['fr-CA', 'en'])
               completed: 2,
               total: 7,
               steps: [
-                ...(scenario === 'publication-link'
+                ...(scenario === 'publication-link' || cohere
                   ? [
                       {
                         id: 'publication',
@@ -723,13 +727,42 @@ for (const locale of ['fr-CA', 'en'])
         return;
       }
       const full = lab.locator('[data-og7="sandbox-full-flow"]');
-      if (scenario === 'cohere') {
-        await expect(
-          full.getByRole('checkbox', { name: /Cohere/ })
-        ).toBeVisible();
-        await expect(full).toContainText(
-          locale === 'en' ? 'may incur charges' : 'peuvent être facturés'
+      const scenarios = full.locator('[data-og7="sandbox-scenarios-toggle"]');
+      await expect(scenarios).toHaveText(
+        locale === 'en' ? 'Test scenarios' : 'Scénarios de test'
+      );
+      await expect(
+        lab.locator('[data-og7="simulation-scenario-evidence"]')
+      ).toHaveCount(0);
+      const brief = full.locator('[data-og7="sandbox-scenario"]');
+      const consent = brief.locator('[data-og7="sandbox-flow-accept"]');
+      const start = brief.locator('[data-og7="sandbox-flow-start"]');
+      await expect(consent).toBeVisible();
+      await expect(consent).not.toBeChecked();
+      await expect(start).toBeDisabled();
+      await expect(brief).toContainText('15 CAD');
+      await expect(brief).toContainText('Facebook');
+      await expect(brief).toContainText('LinkedIn');
+      await expect(consent).toHaveAccessibleDescription(
+        locale === 'en' ? /authorize each delivery/ : /autorisez chaque envoi/
+      );
+      expect(
+        await brief.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      ).toBe(true);
+      expect(commands).toBe(0);
+      if (cohere) {
+        await expect(consent).toHaveAccessibleName(/Cohere/);
+        await expect(consent).toHaveAccessibleDescription(
+          locale === 'en' ? /may incur charges/ : /peuvent être facturés/
         );
+        await expect(
+          brief.locator('[data-og7="sandbox-flow-notice"]')
+        ).toBeVisible();
+        await brief.screenshot({
+          path: info.outputPath('scenario-cohere.png')
+        });
+        await consent.check();
+        await expect(start).toBeEnabled();
         approved = true;
         const provenance = {
           provider: 'cohere',
@@ -749,13 +782,14 @@ for (const locale of ['fr-CA', 'en'])
                 contributionId: engineSponsorId,
                 enabled: true,
                 canPrepare: false,
-                canAdopt: false,
+                canAdopt: scenario === 'adoption',
                 sourceVersion: 1,
                 history: [],
                 proposal: {
-                  adoptedAt: '2026-01-01T00:00:00Z',
-                  provenance,
-                  editorialPreparation: { publicationAuthorized: false }
+                  ...workshopProposal(true),
+                  adoptedAt:
+                    scenario === 'adoption' ? null : '2026-01-01T00:00:00Z',
+                  provenance
                 },
                 calendarAi: {
                   available: true,
@@ -786,15 +820,108 @@ for (const locale of ['fr-CA', 'en'])
               }
             })
         );
+        await page.locator('[data-og7="simulation-refresh"]').click();
+        await expect(brief).toContainText(
+          locale === 'en'
+            ? 'Time slots already proposed'
+            : 'Créneaux déjà proposés'
+        );
+        await expect(brief).toContainText(
+          locale === 'en'
+            ? 'without calling Cohere again'
+            : 'sans relancer Cohere'
+        );
+        await expect(consent).not.toBeChecked();
+        await expect(start).toBeDisabled();
+        await expect(consent).not.toHaveAccessibleName(/Cohere/);
+        await expect(start).toHaveAccessibleName(
+          locale === 'en' ? 'Continue simulation' : 'Continuer la simulation'
+        );
+      } else {
+        await expect(brief).not.toContainText('Cohere');
+        await expect(consent).toHaveAccessibleDescription(
+          locale === 'en' ? /are simulated/ : /sont simulés/
+        );
       }
-      await expect(
-        full.locator('[data-og7="sandbox-flow-start"]')
-      ).toBeDisabled();
-      await full.locator('[data-og7="sandbox-flow-accept"]').check();
-      await full.locator('[data-og7="sandbox-flow-start"]').focus();
+      await consent.press('Space');
+      await expect(start).toBeEnabled();
+      if (cohere || scenario === 'observe') {
+        await brief.screenshot({ path: info.outputPath('scenario-ready.png') });
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="sandbox-scenario"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+      }
+      await start.focus();
       await page.keyboard.press('Enter');
       const status = full.locator('[data-og7="sandbox-flow-state"]');
-      if (scenario === 'cohere') {
+      const guide = full.locator('[data-og7="sandbox-guide"]');
+      const openDecision = guide.locator('[data-og7="sandbox-guide-open"]');
+      if (scenario === 'adoption') {
+        await expect(status).toHaveAttribute('data-state', 'adoption');
+        await expect(status.getByRole('heading')).toHaveText(
+          locale === 'en' ? 'Texts ready for review' : 'Textes à valider'
+        );
+        const summary = guide.locator('[data-og7="sandbox-flow-summary"]');
+        const toggle = summary.locator('summary');
+        await expect(summary).not.toHaveAttribute('open');
+        await expect(toggle).toContainText('3 / 7');
+        await expect(guide.getByRole('progressbar')).toHaveAttribute(
+          'aria-valuenow',
+          '42'
+        );
+        await expect(
+          guide.locator('[data-og7="sandbox-flow-pause"]')
+        ).toHaveAccessibleDescription(
+          locale === 'en' ? /remain scheduled/ : /restent programmés/
+        );
+        expect(
+          await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        await guide.screenshot({ path: info.outputPath('guide-adoption.png') });
+        await toggle.press('Enter');
+        await expect(summary.locator('li[aria-current="step"]')).toHaveCount(1);
+        await expect(summary.locator('li[data-state="complete"]')).toHaveCount(
+          3
+        );
+        await expect(summary.locator('li').nth(3)).toHaveAttribute(
+          'aria-current',
+          'step'
+        );
+        await summary.screenshot({ path: info.outputPath('guide-steps.png') });
+        expect(
+          (
+            await new AxeBuilder({ page })
+              .include('[data-og7="sandbox-guide"]')
+              .analyze()
+          ).violations
+        ).toEqual([]);
+        await toggle.press('Space');
+        await expect(summary).not.toHaveAttribute('open');
+        const help = lab.locator('[data-og7="simulation-help"]');
+        await help.locator('summary').press('Enter');
+        await expect(help.locator('p').first()).toBeVisible();
+        await help.locator('summary').press('Space');
+        await expect(help).not.toHaveAttribute('open');
+        const before = page.url();
+        await openDecision.press('Enter');
+        await expect(
+          lab.locator('[data-og7="sandbox-decision"]')
+        ).toBeFocused();
+        await expect(page).toHaveURL(before);
+        expect(commands).toBe(0);
+        expect(
+          writes.filter(
+            (url) =>
+              url.includes('publication-workshop') || url.includes('calendar')
+          )
+        ).toEqual([]);
+        return;
+      }
+      if (cohere) {
         await expect(status).toHaveAttribute('data-state', 'calendar');
         const panel = lab.locator('[data-og7="sandbox-decision"]');
         await expect(
@@ -804,11 +931,30 @@ for (const locale of ['fr-CA', 'en'])
         await expect(replan).toHaveCount(2);
         await replan.first().press('Enter');
         await expect(page.locator('[data-og7="confirm-action"]')).toBeVisible();
+        await expect(page.locator('openg7-admin-confirmation')).toContainText(
+          locale === 'en'
+            ? 'new call to Cohere may incur charges'
+            : 'nouvel appel à Cohere peut être facturé'
+        );
+        expect(
+          writes.filter(
+            (url) =>
+              url.includes('publication-workshop') || url.includes('calendar')
+          )
+        ).toEqual([]);
         expect(commands).toBe(0);
         return;
       }
       await expect(status).toHaveAttribute('data-state', 'review');
       await expect(status).toBeFocused();
+      await expect(
+        lab.locator('[data-og7="simulation-scenario-evidence"]')
+      ).toContainText('0 / 2');
+      await expect(brief).toBeHidden();
+      await expect(status).toBeVisible();
+      await expect(
+        full.locator('[data-og7="sandbox-flow-pause"]')
+      ).toBeVisible();
       await expect(
         full.locator('[data-og7="sandbox-flow-steps"] li')
       ).toHaveCount(7);
@@ -917,10 +1063,15 @@ for (const locale of ['fr-CA', 'en'])
           lab.locator('[data-og7="simulation-tracking-error"]')
         ).toBeVisible();
         await expect(status).toHaveAttribute('data-state', 'unavailable');
+        await expect(openDecision).toHaveCount(0);
+        await expect(guide.getByRole('progressbar')).toHaveCount(0);
         await expect(
           full.locator('[data-og7="sandbox-flow-steps"]')
         ).toHaveCount(0);
         await expect(lab.locator('progress')).toHaveCount(0);
+        await expect(
+          lab.locator('[data-og7="simulation-scenario-evidence"]')
+        ).toHaveCount(0);
         await expect(
           page.locator('[data-og7="sandbox-flow-human-action"]')
         ).toHaveCount(0);
@@ -930,6 +1081,9 @@ for (const locale of ['fr-CA', 'en'])
         await page.keyboard.press('Enter');
         await expect(status).toHaveAttribute('data-state', 'paused');
         await expect(status).toBeFocused();
+        await expect(
+          full.locator('[data-og7="sandbox-flow-start"]')
+        ).toBeVisible();
         await expect(
           full.locator('[data-og7="sandbox-flow-start"]')
         ).toBeDisabled();
@@ -1239,6 +1393,29 @@ for (const locale of ['fr-CA', 'en']) {
       expect(providerCalls).toEqual([]);
       const timeline = lab.locator('[data-og7="simulation-timeline"]');
       await expect(timeline.locator(':scope > li')).toHaveCount(3);
+      const paymentStep = timeline.locator(':scope > li').first();
+      await expect(
+        paymentStep.locator('[data-og7="status-light"]')
+      ).toHaveAttribute('data-tone', 'ready');
+      await expect(
+        paymentStep.locator('[data-og7="simulation-step-beacon"]')
+      ).toContainText('✓');
+      await expect(
+        lab.locator('[data-og7="simulation-result-title"]')
+      ).toHaveCount(0);
+      await expect(
+        lab.locator('[data-og7="simulation-scenario-evidence"]')
+      ).toHaveCount(0);
+      const scenarios = lab.locator('[data-og7="sandbox-scenarios-toggle"]');
+      const brief = lab.locator('[data-og7="sandbox-scenario"]');
+      await expect(brief).toBeVisible();
+      await scenarios.press('Enter');
+      await expect(brief).toBeHidden();
+      await expect(
+        lab.getByRole('heading', {
+          name: /Aperçu du processus|Process overview/
+        })
+      ).toHaveCount(0);
       await expect(lab.locator('progress')).toHaveAttribute('value', '1');
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
@@ -1261,6 +1438,9 @@ for (const locale of ['fr-CA', 'en']) {
       await expect(lab.locator('progress')).toHaveAttribute('value', '2', {
         timeout: 10000
       });
+      await expect(brief).toBeHidden();
+      await scenarios.press('Space');
+      await expect(brief).toBeVisible();
       await expect(
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('66 %');
@@ -1281,6 +1461,11 @@ for (const locale of ['fr-CA', 'en']) {
       responsibility = 'admin';
       await page.locator('[data-og7="simulation-refresh"]').click();
       await expect(publication).toHaveAttribute('data-activity', 'attention');
+      await expect(
+        publication.locator('[data-og7="simulation-publication-action"]')
+      ).toContainText(
+        locale === 'en' ? 'review the content' : 'vérifier le contenu'
+      );
       await expect(timeline.locator('[aria-current]')).toHaveCount(0);
       publicationState = 'error';
       publicationReason = 'publication_failed';
@@ -1478,9 +1663,7 @@ for (const locale of ['fr-CA', 'en'])
       ).toHaveText(locale === 'en' ? 'Journey finished' : 'Parcours terminé');
       await expect(
         lab.locator('[data-og7="simulation-scenario-evidence"]')
-      ).toContainText(
-        locale === 'en' ? 'scenario not confirmed' : 'scénario non confirmé'
-      );
+      ).toHaveCount(0);
       await expect(
         lab.locator('[data-og7="simulation-timeline"] > li')
       ).toHaveCount(2);

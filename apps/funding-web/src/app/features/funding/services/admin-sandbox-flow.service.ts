@@ -11,6 +11,7 @@ import {
   publicationFeedSettingsSnapshot,
   calendarAiObligationState,
   matchesSandboxAi,
+  type CalendarAiObservation,
   type PublicationAutomationState,
   type PublicationDelivery,
   type PublicationFeedId,
@@ -21,6 +22,7 @@ import {
 import { FundingAdminService } from './funding-admin.service.js';
 import { AdminSandboxService } from './admin-sandbox.service.js';
 
+type ScenarioConsent = 'mock' | 'cohere' | 'reuse';
 type Phase =
   | 'idle'
   | 'profile'
@@ -71,12 +73,21 @@ export class AdminSandboxFlowService {
   readonly busy = signal(false);
   readonly humanBusy = signal(false);
   readonly active = signal(false);
-  readonly accepted = signal(false);
+  readonly accepted = signal<ScenarioConsent | null>(null);
   readonly checkpoint = signal<Checkpoint | null>(null);
   readonly workshop = signal<PublicationWorkshopState | null>(null);
   readonly deliveries = signal<readonly PublicationDelivery[]>([]);
-  readonly calendarReservations = computed(() => {
-    const observation = this.workshop()?.calendarAi;
+  readonly deliveryGoal = feeds.length;
+  readonly confirmedDeliveries = computed(
+    () =>
+      this.deliveries().filter(
+        (job) =>
+          job.status === 'published' &&
+          job.mode === 'mock' &&
+          !!job.externalPostId
+      ).length
+  );
+  private individualSlots(observation: CalendarAiObservation | undefined) {
     const ids = new Set(
       observation?.jobs.flatMap(
         (job) =>
@@ -88,16 +99,45 @@ export class AdminSandboxFlowService {
       .map((id) => calendarAiObligationState(observation, id))
       .filter(
         (s) =>
-          s.state === 'reserved' &&
-          s.job &&
+          (s.state === 'reserved' || s.state === 'ready') &&
+          !!s.job &&
+          s.job.contributionId === this.sandbox.journey()?.contributionId &&
           matchesSandboxAi(
             this.sandbox.preflightProvider(),
             s.slot?.reservation?.provenance ?? s.job
           ) &&
-          s.slot?.publicationFormat === 'individual_text' &&
-          s.slot?.reservation
+          s.slot?.publicationFormat === 'individual_text'
       );
-  });
+  }
+  readonly calendarReservations = computed(() =>
+    this.individualSlots(this.workshop()?.calendarAi).filter(
+      (s) => s.state === 'reserved' && s.slot?.reservation
+    )
+  );
+
+  /** Use only the displayed dossier's current schedule to narrow the launch consent. */
+  launchMode(observed: PublicationWorkshopState | null): ScenarioConsent {
+    if (this.sandbox.preflightProvider() !== 'cohere') return 'mock';
+    if (
+      !observed ||
+      observed.contributionId !== this.sandbox.journey()?.contributionId ||
+      !observed.calendarAi?.available ||
+      observed.calendarAi.partial
+    )
+      return 'cohere';
+    const slots = this.individualSlots(observed.calendarAi);
+    const existing = feeds.every((feed) =>
+      slots.some(
+        ({ slot, job, state }) =>
+          slot?.feedId === feed &&
+          (job?.sourceVersion == null ||
+            job.sourceVersion === observed.sourceVersion) &&
+          (state === 'reserved' ||
+            (!slot.expired && Date.parse(slot.startsAt) > Date.now()))
+      )
+    );
+    return existing ? 'reuse' : 'cohere';
+  }
   private readonly profileReady = signal(false);
   private readonly reviewReady = signal(false);
   private readonly adopted = computed(() => {
@@ -124,6 +164,23 @@ export class AdminSandboxFlowService {
       this.checkpoint()?.contributionId ===
         this.sandbox.journey()?.contributionId && !!this.checkpoint()
   );
+  /** The guide and both shortcuts must point to a decision that can be shown. */
+  readonly decisionPhase = computed(() => {
+    if (
+      !this.bound() ||
+      !this.active() ||
+      !this.eligible() ||
+      this.sandbox.trackingFailed()
+    )
+      return null;
+    const phase = this.phase();
+    return phase === 'review' ||
+      phase === 'adoption' ||
+      phase === 'calendar' ||
+      phase === 'authorization'
+      ? phase
+      : null;
+  });
   private readonly calendarReady = computed(() =>
     feeds.every((feed) =>
       this.calendarReservations().some((s) => s.slot?.feedId === feed)
@@ -146,20 +203,15 @@ export class AdminSandboxFlowService {
     {
       id: 'delivery',
       done:
-        this.deliveries().length === feeds.length &&
-        this.deliveries().every(
-          (job) =>
-            job.status === 'published' &&
-            job.mode === 'mock' &&
-            !!job.externalPostId
-        )
+        this.deliveries().length === this.deliveryGoal &&
+        this.confirmedDeliveries() === this.deliveryGoal
     }
   ]);
+  readonly completedSteps = computed(
+    () => this.steps().filter((step) => step.done).length
+  );
   readonly percent = computed(() =>
-    Math.floor(
-      (this.steps().filter((step) => step.done).length * 100) /
-        this.steps().length
-    )
+    Math.floor((this.completedSteps() * 100) / this.steps().length)
   );
   readonly nextUrl = computed(() => {
     const id = this.checkpoint()?.contributionId;
@@ -231,7 +283,7 @@ export class AdminSandboxFlowService {
         ++this.generation;
         this.active.set(false);
         this.busy.set(false);
-        this.accepted.set(false);
+        this.accepted.set(null);
         this.workshop.set(null);
         this.deliveries.set([]);
         this.profileReady.set(false);
@@ -281,7 +333,14 @@ export class AdminSandboxFlowService {
   }
 
   async start(): Promise<void> {
-    if (!this.eligible() || !this.accepted() || this.busy() || this.active())
+    const consent = this.accepted();
+    if (
+      !this.eligible() ||
+      !consent ||
+      this.busy() ||
+      this.active() ||
+      (consent === 'mock') !== (this.sandbox.preflightProvider() === 'mock')
+    )
       return;
     const id = this.sandbox.journey()!.contributionId;
     const actor = this.admin.identity()!.id;
@@ -310,7 +369,7 @@ export class AdminSandboxFlowService {
   pause(): void {
     ++this.generation;
     this.active.set(false);
-    this.accepted.set(false);
+    this.accepted.set(null);
     this.busy.set(false);
     this.phase.set('paused');
   }
@@ -363,7 +422,7 @@ export class AdminSandboxFlowService {
             : 'unavailable'
         );
         this.active.set(false);
-        this.accepted.set(false);
+        this.accepted.set(null);
       }
     } finally {
       if (generation === this.generation && session === this.session())
@@ -399,6 +458,8 @@ export class AdminSandboxFlowService {
       record.sponsor_review_status === 'approved' &&
         this.capability()?.reviewCurrent === true
     );
+    if (this.accepted() === 'reuse' && !this.profileReady())
+      throw new Error('FLOW_UNAVAILABLE');
     if (!identityDone) {
       this.phase.set('profile');
       await once('profile', (requestId) =>
@@ -449,6 +510,10 @@ export class AdminSandboxFlowService {
       throw new Error('FLOW_UNAVAILABLE');
     const adopted = this.adopted();
     if (!adopted && !workshop.mission && !workshop.proposal) {
+      // The observation can change after consent. Continuing a simulation never
+      // widens that consent into a new, potentially billable preparation.
+      if (this.accepted() !== this.sandbox.preflightProvider())
+        throw new Error('FLOW_UNAVAILABLE');
       this.phase.set('preparing');
       if (workshop.canPrepare)
         await once('preflight', (requestId) =>
@@ -610,7 +675,7 @@ export class AdminSandboxFlowService {
     ) {
       this.phase.set('complete');
       this.active.set(false);
-      this.accepted.set(false);
+      this.accepted.set(null);
       return;
     }
     this.phase.set('sending');

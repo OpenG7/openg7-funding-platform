@@ -32,6 +32,8 @@ export interface AdminSponsorSchedulingPorts {
   moderate: FundingModerationService['requestDecision'];
   confirm(message: string, title: string): Promise<boolean>;
   canManageWorker?(): boolean;
+  /** Restrict the review context before opening the editor or fetching its media. */
+  acceptsDelivery?(job: PublicationDelivery): boolean;
   changed(command: PublicationAutomationCommand): void;
 }
 
@@ -413,8 +415,10 @@ export class AdminSponsorSchedulingController {
     const sponsorshipId = this.sponsorshipId();
     return {
       ...next,
-      deliveries: next.deliveries.filter((job) =>
-        job.sponsors.some((sponsor) => sponsor.id === sponsorshipId)
+      deliveries: next.deliveries.filter(
+        (job) =>
+          job.sponsors.some((sponsor) => sponsor.id === sponsorshipId) &&
+          (this.ports.acceptsDelivery?.(job) ?? true)
       ),
       ...(next.preparationCandidates
         ? {

@@ -548,7 +548,7 @@ export function registerPublicationChainTests() {
 
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440])
-      test(`Publication chain replans one channel then approves both visible slots in ${locale} at ${width}px`, async ({
+      test(`Publication chain replans expired slots then approves both visible slots in ${locale} at ${width}px`, async ({
         page
       }, info) => {
         const expiresOnPage = width === 1440;
@@ -593,7 +593,10 @@ export function registerPublicationChainTests() {
               id: 'linkedin-option',
               obligationId: engineDeliveryId,
               feedId: 'openg7:linkedin',
-              startsAt: '2030-03-11T22:00:00.000Z',
+              startsAt: expiresOnPage
+                ? '2030-03-10T22:00:00.000Z'
+                : '2030-03-11T22:00:00.000Z',
+              expired: false,
               timezone: 'America/Toronto',
               reason: 'Initial LinkedIn option',
               canReplan: true
@@ -628,7 +631,12 @@ export function registerPublicationChainTests() {
                         startsAt: '2030-03-12T22:00:00.000Z',
                         reason: 'New AI proposal'
                       }
-                    : {}),
+                    : replanned && expiresOnPage
+                      ? {
+                          id: 'linkedin-new-option',
+                          startsAt: '2030-03-11T22:00:00.000Z'
+                        }
+                      : {}),
                   ...(confirmations.some(
                     (request) => request.obligationId === slot.obligationId
                   )
@@ -639,7 +647,7 @@ export function registerPublicationChainTests() {
                           startsAt:
                             slot.obligationId === engineSponsorId
                               ? '2030-03-12T22:00:00.000Z'
-                              : slot.startsAt,
+                              : '2030-03-11T22:00:00.000Z',
                           confirmedAt: '2026-12-13T18:00:00Z'
                         }
                       }
@@ -691,7 +699,9 @@ export function registerPublicationChainTests() {
           `[data-og7="calendar-obligation"][data-og7-id="${engineSponsorId}"]`
         );
         const replanButton = target.locator('[data-og7="calendar-replan"]');
+        const replanAll = chain.locator('[data-og7="calendar-replan-all"]');
         if (expiresOnPage) {
+          await expect(replanAll).toHaveCount(0);
           await expect(
             chain.locator('[data-og7="calendar-confirm-all"]')
           ).toBeEnabled();
@@ -707,8 +717,21 @@ export function registerPublicationChainTests() {
           chain.locator('[data-og7="calendar-confirm-all"]')
         ).toHaveCount(0);
         await expect(replanButton).toBeEnabled();
-        await replanButton.focus();
-        await expect(replanButton).toBeFocused();
+        await expect(replanAll).toHaveAccessibleName(
+          locale === 'fr-CA' ? 'Tout relancer' : 'Retry all'
+        );
+        await expect(replanAll).toBeEnabled();
+        expect(
+          await chain.evaluate((el) => el.scrollWidth <= el.clientWidth)
+        ).toBe(true);
+        await replanAll.press('Enter');
+        const dialog = page.locator('openg7-admin-confirmation');
+        await expect(dialog).toContainText('Facebook');
+        if (expiresOnPage) await expect(dialog).toContainText('LinkedIn');
+        else await expect(dialog).not.toContainText('LinkedIn');
+        await page.keyboard.press('Escape');
+        await expect(replanAll).toBeFocused();
+        expect(requests).toHaveLength(0);
         await page.keyboard.press('Enter');
         await page.locator('[data-og7="confirm-action"]').click();
         await expect(target.locator('time')).toHaveAttribute(
@@ -723,6 +746,8 @@ export function registerPublicationChainTests() {
           '2030-03-11T22:00:00.000Z'
         );
         expect(requests).toHaveLength(1);
+        expect(confirmations).toHaveLength(0);
+        await expect(replanAll).toHaveCount(0);
         const approve = chain.getByRole('button', {
           name: locale === 'fr-CA' ? 'Tout approuver' : 'Approve all',
           exact: true
@@ -737,7 +762,6 @@ export function registerPublicationChainTests() {
           )
           .toBe(true);
         await approve.press('Enter');
-        const dialog = page.locator('openg7-admin-confirmation');
         await expect(dialog).toContainText('Facebook');
         await expect(dialog).toContainText('LinkedIn');
         await page.keyboard.press('Escape');
@@ -753,7 +777,7 @@ export function registerPublicationChainTests() {
         await expect(approve).toHaveCount(0);
         expect(confirmations.map((request) => request.optionId)).toEqual([
           'facebook-new-option',
-          'linkedin-option'
+          expiresOnPage ? 'linkedin-new-option' : 'linkedin-option'
         ]);
         expect(
           new Set(confirmations.map((request) => request.requestId)).size
