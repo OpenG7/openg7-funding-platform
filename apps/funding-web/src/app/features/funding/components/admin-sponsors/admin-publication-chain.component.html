@@ -56,16 +56,28 @@
           </div>
         }
       </div>
-      @if (approvingAll() || proposals().length > 1) {
+      @if (batchAction() === 'replan' || expiredProposals().length) {
         <button
-          class="primary approve-all"
+          class="primary batch-action"
+          type="button"
+          data-og7="calendar-replan-all"
+          [disabled]="batchDisabled()"
+          (click)="requestAction('replanAll', expiredProposals())"
+        >
+          <openg7-admin-icon name="refresh" />
+          {{ t(batchAction() === 'replan' ? 'replanningAll' : 'replanAll') }}
+        </button>
+      }
+      @if (batchAction() === 'confirm' || proposals().length > 1) {
+        <button
+          class="primary batch-action"
           type="button"
           data-og7="calendar-confirm-all"
-          [disabled]="approvingAll() || !!pending() || !!observation()?.partial"
+          [disabled]="batchDisabled()"
           (click)="requestAction('confirm', proposals())"
         >
           <openg7-admin-icon name="check" />
-          {{ t(approvingAll() ? 'confirming' : 'approveAll') }}
+          {{ t(batchAction() === 'confirm' ? 'confirming' : 'approveAll') }}
         </button>
       }
       @if (autoRead()) {
@@ -73,7 +85,7 @@
           class="refresh"
           type="button"
           data-og7="calendar-refresh"
-          [disabled]="approvingAll()"
+          [disabled]="!!batchAction()"
           [attr.aria-label]="t('refresh')"
           [title]="t('refresh')"
           (click)="refresh()"
@@ -210,7 +222,7 @@
               class="primary"
               type="button"
               data-og7="calendar-confirm"
-              [disabled]="expired(item) || approvingAll() || locked(job)"
+              [disabled]="expired(item) || !!batchAction() || locked(job)"
               [attr.aria-label]="t('confirm') + ' · ' + label(item)"
               (click)="requestAction('confirm', [item])"
             >
@@ -220,7 +232,7 @@
               <button
                 type="button"
                 data-og7="calendar-replan"
-                [disabled]="approvingAll() || locked(job)"
+                [disabled]="!!batchAction() || locked(job)"
                 [attr.aria-label]="t('replan') + ' · ' + label(item)"
                 (click)="requestAction('replan', [item])"
               >
