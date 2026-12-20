@@ -14,6 +14,7 @@ import {
   inject,
   input,
   output,
+  untracked,
   viewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -131,6 +132,17 @@ export class AdminAssistantContextComponent implements OnInit, OnChanges {
   private initialized = false;
 
   constructor() {
+    let generation = this.admin.sessionGeneration();
+    effect(() => {
+      const current = this.admin.sessionGeneration();
+      if (current === generation) return;
+      generation = current;
+      if (this.initialized)
+        untracked(() => {
+          this.controller.resetIdentity();
+          if (this.admin.hasValidAdminSession()) void this.load();
+        });
+    });
     effect(() =>
       this.busyChanged.emit(
         this.state() === 'loading' ||

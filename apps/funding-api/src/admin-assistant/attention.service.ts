@@ -9,15 +9,22 @@
 // Privacy: items only carry minimal, non-sensitive facts. Company names,
 // contact emails, follow-up tokens and provider secrets never appear here.
 
-import type { AdminAssistantSummary } from '@openg7/funding-core';
+import type {
+  AdminAssistantSummary,
+  AdminAssistantFinancialOverview
+} from '@openg7/funding-core';
 import type { Pool } from 'pg';
 
 import { pendingSponsorshipSocialChannels } from '../../../../packages/funding-core/src/index.js';
+import { getAdminContributionsSummary } from '../contributions-read.repository.js';
 
 import type { BuildAdminAssistantSummaryOptions } from './attention/contracts.js';
 import { loadAttentionDataset } from './attention/dataset.js';
 import { DEFAULT_MAX_ATTENTION_ITEMS } from './attention/shared.js';
-import { buildSummaryFromDataset } from './attention/summary.js';
+import {
+  buildFinancialSummary,
+  buildSummaryFromDataset
+} from './attention/summary.js';
 
 export type {
   AttentionDataset,
@@ -58,6 +65,25 @@ export {
 export { activeDraftChannels } from '../sponsorship-publication-coverage.js';
 
 export const promisedSocialChannels = pendingSponsorshipSocialChannels;
+
+export async function buildAdminAssistantFinancialOverview(
+  pool: Pool | null
+): Promise<AdminAssistantFinancialOverview> {
+  if (!pool) throw new Error('Financial summary unavailable.');
+  const { summary } = await getAdminContributionsSummary(pool);
+  return {
+    generatedAt: new Date().toISOString(),
+    financialSummary: buildFinancialSummary({
+      sponsorshipsTruncated: false,
+      financialTotals: {
+        grossPaid: summary.total_received,
+        refunded: summary.total_refunded,
+        disputed: summary.total_disputed,
+        currency: summary.currency
+      }
+    })
+  };
+}
 
 export const buildAdminAssistantSummary = async (
   pool: Pool | null,

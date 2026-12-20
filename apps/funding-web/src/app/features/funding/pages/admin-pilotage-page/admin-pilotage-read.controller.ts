@@ -381,6 +381,19 @@ export class AdminPilotageReadController {
     );
   }
 
+  resetIdentity(): void {
+    this.invalidateReadContext();
+    ++this.selectionGeneration;
+    this.restoreId = '';
+    this.state.set(null);
+    this.selected.set(null);
+    this.domain.set('');
+    this.calendar.set([]);
+    this.calendarState.set('idle');
+    this.loading.set(true);
+    void this.preview(null);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.loadRequest++;

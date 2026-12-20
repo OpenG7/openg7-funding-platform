@@ -8,6 +8,10 @@ import { Router, RouterLink, type UrlTree } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { AdminAttentionItem } from '@openg7/funding-core';
 
+import {
+  workItemLink,
+  workItemUrl
+} from '../../models/admin-work-queue-navigation.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminInspectionService } from '../../services/admin-inspection.service.js';
 import {
@@ -103,7 +107,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 {{ 'admin.inspector.kinds.stripe' | translate }}
               </button>
             }
-            @if (showLink() || item.type === 'sponsorship_media_review') {
+            @if (showLink() || hasDestination(item)) {
               <a
                 class="admin-button"
                 [routerLink]="destination(item)"
@@ -200,20 +204,21 @@ export class AdminAttentionListComponent {
       item.type === 'email_delivery_failed'
     );
   }
+  hasDestination(item: AdminAttentionItem): boolean {
+    return (
+      this.decision(item) ||
+      !workItemUrl(item).startsWith('/admin/fundraiser/attention')
+    );
+  }
   destination(item: AdminAttentionItem): UrlTree {
-    const url = item.adminUrl?.startsWith('/admin/fundraiser/')
-      ? item.adminUrl
-      : '/admin/fundraiser/attention';
     if (this.decision(item))
       return this.router.createUrlTree(['/admin/fundraiser/pilotage'], {
         queryParams: {
           decisionId: item.id,
           returnTo: this.returnTo(),
-          dossier: url
+          dossier: workItemUrl(item)
         }
       });
-    const tree = this.router.parseUrl(url);
-    tree.queryParams = { ...tree.queryParams, returnTo: this.returnTo() };
-    return tree;
+    return workItemLink(this.router, item, this.returnTo());
   }
 }

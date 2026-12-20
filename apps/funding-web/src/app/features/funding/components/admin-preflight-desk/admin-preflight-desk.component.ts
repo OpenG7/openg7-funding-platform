@@ -34,6 +34,7 @@ import type {
 
 import en from '../../../../../assets/i18n/admin-preflight-desk.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-preflight-desk.fr-CA.json' with { type: 'json' };
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
@@ -106,7 +107,7 @@ export class AdminPreflightDeskComponent implements OnInit {
   private request?: AbortController;
   private disposed = false;
   private routeKey = '';
-  private currentSession = this.admin.sessionGeneration();
+  private currentSession = fundingAdminIdentityKey(this.admin);
   private revision = this.admin.dataRevision();
   private expansionInitialized = false;
 
@@ -120,7 +121,7 @@ export class AdminPreflightDeskComponent implements OnInit {
       );
     });
     effect(() => {
-      const session = this.admin.sessionGeneration();
+      const session = fundingAdminIdentityKey(this.admin);
       untracked(() => {
         if (session === this.currentSession) return;
         this.currentSession = session;
@@ -176,7 +177,7 @@ export class AdminPreflightDeskComponent implements OnInit {
     if (!this.browser || this.disposed) return;
     this.invalidate();
     const serial = this.requestSerial,
-      session = this.admin.sessionGeneration();
+      session = fundingAdminIdentityKey(this.admin);
     const controller = new AbortController();
     this.request = controller;
     if (!preserve) this.response.set(null);
@@ -401,13 +402,13 @@ export class AdminPreflightDeskComponent implements OnInit {
   }
   private current(
     serial: number,
-    session: number,
+    session: string,
     controller: AbortController
   ): boolean {
     return (
       !this.disposed &&
       serial === this.requestSerial &&
-      session === this.admin.sessionGeneration() &&
+      session === fundingAdminIdentityKey(this.admin) &&
       !controller.signal.aborted
     );
   }

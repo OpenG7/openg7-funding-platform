@@ -13,6 +13,17 @@ import {
   localDay
 } from './contracts.js';
 
+export function workQueueActionCounts(
+  items: readonly AdminAttentionItem[]
+): Record<AdminAttentionItemType, number> {
+  const counts = Object.fromEntries(
+    WORK_QUEUE_TYPES.map((type) => [type, 0])
+  ) as Record<AdminAttentionItemType, number>;
+  for (const item of items)
+    if (item.severity !== 'informational') counts[item.type]++;
+  return counts;
+}
+
 export const paginateWorkQueue = (
   items: readonly AdminAttentionItem[],
   now: Date,
@@ -150,14 +161,7 @@ export const paginateWorkQueue = (
     todayTotal: items.filter(todayItem).length,
     counts,
     typeCounts,
-    actionCounts: Object.fromEntries(
-      WORK_QUEUE_TYPES.map((type) => [
-        type,
-        items.filter(
-          (item) => item.type === type && item.severity !== 'informational'
-        ).length
-      ])
-    ),
+    actionCounts: workQueueActionCounts(items),
     page,
     pageSize,
     items: filtered.slice((page - 1) * pageSize, page * pageSize),

@@ -7,6 +7,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 export class PreflightRehearsalRequestError extends AdminDashboardRequestError {
   constructor(status: number, code?: string) {
@@ -49,7 +50,7 @@ export class FundingAdminPreflightRehearsalClient {
     body?: object,
     signal?: AbortSignal
   ): Promise<PreflightRehearsalResponse> {
-    const generation = this.session.sessionGeneration();
+    const generation = fundingAdminIdentityKey(this.session);
     const deadline = AbortSignal.timeout(15000);
     const cancellation = signal
       ? AbortSignal.any([signal, deadline])
@@ -74,7 +75,7 @@ export class FundingAdminPreflightRehearsalClient {
       if (
         response.status === 401 &&
         !cancellation.aborted &&
-        generation === this.session.sessionGeneration()
+        generation === fundingAdminIdentityKey(this.session)
       )
         this.clearSession();
       const error: unknown = await response.json().catch(() => null);

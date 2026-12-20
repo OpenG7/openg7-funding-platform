@@ -1,4 +1,4 @@
-import { DOCUMENT, ViewportScroller, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
@@ -16,10 +16,10 @@ import {
   Router,
   RouterLink,
   Scroll,
-  type Params,
   type UrlTree
 } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { WORK_QUEUE_PRIORITIES, WORK_QUEUE_TYPES } from '@openg7/funding-core';
 import type {
   AdminAssistantDraftType,
   AdminAttentionItem,
@@ -29,7 +29,12 @@ import type {
   AdminSponsorshipProgress
 } from '@openg7/funding-core';
 
+import {
+  workItemLink,
+  workQueueReturn
+} from '../../models/admin-work-queue-navigation.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminAssistantContextComponent } from '../../components/admin-assistant/admin-assistant-context.component.js';
 import { AdminAssistantDraftComponent } from '../../components/admin-assistant/admin-assistant-draft.component.js';
@@ -50,10 +55,6 @@ import {
 import { AdminAssistantQuestionComponent } from './admin-assistant-question.component.js';
 import { AdminAssistantSummaryComponent } from './admin-assistant-summary.component.js';
 import { AdminAssistantLabels } from './admin-assistant-labels.js';
-import {
-  ASSISTANT_TYPES,
-  ASSISTANT_PRIORITIES
-} from './admin-assistant.contracts.js';
 import { AdminAssistantController } from './admin-assistant-controller.js';
 
 /** Questions, summaries and contextual preparation; interventions belong to Attention. */
@@ -93,10 +94,7 @@ export class AdminAssistantPageComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly platform = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
-  private readonly viewport = inject(ViewportScroller);
-  private pendingScroll: [number, number] | null = null;
-  private listScroll: [number, number] | null = null;
-  private pendingFocus: string | null = null;
+  private pendingFocus = false;
   readonly sponsorshipId = computed(
     () => this.params()?.get('sponsorshipId') || undefined
   );
@@ -125,16 +123,7 @@ export class AdminAssistantPageComponent {
       ? this.router.currentNavigation()?.extras.info
       : undefined;
   private readonly controller = new AdminAssistantController({
-    admin: {
-      getWorkQueue: (token, query) => this.admin.getWorkQueue(token, query),
-      prepareAssistantDraft: (token, payload) =>
-        this.admin.prepareAssistantDraft(token, payload),
-      getAssistantSummary: (token) => this.admin.getAssistantSummary(token),
-      getAssistantContext: (token, sponsorshipId) =>
-        this.admin.getAssistantContext(token, sponsorshipId),
-      queryAssistant: (token, payload) =>
-        this.admin.queryAssistant(token, payload)
-    },
+    admin: this.admin,
     token: () => this.admin.getSavedAdminToken(),
     canPrepare: () => this.admin.identity()?.role !== 'reader',
     language: () => this.i18n.currentLanguage(),
@@ -151,18 +140,9 @@ export class AdminAssistantPageComponent {
   readonly query = this.controller.query;
   readonly data = this.controller.data;
   readonly state = this.controller.state;
-  readonly returnTo = computed(() => {
-    const params = this.params();
-    return this.router.serializeUrl(
-      this.router.createUrlTree(['/admin/fundraiser/assistant'], {
-        queryParams: Object.fromEntries(
-          (params?.keys ?? [])
-            .filter((key) => key !== 'returnTo')
-            .map((key) => [key, params?.get(key)])
-        )
-      })
-    );
-  });
+  readonly returnTo = computed(() =>
+    workQueueReturn(this.router, 'assistant', this.params())
+  );
   readonly summary = this.controller.summary;
   readonly summaryState = this.controller.summaryState;
   readonly conversationMode = this.controller.conversationMode;
@@ -175,17 +155,20 @@ export class AdminAssistantPageComponent {
   readonly canPrepare = this.controller.canPrepare;
 
   constructor() {
-    let identityKey: string | null = null;
+    let identityKey = fundingAdminIdentityKey(this.admin);
     effect(() => {
-      const key = JSON.stringify([
-        this.admin.sessionGeneration(),
-        this.admin.identity()?.id,
-        this.admin.identity()?.role
-      ]);
+      const key = fundingAdminIdentityKey(this.admin);
       untracked(() => {
-        if (identityKey !== null && identityKey !== key)
-          this.controller.resetIdentity();
+        if (identityKey === key) return;
         identityKey = key;
+        this.controller.resetIdentity();
+        this.guideProgress.set(null);
+        if (this.admin.hasValidAdminSession() && !this.sponsorshipId())
+          this.controller.setOverview(
+            this.query(),
+            this.params()?.get('selected') ?? null,
+            false
+          );
       });
     });
     effect(() => {
@@ -209,27 +192,11 @@ export class AdminAssistantPageComponent {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe((event) => {
         if (!(event instanceof Scroll)) return;
-        if (this.pendingFocus) {
-          const id = this.pendingFocus;
-          const row = Array.from(
-            this.document.querySelectorAll<HTMLElement>(
-              '[data-og7="assistant-items"] > li'
-            )
-          ).find((element) => element.dataset['og7Id'] === id);
-          const target =
-            row?.querySelector<HTMLButtonElement>('button') ??
-            this.document.querySelector<HTMLAnchorElement>(
-              '[data-og7="assistant-full-queue"]'
-            );
-          target?.focus({ preventScroll: !!this.pendingScroll });
-          this.pendingFocus = null;
-        }
-        if (this.pendingScroll) {
-          this.viewport.scrollToPosition(this.pendingScroll, {
-            behavior: 'instant'
-          });
-          this.pendingScroll = null;
-        }
+        if (!this.pendingFocus) return;
+        this.pendingFocus = false;
+        this.document
+          .querySelector<HTMLAnchorElement>('[data-og7="assistant-full-queue"]')
+          ?.focus();
       });
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroy))
@@ -242,8 +209,8 @@ export class AdminAssistantPageComponent {
         const priority = params.get('priority') as AdminAttentionSeverity;
         const page = Number(params.get('page') || 1);
         const query: AdminWorkQueueQuery = {
-          type: ASSISTANT_TYPES.includes(type) ? type : undefined,
-          priority: ASSISTANT_PRIORITIES.includes(priority)
+          type: WORK_QUEUE_TYPES.includes(type) ? type : undefined,
+          priority: WORK_QUEUE_PRIORITIES.includes(priority)
             ? priority
             : undefined,
           page:
@@ -255,10 +222,6 @@ export class AdminAssistantPageComponent {
         };
         this.controller.setOverview(query, params.get('selected'), false);
       });
-  }
-
-  load(): Promise<void> {
-    return this.controller.load();
   }
 
   loadInterventions(): void {
@@ -283,60 +246,18 @@ export class AdminAssistantPageComponent {
     this.controller.refresh();
   }
 
-  navigate(params: Params): void {
+  close(): void {
+    this.pendingFocus = true;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: params,
+      queryParams: { selected: null },
       queryParamsHandling: 'merge',
-      scroll:
-        Object.hasOwn(params, 'selected') && !Object.hasOwn(params, 'page')
-          ? 'manual'
-          : undefined
+      scroll: 'manual'
     });
-  }
-  filter(type: AdminAttentionItemType | null): void {
-    this.navigate({
-      type,
-      page: null,
-      selected: null,
-      emailTemplate: null,
-      emailError: null
-    });
-  }
-  priority(value: AdminAttentionSeverity | null): void {
-    this.navigate({ priority: value || null, page: null, selected: null });
-  }
-  emailGroup(template: string, error: string): void {
-    this.navigate({
-      type: 'email_delivery_failed',
-      emailTemplate: template || null,
-      emailError: error,
-      page: null,
-      selected: null
-    });
-  }
-  open(item: AdminAttentionItem): void {
-    this.listScroll = this.viewport.getScrollPosition();
-    this.pendingScroll = this.listScroll;
-    this.navigate({ selected: item.id });
-  }
-  close(): void {
-    this.pendingFocus = this.selectedId();
-    this.pendingScroll = this.listScroll;
-    this.navigate({ selected: null });
-  }
-  page(page: number): void {
-    this.navigate({ page, selected: null });
   }
 
   adminLink(item: AdminAttentionItem): UrlTree {
-    const tree = this.router.parseUrl(
-      item.adminUrl?.startsWith('/admin/fundraiser/')
-        ? item.adminUrl
-        : '/admin/fundraiser/attention'
-    );
-    tree.queryParams = { ...tree.queryParams, returnTo: this.returnTo() };
-    return tree;
+    return workItemLink(this.router, item, this.returnTo());
   }
   prepareType(item: AdminAttentionItem): AdminAssistantDraftType | undefined {
     return this.controller.prepareType(item);

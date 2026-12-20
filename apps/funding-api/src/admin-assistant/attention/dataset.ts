@@ -7,7 +7,7 @@ import {
   listAdminPublicationSlots
 } from '../../fund-admin.repository.js';
 import {
-  getAdminDashboard,
+  getAdminDashboardOverview as getAdminDashboard,
   listSponsorshipsForAttention
 } from '../../fund-contributions.repository.js';
 

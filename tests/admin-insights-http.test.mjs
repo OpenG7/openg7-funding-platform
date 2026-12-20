@@ -55,6 +55,7 @@ const fixture = ({
     readCockpitSystems: port('systems'),
     getCockpitJourneys: port('journeys'),
     getAdminDashboard: port('dashboard'),
+    getAdminDashboardOverview: port('overview'),
     reportFailure: (message, error) =>
       calls.push({ name: 'report', value: { message, error } })
   });
@@ -140,8 +141,7 @@ test('admin read routes keep both aliases, exact dispatch and parsed inputs', as
           assert.equal(input.page, 2);
           assert.equal(input.pageSize, 7);
         }
-        if (name !== 'dashboard')
-          assert.equal(result.headers['Cache-Control'], 'private, no-store');
+        assert.equal(result.headers['Cache-Control'], 'private, no-store');
       });
     }
   }
@@ -301,5 +301,28 @@ test('unowned routes, trailing paths and unowned methods fall through without si
       assert.deepEqual(result.headers, {});
       assert.deepEqual(f.calls, []);
     });
+  }
+});
+
+test('only the explicit dashboard overview omits recent rows and keeps the dashboard guard', async () => {
+  for (const prefix of ['/admin/dashboard', '/api/admin/dashboard']) {
+    const f = fixture();
+    const overview = await f.run(prefix + '?view=overview');
+    assert.equal(overview.status, 200);
+    assert.equal(overview.headers['Cache-Control'], 'private, no-store');
+    assert.deepEqual(
+      f.calls.map((c) => c.name),
+      ['access', 'overview', 'respond']
+    );
+    assert.deepEqual((await f.run(prefix)).payload, { source: 'dashboard' });
+    for (const suffix of ['?view=unknown', '?view=overview&view=overview']) {
+      assert.equal((await f.run(prefix + suffix)).status, 400);
+    }
+    const denied = fixture({ accessDenied: 403 });
+    assert.equal((await denied.run(prefix + '?view=overview')).status, 403);
+    assert.deepEqual(
+      denied.calls.map((c) => c.name),
+      ['access', 'respond']
+    );
   }
 });

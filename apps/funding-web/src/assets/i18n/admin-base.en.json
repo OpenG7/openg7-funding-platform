@@ -1585,7 +1585,7 @@
     "attention": {
       "title": "Needs attention",
       "queueTitle": "Active interventions",
-      "globalCountsHelp": "Entire queue · counts before filters.",
+      "globalCountsHelp": "Entire queue · counts before filters. The menu badge counts required actions. The total also includes informational items. One case can have several actions.",
       "examineDecision": "Review decision",
       "todayTitle": "To do today",
       "help": "Interventions are ordered by priority. A task disappears when its underlying condition is resolved.",

@@ -4,7 +4,10 @@ import test from 'node:test';
 
 import { loadAdminPilotageState } from '../dist/apps/funding-api/src/admin-pilotage.read-model.js';
 import { pilotageVersion } from '../dist/apps/funding-api/src/admin-pilotage-version.js';
-import { loadAdminWorkQueue } from '../dist/apps/funding-api/src/admin-work-queue.service.js';
+import {
+  loadAdminWorkQueue,
+  paginateWorkQueue
+} from '../dist/apps/funding-api/src/admin-work-queue.service.js';
 import { recordedSponsorshipCommitment } from './support/sponsorship-commitment-fixture.mjs';
 
 const version = '2026-10-03 12:34:56.123456+00';
@@ -205,6 +208,7 @@ test('independent failed sources retain available decisions and unavailable rece
   });
   const state = await f.load();
   assert.equal(state.coverage, 'partial');
+  assert.equal(state.attentionActionCounts, null);
   assert.deepEqual(state.missingSources, ['commands', 'attention', 'projects']);
   assert.equal(state.writable, false);
   assert.equal(state.decisions[0].targetId, 'available');
@@ -228,6 +232,11 @@ test('preparation and fulfilment stay in the work queue instead of the decision 
   assert.equal(state.coverage, 'complete');
   assert.deepEqual(state.decisions, []);
   const queue = await f.queue();
+  assert.deepEqual(
+    state.attentionActionCounts,
+    paginateWorkQueue(queue.items, new Date()).actionCounts
+  );
+  assert.equal(state.attentionActionCounts.sponsorship_needs_fulfilment, 2);
   assert.ok(
     queue.items.some((d) => d.type === 'publication_needs_preparation')
   );

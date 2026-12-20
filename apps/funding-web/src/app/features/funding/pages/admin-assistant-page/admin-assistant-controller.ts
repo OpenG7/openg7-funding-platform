@@ -4,7 +4,7 @@ import type {
   AdminAssistantMode,
   AdminAssistantPrepareResponse,
   AdminAssistantQueryResponse,
-  AdminAssistantSummary,
+  AdminAssistantFinancialOverview,
   AdminAttentionItem,
   AdminWorkQueueQuery,
   AdminWorkQueueResponse
@@ -21,9 +21,9 @@ export interface AdminAssistantPorts {
     FundingAdminService,
     | 'getWorkQueue'
     | 'prepareAssistantDraft'
-    | 'getAssistantSummary'
-    | 'getAssistantContext'
     | 'queryAssistant'
+    | 'getAssistantFinancialOverview'
+    | 'getAssistantConversation'
   >;
   token(): string;
   canPrepare(): boolean;
@@ -57,7 +57,7 @@ export class AdminAssistantController {
   readonly query = signal<AdminWorkQueueQuery>({});
   readonly data = signal<AdminWorkQueueResponse | null>(null);
   readonly state = signal<AssistantLoadState>('idle');
-  readonly summary = signal<AdminAssistantSummary | null>(null);
+  readonly summary = signal<AdminAssistantFinancialOverview | null>(null);
   readonly summaryState = signal<AssistantLoadState>('idle');
   readonly conversationMode = signal<AdminAssistantMode | null>(null);
   readonly conversationState = signal<AssistantLoadState>('idle');
@@ -89,6 +89,11 @@ export class AdminAssistantController {
     const key = JSON.stringify(query);
     const changed = key !== this.queryKey;
     if (changed) {
+      if (!queueEnabled) {
+        ++this.generation;
+        this.data.set(null);
+        this.state.set('idle');
+      }
       this.queryKey = key;
       this.query.set({ ...query });
     }
@@ -249,7 +254,7 @@ export class AdminAssistantController {
     const generation = this.privacyGeneration;
     this.summaryState.set('loading');
     try {
-      const summary = await this.ports.admin.getAssistantSummary(
+      const summary = await this.ports.admin.getAssistantFinancialOverview(
         this.ports.token()
       );
       if (!this.current(generation, this.privacyGeneration)) return;
@@ -272,7 +277,7 @@ export class AdminAssistantController {
     const generation = this.privacyGeneration;
     this.conversationState.set('loading');
     try {
-      const response = await this.ports.admin.getAssistantContext(
+      const response = await this.ports.admin.getAssistantConversation(
         this.ports.token()
       );
       if (!this.current(generation, this.privacyGeneration)) return;

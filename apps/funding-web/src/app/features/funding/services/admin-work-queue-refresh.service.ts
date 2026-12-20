@@ -55,7 +55,10 @@ export class AdminWorkQueueRefreshService {
             });
           return;
         }
-        this.wake();
+        // Active panels load their own data when the identity changes.
+        if ([...this.clients.values()].some((reader) => reader !== null))
+          this.schedule();
+        else this.wake();
       });
     });
     inject(DestroyRef).onDestroy(() => {

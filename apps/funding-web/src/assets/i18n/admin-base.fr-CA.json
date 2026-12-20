@@ -1585,7 +1585,7 @@
     "attention": {
       "title": "À traiter",
       "queueTitle": "Interventions actives",
-      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres.",
+      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres. Le badge du menu compte les actions requises. Le total inclut aussi les informations. Un dossier peut avoir plusieurs actions.",
       "examineDecision": "Examiner la décision",
       "todayTitle": "À traiter aujourd’hui",
       "help": "Les interventions sont classées selon leur priorité. Une tâche disparaît lorsque sa condition est résolue.",

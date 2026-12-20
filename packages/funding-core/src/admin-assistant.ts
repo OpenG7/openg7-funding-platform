@@ -110,6 +110,11 @@ export interface AdminAssistantSummary {
   readonly attentionItems: readonly AdminAttentionItem[];
 }
 
+export type AdminAssistantFinancialOverview = Pick<
+  AdminAssistantSummary,
+  'generatedAt' | 'financialSummary'
+>;
+
 export interface AdminAssistantQueryRequest {
   readonly sponsorshipId?: string;
   readonly message: string;

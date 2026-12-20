@@ -12,7 +12,9 @@ test.describe('Docker admin dashboard', () => {
     await signInAsAdmin(page);
     await page.goto('/admin/fundraiser');
 
-    await expect(page.getByRole('heading', { name: 'Vue d’ensemble' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Vue d’ensemble' })
+    ).toBeVisible();
     await expect(
       page.getByText('Montants encaissés', { exact: true })
     ).toBeVisible();
@@ -33,7 +35,7 @@ test.describe('Docker admin dashboard', () => {
   }) => {
     await signInAsAdmin(page);
 
-    await page.route('**/admin/dashboard', (route) =>
+    await page.route('**/admin/dashboard?view=overview', (route) =>
       route.fulfill({
         status: 500,
         contentType: 'application/json',
@@ -46,13 +48,15 @@ test.describe('Docker admin dashboard', () => {
       page.getByText(/Impossible de charger le tableau de bord/i)
     ).toBeVisible();
 
-    await page.unroute('**/admin/dashboard');
+    await page.unroute('**/admin/dashboard?view=overview');
     await page.locator('[data-og7="dashboard-refresh"]').click();
 
     await expect(
       page.getByText(/Impossible de charger le tableau de bord/i)
     ).not.toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Vue d’ensemble' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Vue d’ensemble' })
+    ).toBeVisible();
     await expect(
       page.getByText('Montants encaissés', { exact: true })
     ).toBeVisible();

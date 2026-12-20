@@ -291,6 +291,7 @@
 </ng-template>
 <openg7-admin-layout
   [pilotage]="true"
+  [pilotageCounts]="state()?.attentionActionCounts ?? null"
   [concentrated]="concentrated()"
   [controllerRadial]="radialController"
   [controllerDeck]="bottomController"

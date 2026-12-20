@@ -2,14 +2,16 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
+  DestroyRef,
+  effect,
+  untracked,
   PLATFORM_ID,
   inject,
   signal
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { AdminDashboardResponse } from '@openg7/funding-core';
+import type { AdminDashboardOverview } from '@openg7/funding-core';
 
 import { AdminAttentionPanelComponent } from '../../components/admin-attention/admin-attention-panel.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
@@ -23,6 +25,7 @@ import {
   AdminDashboardRequestError,
   FundingAdminService
 } from '../../services/funding-admin.service.js';
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
 @Component({
@@ -48,20 +51,35 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     './admin-dashboard-page.component.css'
   ]
 })
-export class AdminDashboardPageComponent implements OnInit {
+export class AdminDashboardPageComponent {
+  private readonly destroy = inject(DestroyRef);
   private readonly admin = inject(FundingAdminService);
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
-  readonly dashboard = signal<AdminDashboardResponse | null>(null);
+  readonly dashboard = signal<AdminDashboardOverview | null>(null);
   readonly readError = signal('');
   readonly state = signal<
     'idle' | 'loading' | 'ready' | 'error' | 'forbidden' | 'unavailable'
   >('idle');
 
-  ngOnInit(): void {
-    if (isPlatformBrowser(this.platformId)) void this.loadDashboard();
+  constructor() {
+    let previous = '';
+    effect(() => {
+      const key = fundingAdminIdentityKey(this.admin);
+      if (key === previous) return;
+      previous = key;
+      untracked(() => {
+        this.dashboard.set(null);
+        this.state.set('idle');
+        if (
+          isPlatformBrowser(this.platformId) &&
+          this.admin.hasValidAdminSession()
+        )
+          void this.loadDashboard();
+      });
+    });
   }
 
   async loadDashboard(): Promise<void> {
@@ -71,11 +89,17 @@ export class AdminDashboardPageComponent implements OnInit {
       await this.returnToLogin();
       return;
     }
-    this.attentionRefresh.update((value) => value + 1);
+    const identity = fundingAdminIdentityKey(this.admin);
+    const current = () =>
+      !this.destroy.destroyed &&
+      identity === fundingAdminIdentityKey(this.admin);
+    if (this.state() !== 'idle')
+      this.attentionRefresh.update((value) => value + 1);
     this.state.set('loading');
     this.readError.set('');
     try {
       const dashboard = await this.admin.getDashboard(token);
+      if (!current()) return;
       if (dashboard.data_available === false) {
         this.dashboard.set(null);
         this.state.set('unavailable');
@@ -84,6 +108,7 @@ export class AdminDashboardPageComponent implements OnInit {
       this.dashboard.set(dashboard);
       this.state.set('ready');
     } catch (error) {
+      if (!current()) return;
       if (
         error instanceof AdminDashboardRequestError &&
         error.code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT'

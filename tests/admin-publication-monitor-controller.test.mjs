@@ -467,6 +467,7 @@ for (const action of ['reset', 'dispose'])
 test('the sponsorship progress client forwards optional cancellation to the authenticated transport', async () => {
   const calls = [];
   const client = new FundingAdminSponsorshipsClient({
+    getSavedAdminToken: () => '',
     requestAdminData: async (path, options) => {
       calls.push({ path, options });
       return progress();

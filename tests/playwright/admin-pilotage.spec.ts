@@ -3896,3 +3896,23 @@ test('weekly workspace supports direct entry and recovers a failed queue read wi
   await expect(page.locator('[data-og7="admin-guidance"]')).toBeVisible();
   expect(f.commands).toEqual([]);
 });
+
+test('decisions reuse the complete attention counts without opening the separate queue', async ({
+  page
+}) => {
+  const { state } = await fixtures(page);
+  Object.assign(state, {
+    attentionActionCounts: { invoice_missing: 3, email_delivery_failed: 2 }
+  });
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/admin/attention') calls.push(path);
+  });
+  await page.goto('/admin/fundraiser/pilotage');
+  await expect(
+    page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
+  ).toHaveText('5');
+  await expectOverview(page, 'À examiner', '4');
+  expect(calls).toEqual([]);
+});

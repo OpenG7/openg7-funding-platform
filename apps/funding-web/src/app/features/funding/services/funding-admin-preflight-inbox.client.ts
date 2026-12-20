@@ -4,6 +4,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 export class PreflightInboxRequestError extends AdminDashboardRequestError {
   constructor(
@@ -25,7 +26,7 @@ export class FundingAdminPreflightInboxClient {
     page: number,
     signal?: AbortSignal
   ): Promise<PreflightInboxResponse> {
-    const sessionGeneration = this.session.sessionGeneration();
+    const identity = fundingAdminIdentityKey(this.session);
     const query = new URLSearchParams({ page: String(page), pageSize: '20' });
     const response = await this.session.requestAdminJson(
       `/admin/preflight/inbox?${query}`,
@@ -35,7 +36,7 @@ export class FundingAdminPreflightInboxClient {
       if (
         response.status === 401 &&
         !signal?.aborted &&
-        sessionGeneration === this.session.sessionGeneration()
+        identity === fundingAdminIdentityKey(this.session)
       )
         this.clearSession();
       const body: unknown = await response.json().catch(() => null);
