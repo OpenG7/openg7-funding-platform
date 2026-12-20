@@ -3055,7 +3055,9 @@ test('approval rereads the dossier scope and waits for server state before feedb
   );
   const drawer = page.getByRole('dialog', { name: 'Publication finale' });
   await expect(drawer).toBeVisible();
-  await drawer.getByRole('checkbox').check();
+  await drawer
+    .getByRole('checkbox', { name: /J’approuve ce contenu exact/ })
+    .check();
   try {
     await drawer
       .getByRole('button', { name: 'Accepter et programmer', exact: true })
@@ -3369,7 +3371,9 @@ test('a command confirmation supersedes an older polling response without restor
     await expect.poll(() => reads).toBe(2);
     await delivery.click();
     const drawer = page.getByRole('dialog', { name: 'Publication finale' });
-    await drawer.getByRole('checkbox').check();
+    await drawer
+      .getByRole('checkbox', { name: /J’approuve ce contenu exact/ })
+      .check();
     await drawer
       .getByRole('button', { name: 'Accepter et programmer', exact: true })
       .click();

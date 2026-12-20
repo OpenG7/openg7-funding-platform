@@ -587,7 +587,17 @@ export function registerDossierPublicationScheduleTests(
         await expect(dialog).toContainText('Asia/Tokyo');
         await expect(dialog).toContainText('Atelier Boréal');
         await expect(dialog).toContainText('Atelier Rivage');
-        await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+        await expect(
+          dialog.getByRole('checkbox', {
+            name:
+              language === 'en'
+                ? /I approve this exact content/
+                : /J’approuve ce contenu exact/
+          })
+        ).not.toBeChecked();
+        await expect(
+          dialog.locator('[data-og7="announce-schedule"]')
+        ).not.toBeChecked();
         await expect(
           dialog.getByRole('button', {
             name:
