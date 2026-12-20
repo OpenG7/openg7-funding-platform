@@ -1,4 +1,7 @@
 import type {
+  AdminCampaignItem,
+  AdminDossierPreparationReceipt,
+  AdminServicePreparationReceipt,
   AdminPreparationReceipt,
   SponsorshipOfferSnapshot
 } from '@openg7/funding-core';
@@ -144,5 +147,157 @@ export function receipt(position: number): AdminPreparationReceipt {
     canApprove: !incomplete,
     approval: null,
     approvalHistory: []
+  };
+}
+
+const base = '/admin/fundraiser/preflight';
+const at = '2026-11-05T14:00:00.000Z';
+export const webBody = 'Présentation privée proposée pour le site Web.';
+
+function service(
+  index: number,
+  dossierId: string,
+  obligationIds: readonly string[]
+): AdminCampaignItem {
+  const channel = index === 0 ? 'website' : 'facebook';
+  return {
+    id: obligationIds[index]!,
+    contributionId: dossierId,
+    reference: 'SYNTHETIC-EXAM-001',
+    companyName: 'Atelier synthétique de la Rivière',
+    paidAt: at,
+    channel,
+    target: 'openg7',
+    ordinal: 1,
+    quantity: 1,
+    format: channel === 'facebook' ? 'collective_text' : null,
+    obligationState: 'pending',
+    timing: null,
+    preparation: {
+      status: 'ready',
+      version: '1'.repeat(64),
+      approvedAt: null,
+      blockers: []
+    },
+    workflow: {
+      obligationId: obligationIds[index]!,
+      channel,
+      target: 'openg7',
+      ordinal: 1,
+      state: 'action_required',
+      responsibility: 'admin',
+      reason: 'publication_preparation_required',
+      deliveryId: null,
+      scheduledAt: null
+    },
+    content: {
+      title: index === 0 ? 'SYNTHETIC WEB TITLE' : 'SYNTHETIC FACEBOOK TITLE',
+      body: index === 0 ? webBody : 'Publication privée proposée pour Facebook.'
+    },
+    proof: null,
+    adminUrl: `${base}?view=desk&sponsorshipId=${dossierId}&obligationId=${obligationIds[index]}`
+  };
+}
+
+export function serviceReceipt(
+  index: number,
+  dossierId: string,
+  obligationIds: readonly string[]
+): AdminServicePreparationReceipt {
+  const source = receipt(1);
+  const services = [0, 1].map((i) => service(i, dossierId, obligationIds));
+  const drafts = services.map((item) => ({
+    id: 'synthetic-private-draft-' + item.channel,
+    kind:
+      item.channel === 'website'
+        ? ('website' as const)
+        : ('publication' as const),
+    version: 'synthetic-content-v1',
+    title: item.content!.title,
+    body: item.content!.body,
+    disclosureText: item.channel === 'website' ? '' : 'Commandite synthétique.',
+    channel: item.channel,
+    target: item.target,
+    status: 'private',
+    adminUrl: `/admin/fundraiser/sponsors?sponsorshipId=${dossierId}&tab=publication`
+  }));
+  const dossier: AdminDossierPreparationReceipt = {
+    context: 'dossier',
+    contributionId: dossierId,
+    reference: services[0]!.reference,
+    version: source.version,
+    status: 'ready',
+    payment: source.payment,
+    acceptedOffer: {
+      ...source.acceptedOffer!,
+      benefits: [
+        ...source.acceptedOffer!.benefits,
+        {
+          id: 'facebook_batch',
+          channel: 'facebook',
+          target: 'openg7',
+          quantity: 1,
+          format: 'collective_text',
+          requiredElements: ['company_name', 'approved_presentation'],
+          deadlineDays: 14,
+          durationDays: null
+        }
+      ]
+    },
+    balance: {
+      ...source.balance!,
+      expected: 2,
+      outstanding: 2,
+      obligations: services.map((item) => ({
+        id: item.id,
+        benefitId:
+          item.channel === 'website' ? 'website_mention' : 'facebook_batch',
+        channel: item.channel,
+        target: item.target,
+        ordinal: 1,
+        state: 'pending',
+        version: 1,
+        ...(item.format ? { format: item.format } : {})
+      }))
+    },
+    checks: source.checks.filter((check) => check.code !== 'dossier_examined'),
+    authorizations: source.authorizations,
+    drafts,
+    blockers: [],
+    canApprove: true,
+    approval: null,
+    approvalHistory: []
+  };
+  return {
+    context: 'service',
+    generatedAt: at,
+    contributionId: dossierId,
+    reference: services[index]!.reference,
+    companyName: services[index]!.companyName,
+    version: 'a'.repeat(64),
+    contentVersion: 'c'.repeat(64),
+    status: 'ready',
+    service: services[index]!,
+    siblings: services,
+    draft: drafts[index]!,
+    dossier,
+    checks: dossier.checks,
+    blockers: [],
+    canApprove: true,
+    canDecide: true,
+    decision: null,
+    history: [],
+    provenance: {
+      origin: 'funding',
+      preflightLink: 'unverified',
+      preparedAt: at
+    },
+    links: {
+      dossier: `/admin/fundraiser/sponsors?sponsorshipId=${dossierId}&tab=publication`,
+      media: `/admin/fundraiser/sponsors?sponsorshipId=${dossierId}&tab=media`,
+      edit: `/admin/fundraiser/sponsors?sponsorshipId=${dossierId}&tab=publication`,
+      delivery: `/admin/fundraiser/campaigns?sponsorshipId=${dossierId}&obligationId=${obligationIds[index]}`,
+      evidence: `/admin/fundraiser/campaigns?sponsorshipId=${dossierId}&obligationId=${obligationIds[index]}`
+    }
   };
 }

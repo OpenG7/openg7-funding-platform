@@ -1,0 +1,438 @@
+.simulation-guided-flow {
+  container-type: inline-size;
+  margin-top: 0.9rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.simulation-scenarios > summary {
+  width: fit-content;
+  color: var(--simulation-cyan);
+  font-weight: 600;
+}
+.simulation-scenarios :is(summary, input, button):focus-visible {
+  outline: 2px solid var(--simulation-cyan);
+  outline-offset: 4px;
+}
+.scenario {
+  --inset: clamp(1rem, 2cqi, 1.6rem);
+  margin-top: 0.35rem;
+  border: 1px solid var(--simulation-border);
+  border-radius: 1rem;
+  background: linear-gradient(115deg, #0e3342, #0a202c 64%);
+  overflow-wrap: anywhere;
+}
+.scenario-brief,
+.scenario-launch {
+  display: grid;
+  align-items: center;
+  gap: var(--inset);
+  padding: var(--inset);
+}
+.scenario-brief {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+.scenario-brief p {
+  margin: 0;
+  color: #bfd6e1;
+  max-width: 70ch;
+}
+.scenario-scope h3 {
+  margin: 0;
+  flex-wrap: wrap;
+  font-size: clamp(1.18rem, 2cqi, 1.45rem);
+  color: #f5fcff;
+  gap: 0.65rem;
+}
+.scenario-scope h3 span {
+  border-radius: 0.5rem;
+  padding: 0.18rem 0.6rem;
+  font-size: 0.92rem;
+  color: var(--simulation-cyan);
+  background: #123f50;
+  border: 1px solid #347484;
+  white-space: nowrap;
+}
+.scenario-networks,
+.scenario-networks span,
+.scenario-requirements,
+.scenario-launch small {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.scenario-networks {
+  flex-wrap: wrap;
+  gap: 0.55rem 1.15rem;
+  margin-block: 0.9rem;
+  font-weight: 600;
+}
+.scenario-networks openg7-admin-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0.18rem;
+  border-radius: 50%;
+  background: #1877f2;
+  color: white;
+}
+.scenario-networks span + span openg7-admin-icon {
+  border-radius: 0.28rem;
+  background: #0a66c2;
+}
+.scenario-roles,
+.scenario-requirements {
+  border-inline-start: 1px solid #396070;
+  padding-inline-start: var(--inset);
+}
+.scenario-roles,
+.scenario-roles > div {
+  display: grid;
+  gap: 0.85rem;
+}
+.scenario-roles > div {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.1rem 0.7rem;
+}
+.scenario-roles openg7-admin-icon,
+.scenario-requirements openg7-admin-icon {
+  color: var(--simulation-cyan);
+  margin-top: 0.08rem;
+}
+.scenario-roles p {
+  grid-column: 2;
+}
+.scenario-launch {
+  grid-template-columns: 1fr auto;
+  padding-block: 0.9rem;
+  background: #061924a6;
+  border-top: 1px solid #345665;
+  border-radius: 0 0 1rem 1rem;
+}
+.scenario-launch label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  cursor: pointer;
+  font-weight: 400;
+}
+.scenario-launch input {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0.08rem 0 0;
+  accent-color: var(--simulation-cyan);
+  color-scheme: dark;
+  cursor: inherit;
+}
+.scenario-launch label:has(:disabled) {
+  cursor: not-allowed;
+}
+.scenario-launch small {
+  margin-top: 0.2rem;
+  font-size: 0.88rem;
+}
+.scenario-launch .billable {
+  color: var(--simulation-gold);
+}
+.scenario-launch .admin-button {
+  min-height: 3rem;
+  padding-inline: 1.3rem;
+}
+.scenario-launch .admin-button:enabled {
+  border-color: var(--simulation-cyan);
+  background: var(--simulation-cyan);
+  color: #032332;
+}
+.scenario-launch .admin-button:enabled:hover {
+  background: #a1f5ff;
+}
+.scenario-launch .admin-button:disabled {
+  opacity: 1;
+  color: #a1bac7;
+  border-color: #426170;
+  background: #152f3e;
+}
+@container (max-width: 53rem) {
+  .scenario-brief,
+  .scenario-launch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scenario-roles,
+  .scenario-requirements {
+    border-inline-start: none;
+    border-top: 1px solid #396070;
+    padding: var(--inset) 0 0;
+  }
+}
+.guide {
+  --accent: var(--simulation-cyan);
+  --inset: clamp(0.9rem, 1.7cqi, 1.4rem);
+  margin-top: 0.75rem;
+  background: linear-gradient(115deg, #103444, #0b212e 70%);
+  color: #eff9fd;
+  border: 1px solid #386475;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.guide.needs-review {
+  --accent: var(--simulation-gold);
+}
+.guide[data-state='complete'] {
+  --accent: var(--simulation-green);
+}
+.guide:is([data-state='unavailable'], [data-state='uncertain']) {
+  --accent: #ffb39d;
+}
+.guide[data-state='paused'] {
+  --accent: #c1d4de;
+}
+.guide-header,
+.guide-status,
+.guide-controls,
+.guide-controls p,
+.guide-summary-label,
+.guide-progress,
+.guide-receipt {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.guide-header {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: var(--inset);
+}
+.guide-status {
+  gap: 0.95rem;
+  min-width: 0;
+  outline: none;
+}
+.guide-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--accent);
+  font-size: 1.35rem;
+  width: 3.05rem;
+  height: 3.05rem;
+  background: color-mix(in srgb, var(--accent) 11%, #08202d);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, #08202d);
+  border-radius: 0.85rem;
+}
+.guide-status:focus-visible .guide-icon {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.guide-status h3 {
+  font-size: clamp(1.1rem, 1.6cqi, 1.35rem);
+  margin: 0 0 0.16rem;
+  color: var(--accent);
+  line-height: 1.25;
+}
+.guide-status p,
+.guide-controls p {
+  margin: 0;
+  max-width: 78ch;
+}
+.guide-status p {
+  color: #d7e9f0;
+}
+.guide .admin-button {
+  flex: none;
+  min-height: 2.8rem;
+  max-width: 100%;
+}
+.guide .guide-open {
+  background: var(--simulation-cyan);
+  border-color: var(--simulation-cyan);
+  color: #042330;
+}
+.guide-open openg7-admin-icon {
+  transform: rotate(-90deg);
+}
+.guide .guide-open:enabled:hover {
+  background: #b0f6ff;
+}
+.guide :is(button, summary):focus-visible {
+  outline: 2px solid var(--simulation-gold);
+  outline-offset: 3px;
+}
+.guide-details,
+.guide-controls {
+  border-top: 1px solid #345a6c;
+  padding: 0 var(--inset);
+}
+.guide-details summary {
+  display: grid;
+  grid-template-columns: 1fr minmax(16rem, 40%) auto;
+  align-items: center;
+  gap: 1.2rem;
+  min-height: 3.4rem;
+  border-radius: 0.5rem;
+  list-style: none;
+  color: var(--simulation-cyan);
+}
+.guide .guide-details summary:focus-visible {
+  outline-offset: 0;
+}
+.guide-details summary::-webkit-details-marker {
+  display: none;
+}
+.guide-details summary::after {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-inline-end: 2px solid;
+  border-bottom: 2px solid;
+  margin: -0.25rem 0.25rem 0;
+  transform: rotate(45deg);
+}
+.guide-details[open] summary::after {
+  transform: rotate(225deg);
+  margin-top: 0.25rem;
+}
+.guide-summary-label {
+  font-weight: 650;
+}
+.guide-details summary:hover .guide-summary-label {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.guide-progress {
+  color: #c3dce7;
+  font-size: 0.87rem;
+  font-variant-numeric: tabular-nums;
+}
+.guide-progress strong {
+  color: #f2fbff;
+  font-size: 1rem;
+}
+.guide-track {
+  display: flex;
+  gap: 0.24rem;
+  flex: 1;
+}
+.guide-track i {
+  height: 0.5rem;
+  border-radius: 0.5rem;
+  background: #416878;
+  flex: 1;
+}
+.guide-track .done {
+  background: var(--simulation-cyan);
+}
+.guide-steps {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  font-size: 0.9rem;
+}
+.guide-steps li {
+  --tint: #b9d0db;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.52rem 0.7rem;
+  border-radius: 0.5rem;
+}
+.guide-steps li[aria-current] {
+  --tint: var(--accent);
+  background: #061924a6;
+}
+.guide-steps li[data-state='complete'] {
+  --tint: var(--simulation-green);
+}
+.guide-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  border: 1px solid;
+  color: var(--tint);
+  font-size: 0.8rem;
+}
+.guide-steps small {
+  color: var(--tint);
+  font-weight: 600;
+}
+.guide-receipt {
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: #c8dce6;
+}
+.guide-controls {
+  gap: 1rem;
+  padding-block: 0.75rem;
+  background: #06192480;
+  border-radius: 0 0 1rem 1rem;
+}
+.guide-controls p {
+  color: #bad4df;
+  font-size: 0.88rem;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.guide-controls p openg7-admin-icon {
+  margin-top: 0.08rem;
+}
+.guide .guide-pause {
+  background: transparent;
+  border-color: #6392a5;
+  color: #e5f2f7;
+  font-size: 0.9rem;
+}
+.guide-pause span {
+  width: 0.6rem;
+  height: 0.85rem;
+  border-inline: 0.19rem solid currentColor;
+  box-sizing: border-box;
+}
+.guide .guide-pause:enabled:hover {
+  background: #194050;
+}
+@container (max-width: 43rem) {
+  .guide-header,
+  .guide-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+  .guide-status {
+    align-items: flex-start;
+    gap: 0.7rem;
+  }
+  .guide-icon {
+    font-size: 1.05rem;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: 0.65rem;
+  }
+  .guide-details summary {
+    grid-template-columns: 1fr auto;
+    gap: 0.42rem;
+    padding-block: 0.85rem;
+  }
+  .guide-details summary::after {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .guide-progress {
+    grid-column: 1/-1;
+    flex-wrap: wrap;
+  }
+  .guide-track {
+    min-width: 4rem;
+  }
+  .guide-steps li {
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 0.55rem;
+    padding: 0.5rem;
+  }
+  .guide-steps li > span {
+    grid-row: span 2;
+  }
+  .guide-steps small {
+    grid-column: 2;
+  }
+}

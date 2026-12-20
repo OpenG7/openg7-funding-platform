@@ -39,7 +39,7 @@ const operationsPath = () =>
 const monitor = (page: Page) =>
   page.locator('[data-og7="publication-monitor"]');
 
-function proposal(complete = false, version = 1): WorkshopProposal {
+export function proposal(complete = false, version = 1): WorkshopProposal {
   return {
     id: `20000000-0000-4000-8000-${String(version).padStart(12, '0')}`,
     missionId: '30000000-0000-4000-8000-000000000001',

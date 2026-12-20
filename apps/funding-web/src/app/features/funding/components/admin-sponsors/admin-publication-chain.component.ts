@@ -450,8 +450,8 @@ export class AdminPublicationChainComponent {
       { count: selected.length }
     );
     const accepted = await this.confirmation.confirm(
-      replanAll && this.sandboxProvider() === 'cohere'
-        ? message + ' ' + this.t('replanAllCost')
+      kind === 'replan' && this.sandboxProvider() === 'cohere'
+        ? message + ' ' + this.t(replanAll ? 'replanAllCost' : 'replanCost')
         : message,
       selected.map((item) => this.label(item)).join(' • ')
     );

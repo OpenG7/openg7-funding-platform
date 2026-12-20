@@ -101,6 +101,7 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
       '/api/admin/publication-automation?sponsorshipId=' + id
     );
   const flow = lab.locator('[data-og7="sandbox-full-flow"]');
+  await expect(flow.locator('[data-og7="sandbox-flow-accept"]')).toBeVisible();
   await expect(flow.locator('[data-og7="sandbox-flow-start"]')).toBeDisabled();
   await flow.locator('[data-og7="sandbox-flow-accept"]').check();
   await flow.locator('[data-og7="sandbox-flow-start"]').click();
@@ -201,6 +202,9 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     timeout: 180000
   });
   await expect(flow).toContainText('100 %');
+  await expect(
+    lab.locator('[data-og7="simulation-scenario-evidence"]')
+  ).toContainText('2 / 2');
   const delivered = (await native()).deliveries.filter((job) =>
     jobs.some((expected) => expected.id === job.id)
   );

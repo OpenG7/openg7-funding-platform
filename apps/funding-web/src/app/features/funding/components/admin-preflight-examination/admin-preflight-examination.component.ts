@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,11 +6,14 @@ import {
   ElementRef,
   Injector,
   PLATFORM_ID,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
+  output,
   signal,
   untracked,
   viewChild
@@ -18,6 +21,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
+  convertToParamMap,
   NavigationCancel,
   NavigationEnd,
   NavigationError,
@@ -78,6 +82,7 @@ type State =
   selector: 'openg7-admin-preflight-examination',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     AdminIconComponent,
     PreflightServicePreviewComponent,
@@ -98,12 +103,26 @@ type State =
 export class AdminPreflightExaminationComponent {
   readonly contributionId = input.required<string>();
   readonly obligationId = input.required<string>();
+  readonly embedded = input(false);
+  readonly siblingRequested = output<string>();
+  readonly returnRequested = output<void>();
+  readonly decisionActions = viewChild<TemplateRef<unknown>>('decisionActions');
   readonly admin = inject(FundingAdminService);
   readonly work = inject(AdminPreflightWorkSessionCoordinator);
   readonly i18n = inject(FundingI18nService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly params = toSignal(this.route.queryParamMap);
+  private readonly routeParams = toSignal(this.route.queryParamMap);
+  // A local selection keeps the same revision checks without changing the host URL.
+  private readonly localParams = linkedSignal(() =>
+    convertToParamMap({
+      sponsorshipId: this.contributionId(),
+      obligationId: this.obligationId()
+    })
+  );
+  private readonly params = computed(() =>
+    this.embedded() ? this.localParams() : this.routeParams()
+  );
   readonly publicationReturn = computed(() =>
     publicationReturnId(this.params()?.get('publicationReturn'))
   );
@@ -519,6 +538,10 @@ export class AdminPreflightExaminationComponent {
   channel(service = this.receipt()?.service): string {
     return this.t(`channels.${service?.channel ?? 'website'}`);
   }
+  serviceIcon(): AdminIconName {
+    const channel = this.receipt()?.service.channel;
+    return channel === 'facebook' || channel === 'linkedin' ? channel : 'globe';
+  }
   icon(section: Section): AdminIconName {
     return (
       {
@@ -922,6 +945,10 @@ export class AdminPreflightExaminationComponent {
     }
   }
   async back(): Promise<void> {
+    if (this.embedded()) {
+      this.returnRequested.emit();
+      return;
+    }
     if (this.continuationBlocked() || !(await this.canLeave())) return;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -946,6 +973,16 @@ export class AdminPreflightExaminationComponent {
     if (this.continuationBlocked() || !(await this.canLeave())) return;
     const receipt = this.receipt();
     if (!receipt) return;
+    const target =
+      offset > 0 ? this.navigation().next : this.navigation().previous;
+    if (
+      this.embedded() &&
+      target &&
+      target.contributionId !== this.contributionId()
+    ) {
+      this.cancelDeparture();
+      return;
+    }
     if (!this.readOnly() && this.work.current()?.status === 'active') {
       if (!(await this.ensureSession(receipt))) {
         this.departureAccepted = false;
@@ -958,8 +995,6 @@ export class AdminPreflightExaminationComponent {
         return;
       }
       const session = this.work.current()!;
-      const target =
-        offset > 0 ? this.navigation().next : this.navigation().previous;
       if (!target) {
         this.departureAccepted = false;
         this.openFinish();
@@ -974,6 +1009,10 @@ export class AdminPreflightExaminationComponent {
         this.departureAccepted = false;
         return;
       }
+      if (this.embedded()) {
+        this.siblingRequested.emit(target.obligationId);
+        return;
+      }
       await this.router.navigate([], {
         relativeTo: this.route,
         queryParams: {
@@ -984,6 +1023,11 @@ export class AdminPreflightExaminationComponent {
         },
         queryParamsHandling: 'merge'
       });
+      return;
+    }
+    if (this.embedded()) {
+      if (target) this.siblingRequested.emit(target.obligationId);
+      else this.cancelDeparture();
       return;
     }
     const item = receipt.siblings[this.position() - 1 + offset];
@@ -1358,6 +1402,10 @@ export class AdminPreflightExaminationComponent {
     );
   }
   async openOwner(kind: 'delivery' | 'evidence' | 'media'): Promise<void> {
+    if (this.embedded() && kind === 'media' && this.section() !== 'media') {
+      this.selectSection('media');
+      return;
+    }
     const receipt = this.receipt();
     const url =
       kind === 'media' && receipt
@@ -1464,6 +1512,18 @@ export class AdminPreflightExaminationComponent {
     await this.normalizeUrl({ preparationVersion: version });
   }
   private async normalizeUrl(params: Record<string, string>): Promise<void> {
+    if (this.embedded()) {
+      const previous = this.localParams();
+      this.localParams.set(
+        convertToParamMap({
+          ...Object.fromEntries(
+            previous.keys.map((key) => [key, previous.get(key)])
+          ),
+          ...params
+        })
+      );
+      return;
+    }
     const tree = this.router.createUrlTree([], {
       relativeTo: this.route,
       queryParams: params,

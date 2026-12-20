@@ -430,12 +430,17 @@ export class AdminEngineRoomPageComponent {
       this.configuration.set(null);
     }
   }
-  canLeave(): Promise<boolean> {
-    if (!this.admin.hasValidAdminSession()) return Promise.resolve(true);
-    if (this.editor()?.writePending()) return Promise.resolve(false);
-    return this.refreshingConfiguration()
-      ? Promise.resolve(false)
-      : (this.editor()?.canLeave() ?? Promise.resolve(true));
+  closeSimulation(): void {
+    const lab = this.simulationLab();
+    if (lab?.target()) void lab.returnToEngines();
+    else this.simulationOpen.set(false);
+  }
+  async canLeave(): Promise<boolean> {
+    if (!this.admin.hasValidAdminSession()) return true;
+    const editor = this.editor();
+    if (editor?.writePending() || this.refreshingConfiguration()) return false;
+    if (editor && !(await editor.canLeave())) return false;
+    return this.simulationLab()?.canLeave() ?? true;
   }
   readonly inspectorView = signal<'overview' | 'diagnostic'>('overview');
   readonly selectedFeed = computed(

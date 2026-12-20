@@ -28,6 +28,7 @@ import {
       #dialog
       [attr.aria-label]="title()"
       [class.wide]="wide()"
+      [class.expanded]="expanded()"
       [class.docked]="docked()"
       [attr.aria-modal]="docked() ? 'false' : 'true'"
       [class.industrial]="appearance() === 'industrial'"
@@ -82,6 +83,7 @@ export class AdminDrawerComponent {
   readonly closeLabel = input.required<string>();
   readonly busy = input(false);
   readonly wide = input(false);
+  readonly expanded = input(false);
   readonly docked = input(false);
   readonly restoreFocusTo = input<HTMLElement | null>(null);
   readonly appearance = input<'default' | 'industrial'>('default');
@@ -143,6 +145,11 @@ export class AdminDrawerComponent {
   }
 
   keydown(event: KeyboardEvent): void {
+    if (
+      (event.target as HTMLElement)?.closest('dialog') !==
+      this.dialog().nativeElement
+    )
+      return;
     if (event.key === 'Escape') {
       event.stopPropagation();
       this.requestClose(event);

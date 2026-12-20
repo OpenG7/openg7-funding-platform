@@ -194,6 +194,12 @@ openg7-sponsor-presentation-card {
 }
 .warning {
   color: var(--admin-warning);
+  background: var(--admin-warning-bg);
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.5rem;
+}
+.owner-link + .owner-link {
+  margin-inline-start: 1rem;
 }
 .owner-link {
   display: inline-flex;

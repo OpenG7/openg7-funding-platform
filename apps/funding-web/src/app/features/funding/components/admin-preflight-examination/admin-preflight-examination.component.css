@@ -570,6 +570,30 @@ details[open] > summary .chevron {
   background: var(--admin-danger-bg);
   color: var(--admin-danger);
 }
+.embedded-actions {
+  gap: 0.5rem;
+  flex: 0 1 auto;
+}
+.embedded-actions .decision-action {
+  justify-content: center;
+  min-height: 2.75rem;
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 0.55rem 0.85rem;
+}
+.embedded-actions small {
+  display: none;
+}
+@media (max-width: 44rem) {
+  .embedded-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .embedded-actions .correction-action {
+    grid-column: 1 / -1;
+  }
+}
 .secondary-actions {
   margin-inline-start: auto;
   font-size: 0.8rem;
@@ -1004,6 +1028,25 @@ a[aria-disabled='true'] {
   }
   .guided-check .admin-button {
     width: 100%;
+  }
+}
+@media (max-width: 720px) {
+  .compact-summary {
+    padding: 0.6rem;
+    gap: 0.5rem;
+  }
+  .compact-summary h2,
+  .compact-summary > p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .compact-summary .summary-totals {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

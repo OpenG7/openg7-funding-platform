@@ -1,0 +1,58 @@
+@let service = target();
+@switch (service.kind) {
+  @case ('examination') {
+    <openg7-admin-preflight-examination
+      [embedded]="true"
+      [contributionId]="service.contributionId"
+      [obligationId]="service.obligationId"
+      (siblingRequested)="siblingRequested.emit($event)"
+      (returnRequested)="returnRequested.emit()"
+    >
+      @if (timing(); as moment) {
+        <p
+          class="service-time"
+          data-og7="simulation-service-time"
+          [attr.data-og7-id]="service.obligationId"
+        >
+          <openg7-admin-icon name="calendar" />
+          {{ moment.label }}
+          <time [attr.datetime]="moment.at"
+            >{{ moment.date }} · {{ moment.time }}</time
+          >
+        </p>
+      }
+    </openg7-admin-preflight-examination>
+  }
+  @case ('calendar') {
+    <openg7-admin-publication-chain
+      #slots
+      [contributionId]="service.contributionId"
+      [obligationId]="service.obligationId"
+      [state]="workshop()"
+      [sandboxProvider]="provider()"
+      [showOverview]="false"
+      (changed)="changed.emit($event)"
+    />
+    @if (workshop()?.calendarAi?.available && !slots.rows().length) {
+      <p class="notice" role="status">{{ t('slotUnavailable') }}</p>
+    }
+  }
+  @case ('delivery') {
+    @if (loading()) {
+      <p class="notice" role="status">{{ t('loading') }}</p>
+    } @else if (scheduling.delivery.selected()) {
+      @if (scheduling.notice(); as notice) {
+        <p role="status">{{ i18n.t(notice) }}</p>
+      }
+      <openg7-publication-delivery-drawer
+        [embedded]="true"
+        [controller]="scheduling.delivery"
+      />
+    } @else {
+      <p class="notice" role="alert">{{ t('deliveryUnavailable') }}</p>
+      <button type="button" class="admin-button" (click)="loadDelivery()">
+        {{ t('retryRead') }}
+      </button>
+    }
+  }
+}

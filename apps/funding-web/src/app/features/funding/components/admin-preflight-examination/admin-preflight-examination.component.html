@@ -4,44 +4,60 @@
   [attr.data-state]="state()"
   [attr.aria-busy]="state() === 'loading'"
 >
-  <div class="breadcrumb">
-    <button
-      type="button"
-      class="back-link"
-      data-og7="examination-back"
-      (click)="back()"
-      [disabled]="continuationBlocked()"
-    >
-      <span aria-hidden="true">←</span> {{ t('back') }}
-    </button>
-    @if (publicationReturn()) {
+  @if (!embedded()) {
+    <div class="breadcrumb">
       <button
         type="button"
         class="back-link"
-        data-og7="publication-return"
+        data-og7="examination-back"
+        (click)="back()"
         [disabled]="continuationBlocked()"
-        (click)="returnToPublication()"
       >
-        {{ t('publicationReturn') }}
+        <span aria-hidden="true">←</span> {{ t('back') }}
       </button>
-    }
-    @if (receipt(); as item) {
-      <span class="breadcrumb-reference">/ {{ item.reference }}</span>
-    }
-  </div>
+      @if (publicationReturn()) {
+        <button
+          type="button"
+          class="back-link"
+          data-og7="publication-return"
+          [disabled]="continuationBlocked()"
+          (click)="returnToPublication()"
+        >
+          {{ t('publicationReturn') }}
+        </button>
+      }
+      @if (receipt(); as item) {
+        <span class="breadcrumb-reference">/ {{ item.reference }}</span>
+      }
+    </div>
+  }
   <header class="examination-header">
-    <span class="service-symbol" aria-hidden="true"
-      ><openg7-admin-icon name="dashboard"
-    /></span>
+    <span class="service-symbol" aria-hidden="true">
+      <openg7-admin-icon [name]="embedded() ? serviceIcon() : 'dashboard'" />
+    </span>
     <div class="heading-copy">
-      <h1 #title tabindex="-1">{{ t('title', { channel: channel() }) }}</h1>
-      <p>{{ receipt()?.companyName || t('organizationUnavailable') }}</p>
+      <h1 #title tabindex="-1">
+        @if (embedded() && receipt(); as service) {
+          {{ channel() }} ·
+          {{ service.service.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}
+        } @else {
+          {{ t('title', { channel: channel() }) }}
+        }
+      </h1>
+      <p>
+        {{ receipt()?.companyName || t('organizationUnavailable') }}
+        @if (embedded() && receipt(); as service) {
+          · {{ service.reference }}
+        }
+      </p>
     </div>
     @if (receipt(); as item) {
-      <span class="channel-badge"
-        >{{ channel() }} ·
-        {{ item.service.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}</span
-      >
+      @if (!embedded()) {
+        <span class="channel-badge"
+          >{{ channel() }} ·
+          {{ item.service.target === 'openg20' ? 'OpenG20' : 'OpenG7' }}</span
+        >
+      }
       <span
         class="status-badge"
         data-og7="examination-status"
@@ -86,6 +102,9 @@
       </nav>
     }
   </header>
+  @if (embedded() && state() === 'ready') {
+    <ng-content />
+  }
 
   @if (state() === 'loading') {
     <p class="state-panel" role="status">{{ t('states.loading') }}</p>
@@ -144,6 +163,7 @@
   @if (receipt(); as item) {
     <section
       class="preparation-summary"
+      [class.compact-summary]="embedded() && item.draft"
       aria-labelledby="examination-summary-title"
     >
       <h2 id="examination-summary-title">
@@ -973,47 +993,60 @@
         </div>
       }
       @if (item.service.obligationState !== 'fulfilled') {
-        <div class="decision-actions">
-          <button
-            type="button"
-            class="decision-action approve-action"
-            data-og7="examination-approve"
-            [attr.aria-describedby]="
-              approvalReason() ? 'examination-approval-guidance' : null
-            "
-            [disabled]="!canApprove()"
-            (click)="startDecision('approved')"
-          >
-            <openg7-admin-icon name="check" /><span
-              ><strong>{{ t('decision.approve') }}</strong
-              ><small>{{ t('decision.approveHelp') }}</small></span
+        <ng-template #decisionActions>
+          <div class="decision-actions" [class.embedded-actions]="embedded()">
+            <ng-template #approval>
+              <button
+                type="button"
+                class="decision-action approve-action"
+                data-og7="examination-approve"
+                [attr.aria-describedby]="
+                  approvalReason() ? 'examination-approval-guidance' : null
+                "
+                [disabled]="!canApprove()"
+                (click)="startDecision('approved')"
+              >
+                <openg7-admin-icon name="check" /><span
+                  ><strong>{{ t('decision.approve') }}</strong
+                  ><small>{{ t('decision.approveHelp') }}</small></span
+                >
+              </button>
+            </ng-template>
+            @if (!embedded()) {
+              <ng-container [ngTemplateOutlet]="approval" />
+            }
+            <button
+              type="button"
+              class="decision-action correction-action"
+              data-og7="examination-correction"
+              [disabled]="!canDecide()"
+              (click)="startDecision('correction_requested')"
             >
-          </button>
-          <button
-            type="button"
-            class="decision-action correction-action"
-            data-og7="examination-correction"
-            [disabled]="!canDecide()"
-            (click)="startDecision('correction_requested')"
-          >
-            <openg7-admin-icon name="publications" /><span
-              ><strong>{{ t('decision.correction') }}</strong
-              ><small>{{ t('decision.correctionHelp') }}</small></span
+              <openg7-admin-icon name="publications" /><span
+                ><strong>{{ t('decision.correction') }}</strong
+                ><small>{{ t('decision.correctionHelp') }}</small></span
+              >
+            </button>
+            <button
+              type="button"
+              class="decision-action reject-action"
+              data-og7="examination-reject"
+              [disabled]="!canDecide()"
+              (click)="startDecision('rejected')"
             >
-          </button>
-          <button
-            type="button"
-            class="decision-action reject-action"
-            data-og7="examination-reject"
-            [disabled]="!canDecide()"
-            (click)="startDecision('rejected')"
-          >
-            <openg7-admin-icon name="close" /><span
-              ><strong>{{ t('decision.reject') }}</strong
-              ><small>{{ t('decision.rejectHelp') }}</small></span
-            >
-          </button>
-        </div>
+              <openg7-admin-icon name="close" /><span
+                ><strong>{{ t('decision.reject') }}</strong
+                ><small>{{ t('decision.rejectHelp') }}</small></span
+              >
+            </button>
+            @if (embedded()) {
+              <ng-container [ngTemplateOutlet]="approval" />
+            }
+          </div>
+        </ng-template>
+        @if (!embedded()) {
+          <ng-container [ngTemplateOutlet]="decisionActions" />
+        }
         @if (pendingDecision(); as kind) {
           <form class="reason-form" (submit)="submitReason($event)">
             <label for="examination-reason">{{ t('reason.' + kind) }}</label
@@ -1055,7 +1088,10 @@
           </form>
         }
       }
-      @if (item.decision && ownerUrl(item.links.delivery); as url) {
+      @if (
+        !embedded() && item.decision && ownerUrl(item.links.delivery);
+        as url
+      ) {
         <a class="next-step-link" [routerLink]="ownerLink(url)"
           >{{ t('decision.deliveryWorkflow') }} <openg7-admin-icon name="arrow"
         /></a>

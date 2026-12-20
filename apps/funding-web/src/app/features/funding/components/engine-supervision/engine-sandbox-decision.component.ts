@@ -101,15 +101,7 @@ export class EngineSandboxDecisionComponent {
         !this.flow.active()
         ? 'review'
         : null
-      : this.flow.bound() &&
-          this.flow.active() &&
-          this.flow.eligible() &&
-          !this.flow.sandbox.trackingFailed() &&
-          ['review', 'adoption', 'calendar', 'authorization'].includes(
-            this.flow.phase()
-          )
-        ? this.flow.phase()
-        : null
+      : this.flow.decisionPhase()
   );
   private readonly context = computed(() =>
     JSON.stringify([

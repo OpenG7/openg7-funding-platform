@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildPaymentJourney } from '../dist/apps/funding-api/src/admin-payment-journey.service.js';
 import {
   buildSponsorshipProgress,
   getSponsorshipProgress
@@ -916,6 +917,60 @@ test('visible website is partial until both live social promises are met; duplic
   );
   assert.equal(step(complete, 'publication').state, 'complete');
   assert.deepEqual(complete.publicationCompletion, { done: 3, total: 3 });
+});
+
+test('reopening a simulation keeps payment first when website authorization and social delivery are both pending', () => {
+  const amountMinor = 1500;
+  const offer = createSponsorshipOfferSnapshot(amountMinor, 'CAD');
+  const commitment = committed(amountMinor, [], offer);
+  // A social obligation can precede the website in the reloaded dossier.
+  commitment.obligations.reverse();
+  const social = commitment.obligations[0];
+  const payment = {
+    contributionId: commitment.contributionId,
+    reference: 'DEMO-401',
+    contributionType: 'sponsorship_interest',
+    amountMinor,
+    currency: 'CAD',
+    paymentStatus: 'paid'
+  };
+  for (const [deliveryStatus, reason] of [
+    ['draft', 'publication_authorization_required'],
+    ['failed', 'publication_failed'],
+    ['uncertain', 'publication_uncertain']
+  ]) {
+    const dossier = buildSponsorshipProgress(
+      source({ amount: 15, reviewStatus: 'approved' }, { media: [] }),
+      facts({
+        amountMinor,
+        commitment,
+        documents: [{ ...invoice, amountMinor }],
+        publications: [
+          {
+            id: 'social-draft',
+            obligationId: social.id,
+            channel: social.channel,
+            target: social.target,
+            status: 'drafted',
+            deliveryId: 'social-delivery',
+            deliveryMode: 'mock',
+            deliveryStatus
+          }
+        ]
+      })
+    );
+    assert.equal(dossier.next.reason, 'website_publication_required');
+    const journey = buildPaymentJourney(payment, dossier);
+    assert.equal(journey.steps[0].id, 'payment');
+    assert.equal(journey.steps[0].state, 'complete');
+    assert.equal(journey.total, dossier.milestones.length);
+    assert.equal(journey.state, 'action_required');
+    assert.equal(journey.next.reason, reason);
+    assert.deepEqual(
+      journey.steps.filter((s) => s.state === 'error').map((s) => s.reason),
+      deliveryStatus === 'draft' ? [] : [reason]
+    );
+  }
 });
 
 test('v4 counts each collective and individual right separately without requiring a photo for text', () => {
