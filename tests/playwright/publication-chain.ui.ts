@@ -13,6 +13,115 @@ import {
 } from './support/engine-room.js';
 
 export function registerPublicationChainTests() {
+  test('Publication chain groups four slots by local day without merging simultaneous services', async ({
+    page
+  }, info) => {
+    const fixture = await engineRoomFixture(page, 'cookie');
+    await page.addInitScript(() =>
+      localStorage.setItem('openg7.language', 'fr-CA')
+    );
+    await page.route('**/api/admin/auth/current', (route) =>
+      route.fulfill({
+        json: {
+          id: 'synthetic-owner',
+          role: 'owner',
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      })
+    );
+    const ids = [
+      engineSponsorId,
+      engineDeliveryId,
+      '10101010-1111-4111-8111-222222222222',
+      '10101010-1111-4111-8111-333333333333'
+    ];
+    const job: CalendarAiJobView = {
+      id: engineDeliveryId,
+      contributionId: engineSponsorId,
+      state: 'review_ready',
+      requiresConfirmation: true,
+      obligationIds: ids,
+      planDigest: 'b'.repeat(64),
+      simulated: true,
+      errorCode: null,
+      slots: ids.map((obligationId, index) => ({
+        id: 'option-' + index,
+        obligationId,
+        feedId: index < 2 ? 'openg7:facebook' : 'openg7:linkedin',
+        startsAt:
+          index % 2 ? '2030-12-20T01:25:00.000Z' : '2030-12-20T01:31:00.000Z',
+        timezone: 'America/Toronto',
+        reason: 'Synthetic option'
+      }))
+    };
+    await page.route(
+      '**/api/admin/sponsorships/publication-workshop**',
+      (route) =>
+        route.fulfill({
+          json: {
+            contributionId: engineSponsorId,
+            enabled: true,
+            canPrepare: false,
+            canAdopt: false,
+            sourceVersion: 1,
+            sourceSnapshotDigest: 'synthetic',
+            mission: null,
+            proposal: null,
+            history: [],
+            calendarAi: { available: true, partial: false, jobs: [job] }
+          } satisfies PublicationWorkshopState
+        })
+    );
+    await page.goto(
+      '/admin/fundraiser/engine-room?engine=calendar&sponsorshipId=' +
+        engineSponsorId
+    );
+    const approve = page.locator('[data-og7="calendar-confirm-all"]');
+    await approve.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Réserver 4 créneaux' });
+    await expect(
+      dialog.getByRole('button', { name: 'Réserver', exact: true })
+    ).toBeVisible();
+    await expect(dialog).toContainText(
+      'La réservation n’autorise aucune diffusion.'
+    );
+    const day = dialog.locator('[data-og7="confirmation-day"]');
+    await expect(day).toHaveCount(1);
+    await expect(day).toContainText('19 déc. 2030');
+    await expect(day).toContainText('America/Toronto');
+    const entries = dialog.getByRole('listitem');
+    await expect(entries).toHaveCount(4);
+    for (const [position, index] of [1, 3, 0, 2].entries()) {
+      const row = entries.nth(position);
+      await expect(row).toContainText('Prestation ' + (index + 1));
+      await expect(row).toContainText(index < 2 ? 'Facebook' : 'LinkedIn');
+      await expect(row).toContainText('OpenG7');
+      await expect(row.locator('time')).toHaveAttribute(
+        'datetime',
+        job.slots[index].startsAt
+      );
+      await expect(row.locator('time')).toHaveText(
+        index % 2 ? '20 h 25' : '20 h 31'
+      );
+    }
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(
+        await dialog.evaluate((el) =>
+          [el, ...el.querySelectorAll('li,li *,footer')].every(
+            (item) => item.scrollWidth <= item.clientWidth + 1
+          )
+        )
+      ).toBe(true);
+      await dialog.screenshot({
+        path: info.outputPath('schedule-' + width + '.png')
+      });
+    }
+    await page.keyboard.press('Escape');
+    await expect(approve).toBeFocused();
+    expect(fixture.writes).toHaveLength(0);
+  });
+
   test('Publication chain keeps three dated cards stable through a queued replan, a refusal and confirmation', async ({
     page
   }, info) => {
@@ -764,6 +873,35 @@ export function registerPublicationChainTests() {
         await approve.press('Enter');
         await expect(dialog).toContainText('Facebook');
         await expect(dialog).toContainText('LinkedIn');
+        await expect(
+          dialog.locator('[data-og7="confirmation-day"]')
+        ).toHaveCount(2);
+        await expect(dialog.getByRole('listitem').locator('time')).toHaveCount(
+          2
+        );
+        await expect(dialog.locator('[data-og7="confirm-action"]')).toHaveText(
+          locale === 'fr-CA' ? 'Réserver' : 'Reserve'
+        );
+        if (width === 390)
+          await page.setViewportSize({ width: 320, height: 700 });
+        const schedule = dialog.locator('[data-og7="confirmation-schedule"]');
+        expect(
+          await schedule.evaluate((list) =>
+            [
+              ...list.querySelectorAll('time, li > div:last-child strong')
+            ].every(
+              (element) =>
+                element.clientHeight <=
+                1.5 * parseFloat(getComputedStyle(element).lineHeight)
+            )
+          )
+        ).toBe(true);
+        await dialog.getByRole('dialog').screenshot({
+          path: info.outputPath(
+            'schedule-' + locale + '-' + page.viewportSize()?.width + '.png'
+          )
+        });
+        if (width === 390) await page.setViewportSize({ width, height: 1000 });
         await page.keyboard.press('Escape');
         await expect(dialog.locator('[data-og7="confirm-action"]')).toHaveCount(
           0

@@ -20,3 +20,105 @@ footer {
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius-control);
 }
+
+.schedule {
+  container-type: inline-size;
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-card);
+  overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.day,
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+}
+.day {
+  flex-wrap: wrap;
+  row-gap: 0.2rem;
+  padding: 0.75rem 1rem;
+  background: var(--admin-subtle);
+  border-bottom: 1px solid var(--admin-border);
+}
+.day span {
+  margin-left: auto;
+}
+.day span,
+.account,
+.reference {
+  color: var(--admin-muted);
+  font-size: 0.88rem;
+}
+.notice {
+  align-items: flex-start;
+  color: var(--admin-muted);
+}
+.notice openg7-admin-icon,
+.day openg7-admin-icon {
+  color: var(--admin-accent);
+}
+
+li + li {
+  border-top: 1px solid var(--admin-border);
+}
+.entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas: 'icon name ref time' 'icon account ref time';
+  align-items: center;
+  column-gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  line-height: 1.4;
+}
+.logo {
+  grid-area: icon;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0.28rem;
+  border-radius: 50%;
+  background: #146fe5;
+  color: white;
+}
+.logo[data-icon='linkedin'] {
+  border-radius: 0.45rem;
+  background: #086ac1;
+}
+.network {
+  grid-area: name;
+}
+.account {
+  grid-area: account;
+}
+.reference {
+  grid-area: ref;
+}
+time {
+  grid-area: time;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--admin-accent);
+}
+
+@container (max-width: 27rem) {
+  .day,
+  .entry {
+    padding: 0.75rem;
+    column-gap: 0.6rem;
+  }
+  .entry {
+    grid-template-columns: auto minmax(min(5.5rem, 40%), 1fr) minmax(0, auto);
+    grid-template-areas: 'icon name time' 'icon account ref';
+  }
+  .reference,
+  time {
+    text-align: right;
+  }
+}
