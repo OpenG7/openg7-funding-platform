@@ -43,7 +43,7 @@ export async function assertPreflightSchema(db: Queryable): Promise<void> {
         FROM calendar_ai_jobs LIMIT 0`
     );
     await db.query(
-      'SELECT request_id,provenance FROM calendar_ai_reservations LIMIT 0'
+      'SELECT request_id,provenance,replaces_request_id FROM calendar_ai_reservations LIMIT 0'
     );
   } catch {
     throw new Error('PREFLIGHT_SCHEMA_REQUIRED');

@@ -130,7 +130,7 @@ async function executeCommand(
     await run(async (db) => {
       const current = (
         await db.query<PublicationFeedSettings>(
-          `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays" FROM publication_feeds WHERE id=$1 FOR UPDATE`,
+          `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",continuous_interval_minutes AS "continuousIntervalMinutes" FROM publication_feeds WHERE id=$1 FOR UPDATE`,
           [s.id]
         )
       ).rows[0];
@@ -142,7 +142,7 @@ async function executeCommand(
         'SETTINGS_CONFLICT'
       );
       await db.query(
-        `UPDATE publication_feeds SET paused=$2,auto_prepare=$3,timezone=$4,weekdays=$5,local_time=$6,capacity=$7,horizon_days=$8,updated_at=NOW() WHERE id=$1`,
+        `UPDATE publication_feeds SET paused=$2,auto_prepare=$3,timezone=$4,weekdays=$5,local_time=$6,capacity=$7,horizon_days=$8,continuous_interval_minutes=$9,updated_at=NOW() WHERE id=$1`,
         [
           s.id,
           s.paused,
@@ -151,7 +151,8 @@ async function executeCommand(
           s.weekdays,
           s.localTime,
           s.capacity,
-          s.horizonDays
+          s.horizonDays,
+          s.continuousIntervalMinutes ?? 6
         ]
       );
       await audit(
@@ -391,7 +392,7 @@ async function executeCommand(
       await releaseAccountReservation(db, row);
       await releasePublicationObligations(db, row.id);
       await db.query(
-        `UPDATE publication_deliveries SET message=$2,scheduled_at=$3,media_id=$4,media_snapshot=$5::jsonb,source_snapshot=$6::jsonb,account_id=$7,mode=$8,publication_format=$9,photo_selections=$10::jsonb,status='draft',auto_managed=FALSE,approved_at=NULL,approved_by=NULL,error_code=NULL,next_attempt_at=NULL,provider_media_id=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
+        `UPDATE publication_deliveries SET message=$2,scheduled_at=$3,media_id=$4,media_snapshot=$5::jsonb,source_snapshot=$6::jsonb,account_id=$7,mode=$8,publication_format=$9,photo_selections=$10::jsonb,status='draft',auto_managed=FALSE,approved_at=NULL,approved_by=NULL,public_schedule=FALSE,error_code=NULL,next_attempt_at=NULL,provider_media_id=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
         [
           row.id,
           input.message,
@@ -413,6 +414,12 @@ async function executeCommand(
     } else {
       assert(input.confirmation === row.id, 'CONFIRMATION_REQUIRED', 400);
       if (input.action === 'approve') {
+        assert(
+          input.announceSchedule === undefined ||
+            typeof input.announceSchedule === 'boolean',
+          'INVALID_COMMAND',
+          400
+        );
         assert(
           row.status === 'draft' && row.scheduled_at.getTime() > Date.now(),
           'APPROVAL_UNAVAILABLE'
@@ -501,8 +508,13 @@ async function executeCommand(
         const obligations = await capturePublicationObligations(db, row);
         await reserveAccountSchedule(db, row);
         await db.query(
-          `UPDATE publication_deliveries SET status='approved',approved_at=NOW(),approved_by=$2,obligation_snapshot=$3::jsonb,error_code=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
-          [row.id, actor, JSON.stringify(obligations)]
+          `UPDATE publication_deliveries SET status='approved',approved_at=NOW(),approved_by=$2,obligation_snapshot=$3::jsonb,public_schedule=$4,error_code=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
+          [
+            row.id,
+            actor,
+            JSON.stringify(obligations),
+            input.announceSchedule === true
+          ]
         );
         for (const obligation of obligations)
           await enqueueSponsorshipObligationNotification(db, {
@@ -538,7 +550,7 @@ async function executeCommand(
         await releaseAccountReservation(db, row);
         await releasePublicationObligations(db, row.id);
         await db.query(
-          `UPDATE publication_deliveries SET status=$2,auto_managed=FALSE,approved_at=NULL,approved_by=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
+          `UPDATE publication_deliveries SET status=$2,auto_managed=FALSE,approved_at=NULL,approved_by=NULL,public_schedule=FALSE,version=version+1,updated_at=NOW() WHERE id=$1`,
           [row.id, input.action === 'reject' ? 'rejected' : 'cancelled']
         );
       } else if (input.action === 'confirm-absent') {
@@ -561,7 +573,7 @@ async function executeCommand(
           400
         );
         await db.query(
-          "UPDATE publication_deliveries SET status='blocked',approved_at=NULL,approved_by=NULL,error_code=CASE WHEN status='blocked' THEN error_code ELSE 'ABSENCE_CONFIRMED' END,version=version+1,updated_at=NOW() WHERE id=$1",
+          "UPDATE publication_deliveries SET status='blocked',approved_at=NULL,approved_by=NULL,public_schedule=FALSE,error_code=CASE WHEN status='blocked' THEN error_code ELSE 'ABSENCE_CONFIRMED' END,version=version+1,updated_at=NOW() WHERE id=$1",
           [row.id]
         );
         await audit(db, actor, 'absence_review', row.id, {
@@ -574,7 +586,10 @@ async function executeCommand(
     await audit(db, actor, input.action, row.id, {
       version: row.version,
       feedId: row.feed_id,
-      mode: row.mode
+      mode: row.mode,
+      ...(input.action === 'approve'
+        ? { publicSchedule: input.announceSchedule === true }
+        : {})
     });
     return { id: row.id };
   });

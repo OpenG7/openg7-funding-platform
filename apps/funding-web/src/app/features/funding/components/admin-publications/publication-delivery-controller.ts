@@ -93,6 +93,7 @@ export class PublicationDeliveryController {
   composeFeed: PublicationFeedId = 'openg7:facebook';
   composeKind: PublicationDelivery['kind'] = 'news';
   approved = false;
+  announceSchedule = false;
   externalPostId = '';
   absenceReason = '';
   absenceChecked = false;
@@ -117,6 +118,7 @@ export class PublicationDeliveryController {
       isDisposed: () => this.disposed,
       selectionChanged: () => {
         this.approved = false;
+        this.announceSchedule = false;
       },
       showError: (error) => this.ports.showError(error)
     });
@@ -137,6 +139,7 @@ export class PublicationDeliveryController {
     this.editing.set(false);
     this.composing.set(false);
     this.approved = false;
+    this.announceSchedule = false;
     this.externalPostId = '';
     this.edit = {
       message: job.message,
@@ -210,6 +213,7 @@ export class PublicationDeliveryController {
     this.composing.set(false);
     this.editing.set(false);
     this.approved = false;
+    this.announceSchedule = false;
     this.externalPostId = '';
     this.absenceChecked = false;
     this.absenceReason = '';
@@ -278,6 +282,7 @@ export class PublicationDeliveryController {
     value: string
   ): void {
     this.approved = false;
+    this.announceSchedule = false;
     this.edit[field] = value;
     if (field === 'scheduledAt') this.dateTimeError.set(false);
     if (field === 'mediaId') {
@@ -342,6 +347,7 @@ export class PublicationDeliveryController {
   }
 
   async approve(): Promise<void> {
+    const announce = this.announceSchedule;
     const selected = this.selected();
     const generation = this.generation;
     if (
@@ -393,6 +399,9 @@ export class PublicationDeliveryController {
         return;
       await this.ports.commands.run({
         action: 'approve',
+        ...(announce && this.announceSchedule
+          ? { announceSchedule: true }
+          : {}),
         id: selected.id,
         version: selected.version,
         confirmation: selected.id,

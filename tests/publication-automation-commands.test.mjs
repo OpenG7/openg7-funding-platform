@@ -513,16 +513,44 @@ test('approval uses the caller client for preflight and sending authorization wi
     .find((call) => call.sql.startsWith('UPDATE publication_deliveries'));
   assert.match(
     update.sql,
-    /status='approved',approved_at=NOW\(\),approved_by=\$2,obligation_snapshot=\$3::jsonb,error_code=NULL,version=version\+1/
+    /status='approved',approved_at=NOW\(\),approved_by=\$2,obligation_snapshot=\$3::jsonb,public_schedule=\$4,error_code=NULL,version=version\+1/
   );
-  assert.deepEqual(update.parameters, [id, 'fixture-reviewer', '[]']);
+  assert.deepEqual(update.parameters, [id, 'fixture-reviewer', '[]', false]);
   assert.deepEqual(f.lifecycle(), []);
   assert.equal(f.audits[0][1], 'publication_automation.approve');
   assert.deepEqual(JSON.parse(f.audits[0][3]), {
     version: 4,
     feedId,
-    mode: 'live'
+    mode: 'live',
+    publicSchedule: false
   });
+});
+
+test('an explicit calendar announcement is validated and audited separately', async () => {
+  const f = fixture();
+  const input = { action: 'approve', id, version: 4, confirmation: id };
+  await assert.rejects(
+    command(
+      f.context,
+      { ...input, announceSchedule: 'true' },
+      'fixture-reviewer',
+      false,
+      f.client
+    ),
+    { code: 'INVALID_COMMAND' }
+  );
+  await command(
+    f.context,
+    { ...input, announceSchedule: true },
+    'fixture-reviewer',
+    false,
+    f.client
+  );
+  const update = f
+    .queries()
+    .find((call) => call.sql.startsWith('UPDATE publication_deliveries'));
+  assert.equal(update.parameters[3], true);
+  assert.equal(JSON.parse(f.audits[0][3]).publicSchedule, true);
 });
 
 const source = {
@@ -1057,7 +1085,7 @@ test('an absence attestation requires uncertainty and a reason, clears approval 
         assert.deepEqual(await pending, { id });
         assert.match(
           f.queries().find((call) => call.sql.startsWith('UPDATE')).sql,
-          /status='blocked',approved_at=NULL,approved_by=NULL,error_code=CASE WHEN status='blocked' THEN error_code ELSE 'ABSENCE_CONFIRMED' END/
+          /status='blocked',approved_at=NULL,approved_by=NULL,public_schedule=FALSE,error_code=CASE WHEN status='blocked' THEN error_code ELSE 'ABSENCE_CONFIRMED' END/
         );
         assert.deepEqual(
           f.audits.map((entry) => entry[1]),

@@ -88,6 +88,37 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('Continuum recovers without a reload and removes an elapsed announcement', async ({
+  page
+}) => {
+  const carousel = hook(page, 'publication-continuum');
+  await page.goto(path);
+  const retry = carousel.getByRole('button', { name: 'Réessayer' });
+  await expect(retry).toBeVisible();
+  await page.route('**/api/public/publication-schedule', (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        entries: [
+          {
+            feed: 'openg7:linkedin',
+            startsAt: '2026-09-19T12:01:00Z',
+            kind: 'campaign',
+            flow: 'planned',
+            simulated: true
+          }
+        ]
+      }
+    })
+  );
+  await retry.click();
+  await expect(carousel).toContainText('Simulation');
+  await expect(carousel).toContainText('LinkedIn');
+  await page.clock.fastForward(90000);
+  await expect(carousel).toContainText('Aucune publication annoncée');
+  await expect(hook(page, 'continuum-entry')).toHaveCount(0);
+});
+
 for (const locale of [
   {
     prefix: '',

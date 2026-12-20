@@ -105,7 +105,7 @@ export class PublicationAutomationService {
   }
   async feeds(db: Db = this.pool): Promise<PublicationFeed[]> {
     const result = await db.query(
-      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",connection,checked_at AS "checkedAt",account_fingerprint,CASE WHEN connection_failure_at=checked_at THEN connection_failure_code ELSE NULL END AS connection_failure_code FROM publication_feeds ORDER BY id`
+      `SELECT id,paused,auto_prepare AS "autoPrepare",timezone,weekdays,to_char(local_time,'HH24:MI') AS "localTime",capacity,horizon_days AS "horizonDays",continuous_interval_minutes AS "continuousIntervalMinutes",connection,checked_at AS "checkedAt",account_fingerprint,CASE WHEN connection_failure_at=checked_at THEN connection_failure_code ELSE NULL END AS connection_failure_code FROM publication_feeds ORDER BY id`
     );
     return result.rows.map((r) => {
       const credentials = feedConfig(r.id, this.env);
@@ -122,6 +122,7 @@ export class PublicationAutomationService {
         localTime: r.localTime,
         capacity: r.capacity,
         horizonDays: r.horizonDays,
+        continuousIntervalMinutes: r.continuousIntervalMinutes,
         mode: credentials.config.mode,
         accountId: credentials.accountId || null,
         configured: isSocialPublicationChannelConfigured(

@@ -8,6 +8,7 @@ import {
 import { createDevelopmentCheckoutResult } from '../business-helpers/development-results.js';
 import { createDurableCheckoutService } from '../checkout-operations.service.js';
 import { recordCheckoutSponsorshipOffer } from '../sponsorship-commitments/offers.js';
+import { publicPublicationSchedule } from '../publication-automation/continuum.js';
 import { createPublicModerationHttpHandler } from '../moderation/public-http.js';
 import { recordSponsorshipCharterAcceptance } from '../moderation/charter.js';
 import { sponsorLogoPublicUrlForFilename } from '../business-helpers/media-exposure.js';
@@ -239,6 +240,8 @@ export const createPublicHttpHandlers = ({
     writeJson,
     listPublicSponsorships: (pagination) =>
       listPublicSponsorships(dbPool, pagination),
+    getPublicationSchedule: () =>
+      publicPublicationSchedule(dbPool, isProduction),
     listPublicBuilders: (pagination) => listPublicBuilders(dbPool, pagination),
     getPublicSponsorshipBatchAvailability: () =>
       getPublicSponsorshipBatchAvailability(dbPool),

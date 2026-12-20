@@ -192,6 +192,43 @@ export function workspaceSources(root, preflightRoot, cohere) {
   return { builds, fingerprint: digest(JSON.stringify(scope)) };
 }
 
+/** Collect only service state before teardown. Container logs can contain private data. */
+export function sandboxStartupDiagnostic(
+  readDocker,
+  composeArgs,
+  services,
+  cohere
+) {
+  let rows;
+  try {
+    rows = readDocker([
+      ...composeArgs,
+      'ps',
+      '--all',
+      '--format',
+      '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}'
+    ]);
+  } catch {
+    return ''; // Keep the original Compose failure if Docker is unavailable.
+  }
+  const failures = [];
+  let workerExited = false;
+  for (const row of rows.split(/\r?\n/)) {
+    const [service, state, health, code] = row.split('|');
+    if (!services.includes(service)) continue;
+    if (state === 'exited' && /^\d+$/.test(code)) {
+      failures.push(`${service} (exit ${code})`);
+      if (service === 'preflight-worker') workerExited = true;
+    } else if (health === 'unhealthy') failures.push(`${service} (unhealthy)`);
+  }
+  if (!failures.length) return '';
+  const hint =
+    cohere && workerExited
+      ? ' Vérifiez que Preflight accepte COHERE_API_KEY_FILE et les tarifs facultatifs. Pour simuler sans Cohere, utilisez yarn 6 --preflight-mock.'
+      : '';
+  return `\nÉchec au démarrage de ${failures.join(', ')}.${hint}`;
+}
+
 export async function healthyWorkspace(project, port, preflight, readDocker) {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return false;
   const expected = new Set([

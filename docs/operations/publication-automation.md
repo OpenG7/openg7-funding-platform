@@ -683,6 +683,33 @@ creating one. It deliberately does not deduplicate requests, so a worker resend
 would remain observable. These controls are part of the isolated fixture server,
 not application admin endpoints. Only synthetic content belongs in this receiver.
 
+## Continuous proposals and public schedule
+
+Each destination has a continuous interval in minutes (default 6, range 1–1440).
+Setting it to 0 retains scheduled recurrences only. Existing reservations keep
+their time. A new assisted proposal accounts for actual recent dispatch,
+future reservations and configured appointments. The engine uses the earliest
+eligible option per destination. A proposed or confirmed slot alone stays private.
+Funding allows at least two minutes from option generation, including the
+time Preflight takes to respond. An expired continuous proposal requires an
+explicit replan. If a reservation expires before delivery creation or the
+worker cancels its untouched overdue draft, the operator can request a new
+slot and confirm it separately. The new receipt references the original.
+An approved or manually edited delivery is never moved by this process.
+
+During delivery approval, a separate unchecked box sets `announceSchedule`.
+Only an explicit true value authorizes a public listing. Editing or cancelling
+revokes it. The Continuum carousel on Transparency and Sponsors reads
+`GET /api/public/publication-schedule` every 30 seconds. The endpoint returns
+up to 24 approved future posts in the next 28 days from unpaused feeds.
+Production lists live posts only. Local simulations carry a visible label.
+Entries contain only feed, category, time, stream and simulation status.
+Sponsorship batches also require eligible, visible website contributors.
+The carousel displays Toronto time. A manual move away from a continuous
+reservation clears the public listing and releases the original time for
+another batch. The moved delivery appears as scheduled only after renewed
+approval with an explicit public listing.
+
 ## Authorization and concurrency
 
 `GET /api/admin/publication-automation` returns safe feed metadata, summaries and

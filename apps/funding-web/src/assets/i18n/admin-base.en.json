@@ -3316,6 +3316,8 @@
       "time": "Local time",
       "timezone": "IANA time zone",
       "capacity": "Sponsors per batch",
+      "announceSchedule": "Also list this time on the public website (network, date, stream and category only).",
+      "interval": "Continuous stream · interval in minutes (1 to 1,440, 0 to disable)",
       "horizon": "Days to prepare",
       "saveSettings": "Save settings",
       "prepareNow": "Prepare now",

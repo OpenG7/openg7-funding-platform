@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PublicationContinuumComponent } from '../../components/publication-continuum/publication-continuum.component.js';
 import { FundingHeaderComponent } from '../../components/funding-header/funding-header.component.js';
 import { FundingTransparencyRegistryComponent } from '../../components/funding-transparency-registry/funding-transparency-registry.component.js';
 import { FundingTransparencyAllocationsComponent } from '../../components/funding-transparency-allocations/funding-transparency-allocations.component.js';
@@ -32,6 +33,7 @@ import { FundingSeoService } from '../../services/funding-seo.service.js';
     RouterLink,
     TranslatePipe,
     FundingHeaderComponent,
+    PublicationContinuumComponent,
     FundingTransparencyRegistryComponent,
     FundingTransparencyAllocationsComponent,
     FundingTransparencyReportsComponent
@@ -253,6 +255,7 @@ import { FundingSeoService } from '../../services/funding-seo.service.js';
           </p>
         </section>
 
+        <openg7-publication-continuum />
         <section class="dashboard-grid">
           <openg7-funding-transparency-registry
             [monthlySummary]="transparency.data()?.monthly_summary ?? []"

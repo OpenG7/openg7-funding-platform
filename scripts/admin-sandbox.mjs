@@ -25,6 +25,7 @@ import {
 } from './lib/sandbox-recovery.mjs';
 import {
   reserveWorkspacePorts,
+  sandboxStartupDiagnostic,
   workspaceProject,
   workspaceSources,
   prepareWorkspaceStorage,
@@ -273,13 +274,11 @@ async function main({
       : 'og7-acceptance-' + randomUUID();
     let composeArgs;
     const run = async (command, arguments_, timeout) => {
-      if (
+      const starting =
         command === 'docker' &&
         arguments_[0] === 'compose' &&
-        arguments_[1] === 'up'
-      ) {
-        await portLease?.release();
-      }
+        arguments_[1] === 'up';
+      if (starting) await portLease?.release();
       return new Promise((done, fail) => {
         if (interrupted && !cleaning)
           return fail(new Error('Sandbox startup interrupted.'));
@@ -302,12 +301,22 @@ async function main({
         activeChild.once('exit', (code) => {
           activeChild = undefined;
           if (code === 0) done();
-          else
+          else {
+            const detail =
+              starting && !interrupted
+                ? sandboxStartupDiagnostic(
+                    readDocker,
+                    composeArgs,
+                    arguments_.slice(2),
+                    preflightCohere
+                  )
+                : '';
             fail(
               new Error(
-                `Sandbox stage failed: ${command} ${scoped.join(' ')} (exit ${code}).`
+                `Sandbox stage failed: ${command} ${scoped.join(' ')} (exit ${code}).${detail}`
               )
             );
+          }
         });
       });
     };

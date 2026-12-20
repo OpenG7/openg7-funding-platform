@@ -1,3 +1,4 @@
+import { continuousDeliverySql } from './continuum.js';
 import { audit, type DeliveryRow } from './context.js';
 import { assert, PublicationAutomationError } from './policy.js';
 import type { Db } from './sources.js';
@@ -81,6 +82,20 @@ export async function reserveAccountSchedule(
        AND NOT EXISTS(SELECT 1 FROM publication_account_leases a WHERE a.delivery_id=r.delivery_id)`,
     [account.provider, account.accountId, account.mode]
   );
+  // Keep planned appointments and already authorized continuous deliveries apart.
+  if (!legacy) {
+    const conflict = await db.query(
+      `SELECT 1 FROM publication_deliveries d
+      JOIN publication_feeds f ON f.id=d.feed_id
+      JOIN publication_deliveries other ON other.feed_id=d.feed_id AND other.id<>d.id AND other.mode=d.mode
+      WHERE d.id=$1 AND other.status IN ('approved','publishing','published')
+        AND (${continuousDeliverySql('d')} OR ${continuousDeliverySql('other')})
+        AND abs(extract(epoch FROM d.scheduled_at-COALESCE(other.published_at,other.scheduled_at)))<f.continuous_interval_minutes*60
+      LIMIT 1`,
+      [row.id]
+    );
+    assert(!conflict.rowCount, 'ACCOUNT_SLOT_RESERVED');
+  }
   const overlap = (
     await db.query(
       `SELECT delivery_id FROM publication_account_reservations

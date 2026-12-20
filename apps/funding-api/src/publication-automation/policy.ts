@@ -65,7 +65,11 @@ export function validateSettings(s: PublicationFeedSettings): void {
       s.capacity <= 10 &&
       Number.isInteger(s.horizonDays) &&
       s.horizonDays >= 1 &&
-      s.horizonDays <= 28,
+      s.horizonDays <= 28 &&
+      (s.continuousIntervalMinutes === undefined ||
+        (Number.isInteger(s.continuousIntervalMinutes) &&
+          s.continuousIntervalMinutes >= 0 &&
+          s.continuousIntervalMinutes <= 1440)),
     'INVALID_SETTINGS',
     400
   );

@@ -67,21 +67,43 @@ chaque bénéfice collectif ou individuel, chacune avec au plus quatre options
 issues des cadences de destination et de l’échéance contractuelle. Pour une
 nouvelle proposition, Funding écarte les dates après l’échéance et, en cas de
 replanification, l’ancienne date de l’obligation ciblée avant de retenir quatre
-options au maximum. Les lots collectifs compatibles gardent la priorité sur les
-récurrences libres. Un rejeu conserve la demande déjà enregistrée. L’Atelier
+options au maximum. En mode planifié, les lots collectifs compatibles gardent
+la priorité sur les récurrences libres. En flux continu, les lots compatibles
+et les nouvelles dates libres sont triés ensemble par heure de passage.
+Un rejeu conserve la demande déjà enregistrée. L’Atelier
 éditorial conserve son périmètre par canal; aucune autre prestation sociale du
 dossier assisté ne peut rejoindre Publications sans sa propre réservation.
 Après adoption éditoriale, les sources natives complémentaires ne sont créées
 qu’après confirmation de leur créneau. Les options des différents bénéfices d’un
 même dossier conservent des dates distinctes par destination.
 Une date déjà affectée à un brouillon n’a qu’une option fixe.
+
+Pour les nouvelles propositions assistées, `continuousIntervalMinutes` vaut
+6 par destination par défaut. Zéro conserve uniquement la cadence planifiée.
+Funding réserve dans son calcul les rendez-vous récurrents, les créneaux
+occupés et les envois en attente. Il fournit au moteur Preflight la borne
+`notBefore`, l’intervalle et l’heure effective de la dernière publication
+récente de cette destination. Preflight sélectionne la première option
+admissible après application de cet intervalle. Un traitement IA terminé ne
+décale pas cette horloge. Sans publication récente, la première proposition
+libre se situe dans les six prochaines minutes au réglage par défaut.
+Funding fixe `notBefore` deux minutes après le calcul des options, même si
+l’intervalle configuré est plus court. Le temps de réponse de Preflight
+consomme une partie de ce délai. Funding arrondit la dernière publication
+à la milliseconde supérieure pour respecter l’intervalle PostgreSQL exact.
+Le relais et la confirmation revérifient les conflits. L’heure proposée ne
+garantit ni l’approbation humaine ni une diffusion à cette heure.
+
 L’IA reçoit des IDs opaques,
 dates, canaux et fuseaux, sans coordonnées, paiement ou texte privé du dossier.
 Son résultat choisit exactement une option par obligation et explique le choix.
 Funding contrôle l’identité, les versions, l’empreinte, la provenance et les
 résultats de contrôle Preflight, puis relit la source, les réglages et les
-disponibilités avant persistance. Un changement de source, un conflit ou une
-date expirée produit un blocage explicite.
+disponibilités avant persistance. Un changement de source ou un conflit bloque
+la proposition. Si la réponse initiale arrive après l’heure d’un créneau
+continu, ce créneau reste visible avec `expired: true`. Seule l’action
+**Autre créneau** reste disponible. **Tout approuver** exclut les dates
+expirées. Une relance qui arrive trop tard conserve le plan précédent.
 
 Sur une mission en échec, Funding traduit les codes Preflight
 `provider_output_limit` et `provider_response_incomplete` en
@@ -99,8 +121,12 @@ le coût estimé du coût inconnu, avec simulation explicite et lien vers le cal
 Ces propositions ne réservent, n’approuvent et ne publient rien. Dans Simulation,
 l’Atelier, le dossier ou le calendrier filtré par `sponsorshipId`, la chaîne
 **1 Preflight → 2 Calendrier AI → 3 Publications** montre les mêmes obligations.
-Une lecture ne déclenche aucune commande. Chaque créneau proposé se confirme
-séparément, après confirmation UI, par un opérateur ou propriétaire.
+Une lecture ne déclenche aucune commande. Un opérateur ou propriétaire peut
+confirmer un créneau ou choisir **Tout approuver** quand au moins deux créneaux
+affichés sont admissibles. Une seule confirmation récapitule les canaux et dates.
+L’interface réserve ensuite chaque créneau dans l’ordre affiché, avec une requête
+distincte. Elle s’arrête en cas de changement de proposition, de refus ou de
+résultat incertain. Les réservations déjà confirmées restent acquises.
 
 L’affichage **Créneaux proposés** classe les dates initiales dans l’ordre
 chronologique puis garde la position de chaque prestation pendant la session.
@@ -124,10 +150,18 @@ lient acteur, requête, obligation, créneau et lot natifs. Le rejeu exact avec 
 même acteur est idempotent, y compris après une réponse de commit perdue.
 Un changement d’acteur ou de contenu de requête est refusé.
 
+Une réservation continue échue peut être proposée de nouveau si elle n’a
+pas encore produit de livraison ou si le worker a annulé son brouillon
+automatique intact à l’échéance. **Autre créneau** demande de nouvelles
+options. Une nouvelle confirmation humaine crée un reçu lié au précédent
+par `replaces_request_id`. Rejouer la commande initiale ne réactive pas
+l’ancien créneau. Une livraison modifiée ou approuvée reste à sa date.
+
 `POST /api/admin/sponsorships/publication-workshop/calendar/replan` reprend les
 mêmes champs et la confirmation explicite. Funding vérifie que le canal n’est
 pas déjà réservé et que son créneau n’est pas fixe, exclut son ancienne date,
-conserve les dates proposées pour les autres prestations admissibles et persiste une nouvelle
+conserve les autres dates encore valides et recalcule les propositions du flux
+continu déjà expirées sans réservation. Funding persiste une nouvelle
 mission Preflight avant tout appel réseau. Le reçu `calendar_replan` est
 idempotent; une réponse incertaine se réconcilie avec le même identifiant. Le
 résultat reste une proposition privée et demande une confirmation séparée avant

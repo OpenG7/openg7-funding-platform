@@ -7,6 +7,7 @@ import {
   type DeliveryRow,
   type PublicationDeliveryWorkerContext
 } from './context.js';
+import { continuousDeliverySql } from './continuum.js';
 import { assert } from './policy.js';
 import { assertDeliveryModeration } from './moderation.js';
 import { sourceIssues, type Db } from './sources.js';
@@ -114,6 +115,13 @@ export async function claimNextDelivery(
         await db.query<DeliveryRow>(
           `SELECT d.* FROM publication_deliveries d JOIN publication_feeds f ON f.id=d.feed_id
          WHERE d.status='approved' AND f.paused=FALSE AND d.scheduled_at<=$1 AND (d.next_attempt_at IS NULL OR d.next_attempt_at<=$1) AND NOT(d.id=ANY($2::uuid[]))
+           AND NOT EXISTS (
+             SELECT 1 FROM publication_deliveries other WHERE other.feed_id=d.feed_id AND other.mode=d.mode AND other.id<>d.id
+               AND f.continuous_interval_minutes>0
+               AND ((other.status='published' AND other.published_at>$1::timestamptz-make_interval(mins=>f.continuous_interval_minutes)
+                     AND (${continuousDeliverySql('d')} OR ${continuousDeliverySql('other')}))
+                 OR (other.status='approved' AND other.scheduled_at>=$1 AND other.scheduled_at<$1::timestamptz+make_interval(mins=>f.continuous_interval_minutes)
+                     AND ${continuousDeliverySql('d')} AND NOT ${continuousDeliverySql('other')})))
            AND NOT EXISTS(SELECT 1 FROM publication_account_leases a
              WHERE a.provider=split_part(d.feed_id,':',2) AND a.account_id=${canonicalAccountSql('d')} AND a.mode=d.mode
                AND (a.delivery_id IS NOT NULL OR a.uncertain OR a.next_dispatch_at>clock_timestamp()))

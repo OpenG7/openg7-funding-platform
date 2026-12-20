@@ -13,6 +13,9 @@ import { assertPreflightSchema } from '../../dist/apps/funding-api/src/preflight
 import { confirmCalendarReservation } from '../../dist/apps/funding-api/src/preflight/calendar-confirmation.js';
 import { prepareCalendarRequest } from '../../dist/apps/funding-api/src/preflight/calendar-options.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+import { publicPublicationSchedule } from '../../dist/apps/funding-api/src/publication-automation/continuum.js';
+import { updateAdminPublicationSlot } from '../../dist/apps/funding-api/src/fund-publication-calendar.repository.js';
+import { reserveAccountSchedule } from '../../dist/apps/funding-api/src/publication-automation/account-reservations.js';
 import { approveFixtureSubject } from './support/moderation-fixture.mjs';
 import { PreflightClientError } from '../../dist/apps/funding-api/src/preflight/client.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
@@ -30,10 +33,8 @@ const config = {
   requestTimeoutMs: 1000,
   maxCostUsd: 0
 };
-test(
-  'Preflight completion durably starts calendar inference once; uncertain responses, fencing and private proposals',
-  { timeout: 120000 },
-  async (t) => {
+function calendarTest(name, run) {
+  test(name, { timeout: 120000 }, async (t) => {
     const db = await startDisposablePostgres();
     t.after(db.stop);
     const { pool } = db;
@@ -182,17 +183,6 @@ test(
       );
       return { id, job, workshop, fixedAt };
     }
-    const first = await fixture();
-    await first.workshop.tick();
-    assert.equal(
-      (
-        await pool.query(
-          'SELECT * FROM calendar_ai_jobs WHERE contribution_id=$1',
-          [first.id]
-        )
-      ).rowCount,
-      1
-    );
     const relay = createCalendarAiRelay(pool, config, client);
     async function tickJob(id) {
       for (let pass = 0; pass < 10; pass++) {
@@ -205,7 +195,39 @@ test(
         if (!['queued', 'processing'].includes(state)) return;
       }
     }
-    failAfterSubmit = true;
+    const controls = {
+      set failAfterSubmit(value) {
+        failAfterSubmit = value;
+      },
+      set duringCalendar(value) {
+        duringCalendar = value;
+      },
+      set calendarProvenance(value) {
+        calendarProvenance = value;
+      },
+      get calendarProvenance() {
+        return calendarProvenance;
+      }
+    };
+    await run({ t, pool, client, sent, fixture, tickJob, relay, controls });
+  });
+}
+
+calendarTest(
+  'Preflight completion durably starts calendar inference once; uncertain responses, fencing and private proposals',
+  async ({ pool, client, sent, fixture, tickJob, relay, controls }) => {
+    const first = await fixture();
+    await first.workshop.tick();
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT * FROM calendar_ai_jobs WHERE contribution_id=$1',
+          [first.id]
+        )
+      ).rowCount,
+      1
+    );
+    controls.failAfterSubmit = true;
     await relay.tick();
     assert.equal(
       (
@@ -243,7 +265,7 @@ test(
       0,
       'no delivery or approval'
     );
-    calendarProvenance = {
+    controls.calendarProvenance = {
       provider: 'cohere',
       model: 'fixture-cohere-model',
       simulated: false
@@ -259,7 +281,7 @@ test(
     assert.equal(unpricedObservation.jobs[0].model, 'fixture-cohere-model');
     assert.equal(unpricedObservation.jobs[0].simulated, false);
     assert.equal(unpricedObservation.jobs[0].estimatedCostUsd, null);
-    calendarProvenance = {
+    controls.calendarProvenance = {
       provider: 'mock',
       model: 'deterministic-v1',
       simulated: true,
@@ -379,7 +401,7 @@ test(
           [planned.id]
         );
       } else {
-        duringCalendar = async () => {
+        controls.duringCalendar = async () => {
           throw new PreflightClientError('preflight_http_error', false, 409);
         };
       }
@@ -506,7 +528,7 @@ test(
       ).rowCount,
       1
     );
-    failAfterSubmit = true;
+    controls.failAfterSubmit = true;
     await tickJob(planned.id);
     assert.equal((await readHandoff()).state, 'waiting');
     await pool.query(
@@ -554,7 +576,7 @@ test(
       },
       'synthetic-admin'
     );
-    duringCalendar = async (detail) => {
+    controls.duringCalendar = async (detail) => {
       detail.results.find((r) => r.kind === 'draft').output.body =
         JSON.stringify({ selections: [] });
     };
@@ -648,7 +670,10 @@ test(
       (candidate) => candidate.obligationId === slot.obligationId
     );
     assert.equal(confirmed.reservation.startsAt, slot.startsAt);
-    assert.deepEqual(confirmed.reservation.provenance, calendarProvenance);
+    assert.deepEqual(
+      confirmed.reservation.provenance,
+      controls.calendarProvenance
+    );
     assert.equal(confirmed.canReplan, false);
     await assert.rejects(
       requestCalendarAiReplan(
@@ -735,8 +760,8 @@ test(
       checkFacebook(next);
       return next;
     }
-    const mockProvenance = calendarProvenance;
-    calendarProvenance = {
+    const mockProvenance = controls.calendarProvenance;
+    controls.calendarProvenance = {
       provider: 'cohere',
       model: 'fixture-cohere-model',
       simulated: false
@@ -744,7 +769,7 @@ test(
     const afterConfirmation = await replanLinkedIn(replanned, true);
     assert.equal(afterConfirmation.provider, 'cohere');
     assert.equal(afterConfirmation.estimatedCostUsd, null);
-    calendarProvenance = mockProvenance;
+    controls.calendarProvenance = mockProvenance;
     // Cadence edits after confirmation must not substitute a different execution date.
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{0,1,2,3,4,5,6}',local_time='23:59' WHERE id='openg7:facebook'"
@@ -763,6 +788,62 @@ test(
       'draft',
       'reservation is not publication authorization'
     );
+    // A confirmed continuous slot stays private until all the website gates are met.
+    const deliveryId = deliveries[0].id;
+    await approveFixtureSubject(pool, {
+      type: 'publication_delivery',
+      id: deliveryId
+    });
+    const preview = await pool.connect();
+    try {
+      await preview.query('BEGIN');
+      await preview.query(
+        "UPDATE publication_feeds SET paused=false WHERE id='openg7:facebook'"
+      );
+      await preview.query(
+        "UPDATE sponsor_publication_batches SET status='scheduled',scheduled_at=$1 WHERE id=(SELECT batch_id FROM publication_deliveries WHERE id=$2)",
+        [slot.startsAt, deliveryId]
+      );
+      await preview.query(
+        "UPDATE sponsor_publication_drafts SET status='scheduled',scheduled_at=$1 WHERE batch_id=(SELECT batch_id FROM publication_deliveries WHERE id=$2)",
+        [slot.startsAt, deliveryId]
+      );
+      await preview.query(
+        "UPDATE publication_deliveries SET status='approved',approved_by='fixture',approved_at=NOW(),public_schedule=true WHERE id=$1",
+        [deliveryId]
+      );
+      assert.deepEqual(
+        (await publicPublicationSchedule(preview, false)).entries,
+        []
+      );
+      await preview.query(
+        'UPDATE fund_contributions SET sponsor_site_visibility_held=false WHERE id=$1',
+        [handoff.id]
+      );
+      assert.deepEqual(
+        (await publicPublicationSchedule(preview, false)).entries,
+        [
+          {
+            feed: 'openg7:facebook',
+            kind: 'sponsorship',
+            startsAt: slot.startsAt,
+            flow: 'continuous',
+            simulated: true
+          }
+        ]
+      );
+      await preview.query(
+        'UPDATE fund_contributions SET public_display_consent=false WHERE id=$1',
+        [handoff.id]
+      );
+      assert.deepEqual(
+        (await publicPublicationSchedule(preview, false)).entries,
+        []
+      );
+    } finally {
+      await preview.query('ROLLBACK');
+      preview.release();
+    }
     // Restore the cadence for independent conflict and expiry cases below.
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{2,4}',local_time='10:00' WHERE id='openg7:facebook'"
@@ -806,7 +887,7 @@ test(
           [target.obligationId]
         );
       if (when === 'before') await changeTarget();
-      else duringCalendar = changeTarget;
+      else controls.duringCalendar = changeTarget;
       const count = sent.length;
       await tickJob(before.id);
       assert.equal(sent.length - count, when === 'before' ? 0 : 1);
@@ -832,7 +913,7 @@ test(
       'obsolete'
     );
     const second = await fixture();
-    duringCalendar = async () => {
+    controls.duringCalendar = async () => {
       await pool.query(
         'UPDATE fund_contributions SET public_display_consent=FALSE WHERE id=$1',
         [second.id]
@@ -848,7 +929,7 @@ test(
       'obsolete'
     );
     const third = await fixture();
-    duringCalendar = async (detail) => {
+    controls.duringCalendar = async (detail) => {
       detail.results.find((r) => r.kind === 'draft').output.body =
         JSON.stringify({ selections: [] });
     };
@@ -862,7 +943,7 @@ test(
       'blocked'
     );
     const fourth = await fixture();
-    duringCalendar = async (detail) => {
+    controls.duringCalendar = async (detail) => {
       const option = detail.mission.input.calendarContext.items[0].options[0];
       const [target, channel] = option.feedId.split(':');
       await pool.query(
@@ -896,12 +977,348 @@ test(
   }
 );
 
+const actor = 'synthetic-reviewer';
+const facebook = 'openg7:facebook';
+const mockPlanner = (pool) =>
+  new PublicationAutomationService(
+    pool,
+    {},
+    {
+      SOCIAL_PUBLICATION_MODE: 'mock',
+      SOCIAL_PUBLICATION_WORKER_ENABLED: 'false'
+    }
+  );
+const observation = async (pool, id) =>
+  (await readCalendarAi(pool, config.tenantId, id)).jobs[0];
+const requestFor = (job, feed = facebook) => {
+  const slot = job.slots.find((s) => s.feedId === feed);
+  return {
+    jobId: job.id,
+    contributionId: job.contributionId,
+    requestId: randomUUID(),
+    obligationId: slot.obligationId,
+    optionId: slot.id,
+    planDigest: job.planDigest,
+    confirmed: true
+  };
+};
+async function adoptForReview(pool, partner) {
+  const { proposal } = await partner.workshop.read(partner.id);
+  await partner.workshop.adopt(
+    {
+      contributionId: partner.id,
+      proposalId: proposal.id,
+      expectedSourceVersion: proposal.sourceVersion,
+      requestId: randomUUID()
+    },
+    actor
+  );
+  await approveFixtureSubject(pool, { type: 'sponsorship', id: partner.id });
+}
+async function freezeCalendar(t, pool) {
+  const now = Math.floor(Date.now() / 60000) * 60000 + 59900;
+  t.mock.timers.enable({ apis: ['Date'], now });
+  await pool.query(
+    "UPDATE publication_feeds SET local_time=(NOW() AT TIME ZONE 'America/Toronto'+INTERVAL '8 hours')::time"
+  );
+  return now;
+}
+
+calendarTest(
+  'microsecond dispatch, expired auto-draft, linked renewal and replay after another channel replans',
+  async ({ t, pool, fixture, tickJob }) => {
+    const partner = await fixture(false, ['website', 'facebook', 'linkedin']);
+    const now = await freezeCalendar(t, pool);
+    const service = mockPlanner(pool);
+    const confirm = (input) =>
+      confirmCalendarReservation(pool, config.tenantId, input, actor, (db) =>
+        service.feeds(db)
+      );
+    const plan = () => observation(pool, partner.id);
+    await pool.query(
+      `INSERT INTO publication_deliveries(feed_id,kind,message,scheduled_at,account_id,mode,status,published_at)
+  VALUES ($1,'news','fixture',now()-interval '2 minutes','fixture','mock','published',date_trunc('second',$2::timestamptz) + interval '123456 microseconds')`,
+      [facebook, new Date(now - 60000)]
+    );
+    await tickJob(partner.job.id);
+    await adoptForReview(pool, partner);
+    const first = requestFor(await plan());
+    await confirm(first);
+    await service.prepare(facebook, actor);
+    const {
+      rows: [draft]
+    } = await pool.query(
+      "SELECT * FROM publication_deliveries WHERE feed_id=$1 AND status='draft'",
+      [facebook]
+    );
+    assert.ok(draft.auto_managed);
+    const {
+      rows: [{ valid }]
+    } = await pool.query(
+      "SELECT $1::timestamptz>=published_at+interval '6 minutes' AS valid FROM publication_deliveries WHERE status='published'",
+      [draft.scheduled_at]
+    );
+    assert.equal(valid, true);
+    const transaction = await pool.connect();
+    try {
+      await transaction.query('BEGIN');
+      await reserveAccountSchedule(transaction, draft);
+    } finally {
+      await transaction.query('ROLLBACK');
+      transaction.release();
+    }
+    // The active reservation is deliberately absent from the next remote payload.
+    await requestCalendarAiReplan(
+      pool,
+      config,
+      requestFor(await plan(), 'openg7:linkedin'),
+      actor
+    );
+    await tickJob(first.jobId);
+    assert.equal(
+      (await plan()).slots.find((s) => s.feedId === facebook).canReplan,
+      false
+    );
+    t.mock.timers.tick(+draft.scheduled_at - now + 1000);
+    await service.prepare(facebook, actor);
+    const expired = await plan();
+    const prior = expired.slots.find((s) => s.feedId === facebook);
+    assert.equal(prior.expired, true);
+    assert.equal(prior.reservation, null);
+    assert.equal(prior.canReplan, true);
+    const renew = requestFor(expired);
+    await assert.rejects(confirm(renew), {
+      code: 'CALENDAR_OPTION_NOT_ALLOWED'
+    });
+    await requestCalendarAiReplan(pool, config, renew, actor);
+    await requestCalendarAiReplan(pool, config, renew, actor);
+    await tickJob(first.jobId);
+    const next = await plan();
+    assert.equal(next.state, 'review_ready', next.errorCode);
+    const replacement = requestFor(next);
+    assert.notEqual(replacement.optionId, first.optionId);
+    await Promise.all([confirm(replacement), confirm(replacement)]);
+    await confirm(first);
+    await assert.rejects(confirm({ ...replacement, requestId: randomUUID() }), {
+      code: 'CALENDAR_ALREADY_CONFIRMED'
+    });
+    const { rows: history } = await pool.query(
+      'SELECT request_id,replaces_request_id FROM calendar_ai_reservations WHERE job_id=$1 ORDER BY replaces_request_id NULLS FIRST',
+      [first.jobId]
+    );
+    assert.deepEqual(history, [
+      { request_id: first.requestId, replaces_request_id: null },
+      {
+        request_id: replacement.requestId,
+        replaces_request_id: first.requestId
+      }
+    ]);
+    assert.equal((await plan()).slots.filter((s) => s.reservation).length, 1);
+    await service.prepare(facebook, actor);
+    assert.deepEqual(
+      (
+        await pool.query(
+          'SELECT status FROM publication_deliveries WHERE batch_id IS NOT NULL ORDER BY scheduled_at'
+        )
+      ).rows.map((r) => r.status),
+      ['cancelled', 'draft']
+    );
+  }
+);
+
+calendarTest(
+  'a reservation that expires before draft creation can be renewed only once per receipt',
+  async ({ t, pool, fixture, tickJob }) => {
+    const partner = await fixture();
+    const now = await freezeCalendar(t, pool);
+    const plan = () => observation(pool, partner.id);
+    const service = mockPlanner(pool);
+    const confirm = (input) =>
+      confirmCalendarReservation(pool, config.tenantId, input, actor, (db) =>
+        service.feeds(db)
+      );
+    await tickJob(partner.job.id);
+    const initial = await plan();
+    const first = requestFor(initial);
+    await confirm(first);
+    t.mock.timers.tick(Date.parse(initial.slots[0].startsAt) - now + 1);
+    const expired = await plan();
+    assert.equal(expired.slots[0].expired, true);
+    assert.equal(expired.slots[0].canReplan, true);
+    await requestCalendarAiReplan(pool, config, requestFor(expired), actor);
+    await tickJob(first.jobId);
+    const next = await plan();
+    const contenders = await Promise.allSettled([
+      confirm(requestFor(next)),
+      confirm(requestFor(next))
+    ]);
+    assert.equal(contenders.filter((c) => c.status === 'fulfilled').length, 1);
+    assert.equal(
+      contenders.find((c) => c.status === 'rejected').reason.code,
+      'CALENDAR_ALREADY_CONFIRMED'
+    );
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT 1 FROM calendar_ai_reservations WHERE replaces_request_id=$1',
+          [first.requestId]
+        )
+      ).rowCount,
+      1
+    );
+    assert.equal(
+      (await pool.query('SELECT 1 FROM publication_deliveries')).rowCount,
+      0
+    );
+  }
+);
+
+calendarTest(
+  'a short delay leaves time for review and a late initial result is replan-only',
+  async ({ t, pool, fixture, tickJob, controls }) => {
+    const partner = await fixture();
+    const now = await freezeCalendar(t, pool);
+    await pool.query(
+      `INSERT INTO publication_deliveries(feed_id,kind,message,scheduled_at,account_id,mode,status,published_at)
+    VALUES ($1,'news','fixture',now()-interval '8 minutes','fixture','mock','published',$2)`,
+      [facebook, new Date(now - 359950)]
+    );
+    controls.duringCalendar = async () => t.mock.timers.tick(1500);
+    await tickJob(partner.job.id);
+    const view = await observation(pool, partner.id);
+    assert.equal(view.state, 'review_ready', view.errorCode);
+    assert.ok(Date.parse(view.slots[0].startsAt) >= now + 120000);
+    const late = await fixture();
+    controls.duringCalendar = async (detail) => {
+      const first = detail.mission.input.calendarContext.items[0].options[0];
+      t.mock.timers.tick(Date.parse(first.startsAt) - Date.now() + 1000);
+    };
+    await tickJob(late.job.id);
+    const delayed = await observation(pool, late.id);
+    assert.equal(delayed.slots[0].expired, true);
+    assert.equal(delayed.slots[0].canReplan, true);
+    const request = requestFor(delayed);
+    await assert.rejects(
+      confirmCalendarReservation(pool, config.tenantId, request, actor, (db) =>
+        mockPlanner(pool).feeds(db)
+      ),
+      { code: 'CALENDAR_DATE_EXPIRED' }
+    );
+    await requestCalendarAiReplan(pool, config, request, actor);
+    await tickJob(late.job.id);
+    assert.equal((await observation(pool, late.id)).slots[0].expired, false);
+    assert.equal(
+      (await pool.query('SELECT 1 FROM calendar_ai_reservations')).rowCount,
+      0
+    );
+  }
+);
+
+calendarTest(
+  'a calendar move is planned and frees the original recurrence for another confirmed batch',
+  async ({ t, pool, fixture, tickJob }) => {
+    const partner = await fixture();
+    await freezeCalendar(t, pool);
+    const service = mockPlanner(pool);
+    const confirm = (input) =>
+      confirmCalendarReservation(pool, config.tenantId, input, actor, (db) =>
+        service.feeds(db)
+      );
+    await tickJob(partner.job.id);
+    await adoptForReview(pool, partner);
+    const first = await observation(pool, partner.id);
+    await confirm(requestFor(first));
+    await service.prepare(facebook, actor);
+    const receipt = (await observation(pool, partner.id)).slots[0].reservation;
+    const moved = new Date(
+      Date.parse(receipt.startsAt) + 3600000
+    ).toISOString();
+    const { updated } = await updateAdminPublicationSlot(
+      pool,
+      { slotId: receipt.slotId, startsAt: moved },
+      actor
+    );
+    assert.equal(updated, true);
+    const {
+      rows: [draft]
+    } = await pool.query(
+      'SELECT * FROM publication_deliveries WHERE batch_id=$1',
+      [receipt.batchId]
+    );
+    assert.equal(draft.scheduled_at.toISOString(), moved);
+    assert.equal(draft.public_schedule, false);
+    await approveFixtureSubject(pool, {
+      type: 'publication_delivery',
+      id: draft.id
+    });
+    await pool.query('UPDATE publication_feeds SET paused=false WHERE id=$1', [
+      facebook
+    ]);
+    await pool.query(
+      'UPDATE fund_contributions SET sponsor_site_visibility_held=false WHERE id=$1',
+      [partner.id]
+    );
+    await pool.query(
+      "UPDATE sponsor_publication_drafts SET status='scheduled' WHERE batch_id=$1",
+      [receipt.batchId]
+    );
+    await pool.query(
+      "UPDATE publication_deliveries SET status='approved',approved_at=NOW(),approved_by=$2,public_schedule=true WHERE id=$1",
+      [draft.id, actor]
+    );
+    const schedule = async () =>
+      (await publicPublicationSchedule(pool, false)).entries;
+    assert.deepEqual(await schedule(), [
+      {
+        feed: facebook,
+        kind: 'sponsorship',
+        flow: 'planned',
+        startsAt: moved,
+        simulated: true
+      }
+    ]);
+    const other = await fixture();
+    await tickJob(other.job.id);
+    const proposed = await observation(pool, other.id);
+    assert.equal(proposed.slots[0].startsAt, receipt.startsAt);
+    await confirm(requestFor(proposed));
+    const second = (await observation(pool, other.id)).slots[0].reservation;
+    assert.notEqual(second.batchId, receipt.batchId);
+    assert.equal(
+      (
+        await pool.query(
+          'SELECT batch_id FROM publication_recurrences WHERE feed_id=$1 AND starts_at=$2',
+          [facebook, receipt.startsAt]
+        )
+      ).rows[0].batch_id,
+      second.batchId
+    );
+    assert.equal((await schedule())[0].flow, 'planned');
+    assert.equal(
+      (await observation(pool, partner.id)).slots[0].reservation.startsAt,
+      moved
+    );
+  }
+);
+
+const directory = new URL(
+  '../../apps/funding-api/migrations/',
+  import.meta.url
+);
+async function migrateBefore(pool, version) {
+  for (const file of (await readdir(directory))
+    .filter((f) => /^\d+_.+\.sql$/.test(f) && Number(f.slice(0, 3)) < version)
+    .sort())
+    await pool.query(await readFile(new URL(file, directory), 'utf8'));
+}
+
 test(
-  'replanning can reach the fifth shared lot without reserving a place',
+  '084 preserves existing receipts and replanning can reach the fifth shared lot without reserving a place',
   { timeout: 120000 },
   async (t) => {
-    const { pool, stop } = await startDisposablePostgres();
+    const { pool, stop } = await startDisposablePostgres({ migrate: false });
     t.after(stop);
+    await migrateBefore(pool, 84);
     async function partner(quantity) {
       const {
         rows: [partner]
@@ -940,6 +1357,28 @@ test(
       [owner.contribution_id, config.tenantId, owner.id]
     );
     assert.equal(slots.length, 5);
+    const allReceipts =
+      'SELECT * FROM calendar_ai_reservations ORDER BY request_id';
+    const existing = (await pool.query(allReceipts)).rows;
+    assert.equal(existing.length, 5);
+    await pool.query(
+      await readFile(
+        new URL('084_calendar_reservation_replacements.sql', directory),
+        'utf8'
+      )
+    );
+    assert.deepEqual(
+      (await pool.query(allReceipts)).rows,
+      existing.map((r) => ({ ...r, replaces_request_id: null }))
+    );
+    await assert.rejects(
+      pool.query(
+        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor)
+        SELECT gen_random_uuid(),tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor
+        FROM calendar_ai_reservations LIMIT 1`
+      ),
+      { code: '23505', constraint: 'calendar_receipt_successor' }
+    );
     const {
       rows: [{ id: obligationId }]
     } = await pool.query(
@@ -986,14 +1425,7 @@ test(
   async (t) => {
     const db = await startDisposablePostgres({ migrate: false });
     t.after(db.stop);
-    const directory = new URL(
-      '../../apps/funding-api/migrations/',
-      import.meta.url
-    );
-    for (const file of (await readdir(directory))
-      .filter((f) => /^\d+_.+\.sql$/.test(f) && Number(f.slice(0, 3)) < 79)
-      .sort())
-      await db.pool.query(await readFile(new URL(file, directory), 'utf8'));
+    await migrateBefore(db.pool, 79);
     const id = (
       await db.pool.query(
         "INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status) VALUES('sponsorship_interest',1500,'CAD','pending') RETURNING id"
@@ -1038,6 +1470,22 @@ test(
     await db.pool.query(
       await readFile(
         new URL('082_calendar_ai_replan_recovery.sql', directory),
+        'utf8'
+      )
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('083_publication_continuum.sql', directory),
+        'utf8'
+      )
+    );
+    await assert.rejects(
+      assertPreflightSchema(db.pool),
+      /PREFLIGHT_SCHEMA_REQUIRED/
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('084_calendar_reservation_replacements.sql', directory),
         'utf8'
       )
     );

@@ -536,6 +536,18 @@
                 required
                 aria-describedby="destination-validation"
             /></label>
+            <label
+              >{{ 'admin.publicationAutomation.interval' | translate }}
+              <input
+                type="number"
+                formControlName="continuousIntervalMinutes"
+                min="0"
+                max="1440"
+                step="1"
+                required
+                aria-describedby="destination-validation"
+              />
+            </label>
           </div>
           <p class="help">
             {{

@@ -7,12 +7,14 @@ import { withPostgresTransaction } from '../postgres-transaction.js';
 
 import {
   calendarContext,
+  calendarPlanDigest,
   calendarProposalOption,
   CalendarError,
   type CalendarJob
 } from './calendar-job.js';
 import {
   calendarDeadline,
+  calendarFeedDigest,
   calendarFeedSettings,
   calendarReceipts,
   currentCalendarSource
@@ -97,13 +99,37 @@ export async function requestCalendarAiReplan(
         job.requires_confirmation === true,
       'CALENDAR_PROPOSAL_NOT_READY'
     );
-    const option = calendarProposalOption(job, request);
+    const receipts = await calendarReceipts(db, config.tenantId, [
+      request.contributionId
+    ]);
+    const expired = receipts.filter((r) => r.job_id === job.id && r.renewable);
+    // A successful replan of another channel can omit a then-reserved item
+    // from the plan. Accept its exact expired receipt only for a new proposal.
+    const omitted =
+      !job.plan.selections.some((s) => s.itemId === request.obligationId) &&
+      expired.find(
+        (r) =>
+          r.obligation_id === request.obligationId &&
+          r.option_id === request.optionId
+      );
+    requireWorkshop(
+      calendarPlanDigest(job) === request.planDigest,
+      'CALENDAR_PLAN_CHANGED'
+    );
+    const option = omitted
+      ? { id: omitted.option_id, startsAt: omitted.starts_at.toISOString() }
+      : calendarProposalOption(job, request);
     requireWorkshop(
       !option.id.startsWith('fixed-'),
       'CALENDAR_FIXED_SLOT_CANNOT_REPLAN'
     );
     requireWorkshop(
-      Date.parse(option.startsAt) > Date.now(),
+      !!omitted ||
+        Date.parse(option.startsAt) > Date.now() ||
+        option.id.startsWith('flow-') ||
+        calendarContext(job.payload).items.some(
+          (item) => item.id === request.obligationId && !!item.cadence
+        ),
       'CALENDAR_DATE_EXPIRED'
     );
     let source;
@@ -114,7 +140,7 @@ export async function requestCalendarAiReplan(
       requireWorkshop(false, 'CALENDAR_SOURCE_OBSOLETE');
     }
     requireWorkshop(
-      workshopDigest(await calendarFeedSettings(db)) ===
+      calendarFeedDigest(await calendarFeedSettings(db)) ===
         job.payload.input.calendarFeedDigest,
       'CALENDAR_SETTINGS_CHANGED'
     );
@@ -123,9 +149,6 @@ export async function requestCalendarAiReplan(
       'PREFLIGHT_DISABLED'
     );
     const basis = calendarSourceBasis(source);
-    const receipts = await calendarReceipts(db, config.tenantId, [
-      request.contributionId
-    ]);
     const reserved = new Set(
       receipts
         .filter(
@@ -138,7 +161,10 @@ export async function requestCalendarAiReplan(
     requireWorkshop(
       !reserved.has(request.obligationId) &&
         !receipts.some(
-          (r) => r.job_id === job.id && r.obligation_id === request.obligationId
+          (r) =>
+            r.job_id === job.id &&
+            r.obligation_id === request.obligationId &&
+            !r.renewable
         ),
       'CALENDAR_ALREADY_CONFIRMED'
     );
@@ -164,7 +190,8 @@ export async function requestCalendarAiReplan(
           destinations: source.destinations.filter(
             (d) => !reserved.has(d.obligationId)
           )
-        }
+        },
+        new Set(expired.map((r) => r.obligation_id))
       );
     } catch (error) {
       if (error instanceof CalendarError)

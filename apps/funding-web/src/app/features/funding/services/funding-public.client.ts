@@ -3,6 +3,7 @@ import type {
   CheckoutResult,
   FundTransparencyPublicResponse,
   PublicBuildersResponse,
+  PublicPublicationSchedule,
   PublicFundingRuntimeConfig,
   PublicReferenceLookupRequest,
   PublicReferenceLookupResponse,
@@ -180,6 +181,36 @@ export class FundingPublicClient {
       'Failed to load public transparency data',
       { method: 'GET', signal }
     );
+  }
+
+  async publicationSchedule(
+    signal: AbortSignal
+  ): Promise<PublicPublicationSchedule> {
+    const result = await this.getPublicData<PublicPublicationSchedule>(
+      '/public/publication-schedule',
+      'Schedule unavailable',
+      { signal }
+    );
+    if (
+      result?.available !== true ||
+      !Array.isArray(result.entries) ||
+      result.entries.length > 24 ||
+      !result.entries.every(
+        (item) =>
+          item &&
+          typeof item.simulated === 'boolean' &&
+          ['sponsorship', 'news', 'achievement', 'campaign'].includes(
+            item.kind
+          ) &&
+          ['continuous', 'planned'].includes(item.flow) &&
+          typeof item.feed === 'string' &&
+          /^openg(?:7|20):(facebook|linkedin)$/.test(item.feed) &&
+          typeof item.startsAt === 'string' &&
+          Number.isFinite(Date.parse(item.startsAt))
+      )
+    )
+      throw new Error('Schedule unavailable');
+    return result;
   }
 
   async getPublicSponsorshipPage(

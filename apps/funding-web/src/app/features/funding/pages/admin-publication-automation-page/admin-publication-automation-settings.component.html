@@ -380,6 +380,17 @@
                       | translate
                   }}</small>
                 </label>
+                <label
+                  >{{ 'admin.publicationAutomation.interval' | translate }}
+                  <input
+                    name="interval"
+                    type="number"
+                    min="0"
+                    max="1440"
+                    step="1"
+                    required
+                    [(ngModel)]="s.continuousIntervalMinutes"
+                /></label>
               </div>
             </section>
           </fieldset>

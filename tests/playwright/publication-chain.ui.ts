@@ -39,6 +39,7 @@ export function registerPublicationChainTests() {
       replaced = false,
       reserved = false,
       refused = true;
+    const remaining: CalendarAiConfirmRequest[] = [];
     let release!: () => void;
     const finish = new Promise<void>((done) => {
       release = done;
@@ -111,6 +112,9 @@ export function registerPublicationChainTests() {
         } else if (route.request().url().endsWith('/replan')) {
           expect(route.request().postDataJSON().obligationId).toBe(ids[2]);
           queued = true;
+        } else if (reserved) {
+          remaining.push(route.request().postDataJSON());
+          return route.abort('failed');
         } else {
           expect(route.request().postDataJSON().obligationId).toBe(ids[1]);
           if (refused) {
@@ -201,6 +205,15 @@ export function registerPublicationChainTests() {
       .poll(() => chain.evaluate((el) => el.scrollWidth <= el.clientWidth))
       .toBe(true);
     await chain.screenshot({ path: info.outputPath('three-cards-mobile.png') });
+    const approve = chain.getByRole('button', { name: 'Tout approuver' });
+    await approve.click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(
+      cards.first().locator('[data-og7="calendar-reconcile"]')
+    ).toBeVisible();
+    await expect(approve).toBeDisabled();
+    await expect(progress).toContainText('1 / 3');
+    expect(remaining.map((request) => request.obligationId)).toEqual([ids[2]]);
   });
   for (const locale of ['fr-CA', 'en']) {
     test(`Publication chain explains blocked obligations and exposes diagnostics on demand in ${locale}`, async ({
@@ -493,6 +506,9 @@ export function registerPublicationChainTests() {
         await expect(
           chain.locator('[data-og7="calendar-confirm"]')
         ).toHaveCount(0);
+        await expect(
+          chain.locator('[data-og7="calendar-confirm-all"]')
+        ).toHaveCount(0);
         reader = false;
         await page.reload();
         await chain.locator('[data-og7="calendar-confirm"]').focus();
@@ -532,9 +548,12 @@ export function registerPublicationChainTests() {
 
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440])
-      test(`Publication chain replans one channel and keeps its sibling slot in ${locale} at ${width}px`, async ({
+      test(`Publication chain replans one channel then approves both visible slots in ${locale} at ${width}px`, async ({
         page
-      }) => {
+      }, info) => {
+        const expiresOnPage = width === 1440;
+        if (expiresOnPage)
+          await page.clock.install({ time: new Date('2030-03-10T21:58:00Z') });
         await page.setViewportSize({ width, height: 1000 });
         await engineRoomFixture(page, 'cookie');
         await page.addInitScript(
@@ -567,6 +586,7 @@ export function registerPublicationChainTests() {
               startsAt: '2030-03-10T22:00:00.000Z',
               timezone: 'America/Toronto',
               reason: 'Initial Facebook option',
+              expired: !expiresOnPage,
               canReplan: true
             },
             {
@@ -582,6 +602,7 @@ export function registerPublicationChainTests() {
         };
         let replanned = false;
         const requests: CalendarAiReplanRequest[] = [];
+        const confirmations: CalendarAiConfirmRequest[] = [];
         const state = () => ({
           contributionId: engineSponsorId,
           enabled: true,
@@ -603,8 +624,24 @@ export function registerPublicationChainTests() {
                   ...(replanned && slot.obligationId === engineSponsorId
                     ? {
                         id: 'facebook-new-option',
+                        expired: false,
                         startsAt: '2030-03-12T22:00:00.000Z',
                         reason: 'New AI proposal'
+                      }
+                    : {}),
+                  ...(confirmations.some(
+                    (request) => request.obligationId === slot.obligationId
+                  )
+                    ? {
+                        reservation: {
+                          slotId: engineDeliveryId,
+                          batchId: engineDeliveryId,
+                          startsAt:
+                            slot.obligationId === engineSponsorId
+                              ? '2030-03-12T22:00:00.000Z'
+                              : slot.startsAt,
+                          confirmedAt: '2026-12-13T18:00:00Z'
+                        }
                       }
                     : {})
                 }))
@@ -617,6 +654,10 @@ export function registerPublicationChainTests() {
           async (route) => {
             if (route.request().method() === 'GET')
               return route.fulfill({ json: state() });
+            if (route.request().url().endsWith('/calendar/confirm')) {
+              confirmations.push(route.request().postDataJSON());
+              return route.fulfill({ json: state() });
+            }
             expect(new URL(route.request().url()).pathname).toBe(
               '/api/admin/sponsorships/publication-workshop/calendar/replan'
             );
@@ -650,6 +691,22 @@ export function registerPublicationChainTests() {
           `[data-og7="calendar-obligation"][data-og7-id="${engineSponsorId}"]`
         );
         const replanButton = target.locator('[data-og7="calendar-replan"]');
+        if (expiresOnPage) {
+          await expect(
+            chain.locator('[data-og7="calendar-confirm-all"]')
+          ).toBeEnabled();
+          await page.clock.fastForward(121000);
+        }
+        await expect(target).toContainText(
+          locale === 'fr-CA' ? 'Créneau expiré' : 'Slot expired'
+        );
+        await expect(
+          target.locator('[data-og7="calendar-confirm"]')
+        ).toBeDisabled();
+        await expect(
+          chain.locator('[data-og7="calendar-confirm-all"]')
+        ).toHaveCount(0);
+        await expect(replanButton).toBeEnabled();
         await replanButton.focus();
         await expect(replanButton).toBeFocused();
         await page.keyboard.press('Enter');
@@ -666,6 +723,12 @@ export function registerPublicationChainTests() {
           '2030-03-11T22:00:00.000Z'
         );
         expect(requests).toHaveLength(1);
+        const approve = chain.getByRole('button', {
+          name: locale === 'fr-CA' ? 'Tout approuver' : 'Approve all',
+          exact: true
+        });
+        await expect(approve).toBeEnabled();
+        await chain.screenshot({ path: info.outputPath('approve-all.png') });
         await expect
           .poll(() =>
             chain.evaluate(
@@ -673,5 +736,35 @@ export function registerPublicationChainTests() {
             )
           )
           .toBe(true);
+        await approve.press('Enter');
+        const dialog = page.locator('openg7-admin-confirmation');
+        await expect(dialog).toContainText('Facebook');
+        await expect(dialog).toContainText('LinkedIn');
+        await page.keyboard.press('Escape');
+        await expect(dialog.locator('[data-og7="confirm-action"]')).toHaveCount(
+          0
+        );
+        expect(confirmations).toHaveLength(0);
+        await approve.click();
+        await dialog.locator('[data-og7="confirm-action"]').click();
+        await expect(
+          chain.locator('[data-og7="calendar-progress"]')
+        ).toContainText('2 / 2');
+        await expect(approve).toHaveCount(0);
+        expect(confirmations.map((request) => request.optionId)).toEqual([
+          'facebook-new-option',
+          'linkedin-option'
+        ]);
+        expect(
+          new Set(confirmations.map((request) => request.requestId)).size
+        ).toBe(2);
+        for (const request of confirmations) {
+          expect(request).toMatchObject({
+            confirmed: true,
+            jobId: job.id,
+            planDigest: job.planDigest,
+            contributionId: engineSponsorId
+          });
+        }
       });
 }

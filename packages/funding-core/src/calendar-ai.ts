@@ -12,6 +12,11 @@ export interface CalendarAiContext {
   readonly items: readonly {
     readonly id: string;
     readonly options: readonly CalendarAiOption[];
+    readonly cadence?: {
+      readonly intervalMinutes: number;
+      readonly notBefore: string;
+      readonly lastPublishedAt: string | null;
+    };
   }[];
 }
 export interface CalendarAiPlan {
@@ -53,6 +58,8 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
     readonly obligationId?: string;
     readonly obsolete?: boolean;
     readonly canReplan?: boolean;
+    /** An expired continuous choice is available for explicit replanning only. */
+    readonly expired?: boolean;
     readonly publicationFormat?: import('./sponsorship-publication-formats.js').SponsorshipPublicationFormat;
     readonly reservation?: {
       readonly provenance?: CalendarAiProvenance;

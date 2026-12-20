@@ -128,6 +128,7 @@ export function registerPublicationContentReviewTests(context: Context): void {
         await expect(
           dialog.getByRole('checkbox', { name: /J’approuve|I approve/ })
         ).not.toBeChecked();
+        await expect(hook(page, 'announce-schedule')).not.toBeChecked();
         expect(commands).toEqual([
           expect.objectContaining({
             action: 'edit',

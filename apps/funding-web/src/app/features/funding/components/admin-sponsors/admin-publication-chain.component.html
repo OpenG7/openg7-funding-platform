@@ -56,11 +56,24 @@
           </div>
         }
       </div>
+      @if (approvingAll() || proposals().length > 1) {
+        <button
+          class="primary approve-all"
+          type="button"
+          data-og7="calendar-confirm-all"
+          [disabled]="approvingAll() || !!pending() || !!observation()?.partial"
+          (click)="requestAction('confirm', proposals())"
+        >
+          <openg7-admin-icon name="check" />
+          {{ t(approvingAll() ? 'confirming' : 'approveAll') }}
+        </button>
+      }
       @if (autoRead()) {
         <button
           class="refresh"
           type="button"
           data-og7="calendar-refresh"
+          [disabled]="approvingAll()"
           [attr.aria-label]="t('refresh')"
           [title]="t('refresh')"
           (click)="refresh()"
@@ -69,6 +82,9 @@
         </button>
       }
     </header>
+    @if (batchChanged()) {
+      <p class="notice" role="alert">{{ t('batchChanged') }}</p>
+    }
   }
   @if (!observation()?.available) {
     <p role="status">{{ t('unavailable') }}</p>
@@ -174,7 +190,9 @@
                 ? op?.action?.kind === 'replan'
                   ? 'states.replanning'
                   : 'confirming'
-                : 'states.' + item.state
+                : expired(item)
+                  ? 'states.expired'
+                  : 'states.' + item.state
             )
           }}
         </span>
@@ -192,9 +210,9 @@
               class="primary"
               type="button"
               data-og7="calendar-confirm"
-              [disabled]="locked(job)"
+              [disabled]="expired(item) || approvingAll() || locked(job)"
               [attr.aria-label]="t('confirm') + ' · ' + label(item)"
-              (click)="confirm(job, item.slot)"
+              (click)="requestAction('confirm', [item])"
             >
               <openg7-admin-icon name="check" />{{ t('confirm') }}
             </button>
@@ -202,9 +220,9 @@
               <button
                 type="button"
                 data-og7="calendar-replan"
-                [disabled]="locked(job)"
+                [disabled]="approvingAll() || locked(job)"
                 [attr.aria-label]="t('replan') + ' · ' + label(item)"
-                (click)="replan(job, item.slot)"
+                (click)="requestAction('replan', [item])"
               >
                 <openg7-admin-icon name="refresh" />{{ t('replan') }}
               </button>

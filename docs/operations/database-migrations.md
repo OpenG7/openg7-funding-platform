@@ -78,6 +78,26 @@ le coût non enregistrés restent inconnus, sauf les simulations dont le coût e
 Appliquer avant la nouvelle API. Elle ne lance aucune inférence, réservation ou
 publication; valider sur une base jetable.
 
+La migration [084](../../apps/funding-api/migrations/084_calendar_reservation_replacements.sql)
+ajoute `replaces_request_id` aux reçus Calendrier AI. Les reçus existants
+gardent leur identifiant et deviennent les premiers de leur chaîne. Une clé
+étrangère et une contrainte `UNIQUE NULLS NOT DISTINCT` imposent un seul reçu
+initial par demande et prestation, puis un seul successeur par reçu.
+Suspendre les écritures de l’API et des workers avant de l’appliquer après 083.
+Prévoir un verrou exclusif pendant la création des index et la vérification
+des contraintes. La migration ne relance ni réservation ni publication.
+Vérifier la reprise des reçus sur PostgreSQL jetable avec
+`tests/integration/calendar-ai.integration.mjs` avant de redémarrer les services.
+
+La migration [083](../../apps/funding-api/migrations/083_publication_continuum.sql)
+ajoute l’intervalle du flux continu par destination (six minutes par défaut,
+zéro pour le planifié seul), l’autorisation d’annoncer un horaire (fausse
+par défaut) et deux index. Les propositions et réservations existantes
+conservent leurs dates. Appliquer avant le démarrage de la nouvelle API
+et des workers. Prévoir les verrous des deux changements de table et de
+la création des index. Vérifier sur PostgreSQL jetable avec
+`tests/integration/publication-continuum.integration.mjs`.
+
 La migration [082](../../apps/funding-api/migrations/082_calendar_ai_replan_recovery.sql)
 ajoute deux colonnes JSONB facultatives, `calendar_ai_jobs.replan_payload`
 et `calendar_ai_reservations.provenance`. Prévoir un verrou exclusif bref sur

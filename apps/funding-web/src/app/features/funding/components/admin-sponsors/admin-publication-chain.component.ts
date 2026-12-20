@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  calendarAiObligationState,
   matchesSandboxAi,
   type SandboxAiProvider,
   type CalendarAiConfirmRequest,
@@ -61,6 +62,10 @@ export type PublicationChainMotors = Readonly<
   >
 >;
 
+type Proposal = CalendarCard & {
+  job: CalendarAiJobView & { planDigest: string };
+  slot: CalendarSlot;
+};
 type CalendarAction =
   | { readonly kind: 'confirm'; readonly request: CalendarAiConfirmRequest }
   | { readonly kind: 'replan'; readonly request: CalendarAiReplanRequest };
@@ -118,7 +123,10 @@ export class AdminPublicationChainComponent {
   private readonly confirmation = inject(AdminConfirmationService);
   private readonly operations = signal(new Map<string, CalendarOperation>());
   private readonly targets = signal(new Map<string, string>());
-  private writeQueue = Promise.resolve();
+  private writeQueue: Promise<PublicationWorkshopState | undefined> =
+    Promise.resolve(undefined);
+  readonly approvingAll = signal(false);
+  readonly batchChanged = signal(false);
   readonly error = signal(false);
   readonly pending = computed(
     () =>
@@ -203,17 +211,56 @@ export class AdminPublicationChainComponent {
       )
     );
   }
-  actionable(item: CalendarCard) {
+  private readonly observedTime = signal(0);
+  expired(item: Pick<CalendarCard, 'slot' | 'state'>): boolean {
+    const slot = item.slot;
+    return (
+      item.state === 'ready' &&
+      !!slot &&
+      (slot.expired === true ||
+        (slot.expired === false &&
+          Date.parse(slot.startsAt) <= this.observedTime()))
+    );
+  }
+  readonly proposals = computed(() =>
+    this.rows().filter(
+      (item): item is Proposal => this.actionable(item) && !this.expired(item)
+    )
+  );
+  actionable(
+    item: Pick<CalendarCard, 'job' | 'slot' | 'state'>
+  ): item is Proposal {
     return (
       this.allowConfirmation() &&
       this.canManage() &&
-      item.job?.requiresConfirmation &&
+      !!item.job?.requiresConfirmation &&
+      item.job.contributionId === this.contributionId() &&
+      !!item.slot?.obligationId &&
       item.state === 'ready' &&
       !!item.job.planDigest &&
       this.providerAllowed(item.job)
     );
   }
   constructor() {
+    if (this.browser)
+      effect((cleanup) => {
+        const deadlines = this.rows().flatMap((item) =>
+          item.state === 'ready' && item.slot?.expired === false
+            ? [Date.parse(item.slot.startsAt)]
+            : []
+        );
+        if (!deadlines.length) return;
+        const tick = () => {
+          const now = Date.now();
+          this.observedTime.set(now);
+          const next = Math.min(...deadlines.filter((at) => at > now));
+          if (Number.isFinite(next))
+            timer = setTimeout(tick, Math.min(next - now, 2_147_483_647));
+        };
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        tick();
+        cleanup(() => clearTimeout(timer));
+      });
     this.i18n.mergeTranslations('fr-CA', { admin: { publicationChain: fr } });
     this.i18n.mergeTranslations('en', { admin: { publicationChain: en } });
     effect(() => {
@@ -225,6 +272,8 @@ export class AdminPublicationChainComponent {
         clearTimeout(this.timer);
         this.local.set(null);
         this.operations.set(new Map());
+        this.approvingAll.set(false);
+        this.batchChanged.set(false);
         this.targets.set(new Map());
         this.watchingReplan = false;
         this.error.set(false);
@@ -330,71 +379,103 @@ export class AdminPublicationChainComponent {
     }).format(new Date(at));
   }
 
-  confirm(job: CalendarAiJobView, slot: CalendarSlot): Promise<void> {
-    return this.requestAction('confirm', job, slot);
-  }
-
-  replan(job: CalendarAiJobView, slot: CalendarSlot): Promise<void> {
-    return this.requestAction('replan', job, slot);
-  }
-
-  private async requestAction(
+  private stillProposed(
+    selected: Proposal,
     kind: CalendarAction['kind'],
-    job: CalendarAiJobView,
-    slot: CalendarSlot
+    latest?: PublicationWorkshopState
+  ): boolean {
+    const { job, slot, obligationId } = selected;
+    const matches = (item: Pick<CalendarCard, 'job' | 'slot' | 'state'>) =>
+      this.actionable(item) &&
+      (kind !== 'confirm' || !this.expired(item)) &&
+      item.job.id === job.id &&
+      item.job.planDigest === job.planDigest &&
+      item.slot.id === slot.id &&
+      item.slot.startsAt === slot.startsAt &&
+      item.slot.feedId === slot.feedId &&
+      (kind !== 'replan' || !!item.slot.canReplan);
+    // Parent inputs can lag behind the last reply until the next render.
+    return (
+      !this.locked(job) &&
+      this.rows().some(
+        (item) => item.obligationId === obligationId && matches(item)
+      ) &&
+      (!latest ||
+        (!latest.calendarAi?.partial &&
+          matches(calendarAiObligationState(latest.calendarAi, obligationId))))
+    );
+  }
+
+  async requestAction(
+    kind: CalendarAction['kind'],
+    selected: readonly CalendarCard[]
   ): Promise<void> {
+    const batch = selected.length > 1;
     if (
-      !this.allowConfirmation() ||
-      this.locked(job) ||
-      !this.canManage() ||
-      (kind === 'replan' && !slot.canReplan) ||
-      !slot.obligationId ||
-      !job.planDigest ||
-      !job.requiresConfirmation ||
-      job.contributionId !== this.contributionId() ||
-      !this.providerAllowed(job)
+      !selected.length ||
+      !selected.every((item): item is Proposal => this.actionable(item)) ||
+      this.approvingAll() ||
+      (batch &&
+        (kind !== 'confirm' ||
+          this.pending() ||
+          this.observation()?.partial)) ||
+      selected.some(
+        (item) =>
+          this.locked(item.job) ||
+          (kind === 'replan' ? !item.slot.canReplan : this.expired(item))
+      )
     )
       return;
     const contributionId = this.contributionId();
     const session = this.admin.sessionGeneration();
-    const selected = this.rows().find(
-      (item) => item.obligationId === slot.obligationId
-    );
-    if (!selected) return;
+    const current = () =>
+      !this.lifecycle.destroyed &&
+      session === this.admin.sessionGeneration() &&
+      contributionId === this.contributionId();
     const accepted = await this.confirmation.confirm(
-      this.t(kind === 'replan' ? 'replanConfirmation' : 'confirmation'),
-      this.label(selected)
+      this.t(
+        batch
+          ? 'confirmAll'
+          : kind === 'replan'
+            ? 'replanConfirmation'
+            : 'confirmation',
+        { count: selected.length }
+      ),
+      selected.map((item) => this.label(item)).join(' • ')
     );
-    if (
-      this.lifecycle.destroyed ||
-      !accepted ||
-      this.locked(job) ||
-      !this.rows().some(
-        (item) =>
-          item.job?.id === job.id &&
-          item.job.planDigest === job.planDigest &&
-          item.obligationId === slot.obligationId &&
-          item.slot?.id === slot.id &&
-          (kind !== 'replan' || item.slot.canReplan) &&
-          this.actionable(item)
-      ) ||
-      session !== this.admin.sessionGeneration() ||
-      contributionId !== this.contributionId()
-    )
-      return;
-    const action: CalendarAction = {
-      kind,
-      request: {
-        contributionId,
-        jobId: job.id,
-        obligationId: slot.obligationId,
-        optionId: slot.id,
-        planDigest: job.planDigest,
-        requestId: crypto.randomUUID(),
-        confirmed: true
+    if (!accepted || !current() || this.approvingAll()) return;
+    this.batchChanged.set(false);
+    if (batch) this.approvingAll.set(true);
+    try {
+      // Keep the reviewed selection fixed, even when a response replaces the plan.
+      let latest: PublicationWorkshopState | undefined;
+      for (const item of selected) {
+        if (!current()) return;
+        if (
+          (batch && (this.pending() || this.observation()?.partial)) ||
+          !this.stillProposed(item, kind, latest)
+        ) {
+          this.batchChanged.set(batch);
+          return;
+        }
+        const { job, slot, obligationId } = item;
+        latest = await this.enqueue({
+          kind,
+          request: {
+            contributionId,
+            jobId: job.id,
+            obligationId,
+            optionId: slot.id,
+            planDigest: job.planDigest,
+            requestId: crypto.randomUUID(),
+            confirmed: true
+          }
+        });
+        if (!latest) return;
       }
-    };
-    await this.enqueue(action);
+    } finally {
+      if (batch && current()) this.approvingAll.set(false);
+    }
   }
 
   private updateOperation(
@@ -440,7 +521,9 @@ export class AdminPublicationChainComponent {
     return this.writeQueue;
   }
 
-  private async sendAction(action: CalendarAction): Promise<void> {
+  private async sendAction(
+    action: CalendarAction
+  ): Promise<PublicationWorkshopState | undefined> {
     const session = this.admin.sessionGeneration();
     const isCurrent = () =>
       !this.lifecycle.destroyed &&
@@ -466,11 +549,25 @@ export class AdminPublicationChainComponent {
         );
       this.local.set(state);
       this.changed.emit(state);
+      if (action.kind === 'confirm' && this.approvingAll()) {
+        const receipt = calendarAiObligationState(
+          state.calendarAi,
+          action.request.obligationId
+        );
+        if (
+          receipt.state !== 'reserved' ||
+          receipt.slot?.id !== action.request.optionId
+        ) {
+          this.updateOperation(action, 'uncertain');
+          return;
+        }
+      }
       this.updateOperation(action);
       if (action.kind === 'replan') {
         this.started = Date.now();
         this.watchingReplan = true;
       }
+      return state;
     } catch (error) {
       if (!isCurrent()) return;
       const status = (error as { status?: number }).status;

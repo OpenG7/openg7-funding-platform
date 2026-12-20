@@ -142,6 +142,8 @@ export class AdminPilotageExecution {
             String(feed.local_time).slice(0, 5) === current.localTime &&
             feed.capacity === current.capacity &&
             feed.horizon_days === current.horizonDays &&
+            (feed.continuous_interval_minutes ?? 6) ===
+              (current.continuousIntervalMinutes ?? 6) &&
             feed.connection === current.connection &&
             (feed.checked_at?.toISOString() ?? null) === current.checkedAt,
           'VERSION_CONFLICT'

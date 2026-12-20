@@ -149,6 +149,13 @@ Calendrier AI. Les inférences externes peuvent être facturées dès que le
 connecteur traite une tâche. Utiliser uniquement des données synthétiques.
 Les paiements et les diffusions sociales restent simulés.
 
+Si le lanceur signale `preflight-worker (exit 1)`, vérifier que la version de
+Preflight accepte `COHERE_API_KEY_FILE` et les tarifs facultatifs (prise en
+charge ajoutée dans `152208d`). Une version qui exige la clé en variable
+d’environnement et deux tarifs peut quitter dès le démarrage. Relancer
+`yarn 6` avec une version compatible suffit pour reconstruire l’image
+concernée. Conserver les volumes et le montage de la clé par fichier.
+
 Si `COHERE_API_KEY` contient déjà la clé dans `../openg7-preflight/.env`,
 lancer simplement la commande depuis Funding.
 
@@ -243,14 +250,15 @@ Après revue, le guide observe ou demande la préparation Preflight. La personne
 examine les trois textes et adopte la proposition directement dans Simulation,
 avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
 source, une nouvelle revue du contenu est exigée par la politique native. Le guide
-attend ensuite le Calendrier AI. La personne confirme séparément les deux
-créneaux individuels proposés dans la chaîne affichée. Les créneaux collectifs
+attend ensuite le Calendrier AI. La personne confirme les deux créneaux individuels
+affichés un par un ou avec **Tout approuver**. Les créneaux collectifs
 conservent leur propre suivi dans les espaces complets; leur confirmation ne
 termine pas cette étape du guide. Une proposition prête ne suffit pas :
 sans réservation confirmée, Publications reste en attente. Le guide vérifie les
 destinations Facebook et LinkedIn OpenG7, permet leur préparation automatique et
-active le worker du bac à sable. Il conserve les cadences, fuseaux et dates AI;
-une date lointaine reste lointaine. Le planificateur existant crée les envois aux
+active le worker du bac à sable. Les nouvelles propositions assistées utilisent
+par défaut le flux continu de six minutes par destination. Les réservations
+et rendez-vous planifiés restent en place. Le planificateur crée les envois aux
 dates réservées. Chaque contenu, destination et
 date doit être examiné et autorisé avant envoi. Simulation présente un seul envoi
 à la fois, Facebook puis LinkedIn, avec son texte exact, sa destination et sa date.

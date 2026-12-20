@@ -6,12 +6,63 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   healthyWorkspace,
+  sandboxStartupDiagnostic,
   reserveWorkspacePorts,
   prepareWorkspaceStorage,
   workspaceProject,
   workspaceSources,
   workspaceVolumes
 } from '../scripts/lib/sandbox-workspace.mjs';
+
+test('startup reports only failed requested services and scopes the Cohere hint to its worker', () => {
+  const compose = ['compose', '--project-name', 'og7-acceptance-a1b2'];
+  const readDocker = (args) => {
+    assert.deepEqual(args.slice(0, -1), [
+      ...compose,
+      'ps',
+      '--all',
+      '--format'
+    ]);
+    assert.equal(
+      args.at(-1),
+      '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}'
+    );
+    return [
+      'preflight-worker|exited||1',
+      'preflight-api|running|healthy|0',
+      'api|running|unhealthy|0',
+      'unrelated|exited||12'
+    ].join('\r\n');
+  };
+  const services = ['api', 'preflight-api', 'preflight-worker'];
+  const message = sandboxStartupDiagnostic(readDocker, compose, services, true);
+  assert.match(message, /preflight-worker \(exit 1\), api \(unhealthy\)/);
+  assert.match(message, /COHERE_API_KEY_FILE.*yarn 6 --preflight-mock/);
+  assert.doesNotMatch(message, /preflight-api|unrelated/);
+  assert.doesNotMatch(
+    sandboxStartupDiagnostic(readDocker, compose, services, false),
+    /Cohere|--preflight-mock/
+  );
+  assert.doesNotMatch(
+    sandboxStartupDiagnostic(readDocker, compose, ['api'], true),
+    /Cohere|--preflight-mock/
+  );
+});
+
+test('missing status or a failed Docker inspection leaves the original startup error intact', () => {
+  for (const read of [
+    () => '',
+    () => 'preflight-worker|exited||private-canary',
+    () => {
+      throw new Error('private-canary');
+    }
+  ]) {
+    assert.equal(
+      sandboxStartupDiagnostic(read, [], ['preflight-worker'], true),
+      ''
+    );
+  }
+});
 
 test('occupied saved ports are rejected before storage preparation and only conflicts are reassigned', async (t) => {
   const original = await reserveWorkspacePorts();

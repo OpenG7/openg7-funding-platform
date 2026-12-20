@@ -138,6 +138,13 @@ export function accountQueryFixture(
   }
   if (sql.startsWith('SELECT 1 FROM publication_deliveries other'))
     return result();
+  if (
+    sql.startsWith(
+      'SELECT 1 FROM publication_deliveries d JOIN publication_feeds f'
+    ) &&
+    sql.includes('continuous_interval_minutes')
+  )
+    return result();
   if (sql.startsWith('INSERT INTO publication_account_reservations')) {
     state.reservations[values[0]] = {
       delivery_id: values[0],

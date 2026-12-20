@@ -19,6 +19,7 @@ import type {
   SponsorFeedTarget
 } from '@openg7/funding-core';
 
+import { PublicationContinuumComponent } from '../../components/publication-continuum/publication-continuum.component.js';
 import { FundingHeaderComponent } from '../../components/funding-header/funding-header.component.js';
 import { SponsorPresentationCardComponent } from '../../components/sponsor-presentation-card/sponsor-presentation-card.component.js';
 import {
@@ -39,6 +40,7 @@ import { SponsorshipsService } from '../../services/sponsorships.service.js';
     RouterLink,
     TranslatePipe,
     FundingHeaderComponent,
+    PublicationContinuumComponent,
     SponsorPresentationCardComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
