@@ -26,6 +26,29 @@ import {
 } from '../../scripts/lib/database-migrations.mjs';
 
 const actor = 'synthetic-service-reviewer';
+
+// Interleave a second connection deterministically, immediately before the
+// first connection acquires the actor lock, without relying on database timing.
+function beforeActorLock(pool, reviewer, interleave) {
+  let fired = false;
+  return {
+    query: pool.query.bind(pool),
+    async connect() {
+      const db = await pool.connect();
+      return {
+        release: (destroy) => db.release(destroy),
+        async query(sql, values) {
+          if (!fired && values?.[0] === 'preflight-work-actor:' + reviewer) {
+            fired = true;
+            await interleave();
+          }
+          return db.query(sql, values);
+        }
+      };
+    }
+  };
+}
+
 const command = (receipt, decision = 'approved', reason) => ({
   contributionId: receipt.contributionId,
   obligationId: receipt.service.id,
@@ -207,12 +230,13 @@ test(
     );
 
     const second = await service.servicePreparation(id, linkedin);
+    const correctionRequest = command(
+      second,
+      'correction_requested',
+      'Please clarify this exact prepared paragraph.'
+    );
     const correction = await service.decideServicePreparation(
-      command(
-        second,
-        'correction_requested',
-        'Please clarify this exact prepared paragraph.'
-      ),
+      correctionRequest,
       actor
     );
     assert.equal(correction.status, 'correction_requested');
@@ -243,6 +267,10 @@ test(
     assert.equal(revised.history.length, 1);
     assert.equal(revised.canDecide, true);
     assert.notEqual(revised.version, second.version);
+    await assert.rejects(
+      service.decideServicePreparation(correctionRequest, actor),
+      { code: 'PREPARATION_VERSION_CONFLICT', status: 409 }
+    );
     const facebookRetained = await service.servicePreparation(id, facebook);
     assert.equal(facebookRetained.status, 'approved');
     assert.equal(facebookRetained.contentVersion, concurrent[0].contentVersion);
@@ -449,14 +477,6 @@ test(
           requestId: randomUUID()
         }));
         const sessions = new AdminPreflightWorkSessionsService(pool);
-        const started = await sessions.start(
-          {
-            requestId: randomUUID(),
-            contributionId: group.id,
-            obligationId: group.facebook
-          },
-          actor
-        );
         const checkpoint = (session, pendingDecision) =>
           sessions.command(
             session.id,
@@ -474,7 +494,40 @@ test(
             },
             actor
           );
-        const pending = await checkpoint(started, 'correction_requested');
+        // A second connection starts a review just before the batch gets the
+        // actor lock. A snapshot taken before that lock misses the entire session.
+        let pending;
+        const racingService = new AdminPreparationService(
+          beforeActorLock(pool, actor, async () => {
+            const started = await sessions.start(
+              {
+                requestId: randomUUID(),
+                contributionId: group.id,
+                obligationId: group.facebook
+              },
+              actor
+            );
+            pending = await checkpoint(started, 'correction_requested');
+          })
+        );
+        await assert.rejects(
+          racingService.approveServiceBatch(
+            {
+              contributionId: group.id,
+              confirmed: true,
+              services,
+              workSession: null
+            },
+            actor
+          ),
+          { code: 'WORK_SESSION_VERSION_CONFLICT', status: 409 }
+        );
+        for (const item of services)
+          assert.equal(
+            (await service.servicePreparation(group.id, item.obligationId))
+              .decision,
+            null
+          );
         const workSession = { id: pending.id, revision: pending.revision };
         const payload = {
           contributionId: group.id,
@@ -609,6 +662,58 @@ test(
             });
         }
         assert.deepEqual(await facts(), initial);
+      }
+    );
+    await t.test(
+      'a session opened behind an approval observes the committed version',
+      async () => {
+        const reviewer = 'synthetic-new-reviewer';
+        await pool.query(
+          "UPDATE sponsor_publication_drafts SET body=body||' Another revision.',updated_at=clock_timestamp() WHERE contribution_id=$1 AND channel='facebook'",
+          [group.id]
+        );
+        const before = await service.servicePreparation(
+          group.id,
+          group.facebook
+        );
+        const sessions = new AdminPreflightWorkSessionsService(
+          beforeActorLock(pool, reviewer, () =>
+            service.approveServiceBatch(
+              {
+                contributionId: group.id,
+                confirmed: true,
+                workSession: null,
+                services: [
+                  {
+                    obligationId: group.facebook,
+                    requestId: randomUUID(),
+                    expectedVersion: before.version
+                  }
+                ]
+              },
+              reviewer
+            )
+          )
+        );
+        const session = await sessions.start(
+          {
+            requestId: randomUUID(),
+            contributionId: group.id,
+            obligationId: group.facebook
+          },
+          reviewer
+        );
+        const current = await service.servicePreparation(
+          group.id,
+          group.facebook
+        );
+        assert.equal(current.status, 'approved');
+        assert.notEqual(before.version, current.version);
+        assert.equal(
+          session.items.find((item) => item.obligationId === group.facebook)
+            .observedVersion,
+          current.version
+        );
       }
     );
     const invalid = await fetch(

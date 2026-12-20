@@ -78,6 +78,8 @@
         "refresh": "Actualiser les prestations"
       },
       "openCalendar": "Voir le calendrier",
+      "slotExpired": "Créneau expiré",
+      "chooseAnotherSlot": "Choisir un autre créneau",
       "websiteVisibility": "Visibilité sur le site",
       "websiteReview": "Visibilité à autoriser",
       "displaying": "Affichage en cours",
@@ -380,6 +382,7 @@
     "percentageHelp": "Le pourcentage compte les étapes terminées ou sans action requise. Il ne mesure pas le temps restant ni la réussite de toutes les turbines.",
     "refreshHelp": "Ce suivi se relit toutes les cinq secondes tant que cette fenêtre est visible. Les actions se font dans le parcours du dossier.",
     "trackingError": "Impossible de relire le parcours. Les anciens résultats sont masqués. Actualisez avant de poursuivre.",
+    "trackingInterrupted": "Suivi interrompu. Vos saisies sont conservées ici. Actualisez pour reprendre.",
     "reasonUnknown": "Ouvrez le parcours du dossier pour voir le détail et la prochaine action.",
     "genericStep": "Vérification du dossier",
     "simulatedDelivery": "Une diffusion simulée a réussi. Vérifiez aussi les autres destinations. Aucun envoi sur les vrais réseaux sociaux n’est confirmé.",
@@ -775,6 +778,7 @@
     "rule": "Une capacité requise confirmée indisponible, sans alternative validée, constitue un écart métier rouge. Une capacité requise non vérifiée appelle une validation ambre. Un composant optionnel inactif ne constitue pas, à lui seul, une panne de l’écosystème."
   },
   "runtime": {
+    "declined": "La demande de démarrage n’a pas été transmise. Vérifiez les contrôles avant de réessayer.",
     "notConfigured": "Le contrôle de démarrage Preflight n’est pas configuré dans cet environnement. Il est indépendant de l’approbation des médias.",
     "environmentLabel": "Environnement et services",
     "dateUnknown": "Observation non datée ou non exploitable",

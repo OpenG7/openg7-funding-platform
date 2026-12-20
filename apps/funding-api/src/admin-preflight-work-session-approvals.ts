@@ -12,10 +12,8 @@ interface LockedSession {
   status: 'active' | 'paused';
 }
 
+/** The caller holds the actor lock from before its repeatable-read snapshot. */
 export async function lockApprovalSession(db: PoolClient, actor: string) {
-  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-    'preflight-work-actor:' + actor
-  ]);
   return (
     await db.query<LockedSession>(
       `SELECT id,revision,status FROM admin_preflight_work_sessions

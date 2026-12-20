@@ -24,7 +24,8 @@ import {
   parseServicePreparationSaveDraft,
   parseWorkSessionCommand,
   parseWorkSessionStart,
-  requireWorkSession
+  requireWorkSession,
+  workSessionActorKey
 } from './admin-preflight-work-sessions.commands.js';
 
 interface SessionRow {
@@ -484,7 +485,12 @@ export class AdminPreflightWorkSessionsService {
           );
           return operation(db, await this.prior(db, actor, requestId, hash));
         },
-        { preserveOriginalError: true, repeatableRead: true }
+        {
+          preserveOriginalError: true,
+          repeatableRead: true,
+          // A session opened behind an approval must observe its committed versions.
+          lockBeforeSnapshot: workSessionActorKey(actor)
+        }
       );
     } catch (error) {
       if (error instanceof AdminAutomaticRunError) throw error;
@@ -585,9 +591,6 @@ export class AdminPreflightWorkSessionsService {
           db,
           await this.row(db, actor, prior.session_id!)
         );
-      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        'preflight-work-actor:' + actor
-      ]);
       requireWorkSession(
         !(
           await db.query(
@@ -635,10 +638,6 @@ export class AdminPreflightWorkSessionsService {
     return this.execute(actor, input.requestId, hash, async (db, prior) => {
       if (prior)
         return this.projection(db, await this.row(db, actor, sessionId));
-      // The actor lock serializes resume with start of another session.
-      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        'preflight-work-actor:' + actor
-      ]);
       const row = await this.row(db, actor, sessionId, true);
       requireWorkSession(
         row.revision === input.expectedRevision,

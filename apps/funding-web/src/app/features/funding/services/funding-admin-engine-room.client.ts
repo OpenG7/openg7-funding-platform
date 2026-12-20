@@ -161,8 +161,13 @@ export class FundingAdminEngineRoomClient {
     scope: import('@openg7/funding-core').EngineRoomScope = {}
   ): Promise<import('@openg7/funding-core').EngineRoomSnapshot> {
     const query = new URLSearchParams();
-    if (scope.sponsorshipId) query.set('sponsorshipId', scope.sponsorshipId);
-    if (scope.deliveryId) query.set('deliveryId', scope.deliveryId);
+    for (const key of ['sponsorshipId', 'deliveryId'] as const) {
+      const value = scope[key];
+      if (value === undefined) continue;
+      if (!value.trim())
+        throw new AdminDashboardRequestError(400, 'INVALID_ENGINE_ROOM_SCOPE');
+      query.set(key, value);
+    }
     const response = await this.session.requestAdminJson(
       `/admin/engine-room${query.size ? '?' + query : ''}`,
       { auth: 'saved', cache: 'no-store' }

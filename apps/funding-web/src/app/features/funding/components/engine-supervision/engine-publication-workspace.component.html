@@ -3,6 +3,7 @@
   @case ('examination') {
     <openg7-admin-preflight-examination
       [embedded]="true"
+      [trackingInterrupted]="trackingInterrupted()"
       [workshopState]="workshop()"
       [workshopDossier]="dossier()"
       (draftAdopted)="deliveryChanged.emit()"

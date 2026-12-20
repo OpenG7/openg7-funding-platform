@@ -44,6 +44,9 @@ sont requis avant cette version; suivre le [runbook des migrations](../operation
   Le panneau envoie aussi `workSession` avec `id` et `revision`, ou `null`
   en l’absence de session. Le serveur vérifie la session de l’acteur et refuse
   toute pause, révision périmée ou décision en attente sur la sélection.
+  Il prend le verrou de l’acteur avant d’ouvrir la transaction à lecture
+  répétable. Une session créée pendant l’attente est donc visible, même si
+  le panneau avait constaté l’absence de session.
   La transaction actualise les versions des prestations déjà présentes dans
   la session et avance sa révision une seule fois, sans modifier les notes.
   Le premier identifiant de requête relie les audits du lot. Un rejeu identique
@@ -57,6 +60,10 @@ de la dernière décision afin de détecter les décisions concurrentes. La déc
 conserve l’acteur, le brouillon, sa version, la version du contenu, sa justification,
 une référence d’audit et l’identifiant de requête. Le serveur réutilise un résultat
 connu plutôt que créer une seconde décision pour un même identifiant.
+Un rejeu individuel dont la décision appartient désormais à l’historique
+renvoie HTTP 409 (`PREPARATION_VERSION_CONFLICT`). L’interface vérifie la
+décision active, la prestation, le brouillon et sa version avant de confirmer
+le résultat, y compris lors de la reprise d’une session.
 
 La version de prestation couvre ses faits communs déterminants — paiement,
 accord, consentement, identité et revue — puis l’obligation, le brouillon et les

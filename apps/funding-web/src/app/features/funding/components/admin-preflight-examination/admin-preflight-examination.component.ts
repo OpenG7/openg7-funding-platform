@@ -53,6 +53,7 @@ import {
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
+import { matchesDraft } from '../../services/funding-admin-preflight-examination.client.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminPreflightWorkSessionCoordinator } from '../../services/admin-preflight-work-session-coordinator.js';
 import { AdminSponsorshipConsentController } from '../../services/admin-sponsorship-consent-controller.js';
@@ -118,6 +119,7 @@ export class AdminPreflightExaminationComponent {
   readonly contributionId = input.required<string>();
   readonly obligationId = input.required<string>();
   readonly embedded = input(false);
+  readonly trackingInterrupted = input(false);
   readonly focusConsent = input(false);
   private consentFocused = false;
   readonly siblingRequested = output<string>();
@@ -1083,6 +1085,7 @@ export class AdminPreflightExaminationComponent {
     );
     if (
       !accepted ||
+      this.trackingInterrupted() ||
       this.disposed ||
       !this.sameSelection(key) ||
       ticket !== this.decisionSerial ||
@@ -1108,6 +1111,7 @@ export class AdminPreflightExaminationComponent {
       this.decisionReconciled.set(false);
       if (
         !(await this.ensureSession(receipt)) ||
+        this.trackingInterrupted() ||
         !this.sameSelection(key) ||
         ticket !== this.decisionSerial
       )
@@ -1125,6 +1129,7 @@ export class AdminPreflightExaminationComponent {
         return;
       if (
         this.disposed ||
+        this.trackingInterrupted() ||
         !this.sameSelection(key) ||
         ticket !== this.decisionSerial
       )
@@ -1137,6 +1142,13 @@ export class AdminPreflightExaminationComponent {
         ticket !== this.decisionSerial
       )
         return;
+      if (
+        result.status !== kind ||
+        !matchesDraft(receipt, result.decision, kind) ||
+        !matchesDraft(result, result.decision, kind) ||
+        result.decision?.reason !== (intent.reason || null)
+      )
+        throw new AdminDashboardRequestError(409);
       ++this.serial;
       this.request?.abort();
       this.receipt.set(result);
@@ -1499,14 +1511,18 @@ export class AdminPreflightExaminationComponent {
           decision.decision === this.decisionIntent!.decision
       )
     ) {
+      const active =
+        receipt.decision?.requestId === this.decisionIntent.requestId &&
+        matchesDraft(receipt, receipt.decision, this.decisionIntent.decision);
       this.decisionIntent = null;
       this.decisionUncertain.set(false);
       this.pendingDecision.set(null);
       this.reason.set('');
       this.savedReason.set('');
       this.savedPending.set(null);
-      this.workNotice.set('decisionConfirmed');
+      this.workNotice.set(active ? 'decisionConfirmed' : 'sourceChanged');
       this.sourceChanged.set(false);
+      if (!active) this.message.set('errors.conflict');
       if (
         session.status === 'active' &&
         !this.work.busy() &&
@@ -1522,6 +1538,7 @@ export class AdminPreflightExaminationComponent {
   async saveDraft(retry = false): Promise<boolean> {
     const receipt = this.receipt();
     if (
+      this.trackingInterrupted() ||
       !receipt ||
       (!retry &&
         (!this.socialEditable() ||
@@ -1746,6 +1763,7 @@ export class AdminPreflightExaminationComponent {
     return result;
   }
   async leaveWithSave(): Promise<void> {
+    if (this.trackingInterrupted()) return;
     if (await this.saveAll()) this.answerLeave(true);
   }
   answerLeave(accepted: boolean): void {

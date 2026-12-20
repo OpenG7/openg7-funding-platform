@@ -31,6 +31,12 @@ Le créneau proposé, la réservation et l’horaire enregistré se distinguent 
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
 Chaque carte ouvre le calendrier, la livraison simulée ou l’examen Preflight du
 passage dans le même panneau **Turbine / Simulation**, sans changer d’URL.
+Un créneau expiré propose de choisir une autre date lorsque la replanification
+est permise. Les commandes du calendrier restent accessibles aux sessions par
+jeton valides et aux rôles opérateur et propriétaire, sous contrôle de l’API.
+Si le suivi devient temporairement indisponible pendant l’examen, le panneau
+conserve les saisies en mémoire et suspend les décisions jusqu’à la prochaine
+lecture réussie. Une perte d’accès retire les informations privées.
 Quand le brouillon social manque et que la proposition est prête, l’examen
 affiche le texte du passage sélectionné en premier, suivi des autres destinations.
 **Utiliser dans les brouillons Funding** demande de confirmer le transfert de la
@@ -581,6 +587,8 @@ et [navigation FR/EN](../../tests/playwright/admin-engine-room.spec.ts).
 `sponsorshipId` et `deliveryId`, UUID uniques. Les deux filtres se combinent par
 intersection. Les paramètres inconnus, répétés ou invalides sont refusés avant
 les lectures. Après autorisation, une autre méthode retourne 405, même pour le propriétaire.
+Le calendrier d’une commande entière reste fermé quand une livraison précise
+est sélectionnée. Un filtre vide ou répété bloque la lecture dans l’interface.
 
 L’authentification utilise `ensureAdminAccess`, y compris pour le rôle lecteur.
 La salle conserve les frontières Funding : elle n’accède pas à la base Preflight.
@@ -592,7 +600,10 @@ décrit deux observations indépendantes. Une source en échec n’efface pas le
 faits retournés par l’autre et ne devient pas un résultat vide réussi. Le champ
 `observedAt` date le début de la lecture agrégée; les sources ne forment pas un
 snapshot transactionnel commun. Connexion et signal de présence ont leurs dates
-propres.
+propres. Un échec de lecture du réglage du connecteur donne
+`preflight.available = false` et `connection = unavailable`. Les autres
+observations restent consultables. Le diagnostic accessible depuis la simulation
+ouvre directement les contrôles Preflight dans la salle.
 
 ## Contexte, fraîcheur et parcours
 

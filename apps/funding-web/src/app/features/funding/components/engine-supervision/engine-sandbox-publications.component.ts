@@ -30,6 +30,7 @@ import { AdminPublicationMonitorController } from '../../services/admin-publicat
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import { expiredCalendarProposal } from '../admin-sponsors/publication-calendar-cards.js';
 import {
   AdminPublicationChainComponent,
   type PublicationChainMotors
@@ -286,7 +287,7 @@ export class EngineSandboxPublicationsComponent {
       const preview = draft || row.variant?.body?.trim() || row.summary;
       return {
         row,
-        ...this.shortcut(row, !!calendar),
+        ...this.shortcut(row, calendar),
         reviewable: this.canRequestApproval(row),
         authorized: this.authorized(row),
         status: this.status(row, calendar),
@@ -382,16 +383,22 @@ export class EngineSandboxPublicationsComponent {
 
   private shortcut(
     row: PublicationMonitorRow,
-    hasCalendar: boolean
+    calendar: PublicationMonitorRow['calendar']
   ): { target: SandboxPublicationTarget; action: string } {
     const service = {
       contributionId: this.contributionId(),
       obligationId: row.obligation.id
     };
-    if (row.action === 'calendar' && hasCalendar)
+    if (row.action === 'calendar' && calendar)
       return {
         target: { ...service, kind: 'calendar' },
-        action: this.t('openCalendar')
+        action:
+          expiredCalendarProposal(calendar, this.now()) &&
+          calendar.slot?.canReplan &&
+          calendar.job?.planDigest &&
+          this.admin.canManagePublicationCalendar()
+            ? this.t('chooseAnotherSlot')
+            : this.t('openCalendar')
       };
     const deliveryId = row.delivery?.id ?? row.publication?.deliveryId;
     if (deliveryId)
@@ -470,6 +477,8 @@ export class EngineSandboxPublicationsComponent {
       !['obsolete', 'partial'].includes(row.status)
     ) {
       if (calendar.state === 'reserved') return this.t('reserved');
+      if (expiredCalendarProposal(calendar, this.now()))
+        return this.t('slotExpired');
       return this.i18n.t('admin.publicationChain.states.' + calendar.state);
     }
     return this.m('state.' + row.status);
@@ -522,7 +531,9 @@ export class EngineSandboxPublicationsComponent {
     if (slot && calendar.state === 'reserved')
       return moment('confirmed', slot.reservation?.startsAt, slot.timezone);
     if (slot && calendar.state === 'ready' && !row.publication?.deliveryId)
-      return moment('proposed', slot.startsAt, slot.timezone);
+      return expiredCalendarProposal(calendar, this.now())
+        ? null
+        : moment('proposed', slot.startsAt, slot.timezone);
     return null;
   }
   format(row: PublicationMonitorRow): string {

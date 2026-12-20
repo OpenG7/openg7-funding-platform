@@ -158,12 +158,18 @@ export function engineSupervision(
     });
     add({
       id: 'relay',
-      state: preflight.connectorEnabled ? relay : 'disabled',
-      tone: !preflight.connectorEnabled
-        ? 'off'
-        : relay === 'recent'
-          ? 'ready'
-          : 'attention',
+      state: !preflight.available
+        ? 'unavailable'
+        : preflight.connectorEnabled
+          ? relay
+          : 'disabled',
+      tone: !preflight.available
+        ? 'unknown'
+        : !preflight.connectorEnabled
+          ? 'off'
+          : relay === 'recent'
+            ? 'ready'
+            : 'attention',
       at: relayAt
     });
     add({ id: 'verification', state: 'unchecked', tone: 'unknown', at: null });

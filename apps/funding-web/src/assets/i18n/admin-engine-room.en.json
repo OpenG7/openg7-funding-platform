@@ -78,6 +78,8 @@
         "refresh": "Refresh services"
       },
       "openCalendar": "View calendar",
+      "slotExpired": "Slot expired",
+      "chooseAnotherSlot": "Choose another slot",
       "websiteVisibility": "Website visibility",
       "websiteReview": "Visibility approval pending",
       "displaying": "Display period in progress",
@@ -380,6 +382,7 @@
     "percentageHelp": "The percentage counts completed steps and steps requiring no action. It does not measure time remaining or prove every turbine succeeded.",
     "refreshHelp": "This view refreshes every five seconds while the window is visible. Take actions in the record’s journey.",
     "trackingError": "The journey could not be refreshed. Previous results are hidden. Refresh before continuing.",
+    "trackingInterrupted": "Tracking interrupted. Your edits are still here. Refresh to continue.",
     "reasonUnknown": "Open the record’s journey for details and the next action.",
     "genericStep": "Record check",
     "simulatedDelivery": "A simulated delivery succeeded. Check the other destinations too. No delivery to real social networks is confirmed.",
@@ -775,6 +778,7 @@
     "rule": "A required capability confirmed unavailable without a validated alternative is a red business gap. An unverified required capability needs amber validation. An inactive optional component alone does not establish an ecosystem outage."
   },
   "runtime": {
+    "declined": "The start request was not sent. Check the controls before trying again.",
     "notConfigured": "Preflight startup control is not configured in this environment. It is independent of media approval.",
     "environmentLabel": "Environment and services",
     "dateUnknown": "Undated or unusable observation",

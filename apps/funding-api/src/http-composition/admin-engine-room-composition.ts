@@ -103,7 +103,7 @@ export function createAdminEngineRoomRequest(
           workerActivity: publicationAutomation?.workerActivity?.bind(
             publicationAutomation
           ),
-          connectorEnabled: await connectorControl.enabled(),
+          connectorEnabled: () => connectorControl.enabled(),
           localPreparationEnabled: publicationWorkshop?.config.enabled === true,
           preparationTransport: !publicationWorkshop?.config.enabled
             ? 'disabled'

@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import type {
   AdminPreflightWorkSession,
   AdminPreflightWorkSessionCheckpoint,
@@ -89,6 +89,7 @@ async function fixture(
     reviewNeeded?: boolean;
     wrongProvider?: boolean;
     controls?: boolean;
+    consent?: boolean;
     role?: 'owner' | 'operator' | 'reader';
   } = {}
 ) {
@@ -231,7 +232,7 @@ async function fixture(
       canPublish: false,
       blockers: []
     },
-    publicConsent: !machine.controls,
+    publicConsent: machine.consent ?? !machine.controls,
     publicEligible: false,
     feedStatus: 'hidden',
     commitment: state.unknown
@@ -1513,6 +1514,10 @@ export function registerSandboxPublicationShortcutsTests() {
         });
         const decision = {
           ...body,
+          contentVersion: receipt.contentVersion,
+          draftId: receipt.draft!.id,
+          draftVersion: receipt.draft!.version,
+          reason: null,
           actor: 'Synthetic reviewer',
           createdAt: receipt.generatedAt
         };
@@ -1821,7 +1826,22 @@ export function registerSandboxPublicationShortcutsTests() {
       await expect(page).toHaveURL(url);
       await footer.locator('[data-og7="examination-approve"]').click();
       await expect(page.locator('[data-og7="confirm-action"]')).toBeVisible();
-      await page.keyboard.press('Escape');
+      const journey = '**/api/admin/payment-journey*';
+      const outage = (route: Route) => route.fulfill({ status: 503 });
+      const retry = footer.locator('[data-og7="simulation-workspace-refresh"]');
+      if (width === 1440) {
+        await page.route(journey, outage);
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(retry).toBeVisible();
+        await page.locator('[data-og7="confirm-action"]').click();
+        await expect(page.locator('[data-og7="confirm-action"]')).toBeHidden();
+        await page.unroute(journey, outage);
+        await retry.click();
+        await expect(retry).toBeHidden();
+        expect(writes).toEqual([]);
+      } else await page.keyboard.press('Escape');
       await expect(page.locator('dialog[open]')).toHaveCount(1);
       await workspace.locator('[data-og7="examination-next"]').click();
       await expect(
@@ -1857,6 +1877,21 @@ export function registerSandboxPublicationShortcutsTests() {
         .click();
       const editor = workspace.locator('[data-og7="examination-draft-body"]');
       await editor.fill('Texte synthétique modifié');
+      if (width === 390) {
+        await page.route(journey, outage);
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(retry).toBeVisible();
+        await expect(editor).toHaveValue('Texte synthétique modifié');
+        await expect(
+          footer.locator('[data-og7="examination-approve"]')
+        ).toHaveCount(0);
+        await page.unroute(journey, outage);
+        await retry.click();
+        await expect(retry).toBeHidden();
+        await expect(editor).toHaveValue('Texte synthétique modifié');
+      }
       await expect(
         footer.locator('[data-og7="examination-approve"]')
       ).toBeDisabled();
@@ -1971,6 +2006,56 @@ export function registerSandboxPublicationShortcutsTests() {
     await expect(page).toHaveURL(url);
     expect(writes).toEqual([]);
   });
+
+  for (const mode of ['token', 'owner', 'reader'] as const) {
+    test(`Calendar actions respect ${mode} access and show expired proposals in the engine room`, async ({
+      page
+    }) => {
+      const observation = calendarSlots();
+      const job = observation.jobs[0]!;
+      const expired = mode !== 'owner';
+      const { panel, writes } = await fixture(page, 'fr-CA', 1440, {
+        controls: mode !== 'token',
+        role: mode === 'token' ? undefined : mode,
+        consent: true,
+        calendar: {
+          ...observation,
+          jobs: [
+            {
+              ...job,
+              planDigest: 'a'.repeat(64),
+              slots: [{ ...job.slots[0]!, canReplan: true, expired }]
+            }
+          ]
+        }
+      });
+      const card = panel
+        .locator('[data-og7="sandbox-publication-shortcut"]')
+        .first();
+      if (expired) {
+        await expect(card).toContainText('Créneau expiré');
+        await expect(card).not.toContainText('Créneau proposé');
+        if (mode === 'token')
+          await expect(card).toHaveAccessibleName(/Choisir un autre créneau/);
+      }
+      await card.click();
+      const workspace = page.locator(
+        '[data-og7="simulation-publication-workspace"]'
+      );
+      const confirm = workspace.locator('[data-og7="calendar-confirm"]');
+      const replan = workspace.locator('[data-og7="calendar-replan"]');
+      if (mode === 'reader') {
+        await expect(workspace).toContainText('Créneau expiré');
+        await expect(confirm).toHaveCount(0);
+        await expect(replan).toHaveCount(0);
+      } else {
+        await expect(replan).toBeEnabled();
+        if (expired) await expect(confirm).toBeDisabled();
+        else await expect(confirm).toBeEnabled();
+      }
+      expect(writes).toHaveLength(0);
+    });
+  }
 
   test('Sandbox publication shortcuts distinguish the proposed and reserved times from authorization and delivery', async ({
     page
@@ -2620,6 +2705,12 @@ export function registerSandboxPublicationShortcutsTests() {
         await page.keyboard.press('Enter');
         await expect(panel).toHaveCount(0);
         await expect(page).toHaveURL(/engine=preflight/);
+        const inspector = page.locator('[data-og7="engine-detail"]');
+        await expect(inspector).toBeVisible();
+        await expect(inspector.locator('header h2').first()).toBeFocused();
+        await expect(inspector.locator('select').first()).toHaveValue(
+          'preflight'
+        );
       }
       expect(writes).toEqual([]);
     });

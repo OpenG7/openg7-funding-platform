@@ -36,6 +36,20 @@ export interface CalendarCard {
   target?: string;
 }
 
+/** Only continuous proposals carry an expiry flag. A reservation is final here. */
+export function expiredCalendarProposal(
+  item: Pick<CalendarCard, 'slot' | 'state'> | undefined,
+  now: number
+): boolean {
+  const slot = item?.slot;
+  return (
+    item?.state === 'ready' &&
+    !!slot &&
+    (slot.expired === true ||
+      (slot.expired === false && Date.parse(slot.startsAt) <= now))
+  );
+}
+
 export function calendarCards(
   observation: CalendarAiObservation | null | undefined,
   previous: readonly CalendarCard[],

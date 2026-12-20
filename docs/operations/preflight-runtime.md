@@ -163,6 +163,11 @@ l’empreinte de sa configuration. Même référence et même acteur retrouvent 
 reçu; une autre demande pendant le traitement est refusée. Le journal conserve
 au maximum 1 000 opérations et exige ensuite un archivage opérateur.
 
+Si l’audit échoue (`PREFLIGHT_RUNTIME_AUDIT_UNAVAILABLE`) ou si la vérification
+préalable de la cible échoue (`PREFLIGHT_RUNTIME_CHECK_UNAVAILABLE`), Funding
+n’a envoyé aucune commande de démarrage. Après une nouvelle observation de
+l’état arrêté, le propriétaire peut confirmer une nouvelle demande.
+
 Après timeout, interruption ou échec de processus, le résultat est **incertain**.
 Actualiser relit les conteneurs; leur santé confirmée réconcilie le reçu sans
 nouvelle exécution. Tant que l’incertitude persiste, aucune nouvelle commande

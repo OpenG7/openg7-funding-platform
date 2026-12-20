@@ -289,12 +289,16 @@ export class AdminEngineRoomPageComponent {
   });
   readonly scope = computed<EngineRoomScope>(() => ({
     ...(this.params().has('sponsorshipId')
-      ? { sponsorshipId: this.params().get('sponsorshipId')! }
+      ? { sponsorshipId: this.uniqueFilter('sponsorshipId') }
       : {}),
     ...(this.params().has('deliveryId')
-      ? { deliveryId: this.params().get('deliveryId')! }
+      ? { deliveryId: this.uniqueFilter('deliveryId') }
       : {})
   }));
+  private uniqueFilter(key: keyof EngineRoomScope): string {
+    const values = this.params().getAll(key);
+    return values.length === 1 ? values[0]! : '';
+  }
   readonly contextual = computed(
     () => !!(this.scope().sponsorshipId || this.scope().deliveryId)
   );
@@ -587,15 +591,7 @@ export class AdminEngineRoomPageComponent {
   }
   readonly motorSelection = signal({ id: '', revision: 0 });
   selectEngine(engine: 'publications' | 'preflight'): void {
-    this.focusInspection();
-    this.inspection.set(engine);
-    this.motorSelection.update((previous) => ({
-      id: engine,
-      revision: previous.revision + 1
-    }));
-    this.selected.set(engine);
-    this.selectedFeedId.set(null);
-    this.inspectorView.set('overview');
+    this.inspectEngine(engine);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
@@ -606,6 +602,17 @@ export class AdminEngineRoomPageComponent {
       scroll: 'manual',
       replaceUrl: true
     });
+  }
+  private inspectEngine(engine: 'publications' | 'preflight'): void {
+    this.focusInspection();
+    this.inspection.set(engine);
+    this.motorSelection.update((previous) => ({
+      id: engine,
+      revision: previous.revision + 1
+    }));
+    this.selected.set(engine);
+    this.selectedFeedId.set(null);
+    this.inspectorView.set('overview');
   }
   selectFeed(feed: PublicationFeed): void {
     this.focusInspection();
@@ -669,8 +676,13 @@ export class AdminEngineRoomPageComponent {
       if (
         this.params().get('engine') === 'preflight' &&
         this.params().get('simulation') !== '1'
-      )
-        this.simulationOpen.set(false);
+      ) {
+        untracked(() => {
+          if (this.simulationOpen() || this.inspection() !== 'preflight')
+            this.inspectEngine('preflight');
+          this.simulationOpen.set(false);
+        });
+      }
     });
     // Selection query parameters must not discard the current observation or DOM.
     // Only a dossier/session change requires a fresh scoped read.

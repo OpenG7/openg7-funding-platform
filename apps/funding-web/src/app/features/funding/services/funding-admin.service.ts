@@ -620,6 +620,14 @@ export class FundingAdminService {
     return this.session.hasValidAdminSession();
   }
 
+  canManagePublicationCalendar(): boolean {
+    this.sessionGeneration();
+    const identity = this.identity();
+    return identity
+      ? ['operator', 'owner'].includes(identity.role)
+      : this.session.hasTokenSession();
+  }
+
   signIn(token: string): Promise<AdminSessionResponse> {
     return this.session.signIn(token);
   }

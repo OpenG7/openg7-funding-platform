@@ -1,6 +1,7 @@
 import type {
   AdminServiceApprovalBatch,
   AdminServiceApprovalBatchResult,
+  AdminServicePreparationDecision,
   AdminServicePreparationDecisionRequest,
   AdminServicePreparationReceipt
 } from '@openg7/funding-core';
@@ -10,6 +11,22 @@ import {
   type FundingAdminSession
 } from './funding-admin-session.js';
 import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
+
+/** An equivalent concurrent decision can have a different request id. */
+export function matchesDraft(
+  receipt: AdminServicePreparationReceipt,
+  decision: AdminServicePreparationDecision | null,
+  kind: AdminServicePreparationDecision['decision'] = 'approved'
+) {
+  return (
+    decision?.decision === kind &&
+    decision.contributionId === receipt.contributionId &&
+    decision.obligationId === receipt.service.id &&
+    decision.contentVersion === receipt.contentVersion &&
+    decision.draftId === receipt.draft?.id &&
+    decision.draftVersion === receipt.draft.version
+  );
+}
 
 /** The existing preparation owner records private, versioned service decisions. */
 export class FundingAdminPreflightExaminationClient {

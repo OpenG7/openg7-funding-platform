@@ -29,7 +29,10 @@
           data-og7="simulation-tracker"
           [attr.aria-label]="t('trackingTitle')"
         >
-          @if (!sandbox.trackingFailed()) {
+          @if (
+            !sandbox.trackingFailed() ||
+            (sandbox.trackingInterrupted() && target())
+          ) {
             <section
               class="simulation-telemetry"
               [attr.aria-label]="t('console.telemetry')"
@@ -453,6 +456,7 @@
   @defer (on immediate) {
     @if (service.kind === 'approveAll') {
       <openg7-engine-service-approvals
+        [trackingInterrupted]="sandbox.trackingInterrupted()"
         [contributionId]="service.contributionId"
         [services]="service.services"
         (examine)="openSibling($event)"
@@ -579,6 +583,7 @@
     } @else {
       <openg7-engine-publication-workspace
         #workspace
+        [trackingInterrupted]="sandbox.trackingInterrupted()"
         data-og7="simulation-publication-workspace"
         [target]="service"
         [timing]="serviceTiming()"
@@ -612,7 +617,20 @@
         <span aria-hidden="true">←</span>
         {{ backLabel() }}
       </button>
-      @if (approvals(); as review) {
+      @if (sandbox.trackingInterrupted()) {
+        <span role="alert" data-og7="simulation-workspace-interrupted">{{
+          t('trackingInterrupted')
+        }}</span>
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="simulation-workspace-refresh"
+          [disabled]="sandbox.tracking()"
+          (click)="sandbox.refreshJourney()"
+        >
+          <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
+        </button>
+      } @else if (approvals(); as review) {
         @if (review.canConfirm() || review.saving()) {
           <button
             type="button"

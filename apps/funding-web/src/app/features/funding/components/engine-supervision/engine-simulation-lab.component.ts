@@ -51,6 +51,7 @@ import {
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
   selector: 'openg7-engine-simulation-lab',
+  host: { '[inert]': '!!target() && sandbox.trackingInterrupted()' },
   standalone: true,
   imports: [
     MediaReviewWorkspaceComponent,

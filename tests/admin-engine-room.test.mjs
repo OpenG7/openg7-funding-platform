@@ -184,6 +184,28 @@ test('partial publication failure does not hide connector evidence or expose pri
   assert.doesNotMatch(JSON.stringify(result), /private|clientSecret/);
 });
 
+test('a failed connector setting preserves independent engine reads', async () => {
+  let probes = 0;
+  const result = await readEngineRoom(
+    ports({
+      connectorEnabled: async () => {
+        throw new Error('settings unavailable');
+      },
+      connector: async () => {
+        probes++;
+      },
+      calendarAi: async () => ({ available: true, jobs: [], partial: false })
+    }),
+    {},
+    now
+  );
+  assert.equal(result.publications.available, true);
+  assert.equal(result.calendarAi.available, true);
+  assert.equal(result.preflight.available, false);
+  assert.equal(result.preflight.connection, 'unavailable');
+  assert.equal(probes, 0);
+});
+
 test('connector read failure is not presented as remote health or a stopped publication engine', async () => {
   const result = await readEngineRoom(
     ports({ connectorEnabled: true }),

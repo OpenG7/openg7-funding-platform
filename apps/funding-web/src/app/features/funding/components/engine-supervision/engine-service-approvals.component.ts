@@ -16,11 +16,11 @@ import {
 import type {
   AdminPreflightWorkSession,
   AdminServiceApprovalBatch,
-  AdminServicePreparationDecision,
   AdminServicePreparationReceipt
 } from '@openg7/funding-core';
 
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
+import { matchesDraft } from '../../services/funding-admin-preflight-examination.client.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -36,20 +36,6 @@ interface Review {
 
 type ApprovalSelection = AdminServiceApprovalBatch['services'];
 
-function matchesDraft(
-  receipt: AdminServicePreparationReceipt,
-  decision: AdminServicePreparationDecision | null
-) {
-  return (
-    decision?.decision === 'approved' &&
-    decision.contributionId === receipt.contributionId &&
-    decision.obligationId === receipt.service.id &&
-    decision.contentVersion === receipt.contentVersion &&
-    decision.draftId === receipt.draft?.id &&
-    decision.draftVersion === receipt.draft.version
-  );
-}
-
 /** Explicit review of a fixed set of private service versions in one sandbox order. */
 @Component({
   selector: 'openg7-engine-service-approvals',
@@ -63,6 +49,7 @@ function matchesDraft(
 })
 export class EngineServiceApprovalsComponent implements OnInit {
   readonly contributionId = input.required<string>();
+  readonly trackingInterrupted = input(false);
   readonly services = input.required<readonly SandboxApprovalItem[]>();
   readonly examine = output<string>();
   readonly changed = output<void>();
@@ -97,6 +84,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
   );
   readonly canConfirm = computed(
     () =>
+      !this.trackingInterrupted() &&
       !this.loading() &&
       !this.saving() &&
       !this.error() &&
@@ -296,7 +284,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
     this.saving.set(true);
     try {
       const session = await this.readSession();
-      if (!this.current()) return;
+      if (!this.current() || this.trackingInterrupted()) return;
       if (session && session.status !== 'active') {
         this.error.set('inactive');
         return;

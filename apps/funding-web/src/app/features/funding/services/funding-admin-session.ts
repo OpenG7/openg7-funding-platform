@@ -252,6 +252,11 @@ export class FundingAdminSession {
     return Boolean(this.getSavedAdminToken());
   }
 
+  hasTokenSession(): boolean {
+    const saved = this.getSavedAdminToken();
+    return !!saved && saved !== cookieSessionMarker;
+  }
+
   async signIn(token: string): Promise<AdminSessionResponse> {
     this.usesCookieSession = false;
     this.identity.set(null);

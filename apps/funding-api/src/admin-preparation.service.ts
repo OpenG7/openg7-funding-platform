@@ -11,6 +11,7 @@ import type {
 import type { Pool, PoolClient } from 'pg';
 
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
+import { workSessionActorKey } from './admin-preflight-work-sessions.commands.js';
 import {
   lockApprovalSession,
   syncApprovalSession
@@ -198,14 +199,14 @@ export class AdminPreparationService {
           }),
           'PREPARATION_REQUEST_CONFLICT'
         );
-        if (batch)
-          check(
-            receipts.every(
-              (receipt, index) =>
-                receipt.decision?.requestId === commands[index]!.requestId
-            ),
-            'PREPARATION_VERSION_CONFLICT'
-          );
+        check(
+          receipts.every(
+            (receipt, index) =>
+              receipt.decision?.requestId ===
+              commands[index]!.requestId.toLowerCase()
+          ),
+          'PREPARATION_VERSION_CONFLICT'
+        );
         return true;
       }
       if (batch) return false;
@@ -308,7 +309,10 @@ export class AdminPreparationService {
           }
           return result;
         },
-        { repeatableRead: true }
+        {
+          repeatableRead: true,
+          ...(batch && { lockBeforeSnapshot: workSessionActorKey(actor) })
+        }
       );
     } catch (error) {
       if (error instanceof AdminAutomaticRunError) throw error;

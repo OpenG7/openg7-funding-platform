@@ -47,6 +47,7 @@ export class EnginePreflightRuntimeComponent {
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly notConfigured = signal(false);
+  readonly startDeclined = signal(false);
   readonly confirming = signal(false);
   readonly pendingId = signal<string | null>(null);
   private timer?: ReturnType<typeof setTimeout>;
@@ -65,6 +66,7 @@ export class EnginePreflightRuntimeComponent {
         this.generation++;
         clearTimeout(this.timer);
         this.notConfigured.set(false);
+        this.startDeclined.set(false);
         this.status.set(null);
         this.observed.emit(null);
         this.pendingId.set(null);
@@ -177,6 +179,7 @@ export class EnginePreflightRuntimeComponent {
     const generation = this.generation;
     const requestId = crypto.randomUUID();
     this.pendingId.set(requestId);
+    this.startDeclined.set(false);
     this.busy.set(true);
     this.confirming.set(false);
     this.polls = 0;
@@ -188,9 +191,26 @@ export class EnginePreflightRuntimeComponent {
         environment: current.environment,
         target: current.target
       });
-    } catch {
-      if (!this.destroyRef.destroyed && generation === this.generation)
-        this.error.set(true);
+    } catch (error) {
+      if (this.destroyRef.destroyed || generation !== this.generation) return;
+      // Only explicit refusals before dispatch release this request. A lost
+      // response must still be reconciled using the original request id.
+      if (
+        error instanceof AdminDashboardRequestError &&
+        [
+          'PREFLIGHT_RUNTIME_AUDIT_UNAVAILABLE',
+          'PREFLIGHT_RUNTIME_NOT_CONFIGURED',
+          'PREFLIGHT_RUNTIME_TARGET_CHANGED',
+          'PREFLIGHT_RUNTIME_CHECK_UNAVAILABLE',
+          'INVALID_RUNTIME_REQUEST',
+          'OWNER_REQUIRED',
+          'ORIGIN_FORBIDDEN'
+        ].includes(error.code ?? '')
+      ) {
+        this.pendingId.set(null);
+        this.startDeclined.set(true);
+      }
+      this.error.set(true);
     } finally {
       if (!this.destroyRef.destroyed && generation === this.generation) {
         this.busy.set(false);

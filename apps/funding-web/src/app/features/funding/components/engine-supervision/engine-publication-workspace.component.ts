@@ -81,6 +81,7 @@ import type {
 })
 export class EnginePublicationWorkspaceComponent implements OnInit {
   readonly target = input.required<SandboxPublicationTarget>();
+  readonly trackingInterrupted = input(false);
   readonly timing = input<SandboxPublicationTiming | null>(null);
   readonly workshop = input.required<PublicationWorkshopState | null>();
   readonly dossier = input.required<AdminSponsorshipProgress | null>();

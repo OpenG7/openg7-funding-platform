@@ -9,6 +9,9 @@ import type {
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 
+export const workSessionActorKey = (actor: string) =>
+  'preflight-work-actor:' + actor;
+
 export function requireWorkSession(
   value: unknown,
   code = 'WORK_SESSION_INVALID_REQUEST',

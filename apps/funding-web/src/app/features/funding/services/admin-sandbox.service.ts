@@ -20,6 +20,7 @@ import type {
 import { OPENG7_FUNDING_CONFIG } from '../config/openg7-funding.config.js';
 
 import { AdminGuidanceService } from './admin-guidance.service.js';
+import { AdminDashboardRequestError } from './funding-admin-session.js';
 import { FundingAdminService } from './funding-admin.service.js';
 import { FundingI18nService } from './funding-i18n.service.js';
 import { FundingService } from './funding.service.js';
@@ -63,7 +64,13 @@ export class AdminSandboxService {
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly tracking = signal(false);
-  readonly trackingFailed = signal(false);
+  private readonly trackingFailure = signal<'temporary' | 'invalid' | null>(
+    null
+  );
+  readonly trackingFailed = computed(() => this.trackingFailure() !== null);
+  readonly trackingInterrupted = computed(
+    () => this.trackingFailure() === 'temporary'
+  );
   readonly observedAt = signal<string | null>(null);
   private readonly journeyState = signal<AdminPaymentJourney | null>(null);
   readonly journey = this.journeyState.asReadonly();
@@ -128,7 +135,7 @@ export class AdminSandboxService {
         this.error.set(false);
         this.busy.set(false);
         this.tracking.set(false);
-        this.trackingFailed.set(false);
+        this.trackingFailure.set(null);
         this.observedAt.set(null);
       }
       // The public synthetic Checkout ID remains a reconciliation checkpoint,
@@ -395,7 +402,7 @@ export class AdminSandboxService {
         ? result.generatedAt
         : null
     );
-    this.trackingFailed.set(false);
+    this.trackingFailure.set(null);
     return result.journey;
   }
 
@@ -420,9 +427,17 @@ export class AdminSandboxService {
         session
       );
       if (this.pending() === attempt) this.journeyState.set(journey);
-    } catch {
+    } catch (error) {
       if (session === this.sessionKey() && this.pending() === attempt)
-        this.trackingFailed.set(true);
+        this.trackingFailure.set(
+          error instanceof TypeError ||
+            (error instanceof AdminDashboardRequestError &&
+              (error.status >= 500 ||
+                error.status === 408 ||
+                error.status === 429))
+            ? 'temporary'
+            : 'invalid'
+        );
     } finally {
       if (session === this.sessionKey()) this.tracking.set(false);
     }
@@ -467,7 +482,7 @@ export class AdminSandboxService {
     this.journeyState.set(null);
     this.accepted.set(false);
     this.error.set(false);
-    this.trackingFailed.set(false);
+    this.trackingFailure.set(null);
     this.observedAt.set(null);
   }
 }

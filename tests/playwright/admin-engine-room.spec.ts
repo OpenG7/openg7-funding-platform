@@ -2698,6 +2698,52 @@ for (const width of [390, 1440]) {
   });
 }
 
+test('Preflight permits a new manual start only after a confirmed refusal before dispatch', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  const requests: string[] = [];
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) => {
+    if (route.request().method() === 'POST') {
+      requests.push(route.request().postDataJSON().requestId);
+      return route.fulfill({
+        status: 503,
+        json: {
+          code:
+            requests.length === 1
+              ? 'PREFLIGHT_RUNTIME_AUDIT_UNAVAILABLE'
+              : 'PREFLIGHT_RUNTIME_UNAVAILABLE'
+        }
+      });
+    }
+    return route.fulfill({
+      json: {
+        environment: 'development',
+        target: 'preflight',
+        state: 'stopped',
+        observedAt: new Date().toISOString(),
+        operation: null
+      }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  const start = page.locator('[data-og7="preflight-runtime-start"]');
+  const confirm = page.locator('[data-og7="preflight-runtime-confirm"]');
+  await start.click();
+  await confirm.click();
+  await expect(
+    page.locator('[data-og7="preflight-runtime-declined"]')
+  ).toBeVisible();
+  await expect(start).toBeEnabled();
+  expect(requests).toHaveLength(1);
+  await start.click();
+  await confirm.click();
+  await page.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect(start).toBeDisabled();
+  expect(new Set(requests).size).toBe(2);
+  expect(requests).toHaveLength(2);
+});
+
 test('Preflight reconciles a lost response without replaying the start', async ({
   page
 }) => {
@@ -5671,6 +5717,49 @@ test('disabled delivery modules and configured local preparation never become co
   await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
     'Atelier Funding disponible'
   );
+  expect(writes).toEqual([]);
+});
+
+test('calendar inspection never widens a delivery filter or silently drops invalid filters', async ({
+  page
+}) => {
+  const { reads, writes } = await engineRoomFixture(page);
+  const workshopReads: string[] = [];
+  await page.route(
+    '**/api/admin/sponsorships/publication-workshop?*',
+    (route) => {
+      workshopReads.push(route.request().url());
+      return route.fulfill({ status: 404, json: {} });
+    }
+  );
+  await page.goto(
+    path +
+      '?engine=calendar&sponsorshipId=' +
+      engineSponsorId +
+      '&deliveryId=' +
+      engineDeliveryId
+  );
+  const inspector = page.locator('[data-og7="engine-detail"]');
+  await expect(inspector.locator('#calendar-ai-proposals')).toBeVisible();
+  await expect(inspector.locator('openg7-admin-publication-chain')).toHaveCount(
+    0
+  );
+  expect(workshopReads).toEqual([]);
+  expect(reads).toEqual([
+    '?sponsorshipId=' + engineSponsorId + '&deliveryId=' + engineDeliveryId
+  ]);
+  reads.length = 0;
+  for (const filter of [
+    'sponsorshipId=',
+    'deliveryId=' + engineDeliveryId + '&deliveryId=' + engineDeliveryId
+  ]) {
+    await page.goto(path + '?engine=calendar&' + filter);
+    await expect(
+      page.locator('[data-og7="engine-room"] [role="alert"]').first()
+    ).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+  }
+  expect(reads).toEqual([]);
   expect(writes).toEqual([]);
 });
 

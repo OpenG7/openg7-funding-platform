@@ -1830,7 +1830,7 @@
             class="admin-button admin-button--primary"
             type="button"
             data-og7="examination-unsaved-save"
-            [disabled]="continuationBlocked()"
+            [disabled]="continuationBlocked() || trackingInterrupted()"
             (click)="leaveWithSave()"
           >
             {{ work.t('saveLeave') }}

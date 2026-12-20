@@ -40,6 +40,7 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
 import {
   calendarCards,
   calendarDestination,
+  expiredCalendarProposal,
   type CalendarCard,
   type CalendarSlot
 } from './publication-calendar-cards.js';
@@ -143,7 +144,7 @@ export class AdminPublicationChainComponent {
   );
   readonly destination = calendarDestination;
   readonly canManage = computed(() =>
-    ['operator', 'owner'].includes(this.admin.identity()?.role ?? '')
+    this.admin.canManagePublicationCalendar()
   );
   readonly prepared = computed(
     () =>
@@ -218,14 +219,7 @@ export class AdminPublicationChainComponent {
   }
   private readonly observedTime = signal(0);
   expired(item: Pick<CalendarCard, 'slot' | 'state'>): boolean {
-    const slot = item.slot;
-    return (
-      item.state === 'ready' &&
-      !!slot &&
-      (slot.expired === true ||
-        (slot.expired === false &&
-          Date.parse(slot.startsAt) <= this.observedTime()))
-    );
+    return expiredCalendarProposal(item, this.observedTime());
   }
   readonly proposals = computed(() =>
     this.rows().filter(
