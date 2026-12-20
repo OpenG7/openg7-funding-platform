@@ -73,15 +73,16 @@ button {
 }
 .heading {
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding-bottom: var(--gap);
   border-bottom: 1px solid #3c7685;
 }
 .heading > div {
-  flex: 1;
+  flex: 1 1 14rem;
   min-width: 0;
 }
-.approve-all {
+.batch-action {
   padding-inline: 1.25rem;
 }
 h3 {
@@ -391,15 +392,14 @@ summary:hover {
   }
 }
 @container calendar (max-width: 32rem) {
-  .heading:has(.approve-all) {
-    flex-wrap: wrap;
+  .heading:has(.batch-action) {
     row-gap: 1rem;
   }
-  .heading:has(.approve-all) > div {
+  .heading:has(.batch-action) > div {
     flex-basis: 100%;
   }
-  .approve-all {
-    flex: 1;
+  .batch-action {
+    flex: 1 1 auto;
   }
   ol {
     grid-template-columns: minmax(0, 1fr);
