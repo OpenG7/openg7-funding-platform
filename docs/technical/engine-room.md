@@ -31,10 +31,43 @@ Le créneau proposé, la réservation et l’horaire enregistré se distinguent 
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
 Chaque carte ouvre le calendrier, la livraison simulée ou l’examen Preflight du
 passage dans le même panneau **Turbine / Simulation**, sans changer d’URL.
-L’atelier Preflight s’ouvre aussi dans ce panneau. Depuis une prestation,
-**Retour à la prestation** ou Échap revient à son examen. Après confirmation
-du transfert de la proposition complète dans les brouillons Funding, le panneau
-relit cette même prestation. L’approbation et la diffusion restent distinctes.
+Quand le brouillon social manque et que la proposition est prête, l’examen
+affiche le texte du passage sélectionné en premier, suivi des autres destinations.
+**Utiliser dans les brouillons Funding** demande de confirmer le transfert de la
+proposition complète. Le panneau relit ensuite la même prestation, propose la
+revue du texte si nécessaire, puis **Approuver la prestation** quand les contrôles
+le permettent. L’approbation reste individuelle et la diffusion exige une
+autorisation distincte. L’atelier complet reste accessible dans ce panneau.
+Depuis l’atelier, **Retour à la prestation** ou Échap revient à l’examen.
+Sous une carte, **Approuver** ouvre la confirmation de la version courante
+si elle est prête. La confirmation reprend le texte intégral du brouillon
+relu dans Funding, même si l’extrait de la carte a changé entre-temps.
+Sinon, l’examen affiche la préparation restante.
+**Approuver tout** apparaît une seule fois au-dessus des cartes de la commande.
+Le récapitulatif distingue les brouillons prêts des prestations à préparer.
+Une seule confirmation envoie toutes les versions prêtes dans une
+[transaction commune](preflight-examination.md). Juste avant l’envoi, le panneau
+relit la session et vérifie chaque prestation sélectionnée. Une pause, un
+changement de révision ou une décision en attente empêche l’envoi.
+Un refus d’accès retire les brouillons du panneau. Si une version a changé,
+aucune décision du lot n’est enregistrée. Après une réponse incertaine,
+**Actualiser les prestations** vérifie les décisions courantes et leur historique
+sans renvoyer le lot. Une lecture partielle bloque la confirmation. Si aucune
+décision du lot n’est retrouvée et que les versions et la sélection sont
+identiques, une nouvelle confirmation manuelle réutilise les identifiants
+conservés en mémoire dans cet onglet pour la même connexion.
+Aucune réservation, publication
+ou preuve de livraison ne découle de ces raccourcis.
+Dans la salle des moteurs, **Contrôles et vérifications** regroupe les blocages
+qui se corrigent au même endroit. Les références techniques restent accessibles
+dans chaque ligne. La barre inférieure affiche le nombre de points à régler
+et ouvre la prochaine intervention sans quitter la prestation. Le compteur
+ramène aux contrôles. Quand une intervention est requise, les décisions
+de correction et de refus disponibles restent accessibles dans le menu **⋯**.
+Ce menu donne aussi accès à l’historique, aux références,
+à l’actualisation et à la session de travail. Celle-ci démarre automatiquement
+si nécessaire lors de la décision. Les options de reprise et de vérification
+réapparaissent en cas de pause, de conflit ou de résultat incertain.
 Le transfert exige une proposition courante du fournisseur de la simulation
 et, depuis une prestation, une déclinaison portant son identifiant exact.
 Si un autre passage est prioritaire, l’atelier propose de l’examiner sans

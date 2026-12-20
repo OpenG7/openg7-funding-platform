@@ -4,6 +4,8 @@
     <openg7-admin-preflight-examination
       [embedded]="true"
       [workshopState]="workshop()"
+      [workshopDossier]="dossier()"
+      (draftAdopted)="deliveryChanged.emit()"
       [focusConsent]="!!service.focusConsent"
       [sandboxProvider]="provider()"
       (controlRequested)="controlRequested.emit($event)"

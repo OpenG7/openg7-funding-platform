@@ -31,6 +31,82 @@
       }
     </div>
   }
+  <ng-template #otherActions>
+    <details
+      #menu
+      class="secondary-actions"
+      [class.action-menu]="embedded()"
+      (keydown.escape)="closeActions(menu, $event)"
+      (focusout)="leaveActions(menu, $event)"
+    >
+      <summary
+        #actionsTrigger
+        data-og7="examination-more"
+        [attr.aria-label]="t('otherActions')"
+        [attr.title]="t('otherActions')"
+      >
+        {{ embedded() ? '⋯' : t('otherActions') }}
+      </summary>
+      <div>
+        @if (nextIntervention() && receipt()?.canDecide) {
+          <button
+            type="button"
+            class="back-link"
+            data-og7="examination-correction"
+            [disabled]="!canDecide()"
+            (click)="closeActions(menu); startDecision('correction_requested')"
+          >
+            {{ t('decision.correction') }}
+          </button>
+          <button
+            type="button"
+            class="back-link"
+            data-og7="examination-reject"
+            [disabled]="!canDecide()"
+            (click)="closeActions(menu); startDecision('rejected')"
+          >
+            {{ t('decision.reject') }}
+          </button>
+        }
+        <button
+          type="button"
+          class="back-link"
+          data-og7="examination-more-history"
+          (click)="closeActions(menu); selectSection('history')"
+        >
+          {{ t('sections.history') }}
+        </button>
+        <button
+          type="button"
+          class="back-link"
+          data-og7="examination-more-details"
+          (click)="closeActions(menu); selectSection('details')"
+        >
+          {{ t('sections.details') }}
+        </button>
+        <button
+          type="button"
+          class="back-link"
+          data-og7="examination-more-refresh"
+          [disabled]="busy() || mediaBusy() || transferring()"
+          (click)="closeActions(menu); load(true)"
+        >
+          {{ t('refresh') }}
+        </button>
+        @if (embedded() && !readOnly() && !sessionNeedsAttention()) {
+          <button
+            type="button"
+            class="back-link"
+            data-og7="examination-session-toggle"
+            [attr.aria-expanded]="sessionExpanded()"
+            (click)="closeActions(menu); toggleSession()"
+          >
+            {{ work.t('continueTitle') }}
+          </button>
+        }
+      </div>
+    </details>
+  </ng-template>
   <header class="examination-header">
     <span class="service-symbol" aria-hidden="true">
       <openg7-admin-icon [name]="embedded() ? serviceIcon() : 'dashboard'" />
@@ -99,6 +175,9 @@
         >
           ›
         </button>
+        @if (embedded()) {
+          <ng-container [ngTemplateOutlet]="otherActions" />
+        }
       </nav>
     }
   </header>
@@ -161,6 +240,13 @@
   }
 
   @if (receipt(); as item) {
+    @if (embedded() && !readOnly()) {
+      @if (sessionExpanded() || sessionNeedsAttention()) {
+        <ng-container [ngTemplateOutlet]="workPanel" />
+      } @else if (!success() && workNotice(); as notice) {
+        <p role="status">{{ work.t(notice) }}</p>
+      }
+    }
     <ng-template #controlAction let-control>
       <button
         type="button"
@@ -187,6 +273,7 @@
     <section
       class="preparation-summary"
       [class.compact-summary]="embedded() && item.draft"
+      [class.proposal-summary]="inlineDossier()"
       aria-labelledby="examination-summary-title"
     >
       <h2 id="examination-summary-title">
@@ -194,9 +281,11 @@
       </h2>
       <p>
         {{
-          showDraftSteps()
-            ? t('approvalSteps.missing', { channel: channel() })
-            : t(item.draft ? 'summary.prepared' : 'summary.notReady')
+          inlineDossier()
+            ? t('approvalSteps.ready')
+            : showDraftSteps()
+              ? t('approvalSteps.missing', { channel: channel() })
+              : t(item.draft ? 'summary.prepared' : 'summary.notReady')
         }}
       </p>
       <div class="summary-totals">
@@ -204,7 +293,9 @@
           ><openg7-admin-icon name="check" />{{
             t('summary.confirmed', { count: confirmedCount() })
           }}</span
-        ><span class="summary-count attention"
+        ><span
+          class="summary-count attention"
+          data-og7="examination-intervention-count"
           ><openg7-admin-icon name="warning" />{{
             t('summary.attention', { count: interventionCount() })
           }}</span
@@ -215,7 +306,7 @@
         class="admin-button"
         data-og7="examination-guided-open"
         (click)="openGuided()"
-        [disabled]="mediaBusy()"
+        [disabled]="mediaBusy() || transferring()"
       >
         <openg7-admin-icon name="audit" />{{ t('guided.open') }}
       </button>
@@ -233,7 +324,7 @@
                 [attr.data-og7-id]="view"
                 [class.selected]="section() === view"
                 [attr.aria-current]="section() === view ? 'page' : null"
-                [disabled]="mediaBusy()"
+                [disabled]="mediaBusy() || transferring()"
                 aria-controls="examination-content"
                 (click)="selectSection(view)"
               >
@@ -283,17 +374,34 @@
         class="workshop-panel central-panel"
         [attr.aria-label]="t('sections.' + section())"
       >
+        @let panel =
+          section() === 'text' && inlineDossier() ? 'preview' : section();
         <header class="central-header">
           <h2 id="examination-content-title" tabindex="-1">
             {{
               t(
-                section() === 'preview' && showDraftSteps()
-                  ? 'approvalSteps.title'
+                panel === 'preview' && showDraftSteps()
+                  ? inlineDossier()
+                    ? 'approvalSteps.proposal'
+                    : 'approvalSteps.title'
                   : 'sections.' + section()
               )
             }}
           </h2>
-          @if (section() === 'preview' && !showDraftSteps()) {
+          @if (
+            panel === 'preview' &&
+            (inlineDossier() || (showDraftSteps() && nextIntervention()))
+          ) {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="examination-full-workshop"
+              [disabled]="continuationBlocked()"
+              (click)="openPublicationWorkshop()"
+            >
+              {{ t('approvalSteps.fullWorkshop') }}
+            </button>
+          } @else if (section() === 'preview' && !showDraftSteps()) {
             <div
               class="preview-tools"
               role="group"
@@ -325,21 +433,27 @@
           }
         </header>
 
-        @switch (section()) {
+        @switch (panel) {
           @case ('preview') {
             @if (showDraftSteps()) {
               <div class="draft-steps" data-og7="examination-draft-steps">
-                @if (draftStep() === 'ready') {
-                  <ol>
-                    <li>{{ t('approvalSteps.review') }}</li>
-                    <li>{{ t('approvalSteps.adopt') }}</li>
-                    <li>
-                      {{ t('approvalSteps.approve', { channel: channel() }) }}
-                    </li>
-                  </ol>
+                @if (inlineDossier(); as dossier) {
+                  <openg7-admin-publication-workshop
+                    #inlineWorkshop
+                    [dossier]="dossier"
+                    [compact]="true"
+                    [inlineReview]="true"
+                    [sandboxProvider]="sandboxProvider()"
+                    [obligationId]="obligationId()"
+                    (changed)="onDraftAdopted()"
+                  />
                 } @else {
                   <p data-og7="examination-workshop-status" role="status">
-                    {{ t('approvalSteps.states.' + draftStep()) }}
+                    {{
+                      draftStep() === 'ready'
+                        ? t('approvalSteps.ready')
+                        : t('approvalSteps.states.' + draftStep())
+                    }}
                   </p>
                   @if (draftStep() === 'controls') {
                     <button
@@ -752,11 +866,74 @@
             class="admin-button guided-sidebar-open"
             data-og7="examination-guided-sidebar-open"
             (click)="openGuided()"
-            [disabled]="mediaBusy()"
+            [disabled]="mediaBusy() || transferring()"
           >
             {{ t('guided.open') }}
           </button>
-          @for (check of item.checks; track check.code) {
+          @if (sidebar().groups.length) {
+            <div
+              id="examination-interventions"
+              tabindex="-1"
+              data-og7="examination-interventions"
+            >
+              @for (group of sidebar().groups; track group.action) {
+                <section
+                  class="check-row intervention"
+                  data-og7="examination-intervention"
+                  [attr.data-og7-id]="group.action"
+                >
+                  <details>
+                    <summary [attr.title]="t('attention.reference')">
+                      <span class="check-icon" data-state="missing">
+                        <openg7-admin-icon name="warning" />
+                      </span>
+                      <span>
+                        <strong>{{
+                          t('attention.groups.' + group.action)
+                        }}</strong>
+                        @for (code of group.codes; track code) {
+                          <small>{{ blockerLabel(code) }}</small>
+                        }
+                      </span>
+                      <span class="chevron" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="check-details">
+                      @for (check of group.checks; track check.code) {
+                        <p>
+                          {{ checkLabel(check) }} ·
+                          <code>{{ check.code }}</code>
+                        </p>
+                      }
+                      @for (code of group.codes; track code) {
+                        <code>{{ code }}</code>
+                      }
+                      <p>
+                        {{ t('provenance.funding') }} ·
+                        {{ formatDate(item.generatedAt) }}
+                      </p>
+                    </div>
+                  </details>
+                  <button
+                    class="admin-button"
+                    type="button"
+                    data-og7="examination-control"
+                    [attr.data-og7-id]="group.action"
+                    [disabled]="continuationBlocked()"
+                    (click)="runIntervention(group.action)"
+                  >
+                    {{ interventionLabel(group.action) }}
+                  </button>
+                </section>
+              }
+              @if (needsSponsorProfile()) {
+                <details class="check-details profile-help">
+                  <summary>{{ t('attention.profileHelp') }}</summary>
+                  <p>{{ t('approvalActions.profileSubmissionHelp') }}</p>
+                </details>
+              }
+            </div>
+          }
+          @for (check of sidebar().remaining; track check.code) {
             <details
               class="check-row"
               data-og7="examination-check"
@@ -818,96 +995,105 @@
             <p class="check-details">{{ t('checks.humanScope') }}</p>
           </details>
         </section>
-        <section class="workshop-panel attention-panel">
-          <h2>
-            <openg7-admin-icon name="warning" />{{ t('attention.title') }}
-          </h2>
-          @if (item.blockers.length) {
-            <ul>
-              @for (code of item.blockers; track code) {
-                <li>
-                  <strong>{{ t('attention.blocking') }}</strong>
-                  {{ blockerLabel(code) }}
-                  @if (code === 'public_consent_missing') {
-                    <button
-                      type="button"
-                      class="attention-action"
-                      data-og7="examination-blocker-action"
-                      [attr.data-og7-id]="code"
-                      (click)="openConsent()"
-                      [disabled]="
-                        busy() || mediaBusy() || work.busy() || consent.busy()
-                      "
-                    >
-                      {{ t('guided.actions.consent') }}
-                    </button>
-                  } @else if (
-                    showDraftSteps() && code === 'service_draft_missing'
-                  ) {
-                    <ng-container [ngTemplateOutlet]="workshopAction" />
-                  } @else if (embeddedControl(code); as control) {
-                    <ng-container
-                      [ngTemplateOutlet]="controlAction"
-                      [ngTemplateOutletContext]="{ $implicit: control }"
-                    />
-                  } @else if (
-                    guidedOwnerUrl(blockerOwnerCode(code));
-                    as owner
-                  ) {
-                    <a
-                      class="attention-action"
-                      data-og7="examination-blocker-action"
-                      [attr.data-og7-id]="code"
-                      [routerLink]="ownerLink(owner)"
-                      (click)="
-                        guidedOwnerRequested($event, blockerOwnerCode(code))
-                      "
-                      [attr.aria-disabled]="
-                        continuationBlocked() ? 'true' : null
-                      "
-                      >{{
-                        t(
-                          'guided.actions.' +
-                            guidedCheckKey(blockerOwnerCode(code))
-                        )
-                      }}</a
-                    >
-                  }
-                  <details>
-                    <summary>{{ t('attention.reference') }}</summary>
-                    <code>{{ code }}</code>
-                  </details>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p>
-              {{ t(item.canDecide ? 'attention.human' : 'attention.recorded') }}
-            </p>
-          }
-          @if (readOnly()) {
-            <p class="reader-notice">{{ t('readOnly') }}</p>
-          }
-        </section>
+        @if (embedded() && readOnly()) {
+          <p class="reader-notice">{{ t('readOnly') }}</p>
+        }
+        @if (!embedded()) {
+          <section
+            class="workshop-panel attention-panel"
+            id="examination-blockers"
+            tabindex="-1"
+            data-og7="examination-blockers"
+          >
+            <h2>
+              <openg7-admin-icon name="warning" />{{ t('attention.title') }}
+            </h2>
+            @if (attentionBlockers().length) {
+              <ul>
+                @for (code of attentionBlockers(); track code) {
+                  <li>
+                    <strong>{{ t('attention.blocking') }}</strong>
+                    {{ blockerLabel(code) }}
+                    @if (code === 'public_consent_missing') {
+                      <button
+                        type="button"
+                        class="attention-action"
+                        data-og7="examination-blocker-action"
+                        [attr.data-og7-id]="code"
+                        (click)="openConsent()"
+                        [disabled]="
+                          busy() || mediaBusy() || work.busy() || consent.busy()
+                        "
+                      >
+                        {{ t('guided.actions.consent') }}
+                      </button>
+                    } @else if (
+                      guidedOwnerUrl(blockerOwnerCode(code));
+                      as owner
+                    ) {
+                      <a
+                        class="attention-action"
+                        data-og7="examination-blocker-action"
+                        [attr.data-og7-id]="code"
+                        [routerLink]="ownerLink(owner)"
+                        (click)="
+                          guidedOwnerRequested($event, blockerOwnerCode(code))
+                        "
+                        [attr.aria-disabled]="
+                          continuationBlocked() ? 'true' : null
+                        "
+                        >{{
+                          t(
+                            'guided.actions.' +
+                              guidedCheckKey(blockerOwnerCode(code))
+                          )
+                        }}</a
+                      >
+                    }
+                    <details>
+                      <summary>{{ t('attention.reference') }}</summary>
+                      <code>{{ code }}</code>
+                    </details>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p>
+                {{
+                  t(item.canDecide ? 'attention.human' : 'attention.recorded')
+                }}
+              </p>
+            }
+            @if (readOnly()) {
+              <p class="reader-notice">{{ t('readOnly') }}</p>
+            }
+          </section>
+        }
       </aside>
     </div>
 
     <section
-      class="decision-panel"
-      aria-labelledby="examination-decision-title"
+      [class.decision-panel]="!embedded()"
+      [class.embedded-feedback]="embedded()"
+      [hidden]="embedded() && !guidanceReason() && !pendingDecision()"
+      [attr.aria-labelledby]="embedded() ? null : 'examination-decision-title'"
     >
-      <div class="decision-heading">
-        <span class="decision-symbol"><openg7-admin-icon name="audit" /></span>
-        <div>
-          <h2 id="examination-decision-title">{{ t('decision.title') }}</h2>
-          <p>{{ t('decision.scope') }}</p>
+      @if (!embedded()) {
+        <div class="decision-heading">
+          <span class="decision-symbol"
+            ><openg7-admin-icon name="audit"
+          /></span>
+          <div>
+            <h2 id="examination-decision-title">{{ t('decision.title') }}</h2>
+            <p>{{ t('decision.scope') }}</p>
+          </div>
         </div>
-      </div>
-      @if (approvalReason(); as reason) {
+      }
+      @if (guidanceReason(); as reason) {
         <div
           class="approval-guidance"
           tabindex="-1"
-          #approvalGuidance
+          id="examination-guidance-panel"
           data-og7="examination-decision-guidance"
           [attr.data-reason]="reason"
           role="status"
@@ -916,7 +1102,7 @@
           <p id="examination-approval-guidance">
             {{ t('approvalGuidance.' + reason) }}
           </p>
-          @if (item.blockers.length) {
+          @if (!embedded() && item.blockers.length) {
             <details
               class="approval-prerequisites"
               data-og7="examination-guidance-prerequisites"
@@ -935,7 +1121,7 @@
               </ul>
             </details>
           }
-          @if (needsSponsorProfile()) {
+          @if (!embedded() && needsSponsorProfile()) {
             <p
               class="approval-profile-help"
               data-og7="examination-guidance-profile-help"
@@ -1070,9 +1256,7 @@
                   >{{ t('approvalActions.completeDossier') }}</a
                 >
               }
-              @if (showDraftSteps()) {
-                <ng-container [ngTemplateOutlet]="workshopAction" />
-              } @else if (needsPublicationDraft()) {
+              @if (needsPublicationDraft()) {
                 @if (ownerLink(item.links.delivery); as url) {
                   <a
                     class="admin-button"
@@ -1094,9 +1278,7 @@
                 type="button"
                 class="decision-action approve-action"
                 data-og7="examination-approve"
-                [attr.aria-describedby]="
-                  approvalReason() ? 'examination-approval-guidance' : null
-                "
+                [attr.aria-describedby]="approvalHelpId()"
                 [disabled]="!canApprove()"
                 (click)="startDecision('approved')"
               >
@@ -1111,14 +1293,60 @@
             @if (!embedded()) {
               <ng-container [ngTemplateOutlet]="approval" />
             }
-            @if (showDraftSteps()) {
+            @if (nextIntervention(); as next) {
+              <button
+                type="button"
+                class="approval-help"
+                data-og7="examination-approval-help"
+                aria-controls="examination-interventions"
+                (click)="focusApprovalGuidance()"
+              >
+                <openg7-admin-icon name="warning" />
+                {{
+                  t(
+                    interventionCount() === 1
+                      ? 'attention.single'
+                      : 'attention.multiple',
+                    { count: interventionCount() }
+                  )
+                }}
+              </button>
+              <button
+                type="button"
+                class="admin-button admin-button--primary next-step"
+                [attr.data-og7]="
+                  next === 'textReview'
+                    ? 'examination-review-text'
+                    : 'examination-next-intervention'
+                "
+                [attr.data-og7-id]="next"
+                [disabled]="continuationBlocked()"
+                (click)="runIntervention(next)"
+              >
+                {{ interventionLabel(next) }}<openg7-admin-icon name="arrow" />
+              </button>
+            } @else if (inlineWorkshop(); as editor) {
+              <button
+                type="button"
+                class="admin-button admin-button--primary next-step"
+                data-og7="examination-adopt"
+                [disabled]="
+                  !editor.canAdopt() ||
+                  continuationBlocked() ||
+                  draftStep() !== 'ready'
+                "
+                (click)="adoptInline()"
+              >
+                {{ editor.t('adopt') }}<openg7-admin-icon name="arrow" />
+              </button>
+            } @else if (showDraftSteps()) {
               <span class="draft-required">
                 <openg7-admin-icon name="warning" />
                 {{ t('approvalSteps.required', { channel: channel() }) }}
               </span>
               <ng-container [ngTemplateOutlet]="workshopAction" />
             } @else {
-              @if (embedded() && approvalReason()) {
+              @if (embedded() && approvalHelpId()) {
                 <button
                   type="button"
                   class="approval-help"
@@ -1153,7 +1381,7 @@
                 >
               </button>
             }
-            @if (embedded()) {
+            @if (embedded() && !inlineWorkshop() && !nextIntervention()) {
               <ng-container [ngTemplateOutlet]="approval" />
             }
           </div>
@@ -1210,36 +1438,16 @@
           >{{ t('decision.deliveryWorkflow') }} <openg7-admin-icon name="arrow"
         /></a>
       }
-      <details class="secondary-actions">
-        <summary>{{ t('otherActions') }}</summary>
-        <div>
-          <button
-            type="button"
-            class="back-link"
-            (click)="selectSection('history')"
-          >
-            {{ t('sections.history') }}</button
-          ><button
-            type="button"
-            class="back-link"
-            (click)="selectSection('details')"
-          >
-            {{ t('sections.details') }}</button
-          ><button
-            type="button"
-            class="back-link"
-            [disabled]="busy() || mediaBusy()"
-            (click)="load(true)"
-          >
-            {{ t('refresh') }}
-          </button>
-        </div>
-      </details>
+      @if (!embedded()) {
+        <ng-container [ngTemplateOutlet]="otherActions" />
+      }
     </section>
 
-    @if (!readOnly()) {
+    <ng-template #workPanel>
       <section
         class="work-continuation"
+        id="examination-session"
+        tabindex="-1"
         aria-labelledby="work-continuation-title"
         data-og7="work-session-state"
         [attr.data-state]="work.current()?.status ?? work.state()"
@@ -1259,7 +1467,20 @@
               }}
             </p>
           }
+          @if (embedded() && !sessionNeedsAttention()) {
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="examination-session-close"
+              (click)="toggleSession()"
+            >
+              {{ t('close') }}
+            </button>
+          }
         </header>
+        @if (embedded() && approvalReason() === 'session-inactive') {
+          <p role="status">{{ t('approvalGuidance.session-inactive') }}</p>
+        }
         @if (workNotice(); as notice) {
           <p role="status">{{ work.t(notice) }}</p>
         }
@@ -1271,7 +1492,12 @@
         @if (work.error(); as error) {
           <p role="alert">{{ work.t('errors.' + error) }}</p>
         }
-        @if (work.error() || draftUncertain() || decisionUncertain()) {
+        @if (
+          work.error() ||
+          work.unresolved() ||
+          draftUncertain() ||
+          decisionUncertain()
+        ) {
           <div class="work-actions">
             <button
               class="admin-button"
@@ -1413,7 +1639,7 @@
             </button>
           }
         </div>
-        @if (work.current(); as session) {
+        @if ((!embedded() || sessionExpanded()) && work.current(); as session) {
           <footer class="work-session-summary">
             <h3>{{ work.t('finishTitle') }}</h3>
             <dl class="work-metrics">
@@ -1450,7 +1676,11 @@
           </footer>
         }
       </section>
-
+    </ng-template>
+    @if (!readOnly()) {
+      @if (!embedded()) {
+        <ng-container [ngTemplateOutlet]="workPanel" />
+      }
       <dialog
         #finishDialog
         class="work-dialog"

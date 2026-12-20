@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type {
+  AdminCampaignItem,
   EngineRoomSnapshot,
   SandboxAiProvider,
   PreflightRuntimeStatus
@@ -52,6 +53,13 @@ export interface SandboxPublicationTiming {
   time: string;
 }
 
+export interface SandboxApprovalItem extends Pick<
+  AdminCampaignItem,
+  'id' | 'channel' | 'target' | 'ordinal' | 'format'
+> {
+  readonly label: string;
+}
+
 export type SandboxPublicationTarget = { contributionId: string } & (
   | {
       kind: 'control';
@@ -60,7 +68,17 @@ export type SandboxPublicationTarget = { contributionId: string } & (
       fromWorkshop: boolean;
     }
   | { kind: 'workshop'; obligationId: string | null }
-  | { kind: 'examination'; obligationId: string; focusConsent?: boolean }
+  | {
+      kind: 'examination';
+      obligationId: string;
+      focusConsent?: boolean;
+      approveOnOpen?: boolean;
+    }
+  | {
+      kind: 'approveAll';
+      obligationId: null;
+      services: readonly SandboxApprovalItem[];
+    }
   | { kind: 'calendar'; obligationId: string }
   | {
       kind: 'delivery';
@@ -269,6 +287,7 @@ export class EngineSandboxPublicationsComponent {
       return {
         row,
         ...this.shortcut(row, !!calendar),
+        reviewable: this.canRequestApproval(row),
         authorized: this.authorized(row),
         status: this.status(row, calendar),
         tone: this.tone(row),
@@ -290,6 +309,58 @@ export class EngineSandboxPublicationsComponent {
       };
     })
   );
+
+  private canRequestApproval(row: PublicationMonitorRow): boolean {
+    return (
+      this.admin.hasValidAdminSession() &&
+      this.admin.identity()?.role !== 'reader' &&
+      (row.obligation.state === 'pending' ||
+        row.obligation.state === 'blocked') &&
+      !row.evidence &&
+      !row.delivery &&
+      !row.publication?.deliveryId &&
+      !row.queueService?.preparation.serviceDecision &&
+      ![
+        'approved',
+        'delivered',
+        'simulated',
+        'scheduled',
+        'publishing'
+      ].includes(row.status)
+    );
+  }
+  readonly approvalItems = computed(() =>
+    this.cards()
+      .filter((card) => card.reviewable)
+      .map(({ row }) => ({
+        id: row.obligation.id,
+        channel: row.obligation.channel,
+        target: row.obligation.target,
+        format: row.obligation.format ?? null,
+        ordinal: row.obligation.ordinal,
+        label: this.label(row)
+      }))
+  );
+  requestApproval(opener: HTMLElement, id?: string): void {
+    const services = this.approvalItems();
+    if (
+      !services.length ||
+      (id && !services.some((service) => service.id === id))
+    )
+      return;
+    const contributionId = this.contributionId();
+    this.openRequested.emit({
+      opener,
+      target: id
+        ? {
+            kind: 'examination',
+            contributionId,
+            obligationId: id,
+            approveOnOpen: true
+          }
+        : { kind: 'approveAll', contributionId, obligationId: null, services }
+    });
+  }
 
   private currentCalendar(row: PublicationMonitorRow) {
     if (!row.calendar) return undefined;

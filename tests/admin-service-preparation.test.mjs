@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 
-import { parseServicePreparationDecision } from '../dist/apps/funding-api/src/admin-service-preparation.js';
+import {
+  parseServicePreparationDecision,
+  parseServiceApprovalBatch
+} from '../dist/apps/funding-api/src/admin-service-preparation.js';
 import {
   loadServicePreparationFacts,
   servicePreparationScope
@@ -48,12 +51,55 @@ test('exact service decisions require known scope, explicit confirmation, versio
   );
 });
 
+test('batch approval accepts a bounded list of distinct private versions in one order', () => {
+  const { contributionId, obligationId, expectedVersion, requestId } = input();
+  const item = { obligationId, expectedVersion, requestId };
+  const batch = { contributionId, confirmed: true, services: [item] };
+  assert.deepEqual(parseServiceApprovalBatch(batch).commands, [
+    { ...item, contributionId, confirmed: true, decision: 'approved' }
+  ]);
+  for (const change of [
+    { confirmed: false },
+    { services: [] },
+    { workSession: { id: randomUUID() } },
+    { workSession: { id: randomUUID(), revision: 0 } },
+    { workSession: { id: 'invalid', revision: 1 } },
+    { workSession: { id: randomUUID(), revision: 1, actor: 'unexpected' } },
+    { actor: 'unexpected' },
+    { services: [null] },
+    { services: [{ ...item, decision: 'rejected' }] },
+    { services: [{ ...item, contributionId: randomUUID() }] },
+    { services: [{ ...item, expectedVersion: 'old' }] },
+    { services: [item, { ...item, requestId: randomUUID() }] },
+    { services: [item, { ...item, obligationId: randomUUID() }] },
+    {
+      services: Array.from({ length: 101 }, () => ({
+        ...item,
+        requestId: randomUUID(),
+        obligationId: randomUUID()
+      }))
+    }
+  ])
+    assert.throws(() => parseServiceApprovalBatch({ ...batch, ...change }), {
+      code: 'RUN_INVALID_REQUEST',
+      status: 400
+    });
+});
+
 test('server policy allows service reads for readers but requires an operator for confirmed decisions, including API alias', () => {
   for (const prefix of ['', '/api']) {
     const path = prefix + '/admin/sponsorships/preparation/service';
     assert.equal(adminRoleAllows('reader', 'GET', path), true);
     assert.equal(adminRoleAllows('reader', 'POST', path + '/decision'), false);
     assert.equal(adminRoleAllows('operator', 'POST', path + '/decision'), true);
+    assert.equal(
+      adminRoleAllows('reader', 'POST', path + '/approve-all'),
+      false
+    );
+    assert.equal(
+      adminRoleAllows('operator', 'POST', path + '/approve-all'),
+      true
+    );
   }
 });
 

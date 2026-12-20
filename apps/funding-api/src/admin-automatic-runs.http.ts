@@ -49,7 +49,9 @@ export interface AdminAutomaticRunsHttpDependencies {
         Partial<
           Pick<
             AdminPreparationService,
-            'servicePreparation' | 'decideServicePreparation'
+            | 'servicePreparation'
+            | 'decideServicePreparation'
+            | 'approveServiceBatch'
           >
         >)
     | null;

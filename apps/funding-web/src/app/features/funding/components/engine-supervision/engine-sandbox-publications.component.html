@@ -43,6 +43,22 @@
   @if (monitor(); as monitor) {
     @if (monitor.agreementState === 'ready') {
       <div class="production-machine" [attr.data-active]="productionActive()">
+        @if (monitor.total > 1 && approvalItems().length) {
+          <div class="order-actions">
+            <strong>{{ t('approval.order') }} · {{ reference() }}</strong>
+            <button
+              #all
+              type="button"
+              class="admin-button admin-button--primary"
+              data-og7="sandbox-publication-approve-all"
+              [attr.data-og7-id]="contributionId()"
+              [attr.title]="t('approval.scope')"
+              (click)="requestApproval(all)"
+            >
+              <openg7-admin-icon name="check" />{{ t('approveAll') }}
+            </button>
+          </div>
+        }
         <section class="publication-conveyor" [attr.aria-label]="t('conveyor')">
           <div
             class="conveyor-scroll"
@@ -172,6 +188,20 @@
                       >{{ card.action }} <openg7-admin-icon name="arrow"
                     /></span>
                   </button>
+                  @if (card.reviewable) {
+                    <div class="approval-shortcuts">
+                      <button
+                        #approve
+                        type="button"
+                        data-og7="sandbox-publication-approve"
+                        [attr.data-og7-id]="row.obligation.id"
+                        [attr.aria-label]="t('approve') + ' · ' + label(row)"
+                        (click)="requestApproval(approve, row.obligation.id)"
+                      >
+                        <openg7-admin-icon name="check" />{{ t('approve') }}
+                      </button>
+                    </div>
+                  }
                   @if (card.publicUrl; as url) {
                     <a
                       class="public-link"

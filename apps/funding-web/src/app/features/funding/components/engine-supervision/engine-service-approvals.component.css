@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  color: var(--admin-text);
+}
+.review,
+.feedback,
+.reviews,
+article,
+header,
+.notice {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.reviews {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+}
+header,
+article,
+.notice,
+.success {
+  background: var(--admin-panel);
+  padding: 1rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-card);
+}
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 1.2rem;
+}
+h3,
+h4 {
+  font-size: 1rem;
+}
+p {
+  line-height: 1.5;
+}
+article p {
+  white-space: pre-wrap;
+}
+article strong {
+  color: var(--admin-muted);
+  font-size: 0.85rem;
+}
+article[data-state='ready'] strong {
+  color: var(--admin-accent);
+}
+.feedback:focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 0.25rem;
+}
+article[data-state='confirmed'],
+.success {
+  color: var(--admin-success);
+  background: var(--admin-success-bg);
+}
+article[data-state='confirmed'] strong {
+  color: inherit;
+}
+.notice {
+  color: var(--admin-warning);
+  background: var(--admin-warning-bg);
+}
+button {
+  justify-self: start;
+}

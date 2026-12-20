@@ -451,7 +451,14 @@
     <small>{{ workspaceTitle() }}</small>
   </div>
   @defer (on immediate) {
-    @if (service.kind === 'control') {
+    @if (service.kind === 'approveAll') {
+      <openg7-engine-service-approvals
+        [contributionId]="service.contributionId"
+        [services]="service.services"
+        (examine)="openSibling($event)"
+        (changed)="sandbox.refreshJourney()"
+      />
+    } @else if (service.kind === 'control') {
       @if (workshopDossier(); as dossier) {
         <section
           data-og7="sandbox-control"
@@ -576,6 +583,7 @@
         [target]="service"
         [timing]="serviceTiming()"
         [workshop]="publications()?.tracking?.workshop() ?? null"
+        [dossier]="publications()?.tracking?.progress() ?? null"
         [provider]="sandbox.preflightProvider()"
         (changed)="publications()?.tracking?.workshop?.set($event)"
         (deliveryChanged)="sandbox.refreshJourney()"
@@ -604,7 +612,24 @@
         <span aria-hidden="true">←</span>
         {{ backLabel() }}
       </button>
-      @if (workshop(); as editor) {
+      @if (approvals(); as review) {
+        @if (review.canConfirm() || review.saving()) {
+          <button
+            type="button"
+            class="admin-button admin-button--primary"
+            data-og7="sandbox-approvals-confirm"
+            [disabled]="!review.canConfirm()"
+            (click)="review.confirm()"
+          >
+            <openg7-admin-icon name="check" />
+            {{
+              review.t(review.saving() ? 'saving' : 'confirm', {
+                count: review.ready().length
+              })
+            }}
+          </button>
+        }
+      } @else if (workshop(); as editor) {
         @if (editor.canAdopt()) {
           <button
             type="button"

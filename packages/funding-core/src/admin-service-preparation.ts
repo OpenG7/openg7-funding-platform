@@ -74,3 +74,23 @@ export interface AdminServicePreparationDecisionRequest {
   readonly decision: AdminServicePreparationDecisionKind;
   readonly reason?: string;
 }
+
+/** One confirmation for an explicit set of private versions of the same order. */
+export interface AdminServiceApprovalBatch {
+  readonly contributionId: string;
+  readonly confirmed: true;
+  /** A null value explicitly confirms the absence of a current work session. */
+  readonly workSession?: {
+    readonly id: string;
+    readonly revision: number;
+  } | null;
+  readonly services: readonly Pick<
+    AdminServicePreparationDecisionRequest,
+    'obligationId' | 'expectedVersion' | 'requestId'
+  >[];
+}
+
+export interface AdminServiceApprovalBatchResult {
+  readonly contributionId: string;
+  readonly decisions: readonly AdminServicePreparationDecision[];
+}

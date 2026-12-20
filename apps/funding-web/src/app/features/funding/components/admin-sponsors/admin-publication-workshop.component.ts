@@ -48,6 +48,7 @@ export class AdminPublicationWorkshopComponent {
   readonly dossier = input.required<AdminSponsorshipProgress>();
   readonly compact = input(false);
   readonly inWorkspace = input(false);
+  readonly inlineReview = input(false);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
   readonly obligationId = input<string | null>(null);
   readonly controlRequested = output<SandboxControl>();
@@ -184,6 +185,15 @@ export class AdminPublicationWorkshopComponent {
       variants[0] ??
       null
     );
+  });
+  readonly reviewVariants = computed(() => {
+    const variants = this.proposal()?.editorialPreparation.variants ?? [];
+    const selected = variants.find(
+      (v) => v.obligationId === this.obligationId()
+    );
+    return selected
+      ? [selected, ...variants.filter((v) => v !== selected)]
+      : [];
   });
   readonly visibleVariants = computed(() =>
     this.compact()

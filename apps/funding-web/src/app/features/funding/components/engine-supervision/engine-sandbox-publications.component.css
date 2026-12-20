@@ -58,6 +58,43 @@ progress {
   gap: 0.35rem;
   scroll-snap-align: start;
 }
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-inline: 0.35rem;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.approval-shortcuts button {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0.35rem;
+  border: 1px solid #8ce6bf;
+  border-radius: 0.6rem;
+  background: #8ce6bf;
+  color: #072b25;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.order-actions .admin-button {
+  margin-inline-start: auto;
+}
+@container (max-width: 30rem) {
+  .order-actions .admin-button {
+    width: 100%;
+  }
+}
+.approval-shortcuts button:hover {
+  filter: brightness(1.13);
+}
 .publication-shortcut {
   flex: 1;
   display: flex;
@@ -277,6 +314,7 @@ progress {
     0 8px 24px #0004;
 }
 .publication-shortcut:focus-visible,
+.approval-shortcuts button:focus-visible,
 .public-link:focus-visible,
 .conveyor-scroll:focus-visible,
 .publication-workspace .admin-button:focus-visible {

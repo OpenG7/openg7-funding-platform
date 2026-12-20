@@ -30,7 +30,9 @@ export interface AdminDossierPreparationHttpDependencies {
         Partial<
           Pick<
             AdminPreparationService,
-            'servicePreparation' | 'decideServicePreparation'
+            | 'servicePreparation'
+            | 'decideServicePreparation'
+            | 'approveServiceBatch'
           >
         >)
     | null;
@@ -60,7 +62,8 @@ export function createAdminDossierPreparationHttpHandler(
         base,
         base + '/approve',
         base + '/service',
-        base + '/service/decision'
+        base + '/service/decision',
+        base + '/service/approve-all'
       ].includes(path)
     )
       return false;
@@ -97,7 +100,8 @@ export function createAdminDossierPreparationHttpHandler(
         );
       } else if (
         request.method === 'POST' &&
-        path === base + '/service/decision'
+        (path === base + '/service/decision' ||
+          path === base + '/service/approve-all')
       ) {
         if (
           !isJsonContentType(
@@ -105,22 +109,24 @@ export function createAdminDossierPreparationHttpHandler(
           )
         )
           throw new AdminAutomaticRunError('RUN_JSON_REQUIRED', 415);
+        const batch = path === base + '/service/approve-all';
         let input: unknown;
         try {
-          input = JSON.parse(await deps.readBody(request, 16384));
+          input = JSON.parse(
+            await deps.readBody(request, batch ? 32768 : 16384)
+          );
         } catch {
           throw new AdminAutomaticRunError('RUN_INVALID_REQUEST', 400);
         }
-        if (!deps.preparations.decideServicePreparation)
-          throw new AdminAutomaticRunError('RUN_UNAVAILABLE', 503);
+        const decide = batch
+          ? deps.preparations.approveServiceBatch?.bind(deps.preparations)
+          : deps.preparations.decideServicePreparation?.bind(deps.preparations);
+        if (!decide) throw new AdminAutomaticRunError('RUN_UNAVAILABLE', 503);
         deps.writeJson(
           request,
           response,
           200,
-          await deps.preparations.decideServicePreparation(
-            input,
-            deps.getAdminAuditActor(request)
-          )
+          await decide(input, deps.getAdminAuditActor(request))
         );
       } else if (request.method === 'GET' && path === base) {
         const id = url.searchParams.get('sponsorshipId');

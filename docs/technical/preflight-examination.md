@@ -34,6 +34,23 @@ sont requis avant cette version; suivre le [runbook des migrations](../operation
   `contributionId`, `obligationId`, `expectedVersion`, `requestId`,
   `confirmed: true`, `decision` et une justification lorsque nécessaire.
   La décision vaut `approved`, `correction_requested` ou `rejected`.
+- `POST /api/admin/sponsorships/preparation/service/approve-all` reçoit
+  `contributionId`, `confirmed: true` et `services` pour 1 à 100 prestations
+  distinctes de cette commande. Chaque entrée précise `obligationId`,
+  `expectedVersion` et un `requestId` unique. Seuls les brouillons prêts
+  explicitement présentés pour approbation sont inclus. Le serveur vérifie
+  toutes les versions et tous les droits de décision, puis enregistre les
+  approbations et leurs audits dans une seule transaction PostgreSQL.
+  Le panneau envoie aussi `workSession` avec `id` et `revision`, ou `null`
+  en l’absence de session. Le serveur vérifie la session de l’acteur et refuse
+  toute pause, révision périmée ou décision en attente sur la sélection.
+  La transaction actualise les versions des prestations déjà présentes dans
+  la session et avance sa révision une seule fois, sans modifier les notes.
+  Le premier identifiant de requête relie les audits du lot. Un rejeu identique
+  retrouve les décisions encore courantes sans avancer la session, même si
+  les champs JSON sont réordonnés. Le changement de sélection ou
+  d’acteur avec les mêmes identifiants entraîne un conflit. La réponse contient
+  `contributionId` et `decisions` dans l’ordre confirmé.
 
 Les droits sont contrôlés par l’API. La version de lecture inclut l’identité
 de la dernière décision afin de détecter les décisions concurrentes. La décision

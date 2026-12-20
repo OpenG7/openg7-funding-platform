@@ -1,6 +1,7 @@
 import type {
   AdminDossierPreparationReceipt,
   AdminCampaignsResponse,
+  AdminServiceApprovalBatch,
   AdminServicePreparationDecision,
   AdminServicePreparationDecisionKind,
   AdminServicePreparationDecisionRequest,
@@ -10,6 +11,7 @@ import type { PoolClient } from 'pg';
 
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
 import { loadAdminCampaignsOnClient } from './admin-campaigns.service.js';
+import { workRevision } from './admin-preflight-work-sessions.commands.js';
 import { preparationDigest } from './admin-preparation.projection.js';
 import {
   loadServicePreparationFacts,
@@ -90,6 +92,73 @@ export function parseServicePreparationDecision(
     contributionId: input.contributionId.toLowerCase(),
     obligationId: input.obligationId.toLowerCase(),
     ...(input.reason === undefined ? {} : { reason: input.reason.trim() })
+  };
+}
+
+export function parseServiceApprovalBatch(raw: unknown) {
+  const input = raw as AdminServiceApprovalBatch;
+  const invalid = () => new AdminAutomaticRunError('RUN_INVALID_REQUEST', 400);
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    Array.isArray(raw) ||
+    Object.keys(raw).some(
+      (key) =>
+        !['contributionId', 'confirmed', 'services', 'workSession'].includes(
+          key
+        )
+    ) ||
+    input.confirmed !== true ||
+    !isValidUuid(input.contributionId) ||
+    !Array.isArray(input.services) ||
+    !input.services.length ||
+    input.services.length > 100
+  )
+    throw invalid();
+  const session = input.workSession;
+  if (
+    session != null &&
+    (typeof session !== 'object' ||
+      Array.isArray(session) ||
+      Object.keys(session).some((key) => !['id', 'revision'].includes(key)) ||
+      !isValidUuid(session.id) ||
+      !workRevision(session.revision))
+  )
+    throw invalid();
+  const obligations = new Set<string>();
+  const requests = new Set<string>();
+  const commands = input.services.map((item) => {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      Array.isArray(item) ||
+      Object.keys(item).some(
+        (key) => !['obligationId', 'expectedVersion', 'requestId'].includes(key)
+      )
+    )
+      throw invalid();
+    const command = parseServicePreparationDecision({
+      // Keep the original Web field order for existing idempotency hashes.
+      obligationId: item.obligationId,
+      expectedVersion: item.expectedVersion,
+      requestId: item.requestId,
+      contributionId: input.contributionId,
+      confirmed: true,
+      decision: 'approved'
+    });
+    const requestId = command.requestId.toLowerCase();
+    if (obligations.has(command.obligationId) || requests.has(requestId))
+      throw invalid();
+    obligations.add(command.obligationId);
+    requests.add(requestId);
+    return { ...command, requestId };
+  });
+  return {
+    commands,
+    workSession: session && {
+      id: session.id.toLowerCase(),
+      revision: session.revision
+    }
   };
 }
 

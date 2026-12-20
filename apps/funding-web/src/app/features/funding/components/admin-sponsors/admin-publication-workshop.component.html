@@ -1,11 +1,12 @@
 <section
   class="workshop"
   [class.workshop-guided]="compact()"
-  data-og7="publication-workshop"
+  [class.inline-review]="inlineReview()"
+  [attr.data-og7]="inlineReview() ? 'inline-proposal' : 'publication-workshop'"
   [attr.aria-label]="t('title')"
   [attr.aria-busy]="loading() || busy()"
 >
-  <header class="workshop-heading">
+  <header class="workshop-heading" [hidden]="inlineReview()">
     <div>
       <span class="eyebrow">Preflight</span>
       <h3>{{ t('title') }}</h3>
@@ -230,7 +231,40 @@
   @if (loading() && !data()) {
     <p role="status">{{ t('loading') }}</p>
   }
-  @if (data(); as state) {
+  @if (inlineReview()) {
+    @if (sandboxStatus() === 'ready') {
+      @for (
+        variant of reviewVariants();
+        track variant.obligationId;
+        let first = $first
+      ) {
+        <details
+          open
+          [class.selected-variant]="first"
+          [attr.data-og7-id]="variant.obligationId"
+        >
+          <summary>
+            {{ variantLabel(variant.obligationId, variant.destination) }}
+          </summary>
+          <div class="review-copy">
+            @if (variant.title) {
+              <h4>{{ variant.title }}</h4>
+            }
+            @if (variant.summary) {
+              <p>{{ variant.summary }}</p>
+            }
+            @if (variant.body) {
+              <p>{{ variant.body }}</p>
+            }
+          </div>
+        </details>
+      }
+    } @else if (
+      !loading() && !error() && sandboxStatus() !== 'wrongProvider' && !notice()
+    ) {
+      <p role="status">{{ t('next.refresh') }}</p>
+    }
+  } @else if (data(); as state) {
     @if (!state.enabled) {
       <p data-og7="workshop-disabled">{{ t('disabled') }}</p>
     } @else {

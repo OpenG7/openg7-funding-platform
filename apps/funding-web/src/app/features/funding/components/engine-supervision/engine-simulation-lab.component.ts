@@ -41,6 +41,7 @@ import { EngineSandboxFixtureComponent } from './engine-sandbox-fixture.componen
 import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { EngineSimulationConfigurationComponent } from './engine-simulation-configuration.component.js';
 import { EnginePublicationWorkspaceComponent } from './engine-publication-workspace.component.js';
+import { EngineServiceApprovalsComponent } from './engine-service-approvals.component.js';
 import {
   EngineSandboxPublicationsComponent,
   type SandboxPublicationRequest,
@@ -64,6 +65,7 @@ import {
     EngineSandboxDecisionComponent,
     EngineSandboxPublicationsComponent,
     AdminPublicationWorkshopComponent,
+    EngineServiceApprovalsComponent,
     EnginePublicationWorkspaceComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,6 +86,7 @@ export class EngineSimulationLabComponent {
   private readonly admin = inject(FundingAdminService);
   private readonly injector = inject(Injector);
   readonly publications = viewChild(EngineSandboxPublicationsComponent);
+  readonly approvals = viewChild(EngineServiceApprovalsComponent);
   readonly workspace =
     viewChild<EnginePublicationWorkspaceComponent>('workspace');
   readonly workshop = viewChild<AdminPublicationWorkshopComponent>('workshop');
@@ -107,6 +110,7 @@ export class EngineSimulationLabComponent {
   readonly workspaceBusy = computed(
     () =>
       this.workspace()?.busy() ||
+      this.approvals()?.saving() ||
       this.workshop()?.busy() ||
       this.website()?.busy() ||
       this.controlReview()?.busy() ||
@@ -161,6 +165,7 @@ export class EngineSimulationLabComponent {
   readonly workspaceTitle = computed(() => {
     const target = this.target();
     if (!target) return null;
+    if (target.kind === 'approveAll') return this.t('publications.approveAll');
     if (target.kind === 'control')
       return this.t('publications.controls.' + target.control);
     if (target.kind === 'workshop') return this.t('publications.workshopTitle');
@@ -197,7 +202,9 @@ export class EngineSimulationLabComponent {
 
   openSibling(obligationId: string, focusConsent = false): void {
     const target = this.target();
+    if (this.approvals()?.saving()) return;
     if (
+      target?.kind !== 'approveAll' &&
       target?.kind !== 'examination' &&
       target?.kind !== 'workshop' &&
       target?.kind !== 'control'

@@ -37,16 +37,22 @@ export class AdminConfirmationService {
 
   confirm(
     message: string,
-    target: string | ConfirmationSchedule = ''
+    target: string | ConfirmationSchedule = '',
+    signal?: AbortSignal
   ): Promise<boolean> {
-    if (this.pending()) return Promise.resolve(false);
+    if (this.pending() || signal?.aborted) return Promise.resolve(false);
     this.pending.set(
       typeof target === 'string'
         ? { message, target }
         : { message, target: '', schedule: target }
     );
     return new Promise((resolve) => {
-      this.resolve = resolve;
+      const cancel = () => this.answer(false);
+      signal?.addEventListener('abort', cancel, { once: true });
+      this.resolve = (accepted) => {
+        signal?.removeEventListener('abort', cancel);
+        resolve(accepted);
+      };
     });
   }
 

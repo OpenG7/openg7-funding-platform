@@ -1,4 +1,6 @@
 import type {
+  AdminServiceApprovalBatch,
+  AdminServiceApprovalBatchResult,
   AdminServicePreparationDecisionRequest,
   AdminServicePreparationReceipt
 } from '@openg7/funding-core';
@@ -11,6 +13,30 @@ import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 /** The existing preparation owner records private, versioned service decisions. */
 export class FundingAdminPreflightExaminationClient {
+  // Keep only identifiers and versions across panel changes in the same login.
+  private readonly pending = new Map<
+    string,
+    AdminServiceApprovalBatch['services']
+  >();
+  private pendingIdentity?: string;
+
+  pendingApproval(contributionId: string) {
+    const identity = fundingAdminIdentityKey(this.session);
+    if (this.pendingIdentity !== identity) {
+      this.pending.clear();
+      this.pendingIdentity = identity;
+    }
+    return this.pending.get(contributionId);
+  }
+
+  forgetApproval(
+    contributionId: string,
+    services: AdminServiceApprovalBatch['services']
+  ) {
+    if (this.pendingApproval(contributionId) === services)
+      this.pending.delete(contributionId);
+  }
+
   constructor(
     private readonly session: FundingAdminSession,
     private readonly clearSession: () => void
@@ -45,13 +71,50 @@ export class FundingAdminPreflightExaminationClient {
     );
   }
 
-  private async request(
+  async approveAll(
+    payload: AdminServiceApprovalBatch
+  ): Promise<AdminServiceApprovalBatchResult> {
+    const previous = this.pendingApproval(payload.contributionId);
+    if (previous && previous !== payload.services)
+      throw new AdminDashboardRequestError(
+        409,
+        undefined,
+        'PREPARATION_REQUEST_CONFLICT'
+      );
+    this.pending.set(payload.contributionId, payload.services);
+    const response = await this.send(
+      '/admin/sponsorships/preparation/service/approve-all',
+      payload
+    );
+    const result = (await response.json()) as AdminServiceApprovalBatchResult;
+    if (
+      result?.contributionId !== payload.contributionId ||
+      !Array.isArray(result.decisions) ||
+      result.decisions.length !== payload.services.length ||
+      !payload.services.every(({ requestId, obligationId }, index) => {
+        const decision = result.decisions[index];
+        return (
+          decision?.contributionId === payload.contributionId &&
+          decision.obligationId === obligationId &&
+          decision.requestId === requestId &&
+          decision.decision === 'approved'
+        );
+      })
+    )
+      throw new AdminDashboardRequestError(
+        502,
+        undefined,
+        'PREPARATION_RESPONSE_MISMATCH'
+      );
+    return result;
+  }
+
+  private async send(
     path: string,
-    contributionId: string,
-    obligationId: string,
-    payload?: AdminServicePreparationDecisionRequest,
+    payload?:
+      AdminServicePreparationDecisionRequest | AdminServiceApprovalBatch,
     signal?: AbortSignal
-  ): Promise<AdminServicePreparationReceipt> {
+  ) {
     const identity = fundingAdminIdentityKey(this.session);
     const cancellation = signal
       ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
@@ -83,6 +146,17 @@ export class FundingAdminPreflightExaminationClient {
         typeof error?.code === 'string' ? error.code : undefined
       );
     }
+    return response;
+  }
+
+  private async request(
+    path: string,
+    contributionId: string,
+    obligationId: string,
+    payload?: AdminServicePreparationDecisionRequest,
+    signal?: AbortSignal
+  ): Promise<AdminServicePreparationReceipt> {
+    const response = await this.send(path, payload, signal);
     const receipt = (await response.json()) as AdminServicePreparationReceipt;
     if (
       receipt?.context !== 'service' ||

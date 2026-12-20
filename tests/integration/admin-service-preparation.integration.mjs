@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 
 import { AdminPreparationService } from '../../dist/apps/funding-api/src/admin-preparation.service.js';
+import { AdminPreflightWorkSessionsService } from '../../dist/apps/funding-api/src/admin-preflight-work-sessions.service.js';
 import { prepareContributionWebsite } from '../../dist/packages/funding-core/src/contribution-activity.js';
 import { PreflightDeskService } from '../../dist/apps/funding-api/src/preflight/desk.js';
 import { createAdminDossierPreparationHttpHandler } from '../../dist/apps/funding-api/src/admin-dossier-preparation.http.js';
@@ -51,33 +52,38 @@ test(
       )
     );
     const service = new AdminPreparationService(pool);
-    const id = (
-      await pool.query(`INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,
+    const prepareOrder = async () => {
+      const id = (
+        await pool.query(`INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,
     sponsor_company_name,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held)
     VALUES('sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic exact workshop',
     'A prepared description for exact human review',TRUE,'approved',TRUE) RETURNING id`)
-    ).rows[0].id;
-    await recordPreDualPublicationFixtureAgreement(pool, id, [
-      'facebook',
-      'linkedin'
-    ]);
-    await approveFixtureSubject(pool, { type: 'sponsorship', id });
-    for (const channel of ['facebook', 'linkedin'])
-      await withPostgresTransaction(pool, (db) =>
-        createAdminPublicationDraftOnConnection(
-          db,
-          { contributionId: id, feedTarget: 'openg7', channel },
-          actor
+      ).rows[0].id;
+      await recordPreDualPublicationFixtureAgreement(pool, id, [
+        'facebook',
+        'linkedin'
+      ]);
+      await approveFixtureSubject(pool, { type: 'sponsorship', id });
+      for (const channel of ['facebook', 'linkedin'])
+        await withPostgresTransaction(pool, (db) =>
+          createAdminPublicationDraftOnConnection(
+            db,
+            { contributionId: id, feedTarget: 'openg7', channel },
+            actor
+          )
+        );
+      const obligations = (
+        await pool.query(
+          'SELECT id,channel FROM sponsorship_obligations WHERE contribution_id=$1 ORDER BY channel',
+          [id]
         )
-      );
-    const obligations = (
-      await pool.query(
-        'SELECT id,channel FROM sponsorship_obligations WHERE contribution_id=$1 ORDER BY channel',
-        [id]
-      )
-    ).rows;
-    const facebook = obligations.find((x) => x.channel === 'facebook').id;
-    const linkedin = obligations.find((x) => x.channel === 'linkedin').id;
+      ).rows;
+      const facebook = obligations.find((x) => x.channel === 'facebook').id;
+      const linkedin = obligations.find((x) => x.channel === 'linkedin').id;
+      return { id, facebook, linkedin };
+    };
+    const { id, facebook, linkedin } = await prepareOrder();
+    const group = await prepareOrder();
     const facts = async () =>
       Object.fromEntries(
         await Promise.all(
@@ -109,7 +115,8 @@ test(
     assert.deepEqual(
       (
         await pool.query(
-          'SELECT minimum_participants FROM sponsorship_obligations ORDER BY id'
+          'SELECT minimum_participants FROM sponsorship_obligations WHERE contribution_id=$1 ORDER BY id',
+          [id]
         )
       ).rows,
       [{ minimum_participants: 1 }, { minimum_participants: 1 }]
@@ -428,6 +435,182 @@ test(
       body: JSON.stringify(request)
     });
     assert.equal(denied.status, 403);
+    await t.test(
+      'one confirmation records an entire order atomically and replays without duplicate audits',
+      async () => {
+        const versions = await Promise.all(
+          [group.facebook, group.linkedin].map((obligationId) =>
+            service.servicePreparation(group.id, obligationId)
+          )
+        );
+        const services = versions.map((receipt) => ({
+          obligationId: receipt.service.id,
+          expectedVersion: receipt.version,
+          requestId: randomUUID()
+        }));
+        const sessions = new AdminPreflightWorkSessionsService(pool);
+        const started = await sessions.start(
+          {
+            requestId: randomUUID(),
+            contributionId: group.id,
+            obligationId: group.facebook
+          },
+          actor
+        );
+        const checkpoint = (session, pendingDecision) =>
+          sessions.command(
+            session.id,
+            {
+              requestId: randomUUID(),
+              action: 'checkpoint',
+              expectedRevision: session.revision,
+              contributionId: group.id,
+              obligationId: group.facebook,
+              checkpoint: {
+                pendingDecision,
+                reason: 'Synthetic session note',
+                view: 'preview'
+              }
+            },
+            actor
+          );
+        const pending = await checkpoint(started, 'correction_requested');
+        const workSession = { id: pending.id, revision: pending.revision };
+        const payload = {
+          contributionId: group.id,
+          confirmed: true,
+          services,
+          workSession
+        };
+        const post = (body, role = 'operator') =>
+          fetch(url + '/approve-all', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-synthetic-role': role
+            },
+            body: JSON.stringify(body)
+          });
+        const audits = async () =>
+          (
+            await pool.query(
+              "SELECT metadata FROM admin_audit_log WHERE action='preparation.service_decided' AND metadata->>'contributionId'=$1",
+              [group.id]
+            )
+          ).rows;
+        assert.equal((await post(payload, 'reader')).status, 403);
+        assert.equal((await post(payload)).status, 409);
+        const current = await checkpoint(pending, null);
+        workSession.revision = current.revision;
+        for (const stale of [
+          null,
+          { ...workSession, revision: current.revision + 1 },
+          { ...workSession, id: randomUUID() }
+        ]) {
+          assert.equal(
+            (await post({ ...payload, workSession: stale })).status,
+            409
+          );
+        }
+        assert.equal(
+          (await post({ ...payload, confirmed: false })).status,
+          400
+        );
+        assert.equal(
+          (
+            await post({
+              ...payload,
+              services: [
+                services[0],
+                { ...services[1], obligationId: linkedin }
+              ]
+            })
+          ).status,
+          404
+        );
+        assert.equal(
+          (
+            await post({
+              ...payload,
+              services: [
+                services[0],
+                { ...services[1], expectedVersion: '0'.repeat(64) }
+              ]
+            })
+          ).status,
+          409
+        );
+        assert.equal(
+          (await service.servicePreparation(group.id, group.facebook)).decision,
+          null
+        );
+        assert.equal((await audits()).length, 0);
+        const initial = await facts();
+        const results = await Promise.all([post(payload), post(payload)]);
+        results.push(
+          await post({
+            ...payload,
+            services: services.map(
+              ({ requestId, expectedVersion, obligationId }) => ({
+                requestId,
+                expectedVersion,
+                obligationId
+              })
+            )
+          })
+        );
+        for (const response of results) {
+          const result = await response.json();
+          assert.equal(response.status, 200, JSON.stringify(result));
+          assert.deepEqual(
+            result.decisions.map((item) => item.requestId),
+            services.map((item) => item.requestId)
+          );
+          assert.ok(
+            result.decisions.every(
+              (item) =>
+                item.decision === 'approved' && item.contributionId === group.id
+            )
+          );
+        }
+        assert.equal(
+          (await post({ ...payload, services: [services[0]] })).status,
+          409
+        );
+        const auditRows = await audits();
+        assert.equal(auditRows.length, 2);
+        assert.ok(
+          auditRows.every(
+            ({ metadata }) =>
+              metadata.correlationId === services[0].requestId &&
+              metadata.workSessionId === current.id
+          )
+        );
+        const refreshed = (await sessions.state(actor)).current;
+        assert.equal(refreshed.revision, current.revision + 1);
+        for (const item of services) {
+          const reviewed = await service.servicePreparation(
+            group.id,
+            item.obligationId
+          );
+          assert.equal(reviewed.history.length, 1);
+          assert.equal(reviewed.decision.requestId, item.requestId);
+          const saved = refreshed.items.find(
+            (entry) => entry.obligationId === item.obligationId
+          );
+          assert.equal(saved.observedVersion, reviewed.version);
+          assert.equal(saved.obsolete, false);
+          assert.equal(saved.state, 'saved');
+          if (item.obligationId === group.facebook)
+            assert.deepEqual(saved.checkpoint, {
+              pendingDecision: null,
+              reason: 'Synthetic session note',
+              view: 'preview'
+            });
+        }
+        assert.deepEqual(await facts(), initial);
+      }
+    );
     const invalid = await fetch(
       url +
         `?sponsorshipId=${id}&obligationId=${facebook}&obligationId=${linkedin}`

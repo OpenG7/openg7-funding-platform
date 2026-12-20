@@ -1,0 +1,81 @@
+<section
+  class="review"
+  data-og7="sandbox-approvals"
+  [attr.aria-busy]="loading() || saving()"
+>
+  <header>
+    <h2>{{ t('title') }}</h2>
+    @if (rows()[0]; as first) {
+      <strong
+        >{{ first.receipt.companyName }} · {{ first.receipt.reference }}</strong
+      >
+    }
+    <p>{{ t('scope') }}</p>
+  </header>
+  @if (loading()) {
+    <p role="status">{{ t('loading') }}</p>
+  } @else {
+    <div #feedback tabindex="-1" class="feedback">
+      @if (confirmed()) {
+        <p role="status" class="success" data-og7="sandbox-approvals-result">
+          {{ t('result', { count: confirmed() }) }}
+        </p>
+      }
+      @if (error(); as problem) {
+        <div role="alert" class="notice" data-og7="sandbox-approvals-error">
+          <p>{{ t(problem) }}</p>
+          @if (problem !== 'forbidden') {
+            <button
+              class="admin-button"
+              type="button"
+              data-og7="sandbox-approvals-refresh"
+              (click)="load()"
+            >
+              {{ t('refresh') }}
+            </button>
+          }
+        </div>
+      } @else if (!saving() && !confirmed()) {
+        <p role="status">
+          {{
+            t(ready().length ? 'summary' : 'none', {
+              count: ready().length,
+              total: rows().length
+            })
+          }}
+        </p>
+      }
+    </div>
+    <div class="reviews">
+      @for (row of rows(); track row.item.id) {
+        <article
+          data-og7="sandbox-approval-service"
+          [attr.data-og7-id]="row.item.id"
+          [attr.data-state]="row.status"
+        >
+          <h3>{{ row.item.label }}</h3>
+          <strong>{{ t(row.status) }}</strong>
+          @if (row.status === 'ready' && row.receipt.draft; as draft) {
+            <h4>{{ draft.title }}</h4>
+            <p>{{ draft.body }}</p>
+            @if (draft.disclosureText) {
+              <p>{{ draft.disclosureText }}</p>
+            }
+          }
+          @if (row.status !== 'confirmed') {
+            <button
+              class="admin-button"
+              type="button"
+              [disabled]="saving()"
+              data-og7="sandbox-approval-examine"
+              [attr.aria-label]="t('examine') + ' · ' + row.item.label"
+              (click)="examine.emit(row.item.id)"
+            >
+              {{ t('examine') }}
+            </button>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>
