@@ -9,7 +9,7 @@ import {
   output,
   untracked
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import type {
   EngineRoomSnapshot,
   SandboxAiProvider,
@@ -29,7 +29,6 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import {
   publicationDeskPath,
-  publicationExaminationParams,
   publicationWorkshopParams
 } from '../admin-sponsors/publication-monitor-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -88,7 +87,6 @@ export interface SandboxPublicationRequest {
 })
 export class EngineSandboxPublicationsComponent {
   readonly openRequested = output<SandboxPublicationRequest>();
-  private readonly router = inject(Router);
   readonly sandboxProvider = input.required<SandboxAiProvider>();
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
@@ -266,16 +264,9 @@ export class EngineSandboxPublicationsComponent {
       const calendar = this.currentCalendar(row);
       const draft = row.queueService?.content?.body?.trim();
       const preview = draft || row.variant?.body?.trim() || row.summary;
-      const shortcut = this.shortcut(row, !!calendar);
       return {
         row,
-        href: this.router.serializeUrl(
-          this.router.createUrlTree([shortcut.path], {
-            queryParams: shortcut.params
-          })
-        ),
-        action: shortcut.action,
-        target: shortcut.target,
+        ...this.shortcut(row, !!calendar),
         authorized: this.authorized(row),
         status: this.status(row, calendar),
         tone: this.tone(row),
@@ -316,36 +307,17 @@ export class EngineSandboxPublicationsComponent {
     return row.calendar;
   }
 
-  openShortcut(event: MouseEvent, target: SandboxPublicationTarget): void {
-    if (
-      event.button ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    this.openRequested.emit({
-      target,
-      opener: event.currentTarget as HTMLElement
-    });
-  }
-
-  private shortcut(row: PublicationMonitorRow, hasCalendar: boolean) {
-    const params = {
-      sponsorshipId: this.contributionId(),
-      simulationReturn: '1'
-    };
+  private shortcut(
+    row: PublicationMonitorRow,
+    hasCalendar: boolean
+  ): { target: SandboxPublicationTarget; action: string } {
     const service = {
       contributionId: this.contributionId(),
       obligationId: row.obligation.id
     };
     if (row.action === 'calendar' && hasCalendar)
       return {
-        target: { ...service, kind: 'calendar' as const },
-        path: '/admin/fundraiser/publications/calendar',
-        params,
+        target: { ...service, kind: 'calendar' },
         action: this.t('openCalendar')
       };
     const deliveryId = row.delivery?.id ?? row.publication?.deliveryId;
@@ -353,24 +325,14 @@ export class EngineSandboxPublicationsComponent {
       return {
         target: {
           ...service,
-          kind: 'delivery' as const,
+          kind: 'delivery',
           deliveryId,
           feedId: `${row.obligation.target}:${row.obligation.channel}`
         },
-        path: '/admin/fundraiser/publications/automation',
-        params: { ...params, deliveryId },
         action: this.m('openDelivery')
       };
     return {
-      target: { ...service, kind: 'examination' as const },
-      path: this.path,
-      params: {
-        ...publicationExaminationParams(
-          this.contributionId(),
-          row.obligation.id
-        ),
-        simulationReturn: '1'
-      },
+      target: { ...service, kind: 'examination' },
       action: this.t('examine')
     };
   }

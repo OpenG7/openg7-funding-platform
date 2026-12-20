@@ -931,10 +931,7 @@
   </section>
   <openg7-admin-drawer
     [opened]="simulationOpen()"
-    [title]="
-      simulationLab()?.workspaceTitle() ?? ct('simulation.console.title')
-    "
-    [expanded]="!!simulationLab()?.target()"
+    [title]="ct('simulation.console.title')"
     [closeLabel]="
       simulationLab()?.target()
         ? ct('simulation.publications.backToEngines')

@@ -500,9 +500,21 @@ export function registerSandboxPublicationShortcutsTests() {
       const opener = panel
         .locator('[data-og7="sandbox-publication-shortcut"]')
         .last();
-      await opener.focus();
-      await page.keyboard.press('Enter');
-      const workspace = page.locator(
+      if (width === 1440) await opener.click();
+      else await opener.press('Enter');
+      const simulation = page.getByRole('dialog', {
+        name: 'Turbine / Simulation',
+        exact: true
+      });
+      await expect(
+        simulation.getByText(
+          locale === 'en'
+            ? 'Intelligent engine room'
+            : 'Salle des moteurs intelligents',
+          { exact: true }
+        )
+      ).toBeInViewport();
+      const workspace = simulation.locator(
         '[data-og7="simulation-publication-workspace"]'
       );
       const footer = page.locator('[data-og7="simulation-publication-footer"]');
@@ -618,7 +630,7 @@ export function registerSandboxPublicationShortcutsTests() {
       scheduledAt
     });
     await page.locator('[data-og7="simulation-refresh"]').click();
-    await expect(first).toHaveAttribute('href', /automation\?/);
+    await expect(first).toHaveAccessibleName(/Ouvrir la livraison/);
     const publications = engineSnapshot().publications;
     let mode = 'live';
     const mediaReads: string[] = [];
@@ -684,7 +696,7 @@ export function registerSandboxPublicationShortcutsTests() {
       '2030-03-10T22:00:00Z'
     );
     await expect(timing).toContainText(/18\s*h\s*00/);
-    await expect(first).toHaveAttribute('href', /publications\/calendar\?/);
+    await expect(first).toHaveAccessibleName(/Voir le calendrier/);
     await expect(cards.nth(1).locator('time')).toHaveCount(0);
     await expect(cards.last().locator('time')).toHaveCount(0);
     const job = machine.calendar.jobs[0];
@@ -740,10 +752,7 @@ export function registerSandboxPublicationShortcutsTests() {
     state.workflow.set(ids[4], { reason: 'website_publication_required' });
     await refresh.click();
     await expect(status).toHaveText('Autorisation en attente');
-    await expect(first).toHaveAttribute(
-      'href',
-      /publications\/automation\?.*deliveryId=delivery-synthetic/
-    );
+    await expect(first).toHaveAccessibleName(/Ouvrir la livraison/);
     await expect(timing.locator('time')).toHaveAttribute(
       'datetime',
       draft.scheduledAt!
@@ -1026,7 +1035,7 @@ export function registerSandboxPublicationShortcutsTests() {
 
   for (const locale of ['fr-CA', 'en'])
     for (const width of [390, 1440]) {
-      test(`Sandbox publication shortcuts preserve each service and its exact navigation in ${locale} at ${width}`, async ({
+      test(`Sandbox publication shortcuts open each service inside the engine room in ${locale} at ${width}`, async ({
         page
       }, info) => {
         const { state, panel, writes } = await fixture(page, locale, width);
@@ -1123,22 +1132,26 @@ export function registerSandboxPublicationShortcutsTests() {
           path: info.outputPath(`publication-shortcuts-${locale}-${width}.png`)
         });
         await page.setViewportSize({ width, height: 1100 });
-        const expected = new URL(
-          (await cards.nth(1).getAttribute('href'))!,
-          page.url()
+        const url = page.url();
+        const simulation = page.getByRole('dialog', {
+          name: 'Turbine / Simulation',
+          exact: true
+        });
+        const back = simulation.locator(
+          '[data-og7="publication-simulation-return"]'
         );
-        expect(expected.pathname).toBe('/admin/fundraiser/preflight');
-        expect(expected.searchParams.get('sponsorshipId')).toBe(
-          engineSponsorId
-        );
-        expect(expected.searchParams.get('obligationId')).toBe(ids[1]);
-        await cards.nth(1).focus();
-        await page.keyboard.press('Enter');
-        await expect.poll(() => state.examined).toBe(ids[1]);
-        const back = page.locator('[data-og7="publication-simulation-return"]');
-        await expect(back).toBeVisible();
-        state.version = 2;
-        await back.click();
+        for (const [index, id] of ids.entries()) {
+          const card = cards.nth(index);
+          await expect(card).toHaveRole('button');
+          if (index === 1) await card.press('Space');
+          else await card.click();
+          await expect.poll(() => state.examined).toBe(id);
+          await expect(back).toBeVisible();
+          await expect(page).toHaveURL(url);
+          if (index === ids.length - 1) state.version = 2;
+          await back.click();
+          await expect(card).toBeFocused();
+        }
         await expect(cards.nth(0)).toContainText('v2');
         state.simulated = true;
         await page.locator('[data-og7="simulation-refresh"]').click();

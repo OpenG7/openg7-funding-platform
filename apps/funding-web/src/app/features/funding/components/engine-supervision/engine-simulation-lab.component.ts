@@ -110,6 +110,7 @@ export class EngineSimulationLabComponent {
         ?.timing ?? null
     );
   });
+  readonly roomTitle = computed(() => this.i18n.t('admin.engineRoom.title'));
   readonly workspaceTitle = computed(() => {
     const target = this.target();
     if (!target) return null;

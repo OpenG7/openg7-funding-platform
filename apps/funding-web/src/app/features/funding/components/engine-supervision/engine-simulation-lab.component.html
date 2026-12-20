@@ -443,6 +443,10 @@
   </div>
 </section>
 @if (target(); as service) {
+  <div class="simulation-safety-strip">
+    <span><openg7-admin-icon name="settings" /> {{ roomTitle() }}</span>
+    <small>{{ workspaceTitle() }}</small>
+  </div>
   @defer (on immediate) {
     <openg7-engine-publication-workspace
       #workspace

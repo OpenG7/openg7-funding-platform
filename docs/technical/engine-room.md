@@ -29,7 +29,10 @@ format, la destination et l’étape en cours. Elle affiche l’extrait disponib
 du brouillon ou de la proposition et le motif connu d’un blocage sans survol.
 Le créneau proposé, la réservation et l’horaire enregistré se distinguent de
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
-La carte ouvre le calendrier, la livraison ou l’examen du passage dans Preflight.
+Chaque carte ouvre le calendrier, la livraison simulée ou l’examen Preflight du
+passage dans le même panneau **Turbine / Simulation**, sans changer d’URL.
+**Retour aux moteurs** ou Échap ramène à la carte après vérification des
+modifications en cours.
 Un lien HTTPS vers la publication peut accompagner une preuve qualifiée.
 Sous les cartes, une barre compacte regroupe les livraisons terminées, les
 interventions nécessaires et un seul accès à l’Atelier Preflight du dossier.
