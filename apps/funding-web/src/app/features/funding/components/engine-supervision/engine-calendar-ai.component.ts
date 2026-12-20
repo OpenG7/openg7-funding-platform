@@ -9,6 +9,7 @@ import {
 import { RouterLink } from '@angular/router';
 import type { CalendarAiObservation } from '@openg7/funding-core';
 
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -18,7 +19,12 @@ import { heartbeatState } from './engine-room-view.js';
 @Component({
   selector: 'openg7-engine-calendar-ai',
   standalone: true,
-  imports: [EngineMotorComponent, RouterLink, AdminStatusLightComponent],
+  imports: [
+    AdminIconComponent,
+    EngineMotorComponent,
+    RouterLink,
+    AdminStatusLightComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './engine-calendar-ai.component.html',
   styleUrl: './engine-calendar-ai.component.css'
@@ -73,13 +79,13 @@ export class EngineCalendarAiComponent {
     const tone = this.tone();
     return tone === 'ready' ? 'unknown' : tone;
   });
-  t(key: string): string {
-    return this.i18n.t('admin.engineRoom.cockpit.calendarAi.' + key);
+  t(key: string, params?: Record<string, unknown>): string {
+    return this.i18n.t('admin.engineRoom.cockpit.calendarAi.' + key, params);
   }
-  date(at: string, zone: string): string {
+  date(at: string, zone: string, part: 'date' | 'time'): string {
     return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      dateStyle: part === 'date' ? 'medium' : undefined,
+      timeStyle: part === 'time' ? 'short' : undefined,
       timeZone: zone
     }).format(new Date(at));
   }

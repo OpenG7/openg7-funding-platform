@@ -159,6 +159,108 @@ test('assembly preserves exact scope, destination settings and nested modal focu
   expect(writes).toEqual([]);
 });
 
+for (const [language, width] of [
+  ['fr-CA', 320],
+  ['en', 390],
+  ['fr-CA', 1440]
+] as const) {
+  test(`calendar slots and processing details are keyboard accessible in ${language} at ${width}`, async ({
+    page
+  }, info) => {
+    const { options, writes } = await engineRoomFixture(page);
+    const slot = {
+      startsAt: '2030-03-10T22:00:00Z',
+      timezone: 'America/Toronto',
+      reason: 'Synthetic proposal'
+    };
+    const reservedAt = '2030-03-11T00:31:00Z';
+    const model = 'synthetic-model-' + 'x'.repeat(60);
+    options.snapshot = {
+      ...options.snapshot,
+      preflight: {
+        ...options.snapshot.preflight,
+        connectorEnabled: true,
+        lastWorkerSeenAt: new Date().toISOString()
+      },
+      calendarAi: {
+        available: true,
+        partial: false,
+        jobs: [
+          {
+            id: 'synthetic-job',
+            contributionId: engineSponsorId,
+            state: 'review_ready',
+            errorCode: null,
+            simulated: false,
+            provider: 'synthetic-provider',
+            model,
+            estimatedCostUsd: null,
+            slots: [
+              { ...slot, id: 'first', feedId: 'openg7:facebook' },
+              {
+                ...slot,
+                id: 'second',
+                feedId: 'openg20:linkedin',
+                reservation: {
+                  slotId: 'reserved',
+                  batchId: 'batch',
+                  confirmedAt: '2030-03-09T12:00:00Z',
+                  startsAt: reservedAt
+                }
+              },
+              { ...slot, id: 'third', feedId: 'openg7:linkedin', expired: true }
+            ]
+          }
+        ]
+      }
+    };
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      language
+    );
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path + '?engine=calendar');
+    const inspector = page.locator(inspectorSelector);
+    const panel = inspector.locator('#calendar-ai-proposals');
+    const en = language === 'en';
+    await expect(panel.getByRole('link')).toHaveAccessibleName(
+      en ? 'Open calendar' : 'Ouvrir le calendrier'
+    );
+    await expect(panel.getByText(en ? '3 slots' : '3 créneaux')).toBeVisible();
+    const times = panel.locator('time');
+    await expect(times.nth(1)).toHaveAttribute('datetime', reservedAt);
+    await expect(times.nth(1)).toContainText(en ? '8:31 PM' : '20 h 31');
+    await expect(times.nth(1)).toContainText(en ? 'Reserved' : 'Réservé');
+    await expect(times.nth(2)).toContainText(en ? 'Expired' : 'Expiré');
+    await inspector.screenshot({ path: info.outputPath('calendar.png') });
+    const reason = panel.getByText(slot.reason).first();
+    await expect(reason).toBeHidden();
+    await panel.getByRole('link').focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(reason).toBeVisible();
+    await expect(panel.getByText(model)).toBeHidden();
+    await panel
+      .getByText(en ? 'Processing details' : 'Détails du traitement')
+      .press('Space');
+    await expect(panel.getByText(model)).toBeVisible();
+    await expect(
+      panel.getByText(en ? /Cost unknown/ : /Coût inconnu/)
+    ).toBeVisible();
+    expect(
+      await inspector.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+    ).toBe(true);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('#calendar-ai-proposals')
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+}
+
 for (const state of [
   'review_ready',
   'blocked',

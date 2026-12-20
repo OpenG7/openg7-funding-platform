@@ -31,7 +31,8 @@ button[aria-pressed='true'] {
     0 0 18px #ffd27a22;
 }
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
   outline: 3px solid #ffe19e;
   outline-offset: 4px;
 }
@@ -73,21 +74,149 @@ button .state {
   padding-top: 0.7rem;
   width: 100%;
 }
-article {
-  border-top: 1px solid #53768b;
-  padding-block: 1rem;
+#calendar-ai-proposals {
+  display: grid;
+  gap: 0.75rem;
+  container-type: inline-size;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--room-muted);
+  overflow-wrap: anywhere;
+}
+#calendar-ai-proposals .state {
+  justify-content: start;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--room-text);
+}
+p,
+h3 {
+  margin: 0;
 }
 a {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  min-height: 2.75rem;
+  color: #092536;
+  background: #8ce5ff;
+  border-radius: 0.6rem;
+  text-decoration: none;
+  font-weight: 700;
+}
+a:hover {
+  background: #b9f0ff;
+}
+article {
+  border: 1px solid #416174;
+  border-radius: 0.8rem;
+  background: #0b202c;
+  overflow: hidden;
+}
+header,
+summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--room-text);
+}
+header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: #193747;
+}
+h3 {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.count {
+  color: #a6ebff;
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+article > p {
+  margin: 0.6rem 0.8rem;
+}
+.notice {
+  color: var(--room-amber);
+}
+details {
+  border-top: 1px solid #304d5e;
+}
+summary {
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+  scroll-margin-top: 6rem;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '';
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: 0.15rem;
+  border: solid var(--room-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+details[open] summary::after {
+  transform: rotate(225deg);
+}
+summary:hover,
+details[open] {
+  background: #143342;
+}
+summary:focus-visible {
+  outline-offset: -3px;
+}
+summary openg7-admin-icon {
   color: #8ce5ff;
-  padding-block: 0.6rem;
 }
-p {
-  line-height: 1.6;
+.destination,
+time {
+  font-weight: 600;
 }
-li,
-code {
-  overflow-wrap: anywhere;
+time {
+  margin-inline-start: auto;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: #a6ebff;
+  font-size: 0.95rem;
+}
+small,
+.metadata summary {
+  font-size: 0.78rem;
+  color: var(--room-muted);
+  font-weight: 400;
+}
+small {
+  display: block;
+}
+.reserved {
+  color: #8ce9bd;
+}
+.metadata summary::after {
+  margin-inline-start: auto;
+}
+.description {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0 0.8rem 0.75rem;
+}
+@container (max-width: 17rem) {
+  summary {
+    padding-inline: 0.55rem;
+    gap: 0.45rem;
+  }
+  summary openg7-admin-icon {
+    display: none;
+  }
 }
 @container (max-width: 68rem) {
   .calendar-machine {
