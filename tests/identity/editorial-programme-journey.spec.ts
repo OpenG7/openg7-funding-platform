@@ -18,6 +18,7 @@ import {
 import { openPilotageProgramme } from '../playwright/support/pilotage-workspace.js';
 
 import { startIdentityStack } from './stack.mjs';
+import { expectExpiredProgrammeCommand } from './support/admin-browser.js';
 
 test('weekly programme: preview, discard, stale plan, lost response, renewed approval and expired session', async ({
   playwright
@@ -460,32 +461,10 @@ test('weekly programme: preview, discard, stale plan, lost response, renewed app
         .click();
       const before = await rows();
       const effectsBefore = await effects();
-      const profile = await (
-        await operator.request.get('/api/admin/auth/current')
-      ).json();
-      await stack.pool.query(
-        "UPDATE admin_identity_sessions SET expires_at=now()-interval '1 second' WHERE id=$1",
-        [profile.sessionId]
-      );
-      const expiredReturn = new URL(operator.url());
-      const response = operator.waitForResponse((r) =>
-        r.url().endsWith(commandUrl)
-      );
-      await programme(operator)
-        .getByRole('button', { name: 'Confirmer l’enregistrement' })
-        .click();
-      expect((await response).status()).toBe(401);
-      await expect(operator).toHaveURL(
-        (url) =>
-          url.pathname === '/admin/login' &&
-          url.searchParams.get('returnUrl') ===
-            expiredReturn.pathname + expiredReturn.search &&
-          url.searchParams.get('sessionExpired') === '1'
-      );
-      await expect(operator.getByRole('status')).toContainText(
-        'expiré ou a été révoquée'
-      );
-      await expect(programme(operator)).toHaveCount(0);
+      await expectExpiredProgrammeCommand(operator, stack.pool, commandUrl, {
+        action: 'programme.apply',
+        targetId: feedId
+      });
       expect(await rows()).toEqual(before);
       expect(await effects()).toEqual(effectsBefore);
     });

@@ -17,6 +17,7 @@ import { currentModerationApproval } from '../playwright/support/moderation.js';
 import { openPilotageProgramme } from '../playwright/support/pilotage-workspace.js';
 
 import { startIdentityStack } from './stack.mjs';
+import { expectExpiredProgrammeCommand } from './support/admin-browser.js';
 
 test('editorial variants: exact review, distinct observations and explicit preferences preserve human decisions', async ({
   playwright
@@ -763,33 +764,10 @@ test('editorial variants: exact review, distinct observations and explicit prefe
         .getByRole('button', { name: 'Examiner mes préférences' })
         .click();
       const before = await facts();
-      const session = await (
-        await operator.request.get('/api/admin/auth/current')
-      ).json();
-      await stack.pool.query(
-        "UPDATE admin_identity_sessions SET expires_at=now()-interval '1 second' WHERE id=$1",
-        [session.sessionId]
-      );
-      const expiredReturn = new URL(operator.url());
-      const response = operator.waitForResponse((r) =>
-        r.url().endsWith(commandUrl)
-      );
-      await confirmation(operator)
-        .getByRole('button', { name: 'Confirmer l’enregistrement' })
-        .click();
-      expect((await response).status()).toBe(401);
-      await expect(operator).toHaveURL(
-        (url) =>
-          url.pathname === '/admin/login' &&
-          url.searchParams.get('returnUrl') ===
-            expiredReturn.pathname + expiredReturn.search &&
-          url.searchParams.get('sessionExpired') === '1'
-      );
-      await expect(operator.getByRole('status')).toContainText(
-        'expiré ou a été révoquée'
-      );
-      await expect(programme(operator)).toHaveCount(0);
-      await expect(confirmation(operator)).toHaveCount(0);
+      await expectExpiredProgrammeCommand(operator, stack.pool, commandUrl, {
+        action: 'editorial.preferences',
+        targetId: feedId
+      });
       expect(await facts()).toEqual(before);
       await owner
         .getByRole('button', {
