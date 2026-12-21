@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type {
   PublicationFeedId,
+  PublicationLocale,
   PublicationPhotoSelection,
   SponsorshipPublicationFormat
 } from '@openg7/funding-core';
@@ -13,6 +14,7 @@ import { preparePortraitImage } from '../publication-image.service.js';
 import { preparePublicationComposite } from '../publication-composite.service.js';
 
 import { assert, digest, validId } from './policy.js';
+import { sandboxVisual } from './sandbox-publication.js';
 import {
   resolvePreparedMedia,
   type Media,
@@ -22,6 +24,7 @@ import type { Db, Source } from './sources.js';
 
 export interface DerivedPublicationMedia {
   readonly kind: 'derived';
+  readonly sandboxLocale?: PublicationLocale;
   readonly id: string;
   readonly url: string;
   readonly alt: string;
@@ -173,7 +176,8 @@ export async function resolvePublicationVisual(
   row: VisualDelivery,
   lock = true,
   allowPendingSponsors = false,
-  allowIncompletePreparation = false
+  allowIncompletePreparation = false,
+  sandboxLocale?: PublicationLocale
 ) {
   const format = row.publication_format ?? 'collective_text';
   const [target, channel] = row.feed_id.split(':') as [
@@ -197,6 +201,10 @@ export async function resolvePublicationVisual(
       'FORMAT_COMMITMENT_MISMATCH',
       400
     );
+    if (sandboxLocale) {
+      assert(!row.media_id, 'FORMAT_COMMITMENT_MISMATCH', 400);
+      return sandboxVisual(row, sandboxLocale);
+    }
     const resolved = await resolvePreparedMedia(
       db,
       storage,
@@ -303,6 +311,7 @@ export async function resolvePublicationVisual(
     );
     const snapshot: DerivedPublicationMedia = {
       kind: 'derived',
+      ...(sandboxLocale && { sandboxLocale }),
       id: row.id,
       url: `/api/admin/publication-automation/image-preview?deliveryId=${row.id}`,
       alt: images.map((image) => image.alt).join('; '),
@@ -322,6 +331,7 @@ export async function resolvePublicationVisual(
       : await preparePublicationComposite(inputs);
   const snapshot: DerivedPublicationMedia = {
     kind: 'derived',
+    ...(sandboxLocale && { sandboxLocale }),
     id: row.id,
     url: `/api/admin/publication-automation/image-preview?deliveryId=${row.id}`,
     alt: inputs

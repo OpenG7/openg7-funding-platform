@@ -44,6 +44,8 @@ export interface PublicationRecognitionSelectionInput {
   /** The caller supplies its stable queue order; this policy never changes it. */
   readonly candidates: readonly PublicationRecognitionSource[];
   readonly capacity: number;
+  /** Editorial budget after reserving space for any mandatory final paragraph. */
+  readonly budget?: number;
 }
 
 const canonicalText = (text: string): string =>
@@ -159,8 +161,15 @@ export function missingPublicationRecognitionSources(
 export function selectPublicationRecognitionSources({
   existingSources,
   candidates,
-  capacity
+  capacity,
+  budget = PUBLICATION_MESSAGE_MAX_CODE_UNITS
 }: PublicationRecognitionSelectionInput): PublicationRecognitionSelection {
+  if (
+    !Number.isSafeInteger(budget) ||
+    budget < 1 ||
+    budget > PUBLICATION_MESSAGE_MAX_CODE_UNITS
+  )
+    throw new RangeError('Invalid publication budget.');
   if (!Number.isSafeInteger(capacity) || capacity < 1)
     throw new RangeError('Publication capacity must be a positive integer.');
 
@@ -171,7 +180,7 @@ export function selectPublicationRecognitionSources({
   const existingIssue =
     retained.length > capacity
       ? 'EXISTING_CAPACITY_EXCEEDED'
-      : message.length > PUBLICATION_MESSAGE_MAX_CODE_UNITS
+      : message.length > budget
         ? 'EXISTING_MESSAGE_TOO_LONG'
         : retained.length &&
             missingPublicationRecognitionSources(message, retained).length
@@ -181,7 +190,7 @@ export function selectPublicationRecognitionSources({
 
   for (const source of candidates) {
     const individualMessage = composePublicationRecognition([source]);
-    if (individualMessage.length > PUBLICATION_MESSAGE_MAX_CODE_UNITS) {
+    if (individualMessage.length > budget) {
       needsCorrection.push({
         source,
         codeUnits: individualMessage.length,
@@ -207,7 +216,7 @@ export function selectPublicationRecognitionSources({
     const combinedSources = [...retained, source];
     const combinedMessage = composePublicationRecognition(combinedSources);
     if (
-      combinedMessage.length > PUBLICATION_MESSAGE_MAX_CODE_UNITS ||
+      combinedMessage.length > budget ||
       missingPublicationRecognitionSources(combinedMessage, combinedSources)
         .length
     ) {

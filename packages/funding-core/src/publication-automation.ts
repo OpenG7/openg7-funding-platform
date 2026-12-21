@@ -86,7 +86,13 @@ export function isPublicationConnectionFailureCode(
   );
 }
 
+export type PublicationLocale = 'fr-CA' | 'en';
+
 export interface PublicationFeed extends PublicationFeedSettings {
+  /** Server-provided preview copy for an external Sandbox destination only. */
+  readonly sandboxSignatures?: Readonly<Record<PublicationLocale, string>>;
+  /** Default publication language for automatic proposals and new drafts. */
+  readonly sandboxLocale?: PublicationLocale;
   mode: 'disabled' | 'mock' | 'live';
   accountId: string | null;
   configured: boolean;
@@ -125,6 +131,11 @@ export function samePublicationFeedSettings(
   );
 }
 export interface PublicationDelivery {
+  /** The saved message is authoritative. Editors change only the original copy. */
+  readonly sandboxPublication?: {
+    readonly locale: PublicationLocale;
+    readonly editorialMessage: string;
+  };
   readonly publicationFormat?: SponsorshipPublicationFormat;
   readonly photoSelections?: readonly PublicationPhotoSelection[];
   id: string;
@@ -322,6 +333,7 @@ export type PublicationAutomationCommand =
   | { action: 'prepare'; feedId: PublicationFeedId }
   | {
       action: 'compose';
+      publicationLocale?: PublicationLocale;
       publicationFormat?: SponsorshipPublicationFormat;
       photoSelections?: readonly PublicationPhotoSelection[];
       feedId: PublicationFeedId;
@@ -333,6 +345,7 @@ export type PublicationAutomationCommand =
     }
   | {
       action: 'edit';
+      publicationLocale?: PublicationLocale;
       publicationFormat?: SponsorshipPublicationFormat;
       photoSelections?: readonly PublicationPhotoSelection[];
       id: string;

@@ -270,7 +270,11 @@
               @if (c.composing()) {
                 <label
                   >{{ 'admin.publicationAutomation.feed' | translate
-                  }}<select name="feed" [(ngModel)]="c.composeFeed">
+                  }}<select
+                    name="feed"
+                    [ngModel]="c.composeFeed"
+                    (ngModelChange)="c.changeFeed($event)"
+                  >
                     @for (feed of c.state()?.feeds; track feed.id) {
                       <option [value]="feed.id">{{ feed.id }}</option>
                     }
@@ -290,17 +294,41 @@
                   </select></label
                 >
               }
+              @if (c.sandboxSignature()) {
+                <label
+                  >{{
+                    'admin.publicationAutomation.contentReview.publicationLocale'
+                      | translate
+                  }}
+                  <select
+                    name="publicationLocale"
+                    data-og7="publication-locale"
+                    [ngModel]="c.publicationLocale"
+                    (ngModelChange)="c.changeLocale($event)"
+                  >
+                    <option value="fr-CA" lang="fr-CA">
+                      Français (Canada)
+                    </option>
+                    <option value="en" lang="en">English</option>
+                  </select>
+                </label>
+              }
               <label
                 >{{ 'admin.publicationAutomation.message' | translate
                 }}<textarea
                   name="message"
                   required
-                  maxlength="2900"
+                  [maxlength]="
+                    2900 -
+                    (c.sandboxSignature()
+                      ? c.sandboxSignature()!.length + 2
+                      : 0)
+                  "
                   rows="10"
                   [ngModel]="c.edit.message"
                   (ngModelChange)="c.changeEdit('message', $event)"
                 ></textarea
-                ><small>{{ c.edit.message.length }} / 2900</small></label
+                ><small>{{ c.previewMessage().length }} / 2900</small></label
               >
               <label
                 >{{ 'admin.publicationAutomation.schedule' | translate }} ({{
@@ -412,6 +440,13 @@
                     >
                   }
                 }
+              } @else if (c.sandboxSignature()) {
+                <p>
+                  {{
+                    'admin.publicationAutomation.contentReview.sandboxImage'
+                      | translate
+                  }}
+                </p>
               } @else {
                 <label
                   >{{ 'admin.publicationAutomation.image' | translate
@@ -524,7 +559,7 @@
             </p>
             <p class="publication-copy">
               {{
-                c.edit.message ||
+                c.previewMessage() ||
                   ('admin.publicationAutomation.contentReview.emptyText'
                     | translate)
               }}
@@ -627,7 +662,14 @@
             </ul>
           </section>
         }
-        @if (canWrite() && job.status === 'draft' && !c.editing()) {
+        @if (canWrite() && c.editable() && !c.editing() && c.trialChanged()) {
+          <p data-og7="publication-trial-changed">
+            {{
+              'admin.publicationAutomation.contentReview.trialChanged'
+                | translate
+            }}
+          </p>
+        } @else if (canWrite() && job.status === 'draft' && !c.editing()) {
           <div
             class="approval"
             #reviewAuthorization
@@ -753,6 +795,7 @@
             c.busy() ||
             !c.editable() ||
             !c.edit.message.trim() ||
+            c.previewMessage().length > 2900 ||
             !c.edit.scheduledAt ||
             !c.mediaSelectionValid()
           "

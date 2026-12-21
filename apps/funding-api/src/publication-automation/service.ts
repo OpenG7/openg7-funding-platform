@@ -17,6 +17,10 @@ import { moderationApprovedSql } from '../moderation/policy.js';
 import { preparePublicationImage } from '../publication-image.service.js';
 
 import { assert, feedConfig, validId } from './policy.js';
+import {
+  checkPublicationCopy,
+  sandboxSignatures
+} from './sandbox-publication.js';
 import { type Db, sourceIssues } from './sources.js';
 import { mediaOptions } from './media.js';
 import { resolvePublicationVisual } from './visuals.js';
@@ -124,6 +128,10 @@ export class PublicationAutomationService {
         horizonDays: r.horizonDays,
         continuousIntervalMinutes: r.continuousIntervalMinutes,
         mode: credentials.config.mode,
+        ...(credentials.sandbox && {
+          sandboxSignatures,
+          sandboxLocale: credentials.config.sandboxLocale
+        }),
         accountId: credentials.accountId || null,
         configured: isSocialPublicationChannelConfigured(
           credentials.config,
@@ -189,7 +197,12 @@ export class PublicationAutomationService {
       workerEnabled: worker.enabled,
       workerVersion: worker.version,
       feeds,
-      deliveries: jobs.rows.map(publicDelivery),
+      deliveries: jobs.rows.map((row) =>
+        publicDelivery(
+          row,
+          feeds.find((feed) => feed.id === row.feed_id)
+        )
+      ),
       queue: await preparationQueue(db, feeds, filter, now, planner),
       ...(filter.sponsorshipId && !filter.deliveryId
         ? {
@@ -278,12 +291,25 @@ export class PublicationAutomationService {
       ).rows[0];
       assert(row, 'DELIVERY_NOT_FOUND', 404);
       assert(row.version === version, 'VERSION_CONFLICT');
+      // A historical image belongs to the saved version. Approval and
+      // dispatch independently recheck the current destination in preflight.
+      const locale =
+        row.media_snapshot?.kind === 'derived'
+          ? row.media_snapshot.sandboxLocale
+          : undefined;
+      if (locale)
+        assert(
+          checkPublicationCopy(row.message, true) === locale,
+          'MEDIA_CHANGED'
+        );
       const visual = await resolvePublicationVisual(
         db,
         this.storage,
         row,
         false,
-        true
+        true,
+        false,
+        locale
       );
       assert(visual.snapshot && visual.prepared, 'MEDIA_NOT_FOUND', 404);
       assert(

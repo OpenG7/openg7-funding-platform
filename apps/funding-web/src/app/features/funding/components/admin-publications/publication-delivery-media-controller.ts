@@ -195,6 +195,7 @@ export class PublicationDeliveryMediaController {
               !this.ports.isDisposed() &&
               this.selected() === selected &&
               (this.edit.mediaId === id ||
+                (exact && !!selected?.sandboxPublication) ||
                 this.derived(this.edit.publicationFormat))
             )
               this.previewExact.set(exact);

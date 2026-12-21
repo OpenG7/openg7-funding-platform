@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import type {
   PublicationFeedId,
+  PublicationLocale,
   SponsorshipPublicationFormat
 } from '@openg7/funding-core';
 
@@ -13,6 +14,7 @@ import {
 import { publicationDraftNeedsApprovedDossierSql } from '../fund-publication-draft-obligations.persistence.js';
 
 import { assert } from './policy.js';
+import { editorialBudget } from './sandbox-publication.js';
 import {
   eligibleDestination,
   recognitionSource,
@@ -98,7 +100,8 @@ export async function repairSources(
     batch_id: string | null;
     feed_id: PublicationFeedId;
     publication_format?: SponsorshipPublicationFormat;
-  }
+  },
+  locale?: PublicationLocale
 ): Promise<(Source & { name: string })[]> {
   const batch = (
     await db.query(
@@ -133,7 +136,7 @@ export async function repairSources(
           await db.query(
             `SELECT d.id,d.contribution_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,d.obligation_id,c.sponsor_company_name AS name
        FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
-       WHERE ${preparationCandidateSql()}
+       WHERE ${preparationCandidateSql(locale)}
          AND ${preparationFormatSql()}=$4
        ORDER BY d.created_at,d.id LIMIT $3`,
             [target, channel, PREPARATION_SCAN_LIMIT, format]
@@ -141,6 +144,7 @@ export async function repairSources(
         ).rows as (Source & { name: string })[])
       : [];
   const selected = selectPublicationRecognitionSources({
+    budget: editorialBudget(locale),
     existingSources: existing.map(recognitionSource),
     candidates: candidates.map(recognitionSource),
     capacity: publicationFormatCapability(channel!, format)

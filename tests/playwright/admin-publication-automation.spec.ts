@@ -102,6 +102,8 @@ async function fixtures(
   overrides: Partial<PublicationDelivery> = {},
   options: {
     workerEnabled?: boolean;
+    sandboxSignatures?: Record<'fr-CA' | 'en', string>;
+    sandboxLocale?: 'fr-CA' | 'en';
     role?: 'reader' | 'operator';
     workerResponse?: () => Promise<void>;
     settingsResponse?: () => Promise<void>;
@@ -140,6 +142,10 @@ async function fixtures(
       'openg20:linkedin'
     ].map((id) => ({
       id: id as PublicationDelivery['feedId'],
+      ...(options.sandboxSignatures && {
+        sandboxLocale: options.sandboxLocale ?? 'fr-CA',
+        sandboxSignatures: options.sandboxSignatures
+      }),
       paused: true,
       autoPrepare: false,
       timezone: 'America/Toronto',
@@ -147,7 +153,7 @@ async function fixtures(
       localTime: '10:00',
       capacity: 5,
       horizonDays: 14,
-      mode: 'mock',
+      mode: options.sandboxSignatures ? 'live' : 'mock',
       accountId: 'fixture-page-20',
       configured: true,
       expiresAt: null,
@@ -2828,6 +2834,147 @@ test('refusing a proposal requires a decision and moves it to history', async ({
   await expect(
     page.locator('[data-og7-id="' + initialJob.id + '"]').first()
   ).toContainText('Refusée');
+});
+
+for (const width of [390, 1440]) {
+  test(`Sandbox publication previews saved text and JPEG, edits only the source and language at ${width}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const { bytes, hash } = await syntheticPublicationJpeg();
+    const editorialMessage = 'Un aperçu de la chaîne de diffusion.';
+    const sandboxSignatures = {
+      'fr-CA': '🐉 Mention de recette Sandbox.',
+      en: '🐉 Sandbox trial notice.'
+    };
+    const message = editorialMessage + '\n\n' + sandboxSignatures['fr-CA'];
+    const commands = await fixtures(
+      page,
+      'draft',
+      false,
+      [],
+      {
+        mode: 'live',
+        message,
+        mediaId: initialJob.id,
+        mediaDerivedHash: hash,
+        mediaAlt: 'Dragon OpenG7 Funding',
+        sandboxPublication: { locale: 'fr-CA', editorialMessage }
+      },
+      { sandboxSignatures }
+    );
+    await page.route(
+      '**/api/admin/publication-automation/image-preview?**',
+      (route) =>
+        route.fulfill({
+          contentType: 'image/jpeg',
+          headers: {
+            'X-Content-SHA256': hash,
+            'X-Publication-Delivery-Version': '1'
+          },
+          body: bytes
+        })
+    );
+    await page.goto('/admin/fundraiser/publications/automation');
+    await page.locator('[data-og7-id="' + initialJob.id + '"]').click();
+    const dialog = page.getByRole('dialog', { name: 'Publication finale' });
+    await expect(
+      dialog.getByRole('img', { name: 'Dragon OpenG7 Funding' })
+    ).toBeVisible();
+    expect(
+      await dialog
+        .locator('[data-og7="publication-saved-content"] p')
+        .textContent()
+    ).toBe(message);
+    await dialog.getByRole('checkbox', { name: /J’approuve/ }).check();
+    await expect(
+      dialog.getByRole('button', { name: 'Accepter et programmer' })
+    ).toBeEnabled();
+    await dialog.getByRole('button', { name: 'Modifier', exact: true }).click();
+    await expect(dialog.locator('textarea[name="message"]')).toHaveValue(
+      editorialMessage
+    );
+    await dialog.locator('[data-og7="publication-locale"]').selectOption('en');
+    const local = dialog.locator('[data-og7="publication-local-preview"]');
+    await expect(local).toContainText(sandboxSignatures.en);
+    await expect(local).not.toContainText(sandboxSignatures['fr-CA']);
+    await expect(dialog.locator('select[name="media"]')).toHaveCount(0);
+    await dialog
+      .getByRole('button', { name: 'Enregistrer le brouillon', exact: true })
+      .click();
+    await expect.poll(() => commands.length).toBe(1);
+    expect(commands[0]).toMatchObject({
+      action: 'edit',
+      publicationLocale: 'en',
+      message: editorialMessage,
+      mediaId: null
+    });
+  });
+}
+
+test('Sandbox publication replaces a historical source image only when saving a new draft', async ({
+  page
+}) => {
+  const { bytes, hash } = await syntheticPublicationJpeg();
+  const commands = await fixtures(
+    page,
+    'draft',
+    false,
+    [],
+    {
+      mode: 'live',
+      mediaId: '33333333-3333-4333-8333-333333333333',
+      mediaDerivedHash: hash,
+      mediaAlt: 'Photo historique'
+    },
+    {
+      sandboxLocale: 'en',
+      sandboxSignatures: {
+        'fr-CA': '🐉 Mention de recette Sandbox.',
+        en: '🐉 Sandbox trial notice.'
+      }
+    }
+  );
+  await page.route(
+    '**/api/admin/publication-automation/image-preview?**',
+    (route) =>
+      route.fulfill({
+        contentType: 'image/jpeg',
+        headers: {
+          'X-Content-SHA256': hash,
+          'X-Publication-Delivery-Version': '1'
+        },
+        body: bytes
+      })
+  );
+  await page.goto('/admin/fundraiser/publications/automation');
+  await page.locator('[data-og7-id="' + initialJob.id + '"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Publication finale' });
+  const oldPhoto = dialog.getByRole('img', { name: 'Photo historique' });
+  await expect(oldPhoto).toBeVisible();
+  await expect(
+    dialog.locator('[data-og7="publication-trial-changed"]')
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('checkbox', { name: /J’approuve/ })
+  ).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await expect(oldPhoto).toHaveCount(0);
+  await expect(dialog.locator('[data-og7="publication-locale"]')).toHaveValue(
+    'en'
+  );
+  await expect(
+    dialog.locator('[data-og7="publication-local-preview"]')
+  ).toContainText('🐉 Sandbox trial notice.');
+  await expect(dialog.locator('select[name="media"]')).toHaveCount(0);
+  await dialog.locator('[data-og7="publication-save"]').click();
+  await expect.poll(() => commands.length).toBe(1);
+  expect(commands[0]).toMatchObject({
+    action: 'edit',
+    publicationLocale: 'en',
+    mediaId: null,
+    message: initialJob.message
+  });
 });
 
 test('private media uses the authenticated exact JPEG admin preview before acceptance', async ({

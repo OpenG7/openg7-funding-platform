@@ -14,12 +14,12 @@ import {
   composePublicationRecognition,
   isValidPublicationMessage,
   missingPublicationRecognitionSources,
-  PUBLICATION_MESSAGE_MAX_CODE_UNITS,
   publicationFormatCapability,
   selectPublicationRecognitionSources
 } from '../../../../packages/funding-core/src/index.js';
 
 import { recurrenceTimes } from './policy.js';
+import { deliveryLocale, editorialBudget } from './sandbox-publication.js';
 import {
   createPreparationOpportunityPlanner,
   type PreparationOpportunityPlanner
@@ -86,7 +86,8 @@ const batchModerationSql = (batch: string) =>
 /** Classify current facts only. This does not prepare, authorize or record audit. */
 function queueEntry(
   row: QueueRow,
-  available: readonly AvailableBatch[]
+  available: readonly AvailableBatch[],
+  budget: number
 ): PublicationPreparationEntry {
   const source = recognitionSource(row);
   const message = composePublicationRecognition([source]);
@@ -98,7 +99,7 @@ function queueEntry(
     !row.delivery_moderation_allowed
   ) {
     reason = 'MODERATION_REVIEW_REQUIRED';
-  } else if (message.length > PUBLICATION_MESSAGE_MAX_CODE_UNITS) {
+  } else if (message.length > budget) {
     status = 'needs_correction';
     reason = 'INDIVIDUAL_TEXT_TOO_LONG';
   } else if (missingPublicationRecognitionSources(message, [source]).length) {
@@ -141,6 +142,7 @@ function queueEntry(
         row.publication_format
       );
       const selection = selectPublicationRecognitionSources({
+        budget,
         existingSources: batch.sources,
         candidates: [source],
         capacity: capability.requiresSingleSponsor ? 1 : batch.capacity
@@ -167,7 +169,7 @@ function queueEntry(
     status,
     reason,
     renderedLength: message.length,
-    budget: PUBLICATION_MESSAGE_MAX_CODE_UNITS,
+    budget,
     createdAt: row.created_at.toISOString(),
     scheduledAt: row.scheduled_at?.toISOString() ?? null,
     batchId: row.batch_id,
@@ -264,7 +266,16 @@ export async function preparationQueue(
       )
     ).rows;
     for (const row of rows) {
-      const current = queueEntry(row, available);
+      const feed = feeds.find(
+        (f) => f.id === row.feed_target + ':' + row.channel
+      );
+      const current = queueEntry(
+        row,
+        available,
+        editorialBudget(
+          deliveryLocale(feed?.sandboxLocale, row.delivery_message)
+        )
+      );
       const entry = {
         ...current,
         nextOpportunity: opportunityPlanner.project(

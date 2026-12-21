@@ -3277,6 +3277,9 @@
       "noImage": "No image",
       "save": "Save draft",
       "contentReview": {
+        "publicationLocale": "Publication language",
+        "sandboxImage": "The OpenG7 Funding image and Sandbox notice are added automatically. Review the saved preview before authorizing publication.",
+        "trialChanged": "Sandbox publishing mode has changed. Select Edit, save the draft and review the new text and image before approving.",
         "readOnly": "Read only: you can review this publication, without editing it or authorizing delivery.",
         "savedVersion": "Saved version:",
         "unsaved": "Unsaved changes",

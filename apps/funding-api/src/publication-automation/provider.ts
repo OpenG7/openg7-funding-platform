@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { PublicationDelivery } from '@openg7/funding-core';
 
 import { linkedinPublicationImageIds } from '../../../../packages/funding-core/src/index.js';
@@ -7,6 +9,7 @@ import type {
 } from '../social-publication.service.js';
 
 import { PublicationAutomationError, assert, digest } from './policy.js';
+import { checkPublicationCopy } from './sandbox-publication.js';
 
 export class DeliveryFailure extends Error {
   constructor(
@@ -120,6 +123,32 @@ export async function checkConnection(
     );
   }
 }
+// FormData converts line breaks in text fields to CRLF. Keep the approved
+// UTF-8 caption intact and use CRLF only for the multipart framing.
+function facebookPhoto(media: Buffer, job: PublicationDelivery): Blob {
+  const boundary = 'openg7-' + randomUUID();
+  const field = (name: string) =>
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"`;
+  return new Blob(
+    [
+      field('source'),
+      '; filename="publication.jpg"\r\nContent-Type: image/jpeg\r\n\r\n',
+      new Uint8Array(media),
+      '\r\n',
+      field('caption'),
+      '\r\n\r\n',
+      job.message,
+      '\r\n',
+      field('alt_text_custom'),
+      '\r\n\r\n',
+      job.mediaAlt ?? '',
+      '\r\n',
+      `--${boundary}--\r\n`
+    ],
+    { type: 'multipart/form-data; boundary=' + boundary }
+  );
+}
+
 export async function sendDelivery(
   c: SocialPublicationConfig,
   job: PublicationDelivery,
@@ -129,7 +158,22 @@ export async function sendDelivery(
   assertActive: () => Promise<void> = async () => {}
 ): Promise<SocialPublicationProviderResult> {
   assert(c.mode !== 'disabled' && c.mode === job.mode, 'MODE_CHANGED');
+  assert(!!job.sandboxPublication === !!c.sandboxLocale, 'DESTINATION_CHANGED');
+  if (c.sandboxLocale) {
+    assert(
+      checkPublicationCopy(job.message, true) ===
+        job.sandboxPublication?.locale,
+      'DESTINATION_CHANGED'
+    );
+  }
   const collection = media !== null && !Buffer.isBuffer(media);
+  if (job.sandboxPublication && !collection)
+    assert(
+      c.mode === 'live' &&
+        Buffer.isBuffer(media) &&
+        digest(media) === job.mediaDerivedHash,
+      'MEDIA_CHANGED'
+    );
   assert(
     job.publicationFormat !== 'image_collection' ||
       (collection && job.feedId.endsWith(':linkedin')),
@@ -190,17 +234,9 @@ export async function sendDelivery(
   }
   if (job.feedId.endsWith(':facebook')) {
     assert(!collection, 'FORMAT_UNAVAILABLE');
-    let body: URLSearchParams | FormData;
-    if (media) {
-      body = new FormData();
-      body.set(
-        'source',
-        new Blob([new Uint8Array(media)], { type: 'image/jpeg' }),
-        'publication.jpg'
-      );
-      body.set('caption', job.message);
-      body.set('alt_text_custom', job.mediaAlt || '');
-    } else body = new URLSearchParams({ message: job.message });
+    const body = media
+      ? facebookPhoto(media, job)
+      : new URLSearchParams({ message: job.message });
     const { data } = await ownedCall(
       `${c.facebook.graphBaseUrl}/${encodeURIComponent(job.accountId)}/${media ? 'photos' : 'feed'}`,
       {

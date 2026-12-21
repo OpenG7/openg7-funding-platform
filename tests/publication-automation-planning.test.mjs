@@ -9,6 +9,11 @@ import {
 } from '../dist/apps/funding-api/src/publication-automation/planning.js';
 import { sourceMessage } from '../dist/apps/funding-api/src/publication-automation/sources.js';
 import { PublicationAutomationError } from '../dist/apps/funding-api/src/publication-automation/policy.js';
+import {
+  editorialBudget,
+  publicationCopy,
+  sandboxSignatures
+} from '../dist/apps/funding-api/src/publication-automation/sandbox-publication.js';
 
 const feed = {
   id: 'openg7:facebook',
@@ -241,6 +246,7 @@ function preparationDb({
         ...candidate,
         publication_format: 'collective_text',
         name: candidate.name ?? facts.sponsor_company_name,
+        render_budget: Number(sql.match(/(\d+) AS render_budget/)[1]),
         source_fingerprint_material: JSON.stringify(candidate)
       }));
     if (
@@ -645,6 +651,34 @@ test('repair preview defaults to the pool and stays read only with a stable vers
     db.calls.every((c) => c.owner === 'pool' && c.sql.startsWith('SELECT ')),
     true
   );
+});
+
+test('repair uses the saved trial language through candidate, batch, slot and edit checks', async () => {
+  const { db, row, replacement } = repairDb({ slotCapacity: 3 });
+  const edits = [];
+  const ctx = context(db, async (input) => {
+    edits.push(input);
+    return { id: row.id };
+  });
+  const ordinary = await repairPreview(ctx, row.id);
+  replacement.body += 'x'.repeat(
+    editorialBudget('en') - ordinary.message.length
+  );
+  ctx.feeds = async () => [
+    { ...feed, sandboxLocale: 'fr-CA', sandboxSignatures }
+  ];
+  assert.equal(await repairPreview(ctx, row.id), null);
+  row.message = publicationCopy('Previous trial', true, 'en');
+  const proposal = await repairPreview(ctx, row.id);
+  assert.equal(proposal.message.length, 2900);
+  assert.ok(proposal.message.endsWith('\n\n' + sandboxSignatures.en));
+  await repair(ctx, row.id, proposal.version, 'reviewer');
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].message, proposal.message);
+  assert.equal(edits[0].publicationLocale, 'en');
+  assert.equal(edits[0].mediaId, null);
+  replacement.body += 'x';
+  assert.equal(await repairPreview(ctx, row.id), null);
 });
 
 test('repair preview excludes legacy and externally uncertain deliveries without proposing a resend', async () => {

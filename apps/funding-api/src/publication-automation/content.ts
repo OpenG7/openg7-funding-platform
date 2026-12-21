@@ -3,11 +3,13 @@ import {
   isValidPublicationMessage,
   missingPublicationRecognitionSources,
   type PublicationFeedId,
+  type PublicationLocale,
   type PublicationRecognitionSource
 } from '../../../../packages/funding-core/src/index.js';
 
 import { editorialMessage } from './editorial-profiles.js';
 import { assert } from './policy.js';
+import { editorialBudget } from './sandbox-publication.js';
 import type { Db, Source } from './sources.js';
 
 async function recognitionSources(
@@ -36,7 +38,8 @@ async function recognitionSources(
 export async function composeSponsorshipContent(
   db: Db,
   feedId: PublicationFeedId,
-  sources: readonly Source[]
+  sources: readonly Source[],
+  locale?: PublicationLocale
 ): Promise<string> {
   const recognition = await recognitionSources(db, sources);
   const message = composePublicationRecognition(recognition);
@@ -53,6 +56,7 @@ export async function composeSponsorshipContent(
   );
   // Editorial preferences must never replace protected source blocks.
   return isValidPublicationMessage(transformed) &&
+    transformed.length <= editorialBudget(locale) &&
     !missingPublicationRecognitionSources(transformed, recognition).length
     ? transformed
     : message;

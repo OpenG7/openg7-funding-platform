@@ -3,10 +3,13 @@ import type { PoolClient } from 'pg';
 import {
   publicationFormatCapability,
   selectPublicationRecognitionSources,
+  type PublicationLocale,
   type PublicationRecognitionSource
 } from '../../../packages/funding-core/src/index.js';
 
 import { publicationDraftFormatSql } from './fund-publication-draft-obligations.persistence.js';
+import { editorialBudget } from './publication-automation/sandbox-publication.js';
+import { loadSocialPublicationConfig } from './social-publication.service.js';
 
 interface MembershipSource {
   readonly id: string;
@@ -21,6 +24,7 @@ interface MembershipSource {
   readonly batch_capacity: number | null;
   readonly publication_format: string;
   readonly batch_format: string | null;
+  readonly saved_locale?: string | null;
 }
 
 export interface PublicationMembershipChange {
@@ -33,7 +37,9 @@ export interface PublicationMembershipChange {
 /** Parent locks and the membership mutation must share the caller's transaction. */
 export async function publicationMembershipFits(
   db: Pick<PoolClient, 'query'>,
-  change: PublicationMembershipChange
+  change: PublicationMembershipChange,
+  sandboxLocale: PublicationLocale | null = loadSocialPublicationConfig()
+    .sandboxLocale ?? null
 ): Promise<boolean> {
   const parent = change.slotId
     ? await db.query<{ capacity: number }>(
@@ -57,6 +63,14 @@ export async function publicationMembershipFits(
         d.batch_id::text,b.capacity AS batch_capacity,${publicationDraftFormatSql()} AS publication_format,
         CASE WHEN $1::uuid IS NOT NULL THEN (SELECT target.publication_format FROM sponsor_publication_batches target WHERE target.id=$1::uuid)
           ELSE b.publication_format END AS batch_format
+        ${
+          sandboxLocale
+            ? `,(SELECT delivery.media_snapshot->>'sandboxLocale' FROM publication_deliveries delivery
+          WHERE delivery.batch_id=COALESCE($1::uuid,d.batch_id)
+            AND delivery.mode='live' AND delivery.status<>'cancelled' AND NOT delivery.auto_managed
+          ORDER BY delivery.updated_at DESC,delivery.id LIMIT 1) AS saved_locale`
+            : ''
+        }
        FROM sponsor_publication_drafts d
        JOIN fund_contributions c ON c.id=d.contribution_id
        LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id
@@ -118,7 +132,13 @@ export async function publicationMembershipFits(
       body: member.body,
       disclosureText: member.disclosure_text
     }));
+    const saved = first.saved_locale;
+    const locale =
+      sandboxLocale && (saved === 'en' || saved === 'fr-CA')
+        ? saved
+        : sandboxLocale;
     const selected = selectPublicationRecognitionSources({
+      budget: editorialBudget(locale ?? undefined),
       existingSources: sources,
       candidates: [],
       capacity: change.batchId ? capacity : (first.batch_capacity ?? capacity)

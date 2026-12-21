@@ -7,6 +7,7 @@ import sharp from 'sharp';
 
 import { composePublicationRecognition } from '../../dist/packages/funding-core/src/index.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+import { sandboxSignatures } from '../../dist/apps/funding-api/src/publication-automation/sandbox-publication.js';
 import { updateSponsorMediaUsage } from '../../dist/apps/funding-api/src/sponsor-media-usage.repository.js';
 import { getModerationContent } from '../../dist/apps/funding-api/src/moderation/repository.js';
 import { withPostgresTransaction } from '../../dist/apps/funding-api/src/postgres-transaction.js';
@@ -141,8 +142,8 @@ test(
         0,
         'Provider HTTP must not retain a database transaction.'
       );
-      assert(init.body instanceof FormData);
-      const source = init.body.get('source');
+      const form = await new Request(url, init).formData();
+      const source = form.get('source');
       assert(source instanceof Blob);
       assert.equal(source.type, 'image/jpeg');
       const bytes = Buffer.from(await source.arrayBuffer());
@@ -150,7 +151,7 @@ test(
       posts.push({
         bytes,
         hash: sha256(bytes),
-        caption: init.body.get('caption'),
+        caption: form.get('caption'),
         acknowledgement
       });
       await afterPost?.();
@@ -167,6 +168,7 @@ test(
       count,
       {
         beforeCompose,
+        trialLocale,
         deferPhotoSelection = false,
         sourceMedia = false,
         reset = true,
@@ -175,6 +177,8 @@ test(
       } = {}
     ) {
       feedId = `openg20:${channel}`;
+      env.FUNDING_PLATFORM_ENV = trialLocale ? 'development' : 'production';
+      env.FUNDING_SANDBOX_PUBLICATION_ENABLED = trialLocale ? 'true' : 'false';
       if (reset) {
         await pool.query(
           'TRUNCATE fund_contributions,publication_deliveries,sponsor_publication_drafts,sponsor_publication_batches,publication_slots,admin_audit_log CASCADE'
@@ -331,6 +335,7 @@ test(
         {
           action: 'compose',
           feedId,
+          ...(trialLocale && { publicationLocale: trialLocale }),
           kind: 'sponsorship',
           batchId,
           message,
@@ -338,7 +343,7 @@ test(
           publicationFormat: format,
           ...(sourceMedia ? { mediaId: people[0].assetId } : {}),
           photoSelections:
-            deferPhotoSelection || sourceMedia
+            deferPhotoSelection || sourceMedia || trialLocale
               ? []
               : people.map((person) => ({
                   contributionId: person.contributionId,
@@ -367,8 +372,17 @@ test(
         assert.equal(draft.media_id, null);
         assert.equal(draft.media_snapshot.kind, 'derived');
         assert.equal(draft.media_snapshot.id, id);
-        assert.equal(draft.media_snapshot.sources.length, count);
+        assert.equal(
+          draft.media_snapshot.sources.length,
+          trialLocale ? 0 : count
+        );
       }
+      assert.equal(
+        draft.message,
+        trialLocale
+          ? message + '\n\n' + sandboxSignatures[trialLocale]
+          : message
+      );
       const preview = await service.imagePreview(id, draft.version);
       assert.equal(
         preview.sha256,
@@ -420,6 +434,115 @@ test(
       };
     }
 
+    for (const channel of ['facebook', 'linkedin']) {
+      for (const [format, count, trialLocale] of [
+        ['individual_text', 1, 'fr-CA'],
+        ['collective_text', 2, 'en']
+      ]) {
+        await t.test(
+          `Sandbox ${channel} ${format} sends the reviewed text and JPEG and preserves the evidence`,
+          async () => {
+            const f = await fixture(format, count, { channel, trialLocale });
+            const state = await service.state(pool, { deliveryId: f.id });
+            const saved = state.deliveries.find((item) => item.id === f.id);
+            assert.equal(saved.sandboxPublication.locale, trialLocale);
+            assert.equal(saved.message, f.draft.message);
+            assert.equal(saved.mediaDerivedHash, f.preview.sha256);
+            assert.equal(saved.mediaId, f.id);
+            assert.equal(saved.message.split('🐉').length, 2);
+            assert(!saved.sandboxPublication.editorialMessage.includes('🐉'));
+            assert.equal(
+              f.draft.media_snapshot.hash,
+              'ecb5340c6594bfcc65d8cf02679bdfb38222dad78e1a76a84c248ac115ead8a2'
+            );
+            if (channel === 'linkedin') {
+              imageStatus = 'PROCESSING';
+              await service.tick(f.due);
+              assert.equal(posts.length, 0);
+              assert.equal((await row(f.id)).status, 'approved');
+              assert.equal(uploaded.size, 1);
+              // Move only the disposable account's cooldown past the database clock.
+              await pool.query(
+                "UPDATE publication_account_leases SET next_dispatch_at=clock_timestamp()-INTERVAL '1 second' WHERE delivery_id IS NULL"
+              );
+              imageStatus = 'AVAILABLE';
+            }
+            await service.tick(new Date(f.due.getTime() + 300000));
+            assert.equal((await row(f.id)).status, 'published');
+            assert.equal(posts.length, 1);
+            if (channel === 'facebook') {
+              assert.equal(posts[0].caption, saved.message);
+              assert.equal(posts[0].hash, f.preview.sha256);
+            } else {
+              assert.equal(posts[0].payload.commentary, saved.message);
+              assert.equal(uploaded.size, 1);
+              assert.equal(
+                sha256(uploaded.get(posts[0].payload.content.media.id)),
+                f.preview.sha256
+              );
+            }
+            const evidence = (
+              await pool.query(
+                'SELECT message,media_snapshot FROM sponsorship_fulfilment_evidence WHERE delivery_id=$1',
+                [f.id]
+              )
+            ).rows;
+            assert.equal(evidence.length, count);
+            for (const item of evidence) {
+              assert.equal(item.message, saved.message);
+              assert.deepEqual(item.media_snapshot, f.draft.media_snapshot);
+            }
+          }
+        );
+      }
+    }
+    await t.test(
+      'a former source photo stays previewable but requires a new trial draft',
+      async () => {
+        const f = await fixture('individual_text', 1, { sourceMedia: true });
+        const saved = await row(f.id);
+        env.FUNDING_PLATFORM_ENV = 'test';
+        env.FUNDING_SANDBOX_PUBLICATION_ENABLED = 'true';
+        const historical = await service.imagePreview(f.id, saved.version);
+        assert.equal(historical.sha256, f.preview.sha256);
+        await service.command(
+          {
+            action: 'edit',
+            id: f.id,
+            version: saved.version,
+            message: saved.message,
+            scheduledAt: saved.scheduled_at.toISOString(),
+            mediaId: null
+          },
+          actor
+        );
+        const updated = await row(f.id);
+        assert.equal(updated.status, 'draft');
+        assert.equal(updated.approved_at, null);
+        assert.equal(updated.media_id, null);
+        assert.equal(updated.media_snapshot.sandboxLocale, 'fr-CA');
+        assert.equal(
+          updated.message,
+          saved.message + '\n\n' + sandboxSignatures['fr-CA']
+        );
+        assert.notEqual(
+          (await service.imagePreview(f.id, updated.version)).sha256,
+          historical.sha256
+        );
+        assert.equal(posts.length, 0);
+      }
+    );
+    await t.test(
+      'an approved Sandbox post cannot be dispatched after a switch to production',
+      async () => {
+        const f = await fixture('individual_text', 1, { trialLocale: 'fr-CA' });
+        env.FUNDING_PLATFORM_ENV = 'production';
+        env.FUNDING_SANDBOX_PUBLICATION_ENABLED = 'false';
+        await service.tick(f.due);
+        assert.equal(posts.length, 0);
+        assert.equal((await row(f.id)).status, 'blocked');
+      }
+    );
     await t.test(
       'eight distinct portraits create eight jobs and eight exact individual proofs',
       async () => {

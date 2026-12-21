@@ -14,6 +14,7 @@ import type {
 import type { SponsorMediaStorage } from '../sponsor-media-storage.js';
 
 import type { Media } from './media.js';
+import { savedSandboxCopy } from './sandbox-publication.js';
 import type { DerivedPublicationMedia } from './visuals.js';
 import type { Db, Source } from './sources.js';
 
@@ -103,12 +104,21 @@ export interface PublicationDeliveryWorkerContext
   guardEligibility(): Promise<void>;
 }
 
-export const publicDelivery = (r: DeliveryRow): PublicationDelivery => ({
+export const publicDelivery = (
+  r: DeliveryRow,
+  feed?: PublicationFeed
+): PublicationDelivery => ({
   id: r.id,
   feedId: r.feed_id,
   kind: r.kind,
   batchId: r.batch_id,
   message: r.message,
+  ...(r.mode === 'live' &&
+    (feed?.sandboxSignatures ||
+      (r.media_snapshot?.kind === 'derived' &&
+        r.media_snapshot.sandboxLocale)) && {
+      sandboxPublication: savedSandboxCopy(r.message)
+    }),
   scheduledAt: r.scheduled_at.toISOString(),
   mediaId: r.media_id ?? (r.media_snapshot?.kind === 'derived' ? r.id : null),
   publicationFormat: r.publication_format ?? 'collective_text',
