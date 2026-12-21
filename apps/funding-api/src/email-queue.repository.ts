@@ -12,10 +12,14 @@ import {
 
 export {
   getAdminEmailQueueMessageById,
+  listEmailFailuresForAttention,
   listAdminEmailQueue,
   getEmailQueueStatus
 } from './email-queue-read.repository.js';
-export type { EmailQueueStatus } from './email-queue-read.repository.js';
+export type {
+  EmailQueueStatus,
+  EmailAttentionRecord
+} from './email-queue-read.repository.js';
 
 export interface EmailQueueInsertInput {
   readonly templateKey: string;

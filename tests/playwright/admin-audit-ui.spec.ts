@@ -371,3 +371,60 @@ test('audit distinguishes loading, failure, empty journal and a direct entry lin
   );
   expect(queries).toContain(`?entryId=${entries[20].id}`);
 });
+
+for (const status of [401, 403]) {
+  test(`audit discards rows, search and open inspection after a ${status} refusal`, async ({
+    page
+  }) => {
+    const { options, queries } = await fixtures(page);
+    const audit = page.locator('[data-og7="admin-audit"]');
+    const row = audit.locator('[data-og7="audit-entry"]').first();
+    const refresh = audit.getByRole('button', {
+      name: 'Actualiser',
+      exact: true
+    });
+    if (status === 401) {
+      await page.route('**/api/admin/auth/current', (route) =>
+        options.status === 401
+          ? route.fulfill({ status: 401, json: {} })
+          : route.fallback()
+      );
+    }
+    await page.goto('/admin/fundraiser/audit');
+    await expect(row).toBeVisible();
+    await audit.getByRole('searchbox').fill('Fixture 1');
+    await page.evaluate(() => {
+      history.pushState(
+        {},
+        '',
+        location.pathname + '?returnTo=/admin/fundraiser/attention'
+      );
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page.locator('[data-og7="return-to-attention"]')).toHaveCount(
+      1
+    );
+    await expect(audit.getByRole('searchbox')).toHaveValue('Fixture 1');
+    expect(queries).toEqual(['']);
+    options.status = 503;
+    await refresh.click();
+    await expect(audit.getByRole('alert')).toBeVisible();
+    await expect(row).toBeVisible();
+    let release!: () => void;
+    options.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    options.status = status;
+    await refresh.click();
+    await row.getByRole('button').click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    release();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    if (status === 401) await expect(page).toHaveURL(/\/admin\/login\?/);
+    else {
+      await expect(audit.getByRole('searchbox')).toHaveValue('');
+      await expect(audit.getByRole('alert')).toBeVisible();
+    }
+  });
+}

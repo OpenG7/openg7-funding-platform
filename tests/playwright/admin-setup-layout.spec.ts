@@ -909,3 +909,74 @@ test('a Stripe incident opens the filtered work queue and the entire guide stays
   await expect(guide).toBeFocused();
   expect(data.writes).toBe(0);
 });
+
+test('setup keeps section navigation local and removes owner data on a reused route', async ({
+  page
+}) => {
+  const fixture = setupFixture();
+  const cockpit = cockpitFixtures();
+  const reads: string[] = [];
+  let role = 'owner';
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/current'))
+      return route.fulfill({
+        json: {
+          id: role,
+          sessionId: role + '-session',
+          role,
+          displayName: role,
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      });
+    if (path.endsWith('/setup-status')) {
+      reads.push('setup');
+      return route.fulfill({
+        json: {
+          ...fixture,
+          email: { ...fixture.email, failed_count: 0, uncertain_count: 2 }
+        }
+      });
+    }
+    if (
+      path.endsWith('/cockpit/systems') ||
+      path.endsWith('/cockpit/activity')
+    ) {
+      const kind = path.endsWith('/systems') ? 'systems' : 'activity';
+      reads.push(kind);
+      return route.fulfill({ json: cockpit[kind] });
+    }
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const visit = (section: string) =>
+    page.evaluate((section) => {
+      history.pushState({}, '', location.pathname + '?section=' + section);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, section);
+  await page.goto('/admin/fundraiser/setup?section=email');
+  await expect(page.locator('#setup-email')).toBeFocused();
+  await expect(
+    page.locator('[data-og7="setup-uncertain-count"] strong')
+  ).toHaveText('2');
+  await expect(recommendation(page)).toContainText(
+    'Vérifier la livraison des courriels'
+  );
+  await expect(recommendation(page).getByRole('link')).toHaveAttribute(
+    'href',
+    '/admin/fundraiser/email-queue?status=uncertain'
+  );
+  await expect.poll(() => reads.length).toBe(3);
+  await visit('queue');
+  await expect(page.locator('#setup-queue')).toBeFocused();
+  const email = page.getByRole('textbox', {
+    name: 'Courriel de test',
+    exact: true
+  });
+  await expect(email).toHaveValue(fixture.email.admin_notification_email!);
+  role = 'reader';
+  await visit('database');
+  await expect(root(page)).toHaveCount(0);
+  await expect(email).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('réservés au propriétaire');
+  expect(reads.sort()).toEqual(['activity', 'setup', 'systems']);
+});

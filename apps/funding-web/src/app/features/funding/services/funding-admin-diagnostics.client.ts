@@ -99,7 +99,10 @@ export class FundingAdminDiagnosticsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin audit log could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin audit log could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminAuditLogResponse;

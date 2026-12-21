@@ -57,10 +57,14 @@ export {
 
 export {
   getAdminEmailQueueMessageById,
+  listEmailFailuresForAttention,
   getEmailQueueStatus,
   listAdminEmailQueue
 } from './email-queue.repository.js';
-export type { EmailQueueStatus } from './email-queue.repository.js';
+export type {
+  EmailQueueStatus,
+  EmailAttentionRecord
+} from './email-queue.repository.js';
 export type { SponsorshipReviewReminderEmailItem } from './services/email/index.js';
 
 /** Project an existing queued message without retrying or creating another one. */

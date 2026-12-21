@@ -23,14 +23,16 @@ export interface AdminEmailQueuePorts {
   t(key: string, params?: Record<string, unknown>): string;
   confirm(message: string, detail: string): Promise<boolean>;
   onAccessDenied?(status: 401 | 403): void;
-  accessRevision?(): number;
+  current(): boolean;
+  canRecover(): boolean;
 }
 
 /** Queue consultation and confirmed recovery; navigation and inspection belong to the page. */
 export class AdminEmailQueueController {
   readonly targetId = signal<string | undefined>(undefined);
   readonly state = signal<EmailQueueLoadState>('idle');
-  readonly errorMessage;
+  readonly errorMessage = signal('');
+  readonly stale = computed(() => !!this.queue() && !!this.errorMessage());
   readonly queue = signal<AdminEmailQueueResponse | null>(null);
   readonly statusFilter = signal<EmailQueueStatusFilter>('all');
   readonly search = signal('');
@@ -50,12 +52,21 @@ export class AdminEmailQueueController {
   private readonly activeRetries = new Set<string>();
   private readonly uncertainRetries = new Set<string>();
   private readonly retryRequestIds = new Map<string, string>();
-  private readonly accessRevision: number | undefined;
 
-  constructor(private readonly ports: AdminEmailQueuePorts) {
-    this.accessRevision = ports.accessRevision?.();
-    this.errorMessage = signal(
-      ports.t('admin.messages.impossible_de_charger_la_file_courriel')
+  constructor(private readonly ports: AdminEmailQueuePorts) {}
+
+  canRetry(message: AdminEmailQueueMessageRecord): boolean {
+    // An interrupted POST must first be checked with an exact GET, even if that check previously failed.
+    return (
+      this.ports.canRecover() &&
+      (message.status === 'queued' || message.status === 'failed') &&
+      (!this.stale() || this.uncertainRetries.has(message.id))
+    );
+  }
+
+  canReconcile(message: AdminEmailQueueMessageRecord): boolean {
+    return (
+      this.ports.canRecover() && message.status === 'uncertain' && !this.stale()
     );
   }
 
@@ -64,6 +75,7 @@ export class AdminEmailQueueController {
     this.scope++;
     this.requestGeneration++;
     this.targetId.set(messageId);
+    this.errorMessage.set('');
     this.queue.set(null);
     this.state.set('idle');
     this.search.set('');
@@ -78,21 +90,16 @@ export class AdminEmailQueueController {
     this.requestGeneration++;
   }
 
-  notifyAccessChanged(): void {
-    this.setTarget(undefined);
-    this.activeRetries.clear();
-    this.uncertainRetries.clear();
-    this.retryRequestIds.clear();
-  }
-
   async loadEmailQueue(): Promise<void> {
-    if (this.disposed) return;
+    if (this.disposed || !this.ports.current()) return;
     const generation = ++this.requestGeneration;
     this.state.set('loading');
+    const status = this.statusFilter();
     try {
       const result = await this.ports.admin.getEmailQueue(
         this.ports.token(),
-        this.targetId()
+        this.targetId(),
+        this.targetId() || status === 'all' ? undefined : status
       );
       if (!this.currentRequest(generation)) return;
       this.queue.set(result);
@@ -109,15 +116,12 @@ export class AdminEmailQueueController {
   async retryMessage(message: AdminEmailQueueMessageRecord): Promise<void> {
     if (
       this.disposed ||
+      !this.ports.current() ||
+      !this.canRetry(message) ||
       (this.targetId() && this.targetId() !== message.id) ||
-      message.status === 'sent' ||
-      message.status === 'uncertain' ||
-      message.status === 'sending' ||
       this.activeRetries.has(message.id) ||
       this.messages().some(
-        (current) =>
-          current.id === message.id &&
-          ['sent', 'sending', 'uncertain'].includes(current.status)
+        (current) => current.id === message.id && !this.canRetry(current)
       )
     )
       return;
@@ -135,12 +139,8 @@ export class AdminEmailQueueController {
           this.setRetryState(message.id, 'error');
           return;
         }
-        this.uncertainRetries.delete(message.id);
-        if (
-          current.status === 'sent' ||
-          current.status === 'sending' ||
-          current.status === 'uncertain'
-        ) {
+        if (!this.canRetry(current)) {
+          this.uncertainRetries.delete(message.id);
           this.setRetryState(
             message.id,
             current.status === 'sent' ? 'sent' : 'idle'
@@ -166,10 +166,9 @@ export class AdminEmailQueueController {
       if (!this.currentScope(scope)) return;
       if (
         !confirmed ||
+        !this.canRetry(candidate) ||
         this.messages().some(
-          (current) =>
-            current.id === message.id &&
-            ['sent', 'sending', 'uncertain'].includes(current.status)
+          (current) => current.id === message.id && !this.canRetry(current)
         )
       ) {
         this.setRetryState(message.id, 'idle');
@@ -230,7 +229,8 @@ export class AdminEmailQueueController {
   ): Promise<void> {
     if (
       this.disposed ||
-      message.status !== 'uncertain' ||
+      !this.ports.current() ||
+      !this.canReconcile(message) ||
       this.activeRetries.has(message.id) ||
       (this.targetId() && this.targetId() !== message.id)
     )
@@ -256,7 +256,7 @@ export class AdminEmailQueueController {
         `${message.id} ? ${evidenceReference}`
       );
       if (!this.currentScope(scope)) return;
-      if (!confirmed) {
+      if (!confirmed || !this.canReconcile(message)) {
         this.setRetryState(message.id, 'idle');
         return;
       }
@@ -326,8 +326,9 @@ export class AdminEmailQueueController {
               )
             }
       );
-      this.state.set('ready');
-      this.errorMessage.set('');
+      // A single receipt only refreshes its own row, never the rest of a stale list.
+      if (this.targetId() || !previous) this.errorMessage.set('');
+      this.state.set(this.stale() ? 'error' : 'ready');
       return message;
     } catch (error) {
       if (this.currentRequest(generation)) {
@@ -360,7 +361,7 @@ export class AdminEmailQueueController {
   }
 
   private messageFromError(error: unknown): string {
-    return error instanceof Error
+    return error instanceof Error && error.message
       ? error.message
       : this.ports.t('admin.messages.operation_admin_impossible');
   }
@@ -371,7 +372,10 @@ export class AdminEmailQueueController {
       (error.status !== 401 && error.status !== 403)
     )
       return false;
-    this.notifyAccessChanged();
+    // Keep the route scope and unresolved retry UUIDs for this session.
+    const status = this.statusFilter();
+    this.setTarget(this.targetId());
+    if (!this.targetId()) this.statusFilter.set(status);
     this.state.set('error');
     this.errorMessage.set(
       this.ports.t(
@@ -385,18 +389,14 @@ export class AdminEmailQueueController {
   }
 
   private currentScope(scope: number): boolean {
-    return !this.disposed && scope === this.scope && this.sameAccess();
+    return !this.disposed && scope === this.scope && this.ports.current();
   }
 
   private currentRequest(generation: number): boolean {
     return (
       !this.disposed &&
       generation === this.requestGeneration &&
-      this.sameAccess()
+      this.ports.current()
     );
-  }
-
-  private sameAccess(): boolean {
-    return this.accessRevision === this.ports.accessRevision?.();
   }
 }

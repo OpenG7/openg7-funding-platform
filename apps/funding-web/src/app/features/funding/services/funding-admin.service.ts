@@ -62,6 +62,7 @@ import type {
   AdminEmailQueueRetryRequest,
   AdminEmailDeliveryReconcileRequest,
   AdminEmailQueueMessageRecord,
+  AdminEmailQueueMessageStatus,
   AdminEmailQueueRetryResult,
   AdminEmailTestRequest,
   AdminEmailTestResult,
@@ -243,6 +244,14 @@ export class FundingAdminService {
   readonly activeSessionKeys = computed(() => {
     const key = this.identityKey();
     return this.hasValidAdminSession() ? [key] : [];
+  });
+  readonly canUseOperatorActions = computed(() => {
+    this.sessionGeneration();
+    const identity = this.identity();
+    return identity
+      ? ['operator', 'owner'].includes(identity.role) &&
+          this.hasValidAdminSession()
+      : this.session.hasTokenSession();
   });
   readonly canUseOwnerActions = computed(() => {
     this.sessionGeneration();
@@ -619,6 +628,10 @@ export class FundingAdminService {
     });
   }
 
+  captureSession(): () => boolean {
+    return this.session.captureSession();
+  }
+
   getSavedAdminToken(): string {
     return this.session.getSavedAdminToken();
   }
@@ -636,11 +649,7 @@ export class FundingAdminService {
   }
 
   canManagePublicationCalendar(): boolean {
-    this.sessionGeneration();
-    const identity = this.identity();
-    return identity
-      ? ['operator', 'owner'].includes(identity.role)
-      : this.session.hasTokenSession();
+    return this.canUseOperatorActions();
   }
 
   signIn(token: string): Promise<AdminSessionResponse> {
@@ -764,8 +773,12 @@ export class FundingAdminService {
     return this.operationsClient.getEmailTest(token, requestId);
   }
 
-  getEmailQueue(token: string, id?: string): Promise<AdminEmailQueueResponse> {
-    return this.operationsClient.getEmailQueue(token, id);
+  getEmailQueue(
+    token: string,
+    id?: string,
+    status?: AdminEmailQueueMessageStatus
+  ): Promise<AdminEmailQueueResponse> {
+    return this.operationsClient.getEmailQueue(token, id, status);
   }
 
   retryEmailQueueMessage(

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readSystemObservation } from '../../dist/apps/funding-api/src/admin-cockpit/systems.js';
 import { once } from 'node:events';
 import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -188,7 +189,9 @@ test(
     assert.equal(scopedQueue.summary.uncertain_count, 2);
     const queueStatus = await getEmailQueueStatus(db.pool);
     assert.equal(queueStatus.queuedCount, 1);
-    assert.equal(queueStatus.failedCount, 2);
+    assert.equal(queueStatus.failedCount, 0);
+    assert.equal(queueStatus.uncertainCount, 2);
+    assert.equal((await readSystemObservation(db.pool, 'email')).issues, 2);
     assert.doesNotMatch(JSON.stringify(scopedQueue), /Private synthetic body/);
   }
 );

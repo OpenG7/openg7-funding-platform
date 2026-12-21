@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import type { AdminSessionResponse } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { resolveFundingApiBaseUrl } from './funding-api-base-url.js';
 
 const sessionTokenStorageKey = 'openg7-admin-session-token';
@@ -150,10 +151,11 @@ export class FundingAdminSession {
     this.clearAdminSession();
   }
   async accessAccounts(): Promise<AdminAccessResponse> {
+    const current = this.captureSession();
     const response = await fetch(`${this.apiBaseUrl}/admin/access`, {
       cache: 'no-store'
     });
-    if (!response.ok) await this.accessError(response);
+    if (!response.ok) await this.accessError(response, current);
     return response.json();
   }
   async updateAccess(
@@ -161,15 +163,28 @@ export class FundingAdminSession {
       confirmation: string;
     }
   ): Promise<void> {
+    const current = this.captureSession();
     const response = await fetch(`${this.apiBaseUrl}/admin/access`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input)
     });
-    if (!response.ok) await this.accessError(response);
+    if (!response.ok) await this.accessError(response, current);
   }
-  async accessError(response: Response): Promise<never> {
-    if (response.status === 401) this.clearAdminSession();
+  /** A delayed denial belongs to the account, role and credential that issued the request. */
+  captureSession(token = this.getSavedAdminToken()): () => boolean {
+    const key = fundingAdminIdentityKey(this);
+    return () =>
+      key === fundingAdminIdentityKey(this) &&
+      !!token.trim() &&
+      token.trim() === this.getSavedAdminToken();
+  }
+
+  async accessError(
+    response: Response,
+    current: () => boolean
+  ): Promise<never> {
+    if (response.status === 401 && current()) this.clearAdminSession();
     const body = (await response.json().catch(() => ({}))) as { code?: string };
     throw new AdminDashboardRequestError(
       response.status,

@@ -7,6 +7,7 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
 export interface AdminSetupReadPorts {
   readonly admin: Pick<FundingAdminService, 'getSetupStatus'>;
   token(): string;
+  current(): boolean;
   t(key: string, params?: Record<string, unknown>): string;
   onAccessDenied(status: 401 | 403): void;
 }
@@ -22,17 +23,16 @@ export class AdminSetupReadController {
 
   constructor(private readonly ports: AdminSetupReadPorts) {}
 
-  async load(): Promise<AdminSetupStatusResponse | null> {
-    if (this.disposed) return null;
+  async load(refreshCockpit = true): Promise<AdminSetupStatusResponse | null> {
+    if (this.disposed || !this.ports.current()) return null;
     const generation = ++this.generation;
     this.state.set('loading');
-    this.setup.set(null);
     this.accessError.set('');
     try {
       const setup = await this.ports.admin.getSetupStatus(this.ports.token());
       if (!this.current(generation)) return null;
       this.setup.set(setup);
-      this.refreshKey.update((value) => value + 1);
+      if (refreshCockpit) this.refreshKey.update((value) => value + 1);
       this.state.set('ready');
       return setup;
     } catch (error) {
@@ -42,8 +42,10 @@ export class AdminSetupReadController {
         (error.status === 401 || error.status === 403)
       ) {
         this.rejectAccess(error.status);
+      } else {
+        this.setup.set(null);
+        this.state.set('error');
       }
-      this.state.set('error');
       return null;
     }
   }
@@ -52,6 +54,7 @@ export class AdminSetupReadController {
     if (this.disposed) return;
     ++this.generation;
     this.setup.set(null);
+    this.state.set('error');
     this.accessError.set(
       this.ports.t(
         status === 401
@@ -68,6 +71,8 @@ export class AdminSetupReadController {
   }
 
   private current(generation: number): boolean {
-    return !this.disposed && generation === this.generation;
+    return (
+      !this.disposed && generation === this.generation && this.ports.current()
+    );
   }
 }

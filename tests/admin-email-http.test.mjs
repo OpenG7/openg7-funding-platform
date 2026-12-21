@@ -490,6 +490,32 @@ for (const [url, id] of [
   });
 }
 
+test('queue GET accepts a single known status and rejects ambiguous scopes before reading', async () => {
+  for (const status of ['queued', 'sending', 'sent', 'failed', 'uncertain']) {
+    const h = fixture();
+    const { response } = await h.run({
+      method: 'GET',
+      url: '/api/admin/email-queue?status=' + status
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(h.values('list'), [{ id: undefined, status }]);
+  }
+  for (const query of [
+    'status=',
+    'status=other',
+    'status=failed&status=sent',
+    'messageId=x&status=failed'
+  ]) {
+    const h = fixture();
+    const { response } = await h.run({
+      method: 'GET',
+      url: '/admin/email-queue?' + query
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(h.names(), ['access', 'respond']);
+  }
+});
+
 test('email queue GET reports a failed database read without exposing the diagnostic', async () => {
   const h = fixture({ failureAt: 'list' });
   const { response } = await h.run({

@@ -525,3 +525,22 @@ test('projections preserve input snapshots and return consultation-only recommen
     tone: 'neutral'
   });
 });
+
+test('uncertain delivery alone requires reconciliation and takes priority over retry', () => {
+  const input = inputFixture();
+  input.setup.email.uncertain_count = 1;
+  assert.equal(projectReadiness(input.setup).queue, false);
+  assert.equal(projectRecommendation(input).key, 'emailUncertain');
+  assert.equal(
+    projectRecommendation(input).url,
+    '/admin/fundraiser/email-queue?status=uncertain'
+  );
+  input.setup.email.failed_count = 2;
+  assert.equal(projectRecommendation(input).key, 'emailUncertain');
+  input.setup.email.uncertain_count = 0;
+  assert.equal(projectRecommendation(input).key, 'emailFailures');
+  assert.equal(
+    projectRecommendation(input).url,
+    '/admin/fundraiser/email-queue?status=failed'
+  );
+});

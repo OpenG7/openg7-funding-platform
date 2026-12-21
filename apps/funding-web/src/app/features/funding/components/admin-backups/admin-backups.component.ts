@@ -5,10 +5,13 @@ import {
   ElementRef,
   Injector,
   NgZone,
+  type OnChanges,
+  type SimpleChanges,
   afterNextRender,
   computed,
   effect,
   inject,
+  input,
   signal,
   viewChild
 } from '@angular/core';
@@ -45,7 +48,8 @@ import { AdminBackupsController } from './admin-backups-controller.js';
     './admin-backups.component.css'
   ]
 })
-export class AdminBackupsComponent {
+export class AdminBackupsComponent implements OnChanges {
+  readonly refreshKey = input(0);
   private readonly admin = inject(FundingAdminService);
   private readonly confirmation = inject(AdminConfirmationService);
   private readonly i18n = inject(FundingI18nService);
@@ -67,7 +71,7 @@ export class AdminBackupsComponent {
       databaseBackups: (requestId, payload) =>
         this.admin.databaseBackups(requestId, payload)
     },
-    browser: createAdminBackupsBrowser(),
+    browser: createAdminBackupsBrowser(this.admin.identity()?.id),
     sessionGeneration: () => this.admin.sessionGeneration(),
     confirm: (message, target) => this.confirmation.confirm(message, target),
     cancelConfirmation: () => this.confirmation.answer(false),
@@ -140,6 +144,11 @@ export class AdminBackupsComponent {
       this.destroy.onDestroy(() => clearInterval(timer));
     });
   }
+  ngOnChanges(changes: SimpleChanges): void {
+    const key = changes['refreshKey'];
+    if (key && !key.firstChange) void this.controller.refresh(true);
+  }
+
   refresh(): Promise<void> {
     return this.controller.refresh();
   }

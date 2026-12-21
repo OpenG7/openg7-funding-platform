@@ -140,6 +140,12 @@ interface AdminNavigationGroup {
                       <span
                         class="action-count"
                         aria-hidden="true"
+                        [attr.title]="
+                          link.key === 'email'
+                            ? ('admin.emailDelivery.failedCount'
+                              | translate: { count })
+                            : null
+                        "
                         data-og7="nav-count"
                         [attr.data-og7-id]="link.key"
                         >{{ count }}</span
@@ -151,7 +157,10 @@ interface AdminNavigationGroup {
                       class="count-description"
                       [id]="'admin-count-' + link.key"
                       >{{
-                        'admin.dossier.actionCount' | translate: { count }
+                        (link.key === 'email'
+                          ? 'admin.emailDelivery.failedCount'
+                          : 'admin.dossier.actionCount'
+                        ) | translate: { count }
                       }}</span
                     >
                   }
@@ -206,11 +215,7 @@ export class AdminNavComponent implements OnInit {
   readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
-  readonly canOwn = computed(
-    () =>
-      this.admin.hasValidAdminSession() &&
-      (!this.admin.identity() || this.admin.identity()?.role === 'owner')
-  );
+  readonly canOwn = this.admin.canUseOwnerActions;
   readonly logoutFailed = signal(false);
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
@@ -362,7 +367,12 @@ export class AdminNavComponent implements OnInit {
       links: [
         { key: 'email', url: '/admin/fundraiser/email-queue', icon: 'email' },
         { key: 'audit', url: '/admin/fundraiser/audit', icon: 'audit' },
-        { key: 'settings', url: '/admin/fundraiser/setup', icon: 'settings' }
+        {
+          key: 'settings',
+          url: '/admin/fundraiser/setup',
+          icon: 'settings',
+          ownerOnly: true
+        }
       ]
     }
   ];

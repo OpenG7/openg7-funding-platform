@@ -132,25 +132,27 @@ retain their individual amounts/currencies.
 The [private CSV export](../operations/private-contributions-export.md) requires
 owner access and a confirmed, versioned selection. Expenses manage `fund_allocations`;
 see the [confirmation, version and amount contract](../funding-transparency.md#allocations-publiées-et-réalisations).
-Publications generate and moderate drafts for approved sponsorships;
-audit lists recent sensitive admin actions.
+Publications manage approved sponsors’ drafts. Audit lists 100 actions or one `entryId`.
 
-Owner-only `/admin/fundraiser/setup` uses cockpit observations and [idempotent SMTP tests](../email-smtp.md#admin-configuration-test).
-`GET /api/admin/setup-status` adds optional `identity`: `mode=oidc|token`, nullable
+Owners use `/admin/fundraiser/setup` for cockpit checks and [SMTP tests](../email-smtp.md#admin-configuration-test).
+`GET /api/admin/setup-status` may return `identity` with `mode=oidc|token`, nullable
 `issuer`/`callback_url`, booleans `client_id_configured`, `client_secret_configured`,
 `owner_bootstrap_configured`, `private_data_encryption_configured`, and `mfa_policy=amr|acr`.
-No secrets/subjects/claims; presence does not prove provider/MFA validity. Missing
-identity stays unknown; bootstrap=false allows existing owners. See [guided setup](../operations/admin-setup.md#guidage-oidc).
+No secrets, subjects, claims or MFA/health guarantees. Missing means unknown.
+Existing owners need no [bootstrap](../operations/admin-setup.md#guidage-oidc).
 
-`/admin/fundraiser/email-queue` lists queued, sending, sent, failed and `uncertain`
-messages. Uncertain delivery blocks automatic sends and ordinary retry
-(`409 EMAIL_DELIVERY_RECONCILIATION_REQUIRED`). Migration 033 is required.
-Manual retry accepts `{messageId, requestId?}`; new clients reuse their UUID after
-an unresolved response. The response includes `requestId` and `replayed`.
-Intent and claim commit before SMTP; a replay never sends again. Request reuse
-for a different actor/target returns `409 EMAIL_RETRY_REQUEST_CONFLICT`;
-unavailable finalization returns `503 EMAIL_RETRY_RESULT_UNAVAILABLE` with the
-intent retained for recovery. See [SMTP retry and evidence](../email-smtp.md).
+Setup `email.failed_count` excludes uncertain deliveries if `email.uncertain_count` exists.
+`/admin/fundraiser/email-queue` uses `GET /api/admin/email-queue`.
+It filters by `messageId` or `status` (queued, sending,
+sent, failed, uncertain) before limiting to 150 recent rows. Totals stay global.
+Invalid, repeated or combined status filters return 400.
+Uncertain delivery (migration 033) blocks automatic and manual retries
+(`409 EMAIL_DELIVERY_RECONCILIATION_REQUIRED`).
+Retry `{messageId, requestId?}` returns `requestId` and `replayed`.
+Reuse the UUID after a lost response. Intent and claim commit before SMTP.
+Replay never resends. Changed actor/target yields `409 EMAIL_RETRY_REQUEST_CONFLICT`.
+Failed finalization preserves intent for [recovery](../email-smtp.md)
+(`503 EMAIL_RETRY_RESULT_UNAVAILABLE`).
 Operators/owners reconcile evidence through `POST /api/admin/email-queue/reconcile`
 (also `/admin`): JSON `messageId` (UUID), `expectedUpdatedAt` (exact GET version),
 `confirmation=messageId`, `outcome=sent|not_sent` and non-secret `evidenceReference`

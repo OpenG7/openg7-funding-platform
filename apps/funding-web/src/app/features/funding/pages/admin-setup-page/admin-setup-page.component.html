@@ -1,244 +1,244 @@
-<openg7-admin-layout>
-  <section class="admin-content" data-og7="admin-setup">
-    <header
-      class="admin-topbar"
-      id="setup-overview"
-      tabindex="-1"
-      data-tour-anchor="overview"
-      [class.tour-target]="isTourAnchor('overview')"
-    >
-      <div>
-        <h1>{{ 'admin.setup.title' | translate }}</h1>
-        <p class="subtitle">{{ 'admin.setup.subtitle' | translate }}</p>
-      </div>
-      <div class="topbar-actions">
-        <button
-          class="admin-button secondary-button"
-          type="button"
-          (click)="startTour()"
-          [disabled]="!setup()"
-        >
-          {{ 'admin.legacy.guide' | translate }}
-        </button>
-        <button
-          type="button"
-          class="admin-button"
-          (click)="loadSetup()"
-          [disabled]="state() === 'loading' || testBusy()"
-        >
-          <openg7-admin-icon name="refresh" />
-          {{ 'admin.legacy.actualiser' | translate }}
-        </button>
-      </div>
-    </header>
-
-    <p class="state" *ngIf="state() === 'loading'" aria-live="polite">
-      {{ 'admin.legacy.verification_de_la_configuration' | translate }}
-    </p>
-    <p class="state state-error" *ngIf="state() === 'error'" aria-live="polite">
-      {{
-        'admin.legacy.impossible_de_charger_le_setup_admin_verifiez_la_session_admin_et'
-          | translate
-      }}
-    </p>
-
-    <p role="alert" *ngIf="accessError()">{{ accessError() }}</p>
-    <ng-container *ngIf="setup() as data">
-      <div class="environment-bar">
-        <span class="environment"
-          ><span class="environment-dot" aria-hidden="true"></span
-          >{{ 'admin.setup.environment' | translate }}
-          <strong>{{ data.environment }}</strong></span
-        >
-        <span
-          ><openg7-admin-icon name="clock" />{{
-            'admin.setup.updated' | translate
-          }}
-          <time [attr.datetime]="data.last_updated_at">{{
-            labels.dateLabel(data.last_updated_at)
-          }}</time></span
-        >
-      </div>
-      <nav
-        class="section-nav"
-        [attr.aria-label]="'admin.setup.sections' | translate"
-      >
-        <button
-          class="admin-button"
-          [attr.aria-current]="navSection() === 'readiness' ? 'location' : null"
-          type="button"
-          (click)="focusSection('readiness')"
-          [openg7AutomaticPrepare]="'setup-readiness'"
-          (automaticPrepare)="focusSection('readiness')"
-        >
-          <openg7-admin-icon name="dashboard" />{{
-            'admin.setup.overview' | translate
-          }}
-        </button>
-        <button
-          class="admin-button"
-          [attr.aria-current]="navSection() === 'identity' ? 'location' : null"
-          type="button"
-          (click)="focusSection('identity')"
-          [openg7AutomaticPrepare]="'setup-identity'"
-          (automaticPrepare)="focusSection('identity')"
-          data-og7="setup-identity-nav"
-        >
-          <openg7-admin-icon name="settings" />{{
-            'admin.identitySetup.nav' | translate
-          }}
-        </button>
-        <button
-          class="admin-button"
-          [attr.aria-current]="navSection() === 'stripe' ? 'location' : null"
-          type="button"
-          (click)="focusSection('stripe')"
-          [openg7AutomaticPrepare]="'setup-stripe'"
-          (automaticPrepare)="focusSection('stripe')"
-        >
-          <openg7-admin-icon name="cloud" />{{
-            'admin.setup.services' | translate
-          }}
-        </button>
-        <button
-          class="admin-button"
-          [attr.aria-current]="navSection() === 'env' ? 'location' : null"
-          type="button"
-          (click)="focusSection('env')"
-          [openg7AutomaticPrepare]="'setup-environment'"
-          (automaticPrepare)="focusSection('env')"
-        >
-          <openg7-admin-icon name="settings" />{{
-            'admin.legacy.configuration' | translate
-          }}
-        </button>
-        <button
-          class="admin-button"
-          type="button"
-          (click)="focusSection('backups')"
-          [openg7AutomaticPrepare]="'setup-backups'"
-          (automaticPrepare)="focusSection('backups')"
-          data-og7="setup-backups-nav"
-          [attr.aria-current]="navSection() === 'backups' ? 'location' : null"
-        >
-          <openg7-admin-icon name="audit" />{{
-            'admin.backups.nav' | translate
-          }}
-        </button>
-        <button
-          class="admin-button"
-          [attr.aria-current]="navSection() === 'activity' ? 'location' : null"
-          type="button"
-          (click)="focusSection('activity')"
-          [openg7AutomaticPrepare]="'setup-activity'"
-          (automaticPrepare)="focusSection('activity')"
-        >
-          <openg7-admin-icon name="clock" />{{
-            'admin.setup.activity' | translate
-          }}
-        </button>
-      </nav>
-      <openg7-admin-setup-readiness
-        [snapshot]="systems.data()"
-        [state]="systems.state()"
-        [stale]="systems.stale()"
-        [failed]="systems.failed()"
-        [now]="systems.clock()"
-        [operationalCount]="operationalCount()"
-        [tourTarget]="isTourAnchor('readiness')"
-        (refresh)="systems.load()"
-        (inspect)="inspectSystem($event)"
-      />
-      <openg7-admin-setup-recommendation
-        [recommendation]="recommendation()"
-        (inspect)="focusSection($event)"
-      />
-      <div id="setup-identity" tabindex="-1" data-tour-anchor="identity">
-        <openg7-admin-identity-setup
-          [status]="data.identity ?? null"
-          [databaseConfigured]="data.database.configured"
-          [databaseReachable]="data.database.reachable"
-          [tourTarget]="isTourAnchor('identity')"
-        />
-      </div>
-      <div class="workspace-grid">
-        <openg7-admin-setup-services
-          [setup]="data"
-          [readiness]="readiness()!"
-          [storageSystem]="storageSystem()"
-          [emailTest]="emailTest()"
-          [activeTourAnchor]="activeTourStep()?.anchor ?? null"
-          (emailChanged)="setTestEmail($event)"
-          (sendEmailTest)="sendEmailTest()"
-          (checkEmailTest)="checkEmailTest()"
-          (inspect)="focusSection($event)"
-        />
-        <aside
-          class="setup-sidebar"
-          [attr.aria-label]="'admin.setup.checklist' | translate"
-        >
-          <openg7-admin-setup-checklist
-            [items]="checklist()"
-            [completeCount]="checklistCount()"
-            (inspect)="focusSection($event)"
-          />
-          <div id="setup-activity" tabindex="-1">
-            <openg7-admin-cockpit-activity
-              [refreshLabel]="'admin.setup.refreshActivity' | translate"
-              [refreshKey]="refreshKey()"
-            />
-            <a
-              class="admin-button audit-link"
-              routerLink="/admin/fundraiser/audit"
-              >{{ 'admin.setup.openAudit' | translate
-              }}<openg7-admin-icon name="arrow"
-            /></a>
-          </div>
-        </aside>
-      </div>
-
-      <div id="setup-backups" tabindex="-1" class="admin-focus-target">
-        <openg7-admin-backups />
-      </div>
-
-      <openg7-admin-setup-environment
-        [setup]="data"
-        [tourTarget]="isTourAnchor('env')"
-      />
-    </ng-container>
-  </section>
-
-  <openg7-admin-drawer
-    [opened]="activeTourStep() !== null"
-    [title]="activeTourStep()?.title ?? ''"
-    [closeLabel]="'admin.legacy.fermer_le_guide' | translate"
-    [fixedFooter]="true"
-    (closed)="endTour()"
+<section class="admin-content" data-og7="admin-setup">
+  <header
+    class="admin-topbar"
+    id="setup-overview"
+    tabindex="-1"
+    data-tour-anchor="overview"
+    [class.tour-target]="isTourAnchor('overview')"
   >
-    @if (activeTourStep(); as step) {
-      <p class="eyebrow">
-        {{
-          'admin.legacy.etape_p0_p1'
-            | translate: { p0: tourIndex() + 1, p1: tourSteps.length }
-        }}
-      </p>
-      <p>{{ step.body }}</p>
-    }
-    <div adminDrawerFooter class="tour-actions">
+    <div>
+      <h1>{{ 'admin.setup.title' | translate }}</h1>
+      <p class="subtitle">{{ 'admin.setup.subtitle' | translate }}</p>
+    </div>
+    <div class="topbar-actions">
+      <button
+        class="admin-button secondary-button"
+        type="button"
+        (click)="startTour()"
+        [disabled]="!setup()"
+      >
+        {{ 'admin.legacy.guide' | translate }}
+      </button>
       <button
         type="button"
         class="admin-button"
-        (click)="previousTourStep()"
-        [disabled]="tourIndex() === 0"
+        (click)="loadSetup()"
+        [disabled]="state() === 'loading' || testBusy()"
       >
-        {{ 'admin.legacy.retour' | translate }}
-      </button>
-      <button type="button" class="admin-button" (click)="nextTourStep()">
-        {{
-          (isLastTourStep() ? 'admin.legacy.terminer' : 'admin.legacy.suivant')
-            | translate
-        }}
+        <openg7-admin-icon name="refresh" />
+        {{ 'admin.legacy.actualiser' | translate }}
       </button>
     </div>
-  </openg7-admin-drawer>
-</openg7-admin-layout>
+  </header>
+
+  <p class="state" *ngIf="state() === 'loading'" aria-live="polite">
+    {{ 'admin.legacy.verification_de_la_configuration' | translate }}
+  </p>
+  <p
+    class="state state-error"
+    *ngIf="state() === 'error' && !accessError()"
+    aria-live="polite"
+  >
+    {{
+      'admin.legacy.impossible_de_charger_le_setup_admin_verifiez_la_session_admin_et'
+        | translate
+    }}
+  </p>
+
+  <p role="alert" *ngIf="accessError()">{{ accessError() }}</p>
+  <ng-container *ngIf="setup() as data">
+    <div class="environment-bar">
+      <span class="environment"
+        ><span class="environment-dot" aria-hidden="true"></span
+        >{{ 'admin.setup.environment' | translate }}
+        <strong>{{ data.environment }}</strong></span
+      >
+      <span
+        ><openg7-admin-icon name="clock" />{{
+          'admin.setup.updated' | translate
+        }}
+        <time [attr.datetime]="data.last_updated_at">{{
+          labels.dateLabel(data.last_updated_at)
+        }}</time></span
+      >
+    </div>
+    <nav
+      class="section-nav"
+      [attr.aria-label]="'admin.setup.sections' | translate"
+    >
+      <button
+        class="admin-button"
+        [attr.aria-current]="navSection() === 'readiness' ? 'location' : null"
+        type="button"
+        (click)="focusSection('readiness')"
+        [openg7AutomaticPrepare]="'setup-readiness'"
+        (automaticPrepare)="focusSection('readiness')"
+      >
+        <openg7-admin-icon name="dashboard" />{{
+          'admin.setup.overview' | translate
+        }}
+      </button>
+      <button
+        class="admin-button"
+        [attr.aria-current]="navSection() === 'identity' ? 'location' : null"
+        type="button"
+        (click)="focusSection('identity')"
+        [openg7AutomaticPrepare]="'setup-identity'"
+        (automaticPrepare)="focusSection('identity')"
+        data-og7="setup-identity-nav"
+      >
+        <openg7-admin-icon name="settings" />{{
+          'admin.identitySetup.nav' | translate
+        }}
+      </button>
+      <button
+        class="admin-button"
+        [attr.aria-current]="navSection() === 'stripe' ? 'location' : null"
+        type="button"
+        (click)="focusSection('stripe')"
+        [openg7AutomaticPrepare]="'setup-stripe'"
+        (automaticPrepare)="focusSection('stripe')"
+      >
+        <openg7-admin-icon name="cloud" />{{
+          'admin.setup.services' | translate
+        }}
+      </button>
+      <button
+        class="admin-button"
+        [attr.aria-current]="navSection() === 'env' ? 'location' : null"
+        type="button"
+        (click)="focusSection('env')"
+        [openg7AutomaticPrepare]="'setup-environment'"
+        (automaticPrepare)="focusSection('env')"
+      >
+        <openg7-admin-icon name="settings" />{{
+          'admin.legacy.configuration' | translate
+        }}
+      </button>
+      <button
+        class="admin-button"
+        type="button"
+        (click)="focusSection('backups')"
+        [openg7AutomaticPrepare]="'setup-backups'"
+        (automaticPrepare)="focusSection('backups')"
+        data-og7="setup-backups-nav"
+        [attr.aria-current]="navSection() === 'backups' ? 'location' : null"
+      >
+        <openg7-admin-icon name="audit" />{{ 'admin.backups.nav' | translate }}
+      </button>
+      <button
+        class="admin-button"
+        [attr.aria-current]="navSection() === 'activity' ? 'location' : null"
+        type="button"
+        (click)="focusSection('activity')"
+        [openg7AutomaticPrepare]="'setup-activity'"
+        (automaticPrepare)="focusSection('activity')"
+      >
+        <openg7-admin-icon name="clock" />{{
+          'admin.setup.activity' | translate
+        }}
+      </button>
+    </nav>
+    <openg7-admin-setup-readiness
+      [snapshot]="systems.data()"
+      [state]="systems.state()"
+      [stale]="systems.stale()"
+      [failed]="systems.failed()"
+      [now]="systems.clock()"
+      [operationalCount]="operationalCount()"
+      [tourTarget]="isTourAnchor('readiness')"
+      (refresh)="systems.load()"
+      (inspect)="inspectSystem($event)"
+    />
+    <openg7-admin-setup-recommendation
+      [recommendation]="recommendation()"
+      (inspect)="focusSection($event)"
+    />
+    <div id="setup-identity" tabindex="-1" data-tour-anchor="identity">
+      <openg7-admin-identity-setup
+        [status]="data.identity ?? null"
+        [databaseConfigured]="data.database.configured"
+        [databaseReachable]="data.database.reachable"
+        [tourTarget]="isTourAnchor('identity')"
+      />
+    </div>
+    <div class="workspace-grid">
+      <openg7-admin-setup-services
+        [setup]="data"
+        [readiness]="readiness()!"
+        [storageSystem]="storageSystem()"
+        [emailTest]="emailTest()"
+        [activeTourAnchor]="activeTourStep()?.anchor ?? null"
+        (emailChanged)="setTestEmail($event)"
+        (sendEmailTest)="sendEmailTest()"
+        (checkEmailTest)="checkEmailTest()"
+        (inspect)="focusSection($event)"
+      />
+      <aside
+        class="setup-sidebar"
+        [attr.aria-label]="'admin.setup.checklist' | translate"
+      >
+        <openg7-admin-setup-checklist
+          [items]="checklist()"
+          [completeCount]="checklistCount()"
+          (inspect)="focusSection($event)"
+        />
+        <div id="setup-activity" tabindex="-1">
+          <openg7-admin-cockpit-activity
+            [refreshLabel]="'admin.setup.refreshActivity' | translate"
+            [refreshKey]="refreshKey()"
+          />
+          <a
+            class="admin-button audit-link"
+            routerLink="/admin/fundraiser/audit"
+            >{{ 'admin.setup.openAudit' | translate
+            }}<openg7-admin-icon name="arrow"
+          /></a>
+        </div>
+      </aside>
+    </div>
+
+    <div id="setup-backups" tabindex="-1" class="admin-focus-target">
+      <openg7-admin-backups [refreshKey]="refreshKey()" />
+    </div>
+
+    <openg7-admin-setup-environment
+      [setup]="data"
+      [tourTarget]="isTourAnchor('env')"
+    />
+  </ng-container>
+</section>
+
+<openg7-admin-drawer
+  [opened]="activeTourStep() !== null"
+  [title]="activeTourStep()?.title ?? ''"
+  [closeLabel]="'admin.legacy.fermer_le_guide' | translate"
+  [fixedFooter]="true"
+  (closed)="endTour()"
+>
+  @if (activeTourStep(); as step) {
+    <p class="eyebrow">
+      {{
+        'admin.legacy.etape_p0_p1'
+          | translate: { p0: tourIndex() + 1, p1: tourSteps.length }
+      }}
+    </p>
+    <p>{{ step.body }}</p>
+  }
+  <div adminDrawerFooter class="tour-actions">
+    <button
+      type="button"
+      class="admin-button"
+      (click)="previousTourStep()"
+      [disabled]="tourIndex() === 0"
+    >
+      {{ 'admin.legacy.retour' | translate }}
+    </button>
+    <button type="button" class="admin-button" (click)="nextTourStep()">
+      {{
+        (isLastTourStep() ? 'admin.legacy.terminer' : 'admin.legacy.suivant')
+          | translate
+      }}
+    </button>
+  </div>
+</openg7-admin-drawer>

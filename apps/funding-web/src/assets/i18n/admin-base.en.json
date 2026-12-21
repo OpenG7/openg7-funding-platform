@@ -4050,9 +4050,13 @@
           "body": "The email queue could not be read. Review the diagnostic before starting a test.",
           "action": "View queue"
         },
+        "emailUncertain": {
+          "title": "Verify email delivery",
+          "body": "Some delivery outcomes are unknown. Check the provider’s records before deciding whether to retry."
+        },
         "emailFailures": {
           "title": "Some emails need attention",
-          "body": "The queue contains failed messages. Review them to decide what to do next."
+          "body": "Review the delivery results in the queue before retrying."
         },
         "service": {
           "title": "A service needs your attention",
@@ -4106,6 +4110,8 @@
       "variables": "View configuration variables"
     },
     "emailDelivery": {
+      "legacyIncidents": "Failed or uncertain deliveries",
+      "failedCount": "Failed emails ({{count}})",
       "uncertain": "Delivery outcome unknown",
       "evidenceReference": "Provider evidence reference (no secrets)",
       "markSent": "Mark as sent",

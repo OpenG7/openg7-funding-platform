@@ -332,6 +332,51 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
   }
 }
 
+test('queue status deep links and selector refresh the server scope, keeping search local', async ({
+  page
+}) => {
+  await preparePage(page, 'fr-CA', 1280);
+  const scopes: (string | null)[] = [];
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.endsWith('/email-queue'))
+      return route.fulfill({ status: 503, json: {} });
+    const status = url.searchParams.get('status');
+    scopes.push(status);
+    const snapshot = queueSnapshot(false);
+    const uncertain = {
+      ...failedMessage,
+      status: 'uncertain',
+      subject: 'Old delivery'
+    };
+    return route.fulfill({
+      json: {
+        ...snapshot,
+        summary: { ...snapshot.summary, uncertain_count: 1 },
+        messages: status === 'uncertain' ? [uncertain] : [failedMessage]
+      }
+    });
+  });
+  await page.goto('/admin/fundraiser/email-queue?status=uncertain');
+  const select = page
+    .getByRole('region', { name: 'Filtres file courriel' })
+    .getByRole('combobox');
+  await expect(select).toHaveValue('uncertain');
+  await expect(page.getByText('Old delivery', { exact: true })).toBeVisible();
+  const search = page
+    .getByRole('region', { name: 'Filtres file courriel' })
+    .getByRole('searchbox');
+  await search.fill('company');
+  await select.selectOption('failed');
+  await expect(
+    page.getByText(failedMessage.subject, { exact: true })
+  ).toBeVisible();
+  await expect(search).toHaveValue('company');
+  await select.selectOption('all');
+  await expect.poll(() => scopes).toEqual(['uncertain', 'failed', null]);
+  expect(new URL(page.url()).searchParams.has('status')).toBe(false);
+});
+
 test('email queue metrics, filters and local register fit resized viewports', async ({
   page
 }) => {
@@ -861,3 +906,91 @@ for (const outcome of ['sent', 'not_sent'] as const) {
     expect(axe.violations).toEqual([]);
   });
 }
+
+test('reader keeps the exact email target through a refusal and cannot retry or reconcile', async ({
+  page
+}) => {
+  const ids: (string | null)[] = [];
+  let status = 200;
+  let role = 'operator';
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/auth/current'))
+      return route.fulfill({
+        json: {
+          id: 'synthetic-account',
+          sessionId: 'synthetic-session',
+          role,
+          displayName: role,
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      });
+    if (url.pathname.endsWith('/email-queue')) {
+      ids.push(url.searchParams.get('messageId'));
+      const snapshot = queueSnapshot(false);
+      return route.fulfill({
+        status,
+        json:
+          status === 200
+            ? {
+                ...snapshot,
+                messages: [
+                  {
+                    ...failedMessage,
+                    status: role === 'reader' ? 'uncertain' : 'failed'
+                  }
+                ]
+              }
+            : {}
+      });
+    }
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const target = '/admin/fundraiser/email-queue?messageId=' + failedMessage.id;
+  const retry = page.getByRole('button', { name: 'Relancer', exact: true });
+  const refresh = page.getByRole('button', { name: 'Actualiser', exact: true });
+  await page.goto(target);
+  await expect(retry).toBeEnabled();
+  const search = page.getByRole('searchbox', {
+    name: 'Recherche',
+    exact: true
+  });
+  await search.fill('company');
+  await page.evaluate(() => {
+    history.pushState(
+      {},
+      '',
+      location.href + '&returnTo=/admin/fundraiser/attention'
+    );
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.locator('[data-og7="return-to-attention"]')).toHaveCount(1);
+  await expect(search).toHaveValue('company');
+  expect(ids).toEqual([failedMessage.id]);
+  status = 503;
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  await expect(retry).toBeDisabled();
+  status = 403;
+  await refresh.click();
+  await expect(retry).toHaveCount(0);
+  status = 200;
+  await refresh.click();
+  await expect(retry).toBeEnabled();
+  role = 'reader';
+  await page.evaluate(() => {
+    history.pushState({}, '', location.href + '#reader');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(retry).toHaveCount(0);
+  await expect(
+    page.getByText(failedMessage.recipient_email, { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-og7="email-delivery-evidence"]')
+  ).toHaveCount(0);
+  await expect(page.locator('a[href="/admin/fundraiser/setup"]')).toHaveCount(
+    0
+  );
+  expect(ids).toEqual(Array(5).fill(failedMessage.id));
+});

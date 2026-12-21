@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
   AdminEmailQueueMessageRecord,
+  AdminEmailQueueMessageStatus,
   AdminEmailDeliveryReconcileRequest,
   AdminEmailQueueResponse,
   AdminEmailQueueRetryRequest,
@@ -55,6 +56,7 @@ export interface AdminEmailHttpDependencies {
   }) => Promise<AdminEmailTestResult>;
   readonly listAdminEmailQueue: (scope: {
     readonly id: string | undefined;
+    readonly status?: AdminEmailQueueMessageStatus;
   }) => Promise<AdminEmailQueueResponse>;
   readonly getAdminEmailQueueMessageById: (
     messageId: string
@@ -70,6 +72,9 @@ export interface AdminEmailHttpDependencies {
   ) => Promise<boolean>;
   readonly reportFailure: (message: string, error: unknown) => void;
 }
+
+const isQueueStatus = (value: string): value is AdminEmailQueueMessageStatus =>
+  ['queued', 'sending', 'sent', 'failed', 'uncertain'].includes(value);
 
 /** Return false for routes owned elsewhere; every handled route checks API rights. */
 export const createAdminEmailHttpHandler = ({
@@ -232,11 +237,24 @@ export const createAdminEmailHttpHandler = ({
       }
 
       try {
+        const params = new URL(request.url ?? '/', publicBaseOrigin)
+          .searchParams;
+        const id = params.get('messageId') ?? undefined;
+        const status = params.get('status');
+        if (
+          status !== null &&
+          (id !== undefined ||
+            params.getAll('status').length !== 1 ||
+            !isQueueStatus(status))
+        ) {
+          writeJson(request, response, 400, {
+            code: 'INVALID_EMAIL_QUEUE_FILTER'
+          });
+          return true;
+        }
         const result = await listAdminEmailQueue({
-          id:
-            new URL(request.url ?? '/', publicBaseOrigin).searchParams.get(
-              'messageId'
-            ) ?? undefined
+          id,
+          ...(status ? { status } : {})
         });
         writeJson(request, response, 200, result);
       } catch (error) {

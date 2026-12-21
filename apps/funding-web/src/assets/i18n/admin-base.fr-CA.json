@@ -4046,9 +4046,13 @@
           "body": "La lecture de la file courriel n’a pas pu être confirmée. Consultez le diagnostic avant de lancer un test.",
           "action": "Consulter la file"
         },
+        "emailUncertain": {
+          "title": "Vérifier la livraison des courriels",
+          "body": "Le résultat de certains envois reste inconnu. Consultez la preuve du fournisseur avant de décider d’une relance."
+        },
         "emailFailures": {
           "title": "Des courriels demandent une intervention",
-          "body": "La file contient des messages en échec. Examinez-les pour déterminer la suite à donner."
+          "body": "Examinez les résultats de livraison dans la file avant toute relance."
         },
         "service": {
           "title": "Un service demande votre attention",
@@ -4102,6 +4106,8 @@
       "variables": "Voir les variables de configuration"
     },
     "emailDelivery": {
+      "legacyIncidents": "Échecs ou livraisons à vérifier",
+      "failedCount": "Courriels en échec ({{count}})",
       "uncertain": "Résultat de livraison inconnu",
       "evidenceReference": "Référence de la preuve fournisseur (sans secret)",
       "markSent": "Marquer comme envoyé",

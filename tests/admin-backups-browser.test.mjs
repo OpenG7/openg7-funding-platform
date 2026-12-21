@@ -126,3 +126,31 @@ test('storage method failures keep recovery optional', async () => {
     }
   );
 });
+
+test('OIDC owners only recover their own pending backup UUID', async () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key)
+  };
+  await withGlobals({ sessionStorage: { value: storage } }, async () => {
+    const first = createAdminBackupsBrowser('owner-a');
+    const legacy = createAdminBackupsBrowser();
+    legacy.writePendingId(requestId);
+    assert.equal(legacy.readLegacyId(), null);
+    assert.equal(first.readPendingId(), null);
+    assert.equal(first.readLegacyId(), requestId);
+    first.clearLegacyId('another-id');
+    assert.equal(first.readLegacyId(), requestId);
+    first.clearLegacyId(requestId);
+    assert.equal(first.readLegacyId(), null);
+    first.writePendingId(requestId);
+    assert.equal(createAdminBackupsBrowser('owner-b').readPendingId(), null);
+    assert.equal(createAdminBackupsBrowser().readPendingId(), null);
+    assert.equal(
+      createAdminBackupsBrowser('owner-a').readPendingId(),
+      requestId
+    );
+  });
+});

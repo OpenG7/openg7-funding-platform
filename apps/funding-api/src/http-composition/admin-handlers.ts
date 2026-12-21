@@ -584,7 +584,7 @@ export const createAdminHttpHandlers = (
     writeJson,
     isBackupId,
     BackupError,
-    backupStatus: (id) => backupStatus(dbPool!, id),
+    backupStatus: (id, actor) => backupStatus(dbPool!, id, actor),
     requestBackup: (id, actor) => requestBackup(dbPool!, id, actor)
   });
 

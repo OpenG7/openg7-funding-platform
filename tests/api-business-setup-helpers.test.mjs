@@ -130,6 +130,7 @@ test('unreachable PostgreSQL retains database provenance and the queue delivery 
       sendingCount: 1,
       sentCount: 8,
       failedCount: 3,
+      uncertainCount: 2,
       lastFailedAt: '2026-10-04T12:00:00.000Z',
       lastError: 'Synthetic delivery failure'
     })
@@ -142,6 +143,7 @@ test('unreachable PostgreSQL retains database provenance and the queue delivery 
   assert.equal(status.email.sending_count, 1);
   assert.equal(status.email.sent_count, 8);
   assert.equal(status.email.failed_count, 3);
+  assert.equal(status.email.uncertain_count, 2);
   assert.equal(status.email.last_failed_at, '2026-10-04T12:00:00.000Z');
   assert.equal(status.email.last_error, 'Synthetic delivery failure');
   assert.equal(

@@ -17,6 +17,7 @@ export interface AdminSetupEmailTestPorts {
   readonly admin: Pick<FundingAdminService, 'sendEmailTest' | 'getEmailTest'>;
   readonly scope: string;
   token(): string;
+  current(): boolean;
   t(key: string, params?: Record<string, unknown>): string;
   storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   requestId(): string;
@@ -55,7 +56,7 @@ export class AdminSetupEmailTestWorkflow {
   }
 
   async restore(): Promise<void> {
-    if (this.disposed || this.busy()) return;
+    if (this.disposed || !this.ports.current() || this.busy()) return;
     let id: string | null;
     try {
       id = this.ports.storage()?.getItem(this.storageKey) ?? null;
@@ -71,6 +72,7 @@ export class AdminSetupEmailTestWorkflow {
   async send(setup: AdminSetupStatusResponse | null): Promise<boolean> {
     if (
       this.disposed ||
+      !this.ports.current() ||
       !setup ||
       !projectReadiness(setup).canSendEmailTest ||
       this.busy() ||
@@ -124,7 +126,7 @@ export class AdminSetupEmailTestWorkflow {
 
   async check(): Promise<void> {
     const id = this.requestId();
-    if (this.disposed || !id || this.busy()) return;
+    if (this.disposed || !this.ports.current() || !id || this.busy()) return;
     const generation = ++this.generation;
     this.state.set('checking');
     this.message.set('');
@@ -175,7 +177,9 @@ export class AdminSetupEmailTestWorkflow {
   }
 
   private current(generation: number): boolean {
-    return !this.disposed && generation === this.generation;
+    return (
+      !this.disposed && generation === this.generation && this.ports.current()
+    );
   }
 
   private acceptResult(result: AdminEmailTestResult): void {
@@ -197,7 +201,6 @@ export class AdminSetupEmailTestWorkflow {
       (error.status !== 401 && error.status !== 403)
     )
       return false;
-    this.resetAccess();
     this.ports.onAccessDenied(error.status);
     return true;
   }

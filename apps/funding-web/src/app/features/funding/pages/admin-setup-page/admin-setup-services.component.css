@@ -73,6 +73,9 @@ input {
   @apply tw:grid tw:min-w-0 tw:gap-1 tw:p-3;
   background: var(--admin-subtle);
 }
+.queue-metrics div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .queue-metrics span {
   @apply tw:text-admin-caption tw:text-admin-muted tw:wrap-anywhere;
 }

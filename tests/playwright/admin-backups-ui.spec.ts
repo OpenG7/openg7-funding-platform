@@ -898,6 +898,19 @@ for (const language of ['fr-CA', 'en']) {
       ).toHaveCount(0);
       await expect(page.locator('[data-og7="backup-evidence"]')).toHaveCount(0);
       await expect(request).toBeDisabled();
+      accessStatus = 200;
+      await page
+        .locator('#setup-overview')
+        .getByRole('button', {
+          name: en ? 'Refresh' : 'Actualiser',
+          exact: true
+        })
+        .click();
+      await expect(
+        panel.locator('[data-og7="backup-history-row"]')
+      ).toHaveCount(5);
+      await expect(refresh).toBeEnabled();
+      await expect(request).toBeDisabled(); // An unknown operation is still active.
       expect(writes).toBe(0);
     });
   }
