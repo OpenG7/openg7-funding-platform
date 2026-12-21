@@ -551,8 +551,8 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
 
   private readonly platformId = inject(PLATFORM_ID);
   private readonly router = inject(Router);
-  private assistantReturnFocus = this.router.currentNavigation()?.extras.info;
-  private readonly assistantReturnReady = signal(false);
+  private readonly assistantReturnFocus =
+    signal<AssistantDossierNavigation | null>(null);
   private readonly layout = viewChild(AdminLayoutComponent);
   readonly assistantNavigation = computed(() => {
     const id = this.selectedSponsorshipId();
@@ -1093,10 +1093,9 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
       );
     });
     afterRenderEffect(() => {
-      const focus = this.assistantReturnFocus;
+      const focus = this.assistantReturnFocus();
       if (
-        focus instanceof AssistantDossierNavigation &&
-        this.assistantReturnReady() &&
+        focus &&
         this.state() === 'ready' &&
         this.selectedSponsorship()?.id === focus.sponsorshipId &&
         this.sponsorProgress()?.state() !== 'loading'
@@ -1110,7 +1109,7 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
             ? this.layout()?.restoreAssistantFocus()
             : !!link;
         if (!restored) return;
-        this.assistantReturnFocus = null;
+        this.assistantReturnFocus.set(null);
         this.pendingSection.set(null);
         if (focus.source === 'dossier') {
           this.revealDossierControl(link);
@@ -1191,15 +1190,23 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
           event instanceof NavigationStart ||
           event instanceof NavigationSkipped
         ) {
-          this.assistantReturnFocus = null;
-          this.assistantReturnReady.set(false);
+          this.assistantReturnFocus.set(null);
         }
         if (event instanceof NavigationStart)
           this.layoutNavigationSettled.set(false);
         this.navigationAdapter.handleRouterEvent(event);
         if (event instanceof Scroll || event instanceof NavigationSkipped)
           this.layoutNavigationSettled.set(true);
-        if (event instanceof Scroll) this.assistantReturnReady.set(true);
+        if (event instanceof Scroll && !this.router.currentNavigation()) {
+          // The session-scoped workspace can mount after NavigationEnd.
+          const navigation = this.router.lastSuccessfulNavigation();
+          const info = navigation?.extras.info;
+          if (
+            navigation?.id === event.routerEvent.id &&
+            info instanceof AssistantDossierNavigation
+          )
+            this.assistantReturnFocus.set(info);
+        }
       });
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
