@@ -223,10 +223,15 @@ export function registerNormalizedPublicationCollectionTests(
           })
         ).toBeFocused();
         await page.keyboard.press('Tab');
+        const announcement = dialog.locator('[data-og7="announce-schedule"]');
+        await expect(announcement).toBeFocused();
+        await expect(announcement).not.toBeChecked();
+        await page.keyboard.press('Tab');
         await expect(approve).toBeFocused();
         await page.keyboard.press('Enter');
         await completeModeration(page);
         await expect.poll(() => commands.length).toBe(1);
+        expect(commands[0]).not.toHaveProperty('announceSchedule');
         expect(commands[0]).toMatchObject({
           action: 'approve',
           id: deliveryId,

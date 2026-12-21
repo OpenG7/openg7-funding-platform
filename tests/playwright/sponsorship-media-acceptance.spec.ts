@@ -20,6 +20,7 @@ import { openFollowupPresentation } from './support/acceptance-followup-presenta
 import { completePublicationModeration } from './support/acceptance-moderation.js';
 import { completeModeration } from './support/moderation.js';
 import {
+  openPublicationReview,
   openSponsorshipWebsiteSettings,
   openDeclaredSponsorshipTracking,
   openSponsorshipModeration
@@ -381,7 +382,8 @@ for (const change of ['replace-logo', 'delete-photo'] as const) {
       await admin.goto(
         '/admin/fundraiser/sponsors?sponsorshipId=' + id + '&tab=publication'
       );
-      await admin.locator('[data-og7="sponsorship-approve"]').click();
+      const review = await openPublicationReview(admin);
+      await review.locator('[data-og7="sponsorship-approve"]').click();
       await completeModeration(admin);
       await expect
         .poll(async () => (await sponsor()).sponsor_review_status)
