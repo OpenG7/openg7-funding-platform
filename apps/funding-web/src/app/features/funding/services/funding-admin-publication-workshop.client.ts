@@ -31,9 +31,10 @@ export class FundingAdminPublicationWorkshopClient {
 
   read(
     contributionId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    context?: 'sandbox'
   ): Promise<PublicationWorkshopState> {
-    return this.request(contributionId, '', undefined, signal);
+    return this.request(contributionId, '', undefined, signal, context);
   }
 
   prepare(
@@ -43,9 +44,16 @@ export class FundingAdminPublicationWorkshopClient {
   }
 
   adopt(
-    request: PublicationWorkshopAdoptRequest
+    request: PublicationWorkshopAdoptRequest,
+    context?: 'sandbox'
   ): Promise<PublicationWorkshopState> {
-    return this.request(request.contributionId, '/adopt', request);
+    return this.request(
+      request.contributionId,
+      '/adopt',
+      request,
+      undefined,
+      context
+    );
   }
 
   private async request(
@@ -56,11 +64,16 @@ export class FundingAdminPublicationWorkshopClient {
       | PublicationWorkshopAdoptRequest
       | CalendarAiConfirmRequest
       | CalendarAiReplanRequest,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    context?: 'sandbox'
   ): Promise<PublicationWorkshopState> {
+    const params = new URLSearchParams();
+    if (!body) params.set('contributionId', contributionId);
+    if (context) params.set('context', context);
     const response = await this.session.requestAdminJson(
       '/admin/sponsorships/publication-workshop' +
-        (body ? action : '?' + new URLSearchParams({ contributionId })),
+        action +
+        (params.size ? '?' + params : ''),
       {
         auth: 'saved',
         method: body ? 'POST' : 'GET',

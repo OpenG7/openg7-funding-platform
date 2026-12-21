@@ -200,6 +200,58 @@ test('service controls identify exact prepared content without treating missing 
   const scope = reviewScope(dossier, service);
   assert.equal(scope.draft.id, 'draft');
   assert.deepEqual(scope.blockers, []);
+  const pending = {
+    ...reviewFacts,
+    source: {
+      ...reviewFacts.source,
+      sponsor_review_status: 'pending_review',
+      moderation_approved: false
+    }
+  };
+  const blocked = { ...service, obligationState: 'blocked' };
+  const regular = servicePreparationScope(dossier, blocked, pending);
+  const sandbox = servicePreparationScope(dossier, blocked, pending, true);
+  assert.ok(regular.blockers.includes('sponsor_review_required'));
+  assert.deepEqual(sandbox.blockers, []);
+  assert.equal(sandbox.contentVersion, regular.contentVersion);
+  for (const [change, expected] of [
+    [{ sponsor_review_status: 'rejected' }, 'sponsor_review_required'],
+    [{ public_display_consent: false }, 'public_consent_missing'],
+    [{ sponsorship_refund_status: 'requested' }, 'refund_pending']
+  ]) {
+    const result = servicePreparationScope(
+      dossier,
+      blocked,
+      { ...pending, source: { ...pending.source, ...change } },
+      true
+    );
+    assert.ok(result.blockers.includes(expected));
+  }
+  const rejectedDraft = servicePreparationScope(
+    dossier,
+    blocked,
+    {
+      ...pending,
+      authorities: [
+        {
+          subject_type: 'publication_draft',
+          subject_id: draft.id,
+          current_decision_id: 'denied',
+          state: 'rejected'
+        }
+      ]
+    },
+    true
+  );
+  assert.ok(rejectedDraft.blockers.includes('moderation_review_required'));
+  assert.ok(
+    servicePreparationScope(
+      { ...dossier, drafts: [] },
+      blocked,
+      pending,
+      true
+    ).blockers.includes('service_draft_missing')
+  );
   const contributionId = '10000000-0000-4000-8000-000000000001';
   const base = `/admin/fundraiser/sponsors?sponsorshipId=${contributionId}`;
   const withOwner = (adminUrl) =>

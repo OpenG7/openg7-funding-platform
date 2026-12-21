@@ -159,6 +159,20 @@ export class AdminPreflightWorkSessionCoordinator {
         item.obligationId === obligationId
     );
   }
+  async ensureItem(
+    receipt: AdminServicePreparationReceipt,
+    filters: AdminPreflightWorkSessionFilters
+  ): Promise<boolean> {
+    const session = this.current();
+    if (session && session.status !== 'active') return false;
+    if (!session) return this.start(receipt, filters);
+    if (this.item(receipt.contributionId, receipt.service.id)) return true;
+    return this.command('visit', {
+      contributionId: receipt.contributionId,
+      obligationId: receipt.service.id,
+      observedVersion: receipt.version
+    });
+  }
   async start(
     receipt: AdminServicePreparationReceipt,
     filters: AdminPreflightWorkSessionFilters

@@ -28,10 +28,13 @@ export async function adoptWorkshopContent(
   proposal: WorkshopProposal,
   baseline: WorkshopSourceSnapshot['draftBaseline'],
   actor: string,
-  tenantId: string
+  tenantId: string,
+  sandboxSponsorReviewSkipped?: true
 ): Promise<unknown[]> {
   requireWorkshop(
-    source.publicConsent && source.displayName && source.reviewed,
+    source.publicConsent &&
+      source.displayName &&
+      (source.reviewed || sandboxSponsorReviewSkipped),
     'PUBLICATION_WORKSHOP_PREREQUISITES_REQUIRED'
   );
   const current = (
@@ -84,7 +87,7 @@ export async function adoptWorkshopContent(
   ).rows.flatMap((row) => row.drafts);
   const adopted: unknown[] = [];
   const visited = new Set<string>();
-  // Only the next promised passage per destination can own a native current draft.
+  // A collective and an individual benefit can share a channel and target.
   for (const variant of proposal.editorialPreparation.variants) {
     const obligation = source.destinations.find(
       (d) =>
@@ -95,9 +98,8 @@ export async function adoptWorkshopContent(
       obligation && obligation.destination === variant.destination,
       'PUBLICATION_WORKSHOP_VERSION_CONFLICT'
     );
-    const key = obligation.destination + ':' + obligation.target;
-    if (visited.has(key)) continue;
-    visited.add(key);
+    if (visited.has(obligation.obligationId)) continue;
+    visited.add(obligation.obligationId);
     if (variant.destination === 'website') {
       // The existing public profile is the Web owner. It must already be held private.
       requireWorkshop(
@@ -172,6 +174,7 @@ export async function adoptWorkshopContent(
           requestId: proposal.id,
           runId: proposal.missionId,
           expectedObligationId: variant.obligationId,
+          sandboxSponsorReviewSkipped,
           preserveExistingDeliveries: true
         }
       );

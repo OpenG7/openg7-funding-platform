@@ -144,11 +144,33 @@ habituelle, mais y affiche seulement la commande de lancement : les données
 fictives sont créées exclusivement dans le bac à sable séparé. Sa lampe indique
 uniquement la confirmation du paiement fictif, jamais la réussite des autres moteurs.
 
-Sur une carte de prestation, **Examiner la prestation** agrandit la turbine.
+Sélectionner une carte affiche le texte et les photos de la prestation dans
+la turbine. Les flèches du panneau changent de prestation, celles de la photo
+changent de visuel. Une photo à valider peut nécessiter une nouvelle association
+après sa revue. Le panneau permet aussi de modifier le texte social et de
+confirmer la prestation seule. **Examiner la prestation** agrandit la turbine.
 Les flèches parcourent les prestations du dossier. L’aperçu, le texte, les médias,
 les vérifications et l’horaire disponible restent accessibles pendant le suivi.
 La barre fixe permet de demander une correction, de refuser ou d’approuver le
 contenu. L’approbation ne réserve aucun créneau et n’autorise aucun envoi.
+
+**Présentation Web** reprend le nom et le résumé de la fiche Funding. Pour un
+paiement fictif admissible, la [préparation privée](contribution-activity.md)
+fonctionne par défaut sans démarrer la publication. Si le panneau indique que
+la préparation est arrêtée, vérifiez le réglage du moteur. Après une correction,
+utilisez **Actualiser** pour relire la version disponible. L’approbation de ce
+passage, seule ou dans **Approuver tout**, laisse la visibilité du site inchangée.
+
+Avec Preflight dans la pile jetable, le propriétaire ou la session par jeton
+peut approuver une proposition Facebook ou LinkedIn directement dans le carrousel.
+**Approuver la prestation** enregistre le texte affiché et approuve ce passage.
+**Approuver tout** inclut les propositions et les brouillons admissibles de la
+commande. **Modifier le texte** puis **Enregistrer** permet de corriger une
+proposition et de la garder privée sans l’approuver. Ces actions sont possibles
+avant la première revue du commanditaire. L’API vérifie le paiement fictif, le consentement et l’état
+réel des prestations. Un refus, une restriction de modération ou un blocage
+enregistré reste applicable. La fiche garde son état de revue et la diffusion
+ses propres conditions. L’exception figure dans l’audit de chaque action.
 
 Selon l’étape, **Voir le calendrier** ouvre le créneau de la prestation et
 **Ouvrir l’envoi** présente uniquement un envoi simulé lié au dossier.

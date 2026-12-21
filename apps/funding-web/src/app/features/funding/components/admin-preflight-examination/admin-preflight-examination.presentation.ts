@@ -92,6 +92,8 @@ const knownBlockers = [
   'prepared_media_stale',
   'prepared_media_unavailable',
   'service_draft_missing',
+  'website_draft_outdated',
+  'recognition_hidden',
   'obligation_blocked',
   'service_closed'
 ] as const;
@@ -114,8 +116,35 @@ export function preflightCheckState(
 
 export function preflightBlockerLabel(
   translate: PreflightExaminationTranslate,
-  code: string
+  code: string,
+  receipt?: AdminServicePreparationReceipt | null
 ): string {
+  if (
+    code === 'service_draft_missing' &&
+    receipt?.service.channel === 'website'
+  ) {
+    const { service, siblings, dossier } = receipt;
+    if (
+      siblings.some(
+        (other) =>
+          other.channel === 'website' &&
+          other.target === service.target &&
+          other.ordinal < service.ordinal &&
+          !['fulfilled', 'adjusted'].includes(other.obligationState)
+      )
+    )
+      return translate('blockerReasons.website_previous');
+    switch (dossier?.websitePreparationState) {
+      case 'worker_stopped':
+        return translate('blockerReasons.website_stopped');
+      case 'unavailable':
+        return translate('blockerReasons.website_unavailable');
+      case 'ineligible':
+        return translate('blockerReasons.website_ineligible');
+      default:
+        return translate('blockerReasons.website_pending');
+    }
+  }
   if (knownBlockers.includes(code as (typeof knownBlockers)[number]))
     return translate('blockerReasons.' + code);
   const family = /payment|refund/.test(code)

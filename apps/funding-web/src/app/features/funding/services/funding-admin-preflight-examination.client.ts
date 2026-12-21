@@ -62,12 +62,14 @@ export class FundingAdminPreflightExaminationClient {
   async read(
     contributionId: string,
     obligationId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    context?: 'sandbox'
   ): Promise<AdminServicePreparationReceipt> {
     const params = new URLSearchParams({
       sponsorshipId: contributionId,
       obligationId
     });
+    if (context) params.set('context', context);
     return this.request(
       `/admin/sponsorships/preparation/service?${params}`,
       contributionId,
@@ -78,10 +80,12 @@ export class FundingAdminPreflightExaminationClient {
   }
 
   async decide(
-    payload: AdminServicePreparationDecisionRequest
+    payload: AdminServicePreparationDecisionRequest,
+    context?: 'sandbox'
   ): Promise<AdminServicePreparationReceipt> {
     return this.request(
-      '/admin/sponsorships/preparation/service/decision',
+      '/admin/sponsorships/preparation/service/decision' +
+        (context ? '?context=sandbox' : ''),
       payload.contributionId,
       payload.obligationId,
       payload
@@ -89,7 +93,8 @@ export class FundingAdminPreflightExaminationClient {
   }
 
   async approveAll(
-    payload: AdminServiceApprovalBatch
+    payload: AdminServiceApprovalBatch,
+    context?: 'sandbox'
   ): Promise<AdminServiceApprovalBatchResult> {
     const previous = this.pendingApproval(payload.contributionId);
     if (previous && previous !== payload.services)
@@ -100,7 +105,8 @@ export class FundingAdminPreflightExaminationClient {
       );
     this.pending.set(payload.contributionId, payload.services);
     const response = await this.send(
-      '/admin/sponsorships/preparation/service/approve-all',
+      '/admin/sponsorships/preparation/service/approve-all' +
+        (context ? '?context=sandbox' : ''),
       payload
     );
     const result = (await response.json()) as AdminServiceApprovalBatchResult;

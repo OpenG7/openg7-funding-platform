@@ -22,6 +22,12 @@ export interface AdminDossierPreparationHttpDependencies {
     maxBytes?: number
   ) => Promise<string>;
   readonly writeJson: ReturnType<typeof createHttpTransport>['writeJson'];
+  readonly sandboxPreparations?: (
+    request: IncomingMessage
+  ) => Pick<
+    AdminPreparationService,
+    'servicePreparation' | 'decideServicePreparation' | 'approveServiceBatch'
+  > | null;
   readonly preparations:
     | (Pick<
         AdminPreparationService,
@@ -70,12 +76,16 @@ export function createAdminDossierPreparationHttpHandler(
     response.setHeader('Cache-Control', 'private, no-store');
     if (!deps.ensureAdminAccess(request, response)) return true;
     try {
+      const sandbox =
+        path.startsWith(base + '/service') &&
+        url.searchParams.get('context') === 'sandbox';
       const allowed =
         request.method === 'GET' && path === base
           ? ['sponsorshipId']
           : request.method === 'GET' && path === base + '/service'
             ? ['sponsorshipId', 'obligationId']
             : [];
+      if (sandbox) allowed.push('context');
       if (
         [...url.searchParams.keys()].some(
           (key) =>
@@ -85,18 +95,22 @@ export function createAdminDossierPreparationHttpHandler(
         throw new AdminAutomaticRunError('RUN_INVALID_REQUEST', 400);
       if (!deps.preparations)
         throw new AdminAutomaticRunError('RUN_UNAVAILABLE', 503);
+      // A client can request the simulation context, but only the server grants it.
+      const services =
+        (sandbox ? deps.sandboxPreparations?.(request) : null) ??
+        deps.preparations;
       if (request.method === 'GET' && path === base + '/service') {
         const id = url.searchParams.get('sponsorshipId');
         const obligationId = url.searchParams.get('obligationId');
         if (!isValidUuid(id) || !isValidUuid(obligationId))
           throw new AdminAutomaticRunError('RUN_INVALID_REQUEST', 400);
-        if (!deps.preparations.servicePreparation)
+        if (!services.servicePreparation)
           throw new AdminAutomaticRunError('RUN_UNAVAILABLE', 503);
         deps.writeJson(
           request,
           response,
           200,
-          await deps.preparations.servicePreparation(id!, obligationId!)
+          await services.servicePreparation(id!, obligationId!)
         );
       } else if (
         request.method === 'POST' &&
@@ -119,8 +133,8 @@ export function createAdminDossierPreparationHttpHandler(
           throw new AdminAutomaticRunError('RUN_INVALID_REQUEST', 400);
         }
         const decide = batch
-          ? deps.preparations.approveServiceBatch?.bind(deps.preparations)
-          : deps.preparations.decideServicePreparation?.bind(deps.preparations);
+          ? services.approveServiceBatch?.bind(services)
+          : services.decideServicePreparation?.bind(services);
         if (!decide) throw new AdminAutomaticRunError('RUN_UNAVAILABLE', 503);
         deps.writeJson(
           request,

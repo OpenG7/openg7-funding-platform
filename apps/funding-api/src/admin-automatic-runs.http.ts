@@ -3,8 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { createHttpTransport } from './http-transport.js';
 import { firstHeaderValue, isJsonContentType } from './http-routing.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
-import { createAdminDossierPreparationHttpHandler } from './admin-dossier-preparation.http.js';
-import type { AdminPreparationService } from './admin-preparation.service.js';
+import {
+  createAdminDossierPreparationHttpHandler,
+  type AdminDossierPreparationHttpDependencies
+} from './admin-dossier-preparation.http.js';
 import {
   preparationHttpFailure,
   type PreparationFailureDiagnostic
@@ -41,20 +43,8 @@ export interface AdminAutomaticRunsHttpDependencies {
           Pick<AdminAutomaticRunsService, 'preparationPlan' | 'prepareBounded'>
         >)
     | null;
-  readonly dossierPreparations?:
-    | (Pick<
-        AdminPreparationService,
-        'dossierPreparation' | 'approveDossierPreparation'
-      > &
-        Partial<
-          Pick<
-            AdminPreparationService,
-            | 'servicePreparation'
-            | 'decideServicePreparation'
-            | 'approveServiceBatch'
-          >
-        >)
-    | null;
+  readonly dossierPreparations?: AdminDossierPreparationHttpDependencies['preparations'];
+  readonly sandboxPreparations?: AdminDossierPreparationHttpDependencies['sandboxPreparations'];
   readonly reportPreparationFailure?: (
     diagnostic: PreparationFailureDiagnostic
   ) => void;

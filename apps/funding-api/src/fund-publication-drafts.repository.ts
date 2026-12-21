@@ -4,6 +4,7 @@ import type {
   AdminPublicationDraftRecord,
   AdminPublicationDraftUpdateRequest,
   AdminPublicationDraftsResponse,
+  AdminServiceProposal,
   PublicationDraftStatus
 } from '@openg7/funding-core';
 import type { Pool, PoolClient } from 'pg';
@@ -49,7 +50,8 @@ const sponsorDraftSourceSql = `
   FROM fund_contributions WHERE id=$1::uuid
     AND contribution_type='sponsorship_interest'
     AND status IN ('paid','refunded','disputed')
-    AND public_display_consent IS TRUE AND sponsor_review_status='approved'
+    AND public_display_consent IS TRUE AND (sponsor_review_status='approved'
+      OR ($2::boolean AND COALESCE(sponsor_review_status,'pending_review')='pending_review'))
     AND sponsor_company_name IS NOT NULL AND btrim(sponsor_company_name)<>''
   LIMIT 1`;
 
@@ -203,7 +205,7 @@ export const createAdminPublicationDraft = async (
   // Preserve the existing no-transaction decline for an ineligible dossier.
   const sponsor = await pool.query<SponsorDraftSourceRow>(
     sponsorDraftSourceSql,
-    [input.contributionId]
+    [input.contributionId, false]
   );
   if (!sponsor.rows[0]) return { updated: false, draft: null };
 
@@ -230,6 +232,8 @@ export const createAdminPublicationDraftOnConnection = async (
     readonly requestId: string;
     readonly runId: string;
     readonly expectedObligationId?: string;
+    readonly proposal?: AdminServiceProposal;
+    readonly sandboxSponsorReviewSkipped?: true;
     /** Private reconciliation never revokes or rewrites another delivery. */
     readonly preserveExistingDeliveries?: boolean;
   }
@@ -249,7 +253,8 @@ export const createAdminPublicationDraftOnConnection = async (
   );
   const sponsor = (
     await db.query<SponsorDraftSourceRow>(sponsorDraftSourceSql, [
-      input.contributionId
+      input.contributionId,
+      correlation?.sandboxSponsorReviewSkipped === true
     ])
   ).rows[0];
   if (!sponsor) return { updated: false, draft: null };
@@ -271,11 +276,9 @@ export const createAdminPublicationDraftOnConnection = async (
   );
   if (held.rows.length) return { updated: false, draft: null };
 
-  const draftText = createDefaultDraftText(
-    sponsor,
-    input.feedTarget,
-    input.channel
-  );
+  const draftText =
+    correlation?.proposal ??
+    createDefaultDraftText(sponsor, input.feedTarget, input.channel);
   const obligationId = await nextPublicationDraftObligation(
     db,
     input.contributionId,
@@ -326,9 +329,13 @@ export const createAdminPublicationDraftOnConnection = async (
           ? "(obligation_id) WHERE obligation_id IS NOT NULL AND status NOT IN ('published','cancelled','rejected')"
           : '(contribution_id, feed_target, channel) WHERE obligation_id IS NULL'
       }
-      DO UPDATE SET updated_at = sponsor_publication_drafts.updated_at
+      ${
+        correlation?.proposal
+          ? 'DO NOTHING'
+          : `DO UPDATE SET updated_at = sponsor_publication_drafts.updated_at
       WHERE sponsor_publication_drafts.feed_target=EXCLUDED.feed_target
-        AND sponsor_publication_drafts.channel=EXCLUDED.channel
+        AND sponsor_publication_drafts.channel=EXCLUDED.channel`
+      }
       RETURNING id::text AS id
     `,
     [
@@ -359,6 +366,11 @@ export const createAdminPublicationDraftOnConnection = async (
           channel: input.channel,
           requestId: correlation.requestId,
           runId: correlation.runId,
+          ...(correlation.proposal && {
+            proposalId: correlation.proposal.proposalId,
+            proposalVersion: correlation.proposal.version,
+            sandboxSponsorReviewSkipped: correlation.sandboxSponsorReviewSkipped
+          }),
           obligationId
         })
       ]

@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  afterRenderEffect,
   computed,
   type OnInit,
   inject,
@@ -128,33 +127,6 @@ export class EnginePublicationWorkspaceComponent implements OnInit {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.scheduling.dispose());
-    // Only the initial read may open the existing confirmation. A refresh or
-    // a draft transfer must never trigger a decision on the user's behalf.
-    let prompted = false;
-    afterRenderEffect(() => {
-      const target = this.target();
-      const exam = this.examination();
-      if (
-        prompted ||
-        target.kind !== 'examination' ||
-        !target.approveOnOpen ||
-        !exam ||
-        exam.state() === 'loading' ||
-        this.work.state() === 'loading'
-      )
-        return;
-      prompted = true;
-      if (
-        this.work.state() === 'ready' &&
-        !exam.pendingDecision() &&
-        !exam.sourceChanged() &&
-        exam.canApprove() &&
-        exam.receipt()?.service.id === target.obligationId &&
-        exam.receipt()?.contributionId === target.contributionId
-      ) {
-        exam.startDecision('approved');
-      }
-    });
   }
 
   ngOnInit(): void {

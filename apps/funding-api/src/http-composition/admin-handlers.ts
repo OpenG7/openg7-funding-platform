@@ -151,7 +151,10 @@ import type {
   AdminHttpHandlers
 } from './contracts.js';
 import { createAdminEngineRoomRequest } from './admin-engine-room-composition.js';
-import { createAdminSponsorshipPreparationComposition } from './admin-sponsorship-preparation-composition.js';
+import {
+  canUseSandboxPreparation,
+  createAdminSponsorshipPreparationComposition
+} from './admin-sponsorship-preparation-composition.js';
 import { createAdminSponsorshipMediaComposition } from './admin-sponsorship-media-composition.js';
 import { createAdminPublicationComposition } from './admin-publication-composition.js';
 
@@ -442,6 +445,10 @@ export const createAdminHttpHandlers = (
     campaigns: dbPool ? new AdminCampaignsService(dbPool) : null
   });
 
+  const sandboxPreparations =
+    sandboxFlowEnabled && !isProduction && dbPool
+      ? new AdminPreparationService(dbPool, 'sandbox', publicationWorkshop)
+      : null;
   const handleAdminAutomaticRunsRequest = createAdminAutomaticRunsHttpHandler({
     publicBaseOrigin,
     ensureAdminAccess,
@@ -450,6 +457,8 @@ export const createAdminHttpHandlers = (
     writeJson,
     automaticRuns: dbPool ? new AdminAutomaticRunsService(dbPool) : null,
     dossierPreparations: dbPool ? new AdminPreparationService(dbPool) : null,
+    sandboxPreparations: (request) =>
+      canUseSandboxPreparation(context, request) ? sandboxPreparations : null,
     reportPreparationFailure: (diagnostic) =>
       console.error(JSON.stringify(diagnostic))
   });

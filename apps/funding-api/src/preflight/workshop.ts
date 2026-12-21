@@ -9,6 +9,10 @@ import type { Pool, PoolClient } from 'pg';
 import { isValidUuid } from '../business-helpers/request-validation.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
 import { lockModerationDependencies } from '../moderation/content.js';
+import {
+  canSkipSandboxSponsorReview,
+  isSandboxSponsorship
+} from '../sandbox-flow-capability.js';
 
 import { enqueueCalendarAi } from './calendar-ai-queue.js';
 import { readCalendarAi } from './calendar-ai.js';
@@ -139,9 +143,10 @@ export class PublicationWorkshopService {
     ).rows[0];
   }
 
-  private async state(
+  async readOnConnection(
     db: PoolClient,
-    contributionId: string
+    contributionId: string,
+    context?: 'sandbox'
   ): Promise<PublicationWorkshopState> {
     if (!this.config.enabled) return this.disabled(contributionId);
     const source = await loadWorkshopSource(db, contributionId),
@@ -177,8 +182,28 @@ export class PublicationWorkshopService {
     }));
     const proposal = history.find((p) => !p.obsolete) ?? null;
     const transportEnabled = await this.transportEnabled(db);
+    const sandboxSponsorReviewSkipped =
+      context === 'sandbox' &&
+      !source.reviewed &&
+      (await canSkipSandboxSponsorReview(db, contributionId));
+    const ready =
+      !!proposal &&
+      !proposal.adoptedAt &&
+      proposal.editorialPreparation.state === 'ready_for_review' &&
+      source.active &&
+      (source.reviewed || sandboxSponsorReviewSkipped) &&
+      source.publicConsent &&
+      !!source.displayName;
+    const canSaveSandboxSocialDraft =
+      context === 'sandbox' &&
+      ready &&
+      source.destinations.some((d) => d.destination !== 'website') &&
+      (sandboxSponsorReviewSkipped ||
+        (await isSandboxSponsorship(db, contributionId)));
     return {
       contributionId,
+      ...(canSaveSandboxSocialDraft && { canSaveSandboxSocialDraft: true }),
+      ...(sandboxSponsorReviewSkipped && { sandboxSponsorReviewSkipped: true }),
       enabled: true,
       calendarAi: await readCalendarAi(
         db,
@@ -207,19 +232,16 @@ export class PublicationWorkshopService {
       canPrepare:
         source.active && source.destinations.length > 0 && transportEnabled,
       canAdopt:
-        !!proposal &&
-        !proposal.adoptedAt &&
-        proposal.editorialPreparation.state === 'ready_for_review' &&
-        source.active &&
-        source.reviewed &&
-        source.publicConsent &&
-        !!source.displayName &&
+        ready &&
         (!source.destinations.some((d) => d.destination === 'website') ||
           source.websiteHeld)
     };
   }
 
-  async read(contributionId: string): Promise<PublicationWorkshopState> {
+  async read(
+    contributionId: string,
+    context?: 'sandbox'
+  ): Promise<PublicationWorkshopState> {
     requireWorkshop(
       isValidUuid(contributionId),
       'PUBLICATION_WORKSHOP_INVALID_REQUEST',
@@ -230,7 +252,7 @@ export class PublicationWorkshopService {
     await this.ready();
     return withPostgresTransaction(
       this.pool,
-      (db) => this.state(db, contributionId.toLowerCase()),
+      (db) => this.readOnConnection(db, contributionId.toLowerCase(), context),
       { readOnlySnapshot: true }
     );
   }
@@ -254,7 +276,8 @@ export class PublicationWorkshopService {
   private async command(
     raw: unknown,
     action: 'prepare' | 'adopt',
-    actor: string
+    actor: string,
+    context?: 'sandbox'
   ): Promise<PublicationWorkshopState> {
     requireWorkshop(this.config.enabled, 'PUBLICATION_WORKSHOP_DISABLED');
     const config = this.config;
@@ -352,12 +375,14 @@ export class PublicationWorkshopService {
         'PUBLICATION_WORKSHOP_SOURCE_INACTIVE'
       );
       let resultId: string;
+      let sandboxSponsorReviewSkipped: true | undefined;
       if (action === 'prepare') {
         const missionId = await this.enqueueOnConnection(db, source, true);
         requireWorkshop(missionId, 'PUBLICATION_WORKSHOP_SOURCE_INACTIVE');
         resultId = missionId;
       } else {
-        const state = await this.state(db, contributionId);
+        const state = await this.readOnConnection(db, contributionId, context);
+        sandboxSponsorReviewSkipped = state.sandboxSponsorReviewSkipped;
         requireWorkshop(
           state.proposal?.id === proposalId && state.canAdopt,
           'PUBLICATION_WORKSHOP_PROPOSAL_NOT_CURRENT'
@@ -372,7 +397,8 @@ export class PublicationWorkshopService {
           state.proposal,
           latest.draft_baseline,
           actor,
-          config.tenantId
+          config.tenantId,
+          sandboxSponsorReviewSkipped
         );
         resultId = proposalId!;
         await db.query(
@@ -403,6 +429,7 @@ export class PublicationWorkshopService {
           JSON.stringify({
             requestId,
             resultId,
+            sandboxSponsorReviewSkipped,
             sourceVersion: input.expectedSourceVersion
           })
         ]
@@ -425,13 +452,17 @@ export class PublicationWorkshopService {
           503
         );
     }
-    return this.read(contributionId);
+    return this.read(contributionId, context);
   }
   prepare(raw: unknown, actor: string): Promise<PublicationWorkshopState> {
     return this.command(raw, 'prepare', actor);
   }
-  adopt(raw: unknown, actor: string): Promise<PublicationWorkshopState> {
-    return this.command(raw, 'adopt', actor);
+  adopt(
+    raw: unknown,
+    actor: string,
+    context?: 'sandbox'
+  ): Promise<PublicationWorkshopState> {
+    return this.command(raw, 'adopt', actor, context);
   }
 
   /** Reconcile durable dirty sources before contacting Preflight. GET requests never call this path. */

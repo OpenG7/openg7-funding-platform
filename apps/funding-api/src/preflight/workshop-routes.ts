@@ -22,6 +22,7 @@ interface Dependencies {
     response: ServerResponse
   ) => boolean;
   readonly canManage: (request: IncomingMessage) => boolean;
+  readonly canUseSandbox?: (request: IncomingMessage) => boolean;
   readonly getAdminAuditActor: (request: IncomingMessage) => string;
   readonly readBody: (
     request: IncomingMessage,
@@ -134,17 +135,22 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
       if (Object.keys(request.headers).some((key) => scopeHeader.test(key)))
         throw invalid();
       let result: PublicationWorkshopState;
+      const sandbox =
+        (!action || action === 'adopt') &&
+        url.searchParams.get('context') === 'sandbox';
+      const context =
+        sandbox && deps.canUseSandbox?.(request) ? 'sandbox' : undefined;
       if (!action) {
         const ids = url.searchParams.getAll('contributionId');
         if (
-          url.searchParams.size !== 1 ||
+          url.searchParams.size !== (sandbox ? 2 : 1) ||
           ids.length !== 1 ||
           !isValidUuid(ids[0])
         )
           throw invalid();
         const contributionId = ids[0]!.toLowerCase();
         result = deps.service
-          ? await deps.service.read(contributionId)
+          ? await deps.service.read(contributionId, context)
           : {
               contributionId,
               enabled: false,
@@ -165,7 +171,8 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
             'PUBLICATION_WORKSHOP_FORBIDDEN',
             403
           );
-        if (url.search) throw invalid();
+        if (url.search && !(sandbox && url.searchParams.size === 1))
+          throw invalid();
         if (!isJsonContentType(request.headers['content-type']))
           throw new PublicationWorkshopError('UNSUPPORTED_MEDIA_TYPE', 415);
         let raw: unknown;
@@ -196,11 +203,13 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
             deps.getAdminAuditActor(request)
           );
           result = await deps.service.read(String(body.contributionId));
-        } else
-          result = await deps.service[action](
-            body,
-            deps.getAdminAuditActor(request)
-          );
+        } else {
+          const actor = deps.getAdminAuditActor(request);
+          result =
+            action === 'adopt'
+              ? await deps.service.adopt(body, actor, context)
+              : await deps.service.prepare(body, actor);
+        }
       }
       const canManage = deps.canManage(request);
       write(200, {

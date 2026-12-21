@@ -37,7 +37,7 @@ sont requis avant cette version; suivre le [runbook des migrations](../operation
 - `POST /api/admin/sponsorships/preparation/service/approve-all` reçoit
   `contributionId`, `confirmed: true` et `services` pour 1 à 100 prestations
   distinctes de cette commande. Chaque entrée précise `obligationId`,
-  `expectedVersion` et un `requestId` unique. Seuls les brouillons prêts
+  `expectedVersion` et un `requestId` unique. Seuls les contenus prêts
   explicitement présentés pour approbation sont inclus. Le serveur vérifie
   toutes les versions et tous les droits de décision, puis enregistre les
   approbations et leurs audits dans une seule transaction PostgreSQL.
@@ -54,6 +54,30 @@ sont requis avant cette version; suivre le [runbook des migrations](../operation
   les champs JSON sont réordonnés. Le changement de sélection ou
   d’acteur avec les mêmes identifiants entraîne un conflit. La réponse contient
   `contributionId` et `decisions` dans l’ordre confirmé.
+
+Dans la turbine, la lecture d’une prestation, sa décision, l’approbation
+groupée ainsi que la lecture et l’adoption de l’atelier acceptent
+`?context=sandbox`. L’API vérifie la [pile isolée et la session](../operations/admin-sandbox.md#créer-un-paiement-et-suivre-ses-actions).
+Pour une commandite payée par le simulateur en CAD, le reçu peut indiquer
+`sandboxSponsorReviewSkipped: true`. Seuls les contrôles liés à une première
+revue encore en attente deviennent facultatifs pour la préparation privée.
+L’écriture revérifie la commande sous verrou et consigne l’exception dans
+l’audit. La projection conserve la même version de contenu que la file et la
+session. Hors de ce contexte, les contrôles habituels s’appliquent.
+
+En simulation isolée, `canSaveSandboxSocialDraft` dans l’atelier permet de
+vérifier les variantes sociales sans modifier la visibilité de la fiche Web.
+Le transfert complet garde ses propres conditions. Le reçu d’une prestation sociale sans brouillon peut
+fournir `sandboxProposal` avec le titre, le texte, la mention de commandite et
+la version exacte de la variante Preflight. Le carrousel vérifie le fournisseur
+et la correspondance avec le passage affiché. Pour approuver cette proposition,
+l’entrée de `approve-all` ajoute `proposalVersion` à `expectedVersion`, avec une
+session explicite ou `null`. Le serveur relit les variantes avant toute création,
+enregistre uniquement les brouillons sélectionnés, puis vérifie les versions
+persistées et les droits de décision. Créations, décisions, session et audits
+partagent la transaction. Une proposition périmée ou un brouillon concurrent
+annule le lot. Les requêtes sans `proposalVersion` exigent un brouillon existant.
+La turbine relit le contenu enregistré et la décision avant de confirmer le succès.
 
 Les droits sont contrôlés par l’API. La version de lecture inclut l’identité
 de la dernière décision afin de détecter les décisions concurrentes. La décision

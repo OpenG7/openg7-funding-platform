@@ -76,8 +76,12 @@ Elle attend lorsque le moteur est arrêté. Elle signale séparément la revue e
 l’image de soutien encore nécessaires à la mise en visibilité. Aucun montant ni
 coordonnée privée n’entre dans le texte de reconnaissance généré.
 
-Le bouton On / Off existant contrôle aussi cette préparation. Les notifications
-de paiement continuent de fonctionner lorsque la préparation est arrêtée.
+Le bouton On / Off existant contrôle aussi cette préparation. Dans le
+[bac à sable isolé](admin-sandbox.md), tant que personne n’a choisi On ou Off,
+la préparation Web privée est active par défaut pour les commandites fictives
+payées en CAD et confirmées par le simulateur Stripe. Le moteur de publication
+conserve son propre réglage. Un arrêt explicite suspend aussi la préparation
+privée. Les notifications de paiement continuent de fonctionner lors d’un arrêt.
 Les changements de fiche, consentement, média ou moteur sont réexaminés au passage
 suivant. Une cartouche dont la source a changé n’est plus retournée comme prête
 en attendant cette nouvelle analyse. La cartouche est un aperçu dérivé de la

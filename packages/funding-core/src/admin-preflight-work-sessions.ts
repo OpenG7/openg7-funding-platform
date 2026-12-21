@@ -108,6 +108,7 @@ export interface AdminPreflightWorkSessionCommandRequest {
   readonly filters?: AdminPreflightWorkSessionFilters;
 }
 export interface AdminServicePreparationSaveDraftRequest {
+  readonly proposalVersion?: string;
   readonly contributionId: string;
   readonly obligationId: string;
   readonly expectedVersion: string;

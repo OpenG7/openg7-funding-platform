@@ -2,6 +2,31 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sandboxFlowEnabled } from '../dist/apps/funding-api/src/sandbox-flow-config.js';
 import { createAdminEngineRoomHttpHandler } from '../dist/apps/funding-api/src/admin-engine-room.http.js';
+import { canUseSandboxPreparation } from '../dist/apps/funding-api/src/http-composition/admin-sponsorship-preparation-composition.js';
+
+test('sandbox preparation requires server isolation and the simulation owner or token session', () => {
+  const context = {
+    sandboxFlowEnabled: true,
+    isProduction: false,
+    resolveAdminAuthorization: () => ({ source: 'session' })
+  };
+  const allowed = (patch) =>
+    canUseSandboxPreparation({ ...context, ...patch }, {});
+  assert.equal(allowed({}), true);
+  assert.equal(allowed({ isProduction: true }), false);
+  assert.equal(allowed({ sandboxFlowEnabled: false }), false);
+  assert.equal(allowed({ resolveAdminAuthorization: () => null }), false);
+  assert.equal(
+    allowed({ resolveAdminAuthorization: () => ({ source: 'token' }) }),
+    false
+  );
+  for (const role of ['reader', 'operator', 'owner']) {
+    assert.equal(
+      allowed({ adminIdentity: { identity: () => ({ role }) } }),
+      role === 'owner'
+    );
+  }
+});
 
 const environment = () => ({
   FUNDING_SANDBOX_FLOW_ENABLED: 'true',

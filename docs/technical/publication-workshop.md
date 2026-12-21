@@ -98,11 +98,14 @@ L’enveloppe mission v1 et les deux workflows existants restent compatibles.
 Un contexte éditorial optionnel versionné permet au workflow de commandite de
 préparer un contenu commun et des déclinaisons Web/Facebook/LinkedIn sans nouveau moteur.
 Chaque déclinaison référence sa destination et son obligation exacte.
-Pour les accords à passages multiples, la préparation vise le prochain passage
-non livré de chaque destination et cible. Toutes les versions des obligations
-ouvertes participent à l’empreinte source; les prestations restantes restent
-conservées. Une livraison qualifiée ou une dispense fait avancer la préparation du passage
-suivant, sans gonfler les réponses de transport avec des copies du même texte.
+La préparation vise le prochain passage ouvert de chaque avantage promis,
+pour son canal et sa cible. Les textes collectif et individuel d’un même
+réseau ont chacun leur variante et leur brouillon. Même si les textes sont
+identiques, la file rattache chaque `content.draftId` à son obligation.
+Toutes les versions des obligations ouvertes participent à l’empreinte source.
+Une livraison qualifiée ou une dispense fait avancer uniquement l’avantage
+concerné. Une ancienne proposition qui omet un avantage devient obsolète et
+doit être préparée à nouveau avant son adoption.
 
 La version de l’accord, la révision monotone du snapshot source, son empreinte,
 la proposition Preflight, le contenu commun, les déclinaisons, le brouillon

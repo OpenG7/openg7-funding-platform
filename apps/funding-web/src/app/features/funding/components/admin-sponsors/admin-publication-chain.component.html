@@ -16,18 +16,28 @@
             @if (state) {
               <b>{{ t('motor.' + state) }}</b>
             }
-            {{
-              t(
-                stage.id === 'preflight' && prepared()
-                  ? 'prepared'
-                  : stage.caption
-              )
-            }}
+            @if (stage.id === 'preflight' && state) {
+              <span class="preflight-caption">
+                <span [class.inactive]="prepared()">{{
+                  t(stage.caption)
+                }}</span>
+                <span [class.inactive]="!prepared()">{{ t('prepared') }}</span>
+              </span>
+            } @else {
+              {{
+                t(
+                  stage.id === 'preflight' && prepared()
+                    ? 'prepared'
+                    : stage.caption
+                )
+              }}
+            }
           </span>
         </li>
       }
     </ol>
   }
+  <ng-content />
   @if (rows().length || autoRead()) {
     <header class="heading">
       <div>

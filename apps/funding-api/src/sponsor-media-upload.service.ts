@@ -10,6 +10,7 @@ import { SponsorMediaPersistenceError } from './sponsor-media/persistence-error.
 import { ModerationError } from './moderation/policy.js';
 import type { SponsorMediaStorage } from './sponsor-media-storage.js';
 import { sandboxFixtureMediaDefaults } from './sandbox-fixture-media.js';
+import { isSandboxSponsorship } from './sandbox-flow-capability.js';
 import {
   normalizeUploadInput,
   readRecordedUpload,
@@ -57,12 +58,7 @@ export class SponsorMediaUploadService {
     if (this.limits.sandboxFixturesEnabled !== true)
       throw new SponsorMediaUploadError('SANDBOX_FIXTURE_DISABLED', 403);
     const input = normalizeUploadInput(raw, actor, this.limits.maxUploadBytes);
-    const target = await this.pool.query(
-      `SELECT id FROM fund_contributions WHERE id=$1::uuid AND contribution_type='sponsorship_interest'
-       AND status='paid' AND upper(currency)='CAD' AND stripe_session_id ~ '^cs_test_stub_[a-zA-Z0-9]+$'`,
-      [input.contributionId]
-    );
-    if (!target.rowCount)
+    if (!(await isSandboxSponsorship(this.pool, input.contributionId)))
       throw new SponsorMediaUploadError('SANDBOX_FIXTURE_TARGET_REQUIRED', 409);
     return this.uploadPrepared(
       input,

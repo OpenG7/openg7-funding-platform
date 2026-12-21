@@ -5,6 +5,10 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 
 import { AdminPreparationService } from '../../dist/apps/funding-api/src/admin-preparation.service.js';
+import {
+  ContributionActivityService,
+  contributionNotificationConfig
+} from '../../dist/apps/funding-api/src/contribution-activity.service.js';
 import { AdminPreflightWorkSessionsService } from '../../dist/apps/funding-api/src/admin-preflight-work-sessions.service.js';
 import { prepareContributionWebsite } from '../../dist/packages/funding-core/src/contribution-activity.js';
 import { PreflightDeskService } from '../../dist/apps/funding-api/src/preflight/desk.js';
@@ -75,19 +79,21 @@ test(
       )
     );
     const service = new AdminPreparationService(pool);
-    const prepareOrder = async () => {
+    const prepareOrder = async ({ unreviewed = false } = {}) => {
       const id = (
         await pool.query(`INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,
     sponsor_company_name,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held)
     VALUES('sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic exact workshop',
     'A prepared description for exact human review',TRUE,'approved',TRUE) RETURNING id`)
       ).rows[0].id;
-      await recordPreDualPublicationFixtureAgreement(pool, id, [
-        'facebook',
-        'linkedin'
-      ]);
-      await approveFixtureSubject(pool, { type: 'sponsorship', id });
-      for (const channel of ['facebook', 'linkedin'])
+      const channels = ['facebook', 'linkedin'];
+      if (unreviewed) {
+        await recordFixtureSponsorshipAgreement(pool, id, { channels });
+      } else {
+        await recordPreDualPublicationFixtureAgreement(pool, id, channels);
+        await approveFixtureSubject(pool, { type: 'sponsorship', id });
+      }
+      for (const channel of channels)
         await withPostgresTransaction(pool, (db) =>
           createAdminPublicationDraftOnConnection(
             db,
@@ -423,9 +429,12 @@ test(
       isProduction: true,
       allowedOrigins: ['https://synthetic-workshop.invalid']
     });
+    const sandbox = new AdminPreparationService(pool, 'sandbox');
     const handler = createAdminDossierPreparationHttpHandler({
       publicBaseOrigin: 'https://synthetic-workshop.invalid',
       preparations: service,
+      sandboxPreparations: (req) =>
+        req.headers['x-synthetic-role'] === 'owner' ? sandbox : null,
       readBody,
       writeJson: transport.writeJson,
       getAdminAuditActor: () => actor,
@@ -463,6 +472,131 @@ test(
       body: JSON.stringify(request)
     });
     assert.equal(denied.status, 403);
+    await t.test(
+      'only the isolated turbine can approve private drafts of a pending stub sponsor',
+      async () => {
+        const { id, facebook, linkedin } = await prepareOrder({
+          unreviewed: true
+        });
+        await pool.query(
+          "UPDATE fund_contributions SET sponsor_review_status='pending_review' WHERE id=$1",
+          [id]
+        );
+        const readService = async (
+          obligationId,
+          context = true,
+          role = 'owner'
+        ) => {
+          const response = await fetch(
+            url +
+              `?sponsorshipId=${id}&obligationId=${obligationId}` +
+              (context ? '&context=sandbox' : ''),
+            { headers: { 'x-synthetic-role': role } }
+          );
+          assert.equal(response.status, 200);
+          return response.json();
+        };
+        const post = (body, context = true, role = 'owner') =>
+          fetch(url + '/approve-all' + (context ? '?context=sandbox' : ''), {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-synthetic-role': role
+            },
+            body: JSON.stringify(body)
+          });
+        assert.equal((await readService(facebook)).canApprove, false);
+        const stub = 'cs_test_stub_' + randomUUID().replaceAll('-', '');
+        await pool.query(
+          'UPDATE fund_contributions SET stripe_session_id=$2 WHERE id=$1',
+          [id, stub]
+        );
+        const standard = await readService(facebook, false);
+        assert.equal(standard.canApprove, false);
+        assert.ok(standard.blockers.includes('sponsor_review_required'));
+        assert.ok(standard.blockers.includes('moderation_review_required'));
+        assert.equal(
+          (await readService(facebook, true, 'operator')).canApprove,
+          false
+        );
+        const receipts = await Promise.all([
+          readService(facebook),
+          readService(linkedin)
+        ]);
+        assert.equal(receipts[0].version, standard.version);
+        for (const receipt of receipts) {
+          assert.equal(
+            receipt.canApprove,
+            true,
+            JSON.stringify(receipt.blockers)
+          );
+          assert.equal(receipt.sandboxSponsorReviewSkipped, true);
+          assert.equal(
+            receipt.checks.find((item) => item.code === 'sponsor_review').state,
+            'not_required'
+          );
+        }
+        const batch = {
+          contributionId: id,
+          workSession: null,
+          confirmed: true,
+          services: receipts.map(({ service, version }) => ({
+            obligationId: service.id,
+            expectedVersion: version,
+            requestId: randomUUID()
+          }))
+        };
+        assert.equal((await post(batch, false)).status, 409);
+        assert.equal((await post(batch, true, 'operator')).status, 409);
+        assert.equal((await post(batch, true, 'reader')).status, 403);
+        await pool.query(
+          "UPDATE sponsorship_obligations SET state='blocked',blocked_reason='manual_hold' WHERE id=$1",
+          [linkedin]
+        );
+        assert.equal((await readService(linkedin)).canApprove, false);
+        assert.equal((await post(batch)).status, 409);
+        assert.equal((await readService(facebook)).decision, null);
+        await pool.query(
+          "UPDATE sponsorship_obligations SET state='pending',blocked_reason=NULL WHERE id=$1",
+          [linkedin]
+        );
+        // Recheck provenance under the contribution lock, even with the version read above.
+        await pool.query(
+          'UPDATE fund_contributions SET stripe_session_id=NULL WHERE id=$1',
+          [id]
+        );
+        assert.equal((await post(batch)).status, 409);
+        await pool.query(
+          'UPDATE fund_contributions SET stripe_session_id=$2 WHERE id=$1',
+          [id, stub]
+        );
+        const unchanged = await facts();
+        const approved = await post(batch);
+        assert.equal(approved.status, 200);
+        assert.equal((await approved.json()).decisions.length, 2);
+        assert.equal((await post(batch)).status, 200);
+        assert.deepEqual(await facts(), unchanged);
+        for (const receipt of receipts) {
+          const current = await readService(receipt.service.id);
+          assert.equal(current.decision.decision, 'approved');
+          assert.equal(
+            current.service.preparation.serviceDecision.decision,
+            'approved'
+          );
+          assert.equal(current.dossier.canApprove, false);
+        }
+        const audits = await pool.query(
+          "SELECT metadata FROM admin_audit_log WHERE action='preparation.service_decided' AND metadata->>'contributionId'=$1",
+          [id]
+        );
+        assert.equal(audits.rows.length, 2);
+        assert.ok(
+          audits.rows.every(
+            ({ metadata }) => metadata.sandboxSponsorReviewSkipped === true
+          )
+        );
+      }
+    );
     await t.test(
       'one confirmation records an entire order atomically and replays without duplicate audits',
       async () => {
@@ -734,5 +868,129 @@ test(
       facebookRetained.contentVersion
     );
     assert.equal(consentRevoked.history.length, 1);
+  }
+);
+
+test(
+  'Turbine prepares the exact private Web profile for a simulated payment without enabling publication',
+  { timeout: 120000 },
+  async (t) => {
+    const { pool, stop } = await startDisposablePostgres();
+    t.after(stop);
+    const config = contributionNotificationConfig({});
+    const ordinary = new ContributionActivityService(pool, config);
+    const activity = new ContributionActivityService(pool, config, true);
+    const turbine = new AdminPreparationService(pool, 'sandbox');
+    const { rows } = await pool.query(`
+    INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,
+      sponsor_company_name,sponsor_public_summary,public_display_consent,sponsor_review_status,
+      sponsor_site_visibility_held,stripe_session_id)
+    SELECT 'sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic workshop',
+      'Exact private profile',TRUE,'pending_review',TRUE,session
+    FROM unnest(ARRAY['cs_test_stub_Web1','cs_test_other']) AS session
+    RETURNING id,stripe_session_id`);
+    const contributionId = rows.find(
+      (row) => row.stripe_session_id === 'cs_test_stub_Web1'
+    ).id;
+    const other = rows.find((row) => row.stripe_session_id === 'cs_test_other');
+    await recordFixtureSponsorshipAgreement(pool, contributionId, {
+      channels: ['website']
+    });
+    const obligationId = (
+      await pool.query(
+        'SELECT id FROM sponsorship_obligations WHERE contribution_id=$1',
+        [contributionId]
+      )
+    ).rows[0].id;
+    const read = () => turbine.servicePreparation(contributionId, obligationId);
+    assert.equal((await read()).dossier.websitePreparationState, 'unavailable');
+    await pool.query(
+      `INSERT INTO contribution_activity(contribution_id,amount_minor,currency,confirmed_at)
+    SELECT id,amount_cents,currency,paid_at FROM fund_contributions WHERE id=ANY($1::uuid[])`,
+      [[contributionId, other.id]]
+    );
+    assert.equal((await read()).dossier.websitePreparationState, 'pending');
+    await ordinary.tick();
+    assert.equal(
+      (await read()).dossier.websitePreparationState,
+      'worker_stopped'
+    );
+    await activity.tick();
+    const ready = await read();
+    assert.equal(ready.canApprove, true, JSON.stringify(ready.blockers));
+    assert.equal(ready.sandboxSponsorReviewSkipped, true);
+    assert.equal(ready.draft.kind, 'website');
+    assert.equal(ready.draft.body, 'Exact private profile');
+    assert.equal(
+      (
+        await new AdminPreparationService(pool).servicePreparation(
+          contributionId,
+          obligationId
+        )
+      ).canApprove,
+      false
+    );
+    const { items } = await activity.list();
+    assert.equal(
+      items.find((item) => item.contributionId === other.id).preparation.state,
+      'worker_stopped'
+    );
+    assert.equal(
+      items.find((item) => item.contributionId === contributionId).preparation
+        .cartouche.body,
+      ready.draft.body
+    );
+    const batch = {
+      contributionId,
+      confirmed: true,
+      workSession: null,
+      services: [
+        {
+          obligationId,
+          requestId: randomUUID(),
+          expectedVersion: ready.version
+        }
+      ]
+    };
+    await pool.query('UPDATE publication_worker_settings SET enabled=FALSE');
+    await activity.tick();
+    assert.equal(
+      (await read()).dossier.websitePreparationState,
+      'worker_stopped'
+    );
+    await assert.rejects(turbine.approveServiceBatch(batch, actor), {
+      code: 'PREPARATION_VERSION_CONFLICT'
+    });
+    await pool.query('UPDATE publication_worker_settings SET enabled=NULL');
+    await activity.tick();
+    batch.services[0].expectedVersion = (await read()).version;
+    const approved = await turbine.approveServiceBatch(batch, actor);
+    await activity.tick();
+    assert.deepEqual(await turbine.approveServiceBatch(batch, actor), approved);
+    assert.equal((await read()).decision.decision, 'approved');
+    assert.deepEqual(
+      (
+        await pool.query(
+          `SELECT w.enabled,c.sponsor_review_status,c.sponsor_site_visibility_held,c.sponsor_public_summary
+    FROM fund_contributions c CROSS JOIN publication_worker_settings w WHERE c.id=$1`,
+          [contributionId]
+        )
+      ).rows[0],
+      {
+        enabled: null,
+        sponsor_review_status: 'pending_review',
+        sponsor_site_visibility_held: true,
+        sponsor_public_summary: 'Exact private profile'
+      }
+    );
+    await pool.query(
+      'UPDATE fund_contributions SET public_display_consent=FALSE,updated_at=NOW() WHERE id=$1',
+      [contributionId]
+    );
+    await activity.tick();
+    const revoked = await read();
+    assert.equal(revoked.draft, null);
+    assert.equal(revoked.canApprove, false);
+    assert.ok(revoked.blockers.includes('public_consent_missing'));
   }
 );
