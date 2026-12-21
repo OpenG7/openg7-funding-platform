@@ -176,28 +176,52 @@ export async function calendarReceipts(
   return result.map((r) => ({ ...r, active: r.active && !r.renewable }));
 }
 
+/** A reservation belongs to the recorded obligation, even when the workshop
+ * imports a second mission while the first proposal is being confirmed. */
+export function unreservedCalendarSource(
+  source: Awaited<ReturnType<typeof currentCalendarSource>>,
+  receipts: Awaited<ReturnType<typeof calendarReceipts>>
+) {
+  const basis = calendarSourceBasis(source);
+  const reserved = new Set(
+    receipts
+      .filter(
+        (r) =>
+          r.active &&
+          calendarObligationMatches(r.source_basis, basis, r.obligation_id)
+      )
+      .map((r) => r.obligation_id)
+  );
+  return {
+    ...source,
+    destinations: source.destinations.filter(
+      (d) => !reserved.has(d.obligationId)
+    )
+  };
+}
+
 export async function currentRelaySource(db: CalendarDb, job: CalendarJob) {
   const target = job.replan_obligation_id ?? undefined;
   const source = await currentCalendarSource(db, job, target);
+  if (!job.requires_confirmation && !target) return source;
+  const receipts = await calendarReceipts(db, job.tenant_id, [
+    job.contribution_id
+  ]);
+  const remaining = unreservedCalendarSource(source, receipts);
   if (target) {
     requireCalendar(
       source.destinations.some((d) => d.obligationId === target),
       'CALENDAR_SOURCE_OBSOLETE'
     );
-    const basis = calendarSourceBasis(source);
-    const receipts = await calendarReceipts(db, job.tenant_id, [
-      job.contribution_id
-    ]);
     requireCalendar(
-      !receipts.some(
-        (r) =>
-          r.obligation_id === target &&
-          ((r.job_id === job.id && !r.renewable) ||
-            (r.active &&
-              calendarObligationMatches(r.source_basis, basis, target)))
-      ),
+      remaining.destinations.some((d) => d.obligationId === target) &&
+        !receipts.some(
+          (r) =>
+            r.obligation_id === target && r.job_id === job.id && !r.renewable
+        ),
       'CALENDAR_ALREADY_CONFIRMED'
     );
   }
-  return source;
+  requireCalendar(remaining.destinations.length, 'CALENDAR_ALREADY_CONFIRMED');
+  return remaining;
 }

@@ -16,7 +16,10 @@ import { PublicationAutomationService } from '../../dist/apps/funding-api/src/pu
 import { fulfil } from '../../dist/apps/funding-api/src/sponsorship-fulfilment/evidence-write.js';
 import { withPostgresTransaction } from '../../dist/apps/funding-api/src/postgres-transaction.js';
 import { qualifySponsorshipCommitment } from '../../dist/apps/funding-api/src/sponsorship-commitments/qualification.js';
-import { createSponsorshipOfferSnapshot } from '../../dist/packages/funding-core/src/index.js';
+import {
+  calendarAiObligationState,
+  createSponsorshipOfferSnapshot
+} from '../../dist/packages/funding-core/src/index.js';
 
 const config = {
   enabled: true,
@@ -37,6 +40,7 @@ test(
     t.after(database.stop);
     const pool = database.pool;
     const missions = new Map();
+    let duringCalendar;
     const client = {
       async notifySourceUpdate() {
         return { duplicate: false, invalidated: 0 };
@@ -61,6 +65,15 @@ test(
       async getMission(id) {
         if (!missions.has(id))
           throw new PreflightClientError('preflight_http_error', false, 404);
+        if (
+          duringCalendar &&
+          missions.get(id).mission.workflow.type ===
+            'publication-calendar-preparation-v1'
+        ) {
+          const run = duringCalendar;
+          duringCalendar = undefined;
+          await run();
+        }
         return missions.get(id);
       }
     };
@@ -190,6 +203,109 @@ test(
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{0,1,2,3,4,5,6}',horizon_days=14,capacity=2"
     );
+    await t.test(
+      'an earlier confirmation during a second inference cannot block the other benefits',
+      async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const partner = await fixture({ dual: true });
+        const individual = partner.plan.slots.find(
+          (s) =>
+            s.feedId === 'openg7:facebook' &&
+            s.publicationFormat === 'individual_text'
+        );
+        const other = partner.plan.slots.filter(
+          (s) => s.obligationId !== individual.obligationId
+        );
+        const observe = () => readCalendarAi(pool, config.tenantId, partner.id);
+        async function regenerate() {
+          const { sourceVersion } = await partner.workshop.read(partner.id);
+          await partner.workshop.prepare(
+            {
+              contributionId: partner.id,
+              expectedSourceVersion: sourceVersion,
+              requestId: randomUUID()
+            },
+            'synthetic-reviewer'
+          );
+          for (let n = 0; n < 10; n++) {
+            await partner.workshop.tick();
+            const latest = (await observe()).jobs[0];
+            if (latest.state === 'queued') return latest.id;
+          }
+          assert.fail('Expected a second workshop import');
+        }
+        const second = await regenerate();
+        duringCalendar = () => confirm(partner, individual);
+        await relay.tick();
+        const result = await observe();
+        assert.equal(result.jobs[0].id, second);
+        assert.equal(result.jobs[0].state, 'review_ready');
+        assert.equal(
+          calendarAiObligationState(result, individual.obligationId).state,
+          'reserved'
+        );
+        for (const slot of other)
+          assert.equal(
+            calendarAiObligationState(result, slot.obligationId).state,
+            'ready'
+          );
+        await assert.rejects(
+          confirm({ ...partner, plan: result.jobs[0] }, individual),
+          { code: 'CALENDAR_ALREADY_CONFIRMED' }
+        );
+
+        // Simulate a pre-fix row. Reading it must recover the previous reviewed
+        // proposal without rewriting the failed inference or issuing a new one.
+        await pool.query(
+          "UPDATE calendar_ai_jobs SET state='blocked',error_code='CALENDAR_SLOT_CONFLICT',plan=NULL WHERE id=$1",
+          [second]
+        );
+        const recovered = await observe();
+        assert.equal(recovered.jobs[0].state, 'obsolete');
+        for (const slot of other) {
+          const current = calendarAiObligationState(
+            recovered,
+            slot.obligationId
+          );
+          assert.equal(current.state, 'ready');
+          assert.equal(current.job.id, partner.plan.id);
+          assert.equal(current.job.planDigest, partner.plan.planDigest);
+        }
+        const taken = other.find((s) => s.feedId === 'openg7:linkedin');
+        await pool.query(
+          "INSERT INTO publication_slots(feed_target,channel,starts_at,capacity) VALUES('openg7','linkedin',$1,1)",
+          [taken.startsAt]
+        );
+        assert.equal(
+          calendarAiObligationState(await observe(), taken.obligationId).state,
+          'blocked'
+        );
+        assert.equal(
+          (
+            await pool.query('SELECT state FROM calendar_ai_jobs WHERE id=$1', [
+              second
+            ])
+          ).rows[0].state,
+          'blocked'
+        );
+        const third = await regenerate();
+        await relay.tick();
+        const fresh = (await observe()).jobs[0];
+        assert.equal(fresh.id, third);
+        assert.equal(fresh.state, 'review_ready');
+        assert.ok(!fresh.obligationIds.includes(individual.obligationId));
+        assert.equal(fresh.slots.length, other.length);
+        assert.equal(
+          (await pool.query('SELECT * FROM calendar_ai_reservations')).rowCount,
+          1
+        );
+        assert.equal(
+          (await pool.query('SELECT * FROM publication_deliveries')).rowCount,
+          0
+        );
+      }
+    );
+    await reset();
     await t.test(
       'all four social benefits require their own reservation before native recruitment',
       async () => {
