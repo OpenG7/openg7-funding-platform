@@ -310,8 +310,16 @@ export class AdminInvoicesPageComponent implements OnInit {
     effect(() => {
       const next = this.admin.sessionGeneration();
       if (generation === next) return;
-      generation = next;
-      untracked(() => this.expireSession());
+      // Guards can restore a different, valid session while leaving this route.
+      const navigating = this.router.currentNavigation();
+      untracked(() => {
+        this.clearPrivate();
+        this.adminToken.set('');
+        if (navigating) return;
+        generation = next;
+        if (this.admin.hasValidAdminSession()) void this.loadInvoices();
+        else this.expireSession();
+      });
     });
   }
 
