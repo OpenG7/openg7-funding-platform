@@ -286,15 +286,21 @@ test('unavailable source and confirmed empty directory are distinct', async ({
     })
   );
   await page.goto('/commanditaires');
-  await expect(page.getByRole('status')).toContainText('Cela ne signifie pas');
+  const directory = page.getByRole('region', {
+    name: 'Commanditaires publics',
+    exact: true
+  });
+  const status = directory.getByRole('status');
+  await expect(status).toContainText('Cela ne signifie pas');
   await expect(hook(page, 'sponsors-total')).toHaveText('—');
   await page.route(endpoint, (route) =>
     route.fulfill({ json: sponsorsResponse([]) })
   );
   await hook(page, 'sponsors-refresh').click();
   await expect(hook(page, 'sponsors-total')).toHaveText('0');
+  await expect(status).toHaveCount(0);
   await expect(
-    page.getByRole('heading', {
+    directory.getByRole('heading', {
       name: 'Aucun commanditaire public pour le moment'
     })
   ).toBeVisible();
