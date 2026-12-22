@@ -12,6 +12,7 @@ import {
   readCalendarAi
 } from '../../dist/apps/funding-api/src/preflight/calendar-ai.js';
 import { confirmCalendarReservation } from '../../dist/apps/funding-api/src/preflight/calendar-confirmation.js';
+import { prepareCalendarRequest } from '../../dist/apps/funding-api/src/preflight/calendar-options.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
 import { fulfil } from '../../dist/apps/funding-api/src/sponsorship-fulfilment/evidence-write.js';
 import { withPostgresTransaction } from '../../dist/apps/funding-api/src/postgres-transaction.js';
@@ -40,12 +41,15 @@ test(
     t.after(database.stop);
     const pool = database.pool;
     const missions = new Map();
+    let calendarCalls = 0;
     let duringCalendar;
     const client = {
       async notifySourceUpdate() {
         return { duplicate: false, invalidated: 0 };
       },
       async submit(mission) {
+        if (mission.workflow.type === 'publication-calendar-preparation-v1')
+          calendarCalls++;
         const detail =
           mission.workflow.type === 'publication-calendar-preparation-v1'
             ? readyDetail(mission)
@@ -200,9 +204,101 @@ test(
         'TRUNCATE fund_contributions,publication_deliveries,publication_slots,publication_recurrences,sponsor_publication_batches,sponsor_publication_drafts,admin_audit_log CASCADE'
       );
     }
+    async function regenerate(partner) {
+      const { sourceVersion } = await partner.workshop.read(partner.id);
+      await partner.workshop.prepare(
+        {
+          contributionId: partner.id,
+          expectedSourceVersion: sourceVersion,
+          requestId: randomUUID()
+        },
+        'synthetic-reviewer'
+      );
+      for (let n = 0; n < 10; n++) {
+        await partner.workshop.tick();
+        const latest = (await readCalendarAi(pool, config.tenantId, partner.id))
+          .jobs[0];
+        if (latest.state === 'queued') return latest.id;
+      }
+      assert.fail('Expected a second workshop import');
+    }
     await pool.query(
       "UPDATE publication_feeds SET weekdays='{0,1,2,3,4,5,6}',horizon_days=14,capacity=2"
     );
+    await t.test(
+      'editorial revisions reuse the validated calendar until a real conflict',
+      async (t) => {
+        t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+        const partner = await fixture({ dual: true });
+        const calls = calendarCalls;
+        const observe = () => readCalendarAi(pool, config.tenantId, partner.id);
+        await adopt(partner);
+        t.mock.timers.tick(31000);
+        const next = await regenerate(partner);
+        await relay.tick();
+        const reused = (await observe()).jobs[0];
+        assert.equal(reused.id, next);
+        assert.equal(reused.state, 'review_ready', reused.errorCode);
+        assert.equal(calendarCalls, calls);
+        assert.notEqual(reused.planDigest, partner.plan.planDigest);
+        assert.deepEqual(
+          reused.slots.map((s) => s.id),
+          partner.plan.slots.map((s) => s.id)
+        );
+        assert.equal(
+          (await pool.query('SELECT 1 FROM calendar_ai_reservations')).rowCount,
+          0
+        );
+        await confirm({ ...partner, plan: reused });
+        t.mock.timers.tick(10000);
+        await regenerate(partner);
+        await relay.tick();
+        const partial = (await observe()).jobs[0];
+        assert.equal(partial.state, 'review_ready', partial.errorCode);
+        assert.equal(partial.slots.length, 3);
+        assert.equal(calendarCalls, calls);
+        assert.equal(
+          (
+            await pool.query(
+              "SELECT 1 FROM admin_audit_log WHERE action='calendar_ai.reused'"
+            )
+          ).rowCount,
+          2
+        );
+        const taken = partial.slots[0];
+        await pool.query(
+          "INSERT INTO publication_slots(feed_target,channel,starts_at,capacity) VALUES('openg7',$1,$2,1)",
+          [taken.feedId.split(':')[1], taken.startsAt]
+        );
+        await regenerate(partner);
+        // Another workshop revision arrives while the replacement is in flight.
+        // A second worker must leave that revision queued until it can reuse it.
+        duringCalendar = async () => {
+          await regenerate(partner);
+          await relay.tick();
+          assert.equal((await observe()).jobs[0].state, 'queued');
+        };
+        await relay.tick();
+        await relay.tick();
+        const replacement = (await observe()).jobs[0];
+        assert.equal(replacement.state, 'review_ready', replacement.errorCode);
+        assert.equal(calendarCalls, calls + 1);
+        assert.ok(!replacement.slots.some((s) => s.id === taken.id));
+        const firstDate = Math.min(
+          ...replacement.slots.map((s) => Date.parse(s.startsAt))
+        );
+        t.mock.timers.tick(firstDate - Date.now() + 1000);
+        await regenerate(partner);
+        await relay.tick();
+        const fresh = (await observe()).jobs[0];
+        assert.equal(fresh.state, 'review_ready', fresh.errorCode);
+        assert.equal(calendarCalls, calls + 2);
+        assert.ok(
+          fresh.slots.every((s) => Date.parse(s.startsAt) > Date.now())
+        );
+      }
+    );
+    await reset();
     await t.test(
       'an earlier confirmation during a second inference cannot block the other benefits',
       async (t) => {
@@ -217,24 +313,18 @@ test(
           (s) => s.obligationId !== individual.obligationId
         );
         const observe = () => readCalendarAi(pool, config.tenantId, partner.id);
-        async function regenerate() {
-          const { sourceVersion } = await partner.workshop.read(partner.id);
-          await partner.workshop.prepare(
-            {
-              contributionId: partner.id,
-              expectedSourceVersion: sourceVersion,
-              requestId: randomUUID()
-            },
-            'synthetic-reviewer'
-          );
-          for (let n = 0; n < 10; n++) {
-            await partner.workshop.tick();
-            const latest = (await observe()).jobs[0];
-            if (latest.state === 'queued') return latest.id;
-          }
-          assert.fail('Expected a second workshop import');
-        }
-        const second = await regenerate();
+        const second = await regenerate(partner);
+        // An existing relay attempt must resume its own immutable request.
+        const pending = (
+          await pool.query('SELECT * FROM calendar_ai_jobs WHERE id=$1', [
+            second
+          ])
+        ).rows[0];
+        const payload = await prepareCalendarRequest(pool, pending, config);
+        await pool.query(
+          "UPDATE calendar_ai_jobs SET payload=$2,state='waiting' WHERE id=$1",
+          [second, payload]
+        );
         duringCalendar = () => confirm(partner, individual);
         await relay.tick();
         const result = await observe();
@@ -288,7 +378,7 @@ test(
           ).rows[0].state,
           'blocked'
         );
-        const third = await regenerate();
+        const third = await regenerate(partner);
         await relay.tick();
         const fresh = (await observe()).jobs[0];
         assert.equal(fresh.id, third);

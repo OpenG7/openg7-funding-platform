@@ -107,7 +107,22 @@ expirées. Une relance qui arrive trop tard conserve le plan précédent.
 
 Deux préparations du même dossier peuvent se chevaucher. Avant de proposer
 des dates, le relais écarte les prestations déjà réservées pour le même tenant,
-le même dossier et la même version de l’engagement concerné. Après la réponse
+le même dossier et la même version de l’engagement concerné.
+
+Une nouvelle révision éditoriale attend le calcul en cours pour les mêmes
+engagements. Le relais reprend les choix du dernier calendrier disponible si
+les engagements sociaux, le fournisseur, le mode et les réglages concordent.
+Il vérifie chaque choix restant avec les dates fixes, la capacité, les
+échéances et les disponibilités actuelles. Le passage du temps ne décale pas
+la borne `notBefore` d’un choix encore valide. En cas de réutilisation, le
+relais inscrit `calendar_ai.reused` avec la référence au calendrier précédent.
+Le coût supplémentaire est nul. Aucun créneau n’est confirmé par cette opération.
+
+Si un choix a expiré ou devient incompatible, la nouvelle révision suit le
+circuit de calcul habituel. Une demande explicite de remplacement et la reprise
+d’une requête déjà enregistrée conservent leur propre mission.
+
+Après la réponse
 de Preflight, il relit les reçus sous verrou. Une réservation confirmée entre
 les deux lectures reste acquise. Les autres dates sont contrôlées avec cette
 réservation dans le calendrier. Le relais conserve le résultat complet et la
