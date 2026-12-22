@@ -16,8 +16,11 @@ import {
 import type {
   AdminSponsorshipProgress,
   AdminSponsorshipRecord,
+  ModerationContent,
+  ModerationDecisionInput,
   ModerationSubject,
   ModerationLevel,
+  PublicationDelivery,
   SponsorMediaApproveAllPlan,
   PilotReceipt
 } from '@openg7/funding-core';
@@ -90,7 +93,10 @@ export class EngineSandboxDecisionComponent {
   readonly error = signal(false);
   readonly uncertain = signal(false);
   readonly reviewFailure = signal<'changed' | 'failed' | ''>('');
-  readonly confirmed = signal(false);
+  private deliveryReview: {
+    job: PublicationDelivery;
+    content: ModerationContent;
+  } | null = null;
   private revision = 0;
   private disposed = false;
   private pendingReview: ModerationRequest | null = null;
@@ -114,7 +120,9 @@ export class EngineSandboxDecisionComponent {
       this.admin.sessionGeneration(),
       this.admin.identity()?.id,
       this.admin.identity()?.role,
-      this.stage() === 'authorization' ? this.delivery()?.id : null
+      this.stage() === 'authorization'
+        ? [this.delivery()?.id, this.delivery()?.version]
+        : null
     ])
   );
   readonly canAct = computed(
@@ -147,7 +155,21 @@ export class EngineSandboxDecisionComponent {
   readonly scheduling = new AdminSponsorSchedulingController({
     admin: this.admin,
     i18n: this.i18n,
-    moderate: (subject, level) => this.ask(subject, level),
+    acceptsDelivery: (job) => job.mode === 'mock',
+    moderate: async (subject, level) => {
+      // A pending sponsor still requires a separate review of their dossier.
+      if (subject.type !== 'publication_delivery' || level !== 'N0')
+        return this.ask(subject, level);
+      const review = this.deliveryReview;
+      if (
+        !this.busy() ||
+        !review ||
+        review.job.id !== subject.id ||
+        !this.currentDelivery(review.job)
+      )
+        return null;
+      return this.approvalDecision(review.content);
+    },
     confirm: (message, title) => this.confirmation.confirm(message, title),
     changed: () => {
       void this.flow.advance();
@@ -168,7 +190,7 @@ export class EngineSandboxDecisionComponent {
         this.displayedMedia.set([]);
         this.pendingApproval.set(null);
         this.dossier.set(null);
-        this.confirmed.set(false);
+        this.deliveryReview = null;
         this.uncertain.set(false);
         this.error.set(false);
         this.reviewFailure.set('');
@@ -219,7 +241,7 @@ export class EngineSandboxDecisionComponent {
     this.loading.set(true);
     this.error.set(false);
     this.reviewFailure.set('');
-    this.confirmed.set(false);
+    this.deliveryReview = null;
     try {
       if (this.stage() === 'review') {
         const pending = this.document.defaultView?.sessionStorage.getItem(
@@ -243,16 +265,33 @@ export class EngineSandboxDecisionComponent {
         if (!this.current(context, revision)) return;
         if (!loaded) throw new Error('UNAVAILABLE');
         await this.scheduling.open(target.id);
+        if (!this.current(context, revision)) return;
         const job = this.scheduling.delivery.selected();
+        if (!job || job.id !== target.id || !this.flow.currentDraft(job))
+          throw new Error('UNAVAILABLE');
+        // Load the moderation version before presenting the final copy. The
+        // approval command validates this fingerprint and the delivery version.
+        const content = await this.admin.moderationContent({
+          type: 'publication_delivery',
+          id: job.id
+        });
+        if (!this.current(context, revision)) return;
         if (
-          !job ||
-          job.mode !== 'mock' ||
-          job.status !== 'draft' ||
-          job.publicationFormat !== 'individual_text' ||
-          job.sponsors.length !== 1 ||
-          job.sponsors[0]?.id !== id
+          content.subject.type !== 'publication_delivery' ||
+          content.subject.id !== job.id ||
+          content.snapshot['mode'] !== 'mock' ||
+          content.snapshot['feedId'] !== job.feedId ||
+          content.snapshot['accountId'] !== job.accountId ||
+          content.snapshot['message'] !== job.message ||
+          content.contributionIds.length !== job.sponsors.length ||
+          !job.sponsors.every((sponsor) =>
+            content.contributionIds.includes(sponsor.id)
+          ) ||
+          !this.flow.currentDraft(job)
         )
           throw new Error('UNAVAILABLE');
+        this.deliveryReview = { job, content };
+        this.uncertain.set(false);
       } else {
         const token = this.admin.getSavedAdminToken();
         if (this.stage() === 'review') {
@@ -316,6 +355,19 @@ export class EngineSandboxDecisionComponent {
       if (this.current(context, revision)) this.loading.set(false);
     }
   }
+  private approvalDecision(
+    content: ModerationContent
+  ): ModerationDecisionInput {
+    return {
+      requestId: this.document.defaultView!.crypto.randomUUID(),
+      policyVersion: MODERATION_POLICY_VERSION,
+      contentVersion: content.contentVersion,
+      contentFingerprint: content.fingerprint,
+      expectedDecisionId: content.currentDecisionId,
+      confirmation: content.subject.id,
+      level: 'N0'
+    };
+  }
   async review(singleClick = false): Promise<void> {
     if (singleClick && !this.canReviewInline()) return;
     const record = this.record();
@@ -349,15 +401,7 @@ export class EngineSandboxDecisionComponent {
       )
         throw new Error('UNAVAILABLE');
       const decision = content
-        ? {
-            requestId: this.document.defaultView!.crypto.randomUUID(),
-            policyVersion: MODERATION_POLICY_VERSION,
-            contentVersion: content.contentVersion,
-            contentFingerprint: content.fingerprint,
-            expectedDecisionId: content.currentDecisionId,
-            confirmation: record.id,
-            level: 'N0' as const
-          }
+        ? this.approvalDecision(content)
         : await this.ask(subject, 'N0');
       if (!decision || !this.current(context, revision)) return;
       attempted = true;
@@ -484,9 +528,25 @@ export class EngineSandboxDecisionComponent {
     }));
     this.displayedMedia.update((keys) => keys.filter((item) => item !== key));
   }
-  async approve(): Promise<void> {
-    if (!this.canAct() || !this.confirmed() || this.stage() !== 'authorization')
+  expired(job: PublicationDelivery): boolean {
+    return !(Date.parse(job.scheduledAt) > Date.now());
+  }
+  private currentDelivery(job: PublicationDelivery): boolean {
+    return (
+      this.stage() === 'authorization' &&
+      this.deliveryReview?.job === job &&
+      this.scheduling.delivery.selected() === job &&
+      this.delivery()?.id === job.id &&
+      !this.expired(job) &&
+      this.flow.currentDraft(job)
+    );
+  }
+  async approve(job: PublicationDelivery): Promise<void> {
+    if (!this.canAct() || this.moderation.pending()) return;
+    if (!this.currentDelivery(job)) {
+      this.error.set(true);
       return;
+    }
     const context = this.context();
     const revision = this.revision;
     this.busy.set(true);
@@ -494,9 +554,13 @@ export class EngineSandboxDecisionComponent {
     this.scheduling.delivery.approved = true;
     try {
       await this.scheduling.delivery.approve();
+      if (this.current(context, revision) && this.scheduling.error())
+        this.uncertain.set(true);
+    } catch {
+      if (this.current(context, revision)) this.uncertain.set(true);
     } finally {
       if (this.current(context, revision)) {
-        this.confirmed.set(false);
+        this.scheduling.delivery.approved = false;
         this.busy.set(false);
         this.flow.humanBusy.set(false);
         await this.flow.advance();
@@ -506,9 +570,6 @@ export class EngineSandboxDecisionComponent {
   changed(): void {
     void this.flow.advance();
   }
-  accept(event: Event): void {
-    this.confirmed.set((event.target as HTMLInputElement).checked);
-  }
   focus(): void {
     const panel = this.panel()?.nativeElement;
     panel?.focus({ preventScroll: true });
@@ -516,8 +577,12 @@ export class EngineSandboxDecisionComponent {
   }
   date(value: string): string {
     return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
-      dateStyle: 'medium',
-      timeStyle: 'short'
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short'
     }).format(new Date(value));
   }
   t(key: string): string {

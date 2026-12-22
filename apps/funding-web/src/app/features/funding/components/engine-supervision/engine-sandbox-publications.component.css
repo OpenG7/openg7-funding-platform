@@ -292,17 +292,35 @@ progress {
   min-width: 0;
 }
 .review-header,
+.website-visibility,
 .review-identity,
 .review-nav {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
-.review-header {
+.review-header,
+.website-visibility {
   padding: 0.85rem 1.1rem;
   justify-content: space-between;
   flex-wrap: wrap;
+}
+.review-header {
   border-bottom: 1px solid #78e7f543;
+}
+.website-visibility {
+  border-top: 1px solid #78e7f543;
+  font-size: 0.9rem;
+  color: #c3e6ec;
+}
+.website-visibility strong {
+  color: #79eee9;
+}
+.website-visibility.website-visible {
+  background: #0b393b;
+  color: #a5f5d4;
+  border-color: #6be5b988;
+  border-radius: 0 0 0.95rem 0.95rem;
 }
 .review-identity {
   flex: 1 1 12rem;
@@ -339,6 +357,72 @@ progress {
 .workspace-help {
   color: #b8d1dc;
   font-size: 0.8rem;
+}
+.order-report {
+  margin-top: 1rem;
+  border: 1px solid #447685;
+  border-radius: 0.75rem;
+  background: #082532;
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+}
+.order-report summary {
+  padding: 0.95rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.order-report summary strong {
+  display: inline-block;
+  margin-inline-start: 0.7rem;
+  color: #79eee9;
+}
+.order-report p {
+  margin: 0 1rem 1rem;
+  color: #ffdb89;
+}
+.order-report ul {
+  margin: 0;
+  padding: 0;
+}
+.order-report li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 13rem);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border-top: 1px solid #78e7f543;
+}
+.order-report li > :is(a, button) {
+  justify-self: end;
+}
+@container (max-width: 760px) {
+  .order-report li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .order-report li > :is(a, button) {
+    justify-self: start;
+  }
+}
+.order-report li div {
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.order-report li span,
+.order-report time {
+  color: #c3e6ec;
+  font-size: 0.8rem;
+}
+.order-report a,
+.order-report .verified {
+  color: #98ebcb;
+}
+.order-report :is(summary, a):focus-visible {
+  outline: 2px solid #ffd36a;
+  outline-offset: 2px;
+}
+.order-report .incident {
+  color: #ffbdb6;
 }
 .is-complete .publication-shortcut {
   padding-block: 0.45rem;

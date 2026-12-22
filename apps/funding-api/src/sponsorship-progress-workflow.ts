@@ -146,7 +146,10 @@ export function projectSponsorshipPublicationWorkflow(
         current = step('blocked', 'publication_worker_disabled');
       else if (
         publication?.deliveryId &&
-        publication?.deliveryMode === 'live' &&
+        (publication.deliveryMode === 'live' ||
+          (publication.deliveryMode === 'mock' &&
+            publication.obligationId === obligation.id &&
+            !!publication.scheduledAt)) &&
         status === 'approved'
       )
         current = step(

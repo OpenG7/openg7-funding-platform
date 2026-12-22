@@ -193,6 +193,14 @@ export class EngineSimulationLabComponent {
       target.contributionId !== this.sandbox.journey()?.contributionId
     )
       return;
+    if (
+      target.kind === 'delivery' &&
+      this.flow.decisionPhase() === 'authorization' &&
+      this.decision()?.delivery()?.id === target.deliveryId
+    ) {
+      this.decision()?.focus();
+      return;
+    }
     this.origin = { opener, body, scrollTop: body.scrollTop };
     this.target.set(target);
     this.focusPublication();
@@ -243,10 +251,16 @@ export class EngineSimulationLabComponent {
     this.focusPublication();
   }
 
+  refreshAfterDecision(): void {
+    // Only an explicitly running guide can take over from the human decision.
+    if (this.flow.active() && this.flow.bound()) void this.flow.advance();
+    else void this.sandbox.refreshJourney();
+  }
+
   workshopAdopted(): void {
     const target = this.target();
     if (target?.kind !== 'workshop') return;
-    void this.sandbox.refreshJourney();
+    this.refreshAfterDecision();
     if (target.obligationId) this.openSibling(target.obligationId);
   }
 

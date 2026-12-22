@@ -194,6 +194,9 @@ export async function readCalendarAi(
       );
       for (const r of retained) ids.add(r.obligation_id);
       const receiptView = (r: (typeof receipts)[number]) => ({
+        ...(r.sandbox_dispatch_recorded && {
+          sandboxDispatchRecorded: true as const
+        }),
         provenance: r.provenance ?? { simulated: null },
         slotId: r.slot_id,
         batchId: r.batch_id,

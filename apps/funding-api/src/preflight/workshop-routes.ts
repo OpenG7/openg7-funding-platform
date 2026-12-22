@@ -63,7 +63,10 @@ function parseCommand(
           'optionId',
           'planDigest',
           'requestId',
-          'confirmed'
+          'confirmed',
+          ...(action === 'calendar' && body.authorizeSandboxDispatch === true
+            ? ['authorizeSandboxDispatch']
+            : [])
         ]
       : [
           'contributionId',
@@ -96,7 +99,7 @@ function parseCommand(
   return body;
 }
 
-/** Private read and explicit draft adoption; no publication or approval command is exposed. */
+/** Live reservations never carry dispatch authority. */
 export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
   return async (
     request: IncomingMessage,
@@ -188,6 +191,11 @@ export function createPublicationWorkshopHttpHandler(deps: Dependencies) {
             409
           );
         if (action === 'calendar') {
+          if (body.authorizeSandboxDispatch && !deps.canUseSandbox?.(request))
+            throw new PublicationWorkshopError(
+              'PUBLICATION_WORKSHOP_FORBIDDEN',
+              403
+            );
           if (!deps.confirmCalendar)
             throw new PublicationWorkshopError('CALENDAR_UNAVAILABLE', 503);
           await deps.confirmCalendar(

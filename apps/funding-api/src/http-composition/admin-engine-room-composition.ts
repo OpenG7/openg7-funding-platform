@@ -5,7 +5,7 @@ import { readEngineRoom } from '../admin-engine-room.service.js';
 import { readFlowMeasurement } from '../admin-flow-measurement.repository.js';
 import { getAdminWorkQueue } from '../admin-work-queue.service.js';
 import { readSponsorshipGoldenPath } from '../sponsorship-golden-path.service.js';
-import { sandboxSourceReview } from '../sandbox-flow-capability.js';
+import { sandboxFlowSource } from '../sandbox-flow-capability.js';
 import { readCalendarAi } from '../preflight/calendar-ai.js';
 import { connectorStatus } from '../preflight/repository.js';
 
@@ -60,23 +60,24 @@ export function createAdminEngineRoomRequest(
               state.feeds.length > 0 &&
               state.feeds.every((feed) => feed.mode === 'mock') &&
               publicationWorkshop?.config.enabled === true;
+            const owner = adminIdentity
+              ? adminIdentity.identity(request)?.role === 'owner'
+              : resolveAdminAuthorization(request)?.source === 'session';
+            const source =
+              contributionId && enabled && owner
+                ? await sandboxFlowSource(dbPool, contributionId)
+                : null;
             return {
               enabled,
-              canRun:
-                enabled &&
-                (adminIdentity
-                  ? adminIdentity.identity(request)?.role === 'owner'
-                  : resolveAdminAuthorization(request)?.source === 'session'),
+              canRun: enabled && owner && (!contributionId || !!source),
               scenario: 'sponsorship_text_v1' as const,
-              amountMinor: 1500 as const,
+              amountMinor: source?.amountMinor ?? null,
               currency: 'CAD' as const,
               feeds: ['openg7:facebook', 'openg7:linkedin'] as const,
               ...(contributionId
                 ? {
-                    reviewCurrent: await sandboxSourceReview(
-                      dbPool,
-                      contributionId
-                    )
+                    reviewCurrent: source?.reviewCurrent === true,
+                    approvedTextVersions: source?.approvedTextVersions ?? {}
                   }
                 : {})
             };

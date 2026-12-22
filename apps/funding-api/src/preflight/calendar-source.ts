@@ -135,6 +135,7 @@ export async function calendarReceipts(
   const result = (
     await db.query<{
       request_id: string;
+      sandbox_dispatch_recorded: boolean;
       renewable: boolean;
       job_id: string;
       provenance: CalendarAiProvenance | null;
@@ -150,6 +151,7 @@ export async function calendarReceipts(
       active: boolean;
     }>(
       `SELECT r.request_id,r.job_id,r.provenance,j.source_basis,r.obligation_id,r.option_id,r.slot_id,r.batch_id,r.created_at,
+       r.sandbox_dispatch_digest IS NOT NULL AS sandbox_dispatch_recorded,
        s.starts_at,s.timezone,s.feed_target || ':' || s.channel AS feed_id,
        (s.starts_at <= $3 AND s.status='open' AND b.slot_id=s.id
         AND ${continuousBatchSql('b.id', 's.starts_at')}

@@ -10,6 +10,7 @@ import {
   ElementRef,
   viewChildren,
   output,
+  signal,
   untracked,
   viewChild
 } from '@angular/core';
@@ -22,8 +23,10 @@ import {
 import type {
   AdminServicePreparationReceipt,
   EngineRoomSnapshot,
+  PublicationDelivery,
   SandboxAiProvider,
-  PreflightRuntimeStatus
+  PreflightRuntimeStatus,
+  SponsorshipWebsiteVisibilityRequest
 } from '@openg7/funding-core';
 
 import examEn from '../../../../../assets/i18n/admin-preflight-examination.en.json' with { type: 'json' };
@@ -36,9 +39,16 @@ import {
   type PublicationMonitorRow
 } from '../../models/admin-sponsorship-publication-monitor.js';
 import { publicHttpsUrl } from '../../models/public-sponsors.utils.js';
+import { matchesSandboxCalendarVersion } from '../../models/sandbox-order.js';
 import type { SandboxControl } from '../../models/sandbox-workshop.js';
+import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminPublicationMonitorController } from '../../services/admin-publication-monitor.controller.js';
+import {
+  confirmWebsiteVisibility,
+  websiteVisibilityErrorKey
+} from '../../services/admin-sponsor-publication-workflow.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
+import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -99,7 +109,7 @@ export interface SandboxPublicationRequest {
   opener: HTMLElement;
 }
 
-/** Recorded services and private approvals for the current sandbox order. */
+/** Service approvals and the separate website decision for the current sandbox order. */
 @Component({
   selector: 'openg7-engine-sandbox-publications',
   providers: [ServicePhotoChecks],
@@ -128,6 +138,10 @@ export class EngineSandboxPublicationsComponent {
   );
   private readonly approvals = viewChild(EngineServiceApprovalsComponent);
   readonly inventory = input<SponsorMediaWorkspace | null>(null);
+  readonly waitingGroup = input<ReadonlySet<string> | null>(null);
+  readonly receipts = input<ReadonlyMap<string, PublicationDelivery> | null>(
+    null
+  );
   readonly mediaBusy = input(false);
   private readonly panel = viewChild(EngineServiceReviewComponent);
   private readonly selectors =
@@ -135,6 +149,7 @@ export class EngineSandboxPublicationsComponent {
   readonly blocksExit = computed(
     () =>
       !!(
+        this.websiteBusy() ||
         this.approvals()?.busy() ||
         this.panel()?.locked() ||
         this.media.busy() ||
@@ -156,6 +171,8 @@ export class EngineSandboxPublicationsComponent {
   readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
   private readonly admin = inject(FundingAdminService);
+  private readonly confirmation = inject(AdminConfirmationService);
+  private readonly lifetime = new AbortController();
   private readonly checks = inject(ServicePhotoChecks);
   private readonly i18n = inject(FundingI18nService);
   readonly tracking = new AdminPublicationMonitorController(this.admin, {
@@ -178,6 +195,7 @@ export class EngineSandboxPublicationsComponent {
     permitted: () =>
       this.admin.hasValidAdminSession() &&
       this.admin.identity()?.role !== 'reader' &&
+      !this.websiteBusy() &&
       !this.mediaBusy() &&
       !this.suspended() &&
       !this.approvals()?.busy(),
@@ -199,6 +217,155 @@ export class EngineSandboxPublicationsComponent {
     )
   );
   readonly active = computed(() => this.cards()[this.selectedIndex()]);
+  private monitorRead?: Promise<void>;
+  private readonly websitePhase = signal<'checking' | 'saving' | null>(null);
+  readonly websiteBusy = computed(() => !!this.websitePhase());
+  readonly websiteError = linkedSignal(() => {
+    this.contributionId();
+    fundingAdminIdentityKey(this.admin);
+    return '';
+  });
+  readonly website = computed(() => {
+    const row = this.active()?.row;
+    if (row?.obligation.channel !== 'website') return null;
+    const site = this.tracking.progress()?.website;
+    if (site?.visible || ['pending', 'blocked'].includes(row.obligation.state))
+      return site;
+    return null;
+  });
+  readonly websiteWritable = computed(
+    () =>
+      this.admin.hasValidAdminSession() &&
+      this.admin.identity()?.role !== 'reader'
+  );
+  readonly canPublishWebsite = computed(() => {
+    const site = this.website();
+    return (
+      !!site?.version &&
+      site.visible === false &&
+      site.canPublish === true &&
+      this.websiteWritable() &&
+      !this.websiteError() &&
+      !this.locked()
+    );
+  });
+
+  siteLabel(key: string): string {
+    return this.i18n.t('admin.dossier.publicationBridge.site.' + key);
+  }
+  readonly websiteStatus = computed(() => {
+    const site = this.website();
+    if (this.websitePhase() === 'checking') return this.t('checkingWebsite');
+    if (this.websiteBusy()) return this.siteLabel('saving');
+    if (site?.visible) return this.t('websiteVisible');
+    if (this.websiteError()) return this.i18n.t(this.websiteError());
+    if (!this.websiteWritable()) return this.t('webSettings.readOnly');
+    if (!site?.version) return this.siteLabel('status.unknown');
+    if (site.canPublish) return this.siteLabel('status.hidden');
+    const blockers = publicationWarningCodes(site.blockers ?? [])
+      .map((code) => this.m('warning.' + code))
+      .filter((message) => !message.startsWith('admin.publicationMonitor.'));
+    return blockers.join(' ') || this.siteLabel('status.blocked');
+  });
+
+  async publishWebsite(): Promise<void> {
+    const dossier = this.tracking.progress();
+    if (!dossier || !this.canPublishWebsite()) return;
+    const id = this.contributionId();
+    const selection = this.selectedId();
+    const identity = fundingAdminIdentityKey(this.admin);
+    const current = () =>
+      !this.lifetime.signal.aborted &&
+      id === this.contributionId() &&
+      selection === this.selectedId() &&
+      identity === fundingAdminIdentityKey(this.admin) &&
+      this.websiteWritable();
+    await confirmWebsiteVisibility(
+      {
+        progress: () => this.tracking.progress(),
+        t: (key) => this.i18n.t(key),
+        confirm: async (message, label) => {
+          if (
+            !(await this.confirmation.confirm(
+              message,
+              label,
+              this.lifetime.signal
+            )) ||
+            !current()
+          )
+            return false;
+          // A periodic read can start while the confirmation drawer is open.
+          // Finish that read before comparing the version the operator reviewed.
+          if (this.tracking.loading()) {
+            this.websitePhase.set('checking');
+            try {
+              await this.monitorRead;
+            } finally {
+              this.websitePhase.set(null);
+            }
+          }
+          return current();
+        },
+        canAct: () => current() && this.canPublishWebsite(),
+        onInvalidated: () => {
+          if (current() && !this.website()?.visible)
+            this.websiteError.set(
+              this.website()?.version !== dossier.website?.version
+                ? 'admin.dossier.conflict'
+                : 'admin.dossier.publicationBridge.site.help.unknown'
+            );
+        },
+        submit: (command) => this.submitWebsite(command, current)
+      },
+      id,
+      dossier.companyName || dossier.reference,
+      true
+    );
+  }
+
+  private async submitWebsite(
+    command: SponsorshipWebsiteVisibilityRequest,
+    current: () => boolean
+  ): Promise<void> {
+    this.websitePhase.set('saving');
+    try {
+      await this.admin.setSponsorshipWebsiteVisibility(
+        this.admin.getSavedAdminToken(),
+        command
+      );
+      if (!current()) return;
+      const reload = this.tracking.load(
+        command.contributionId,
+        this.reference(),
+        this.context
+      );
+      this.approvalsChanged.emit();
+      await reload;
+      if (current() && !this.website()?.visible)
+        this.websiteError.set(
+          'admin.dossier.publicationBridge.site.help.unknown'
+        );
+    } catch (error) {
+      if (!current()) return;
+      const status =
+        error instanceof AdminDashboardRequestError ? error.status : null;
+      if (status === 401) this.admin.clearAdminSession();
+      else if (status === 403) this.denyAccess();
+      else this.websiteError.set(websiteVisibilityErrorKey(error));
+    } finally {
+      this.websitePhase.set(null);
+    }
+  }
+
+  async refreshWebsite(): Promise<void> {
+    if (this.locked() || this.tracking.loading()) return;
+    await this.tracking.load(
+      this.contributionId(),
+      this.reference(),
+      this.context
+    );
+    if (!this.tracking.error()) this.websiteError.set('');
+  }
   select(id: string): void {
     if (this.locked()) return;
     this.selection.set(id);
@@ -213,6 +380,15 @@ export class EngineSandboxPublicationsComponent {
         rail.scrollLeft +=
           box.left - bounds.left - (bounds.width - box.width) / 2;
     }
+  }
+  focusService(id: string): void {
+    if (
+      this.locked() ||
+      !this.cards().some((card) => card.row.obligation.id === id)
+    )
+      return;
+    this.select(id);
+    this.selectors()[this.selectedIndex()]?.nativeElement.focus();
   }
   step(direction: number, event?: Event): void {
     if (this.locked()) return;
@@ -335,7 +511,12 @@ export class EngineSandboxPublicationsComponent {
             this.sandboxProvider(),
             now
           ),
-      publications: publicationsMotorState(snapshot, monitor.rows, now)
+      publications: publicationsMotorState(
+        snapshot,
+        monitor.rows,
+        now,
+        this.receipts()
+      )
     };
   });
   readonly preparationFailure = computed(() => {
@@ -381,9 +562,13 @@ export class EngineSandboxPublicationsComponent {
       untracked(() => {
         if (context === this.deniedContext) return;
         this.deniedContext = undefined;
-        if (this.context === context && this.tracking.loading()) return;
+        if (
+          this.context === context &&
+          (this.tracking.loading() || this.websiteBusy())
+        )
+          return;
         this.context = context;
-        void this.tracking.load(id, reference, context);
+        this.monitorRead = this.tracking.load(id, reference, context);
       });
     });
     effect(() => {
@@ -424,6 +609,7 @@ export class EngineSandboxPublicationsComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => {
+      this.lifetime.abort();
       this.tracking.dispose();
       this.media.dispose();
     });
@@ -484,28 +670,63 @@ export class EngineSandboxPublicationsComponent {
       const calendar = this.currentCalendar(row);
       const photos = this.photos(row);
       const reviewable = this.canRequestApproval(row);
+      const visibleWebsite =
+        row.obligation.channel === 'website' &&
+        this.tracking.progress()?.website?.visible === true;
       const draft = row.queueService?.content?.body?.trim();
       const preview = draft || row.variant?.body?.trim() || row.summary;
+      const job = this.receipts()?.get(row.obligation.id);
+      const receipt =
+        job?.mode === 'mock' &&
+        job.status === 'published' &&
+        calendar?.slot?.reservation?.batchId === job.batchId &&
+        row.publication?.deliveryMode !== 'live' &&
+        job.sponsors.some((sponsor) => sponsor.id === this.contributionId()) &&
+        (!row.publication?.deliveryId || row.publication.deliveryId === job.id)
+          ? job.externalPostId?.trim()
+          : null;
+      const grouping =
+        row.obligation.format === 'collective_text' &&
+        row.obligation.state === 'pending' &&
+        !row.publication?.deliveryId &&
+        !row.evidence &&
+        row.status !== 'exception' &&
+        !job &&
+        calendar?.state === 'reserved' &&
+        (this.waitingGroup()?.has(row.obligation.id) ??
+          (row.obligation.minimumParticipants ?? 1) > 1);
       return {
         row,
         ...this.shortcut(row, calendar),
         photos,
         reviewable,
+        visibleWebsite,
+        grouping,
+        incident:
+          row.status === 'exception' &&
+          (['error', 'uncertain'].includes(row.workflow?.state ?? '') ||
+            ['blocked', 'uncertain', 'failed', 'rejected'].includes(
+              row.publication?.deliveryStatus ?? ''
+            )),
+        receipt,
         authorized: this.authorized(row),
-        status:
-          reviewable && photos?.requiresAssignment
-            ? this.t('review.unassigned')
-            : reviewable && photos?.prepared.some((p) => p.stale)
-              ? this.t('review.outdated')
-              : photos?.pending && reviewable
-                ? this.t(
-                    photos.pending === 1
-                      ? 'review.onePending'
-                      : 'review.pending',
-                    { count: photos.pending }
-                  )
-                : this.status(row, calendar),
-        tone: this.tone(row),
+        status: grouping
+          ? this.t('grouping')
+          : receipt && !row.evidence
+            ? this.t('simulated')
+            : reviewable && photos?.requiresAssignment
+              ? this.t('review.unassigned')
+              : reviewable && photos?.prepared.some((p) => p.stale)
+                ? this.t('review.outdated')
+                : photos?.pending && reviewable
+                  ? this.t(
+                      photos.pending === 1
+                        ? 'review.onePending'
+                        : 'review.pending',
+                      { count: photos.pending }
+                    )
+                  : this.status(row, calendar, visibleWebsite),
+        tone: this.tone(row, visibleWebsite),
         timing: this.timing(row, calendar),
         warning: this.warning(row),
         preview: preview?.slice(0, 220),
@@ -524,6 +745,24 @@ export class EngineSandboxPublicationsComponent {
       };
     })
   );
+
+  readonly report = computed(() => {
+    const monitor = this.monitor();
+    if (
+      !monitor?.total ||
+      monitor.agreementState !== 'ready' ||
+      this.suspended()
+    )
+      return null;
+    const simulated = this.cards().filter(
+      (card) => !card.row.evidence && card.receipt
+    ).length;
+    return {
+      percent: Math.floor((100 * monitor.delivered) / monitor.total),
+      simulated,
+      final: monitor.delivered + simulated === monitor.total
+    };
+  });
 
   private canRequestApproval(row: PublicationMonitorRow): boolean {
     return (
@@ -587,9 +826,7 @@ export class EngineSandboxPublicationsComponent {
     if (
       !job ||
       job.contributionId !== this.contributionId() ||
-      (job.sourceVersion != null &&
-        workshop &&
-        job.sourceVersion !== workshop.sourceVersion) ||
+      (workshop && !matchesSandboxCalendarVersion(row.calendar, workshop)) ||
       (slot &&
         slot.feedId !== `${row.obligation.target}:${row.obligation.channel}`) ||
       !matchesCalendarProvider(this.sandboxProvider(), row.calendar)
@@ -663,11 +900,14 @@ export class EngineSandboxPublicationsComponent {
   }
   private status(
     row: PublicationMonitorRow,
-    calendar: PublicationMonitorRow['calendar']
+    calendar: PublicationMonitorRow['calendar'],
+    visibleWebsite: boolean
   ): string {
     const reason = row.workflow?.reason;
     if (
       row.status === 'exception' &&
+      !row.publication?.deliveryId &&
+      !['error', 'uncertain'].includes(row.workflow?.state ?? '') &&
       row.queueService?.preparation.serviceDecision?.decision === 'approved'
     )
       return this.m('state.approved');
@@ -675,6 +915,8 @@ export class EngineSandboxPublicationsComponent {
     if (row.status === 'delivered') return this.m('state.delivered');
     if (row.status === 'simulated') return this.t('simulated');
     if (row.status === 'publishing') return this.m('state.publishing');
+    if (row.status === 'scheduled' && row.publication?.deliveryMode === 'mock')
+      return this.t('simulationApproved');
     if (row.status === 'scheduled')
       return reason === 'publication_retry_pending'
         ? this.t('retry')
@@ -691,7 +933,9 @@ export class EngineSandboxPublicationsComponent {
     )
       return this.t('authorization');
     if (reason === 'website_publication_required')
-      return this.t('websiteReview');
+      return visibleWebsite
+        ? this.siteLabel('status.visible')
+        : this.t('websiteReview');
     if (reason === 'duration_in_progress') return this.t('displaying');
     if (
       calendar &&
@@ -773,7 +1017,10 @@ export class EngineSandboxPublicationsComponent {
         row.publication?.deliveryStatus === 'approved')
     );
   }
-  tone(row: PublicationMonitorRow): AdminStatusLightTone {
+  tone(
+    row: PublicationMonitorRow,
+    visibleWebsite = false
+  ): AdminStatusLightTone {
     if (
       (this.preparationFailure() &&
         row.warnings.includes(
@@ -788,7 +1035,7 @@ export class EngineSandboxPublicationsComponent {
     if (row.status === 'delivered') return 'ready';
     if (row.status === 'exception') return 'attention';
     if (row.status === 'simulated') return 'configured';
-    if (this.authorized(row)) return 'enabled';
+    if (visibleWebsite || this.authorized(row)) return 'enabled';
     if (['preparing', 'publishing'].includes(row.status)) return 'running';
     if (row.status === 'unavailable') return 'unknown';
     if (row.status === 'disabled') return 'off';

@@ -56,12 +56,13 @@ const stages = [
   }
 ] as const;
 
-export type PublicationChainMotors = Readonly<
-  Record<
-    (typeof stages)[number]['id'],
-    ReturnType<EngineMotorComponent['state']>
-  >
->;
+type MotorState = ReturnType<EngineMotorComponent['state']>;
+export interface PublicationChainMotors {
+  readonly preflight: MotorState;
+  readonly calendar: MotorState;
+  readonly publications:
+    MotorState | 'awaitingApproval' | 'scheduled' | 'completed';
+}
 
 type Proposal = CalendarCard & {
   job: CalendarAiJobView & { planDigest: string };
@@ -95,6 +96,9 @@ export class AdminPublicationChainComponent {
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly sandboxDispatch = computed(
+    () => !!this.sandboxProvider() && this.admin.identity()?.role === 'owner'
+  );
   providerAllowed(job: CalendarAiJobView): boolean {
     const provider = this.sandboxProvider();
     return !provider || matchesSandboxAi(provider, job);
@@ -102,10 +106,16 @@ export class AdminPublicationChainComponent {
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
   readonly motors = input<PublicationChainMotors | null>(null);
+  motorAppearance(state: PublicationChainMotors['publications']): MotorState {
+    if (state === 'awaitingApproval') return 'attention';
+    if (state === 'scheduled' || state === 'completed') return 'verified';
+    return state;
+  }
   readonly showOverview = input(true);
   readonly showPreflightLink = input(true);
   readonly obligationOrdinal = input<number | null>(null);
   readonly obligationId = input<string | null>(null);
+  readonly obligationIds = input<ReadonlySet<string> | null>(null);
   private readonly local = signal<PublicationWorkshopState | null>(null);
   readonly model = computed(() => this.state() ?? this.local());
   readonly observation = computed(
@@ -172,6 +182,8 @@ export class AdminPublicationChainComponent {
     this.cards().filter(
       (item) =>
         (!this.obligationId() || item.obligationId === this.obligationId()) &&
+        (!this.obligationIds() ||
+          this.obligationIds()!.has(item.obligationId)) &&
         (!this.publicationFormat() ||
           item.slot?.publicationFormat === this.publicationFormat())
     )
@@ -418,7 +430,8 @@ export class AdminPublicationChainComponent {
 
   private reviewSchedule(
     intent: CalendarIntent,
-    selected: readonly Proposal[]
+    selected: readonly Proposal[],
+    authorize: boolean
   ) {
     const entries = selected.map((item) => {
       const { slot } = item;
@@ -437,6 +450,13 @@ export class AdminPublicationChainComponent {
     });
     if (intent === 'confirm') {
       const count = entries.length;
+      if (authorize)
+        return this.confirmation.confirm(this.t('dispatchMessage'), {
+          title: this.t('dispatchTitle', { count }),
+          acceptLabel: this.t('dispatchAccept'),
+          notice: this.t('dispatchNotice'),
+          entries
+        });
       return this.confirmation.confirm(
         this.t(count > 1 ? 'confirmAll' : 'confirmation'),
         {
@@ -483,7 +503,8 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const accepted = await this.reviewSchedule(intent, selected);
+    const authorize = intent === 'confirm' && batch && this.sandboxDispatch();
+    const accepted = await this.reviewSchedule(intent, selected, authorize);
     if (!accepted || !current() || this.batchAction()) return;
     this.batchChanged.set(false);
     if (batch) this.batchAction.set(kind);
@@ -511,6 +532,7 @@ export class AdminPublicationChainComponent {
             obligationId,
             optionId: slot.id,
             planDigest: job.planDigest,
+            ...(authorize ? { authorizeSandboxDispatch: true as const } : {}),
             requestId: crypto.randomUUID(),
             confirmed: true
           }

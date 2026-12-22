@@ -9,15 +9,21 @@ import {
 } from '@angular/core';
 import {
   publicationFeedSettingsSnapshot,
-  calendarAiObligationState,
   matchesSandboxAi,
-  type CalendarAiObservation,
+  type AdminSponsorshipProgress,
   type PublicationAutomationState,
   type PublicationDelivery,
   type PublicationFeedId,
   type PublicationWorkshopState,
   type SandboxFlowCapability
 } from '@openg7/funding-core';
+
+import {
+  matchesSandboxDelivery,
+  sandboxDeliveries,
+  sandboxOrder,
+  sandboxSlots
+} from '../models/sandbox-order.js';
 
 import { FundingAdminService } from './funding-admin.service.js';
 import { AdminSandboxService } from './admin-sandbox.service.js';
@@ -33,6 +39,8 @@ type Phase =
   | 'calendar'
   | 'scheduling'
   | 'authorization'
+  | 'grouping'
+  | 'website'
   | 'sending'
   | 'complete'
   | 'paused'
@@ -76,75 +84,143 @@ export class AdminSandboxFlowService {
   readonly accepted = signal<ScenarioConsent | null>(null);
   readonly checkpoint = signal<Checkpoint | null>(null);
   readonly workshop = signal<PublicationWorkshopState | null>(null);
-  readonly deliveries = signal<readonly PublicationDelivery[]>([]);
-  readonly deliveryGoal = feeds.length;
+  readonly progress = signal<AdminSponsorshipProgress | null>(null);
+  readonly order = computed(() => sandboxOrder(this.progress()));
+  readonly social = computed(() => this.order()?.social ?? []);
+  readonly slots = computed(() =>
+    sandboxSlots(
+      this.social(),
+      this.workshop(),
+      this.sandbox.preflightProvider()
+    )
+  );
+  readonly scheduledIds = computed(() => new Set(this.slots().keys()));
+  readonly calendarReservations = computed(() =>
+    [...this.slots().values()].filter((item) => item.state === 'reserved')
+  );
+  readonly byPassage = signal<ReadonlyMap<string, PublicationDelivery>>(
+    new Map()
+  );
+  readonly waitingGroup = signal<ReadonlySet<string>>(new Set());
+  readonly deliveries = computed(() => [...this.byPassage().values()]);
+  get deliveryGoal(): number {
+    return this.social().length;
+  }
   readonly confirmedDeliveries = computed(
     () =>
       this.deliveries().filter(
         (job) =>
           job.status === 'published' &&
           job.mode === 'mock' &&
-          !!job.externalPostId
+          !!job.externalPostId?.trim()
       ).length
   );
-  private individualSlots(observation: CalendarAiObservation | undefined) {
-    const ids = new Set(
-      observation?.jobs.flatMap(
-        (job) =>
-          job.obligationIds ??
-          job.slots.flatMap((s) => (s.obligationId ? [s.obligationId] : []))
-      ) ?? []
-    );
-    return [...ids]
-      .map((id) => calendarAiObligationState(observation, id))
-      .filter(
-        (s) =>
-          (s.state === 'reserved' || s.state === 'ready') &&
-          !!s.job &&
-          s.job.contributionId === this.sandbox.journey()?.contributionId &&
-          matchesSandboxAi(
-            this.sandbox.preflightProvider(),
-            s.slot?.reservation?.provenance ?? s.job
-          ) &&
-          s.slot?.publicationFormat === 'individual_text'
-      );
-  }
-  readonly calendarReservations = computed(() =>
-    this.individualSlots(this.workshop()?.calendarAi).filter(
-      (s) => s.state === 'reserved' && s.slot?.reservation
-    )
+  readonly webPending = computed(() =>
+    this.order()?.website.find((row) => !row.evidence)
   );
+  readonly channels = computed(() => [
+    ...new Set(
+      this.social()
+        .map((item) => item.channel)
+        .filter((channel) => channel !== 'website')
+    )
+  ]);
 
-  /** Use only the displayed dossier's current schedule to narrow the launch consent. */
-  launchMode(observed: PublicationWorkshopState | null): ScenarioConsent {
+  currentDraft(job: PublicationDelivery): boolean {
+    const entry = [...this.byPassage()].find(([, item]) => item.id === job.id);
+    if (!entry || job.status !== 'draft') return false;
+    const [id, target] = entry;
+    const service = this.social().find((item) => item.id === id);
+    const slot = this.slots().get(id);
+    return (
+      !!service &&
+      !!slot &&
+      target.status === 'draft' &&
+      target.version === job.version &&
+      target.message === job.message &&
+      target.accountId === job.accountId &&
+      target.sponsors.length === job.sponsors.length &&
+      target.sponsors.every((s) =>
+        job.sponsors.some((j) => s.id === j.id && s.version === j.version)
+      ) &&
+      matchesSandboxDelivery(job, service, slot)
+    );
+  }
+
+  /** Reuse cannot authorize another billable preparation. */
+  launchMode(
+    observed: PublicationWorkshopState | null,
+    dossier = this.progress()
+  ): ScenarioConsent {
     if (this.sandbox.preflightProvider() !== 'cohere') return 'mock';
+    const order = sandboxOrder(dossier);
     if (
+      !order?.supported ||
+      !order.social.length ||
       !observed ||
-      observed.contributionId !== this.sandbox.journey()?.contributionId ||
-      !observed.calendarAi?.available ||
-      observed.calendarAi.partial
+      observed.contributionId !== this.sandbox.journey()?.contributionId
     )
       return 'cohere';
-    const slots = this.individualSlots(observed.calendarAi);
-    const existing = feeds.every((feed) =>
-      slots.some(
-        ({ slot, job, state }) =>
-          slot?.feedId === feed &&
-          (job?.sourceVersion == null ||
-            job.sourceVersion === observed.sourceVersion) &&
-          (state === 'reserved' ||
-            (!slot.expired && Date.parse(slot.startsAt) > Date.now()))
-      )
-    );
-    return existing ? 'reuse' : 'cohere';
+    const slots = sandboxSlots(order.social, observed, 'cohere');
+    return order.social.every(({ id }) => {
+      const item = slots.get(id);
+      return (
+        item?.state === 'reserved' ||
+        (item?.slot &&
+          !item.slot.expired &&
+          Date.parse(item.slot.startsAt) > Date.now())
+      );
+    })
+      ? 'reuse'
+      : 'cohere';
   }
+
   private readonly profileReady = signal(false);
   private readonly reviewReady = signal(false);
-  private readonly adopted = computed(() => {
-    const state = this.workshop();
-    return state?.proposal?.adoptedAt
-      ? state.proposal
-      : (state?.history?.find((proposal) => !!proposal.adoptedAt) ?? null);
+  private readonly textState = computed(() => {
+    const workshop = this.workshop();
+    if (
+      !workshop?.enabled ||
+      workshop.transport?.enabled === false ||
+      workshop.contributionId !== this.progress()?.contributionId
+    )
+      return 'unavailable';
+    const provider = this.sandbox.preflightProvider();
+    const proposal = workshop.proposal;
+    const latest =
+      proposal ?? workshop.history.find((item) => !!item.adoptedAt);
+    if (latest?.adoptedAt)
+      return matchesSandboxAi(provider, latest.provenance)
+        ? 'ready'
+        : 'unavailable';
+    if (workshop.mission?.delivery === 'uncertain') return 'uncertain';
+    if (
+      workshop.mission?.delivery === 'failed' ||
+      workshop.mission?.status === 'failed' ||
+      proposal?.obsolete ||
+      (proposal &&
+        (proposal.sourceVersion !== workshop.sourceVersion ||
+          !matchesSandboxAi(provider, proposal.provenance)))
+    )
+      return 'unavailable';
+
+    // Saving individual drafts can retire the proposal. The calendar then
+    // attests the configured provider for each remaining social passage.
+    if (!proposal && this.slots().size !== this.deliveryGoal)
+      return 'preparing';
+    const order = this.order();
+    const versions = this.capability()?.approvedTextVersions;
+    if (
+      order &&
+      versions &&
+      order.social.every((item) => versions[item.id] === item.version) &&
+      order.website.every(
+        ({ obligation, evidence }) =>
+          !!evidence || versions[obligation.id] === obligation.version
+      )
+    )
+      return 'ready';
+    return proposal ? 'adoption' : 'preparing';
   });
   private generation = 0;
   readonly eligible = computed(() => {
@@ -154,7 +230,8 @@ export class AdminSandboxFlowService {
       this.sandbox.preflightAvailable() &&
       journey?.contributionType === 'sponsorship_interest' &&
       journey.currency === 'CAD' &&
-      journey.amountMinor === 1500 &&
+      Number.isSafeInteger(journey.amountMinor) &&
+      journey.amountMinor > 0 &&
       this.sandbox.pending()?.publicConsent === true &&
       this.admin.identity()?.role === 'owner'
     );
@@ -181,31 +258,44 @@ export class AdminSandboxFlowService {
       ? phase
       : null;
   });
-  private readonly calendarReady = computed(() =>
-    feeds.every((feed) =>
-      this.calendarReservations().some((s) => s.slot?.feedId === feed)
-    )
+  private readonly calendarReady = computed(
+    () =>
+      this.deliveryGoal > 0 &&
+      this.calendarReservations().length === this.deliveryGoal
   );
   readonly steps = computed(() => [
     { id: 'payment', done: this.bound() && !!this.sandbox.journey() },
     { id: 'profile', done: this.profileReady() },
     { id: 'review', done: this.reviewReady() },
-    { id: 'preflight', done: !!this.adopted() },
-    { id: 'schedule', done: this.calendarReady() },
-    {
-      id: 'authorization',
-      done:
-        this.deliveries().length === feeds.length &&
-        this.deliveries().every((job) =>
-          ['approved', 'publishing', 'published'].includes(job.status)
-        )
-    },
-    {
-      id: 'delivery',
-      done:
-        this.deliveries().length === this.deliveryGoal &&
-        this.confirmedDeliveries() === this.deliveryGoal
-    }
+    { id: 'preflight', done: this.textState() === 'ready' },
+    ...(this.deliveryGoal
+      ? [
+          { id: 'schedule', done: this.calendarReady() },
+          {
+            id: 'authorization',
+            done: this.social().every(({ id }) => {
+              const job = this.byPassage().get(id);
+              if (job)
+                return ['approved', 'publishing', 'published'].includes(
+                  job.status
+                );
+              // A collective may not have a delivery until another sponsor joins.
+              return (
+                this.waitingGroup().has(id) &&
+                this.slots().get(id)?.slot?.reservation
+                  ?.sandboxDispatchRecorded === true
+              );
+            })
+          },
+          {
+            id: 'delivery',
+            done: this.confirmedDeliveries() === this.deliveryGoal
+          }
+        ]
+      : []),
+    ...(this.order()?.website.length
+      ? [{ id: 'website', done: !this.webPending() }]
+      : [])
   ]);
   readonly completedSteps = computed(
     () => this.steps().filter((step) => step.done).length
@@ -285,7 +375,9 @@ export class AdminSandboxFlowService {
         this.busy.set(false);
         this.accepted.set(null);
         this.workshop.set(null);
-        this.deliveries.set([]);
+        this.progress.set(null);
+        this.byPassage.set(new Map());
+        this.waitingGroup.set(new Set());
         this.profileReady.set(false);
         this.reviewReady.set(false);
         this.phase.set(this.checkpoint() ? 'paused' : 'idle');
@@ -298,6 +390,7 @@ export class AdminSandboxFlowService {
     return JSON.stringify([
       this.admin.sessionGeneration(),
       this.admin.identity()?.id,
+      this.admin.identity()?.sessionId,
       this.admin.identity()?.role
     ]);
   }
@@ -325,7 +418,7 @@ export class AdminSandboxFlowService {
       !result.enabled ||
       !result.canRun ||
       result.scenario !== 'sponsorship_text_v1' ||
-      result.amountMinor !== 1500 ||
+      result.amountMinor !== this.sandbox.journey()?.amountMinor ||
       result.currency !== 'CAD' ||
       JSON.stringify(result.feeds) !== JSON.stringify(feeds)
     )
@@ -336,6 +429,7 @@ export class AdminSandboxFlowService {
     const consent = this.accepted();
     if (
       !this.eligible() ||
+      this.sandbox.trackingFailed() ||
       !consent ||
       this.busy() ||
       this.active() ||
@@ -413,7 +507,37 @@ export class AdminSandboxFlowService {
       await read(() => this.capabilityCheck());
       await read(() => this.sandbox.refreshJourney());
       if (this.sandbox.trackingFailed()) throw new Error('FLOW_UNAVAILABLE');
+      const result = await read(() =>
+        this.admin.getSponsorshipProgress(this.admin.getSavedAdminToken(), id)
+      );
+      const dossier = result.dossier;
+      if (
+        result.status !== 'ok' ||
+        !dossier ||
+        dossier.contributionId !== id ||
+        dossier.amountMinor !== this.capability()?.amountMinor ||
+        dossier.currency !== 'CAD' ||
+        !dossier.publicConsent ||
+        dossier.paymentStatus !== 'paid' ||
+        !sandboxOrder(dossier)?.supported
+      )
+        throw new Error('FLOW_UNAVAILABLE');
+      this.progress.set(dossier);
       await this.advanceProfile({ id, read, once });
+      if (
+        this.active() &&
+        generation === this.generation &&
+        ![
+          'authorization',
+          'sending',
+          'grouping',
+          'scheduling',
+          'website'
+        ].includes(this.phase())
+      ) {
+        this.byPassage.set(new Map());
+        this.waitingGroup.set(new Set());
+      }
     } catch (error) {
       if (generation === this.generation && session === this.session()) {
         this.phase.set(
@@ -423,6 +547,8 @@ export class AdminSandboxFlowService {
         );
         this.active.set(false);
         this.accepted.set(null);
+        this.byPassage.set(new Map());
+        this.waitingGroup.set(new Set());
       }
     } finally {
       if (generation === this.generation && session === this.session())
@@ -440,7 +566,7 @@ export class AdminSandboxFlowService {
     if (
       !record ||
       record.payment_status !== 'paid' ||
-      record.amount !== 15 ||
+      record.amount !== this.progress()!.amountMinor / 100 ||
       record.currency !== 'CAD' ||
       !record.public_display_consent
     )
@@ -489,7 +615,7 @@ export class AdminSandboxFlowService {
             record.sponsor_public_summary ||
             'Organisation fictive soutenant le développement de l’écosystème OpenG7. Données de simulation uniquement.',
           feedTarget: 'openg7',
-          feedChannels: ['facebook', 'linkedin'],
+          feedChannels: this.channels(),
           feedStatus: 'planned'
         })
       );
@@ -506,15 +632,16 @@ export class AdminSandboxFlowService {
     const { id, read, once } = run;
     const workshop = await read(() => this.admin.publicationWorkshop.read(id));
     this.workshop.set(workshop);
-    if (!workshop.enabled || workshop.transport?.enabled === false)
-      throw new Error('FLOW_UNAVAILABLE');
-    const adopted = this.adopted();
-    if (!adopted && !workshop.mission && !workshop.proposal) {
+    const textState = this.textState();
+    if (textState === 'unavailable') throw new Error('FLOW_UNAVAILABLE');
+    if (textState === 'uncertain') throw new Error('FLOW_UNCERTAIN');
+    if (textState !== 'ready') {
+      this.phase.set(textState);
+      if (workshop.mission || workshop.proposal) return;
       // The observation can change after consent. Continuing a simulation never
       // widens that consent into a new, potentially billable preparation.
       if (this.accepted() !== this.sandbox.preflightProvider())
         throw new Error('FLOW_UNAVAILABLE');
-      this.phase.set('preparing');
       if (workshop.canPrepare)
         await once('preflight', (requestId) =>
           this.admin.publicationWorkshop.prepare({
@@ -525,31 +652,12 @@ export class AdminSandboxFlowService {
         );
       return;
     }
-    if (!adopted) {
-      if (workshop.mission?.delivery === 'uncertain')
-        throw new Error('FLOW_UNCERTAIN');
-      if (
-        workshop.mission?.delivery === 'failed' ||
-        workshop.mission?.status === 'failed'
-      )
-        throw new Error('FLOW_UNAVAILABLE');
-      if (!workshop.proposal) {
-        this.phase.set('preparing');
-        return;
-      }
-      if (
-        !matchesSandboxAi(
-          this.sandbox.preflightProvider(),
-          workshop.proposal.provenance
-        ) ||
-        workshop.proposal.obsolete
-      )
-        throw new Error('FLOW_UNAVAILABLE');
-      this.phase.set('adoption');
+    if (!this.deliveryGoal) {
+      this.byPassage.set(new Map());
+      this.waitingGroup.set(new Set());
+      this.finishOrWaitForWebsite();
       return;
     }
-    if (!matchesSandboxAi(this.sandbox.preflightProvider(), adopted.provenance))
-      throw new Error('FLOW_UNAVAILABLE');
     if (!this.calendarReady()) {
       const calendar = workshop.calendarAi;
       const current =
@@ -565,21 +673,20 @@ export class AdminSandboxFlowService {
         )
       )
         throw new Error('FLOW_UNAVAILABLE');
-      this.phase.set(
-        current.some((job) => job.state === 'review_ready')
-          ? 'calendar'
-          : 'calendar_waiting'
-      );
-      return;
+      if ([...this.slots().values()].some((item) => item.state === 'ready')) {
+        this.phase.set('calendar');
+        return;
+      }
+      if (!this.calendarReservations().length) {
+        this.phase.set('calendar_waiting');
+        return;
+      }
     }
     return this.advancePublications(run);
   }
 
-  private async advancePublications({
-    id,
-    read,
-    once
-  }: FlowRun): Promise<void> {
+  private async advancePublications(run: FlowRun): Promise<void> {
+    const { id, read } = run;
     // Keep an open human review stable during the periodic observation.
     if (!['authorization', 'sending'].includes(this.phase()))
       this.phase.set('scheduling');
@@ -591,14 +698,49 @@ export class AdminSandboxFlowService {
     );
     if (!state.feeds.every((feed) => feed.mode === 'mock'))
       throw new Error('FLOW_UNAVAILABLE');
-    for (const feedId of feeds) {
+    const { matched, waiting } = sandboxDeliveries(
+      this.social(),
+      this.slots(),
+      state,
+      this.progress()!
+    );
+    this.byPassage.set(matched);
+    this.waitingGroup.set(waiting);
+    if (await this.configurePublications(state, run)) {
+      // Each destination check, settings update and worker start can run only
+      // once per checkpoint. Re-read the effect before taking the next step.
+      if (this.document.visibilityState !== 'hidden')
+        return this.advancePublications(run);
+      return;
+    }
+    if (this.deliveries().some((job) => job.status === 'draft')) {
+      this.phase.set('authorization');
+    } else if (!this.calendarReady()) {
+      this.phase.set('calendar_waiting');
+    } else if (waiting.size) {
+      this.phase.set('grouping');
+    } else if (matched.size < this.deliveryGoal) {
+      this.phase.set('scheduling');
+    } else if (this.confirmedDeliveries() === this.deliveryGoal) {
+      this.finishOrWaitForWebsite();
+    } else this.phase.set('sending');
+  }
+
+  private async configurePublications(
+    state: PublicationAutomationState,
+    { once }: FlowRun
+  ): Promise<boolean> {
+    const destinations = new Set(
+      this.calendarReservations().map((item) => item.slot!.feedId)
+    );
+    for (const feedId of destinations) {
       const feed = state.feeds.find((item) => item.id === feedId);
       if (!feed || !feed.configured) throw new Error('FLOW_UNAVAILABLE');
       if (feed.connection !== 'ready') {
         await once('check-' + feedId, () =>
           this.admin.publicationAutomation({ action: 'check', feedId })
         );
-        return;
+        return true;
       }
       if (feed.paused || !feed.autoPrepare) {
         await once('settings-' + feedId, () =>
@@ -612,7 +754,7 @@ export class AdminSandboxFlowService {
             }
           })
         );
-        return;
+        return true;
       }
     }
     if (!state.workerEnabled) {
@@ -624,60 +766,18 @@ export class AdminSandboxFlowService {
           confirmation: 'enable-worker'
         })
       );
-      return;
+      return true;
     }
-    this.observeDeliveries(id, state);
+    return false;
   }
 
-  private observeDeliveries(
-    id: string,
-    state: PublicationAutomationState
-  ): void {
-    const jobs = feeds.flatMap((feedId) =>
-      state.deliveries
-        .filter(
-          (job) =>
-            job.feedId === feedId &&
-            job.publicationFormat === 'individual_text' &&
-            job.status !== 'cancelled' &&
-            job.sponsors.length === 1 &&
-            job.sponsors[0]?.id === id
-        )
-        .slice(0, 1)
-    );
-    if (
-      jobs.some(
-        (job) =>
-          job.mode !== 'mock' ||
-          ['uncertain', 'blocked', 'rejected'].includes(job.status)
-      )
-    )
-      throw new Error('FLOW_UNCERTAIN');
-    this.deliveries.set(jobs);
-    if (jobs.length !== feeds.length) return; // Native planner owns creation and obligation binding.
-    if (
-      jobs.some(
-        (job) =>
-          !this.calendarReservations().some(
-            (s) =>
-              s.slot?.feedId === job.feedId &&
-              s.slot.reservation?.startsAt === job.scheduledAt
-          )
-      )
-    )
-      throw new Error('FLOW_UNAVAILABLE');
-    if (jobs.some((job) => job.status === 'draft')) {
-      this.phase.set('authorization');
+  private finishOrWaitForWebsite(): void {
+    if (this.webPending()) {
+      this.phase.set('website');
       return;
     }
-    if (
-      jobs.every((job) => job.status === 'published' && !!job.externalPostId)
-    ) {
-      this.phase.set('complete');
-      this.active.set(false);
-      this.accepted.set(null);
-      return;
-    }
-    this.phase.set('sending');
+    this.phase.set('complete');
+    this.active.set(false);
+    this.accepted.set(null);
   }
 }

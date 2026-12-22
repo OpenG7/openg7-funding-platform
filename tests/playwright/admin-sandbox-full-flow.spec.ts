@@ -1,4 +1,5 @@
 import type {
+  AdminSponsorshipProgressResponse,
   AdminSponsorshipsResponse,
   PublicationAutomationState,
   PublicationWorkshopState
@@ -8,7 +9,7 @@ import { completeModeration } from './support/moderation.js';
 import { sandboxRead } from './support/sandbox-database.js';
 import { expect, test } from './support/test.js';
 
-test('guided sandbox recipe: native source review, real Preflight adoption and two human-authorized simulated deliveries', async ({
+test('guided sandbox recipe follows the order after one schedule approval for two individual simulations', async ({
   page,
   context
 }, info) => {
@@ -16,7 +17,7 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     process.env.OPENG7_PREFLIGHT_ACCEPTANCE !== '1',
     'Requires yarn 6 --verify and its explicitly isolated Preflight checkout.'
   );
-  test.setTimeout(480000);
+  test.setTimeout(1200000);
   await page.addInitScript(() =>
     localStorage.setItem('openg7.language', 'fr-CA')
   );
@@ -100,6 +101,21 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     get<PublicationAutomationState>(
       '/api/admin/publication-automation?sponsorshipId=' + id
     );
+  const { dossier } = await get<AdminSponsorshipProgressResponse>(
+    '/api/admin/sponsorships/progress?sponsorshipId=' + id
+  );
+  expect(dossier?.contributionId).toBe(id);
+  const services = dossier!.commitment!.obligations.filter(
+    (item) => item.state !== 'adjusted'
+  );
+  const social = services.filter((item) => item.channel !== 'website');
+  expect(
+    social.filter((item) => item.format === 'individual_text')
+  ).toHaveLength(2);
+  expect(
+    social.filter((item) => item.format === 'collective_text')
+  ).toHaveLength(2);
+  expect(services.length).toBe(social.length + 1);
   const flow = lab.locator('[data-og7="sandbox-full-flow"]');
   await expect(flow.locator('[data-og7="sandbox-flow-accept"]')).toBeVisible();
   await expect(flow.locator('[data-og7="sandbox-flow-start"]')).toBeDisabled();
@@ -138,7 +154,9 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
   );
   expect((await native()).deliveries).toEqual([]);
   const panel = lab.locator('[data-og7="publication-workshop"]');
-  await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(3);
+  await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(
+    workshop.proposal!.editorialPreparation.variants.length
+  );
   await panel.locator('[data-og7="workshop-adopt"]').click();
   await page.locator('[data-og7="confirm-action"]').click();
   await expect
@@ -154,57 +172,52 @@ test('guided sandbox recipe: native source review, real Preflight adoption and t
     timeout: 30000
   });
   await reviewSource();
-  await expect(state).toHaveAttribute('data-state', 'authorization', {
+  await expect(state).toHaveAttribute('data-state', 'calendar', {
     timeout: 120000
   });
-  const jobs = (await native()).deliveries.filter(
-    (job) =>
-      job.publicationFormat === 'individual_text' && job.status !== 'cancelled'
+  const calendar = lab.locator(
+    '[data-og7="sandbox-decision"][data-stage="calendar"]'
   );
-  expect(jobs).toHaveLength(2);
-  expect(
-    jobs.every(
+  await expect(
+    calendar.locator('[data-og7="calendar-obligation"]')
+  ).toHaveCount(social.length);
+  await calendar.locator('[data-og7="calendar-confirm-all"]').click();
+  await page.locator('[data-og7="confirm-action"]').click();
+  // There is no second decision in Publications. Require both native
+  // approvals before waiting for the scheduled mock receipts.
+  const individual = async () =>
+    (await native()).deliveries.filter(
       (job) =>
-        job.mode === 'mock' &&
-        job.status === 'draft' &&
-        job.attempts === 0 &&
-        job.externalPostId === null
+        job.publicationFormat === 'individual_text' &&
+        job.status !== 'cancelled'
+    );
+  await expect
+    .poll(
+      async () =>
+        (await individual()).filter(
+          (job) =>
+            job.mode === 'mock' &&
+            ['approved', 'publishing', 'published'].includes(job.status)
+        ).length,
+      { timeout: 120000 }
     )
-  ).toBe(true);
+    .toBe(2);
+  const jobs = await individual();
+  expect(jobs).toHaveLength(2);
+  await expect(
+    lab.locator('[data-og7="sandbox-decision"][data-stage="authorization"]')
+  ).toHaveCount(0);
   await page.screenshot({
-    path: info.outputPath('delivery-authorizations-required.png')
+    path: info.outputPath('calendar-authorized-deliveries.png')
   });
-  const remaining = new Set(jobs.map((job) => job.id));
-  while (remaining.size) {
-    const preview = lab.locator('[data-og7="sandbox-delivery-preview"]');
-    // The guide chooses the next delivery; the API list does not promise that order.
-    await expect
-      .poll(async () =>
-        remaining.has((await preview.getAttribute('data-delivery-id')) ?? '')
-      )
-      .toBe(true);
-    const previewId = await preview.getAttribute('data-delivery-id');
-    const job = jobs.find((job) => job.id === previewId)!;
-    await expect(preview).toHaveAttribute('data-delivery-id', job.id);
-    await lab.locator('[data-og7="sandbox-delivery-accept"]').check();
-    await lab.locator('[data-og7="sandbox-delivery-approve"]').click();
-    await completeModeration(page);
-    await expect
-      .poll(
-        async () =>
-          (await native()).deliveries.find((item) => item.id === job.id)?.status
-      )
-      .toMatch(/approved|publishing|published/);
-    expect(context.pages()).toHaveLength(1);
-    remaining.delete(job.id);
-  }
-  await expect(state).toHaveAttribute('data-state', 'complete', {
-    timeout: 180000
-  });
-  await expect(flow).toContainText('100 %');
+  // The two receipts do not cover either group or the Web presentation.
   await expect(
     lab.locator('[data-og7="simulation-scenario-evidence"]')
-  ).toContainText('2 / 2');
+  ).toContainText(jobs.length + ' / ' + social.length, { timeout: 900000 });
+  await expect(state).not.toHaveAttribute('data-state', 'complete');
+  const report = lab.locator('[data-og7="sandbox-order-report"]');
+  await expect(report.locator('li')).toHaveCount(services.length);
+  await expect(report).toContainText('0 % de prestations livrées');
   const delivered = (await native()).deliveries.filter((job) =>
     jobs.some((expected) => expected.id === job.id)
   );

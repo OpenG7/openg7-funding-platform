@@ -10,8 +10,12 @@ import {
   output,
   viewChild
 } from '@angular/core';
-import type { PublicationWorkshopState } from '@openg7/funding-core';
+import type {
+  AdminSponsorshipProgress,
+  PublicationWorkshopState
+} from '@openg7/funding-core';
 
+import { sandboxOrder } from '../../models/sandbox-order.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -46,23 +50,21 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
           <div class="scenario-brief">
             <div class="scenario-scope">
               <h3>
-                {{ t('title') }} <span>{{ t('amount') }}</span>
+                {{ t('title') }} <span>{{ amount() }}</span>
               </h3>
               <div class="scenario-networks">
-                <span
-                  ><openg7-admin-icon name="facebook" [filled]="true" />{{
-                    t('facebook')
-                  }}</span
-                >
-                <span
-                  ><openg7-admin-icon name="linkedin" [filled]="true" />{{
-                    t('linkedin')
-                  }}</span
-                >
+                @for (channel of networks(); track channel) {
+                  <span
+                    ><openg7-admin-icon
+                      [name]="channel === 'facebook' ? 'facebook' : 'linkedin'"
+                      [filled]="true"
+                    />{{ t(channel) }}</span
+                  >
+                }
               </div>
               <p>{{ t('scope') }}</p>
             </div>
-            @if (flow.eligible()) {
+            @if (eligible()) {
               <div class="scenario-roles">
                 <div>
                   <openg7-admin-icon
@@ -95,9 +97,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
               </p>
             }
           </div>
-          @if (
-            flow.eligible() && !flow.active() && flow.phase() !== 'complete'
-          ) {
+          @if (eligible() && !flow.active() && flow.phase() !== 'complete') {
             <div class="scenario-launch">
               <label>
                 <input
@@ -188,6 +188,15 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 {{ decisionLabel(phase) }}
                 <openg7-admin-icon name="arrow" />
               </button>
+            } @else if (nextService(); as id) {
+              <button
+                type="button"
+                class="admin-button guide-open"
+                data-og7="sandbox-guide-service"
+                (click)="openService.emit(id)"
+              >
+                {{ t('seeService') }} <openg7-admin-icon name="arrow" />
+              </button>
             }
           </div>
           @if (
@@ -248,8 +257,19 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                       job.feedId === 'openg7:facebook' ? 'facebook' : 'linkedin'
                     )
                   }}</strong>
-                  {{ t('deliveryStates.' + job.status) }}
-                  @if (job.status === 'published' && job.externalPostId) {
+                  {{ format(job.publicationFormat) }}
+                  {{
+                    t(
+                      'deliveryStates.' +
+                        (job.status === 'published' &&
+                        !job.externalPostId?.trim()
+                          ? 'missingReceipt'
+                          : job.status)
+                    )
+                  }}
+                  @if (
+                    job.status === 'published' && job.externalPostId?.trim()
+                  ) {
                     <span
                       >{{ t('receipt') }}
                       <code>{{ job.externalPostId }}</code></span
@@ -287,7 +307,28 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 export class EngineSandboxFlowComponent {
   readonly flow = inject(AdminSandboxFlowService);
   readonly observedWorkshop = input.required<PublicationWorkshopState | null>();
-  readonly mode = computed(() => this.flow.launchMode(this.observedWorkshop()));
+  readonly observedDossier = input.required<AdminSponsorshipProgress | null>();
+  readonly order = computed(() => sandboxOrder(this.observedDossier()));
+  readonly networks = computed(() => [
+    ...new Set(this.order()?.social.map((item) => item.channel))
+  ]);
+  readonly eligible = computed(
+    () =>
+      this.flow.eligible() &&
+      (this.order()?.supported === true ||
+        (this.flow.bound() && this.readFailed()))
+  );
+  readonly mode = computed(() =>
+    this.flow.launchMode(this.observedWorkshop(), this.observedDossier())
+  );
+  readonly openService = output<string>();
+  readonly nextService = computed(() => {
+    if (this.controlState() === 'website')
+      return this.flow.webPending()?.obligation.id;
+    if (this.controlState() === 'grouping')
+      return [...this.flow.waitingGroup()][0];
+    return null;
+  });
   readonly openDecision = output<void>();
   readonly readFailed = this.flow.sandbox.trackingFailed;
   readonly fixtureBusy = input(false);
@@ -337,6 +378,15 @@ export class EngineSandboxFlowComponent {
     });
   }
   private readonly prefix = 'admin.engineRoom.cockpit.simulation.';
+  amount(): string {
+    const amount = this.flow.sandbox.journey()?.amountMinor;
+    return amount
+      ? this.i18n.t(this.prefix + 'fullFlow.amount', { amount: amount / 100 })
+      : '';
+  }
+  format(format?: string): string {
+    return this.i18n.t(this.prefix + 'publications.formats.' + format);
+  }
   t(key: string): string {
     return this.i18n.t(this.prefix + 'fullFlow.' + key);
   }

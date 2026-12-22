@@ -6,6 +6,11 @@ Les migrations déjà appliquées restent immuables.
 
 ## Schéma disponible
 
+La migration [086](../../apps/funding-api/migrations/086_calendar_sandbox_dispatch.sql)
+ajoute une empreinte facultative aux réservations du calendrier. Appliquer avant
+la nouvelle API. Les anciens reçus restent sans autorisation de diffusion simulée.
+La colonne est nullable, sans valeur par défaut ni reprise des données.
+
 | Migration                                                                               | Fonctionnalité                                              |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | [001](../../apps/funding-api/migrations/001_create_fund_transparency_tables.sql)        | Transactions et allocations                                 |

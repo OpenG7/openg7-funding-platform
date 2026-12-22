@@ -16,6 +16,64 @@ import type {
 
 import { AdminDashboardRequestError } from './funding-admin-session.js';
 
+/** Both the dossier and the engine room confirm the exact same saved profile. */
+export async function confirmWebsiteVisibility(
+  ports: Pick<AdminSponsorPublicationPorts, 'progress' | 'confirm' | 't'> & {
+    canAct(): boolean;
+    onInvalidated?(): void;
+    submit(command: SponsorshipWebsiteVisibilityRequest): Promise<void>;
+  },
+  contributionId: string,
+  label: string,
+  visible: boolean
+): Promise<void> {
+  const eligibleVersion = () => {
+    const progress = ports.progress();
+    const site =
+      progress?.contributionId === contributionId ? progress.website : null;
+    return site && (!visible || site.canPublish) && ports.canAct()
+      ? site.version
+      : null;
+  };
+  const expectedVersion = eligibleVersion();
+  if (
+    !expectedVersion ||
+    !(await ports.confirm(
+      ports.t(
+        'admin.dossier.publicationBridge.site.' +
+          (visible ? 'confirmPublish' : 'confirmHide')
+      ),
+      label
+    ))
+  )
+    return;
+  if (eligibleVersion() !== expectedVersion) {
+    ports.onInvalidated?.();
+    return;
+  }
+  await ports.submit({
+    contributionId,
+    expectedVersion,
+    visible,
+    confirmed: true
+  });
+}
+
+export function websiteVisibilityErrorKey(error: unknown): string {
+  if (error instanceof AdminDashboardRequestError) {
+    if (
+      [
+        'MEDIA_STORAGE_UNAVAILABLE',
+        'MEDIA_UNAVAILABLE',
+        'MEDIA_CHANGED'
+      ].includes(error.code ?? '')
+    )
+      return 'admin.dossier.publicationBridge.site.mediaErrors.' + error.code;
+    if (error.status === 409) return 'admin.dossier.conflict';
+  }
+  return 'admin.dossier.publicationBridge.site.failed';
+}
+
 /** Local publication forms; the page owns selection, permissions and the shared lock. */
 export class AdminSponsorPublicationWorkflow {
   readonly publicationDrafts = signal<
@@ -231,85 +289,59 @@ export class AdminSponsorPublicationWorkflow {
     sponsorship: AdminSponsorshipRecord,
     visible: boolean
   ): Promise<void> {
-    const progress = this.ports.progress();
-    const site =
-      progress?.contributionId === sponsorship.id ? progress.website : null;
-    if (
-      !site ||
-      !this.canActOn(sponsorship) ||
-      (visible && !site.canPublish) ||
-      (this.ports.canReplayWebsite && !this.ports.canReplayWebsite(sponsorship))
-    )
-      return;
     const revision = this.ports.selectionRevision();
-    if (
-      !(await this.ports.confirm(
-        this.ports.t(
-          'admin.dossier.publicationBridge.site.' +
-            (visible ? 'confirmPublish' : 'confirmHide')
-        ),
-        sponsorship.sponsor_company_name ??
-          sponsorship.public_reference ??
-          sponsorship.id
-      ))
-    )
-      return;
-    const current = this.ports.progress();
-    if (
-      !this.isCurrent(sponsorship.id, revision) ||
-      !this.canActOn(sponsorship) ||
-      current?.contributionId !== sponsorship.id ||
-      current.website?.version !== site.version ||
-      (visible && !current.website.canPublish) ||
-      (this.ports.canReplayWebsite && !this.ports.canReplayWebsite(sponsorship))
-    )
-      return;
+    return confirmWebsiteVisibility(
+      {
+        progress: () => this.ports.progress(),
+        confirm: (message, label) => this.ports.confirm(message, label),
+        t: (key) => this.ports.t(key),
+        canAct: () =>
+          this.isCurrent(sponsorship.id, revision) &&
+          this.canActOn(sponsorship) &&
+          (this.ports.canReplayWebsite?.(sponsorship) ?? true),
+        submit: (command) => this.submitWebsiteVisibility(command, revision)
+      },
+      sponsorship.id,
+      sponsorship.sponsor_company_name ??
+        sponsorship.public_reference ??
+        sponsorship.id,
+      visible
+    );
+  }
 
-    this.ports.setActionState('website:' + sponsorship.id);
+  private async submitWebsiteVisibility(
+    command: SponsorshipWebsiteVisibilityRequest,
+    revision: number
+  ): Promise<void> {
+    const id = command.contributionId;
+    this.ports.setActionState('website:' + id);
     const pendingMessage = this.ports.t(
       'admin.dossier.publicationBridge.site.saving'
     );
-    this.setWebsiteMessage(sponsorship.id, pendingMessage);
+    this.setWebsiteMessage(id, pendingMessage);
     try {
       await this.ports.admin.setSponsorshipWebsiteVisibility(
         this.ports.adminToken(),
-        {
-          contributionId: sponsorship.id,
-          expectedVersion: site.version,
-          visible,
-          confirmed: true
-        }
+        command
       );
-      if (!this.isCurrent(sponsorship.id, revision)) return;
+      if (!this.isCurrent(id, revision)) return;
       await this.ports.reloadSponsorships();
-      if (!this.isCurrent(sponsorship.id, revision)) return;
+      if (!this.isCurrent(id, revision)) return;
       this.setWebsiteMessage(
-        sponsorship.id,
+        id,
         this.ports.t('admin.dossier.publicationBridge.site.saved')
       );
     } catch (error) {
-      if (!this.isCurrent(sponsorship.id, revision)) return;
+      if (!this.isCurrent(id, revision)) return;
       this.ports.messageFromError(error, '');
       this.setWebsiteMessage(
-        sponsorship.id,
-        this.ports.t(
-          error instanceof AdminDashboardRequestError &&
-            [
-              'MEDIA_STORAGE_UNAVAILABLE',
-              'MEDIA_UNAVAILABLE',
-              'MEDIA_CHANGED'
-            ].includes(error.code ?? '')
-            ? 'admin.dossier.publicationBridge.site.mediaErrors.' + error.code
-            : error instanceof AdminDashboardRequestError &&
-                error.status === 409
-              ? 'admin.dossier.conflict'
-              : 'admin.dossier.publicationBridge.site.failed'
-        )
+        id,
+        this.ports.t(websiteVisibilityErrorKey(error))
       );
     } finally {
-      if (!this.isCurrent(sponsorship.id, revision)) {
+      if (!this.isCurrent(id, revision)) {
         this.websiteMessages.update((messages) =>
-          this.withoutPendingMessage(messages, sponsorship.id, pendingMessage)
+          this.withoutPendingMessage(messages, id, pendingMessage)
         );
       }
       this.ports.setActionState(null);

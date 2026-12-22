@@ -48,15 +48,57 @@ export async function canSkipSandboxSponsorReview(
   return target.rowCount === 1;
 }
 
+interface SandboxFlowSource {
+  amountMinor: number;
+  reviewCurrent: boolean;
+  approvedTextVersions: Record<string, number>;
+}
+
+// Scheduling changes the social draft timestamp. Compare the actual copy with
+// the latest decision for this passage, without reinstating any delivery rights.
+const approvedTextVersionsSql = `(
+  SELECT jsonb_object_agg(o.id::text, o.version)
+  FROM sponsorship_obligations o
+  JOIN LATERAL (
+    SELECT decision, draft_id, draft_version, snapshot
+    FROM admin_service_preparation_decisions
+    WHERE contribution_id=c.id AND obligation_id=o.id
+    ORDER BY created_at DESC, id DESC LIMIT 1
+  ) review ON review.decision='approved'
+  WHERE o.contribution_id=c.id AND o.state='pending'
+    AND review.snapshot #>> '{obligation,version}'=o.version::text
+    AND (
+      (o.channel='website' AND EXISTS (
+        SELECT 1 FROM contribution_activity a
+        WHERE a.contribution_id=c.id AND a.id::text=review.draft_id
+          AND a.revision::text=review.draft_version AND a.snapshot->>'state'='prepared'
+          AND a.snapshot #>> '{cartouche,title}'=review.snapshot #>> '{draft,title}'
+          AND a.snapshot #>> '{cartouche,body}'=review.snapshot #>> '{draft,body}'
+          AND a.snapshot #>> '{cartouche,title}'=btrim(c.sponsor_company_name)
+          AND a.snapshot #>> '{cartouche,body}'=btrim(c.sponsor_public_summary)
+      )) OR EXISTS (
+        SELECT 1 FROM sponsor_publication_drafts d
+        WHERE d.contribution_id=c.id AND d.obligation_id=o.id AND d.id::text=review.draft_id
+          AND d.channel=o.channel AND d.feed_target=o.target AND d.status NOT IN ('cancelled','rejected')
+          AND d.title=review.snapshot #>> '{draft,title}'
+          AND d.body=review.snapshot #>> '{draft,body}'
+          AND d.disclosure_text=review.snapshot #>> '{draft,disclosureText}'
+      )
+    )
+)`;
+
 /** Reuse the native policy, including source fingerprint, approved policy and open appeals. */
-export async function sandboxSourceReview(
-  pool: Pool | null,
+export async function sandboxFlowSource(
+  pool: Pool | PoolClient | null,
   contributionId: string
-): Promise<boolean> {
-  if (!pool) return false;
-  const result = await pool.query<{ reviewed: boolean }>(
-    `SELECT ${moderationApprovedSql('sponsorship', '$1::uuid')} AS reviewed`,
+): Promise<SandboxFlowSource | null> {
+  if (!pool) return null;
+  const result = await pool.query<SandboxFlowSource>(
+    `SELECT c.amount_cents::integer AS "amountMinor",
+      ${moderationApprovedSql('sponsorship', 'c.id')} AS "reviewCurrent",
+      COALESCE(${approvedTextVersionsSql}, '{}'::jsonb) AS "approvedTextVersions"
+      FROM fund_contributions c WHERE ${sandboxSponsor} AND c.public_display_consent IS TRUE`,
     [contributionId]
   );
-  return result.rows[0]?.reviewed === true;
+  return result.rows[0] ?? null;
 }
