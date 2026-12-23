@@ -114,8 +114,14 @@ L’accès de construction hors du dépôt est accordé seulement au checkout Pr
 explicitement choisi et validé; aucun accès global n’est accordé à Bake.
 Il construit seulement les images nécessaires à la session, puis affiche le délai
 jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus long.
-Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
-la sandbox n’exécute aucune purge globale.
+Après vérification de l’arrêt, le lanceur supprime les anciennes images sans tag
+et inutilisées portant le label Bake `org.openg7.admin-sandbox.project` de cette
+sandbox. `yarn 6` conserve les tags réutilisables. Pour `yarn test:e2e:sandbox`
+(`--verify`), le lanceur retire aussi les tags jetables de son graphe Bake.
+Il vérifie le label de projet et l’identifiant de chaque image et ignore celles
+qui restent liées à un conteneur, même arrêté. Un changement d’identifiant
+interrompt le nettoyage. Les images antérieures sans ce label, les volumes
+persistants et le cache partagé de Docker sont conservés.
 
 Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affiche
 l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en

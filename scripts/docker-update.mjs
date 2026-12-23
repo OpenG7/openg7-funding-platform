@@ -5,6 +5,7 @@ import { argv, env, exit, platform, stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readComposeProject } from './lib/docker-config.mjs';
 import {
   dockerCommandEnvironment,
   readDockerConfiguration
@@ -36,8 +37,8 @@ Options:
   --no-database      Run Docker Compose without the database profile.
   --build-app        Recompile the API and Angular app before Docker update.
   --no-build-app     Skip the app recompilation prompt.
-  --prune-images     Delete unused dangling Docker images after the update.
-  --no-prune-images  Keep unused dangling Docker images after the update.
+  --prune-images     Remove dangling Web/API images for this Compose project.
+  --no-prune-images  Keep dangling Docker images after the update.
   --stripe-webhook   Start the Stripe webhook listener after a development update.
   --no-stripe-webhook
                      Skip the Stripe webhook listener prompt.
@@ -98,6 +99,11 @@ try {
   );
   const plan = dockerUpdatePlan(resolvedOptions, {
     env: configurationEnv,
+    resolveProject: (compose, commandEnv) =>
+      readComposeProject(
+        compose,
+        dockerCommandEnvironment(commandEnv, configurationEnv, shellEnv)
+      ),
     localTls:
       existsSync('traefik/certs/localhost.pem') &&
       existsSync('traefik/certs/localhost-key.pem')

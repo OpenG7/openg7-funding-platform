@@ -34,7 +34,10 @@ const unattended = async (args = [], env = {}) => {
     env,
     askYesNo: async (_question, defaultValue = false) => defaultValue
   });
-  return dockerUpdatePlan(resolved, { env });
+  return dockerUpdatePlan(resolved, {
+    env,
+    resolveProject: () => 'fixture-project'
+  });
 };
 
 test('update accepts its existing environment aliases without acquiring startup-only modes', () => {
@@ -293,6 +296,18 @@ test('production refuses an explicit Stripe listener before any option questions
 });
 
 test('update plan retains exact build, Compose, prune and listener commands and ordering', async () => {
+  const cleanup = ['web', 'api'].map((service) => ({
+    command: 'docker',
+    args: [
+      'image',
+      'prune',
+      '-f',
+      '--filter',
+      'label=com.docker.compose.project=fixture-project',
+      '--filter',
+      'label=com.docker.compose.service=' + service
+    ]
+  }));
   const defaultPlan = await unattended();
   assert.equal(defaultPlan.targetEnvironment, 'production');
   assert.equal(defaultPlan.commandEnv.FUNDING_PLATFORM_ENV, 'production');
@@ -327,7 +342,7 @@ test('update plan retains exact build, Compose, prune and listener commands and 
       command: 'docker',
       args: ['compose', '--progress', 'plain', 'up', '-d', '--remove-orphans']
     },
-    { command: 'docker', args: ['image', 'prune', '-f'] }
+    ...cleanup
   ]);
   const full = await unattended([
     '--development',
@@ -366,7 +381,7 @@ test('update plan retains exact build, Compose, prune and listener commands and 
       ]
     },
     { command: 'docker', args: [...compose, 'up', '-d', '--remove-orphans'] },
-    { command: 'docker', args: ['image', 'prune', '-f'] },
+    ...cleanup,
     { command: 'yarn', args: ['stripe:webhook:listen'], stripeWebhook: true }
   ]);
   assert.equal((await unattended(['--no-prune-images'])).commands.length, 3);
@@ -418,11 +433,11 @@ test('injected execution stops on every failed stage and never starts a listener
     beforeStripeWebhook: () => calls.push('listener-notice')
   });
   assert.deepEqual(
-    calls.slice(0, 6),
-    plan.commands.slice(0, 6).map(({ command, args }) => [command, args])
+    calls.slice(0, -2),
+    plan.commands.slice(0, -1).map(({ command, args }) => [command, args])
   );
-  assert.equal(calls[6], 'listener-notice');
-  assert.deepEqual(calls[7], ['yarn', ['stripe:webhook:listen']]);
+  assert.equal(calls.at(-2), 'listener-notice');
+  assert.deepEqual(calls.at(-1), ['yarn', ['stripe:webhook:listen']]);
 
   for (let failure = 0; failure < plan.commands.length; failure++) {
     let executed = 0;
@@ -461,6 +476,8 @@ const cli = (args, failure = null) =>
   let calls = 0;
   const failure = ${JSON.stringify(failure)};
   childProcess.spawnSync = (command, args, options) => {
+    if (args.includes('config') && args.includes('json'))
+      return failure?.probe ? {status:1, stderr:'private-canary'} : {status:0, stdout:JSON.stringify({name:'custom-project'})};
     if (args.join(' ').includes(' ps --all --services ')) return { status: 0, stdout: '' };
     console.log('STUB_CALL=' + JSON.stringify({ command, args, environment: options.env.FUNDING_PLATFORM_ENV, angular: options.env.ANGULAR_CONFIGURATION }));
     const index = calls++;
@@ -478,6 +495,24 @@ const cli = (args, failure = null) =>
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }
     }
   );
+
+test('update scopes pruning to the resolved project and skips it after an inconclusive probe', () => {
+  const args = ['--development', '--prune-images'];
+  const success = cli(args);
+  assert.equal(success.status, 0, success.stderr);
+  assert.match(
+    success.stdout,
+    /image prune -f --filter label=com.docker.compose.project=custom-project/
+  );
+  const missing = cli(args, { probe: true });
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.match(missing.stdout, /up -d/);
+  assert.doesNotMatch(
+    missing.stdout + missing.stderr,
+    /image prune|private-canary/
+  );
+  assert.match(missing.stderr, /Nettoyage des images ignoré/);
+});
 
 test('CLI adaptation uses the planned commands with stubbed execution and propagates status/start failures', () => {
   const result = cli([

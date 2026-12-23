@@ -17,7 +17,8 @@ const revisionA = 'a'.repeat(40);
 const revisionB = 'b'.repeat(40);
 const imageA = 'sha256:' + '1'.repeat(64);
 const imageB = 'sha256:' + '2'.repeat(64);
-const fixture = (t, operations = false) => {
+const registry = 'ghcr.io/openg7/openg7-funding-platform';
+const fixture = (t, operations = false, ghcr = false) => {
   const root = mkdtempSync(path.join(tmpdir(), 'og7-image-revision-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, 'scripts'));
@@ -51,10 +52,17 @@ docker() {
         openg7-funding-web:rollback) cat rollback-web ;;
         openg7-funding-api:rollback) cat rollback-api ;;
         openg7-funding-operations:rollback) cat rollback-operations ;;
+        ${registry}-web:"$TEST_REVISION"|${registry}-api:"$TEST_REVISION") echo "$TEST_IMAGE" ;;
+        ${registry}-*) cat candidate-id ;;
         sha256:*) printf '%s\\n' "$5" ;;
         *) return 91 ;;
       esac
     fi
+  elif [[ "$1 $2" == 'image ls' ]]; then cat inventory
+  elif [[ "$1 $2" == 'ps -aq' ]]; then
+    if [[ "$4" == "ancestor=sha256:${'4'.repeat(64)}" ]]; then echo stopped; fi
+  elif [[ "$1 $2" == 'image rm' ]]; then
+    if [[ -e fail-remove ]]; then return 92; fi
   elif [[ "$1" == tag ]]; then
     case "$3" in *web:rollback) printf '%s\\n' "$2" > rollback-web ;; *api:rollback) printf '%s\\n' "$2" > rollback-api ;; *operations:rollback) printf '%s\\n' "$2" > rollback-operations ;; esac
   elif [[ "$*" == *'images -q web' ]]; then cat running-web
@@ -76,7 +84,7 @@ bash scripts/"$1" "\${@:2}"`;
   const run = (script, revision, image = imageB) => {
     write(
       '.env',
-      `WEB_IMAGE=example/web:${revision}\nAPI_IMAGE=example/api:${revision}\nDATABASE_URL=synthetic\nFUNDING_OPERATIONS_WATCHER_ENABLED=${operations}\nFUNDING_OPERATIONS_WEBHOOK_URL=https://receiver.example.test/hook\nFUNDING_OPERATIONS_WEBHOOK_SECRET=synthetic-signature-at-least-32-characters\n`
+      `WEB_IMAGE=${ghcr ? registry + '-web' : 'example/web'}:${revision}\nAPI_IMAGE=${ghcr ? registry + '-api' : 'example/api'}:${revision}\nDATABASE_URL=synthetic\nFUNDING_OPERATIONS_WATCHER_ENABLED=${operations}\nFUNDING_OPERATIONS_WEBHOOK_URL=https://receiver.example.test/hook\nFUNDING_OPERATIONS_WEBHOOK_SECRET=synthetic-signature-at-least-32-characters\n`
     );
     return spawnSync(
       bash,
@@ -111,6 +119,99 @@ bash scripts/"$1" "\${@:2}"`;
   );
   return { run, read, write };
 };
+
+test('verified GHCR delivery retires only unreferenced local SHA tags after health checks', (t) => {
+  const f = fixture(t, true, true);
+  const obsolete = 'c'.repeat(40);
+  const id = 'sha256:' + '3'.repeat(64);
+  f.write('candidate-id', id);
+  f.write(
+    'inventory',
+    [
+      `${registry}-api ${revisionA} ${imageA}`,
+      `${registry}-web ${revisionB} ${imageB}`,
+      `${registry}-web ${obsolete} ${imageA}`,
+      `${registry}-api ${obsolete} sha256:${'4'.repeat(64)}`,
+      `${registry}-api latest ${id}`,
+      `other/web ${obsolete} ${id}`,
+      `${registry}-web ${obsolete} ${id}`
+    ].join('\n')
+  );
+  const result = f.run('deploy.sh', revisionB);
+  assert.equal(result.status, 0, result.stderr);
+  const calls = f.read('calls');
+  assert.ok(calls.indexOf('health') < calls.indexOf('image ls'));
+  assert.deepEqual(calls.match(/^image rm .*$/gm), [
+    `image rm --no-prune ${registry}-web:${obsolete}`
+  ]);
+  assert.doesNotMatch(calls, /prune -|image prune|volume rm/);
+});
+
+test('cleanup failures after deployment never trigger rollback or force removal', (t) => {
+  for (const changed of [true, false]) {
+    const f = fixture(t, false, true);
+    const id = 'sha256:' + '3'.repeat(64);
+    f.write('candidate-id', changed ? imageB : id);
+    f.write('inventory', `${registry}-web ${'c'.repeat(40)} ${id}`);
+    f.write('fail-remove', '');
+    const result = f.run('deploy.sh', revisionB);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /cleanup incomplete/);
+    assert.doesNotMatch(result.stdout, /Attempting rollback/);
+    assert.equal(f.read('running-web').trim(), imageB);
+    assert.equal(f.read('calls').includes('image rm'), !changed);
+  }
+});
+
+test('retrying the same delivery preserves the verified rollback and can finish cleanup', (t) => {
+  const f = fixture(t, true, true);
+  const id = 'sha256:' + '3'.repeat(64);
+  const obsolete = 'c'.repeat(40);
+  f.write(
+    'inventory',
+    [
+      `${registry}-web ${revisionA} ${imageA}`,
+      `${registry}-api ${obsolete} ${id}`
+    ].join('\n')
+  );
+  f.write('candidate-id', imageA);
+  const first = f.run('deploy.sh', revisionB);
+  assert.match(first.stderr, /cleanup incomplete/);
+  const receipt = f.read('backups/deployment-rollback.revision');
+  f.write('calls', '');
+  f.write('candidate-id', id);
+  const retry = f.run('deploy.sh', revisionB);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(f.read('backups/deployment-rollback.revision'), receipt);
+  assert.doesNotMatch(f.read('calls'), /^tag /m);
+  assert.deepEqual(f.read('calls').match(/^image rm .*$/gm), [
+    `image rm --no-prune ${registry}-api:${obsolete}`
+  ]);
+  const restored = f.run('rollback.sh', revisionA);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.equal(f.read('running-operations').trim(), imageA);
+});
+
+test('a retry with a mismatched rollback skips cleanup without overwriting the evidence', (t) => {
+  const f = fixture(t, false, true);
+  f.write('inventory', '');
+  assert.equal(f.run('deploy.sh', revisionB).status, 0);
+  f.write('rollback-web', imageB);
+  f.write('calls', '');
+  const retry = f.run('deploy.sh', revisionB);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stderr, /Skipping image cleanup/);
+  assert.doesNotMatch(f.read('calls'), /^tag |image ls|image rm/m);
+});
+
+test('changed image IDs with the same revision still snapshot the running version', (t) => {
+  const f = fixture(t, false, true);
+  f.write('inventory', '');
+  const result = f.run('deploy.sh', revisionA, imageB);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(f.read('rollback-web').trim(), imageA);
+  assert.equal(f.read('running-web').trim(), imageB);
+});
 
 test('revision-qualified delivery and rollback preserve the watcher image and reject a changed worker snapshot', (t) => {
   const f = fixture(t, true);
