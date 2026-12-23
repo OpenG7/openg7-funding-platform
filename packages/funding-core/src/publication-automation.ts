@@ -292,7 +292,16 @@ export interface PublicationPreparationOpportunity {
   /** Search is bounded and does not alter the configured preparation horizon. */
   readonly searchUntil: string;
 }
+export interface PublicationPreparationCounts {
+  readonly individual: number;
+  readonly collective: number;
+  readonly waitingForGroup: number;
+}
 export interface PublicationPreparationQueue {
+  /** Sources without a delivery, counted across all pages of the exact scope. */
+  readonly lanes?: PublicationPreparationCounts & {
+    readonly sponsorshipId: string | null;
+  };
   entries: PublicationPreparationEntry[];
   /** Counts cover the entire confirmed scope, independently of this page. */
   summary: { retained: number; deferred: number; needsCorrection: number };

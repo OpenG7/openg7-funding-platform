@@ -5,6 +5,8 @@ import type {
   PublicationAutomationState
 } from '@openg7/funding-core';
 
+import { publicationLane } from '../../../packages/funding-core/src/index.js';
+
 export interface EngineRoomReadPorts {
   readonly calendarAi?: (
     scope: EngineRoomScope
@@ -90,6 +92,18 @@ export async function readEngineRoom(
           item.sponsors.some((s) => s.id.toLowerCase() === scope.sponsorshipId))
     ) ?? [];
   const feedIds = new Set(deliveries.map((item) => item.feedId));
+  const lanes = data?.queue?.lanes;
+  const preparation =
+    lanes &&
+    !scope.deliveryId &&
+    (lanes.sponsorshipId?.toLowerCase() ?? null) ===
+      (scope.sponsorshipId ?? null)
+      ? {
+          individual: lanes.individual,
+          collective: lanes.collective,
+          waitingForGroup: lanes.waitingForGroup
+        }
+      : null;
   for (const item of data?.queue?.entries ?? [])
     if (
       scope.sponsorshipId &&
@@ -102,8 +116,18 @@ export async function readEngineRoom(
       scope.sponsorshipId &&
       item.sponsorshipId.toLowerCase() === scope.sponsorshipId &&
       !scope.deliveryId
-    )
+    ) {
       feedIds.add(item.feedId);
+      const lane = publicationLane(item.publicationFormat);
+      if (preparation && lane) {
+        preparation[lane]++;
+        if (
+          lane === 'collective' &&
+          item.nextOpportunity.reason === 'GROUP_PARTICIPANTS_REQUIRED'
+        )
+          preparation.waitingForGroup++;
+      }
+    }
   const status = connector.status === 'fulfilled' ? connector.value : null;
   const connectorEnabled =
     activation.status === 'fulfilled' && activation.value;
@@ -143,6 +167,8 @@ export async function readEngineRoom(
       feeds:
         data?.feeds.filter((feed) => !scoped || feedIds.has(feed.id)) ?? [],
       deliveries,
+      ...(preparation ? { preparation } : {}),
+      deliveriesPartial: data !== null && data.deliveries.length >= 200,
       partial:
         data !== null &&
         (data.deliveries.length >= 200 || !!data.queue?.hasMore)

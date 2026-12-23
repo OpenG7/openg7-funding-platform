@@ -1,5 +1,6 @@
 import type {
   PublicationAutomationFilter,
+  PublicationPreparationCounts,
   PublicationDelivery,
   PublicationFeed
 } from './publication-automation.js';
@@ -29,6 +30,10 @@ export interface EngineRoomSnapshot {
       import('./publication-automation.js').PublicationWorkerActivity | null;
     readonly feeds: readonly PublicationFeed[];
     readonly deliveries: readonly PublicationDelivery[];
+    /** Scoped sources without an outgoing delivery. Missing on older or incomplete reads. */
+    readonly preparation?: PublicationPreparationCounts;
+    /** The preparation page and the delivery list have independent bounds. */
+    readonly deliveriesPartial?: boolean;
     readonly partial: boolean;
   };
   readonly preflight: {

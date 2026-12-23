@@ -355,7 +355,13 @@ de diffusion augmente le nombre de publications simulées confirmées.
 Pour une réservation individuelle ou sans accord applicable, vérifiez le texte, le format,
 la destination et la date. Pour un collectif, vérifiez aussi le nombre de
 commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
-que les autres envois autorisés suivent leur horaire. Le guide présente un
+que les autres envois autorisés suivent leur horaire. **Individuelles** et
+**Regroupements** affichent séparément leur progression. Choisir une turbine
+filtre les cartes, les approbations groupées et les créneaux. **Toutes les
+prestations** rétablit la vue complète. Le guide conserve le décompte global,
+suit les réservations déjà confirmées et présente les brouillons individuels
+en premier. Il attend tous les reçus et les preuves Web exigées avant de
+terminer le parcours. Le guide présente un
 envoi à la fois sous les turbines. **Approuver et programmer** confirme le texte final, la
 destination et le créneau affichés pour ce seul envoi simulé. La modération
 vérifie la version du contenu et le moteur vérifie la version de l’envoi.

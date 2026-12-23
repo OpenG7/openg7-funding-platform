@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import {
   publicationFeedSettingsSnapshot,
+  publicationLane,
   matchesSandboxAi,
   type AdminSponsorshipProgress,
   type PublicationAutomationState,
@@ -106,15 +107,32 @@ export class AdminSandboxFlowService {
   get deliveryGoal(): number {
     return this.social().length;
   }
-  readonly confirmedDeliveries = computed(
-    () =>
-      this.deliveries().filter(
-        (job) =>
-          job.status === 'published' &&
-          job.mode === 'mock' &&
-          !!job.externalPostId?.trim()
-      ).length
+  readonly confirmedDeliveries = computed(() =>
+    this.deliveryLanes().reduce((total, lane) => total + lane.confirmed, 0)
   );
+  readonly deliveryLanes = computed(() => {
+    const byPassage = this.byPassage();
+    return (['individual', 'collective'] as const)
+      .map((lane) => {
+        const services = this.social().filter(
+          (item) => publicationLane(item.format) === lane
+        );
+        const jobs = services.flatMap(({ id }) => byPassage.get(id) ?? []);
+        return {
+          lane,
+          total: services.length,
+          confirmed: jobs.filter(
+            (job) =>
+              job.status === 'published' &&
+              job.mode === 'mock' &&
+              job.externalPostId?.trim()
+          ).length,
+          waiting: services.filter(({ id }) => this.waitingGroup().has(id))
+            .length
+        };
+      })
+      .filter((row) => row.total);
+  });
   readonly webPending = computed(() =>
     this.order()?.website.find((row) => !row.evidence)
   );
@@ -287,10 +305,10 @@ export class AdminSandboxFlowService {
               );
             })
           },
-          {
-            id: 'delivery',
-            done: this.confirmedDeliveries() === this.deliveryGoal
-          }
+          ...this.deliveryLanes().map(({ lane, total, confirmed }) => ({
+            id: lane + 'Delivery',
+            done: confirmed === total
+          }))
         ]
       : []),
     ...(this.order()?.website.length
@@ -324,7 +342,7 @@ export class AdminSandboxFlowService {
         this.deliveries().find(
           (item) =>
             !['approved', 'publishing', 'published'].includes(item.status)
-        ) ?? this.deliveries()[0];
+        ) ?? this.deliveries().find((item) => item.status !== 'published');
       return (
         '/admin/fundraiser/publications/automation?' +
         (job ? 'deliveryId=' + job.id : 'sponsorshipId=' + id)
@@ -673,16 +691,18 @@ export class AdminSandboxFlowService {
         )
       )
         throw new Error('FLOW_UNAVAILABLE');
-      if ([...this.slots().values()].some((item) => item.state === 'ready')) {
-        this.phase.set('calendar');
-        return;
-      }
       if (!this.calendarReservations().length) {
-        this.phase.set('calendar_waiting');
+        this.phase.set(this.calendarPhase());
         return;
       }
     }
     return this.advancePublications(run);
+  }
+
+  private calendarPhase() {
+    return [...this.slots().values()].some((item) => item.state === 'ready')
+      ? ('calendar' as const)
+      : ('calendar_waiting' as const);
   }
 
   private async advancePublications(run: FlowRun): Promise<void> {
@@ -716,14 +736,14 @@ export class AdminSandboxFlowService {
     if (this.deliveries().some((job) => job.status === 'draft')) {
       this.phase.set('authorization');
     } else if (!this.calendarReady()) {
-      this.phase.set('calendar_waiting');
+      this.phase.set(this.calendarPhase());
+    } else if (matched.size > this.confirmedDeliveries()) {
+      this.phase.set('sending');
+    } else if (matched.size + waiting.size < this.deliveryGoal) {
+      this.phase.set('scheduling');
     } else if (waiting.size) {
       this.phase.set('grouping');
-    } else if (matched.size < this.deliveryGoal) {
-      this.phase.set('scheduling');
-    } else if (this.confirmedDeliveries() === this.deliveryGoal) {
-      this.finishOrWaitForWebsite();
-    } else this.phase.set('sending');
+    } else this.finishOrWaitForWebsite();
   }
 
   private async configurePublications(

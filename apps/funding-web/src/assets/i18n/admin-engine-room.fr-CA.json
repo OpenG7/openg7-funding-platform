@@ -390,7 +390,9 @@
         "schedule": "Confirmation des créneaux",
         "authorization": "Autorisation des envois",
         "delivery": "Diffusions simulées confirmées",
-        "website": "Preuve de la présentation Web"
+        "website": "Preuve de la présentation Web",
+        "individualDelivery": "Diffusions individuelles",
+        "collectiveDelivery": "Diffusions collectives"
       },
       "phases": {
         "idle": "Le guide vérifie les informations du dossier.",
@@ -1186,6 +1188,34 @@
     "secondary": "Banc d’essai et repères de lecture",
     "readingTitle": "Observer avant d’intervenir",
     "readingHelp": "Sélectionnez une turbine, une destination ou le poste de validation pour consulter ses observations et ses accès métier.",
-    "supervision": "Supervision détaillée · mesures, file et règles"
+    "supervision": "Supervision détaillée · mesures, file et règles",
+    "individual": "Individuelles",
+    "collective": "Regroupements",
+    "individualMission": "Publications individuelles autorisées.",
+    "collectiveMission": "Publications collectives entre commanditaires compatibles.",
+    "inGroup": "en attente",
+    "states": {
+      "unknown": "Activité non vérifiée",
+      "off": "Moteur arrêté",
+      "error": "Erreur du moteur",
+      "incidents": "Intervention requise",
+      "sending": "Envoi en cours",
+      "approval": "À autoriser",
+      "scheduled": "Envoi programmé",
+      "waiting": "Regroupement",
+      "preparing": "En préparation",
+      "idle": "Aucun envoi en cours"
+    },
+    "counts": {
+      "preparing": "Sources en préparation",
+      "waiting": "Dont en regroupement",
+      "approval": "Envois à autoriser",
+      "scheduled": "Envois programmés",
+      "sending": "Envois en cours",
+      "incidents": "Envois à examiner",
+      "simulated": "Publications simulées",
+      "published": "Publications réelles"
+    },
+    "countHelp": "Plusieurs sources peuvent former un seul envoi. Les deux turbines partagent le même moteur de diffusion. Les simulations ne comptent pas comme preuves de livraison."
   }
 }

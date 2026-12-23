@@ -353,8 +353,102 @@
   font-size: 0.8rem;
 }
 .guide-steps small {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
   color: var(--tint);
   font-weight: 600;
+}
+.delivery-time {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.delivery-time svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.delivery-time::before {
+  content: '';
+  width: clamp(5rem, 13cqi, 12rem);
+  height: 0.55rem;
+  background: linear-gradient(90deg, transparent, currentColor);
+  mask-image: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px);
+  opacity: 0.28;
+}
+.guide-steps [aria-current] .delivery-time::before {
+  animation: time-ticks 4s linear infinite;
+  opacity: 0.9;
+  background:
+    linear-gradient(90deg, transparent, currentColor, transparent) no-repeat
+      100% 0 / 45% 100%,
+    color-mix(in srgb, currentColor 25%, transparent);
+}
+.clock-hand {
+  transform-origin: center;
+  animation: clock-sweep 4s linear infinite;
+}
+.hourglass {
+  transform-origin: center;
+  animation: glass-turn 8s ease-in-out infinite;
+}
+.sand-top,
+.sand-bottom {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: sand-drain 8s linear infinite;
+}
+.sand-bottom {
+  animation-name: sand-fill;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-steps [aria-current] .delivery-time::before,
+  .clock-hand,
+  .hourglass,
+  .sand-top,
+  .sand-bottom {
+    animation: none;
+  }
+}
+@keyframes clock-sweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes time-ticks {
+  from {
+    background-position: -85% 0;
+  }
+  to {
+    background-position: 185% 0;
+  }
+}
+@keyframes glass-turn {
+  0%,
+  86% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(0.5turn);
+  }
+}
+@keyframes sand-drain {
+  0% {
+    transform: scale(1);
+  }
+  86%,
+  100% {
+    transform: scale(0);
+  }
+}
+@keyframes sand-fill {
+  0% {
+    transform: scale(0);
+  }
+  86%,
+  100% {
+    transform: scale(1);
+  }
 }
 .guide-receipt {
   flex-wrap: wrap;
@@ -434,5 +528,8 @@
   }
   .guide-steps small {
     grid-column: 2;
+  }
+  .delivery-time::before {
+    display: none;
   }
 }
