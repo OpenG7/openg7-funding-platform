@@ -9,7 +9,6 @@ import {
   TemplateRef,
   afterNextRender,
   afterRenderEffect,
-  effect,
   computed,
   inject,
   input,
@@ -334,7 +333,6 @@ export class EngineSimulationLabComponent {
   });
   readonly footer = viewChild<TemplateRef<unknown>>('footer');
   readonly configuration = viewChild(EngineSimulationConfigurationComponent);
-  readonly profileMethod = signal<'manual' | 'demo'>('manual');
   readonly mediaApprovalBusy = signal(false);
   readonly mediaInventory = linkedSignal<string, SponsorMediaWorkspace | null>({
     source: computed(() =>
@@ -389,9 +387,10 @@ export class EngineSimulationLabComponent {
       ? inventory.assets.every((asset) => asset.reviewStatus === 'approved')
       : step.state === 'not_required' || step.state === 'complete';
   }
-  private readonly profileContext = computed(
-    () => this.sandbox.journey()?.contributionId
-  );
+  readonly profileMethod = linkedSignal<string | undefined, 'manual' | 'demo'>({
+    source: computed(() => this.sandbox.journey()?.contributionId),
+    computation: () => 'demo'
+  });
   readonly profileMethods = [
     { id: 'manual', icon: 'userRoundPen' },
     { id: 'demo', icon: 'wandSparkles' }
@@ -516,10 +515,6 @@ export class EngineSimulationLabComponent {
     this.profileMethod.set(method);
   }
   constructor() {
-    effect(() => {
-      this.profileContext();
-      this.profileMethod.set('manual');
-    });
     afterRenderEffect(() => {
       const step = this.sandbox
         .journey()

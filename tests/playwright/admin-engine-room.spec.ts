@@ -2469,6 +2469,10 @@ for (const locale of ['fr-CA', 'en'])
       const manual = page.locator('[data-og7="profile-method-manual"]');
       const demo = page.locator('[data-og7="profile-method-demo"]');
       const edit = page.locator('[data-og7="profile-edit-identity"]');
+      await expect(demo).toBeChecked();
+      await expect(fixture).toBeVisible();
+      await demo.focus();
+      await page.keyboard.press('ArrowLeft');
       await expect(manual).toBeChecked();
       await expect(fixture).toBeHidden();
       await expect(edit).toHaveAttribute(
