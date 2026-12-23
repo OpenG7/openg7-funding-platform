@@ -596,10 +596,19 @@ test('website visibility uses its distinct version, explicit publish/hide confir
     await t.test(visible ? 'publish' : 'hide', async () => {
       const f = fixture();
       await f.workflow.changeWebsiteVisibility(f.state.records[0], visible);
+      const site = 'admin.dossier.publicationBridge.site';
+      const action = site + (visible ? '.confirmPublish' : '.confirmHide');
       assert.deepEqual(f.confirmations, [
         {
-          message: `admin.dossier.publicationBridge.site.${visible ? 'confirmPublish' : 'confirmHide'}`,
-          detail: 'Synthetic company'
+          message: action + '.effect',
+          detail: {
+            title: action + '.title',
+            acceptLabel: action + '.accept',
+            icon: 'globe',
+            label: site + '.sponsor',
+            name: 'Synthetic company',
+            notice: action + '.notice'
+          }
         }
       ]);
       assert.deepEqual(f.calls, [

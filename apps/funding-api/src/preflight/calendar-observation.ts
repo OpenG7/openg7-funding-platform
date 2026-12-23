@@ -206,7 +206,11 @@ export async function readCalendarAi(
       return {
         id: job.id,
         contributionId: job.contribution_id,
-        parentMissionId: job.parent_mission_id,
+        parentMissionId:
+          job.source_basis?.editorialMissionId ?? job.parent_mission_id,
+        ...(job.source_basis?.editorialMissionId && {
+          approvalScoped: true as const
+        }),
         sourceVersion: job.source_version,
         observedAt: job.updated_at?.toISOString(),
         planDigest:

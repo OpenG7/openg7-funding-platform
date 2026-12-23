@@ -36,6 +36,8 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
   readonly id: string;
   readonly contributionId: string;
   readonly parentMissionId?: string;
+  /** Scoped to approved passages independently of subsequent editorial imports. */
+  readonly approvalScoped?: true;
   readonly sourceVersion?: number;
   readonly observedAt?: string;
   readonly planDigest?: string | null;

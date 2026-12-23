@@ -83,13 +83,14 @@ export type SessionBlock = {
 })
 export class EngineServiceApprovalsComponent implements OnInit {
   readonly contributionId = input.required<string>();
+  readonly cohereCalendar = input(false);
   readonly trackingInterrupted = input(false);
   // Read the current projection synchronously, including media errors that
   // arrived between two network responses before the next render.
   readonly serviceSource =
     input.required<Signal<readonly SandboxApprovalItem[]>>();
   private readonly services = computed(() => this.serviceSource()());
-  readonly changed = output<void>();
+  readonly changed = output<{ approvedWebsiteId?: string }>();
   readonly accessDenied = output<void>();
   readonly activeId = input.required<string>();
   readonly previews = signal<
@@ -381,6 +382,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
     this.summary.set(null);
     this.total.set(pendingIds?.size ?? items.length);
     this.error.set(null);
+    let approvedWebsiteId: string | undefined;
     try {
       const current = await this.readSession();
       if (!this.current()) return;
@@ -445,7 +447,13 @@ export class EngineServiceApprovalsComponent implements OnInit {
         this.error.set('conflict');
         return;
       }
-      await this.confirm(selected, current, retry);
+      const approved = await this.confirm(selected, current, retry);
+      // Only a verified batch can lead to a new visibility decision. A receipt
+      // recovered by refresh or an individual approval stays private.
+      if (!single && approved)
+        approvedWebsiteId = approved.find(
+          (item) => item.channel === 'website'
+        )?.id;
     } catch (error) {
       if (!this.handleAccessDenied(error) && this.current())
         this.error.set('readError');
@@ -453,12 +461,13 @@ export class EngineServiceApprovalsComponent implements OnInit {
       this.phase.set(null);
       if (this.current()) {
         this.refreshPreview();
-        this.changed.emit();
         afterNextRender(
-          () => this.feedback()?.nativeElement.focus({ preventScroll: true }),
-          {
-            injector: this.injector
-          }
+          () => {
+            if (!this.current()) return;
+            this.feedback()?.nativeElement.focus({ preventScroll: true });
+            this.changed.emit({ approvedWebsiteId });
+          },
+          { injector: this.injector }
         );
       }
     }
@@ -549,7 +558,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
     selected: readonly Review[],
     reviewedSession: AdminPreflightWorkSession | null,
     retry?: ApprovalSelection
-  ): Promise<void> {
+  ): Promise<readonly SandboxApprovalItem[] | void> {
     let submitted: ApprovalSelection | undefined;
     try {
       const session = await this.readSession();
@@ -613,7 +622,9 @@ export class EngineServiceApprovalsComponent implements OnInit {
           },
           services
         },
-        skipReview || services.some((service) => service.proposalVersion)
+        this.cohereCalendar() ||
+          skipReview ||
+          services.some((service) => service.proposalVersion)
           ? 'sandbox'
           : undefined
       );
@@ -644,6 +655,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
       );
       this.sponsorReviewSkipped.set(skipReview);
       this.confirmed.set(services.length);
+      return selected.map(({ item }) => item);
     } catch (error) {
       if (this.handleAccessDenied(error) || !this.current()) return;
       if (!submitted) {

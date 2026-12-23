@@ -1,9 +1,22 @@
+export const publicationLaneFormats = {
+  individual: ['individual_text', 'individual_portrait'],
+  collective: ['collective_text', 'collective_composite', 'image_collection']
+} as const;
+export type PublicationLane = keyof typeof publicationLaneFormats;
 export type SponsorshipPublicationFormat =
-  | 'collective_text'
-  | 'individual_text'
-  | 'individual_portrait'
-  | 'collective_composite'
-  | 'image_collection';
+  (typeof publicationLaneFormats)[PublicationLane][number];
+
+/** Use the recorded format, never the current size of an unfinished group. */
+export function publicationLane(
+  format: string | null | undefined
+): PublicationLane | null {
+  if (publicationLaneFormats.individual.some((value) => value === format))
+    return 'individual';
+  if (publicationLaneFormats.collective.some((value) => value === format))
+    return 'collective';
+  return null;
+}
+
 export interface SponsorshipOfferFormatOptions {
   readonly facebook?: SponsorshipPublicationFormat;
   readonly linkedin?: SponsorshipPublicationFormat;
@@ -21,22 +34,14 @@ export const publicationFormatCapability = (
   format: string
 ): SponsorshipPublicationFormatCapability => {
   const supportedChannel = ['facebook', 'linkedin'].includes(channel);
-  const known = [
-    'collective_text',
-    'individual_text',
-    'individual_portrait',
-    'collective_composite',
-    'image_collection'
-  ].includes(format);
+  const lane = publicationLane(format);
   return {
     available:
       supportedChannel &&
-      known &&
+      lane !== null &&
       (format !== 'image_collection' || channel === 'linkedin'),
     requiresImage: !['collective_text', 'individual_text'].includes(format),
-    requiresSingleSponsor: ['individual_text', 'individual_portrait'].includes(
-      format
-    ),
+    requiresSingleSponsor: lane === 'individual',
     multiImage: format === 'image_collection'
   };
 };

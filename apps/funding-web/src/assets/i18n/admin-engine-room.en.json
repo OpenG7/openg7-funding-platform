@@ -111,7 +111,7 @@
       },
       "approval": {
         "order": "Services in this order",
-        "scope": "Approve all ready services in this order in one click, without publishing anything or reserving a time slot.",
+        "scope": "Approve ready services, then confirm publication of the website profile if eligible. No time slots are reserved and no social posts are sent.",
         "loading": "Checking services…",
         "summary": "{{count}} of {{total}} pending services ready for approval.",
         "missing": "No version is ready for approval. Check the proposals and requirements for each service.",
@@ -127,7 +127,11 @@
         "readError": "Some services could not be verified. Refresh before continuing.",
         "interrupted": "The batch result is uncertain. Refresh the services before continuing.",
         "conflict": "A service has changed. No approvals were recorded for this batch. Refresh the services.",
-        "refresh": "Refresh services"
+        "refresh": "Refresh services",
+        "individual": "Individual posts",
+        "collective": "Group posts",
+        "filteredScope": "Approve ready services in this filter without posting or booking.",
+        "approveVisible": "Approve selection"
       },
       "openCalendar": "View calendar",
       "slotExpired": "Slot expired",
@@ -147,6 +151,12 @@
       "retry": "Retry scheduled",
       "nextAttempt": "Next attempt",
       "proposed": "Proposed slot",
+      "slotProgress": {
+        "awaitingApproval": "Awaiting approval",
+        "calendarQueued": "Slot search queued",
+        "transmitting": "Transmission in progress",
+        "calendarFailed": "Slot search blocked · View calendar"
+      },
       "confirmed": "Confirmed slot",
       "recorded": "Recorded time",
       "deliveredAt": "Delivery confirmed",
@@ -180,7 +190,8 @@
         "proof": "Evidence",
         "receipt": "Simulated receipt",
         "view": "View service"
-      }
+      },
+      "groupMinimum": "At least {{count}} sponsors required"
     },
     "openPreparation": "Open content preparation",
     "dossier": {
@@ -355,7 +366,7 @@
       "confirmReuse": "I authorize the simulation to continue.",
       "reuseNotice": "Requesting a different time slot may trigger a new billable call.",
       "continue": "Continue simulation",
-      "prepareCohere": "The guide completes the test profile if needed and reuses existing suggestions. Preflight may call Cohere for any missing text and time slots.",
+      "prepareCohere": "The guide completes the test profile if needed. Cohere prepares the text. Approve services in the Turbine to find missing time slots.",
       "prepareMock": "The guide fills in the test profile, simulates AI suggestions, checks the destinations and enables simulated preparation and delivery.",
       "review": "Your approvals",
       "decisions": "Review the profile and texts. In the calendar, “Approve all” authorizes simulated deliveries at the proposed times.",
@@ -387,7 +398,7 @@
         "review": "Review the test profile and associated media before approving them.",
         "preparing": "Preflight is preparing the texts. This step does not authorize delivery.",
         "adoption": "Compare the website, Facebook and LinkedIn versions before adopting them.",
-        "calendar_waiting": "Waiting for Calendar AI suggestions. The guide does not confirm reservations.",
+        "calendar_waiting": "When using Cohere, approve social posts in the Turbine to start the search. You can then confirm the proposed slots.",
         "calendar": "“Approve all” authorizes simulated deliveries at the proposed times. A single reservation still needs separate authorization.",
         "scheduling": "The engine is preparing simulated deliveries at the confirmed times.",
         "authorization": "Check the final text, destination and time, then select “Approve and schedule” for this delivery.",

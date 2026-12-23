@@ -12,6 +12,7 @@ import type {
   SponsorshipReviewStatus
 } from '@openg7/funding-core';
 
+import type { ConfirmationSubject } from '../services/admin-confirmation.service.js';
 import type { FundingAdminService } from '../services/funding-admin.service.js';
 import type { FundingModerationService } from '../services/funding-moderation.service.js';
 
@@ -65,7 +66,10 @@ export interface AdminSponsorPublicationPorts extends AdminSponsorSelectionPorts
     FundingAdminService,
     'updateSponsorshipPublication' | 'setSponsorshipWebsiteVisibility'
   >;
-  confirm(message: string, detail?: string): Promise<boolean>;
+  confirm(
+    message: string,
+    detail?: string | ConfirmationSubject
+  ): Promise<boolean>;
   sponsorships(): readonly AdminSponsorshipRecord[];
   progress(): AdminSponsorshipProgress | null;
   paymentEligibilityMessage(sponsorship: AdminSponsorshipRecord): string;

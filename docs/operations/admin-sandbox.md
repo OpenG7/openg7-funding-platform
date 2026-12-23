@@ -154,14 +154,27 @@ les vérifications et l’horaire disponible restent accessibles pendant le suiv
 La barre fixe permet de demander une correction, de refuser ou d’approuver le
 contenu. L’approbation ne réserve aucun créneau et n’autorise aucun envoi.
 
+Avec Cohere, **Approuver tout**, **Approuver la sélection** ou l’approbation
+individuelle dans la Turbine lance la recherche des créneaux manquants pour
+les prestations Facebook et LinkedIn approuvées. Cet appel peut être facturé.
+Les cartes passent de la file d’attente à **Transmission en cours**, puis au
+créneau proposé. La présentation Web reste indépendante. En cas de blocage,
+consultez le Calendrier AI avant de demander un autre créneau.
+
 **Présentation Web** reprend le nom et le résumé de la fiche Funding. Pour un
 paiement fictif admissible, la [préparation privée](contribution-activity.md)
 fonctionne par défaut sans démarrer la publication. Si le panneau indique que
 la préparation est arrêtée, vérifiez le réglage du moteur. Après une correction,
-utilisez **Actualiser** pour relire la version disponible. L’approbation de ce
-passage, seule ou dans **Approuver tout**, laisse la visibilité du site inchangée.
+utilisez **Actualiser** pour relire la version disponible. L’approbation
+individuelle du passage laisse la visibilité du site inchangée.
 
-Pour afficher la fiche dans l’annuaire de la Sandbox, sélectionnez
+Quand **Approuver tout** approuve la présentation Web, la Turbine sélectionne
+sa carte et demande de confirmer la publication si la fiche est privée et
+admissible. Vérifiez le commanditaire avant de confirmer. Annuler laisse la
+fiche privée et conserve les approbations. **Approuver la sélection** sous
+un filtre social ne concerne que les prestations du filtre.
+
+Pour publier la fiche plus tard dans l’annuaire de la Sandbox, sélectionnez
 **Présentation Web** dans le carrousel, puis **Publier la fiche sur le site**.
 Vérifiez le commanditaire dans la confirmation. Si le bouton est désactivé,
 consultez les motifs sous **Visibilité sur le site**. Une fois la visibilité
@@ -306,8 +319,16 @@ restante. Si tous les textes sont validés, inutile d’adopter aussi la proposi
 Preflight dans l’Atelier. Une adoption qui change le texte source exige une
 nouvelle revue du contenu. L’adoption seule ne programme aucun envoi.
 
-Le Calendrier AI propose les créneaux individuels et collectifs. Confirmez-les
-un par un ou avec **Tout approuver**. Le guide vérifie les destinations
+Le Calendrier AI propose les créneaux individuels et collectifs. Choisissez
+**Approuver le créneau** sur la carte Facebook ou LinkedIn, vérifiez le compte
+et l’heure, puis **Réserver**. Cette action ne programme aucun envoi.
+Pour réserver plusieurs horaires, utilisez **Approuver tous les créneaux**
+au-dessus des cartes. Avec un filtre, **Approuver les créneaux visibles**
+se limite aux propositions affichées. Vérifiez le récapitulatif, puis choisissez
+**Réserver**. Chaque carte indique la progression et conserve son horaire confirmé.
+L’autorisation de diffusion reste séparée.
+**Voir les options du calendrier** donne accès à **Autre créneau** et, pour
+plusieurs propositions, à **Tout approuver**. Le guide vérifie les destinations
 simulées concernées, permet leur préparation automatique et active le worker
 du bac à sable pour les réservations confirmées. Dans le guide actif, chaque
 validation relance la lecture du dossier. Le guide vérifie chaque changement
@@ -339,7 +360,7 @@ envoi à la fois sous les turbines. **Approuver et programmer** confirme le text
 destination et le créneau affichés pour ce seul envoi simulé. La modération
 vérifie la version du contenu et le moteur vérifie la version de l’envoi.
 Toute fiche de commanditaire encore en attente conserve sa revue distincte.
-La turbine Publications tourne lentement pendant l’attente du créneau autorisé,
+La turbine concernée tourne lentement pendant l’attente du créneau autorisé,
 puis rapidement pendant l’envoi. Le moteur attend l’heure prévue et collecte
 le reçu sans autre confirmation si la version approuvée reste valide.
 
@@ -354,7 +375,7 @@ affiche les étapes du scénario et le nombre de diffusions simulées confirmée
 sur le nombre de passages sociaux attendus. Le bouton du guide rejoint la
 prochaine décision dans la turbine sans la valider. Chaque passage social
 simulé exige son propre reçu. Si une présentation Web est prévue, autorisez
-séparément sa visibilité depuis la carte. Le guide attend la preuve de
+sa visibilité après **Approuver tout** ou depuis la carte. Le guide attend la preuve de
 livraison de la fiche, y compris la durée convenue le cas échéant.
 
 Le **Bilan de la commande** présente chaque prestation, ses horaires, ses

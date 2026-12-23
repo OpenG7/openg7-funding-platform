@@ -3,7 +3,14 @@
     <ol>
       @for (stage of stages; track stage.id) {
         @let state = motors()?.[stage.id];
-        <li>
+        @let lane =
+          stage.id === 'publications'
+            ? 'individual'
+            : stage.id === 'groups'
+              ? 'collective'
+              : null;
+        @let stats = lane ? lanes()?.[lane] : null;
+        <li [attr.data-lane]="lane" [attr.data-phase]="state">
           <strong>{{ $index + 1 }} · {{ t(stage.title) }}</strong>
           @if (state) {
             <openg7-engine-motor
@@ -23,6 +30,20 @@
                 }}</span>
                 <span [class.inactive]="!prepared()">{{ t('prepared') }}</span>
               </span>
+            } @else if (stats) {
+              <span
+                class="lane-count"
+                [attr.data-og7]="'chain-' + lane + '-count'"
+              >
+                {{
+                  t('confirmed', { done: stats.confirmed, total: stats.total })
+                }}
+              </span>
+              @if (stats.waiting) {
+                <span class="group-wait">{{
+                  t('waitingCount', { count: stats.waiting })
+                }}</span>
+              }
             } @else {
               {{
                 t(
@@ -35,12 +56,36 @@
               }}
             }
           </span>
+          @if (lane && stats && stats.total) {
+            <button
+              type="button"
+              class="lane-toggle"
+              [disabled]="laneLocked() || !!batchAction() || !!pending()"
+              [attr.data-og7]="'chain-filter-' + lane"
+              [attr.aria-pressed]="selectedLane() === lane"
+              (click)="laneSelected.emit(selectedLane() === lane ? null : lane)"
+            >
+              {{ t(selectedLane() === lane ? 'allServices' : 'show.' + lane) }}
+            </button>
+          }
         </li>
       }
     </ol>
   }
   <ng-content />
-  @if (rows().length || autoRead()) {
+  @if (offerDetails()) {
+    <button
+      type="button"
+      class="detail-toggle"
+      data-og7="calendar-details-toggle"
+      [attr.aria-expanded]="detailsOpen()"
+      (click)="detailsOpen.set(!detailsOpen())"
+    >
+      <openg7-admin-icon name="calendar" />
+      {{ t(detailsOpen() ? 'hideDetails' : 'showDetails') }}
+    </button>
+  }
+  @if (detailRows().length || autoRead()) {
     <header class="heading">
       <div>
         <h3>{{ t('title') }}</h3>
@@ -113,7 +158,7 @@
   @if (!observation()?.available) {
     <p role="status">{{ t('unavailable') }}</p>
   }
-  @for (item of rows(); track item.obligationId) {
+  @for (item of detailRows(); track item.obligationId) {
     @let op = operation(item);
     @let job = item.job;
     @let working =
@@ -311,7 +356,7 @@
       {{ t(op.action.kind === 'replan' ? 'replanReconcile' : 'reconcile') }}
     </button>
   }
-  @if (showOverview() || rows().length) {
+  @if (detailRows().length || (showOverview() && !serviceCards())) {
     <p class="separate">{{ t('separate') }}</p>
   }
   @if (showOverview() && !sandboxProvider()) {

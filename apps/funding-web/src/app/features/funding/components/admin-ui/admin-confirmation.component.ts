@@ -19,15 +19,36 @@ import { AdminIconComponent } from './admin-icon.component.js';
   template: `
     @let decision = confirmation.pending();
     @let schedule = decision?.schedule;
+    @let subject = decision?.subject;
+    @let details = subject ?? schedule;
     <openg7-admin-drawer
       [opened]="!!decision"
-      [title]="schedule?.title ?? ('admin.confirmation.title' | translate)"
+      [title]="details?.title ?? ('admin.confirmation.title' | translate)"
+      [appearance]="subject ? 'compact' : 'default'"
+      [descriptionId]="subject ? 'confirmation-summary' : null"
       [closeLabel]="'admin.confirmation.cancel' | translate"
       [fixedFooter]="true"
       (closed)="confirmation.answer(false)"
     >
       @if (decision) {
-        <p>{{ decision.message }}</p>
+        @if (subject) {
+          <div id="confirmation-summary" class="summary">
+            <div class="subject" data-og7="confirmation-subject">
+              <openg7-admin-icon [name]="subject.icon" />
+              <div>
+                <span>{{ subject.label }}</span>
+                <strong>{{ subject.name }}</strong>
+              </div>
+            </div>
+            <p>{{ decision.message }}</p>
+            <p class="notice">
+              <openg7-admin-icon name="info" />
+              {{ subject.notice }}
+            </p>
+          </div>
+        } @else {
+          <p>{{ decision.message }}</p>
+        }
         @if (schedule) {
           <ol class="schedule" role="list" data-og7="confirmation-schedule">
             @for (entry of schedule.entries; track $index) {
@@ -71,11 +92,11 @@ import { AdminIconComponent } from './admin-icon.component.js';
               {{ schedule.notice }}
             </p>
           }
-        } @else if (decision.target) {
+        } @else if (!subject && decision.target) {
           <p class="target">{{ decision.target }}</p>
         }
       }
-      <footer adminDrawerFooter>
+      <footer adminDrawerFooter [class.compact]="!!subject">
         @if (decision) {
           <button
             type="button"
@@ -90,8 +111,11 @@ import { AdminIconComponent } from './admin-icon.component.js';
             (click)="confirmation.answer(true)"
             data-og7="confirm-action"
           >
+            @if (subject) {
+              <openg7-admin-icon name="check" />
+            }
             {{
-              schedule?.acceptLabel ?? ('admin.confirmation.accept' | translate)
+              details?.acceptLabel ?? ('admin.confirmation.accept' | translate)
             }}
           </button>
         }

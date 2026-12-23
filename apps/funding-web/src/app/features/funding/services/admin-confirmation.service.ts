@@ -3,6 +3,15 @@ import { NavigationStart, Router } from '@angular/router';
 
 import type { AdminIconName } from '../components/admin-ui/admin-icon.component.js';
 
+export interface ConfirmationSubject {
+  readonly title: string;
+  readonly acceptLabel: string;
+  readonly icon: AdminIconName;
+  readonly label: string;
+  readonly name: string;
+  readonly notice: string;
+}
+
 export interface ConfirmationSchedule {
   readonly title: string;
   readonly acceptLabel: string;
@@ -25,6 +34,7 @@ export class AdminConfirmationService {
   readonly pending = signal<{
     message: string;
     target: string;
+    subject?: ConfirmationSubject;
     schedule?: ConfirmationSchedule;
   } | null>(null);
   private resolve: ((accepted: boolean) => void) | null = null;
@@ -37,15 +47,14 @@ export class AdminConfirmationService {
 
   confirm(
     message: string,
-    target: string | ConfirmationSchedule = '',
+    target: string | ConfirmationSchedule | ConfirmationSubject = '',
     signal?: AbortSignal
   ): Promise<boolean> {
     if (this.pending() || signal?.aborted) return Promise.resolve(false);
-    this.pending.set(
-      typeof target === 'string'
-        ? { message, target }
-        : { message, target: '', schedule: target }
-    );
+    if (typeof target === 'string') this.pending.set({ message, target });
+    else if ('entries' in target)
+      this.pending.set({ message, target: '', schedule: target });
+    else this.pending.set({ message, target: target.name, subject: target });
     return new Promise((resolve) => {
       const cancel = () => this.answer(false);
       signal?.addEventListener('abort', cancel, { once: true });

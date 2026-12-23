@@ -111,7 +111,7 @@
       },
       "approval": {
         "order": "Prestations de la commande",
-        "scope": "Approuver en un clic toutes les prestations prêtes de cette commande, sans publication ni réservation.",
+        "scope": "Approuver les prestations prêtes, puis confirmer la publication de la fiche Web si elle est admissible. Aucun créneau réservé ni envoi social.",
         "loading": "Vérification des prestations…",
         "summary": "Prestations prêtes à approuver · {{count}} sur {{total}}",
         "missing": "Aucune version prête à approuver. Vérifiez les propositions et les contrôles de chaque prestation.",
@@ -127,7 +127,11 @@
         "readError": "Impossible de vérifier toutes les prestations. Actualisez avant de poursuivre.",
         "interrupted": "Le résultat du lot est incertain. Actualisez les prestations avant de poursuivre.",
         "conflict": "Une prestation a changé. Aucune approbation du lot n’a été enregistrée. Actualisez les prestations.",
-        "refresh": "Actualiser les prestations"
+        "refresh": "Actualiser les prestations",
+        "individual": "Publications individuelles",
+        "collective": "Publications collectives",
+        "filteredScope": "Approuver les prestations prêtes du filtre actif, sans publication ni réservation.",
+        "approveVisible": "Approuver la sélection"
       },
       "openCalendar": "Voir le calendrier",
       "slotExpired": "Créneau expiré",
@@ -147,6 +151,12 @@
       "retry": "Nouvel essai prévu",
       "nextAttempt": "Prochain essai",
       "proposed": "Créneau proposé",
+      "slotProgress": {
+        "awaitingApproval": "En attente d’approbation",
+        "calendarQueued": "Recherche de créneau en file d’attente",
+        "transmitting": "Transmission en cours",
+        "calendarFailed": "Recherche bloquée · Voir le calendrier"
+      },
       "confirmed": "Créneau confirmé",
       "recorded": "Horaire enregistré",
       "deliveredAt": "Livraison confirmée",
@@ -180,7 +190,8 @@
         "proof": "Preuve",
         "receipt": "Reçu simulé",
         "view": "Voir la prestation"
-      }
+      },
+      "groupMinimum": "Minimum requis · {{count}} commanditaires"
     },
     "openPreparation": "Ouvrir la préparation",
     "dossier": {
@@ -355,7 +366,7 @@
       "confirmReuse": "J’autorise la poursuite de la simulation.",
       "reuseNotice": "Demander un autre créneau peut entraîner un nouvel appel facturable.",
       "continue": "Continuer la simulation",
-      "prepareCohere": "Le guide complète la fiche fictive si nécessaire et réutilise les propositions disponibles. Preflight peut solliciter Cohere pour préparer les textes et les créneaux manquants.",
+      "prepareCohere": "Le guide complète la fiche fictive si nécessaire. Cohere prépare les textes. Approuvez les prestations dans la Turbine pour rechercher les créneaux manquants.",
       "prepareMock": "Le guide remplit la fiche fictive, simule les propositions de l’IA, vérifie les destinations et active la préparation et la diffusion simulées.",
       "review": "Vos validations",
       "decisions": "Vérifiez la fiche et les textes. Dans le calendrier, « Tout approuver » autorise les diffusions simulées aux horaires proposés.",
@@ -387,7 +398,7 @@
         "review": "Vérifiez la fiche fictive et les médias associés avant de les approuver.",
         "preparing": "Preflight prépare les textes. Aucune diffusion n’est autorisée à cette étape.",
         "adoption": "Comparez les versions pour le site, Facebook et LinkedIn avant de les adopter.",
-        "calendar_waiting": "Le guide attend les propositions du Calendrier AI. Vous confirmerez ensuite les créneaux.",
+        "calendar_waiting": "Avec Cohere, approuvez les prestations sociales dans la Turbine pour lancer la recherche. Vous confirmerez ensuite les créneaux proposés.",
         "calendar": "« Tout approuver » autorise les diffusions simulées aux horaires proposés. Une réservation individuelle reste à autoriser séparément.",
         "scheduling": "Le moteur prépare les envois simulés aux horaires confirmés.",
         "authorization": "Vérifiez le texte final, la destination et le créneau, puis choisissez « Approuver et programmer » pour cet envoi.",

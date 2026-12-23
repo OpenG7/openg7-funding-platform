@@ -5,6 +5,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { continuousBatchSql } from '../publication-automation/continuum.js';
+import { sandboxFlowSource } from '../sandbox-flow-capability.js';
 
 import {
   type CalendarDb,
@@ -46,7 +47,11 @@ export async function currentCalendarSource(
       job.origin === 'workshop'
         ? await db.query(
             `SELECT id FROM preflight_workshop_proposals WHERE tenant_id=$1 AND mission_id=$2::uuid AND contribution_id=$3::uuid LIMIT 1`,
-            [job.tenant_id, job.parent_mission_id, job.contribution_id]
+            [
+              job.tenant_id,
+              job.source_basis?.editorialMissionId ?? job.parent_mission_id,
+              job.contribution_id
+            ]
           )
         : await db.query(
             `SELECT mission_id FROM preflight_preparations WHERE tenant_id=$1 AND mission_id=$2::uuid LIMIT 1`,
@@ -205,6 +210,14 @@ export function unreservedCalendarSource(
 export async function currentRelaySource(db: CalendarDb, job: CalendarJob) {
   const target = job.replan_obligation_id ?? undefined;
   const source = await currentCalendarSource(db, job, target);
+  if (job.source_basis?.editorialMissionId && !job.payload) {
+    const approval = await sandboxFlowSource(db, job.contribution_id);
+    source.destinations = source.destinations.filter(
+      (d) =>
+        approval?.approvedTextVersions[d.obligationId] === d.obligationVersion
+    );
+    requireCalendar(source.destinations.length, 'CALENDAR_SOURCE_OBSOLETE');
+  }
   if (!job.requires_confirmation && !target) return source;
   const receipts = await calendarReceipts(db, job.tenant_id, [
     job.contribution_id

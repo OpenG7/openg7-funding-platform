@@ -89,7 +89,7 @@ const approvedTextVersionsSql = `(
 
 /** Reuse the native policy, including source fingerprint, approved policy and open appeals. */
 export async function sandboxFlowSource(
-  pool: Pool | PoolClient | null,
+  pool: Pick<PoolClient, 'query'> | null,
   contributionId: string
 ): Promise<SandboxFlowSource | null> {
   if (!pool) return null;
