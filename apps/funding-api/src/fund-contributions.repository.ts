@@ -20,7 +20,10 @@ export type {
   CheckoutSessionWebhookInput,
   PaymentIntentStatusInput
 } from './contributions-write.repository.js';
-export { getAdminDashboard } from './contributions-dashboard.repository.js';
+export {
+  getAdminDashboard,
+  getAdminDashboardOverview
+} from './contributions-dashboard.repository.js';
 export type { ContributionReferenceRecoveryRecord } from './contributions-persistence-mappers.js';
 
 export {
@@ -37,6 +40,7 @@ export {
 export type { StripeEventRecordInput } from './stripe-event-records.repository.js';
 export {
   listAdminSponsorships,
+  listAdminPublicationCandidates,
   listSponsorshipsForAttention,
   getAdminSponsorshipById,
   getAdminSponsorshipLogoUrl,

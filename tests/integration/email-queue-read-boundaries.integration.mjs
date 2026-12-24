@@ -4,7 +4,8 @@ import test from 'node:test';
 import {
   getAdminEmailQueueMessageById,
   getEmailQueueStatus,
-  listAdminEmailQueue
+  listAdminEmailQueue,
+  listEmailFailuresForAttention
 } from '../../dist/apps/funding-api/src/email-queue.repository.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 
@@ -43,6 +44,7 @@ test(
         sendingCount: 0,
         sentCount: 0,
         failedCount: 0,
+        uncertainCount: 0,
         lastFailedAt: null,
         lastError: null
       });
@@ -146,6 +148,28 @@ test(
     );
 
     await t.test(
+      'attention reads only failure facts and preserves the 150-message window',
+      async () => {
+        for (const all of [false, true]) {
+          const { messages } = await listEmailFailuresForAttention(db.pool, {
+            all
+          });
+          const queue = await listAdminEmailQueue(db.pool, { all });
+          assert.deepEqual(
+            messages.map((row) => row.id),
+            queue.messages
+              .filter((row) => row.status === 'failed')
+              .map((row) => row.id)
+          );
+          assert.equal(messages.length, all ? 39 : 38);
+          assert.ok(
+            messages.every((row) => !('subject' in row) && !('metadata' in row))
+          );
+        }
+      }
+    );
+
+    await t.test(
       'lookup projects queue metadata and exhausted failures without delivery bodies',
       async () => {
         const id = bySequence.get(156);
@@ -178,9 +202,35 @@ test(
           sendingCount: 39,
           sentCount: 39,
           failedCount: 39,
+          uncertainCount: 0,
           lastFailedAt: result.updated_at,
           lastError: result.last_error
         });
+      }
+    );
+
+    await t.test(
+      'status is applied before the limit, totals stay global',
+      async () => {
+        const oldest = bySequence.get(1);
+        await db.pool.query(
+          "UPDATE email_messages SET status='uncertain' WHERE id=$1",
+          [oldest]
+        );
+        const recent = await listAdminEmailQueue(db.pool);
+        assert.equal(
+          recent.messages.some((row) => row.id === oldest),
+          false
+        );
+        const filtered = await listAdminEmailQueue(db.pool, {
+          status: 'uncertain'
+        });
+        assert.deepEqual(
+          filtered.messages.map((row) => row.id),
+          [oldest]
+        );
+        assert.equal(filtered.summary.uncertain_count, 1);
+        assert.deepEqual(filtered.summary, recent.summary);
       }
     );
 
@@ -197,6 +247,7 @@ test(
           sendingCount: 0,
           sentCount: 0,
           failedCount: 0,
+          uncertainCount: 0,
           lastFailedAt: null,
           lastError: null
         });

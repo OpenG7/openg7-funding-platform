@@ -64,6 +64,7 @@ import { EngineSimulationLabComponent } from '../../components/engine-supervisio
 
 import {
   engineRoomPresentation,
+  publicationLaneViews,
   type EngineRoomMotorState,
   type EngineRoomPresentationMessage,
   type EngineRoomStatusTone
@@ -109,25 +110,36 @@ export class AdminEngineRoomPageComponent {
     'unknown'
   ] as const;
   readonly inspection = signal<
-    'publications' | 'preflight' | 'calendar' | 'validation' | null
+    'publications' | 'preflight' | 'calendar' | 'validation' | 'groups' | null
   >(null);
   readonly inspectionHeading =
     viewChild<ElementRef<HTMLElement>>('inspectionHeading');
   private readonly document = inject(DOCUMENT);
   private inspectionOpener: HTMLElement | null = null;
+  readonly dispatchLanes = computed(() =>
+    publicationLaneViews(this.data(), this.clock(), this.stale())
+  );
+  readonly inspectedLane = computed(() =>
+    this.selectedFeedId()
+      ? null
+      : this.dispatchLanes().find((item) => item.id === this.inspection())
+  );
   readonly assemblyTitle = computed(() =>
-    this.inspection() === 'calendar'
-      ? this.ct('calendarAi.title')
-      : this.inspection() === 'validation'
-        ? this.ct('assembly.validation')
-        : this.inspectionTitle()
+    this.inspectedLane()
+      ? this.ct('assembly.' + this.inspectedLane()!.lane)
+      : this.inspection() === 'calendar'
+        ? this.ct('calendarAi.title')
+        : this.inspection() === 'validation'
+          ? this.ct('assembly.validation')
+          : this.inspectionTitle()
   );
   readonly inspectionKey = computed(
     () => this.selectedFeedId() ?? this.inspection() ?? ''
   );
   inspectChoice(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
-    if (value === 'calendar' || value === 'validation') this.selectStage(value);
+    if (value === 'calendar' || value === 'validation' || value === 'groups')
+      this.selectStage(value);
     else if (value === 'preflight' || value === 'publications')
       this.selectEngine(value);
     else {
@@ -151,9 +163,13 @@ export class AdminEngineRoomPageComponent {
       { injector: this.injector }
     );
   }
-  selectStage(stage: 'calendar' | 'validation'): void {
+  selectStage(stage: 'calendar' | 'validation' | 'groups'): void {
     this.focusInspection();
     this.inspection.set(stage);
+    this.motorSelection.update((prev) => ({
+      id: stage,
+      revision: prev.revision + 1
+    }));
     this.selectedFeedId.set(null);
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -289,12 +305,16 @@ export class AdminEngineRoomPageComponent {
   });
   readonly scope = computed<EngineRoomScope>(() => ({
     ...(this.params().has('sponsorshipId')
-      ? { sponsorshipId: this.params().get('sponsorshipId')! }
+      ? { sponsorshipId: this.uniqueFilter('sponsorshipId') }
       : {}),
     ...(this.params().has('deliveryId')
-      ? { deliveryId: this.params().get('deliveryId')! }
+      ? { deliveryId: this.uniqueFilter('deliveryId') }
       : {})
   }));
+  private uniqueFilter(key: keyof EngineRoomScope): string {
+    const values = this.params().getAll(key);
+    return values.length === 1 ? values[0]! : '';
+  }
   readonly contextual = computed(
     () => !!(this.scope().sponsorshipId || this.scope().deliveryId)
   );
@@ -562,8 +582,6 @@ export class AdminEngineRoomPageComponent {
   };
   readonly feedName = (feed: PublicationFeed): string =>
     this.presentation().feedName(feed);
-  readonly publicationState = (): string =>
-    this.presentMessage(this.presentation().publicationState);
   readonly preflightState = (): string =>
     this.presentMessage(this.presentation().preflightState);
   readonly inspectionState = (): string =>
@@ -587,15 +605,7 @@ export class AdminEngineRoomPageComponent {
   }
   readonly motorSelection = signal({ id: '', revision: 0 });
   selectEngine(engine: 'publications' | 'preflight'): void {
-    this.focusInspection();
-    this.inspection.set(engine);
-    this.motorSelection.update((previous) => ({
-      id: engine,
-      revision: previous.revision + 1
-    }));
-    this.selected.set(engine);
-    this.selectedFeedId.set(null);
-    this.inspectorView.set('overview');
+    this.inspectEngine(engine);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
@@ -606,6 +616,17 @@ export class AdminEngineRoomPageComponent {
       scroll: 'manual',
       replaceUrl: true
     });
+  }
+  private inspectEngine(engine: 'publications' | 'preflight'): void {
+    this.focusInspection();
+    this.inspection.set(engine);
+    this.motorSelection.update((previous) => ({
+      id: engine,
+      revision: previous.revision + 1
+    }));
+    this.selected.set(engine);
+    this.selectedFeedId.set(null);
+    this.inspectorView.set('overview');
   }
   selectFeed(feed: PublicationFeed): void {
     this.focusInspection();
@@ -669,8 +690,13 @@ export class AdminEngineRoomPageComponent {
       if (
         this.params().get('engine') === 'preflight' &&
         this.params().get('simulation') !== '1'
-      )
-        this.simulationOpen.set(false);
+      ) {
+        untracked(() => {
+          if (this.simulationOpen() || this.inspection() !== 'preflight')
+            this.inspectEngine('preflight');
+          this.simulationOpen.set(false);
+        });
+      }
     });
     // Selection query parameters must not discard the current observation or DOM.
     // Only a dossier/session change requires a fresh scoped read.
@@ -688,7 +714,8 @@ export class AdminEngineRoomPageComponent {
             : 'publications'
         );
         this.selectedFeedId.set(
-          this.selected() === 'preflight'
+          this.selected() === 'preflight' ||
+            this.params().get('engine') === 'groups'
             ? null
             : (this.params().get('feedId') as PublicationFeedId | null)
         );
@@ -697,7 +724,8 @@ export class AdminEngineRoomPageComponent {
           engine === 'publications' ||
             engine === 'preflight' ||
             engine === 'calendar' ||
-            engine === 'validation'
+            engine === 'validation' ||
+            engine === 'groups'
             ? engine
             : this.params().has('feedId')
               ? 'publications'

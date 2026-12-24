@@ -20,6 +20,10 @@ const fixture = ({
       context: null,
       conversationMode: 'disabled'
     },
+    financial: {
+      generatedAt: '2026-01-01T00:00:00Z',
+      financialSummary: { currency: 'CAD' }
+    },
     summary: { counts: { urgent: 2, today: 3 }, attentionItems: [{}, {}] },
     query: {
       status: queryStatus,
@@ -64,6 +68,8 @@ const fixture = ({
         value
       ),
     adminAssistantConfig: { maxMessageLength: 2000 },
+    conversationMode: 'disabled',
+    getFinancialOverview: port('financial'),
     getAdminAssistantContext: port('context'),
     buildAdminAssistantSummary: port('summary'),
     runAdminAssistantQuery: port('query'),
@@ -418,5 +424,64 @@ test('unowned paths and methods fall through without access checks or side effec
     assert.equal(result.handled, false);
     assert.equal(result.status, undefined);
     assert.deepEqual(f.calls, []);
+  }
+});
+
+test('conversation and financial views avoid dossier and work queue reads while retaining the access checks and summary audit', async () => {
+  for (const prefix of ['/admin/assistant/', '/api/admin/assistant/']) {
+    for (const [path, view, guard] of [
+      ['context', 'conversation', 'authorization'],
+      ['summary', 'financial', 'access']
+    ]) {
+      const url = prefix + path + '?view=' + view;
+      const f = fixture();
+      const response = await f.run(url);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers['Cache-Control'], 'private, no-store');
+      assert.deepEqual(
+        response.payload,
+        path === 'context'
+          ? { conversationMode: 'disabled' }
+          : f.results.financial
+      );
+      assert.deepEqual(
+        f.calls.map((c) => c.name),
+        path === 'context'
+          ? [guard, 'respond']
+          : [guard, 'financial', 'audit', 'respond']
+      );
+      if (path === 'summary')
+        assert.equal(
+          f.calls.find((c) => c.name === 'audit').metadata.view,
+          'financial'
+        );
+      for (const denied of [401, 403]) {
+        const blocked = fixture({ denied });
+        assert.equal((await blocked.run(url)).status, denied);
+        assert.deepEqual(
+          blocked.calls.map((c) => c.name),
+          [guard, 'respond']
+        );
+      }
+      for (const invalid of [
+        url + '&sponsorshipId=' + sponsorshipId,
+        url + '&view=' + view,
+        prefix + path + '?view=unknown'
+      ]) {
+        const rejected = fixture();
+        assert.equal((await rejected.run(invalid)).status, 400);
+        assert.deepEqual(
+          rejected.calls.map((c) => c.name),
+          [guard, 'respond']
+        );
+      }
+    }
+  }
+  for (const failing of ['financial', 'audit']) {
+    const f = fixture({ failing });
+    assert.equal(
+      (await f.run('/admin/assistant/summary?view=financial')).status,
+      502
+    );
   }
 });

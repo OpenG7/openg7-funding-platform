@@ -460,6 +460,24 @@ valeurs privees ne sont pas imprimees. Le meme lecteur sert a `docker:update` et
 au preflight Keycloak. Les migrations et le rattrapage des paiements restent des
 operations separees.
 
+### Nettoyage Docker local
+
+Après une reconstruction réussie, `yarn 4` nettoie les images Web et API du
+projet Compose et `yarn 5` uniquement celles du Web. `docker:update --prune-images`
+reprend le périmètre Web et API. Le lanceur lit le nom effectif du projet avec
+`docker compose config --format json`, y compris pour un fichier personnalisé.
+Il garde le contenu du modèle privé et ignore le nettoyage si le nom ne peut
+pas être vérifié. Docker garde les tags courants (`:local` par
+défaut), les autres tags et les images liées à un conteneur, même arrêté.
+Les volumes restent intacts. Pour `yarn 6`, voir la [sandbox](operations/admin-sandbox.md).
+
+Vérifier l’espace avec `docker system df` et `docker buildx du`. Le cache de
+compilation est partagé entre projets. Dans Docker Desktop, sous Settings →
+Docker Engine, régler `builder.gc.enabled` sur `true` et
+`builder.gc.defaultKeepStorage` sur `"5GB"` pour une cible de 5 Go, puis
+redémarrer Docker lors d’une interruption prévue. Les couches partagées avec
+les images peuvent porter le total au-delà de cette cible.
+
 ### HTTPS de l'identite en production
 
 Sur un VPS Linux autorise, `yarn docker:up:prod:keycloak` prepare HTTPS pour
@@ -697,9 +715,27 @@ Docker operations. The GitHub workflow publishes full SHA tags and serializes
 deliveries. See the [current platform status](platform-status.md) for validation
 scope and the deployment contract.
 
+After pulling or building, a repeat delivery of the same verified revision and
+identical Web, API and worker images preserves the existing rollback tags,
+worker state and receipt. If the saved rollback fails verification, cleanup
+is skipped. A change to an image ID or the worker state creates a new snapshot.
+
+After health checks and receipt updates, a revision-qualified GHCR delivery
+checks the current and rollback image IDs against both receipts. With a verified
+previous revision, it removes up to 20 unused local full-SHA tags per run from
+`ghcr.io/openg7/openg7-funding-platform-{web,api}`. It keeps both revisions,
+their image IDs (including the worker), other tags and images referenced by
+running or stopped containers. Local builds and deliveries without a verified
+previous revision skip this step. Registry contents and volumes are unchanged.
+
+Cleanup runs after the rollback trap is disabled. A cleanup error returns a
+nonzero status with the healthy delivery still active. Check the receipts below,
+the logged tag and `docker image ls --no-trunc` before the next delivery.
+Subsequent deliveries re-evaluate the remaining tags from the current inventory.
+
 Rollback:
 
-The deployment script tags currently running images as:
+When creating a new snapshot, the deployment script tags the running images as:
 
 ```text
 openg7-funding-web:rollback

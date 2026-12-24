@@ -183,7 +183,11 @@
               <openg7-engine-calendar-ai
                 [observation]="snapshot.calendarAi ?? null"
                 [stale]="stale()"
-                [enabled]="snapshot.preflight.connectorEnabled"
+                [enabled]="
+                  snapshot.preflight.available
+                    ? snapshot.preflight.connectorEnabled
+                    : null
+                "
                 [heartbeat]="snapshot.preflight.lastWorkerSeenAt"
                 [now]="clock()"
                 [selected]="inspection() === 'calendar'"
@@ -223,37 +227,51 @@
               ><span>{{ ct('assembly.authorized') }}</span
               ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
             </li>
-            <li class="assembly-stage">
-              <button
-                type="button"
-                class="assembly-machine"
-                data-og7="engine-publications"
-                [attr.aria-pressed]="
-                  inspection() === 'publications' && !selectedFeed()
-                "
-                aria-controls="room-inspector"
-                (click)="selectEngine('publications')"
-              >
-                <span class="machine-owner">FUNDING</span
-                ><strong>{{ t('publicationsTitle') }}</strong
-                ><span class="machine-mission">{{
-                  ct('assembly.publicationMission')
-                }}</span>
-                <openg7-engine-motor
-                  symbol="G7"
-                  [state]="motorState()"
-                  [selectionRevision]="
-                    motorSelection().id === 'publications'
-                      ? motorSelection().revision
-                      : 0
+            <li class="assembly-stage dispatch-lanes">
+              @for (lane of dispatchLanes(); track lane.id) {
+                <button
+                  type="button"
+                  class="assembly-machine"
+                  [attr.data-og7]="'engine-' + lane.id"
+                  [attr.aria-pressed]="
+                    inspection() === lane.id && !selectedFeed()
                   "
-                />
-                <span class="machine-state"
-                  ><openg7-status-light [tone]="motorTone()" />{{
-                    stale() ? t('staleState') : publicationState()
-                  }}</span
+                  aria-controls="room-inspector"
+                  (click)="
+                    lane.id === 'groups'
+                      ? selectStage('groups')
+                      : selectEngine('publications')
+                  "
                 >
-              </button>
+                  <span class="machine-owner">FUNDING</span>
+                  <strong>{{ ct('assembly.' + lane.lane) }}</strong>
+                  <span class="machine-mission">{{
+                    ct('assembly.' + lane.lane + 'Mission')
+                  }}</span>
+                  <openg7-engine-motor
+                    [symbol]="lane.symbol"
+                    [state]="lane.tone"
+                    [selectionRevision]="
+                      motorSelection().id === lane.id
+                        ? motorSelection().revision
+                        : 0
+                    "
+                  />
+                  <span class="machine-state"
+                    ><openg7-status-light [tone]="lane.tone" />
+                    {{
+                      stale()
+                        ? t('staleState')
+                        : lane.phase === 'configuration'
+                          ? t('configurationReview')
+                          : ct('assembly.states.' + lane.phase)
+                    }}
+                    @if (lane.waiting) {
+                      ({{ lane.waiting }} {{ ct('assembly.inGroup') }})
+                    }
+                  </span>
+                </button>
+              }
             </li>
             <li class="assembly-handoff">
               <span class="folder" aria-hidden="true"
@@ -386,14 +404,20 @@
               <option value="validation">
                 {{ ct('assembly.validation') }}
               </option>
-              <option value="publications">{{ t('publicationsTitle') }}</option>
+              <option value="publications">
+                {{ ct('assembly.individual') }}
+              </option>
+              <option value="groups">{{ ct('assembly.collective') }}</option>
               @for (feed of snapshot.publications.feeds; track feed.id) {
                 <option [value]="feed.id">{{ feedName(feed) }}</option>
               }
             </select>
           </label>
           @if (inspection() === 'calendar') {
-            @if (scope().sponsorshipId; as sponsorshipId) {
+            @if (
+              !scope().deliveryId && scope().sponsorshipId;
+              as sponsorshipId
+            ) {
               <openg7-admin-publication-chain
                 [contributionId]="sponsorshipId"
                 [autoRead]="true"
@@ -404,10 +428,46 @@
               [detailsOnly]="true"
               [observation]="snapshot.calendarAi ?? null"
               [stale]="stale()"
-              [enabled]="snapshot.preflight.connectorEnabled"
+              [enabled]="
+                snapshot.preflight.available
+                  ? snapshot.preflight.connectorEnabled
+                  : null
+              "
               [heartbeat]="snapshot.preflight.lastWorkerSeenAt"
               [now]="clock()"
             />
+          }
+          @if (inspectedLane(); as lane) {
+            <section
+              class="validation-details"
+              [attr.data-og7]="'engine-' + lane.id + '-details'"
+            >
+              @if (lane.available) {
+                <dl class="lane-stats">
+                  @for (stat of lane.counts; track stat[0]) {
+                    <div>
+                      <dt>{{ ct('assembly.counts.' + stat[0]) }}</dt>
+                      <dd>{{ stat[1] }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (lane.partial) {
+                  <p>{{ t('partialShort') }}</p>
+                }
+                <p>{{ ct('assembly.countHelp') }}</p>
+              } @else {
+                <p>
+                  {{
+                    stale() ? t('staleState') : ct('assembly.states.unknown')
+                  }}
+                </p>
+              }
+              <a
+                routerLink="/admin/fundraiser/publications/automation"
+                [queryParams]="scope()"
+                >{{ t('openPublicationWorkspace') }}</a
+              >
+            </section>
           }
           @if (inspection() === 'validation') {
             <section

@@ -5,6 +5,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { continuousBatchSql } from '../publication-automation/continuum.js';
+import { sandboxFlowSource } from '../sandbox-flow-capability.js';
 
 import {
   type CalendarDb,
@@ -46,7 +47,11 @@ export async function currentCalendarSource(
       job.origin === 'workshop'
         ? await db.query(
             `SELECT id FROM preflight_workshop_proposals WHERE tenant_id=$1 AND mission_id=$2::uuid AND contribution_id=$3::uuid LIMIT 1`,
-            [job.tenant_id, job.parent_mission_id, job.contribution_id]
+            [
+              job.tenant_id,
+              job.source_basis?.editorialMissionId ?? job.parent_mission_id,
+              job.contribution_id
+            ]
           )
         : await db.query(
             `SELECT mission_id FROM preflight_preparations WHERE tenant_id=$1 AND mission_id=$2::uuid LIMIT 1`,
@@ -135,6 +140,7 @@ export async function calendarReceipts(
   const result = (
     await db.query<{
       request_id: string;
+      sandbox_dispatch_recorded: boolean;
       renewable: boolean;
       job_id: string;
       provenance: CalendarAiProvenance | null;
@@ -150,6 +156,7 @@ export async function calendarReceipts(
       active: boolean;
     }>(
       `SELECT r.request_id,r.job_id,r.provenance,j.source_basis,r.obligation_id,r.option_id,r.slot_id,r.batch_id,r.created_at,
+       r.sandbox_dispatch_digest IS NOT NULL AS sandbox_dispatch_recorded,
        s.starts_at,s.timezone,s.feed_target || ':' || s.channel AS feed_id,
        (s.starts_at <= $3 AND s.status='open' AND b.slot_id=s.id
         AND ${continuousBatchSql('b.id', 's.starts_at')}
@@ -176,28 +183,60 @@ export async function calendarReceipts(
   return result.map((r) => ({ ...r, active: r.active && !r.renewable }));
 }
 
+/** A reservation belongs to the recorded obligation, even when the workshop
+ * imports a second mission while the first proposal is being confirmed. */
+export function unreservedCalendarSource(
+  source: Awaited<ReturnType<typeof currentCalendarSource>>,
+  receipts: Awaited<ReturnType<typeof calendarReceipts>>
+) {
+  const basis = calendarSourceBasis(source);
+  const reserved = new Set(
+    receipts
+      .filter(
+        (r) =>
+          r.active &&
+          calendarObligationMatches(r.source_basis, basis, r.obligation_id)
+      )
+      .map((r) => r.obligation_id)
+  );
+  return {
+    ...source,
+    destinations: source.destinations.filter(
+      (d) => !reserved.has(d.obligationId)
+    )
+  };
+}
+
 export async function currentRelaySource(db: CalendarDb, job: CalendarJob) {
   const target = job.replan_obligation_id ?? undefined;
   const source = await currentCalendarSource(db, job, target);
+  if (job.source_basis?.editorialMissionId && !job.payload) {
+    const approval = await sandboxFlowSource(db, job.contribution_id);
+    source.destinations = source.destinations.filter(
+      (d) =>
+        approval?.approvedTextVersions[d.obligationId] === d.obligationVersion
+    );
+    requireCalendar(source.destinations.length, 'CALENDAR_SOURCE_OBSOLETE');
+  }
+  if (!job.requires_confirmation && !target) return source;
+  const receipts = await calendarReceipts(db, job.tenant_id, [
+    job.contribution_id
+  ]);
+  const remaining = unreservedCalendarSource(source, receipts);
   if (target) {
     requireCalendar(
       source.destinations.some((d) => d.obligationId === target),
       'CALENDAR_SOURCE_OBSOLETE'
     );
-    const basis = calendarSourceBasis(source);
-    const receipts = await calendarReceipts(db, job.tenant_id, [
-      job.contribution_id
-    ]);
     requireCalendar(
-      !receipts.some(
-        (r) =>
-          r.obligation_id === target &&
-          ((r.job_id === job.id && !r.renewable) ||
-            (r.active &&
-              calendarObligationMatches(r.source_basis, basis, target)))
-      ),
+      remaining.destinations.some((d) => d.obligationId === target) &&
+        !receipts.some(
+          (r) =>
+            r.obligation_id === target && r.job_id === job.id && !r.renewable
+        ),
       'CALENDAR_ALREADY_CONFIRMED'
     );
   }
-  return source;
+  requireCalendar(remaining.destinations.length, 'CALENDAR_ALREADY_CONFIRMED');
+  return remaining;
 }

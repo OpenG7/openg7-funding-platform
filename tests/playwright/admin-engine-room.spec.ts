@@ -22,6 +22,72 @@ import {
   operationalQueueFixture
 } from './support/engine-room.js';
 
+async function observeOrder(page: Page, amountMinor: number, mixed: boolean) {
+  const progress = {
+    contributionId: engineSponsorId,
+    amountMinor,
+    currency: 'CAD',
+    publicConsent: true,
+    paymentStatus: 'paid',
+    publications: [],
+    reference: 'SYNTHETIC-FULL',
+    commitment: {
+      id: 'agreement',
+      contributionId: engineSponsorId,
+      state: 'active',
+      offer: { benefits: [] },
+      version: 1,
+      obligations: (mixed
+        ? ['facebook', 'linkedin', 'facebook', 'website']
+        : ['facebook', 'linkedin']
+      ).map((channel, index) => ({
+        id: [engineSponsorId, engineDeliveryId, 'facebook-group', 'website'][
+          index
+        ],
+        channel,
+        target: 'openg7',
+        format:
+          channel === 'website'
+            ? null
+            : mixed && index > 0
+              ? 'collective_text'
+              : 'individual_text',
+        minimumParticipants: mixed && index > 0 && index < 3 ? 2 : 1,
+        ordinal: 1,
+        state: 'pending',
+        benefitId:
+          channel === 'website'
+            ? 'website_mention'
+            : channel + (mixed && index > 0 ? '_batch' : '_individual'),
+        contributionId: engineSponsorId,
+        commitmentId: 'agreement'
+      }))
+    }
+  };
+  await page.route('**/api/admin/sponsorships/progress?*', (route) =>
+    route.fulfill({ json: { status: 'ok', dossier: progress } })
+  );
+  await page.route(
+    '**/api/admin/sponsorships/publication-workshop?*',
+    (route) =>
+      route.fulfill({
+        json: {
+          contributionId: engineSponsorId,
+          enabled: true,
+          sourceVersion: 1,
+          history: [],
+          proposal: null,
+          mission: null,
+          canPrepare: false,
+          canAdopt: false
+        }
+      })
+  );
+  await page.route('**/api/admin/preflight/desk?*', (route) =>
+    route.fulfill({ json: { orders: [] } })
+  );
+  return progress;
+}
 const path = '/admin/fundraiser/engine-room';
 registerSandboxPublicationShortcutsTests();
 registerPublicationChainTests();
@@ -31,6 +97,8 @@ for (const locale of ['fr-CA', 'en'])
     (locale === 'fr-CA' && width === 390
       ? [
           'observe',
+          'mixed',
+          'delivery-review',
           'cohere',
           'adoption',
           'approve',
@@ -52,6 +120,11 @@ for (const locale of ['fr-CA', 'en'])
         ]
       : [
           'observe',
+          ...(locale === 'fr-CA'
+            ? ['mixed']
+            : width === 1440
+              ? ['delivery-review']
+              : []),
           'cohere',
           'adoption',
           'media',
@@ -70,20 +143,26 @@ for (const locale of ['fr-CA', 'en'])
     }, info) => {
       const { writes } = await engineRoomFixture(page, 'cookie');
       const cohere = scenario === 'cohere' || scenario === 'adoption';
+      const reviewDelivery = scenario === 'delivery-review';
+      const mixed = scenario === 'mixed' || reviewDelivery;
+      const amountMinor = mixed ? 1000 : 1500;
       const inlineReview = scenario.startsWith('inline-');
       let reviewApproved = false;
-      await page.addInitScript((language) => {
-        localStorage.setItem('openg7.language', language);
-        sessionStorage.setItem(
-          'og7-admin-sandbox-checkout:v1',
-          JSON.stringify({
-            checkoutId: 'cs_test_full_flow',
-            kind: 'sponsorship_interest',
-            amountMinor: 1500,
-            publicConsent: true
-          })
-        );
-      }, locale);
+      await page.addInitScript(
+        ({ language, amountMinor }) => {
+          localStorage.setItem('openg7.language', language);
+          sessionStorage.setItem(
+            'og7-admin-sandbox-checkout:v1',
+            JSON.stringify({
+              checkoutId: 'cs_test_full_flow',
+              kind: 'sponsorship_interest',
+              amountMinor,
+              publicConsent: true
+            })
+          );
+        },
+        { language: locale, amountMinor }
+      );
       await page.route('**/api/admin/auth/current', (route) =>
         route.fulfill({
           json: {
@@ -131,14 +210,15 @@ for (const locale of ['fr-CA', 'en'])
               contributionId: engineSponsorId,
               reference: 'SYNTHETIC-FULL',
               contributionType: 'sponsorship_interest',
-              amountMinor: 1500,
+              amountMinor,
               currency: 'CAD',
               paymentStatus: 'paid',
               state: 'action_required',
               completed: 2,
               total: 7,
               steps: [
-                ...(scenario === 'publication-link' || cohere
+                ...(!scenario.startsWith('media') &&
+                (!inlineReview || scenario === 'inline-active')
                   ? [
                       {
                         id: 'publication',
@@ -180,6 +260,7 @@ for (const locale of ['fr-CA', 'en'])
       );
       let mediaEmpty = scenario === 'media-empty';
       let approved =
+        mixed ||
         scenario === 'media-approved' ||
         (inlineReview && scenario !== 'inline-blocked');
       let commands = 0;
@@ -196,6 +277,7 @@ for (const locale of ['fr-CA', 'en'])
         releaseCapability = resolve;
       });
       let capabilityReads = 0;
+      const progress = await observeOrder(page, amountMinor, mixed);
       await page.route(
         '**/api/admin/engine-room/sandbox-flow*',
         async (route) => {
@@ -209,7 +291,7 @@ for (const locale of ['fr-CA', 'en'])
               enabled: true,
               canRun: true,
               scenario: 'sponsorship_text_v1',
-              amountMinor: 1500,
+              amountMinor,
               currency: 'CAD',
               feeds: ['openg7:facebook', 'openg7:linkedin'],
               reviewCurrent: inlineReview ? reviewApproved : approved
@@ -224,7 +306,7 @@ for (const locale of ['fr-CA', 'en'])
               {
                 id: engineSponsorId,
                 payment_status: 'paid',
-                amount: 15,
+                amount: amountMinor / 100,
                 currency: 'CAD',
                 public_display_consent: true,
                 sponsor_details_admin_completed_at: 'synthetic-confirmation',
@@ -420,6 +502,138 @@ for (const locale of ['fr-CA', 'en'])
           json: { ...approvalRequest, status: 'completed', code: 'APPROVED' }
         });
       });
+      if (reviewDelivery) {
+        await page.route(
+          '**/api/admin/publication-automation/media*',
+          (route) => route.fulfill({ json: [] })
+        );
+        if (locale === 'en')
+          await page.route(
+            '**/api/admin/publication-automation/media*',
+            (route) => route.fulfill({ status: 503, json: {} }),
+            { times: 1 }
+          );
+        await page.route('**/api/admin/moderation/content?*', (route) =>
+          route.fulfill({
+            json: {
+              subject: { type: 'publication_delivery', id: 'simulation' },
+              snapshot: {
+                mode: 'mock',
+                feedId: 'openg7:facebook',
+                accountId: 'mock',
+                message: 'Final preview'
+              },
+              contributionIds: [engineSponsorId]
+            }
+          })
+        );
+      }
+      let individualPublished = false;
+      let awaitingSlot = scenario === 'mixed';
+      if (mixed) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const slots = progress.commitment.obligations
+          .filter((o) => o.channel !== 'website')
+          .map((o, index) => {
+            const startsAt = '2030-06-04T1' + index + ':00:00Z';
+            return {
+              id: 'slot-' + index,
+              obligationId: o.id,
+              feedId: 'openg7:' + o.channel,
+              publicationFormat: o.format,
+              startsAt,
+              timezone: 'America/Toronto',
+              reservation: {
+                provenance: { simulated: true, provider: 'mock' },
+                ...(o.format === 'collective_text'
+                  ? {}
+                  : { sandboxDispatchRecorded: true }),
+                startsAt,
+                batchId: 'batch-' + index,
+                slotId: 'reserved-' + index,
+                confirmedAt: '2026-01-01T00:00:00Z'
+              }
+            };
+          });
+        await page.route(
+          '**/api/admin/sponsorships/publication-workshop?*',
+          (route) =>
+            route.fulfill({
+              json: {
+                enabled: true,
+                contributionId: engineSponsorId,
+                canPrepare: false,
+                canAdopt: false,
+                // The original reservation survives a later dossier review.
+                sourceVersion: 5,
+                history: [],
+                proposal: {
+                  ...workshopProposal(true),
+                  adoptedAt: '2026-01-01T00:00:00Z',
+                  provenance: { simulated: true }
+                },
+                calendarAi: {
+                  available: true,
+                  partial: false,
+                  jobs: [
+                    {
+                      id: 'calendar',
+                      state: 'review_ready',
+                      contributionId: engineSponsorId,
+                      sourceVersion: 4,
+                      simulated: true,
+                      obligationIds: slots.map((slot) => slot.obligationId),
+                      slots
+                    }
+                  ]
+                }
+              }
+            })
+        );
+        await page.route('**/api/admin/publication-automation?*', (route) =>
+          route.fulfill({
+            json: {
+              workerEnabled: true,
+              feeds: ['openg7:facebook', 'openg7:linkedin'].map((id) => ({
+                id,
+                mode: 'mock',
+                configured: true,
+                autoPrepare: true,
+                connection: 'ready'
+              })),
+              deliveries: awaitingSlot
+                ? []
+                : [
+                    {
+                      id: 'simulation',
+                      mode: 'mock',
+                      kind: 'sponsorship',
+                      feedId: slots[0].feedId,
+                      batchId: slots[0].reservation.batchId,
+                      scheduledAt: slots[0].startsAt,
+                      publicationFormat: 'individual_text',
+                      ...(reviewDelivery
+                        ? {
+                            accountId: 'mock',
+                            message: 'Final preview',
+                            version: 1
+                          }
+                        : {}),
+                      status: reviewDelivery
+                        ? 'draft'
+                        : individualPublished
+                          ? 'published'
+                          : 'approved',
+                      externalPostId: individualPublished
+                        ? 'mock-individual'
+                        : null,
+                      sponsors: [{ id: engineSponsorId }]
+                    }
+                  ]
+            }
+          })
+        );
+      }
       if (scenario === 'inline-review' && locale === 'fr-CA' && width === 390)
         await page.clock.install();
       await page.setViewportSize({ width, height: 1000 });
@@ -441,6 +655,7 @@ for (const locale of ['fr-CA', 'en'])
         await expect(open).toBeVisible();
         await expect(open).toHaveRole('button');
         await expect(open).not.toHaveAttribute('href');
+        await expect(open).toBeEnabled();
         await open.focus();
         await expect(open).toBeFocused();
         expect(commands).toBe(0);
@@ -488,6 +703,51 @@ for (const locale of ['fr-CA', 'en'])
         }
         if (scenario === 'inline-blocked') {
           await expect(button).toBeDisabled();
+          const shortcut = lab.locator(
+            '[data-og7="sandbox-media-approve-all"]'
+          );
+          const hint = review.getByRole('status');
+          await expect(hint).toBeVisible();
+          await expect(shortcut).toBeEnabled();
+          const plansBefore = mediaPlans;
+          const workspaceUrl = '**/api/admin/sponsorships/media/workspace?*';
+          let release!: () => void;
+          const hold = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route(
+            workspaceUrl,
+            async (route) => {
+              await hold;
+              await route.fallback();
+            },
+            { times: 1 }
+          );
+          await shortcut.focus();
+          const originalHint = await hint.elementHandle();
+          const requestStarted = page.waitForRequest(workspaceUrl);
+          const read = page.waitForResponse(workspaceUrl);
+          try {
+            await page
+              .locator('[data-og7="simulation-refresh"]')
+              .evaluate((el: HTMLButtonElement) => el.click());
+            await requestStarted;
+            await page.evaluate(
+              () =>
+                new Promise<void>((resolve) =>
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve())
+                  )
+                )
+            );
+            await expect(shortcut).toBeEnabled();
+            await expect(shortcut).toBeFocused();
+            expect(await originalHint?.isVisible()).toBe(true);
+          } finally {
+            release();
+          }
+          await read;
+          expect(mediaPlans).toBe(plansBefore);
           approved = true;
           await page.locator('[data-og7="simulation-refresh"]').click();
           await expect(button).toBeEnabled();
@@ -734,11 +994,13 @@ for (const locale of ['fr-CA', 'en'])
       await expect(consent).toBeVisible();
       await expect(consent).not.toBeChecked();
       await expect(start).toBeDisabled();
-      await expect(brief).toContainText('15 CAD');
+      await expect(brief).toContainText(amountMinor / 100 + ' CAD');
       await expect(brief).toContainText('Facebook');
       await expect(brief).toContainText('LinkedIn');
       await expect(consent).toHaveAccessibleDescription(
-        locale === 'en' ? /authorize each delivery/ : /autorisez chaque envoi/
+        locale === 'en'
+          ? /Approve all.*authorizes simulated deliveries/
+          : /Tout approuver.*autorise les diffusions simulées/
       );
       expect(
         await brief.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
@@ -763,11 +1025,6 @@ for (const locale of ['fr-CA', 'en'])
           model: 'synthetic',
           simulated: false
         };
-        await page.route('**/api/admin/sponsorships/progress?*', (route) =>
-          route.fulfill({
-            json: { status: 'ok', dossier: { contributionId: engineSponsorId } }
-          })
-        );
         await page.route(
           '**/api/admin/sponsorships/publication-workshop?*',
           (route) =>
@@ -854,6 +1111,129 @@ for (const locale of ['fr-CA', 'en'])
       const status = full.locator('[data-og7="sandbox-flow-state"]');
       const guide = full.locator('[data-og7="sandbox-guide"]');
       const openDecision = guide.locator('[data-og7="sandbox-guide-open"]');
+      if (reviewDelivery) {
+        await expect(status).toHaveAttribute('data-state', 'authorization');
+        await expect(
+          guide.locator('[data-og7="sandbox-flow-steps"] li').nth(5)
+        ).toContainText(
+          locale === 'en' ? 'Delivery authorization' : 'Autorisation des envois'
+        );
+        const button = page.locator('[data-og7="sandbox-delivery-review"]');
+        const preview = page.locator('[data-og7="sandbox-delivery-preview"]');
+        await expect(button).toBeVisible();
+        await expect(preview).toBeHidden();
+        await button.press('Enter');
+        await expect(preview).toBeVisible();
+        await expect(preview).toContainText('Final preview');
+        const retry = preview.locator('[data-og7="sandbox-decision-refresh"]');
+        if (locale === 'en') {
+          await expect(retry).toBeVisible();
+          await retry.press('Enter');
+        }
+        await expect(retry).toBeHidden();
+        await expect(
+          page.locator('[data-og7="sandbox-delivery-approve"]')
+        ).toBeVisible();
+        await button.press('Enter');
+        await expect(preview).toBeHidden();
+        await expect(status).toHaveAttribute('data-state', 'authorization');
+        return;
+      }
+      if (mixed) {
+        const scheduling = guide
+          .locator('[data-og7="sandbox-flow-steps"] li')
+          .nth(5);
+        await expect(scheduling).toContainText(
+          'En attente de l’heure de publication'
+        );
+        await expect(scheduling).toHaveAttribute('aria-current', 'step');
+        awaitingSlot = false;
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(status).toHaveAttribute('data-state', 'sending');
+        const steps = guide.locator('[data-og7="sandbox-flow-steps"] li');
+        const timers = guide.locator('[data-og7="sandbox-delivery-time"]');
+        const running = () =>
+          timers.evaluateAll((elements) =>
+            elements.map((el) =>
+              el
+                .getAnimations({ subtree: true })
+                .some((animation) => animation.playState === 'running')
+            )
+          );
+        await expect(steps.nth(6)).toHaveAttribute('aria-current', 'step');
+        await expect(steps.nth(7)).toContainText('En attente');
+        await expect(timers).toHaveCount(2);
+        await expect(timers.first()).toHaveAttribute('aria-hidden', 'true');
+        await expect.poll(running).toEqual([true, true]);
+        expect(
+          await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        await guide.locator('[data-og7="sandbox-flow-steps"]').screenshot({
+          path: info.outputPath('delivery-time.png')
+        });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(running).toEqual([false, false]);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        individualPublished = true;
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(status).toHaveAttribute('data-state', 'grouping');
+        await expect(steps.nth(7)).toHaveAttribute('aria-current', 'step');
+        await expect(timers).toHaveAttribute(
+          'data-og7-id',
+          'collectiveDelivery'
+        );
+        await expect.poll(running).toEqual([true]);
+        await expect(steps.nth(4)).toHaveAttribute('data-state', 'complete');
+        await expect(steps.nth(5)).toHaveAttribute('data-state', 'complete');
+        await expect(steps.nth(6)).toHaveAttribute('data-state', 'complete');
+        await expect(steps.nth(7)).toHaveAttribute('data-state', 'pending');
+        await expect(
+          lab.locator('[data-og7="simulation-receipts-individual"]')
+        ).toContainText('1 / 1');
+        await expect(
+          lab.locator('[data-og7="simulation-receipts-collective"]')
+        ).toContainText('0 / 2');
+        await expect(
+          lab.locator('[data-og7="chain-individual-count"]')
+        ).toContainText('1 / 1');
+        await expect(
+          lab.locator('[data-og7="chain-collective-count"]')
+        ).toContainText('0 / 2');
+        await expect(
+          lab.locator('[data-og7="simulation-scenario-evidence"]')
+        ).toContainText('1 / 3');
+        const report = lab.locator('[data-og7="sandbox-order-report"]');
+        await expect(report).toContainText('0 % de prestations livrées');
+        await report.locator('summary').click();
+        await expect(report.locator('li')).toHaveCount(4);
+        await expect(report.locator('li').first()).toContainText(
+          'mock-individual'
+        );
+        await expect(
+          report.locator('li').filter({ hasText: 'En attente de regroupement' })
+        ).toHaveCount(2);
+        expect(
+          await report.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        await report.screenshot({ path: info.outputPath('mixed-report.png') });
+        await lab.locator('[data-og7="chain-filter-individual"]').click();
+        await expect(
+          lab.locator('[data-og7="sandbox-publication-shortcut"]')
+        ).toHaveCount(1);
+        await guide.locator('[data-og7="sandbox-guide-service"]').click();
+        await expect(
+          lab.locator('[data-og7="sandbox-publication-shortcut"]').nth(1)
+        ).toBeFocused();
+        await guide.locator('[data-og7="sandbox-flow-pause"]').click();
+        await expect(status).toHaveAttribute('data-state', 'paused');
+        await expect(timers).toHaveCount(0);
+        expect(commands).toBe(0);
+        return;
+      }
       if (scenario === 'adoption') {
         await expect(status).toHaveAttribute('data-state', 'adoption');
         await expect(status.getByRole('heading')).toHaveText(
@@ -937,6 +1317,35 @@ for (const locale of ['fr-CA', 'en'])
           )
         ).toEqual([]);
         expect(commands).toBe(0);
+        await page.keyboard.press('Escape');
+        const all = panel.locator('[data-og7="calendar-confirm-all"]');
+        await all.click();
+        const accept = page.locator('[data-og7="confirm-action"]');
+        await expect(accept).toHaveText(
+          locale === 'en' ? 'Approve and schedule' : 'Approuver et programmer'
+        );
+        await page.keyboard.press('Escape');
+        await expect(all).toBeFocused();
+        const submissions: unknown[] = [];
+        await page.route(
+          '**/publication-workshop/calendar/confirm',
+          (route) => {
+            submissions.push(route.request().postDataJSON());
+            return route.fulfill({
+              status: 409,
+              json: { code: 'CALENDAR_PLAN_CHANGED' }
+            });
+          }
+        );
+        await all.press('Enter');
+        await accept.click();
+        await expect.poll(() => submissions.length).toBe(1);
+        expect(submissions[0]).toMatchObject({
+          contributionId: engineSponsorId,
+          jobId: engineDeliveryId,
+          confirmed: true,
+          authorizeSandboxDispatch: true
+        });
         return;
       }
       await expect(status).toHaveAttribute('data-state', 'review');
@@ -1005,7 +1414,7 @@ for (const locale of ['fr-CA', 'en'])
         await expect(status).not.toHaveAttribute('data-state', 'review');
         expect(commands).toBe(1);
         await expect(
-          lab.locator('[data-og7="simulation-timeline"] > li')
+          lab.locator('[data-og7="simulation-media-step"]')
         ).toHaveAttribute('data-state', 'complete');
         expect(
           await page.evaluate(
@@ -1247,6 +1656,41 @@ for (const locale of ['fr-CA', 'en']) {
       page
     }, info) => {
       const { writes } = await engineRoomFixture(page);
+      await page.route('**/api/admin/sandbox-events', (route) =>
+        route.fulfill({ status: 503 })
+      );
+      await page.addInitScript(() => {
+        const original = window.fetch;
+        let opened = false;
+        window.fetch = async (input, options) => {
+          if (!opened && String(input).endsWith('/admin/sandbox-events')) {
+            opened = true;
+            const stream = new ReadableStream({
+              start(controller) {
+                const emit = (value: string) =>
+                  controller.enqueue(
+                    new TextEncoder().encode('data: ' + value + '\n\n')
+                  );
+                emit('ready');
+                window.addEventListener(
+                  'fixture-change',
+                  () => emit('changed'),
+                  { once: true }
+                );
+                window.addEventListener(
+                  'fixture-disconnect',
+                  () => controller.close(),
+                  { once: true }
+                );
+              }
+            });
+            return new Response(stream, {
+              headers: { 'Content-Type': 'text/event-stream' }
+            });
+          }
+          return original(input, options);
+        };
+      });
       const checkoutId = 'cs_test_simulation_retained';
       await page.addInitScript(
         ({ language, checkoutId }) => {
@@ -1415,6 +1859,8 @@ for (const locale of ['fr-CA', 'en']) {
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('33 %');
       const identity = timeline.locator(':scope > li').nth(1);
+      // The shared fixture deliberately returns 404 for demo profiles.
+      await lab.locator('[data-og7="profile-method-manual"]').check();
       await expect(identity).toHaveAttribute('data-activity', 'attention');
       await expect(
         identity.locator('[data-og7="status-light"]')
@@ -1424,14 +1870,54 @@ for (const locale of ['fr-CA', 'en']) {
       );
       await expect(timeline.locator('[aria-current]')).toHaveCount(0);
       // A pending step alone provides no proof of human work or active processing.
+      await expect(page.locator('[data-og7="simulation-sync"]')).toHaveText(
+        locale === 'en' ? 'Live' : 'En direct'
+      );
+      const footer = page.locator('[data-og7="simulation-footer"]');
+      const refresh = footer.locator('[data-og7="simulation-refresh"]');
+      const newSimulation = footer.locator('[data-og7="sandbox-payment-new"]');
+      await expect(refresh).toBeEnabled();
+      await expect(newSimulation).toBeEnabled();
+      // Catch even a one-frame disabled state during SSE and fallback reads.
+      const changes = await footer.evaluateHandle((root) => {
+        const changes: string[] = [];
+        const observer = new MutationObserver((records) => {
+          for (const record of records)
+            changes.push((record.target as HTMLElement).dataset.og7 ?? '');
+        });
+        for (const button of root.querySelectorAll(
+          '[data-og7="simulation-refresh"], [data-og7="sandbox-payment-new"]'
+        ))
+          observer.observe(button, { attributeFilter: ['disabled'] });
+        return { observer, changes };
+      });
+      await refresh.focus();
       humanNext = false;
-      await page.locator('[data-og7="simulation-refresh"]').click();
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('fixture-change'))
+      );
       await expect(identity).toHaveAttribute('data-activity', 'unknown');
+      await expect(refresh).toBeFocused();
+      await newSimulation.focus();
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('fixture-disconnect'))
+      );
+      await expect(page.locator('[data-og7="simulation-sync"]')).toContainText(
+        locale === 'en' ? 'Periodic updates' : 'Actualisation'
+      );
       completed = 2;
       // The automatic read updates the panel without any simulated provider call.
       await expect(lab.locator('progress')).toHaveAttribute('value', '2', {
         timeout: 10000
       });
+      await expect(newSimulation).toBeFocused();
+      expect(
+        await changes.evaluate(({ observer, changes }) => {
+          observer.disconnect();
+          return changes;
+        })
+      ).toEqual([]);
+      await changes.dispose();
       await expect(brief).toBeHidden();
       await scenarios.press('Space');
       await expect(brief).toBeVisible();
@@ -2061,6 +2547,7 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
+      await observeOrder(page, 1500, false);
       let identityComplete = false;
       await page.route('**/api/admin/payment-journey*', (route) =>
         route.fulfill({
@@ -2084,6 +2571,12 @@ for (const locale of ['fr-CA', 'en'])
                   reason: identityComplete
                     ? 'identity_complete'
                     : 'identity_missing',
+                  responsibility: 'admin'
+                },
+                {
+                  id: 'publication',
+                  state: 'pending',
+                  reason: 'publication_preparation_required',
                   responsibility: 'admin'
                 }
               ],
@@ -2185,6 +2678,10 @@ for (const locale of ['fr-CA', 'en'])
       const manual = page.locator('[data-og7="profile-method-manual"]');
       const demo = page.locator('[data-og7="profile-method-demo"]');
       const edit = page.locator('[data-og7="profile-edit-identity"]');
+      await expect(demo).toBeChecked();
+      await expect(fixture).toBeVisible();
+      await demo.focus();
+      await page.keyboard.press('ArrowLeft');
       await expect(manual).toBeChecked();
       await expect(fixture).toBeHidden();
       await expect(edit).toHaveAttribute(
@@ -2697,6 +3194,52 @@ for (const width of [390, 1440]) {
     expect(accessibility.violations).toEqual([]);
   });
 }
+
+test('Preflight permits a new manual start only after a confirmed refusal before dispatch', async ({
+  page
+}) => {
+  await engineRoomFixture(page);
+  const requests: string[] = [];
+  await page.route('**/api/admin/engine-room/preflight-runtime*', (route) => {
+    if (route.request().method() === 'POST') {
+      requests.push(route.request().postDataJSON().requestId);
+      return route.fulfill({
+        status: 503,
+        json: {
+          code:
+            requests.length === 1
+              ? 'PREFLIGHT_RUNTIME_AUDIT_UNAVAILABLE'
+              : 'PREFLIGHT_RUNTIME_UNAVAILABLE'
+        }
+      });
+    }
+    return route.fulfill({
+      json: {
+        environment: 'development',
+        target: 'preflight',
+        state: 'stopped',
+        observedAt: new Date().toISOString(),
+        operation: null
+      }
+    });
+  });
+  await page.goto(path + '?engine=preflight');
+  const start = page.locator('[data-og7="preflight-runtime-start"]');
+  const confirm = page.locator('[data-og7="preflight-runtime-confirm"]');
+  await start.click();
+  await confirm.click();
+  await expect(
+    page.locator('[data-og7="preflight-runtime-declined"]')
+  ).toBeVisible();
+  await expect(start).toBeEnabled();
+  expect(requests).toHaveLength(1);
+  await start.click();
+  await confirm.click();
+  await page.locator('[data-og7="preflight-runtime-refresh"]').click();
+  await expect(start).toBeDisabled();
+  expect(new Set(requests).size).toBe(2);
+  expect(requests).toHaveLength(2);
+});
 
 test('Preflight reconciles a lost response without replaying the start', async ({
   page
@@ -5671,6 +6214,49 @@ test('disabled delivery modules and configured local preparation never become co
   await expect(page.locator('[data-og7="engine-detail"]')).toContainText(
     'Atelier Funding disponible'
   );
+  expect(writes).toEqual([]);
+});
+
+test('calendar inspection never widens a delivery filter or silently drops invalid filters', async ({
+  page
+}) => {
+  const { reads, writes } = await engineRoomFixture(page);
+  const workshopReads: string[] = [];
+  await page.route(
+    '**/api/admin/sponsorships/publication-workshop?*',
+    (route) => {
+      workshopReads.push(route.request().url());
+      return route.fulfill({ status: 404, json: {} });
+    }
+  );
+  await page.goto(
+    path +
+      '?engine=calendar&sponsorshipId=' +
+      engineSponsorId +
+      '&deliveryId=' +
+      engineDeliveryId
+  );
+  const inspector = page.locator('[data-og7="engine-detail"]');
+  await expect(inspector.locator('#calendar-ai-proposals')).toBeVisible();
+  await expect(inspector.locator('openg7-admin-publication-chain')).toHaveCount(
+    0
+  );
+  expect(workshopReads).toEqual([]);
+  expect(reads).toEqual([
+    '?sponsorshipId=' + engineSponsorId + '&deliveryId=' + engineDeliveryId
+  ]);
+  reads.length = 0;
+  for (const filter of [
+    'sponsorshipId=',
+    'deliveryId=' + engineDeliveryId + '&deliveryId=' + engineDeliveryId
+  ]) {
+    await page.goto(path + '?engine=calendar&' + filter);
+    await expect(
+      page.locator('[data-og7="engine-room"] [role="alert"]').first()
+    ).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+  }
+  expect(reads).toEqual([]);
   expect(writes).toEqual([]);
 });
 

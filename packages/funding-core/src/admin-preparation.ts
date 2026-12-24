@@ -1,4 +1,5 @@
 import type { ResponsibilityBalance } from './admin-responsibility-balance.js';
+import type { ContributionPreparationState } from './contribution-activity.js';
 import type { SponsorshipOfferSnapshot } from './sponsorship-offers.js';
 
 export interface AdminPreparationApproval {
@@ -49,6 +50,9 @@ export interface AdminPreparationReceiptData {
   readonly checks: readonly AdminPreparationCheck[];
   readonly authorizations: readonly AdminPreparationCheck[];
   readonly drafts: readonly AdminPreparationDraft[];
+  /** Last private Web preparation state, for diagnostics only. */
+  readonly websitePreparationState?:
+    ContributionPreparationState | 'pending' | 'unavailable';
   readonly blockers: readonly {
     readonly code: string;
     readonly adminUrl: string | null;

@@ -52,8 +52,7 @@ export class AdminCampaignsStore {
 
   constructor() {
     effect(() => {
-      this.admin.sessionGeneration();
-      this.admin.identity();
+      this.admin.identityKey();
       this.admin.dataRevision();
       untracked(() => {
         const previousSessionKey = this.sessionKey();
@@ -203,10 +202,7 @@ export class AdminCampaignsStore {
   private synchronize(): boolean {
     if (this.disposed) return false;
     const valid = this.browser && this.admin.hasValidAdminSession();
-    const identity = this.admin.identity();
-    const sessionKey = valid
-      ? `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? ''}`
-      : null;
+    const sessionKey = valid ? this.admin.identityKey() : null;
     const revision = this.admin.dataRevision();
     const current = this.snapshot();
     if (

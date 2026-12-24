@@ -11,6 +11,7 @@ import {
   preparationVersionDraft
 } from './admin-preparation.projection.js';
 import { moderationApprovedSql } from './moderation/policy.js';
+import { isInitialSponsorReview } from './sandbox-flow-capability.js';
 import { readMediaPreparation } from './sponsor-media-workspace/preparation.js';
 
 interface ServiceMediaFact {
@@ -155,6 +156,22 @@ export async function loadServicePreparationFacts(
   };
 }
 
+/** The campaign links a draft by obligation. Never infer that link from shared text alone. */
+export function serviceDraftCandidates(
+  dossier: Pick<AdminPreparationReceiptData, 'drafts'>,
+  service: AdminCampaignItem
+) {
+  const { content } = service;
+  return dossier.drafts.filter(
+    (draft) =>
+      draft.channel === service.channel &&
+      draft.target === service.target &&
+      (content?.draftId === undefined || content.draftId === draft.id) &&
+      content?.title === draft.title &&
+      content.body === draft.body
+  );
+}
+
 /** Shared exact-content scope for the workshop and the existing operational projection. */
 export function servicePreparationScope(
   dossier: Pick<
@@ -162,15 +179,10 @@ export function servicePreparationScope(
     'payment' | 'acceptedOffer' | 'balance' | 'drafts'
   >,
   service: AdminCampaignItem,
-  facts: ServicePreparationFacts
+  facts: ServicePreparationFacts,
+  canSkipPendingReview = false
 ) {
-  const candidates = dossier.drafts.filter(
-    (draft) =>
-      draft.channel === service.channel &&
-      draft.target === service.target &&
-      service.content?.title === draft.title &&
-      service.content?.body === draft.body
-  );
+  const candidates = serviceDraftCandidates(dossier, service);
   const draft: AdminPreparationDraft | null =
     candidates.length === 1 ? candidates[0]! : null;
   const active =
@@ -282,8 +294,9 @@ export function servicePreparationScope(
       draftAuthority.current_content_version &&
     draftAuthority.decision_content_fingerprint ===
       draftAuthority.current_fingerprint;
-  if (draftAuthority?.current_decision_id && !draftAuthorityApproved)
-    commonBlockers.push('moderation_review_required');
+  const draftRestricted =
+    !!draftAuthority?.current_decision_id && !draftAuthorityApproved;
+  if (draftRestricted) commonBlockers.push('moderation_review_required');
   if (
     draft?.kind === 'website' &&
     (draft.title !==
@@ -385,5 +398,29 @@ export function servicePreparationScope(
     checks,
     blockers
   });
-  return { draft, active, blockers, checks, contentVersion };
+  // Keep the same content identity in the desk, work session and decision history.
+  // The exception concerns an outstanding first review, never an adverse decision.
+  if (
+    !canSkipPendingReview ||
+    !isInitialSponsorReview(source?.sponsor_review_status)
+  )
+    return { draft, active, blockers, checks, contentVersion };
+  return {
+    draft,
+    active,
+    contentVersion,
+    sandboxSponsorReviewSkipped: true as const,
+    checks: checks.map((check) =>
+      (check.code === 'sponsor_review' || check.code === 'moderation_review') &&
+      check.state === 'missing'
+        ? { ...check, state: 'not_required' as const }
+        : check
+    ),
+    blockers: blockers.filter(
+      (code) =>
+        code !== 'sponsor_review_required' &&
+        code !== 'obligation_blocked' &&
+        (code !== 'moderation_review_required' || draftRestricted)
+    )
+  };
 }

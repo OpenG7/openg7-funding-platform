@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
   AdminAssistantContextResponse,
+  AdminAssistantMode,
+  AdminAssistantFinancialOverview,
   AdminAssistantDraftType,
   AdminAssistantPrepareRequest,
   AdminAssistantPrepareResponse,
@@ -29,6 +31,8 @@ export interface AdminAssistantHttpDependencies {
   readonly writeJson: ReturnType<typeof createHttpTransport>['writeJson'];
   readonly isValidUuid: (value: unknown) => value is string;
   readonly adminAssistantConfig: { readonly maxMessageLength: number };
+  readonly conversationMode: AdminAssistantMode;
+  readonly getFinancialOverview: () => Promise<AdminAssistantFinancialOverview>;
   readonly getAdminAssistantContext: (
     sponsorshipId?: string
   ) => Promise<AdminAssistantContextResponse>;
@@ -57,6 +61,8 @@ export const createAdminAssistantHttpHandler = ({
   isValidUuid,
   adminAssistantConfig,
   getAdminAssistantContext,
+  conversationMode,
+  getFinancialOverview,
   buildAdminAssistantSummary,
   runAdminAssistantQuery,
   prepareAdminAssistantDraft,
@@ -77,9 +83,21 @@ export const createAdminAssistantHttpHandler = ({
       )
     ) {
       if (!ensureAdminAuthorization(request, response)) return true;
-      const id = new URL(request.url!, 'http://localhost').searchParams.get(
-        'sponsorshipId'
-      );
+      const params = new URL(request.url!, publicBaseOrigin).searchParams;
+      if (params.has('view')) {
+        if (params.size !== 1 || params.get('view') !== 'conversation') {
+          writeJson(request, response, 400, { error: 'Invalid context view.' });
+        } else
+          writeJson(
+            request,
+            response,
+            200,
+            { conversationMode },
+            { 'Cache-Control': 'private, no-store' }
+          );
+        return true;
+      }
+      const id = params.get('sponsorshipId');
       if (id !== null && !isValidUuid(id)) {
         writeJson(request, response, 400, { error: 'Invalid sponsorship ID.' });
         return true;
@@ -115,6 +133,24 @@ export const createAdminAssistantHttpHandler = ({
 
       const startedAt = Date.now();
       try {
+        const params = new URL(request.url!, publicBaseOrigin).searchParams;
+        if (params.has('view')) {
+          if (params.size !== 1 || params.get('view') !== 'financial') {
+            writeJson(request, response, 400, {
+              error: 'Invalid summary view.'
+            });
+            return true;
+          }
+          const overview = await getFinancialOverview();
+          await recordAdminAssistantAudit(request, 'admin_assistant.summary', {
+            view: 'financial',
+            durationMs: Date.now() - startedAt
+          });
+          writeJson(request, response, 200, overview, {
+            'Cache-Control': 'private, no-store'
+          });
+          return true;
+        }
         const summary = await buildAdminAssistantSummary();
         await recordAdminAssistantAudit(request, 'admin_assistant.summary', {
           urgent: summary.counts.urgent,

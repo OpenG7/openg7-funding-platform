@@ -4,7 +4,12 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { dockerComposeFileArgs } from './lib/docker-config.mjs';
+import {
+  dockerComposeFileArgs,
+  fundingImagePruneCommands,
+  isLocalDockerSocket,
+  readComposeProject
+} from './lib/docker-config.mjs';
 import {
   dockerCommandEnvironment,
   readDockerConfiguration
@@ -13,11 +18,12 @@ import { prepareLocalIdentity } from './lib/local-identity.mjs';
 import { prepareLocalInitialUser } from './lib/keycloak-initial-user.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const help = `Usage: yarn docker:recreate [--build] [--dry-run] [--help]
+const help = `Usage: yarn docker:recreate [--build] [--prune-images] [--dry-run] [--help]
 
 Recree Web/API avec la configuration .env/shell et les overlays actifs.
 Conserve les profils Compose existants, les images et les volumes.
 --build reconstruit les images Web/API avant recreation (yarn docker:rebuild).
+--prune-images nettoie les images Web/API sans tag apres un build local avec yarn 4.
 En HTTPS local, le pilotage Preflight autorise charge .env.preflight-connector.local
 et recree aussi son relais; aucune decision d'activation n'est prise.
 Avec .env, --dry-run exige Compose, sans contacter le daemon Docker.
@@ -27,7 +33,10 @@ try {
   const options = process.argv.slice(2);
   if (
     options.some(
-      (option) => !['--help', '-h', '--dry-run', '--build'].includes(option)
+      (option) =>
+        !['--help', '-h', '--dry-run', '--build', '--prune-images'].includes(
+          option
+        )
     )
   )
     throw new Error('Option inconnue. Consulter yarn docker:recreate --help.');
@@ -133,6 +142,20 @@ try {
         ...(connector ? ['preflight-connector'] : [])
       ]
     ];
+    if (options.includes('--prune-images')) {
+      if (
+        !options.includes('--build') ||
+        configurationEnv.FUNDING_PLATFORM_ENV !== 'development' ||
+        shellEnv.DOCKER_CONTEXT ||
+        !isLocalDockerSocket(shellEnv.DOCKER_HOST)
+      )
+        throw new Error(
+          'Nettoyage réservé à la reconstruction locale préparée par yarn 4.'
+        );
+      const project = readComposeProject(compose, shellEnv, root);
+      for (const { args } of fundingImagePruneCommands(project))
+        commands.push(args);
+    }
     if (options.includes('--dry-run')) {
       if (localIdentity)
         console.log(
@@ -195,7 +218,11 @@ try {
           }
         );
         if (result.error || result.signal || result.status !== 0)
-          throw new Error('Docker recreation failed.');
+          throw new Error(
+            args[0] === 'image'
+              ? 'Reconstruction terminée, nettoyage des images échoué.'
+              : 'Docker recreation failed.'
+          );
       }
     }
   }

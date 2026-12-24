@@ -895,7 +895,7 @@ if (SERVICE_DELIVERY_TOUR_ENABLED) {
       'running'
     );
     f.signedIn = false;
-    await page.route('**/api/admin/dashboard', (route) =>
+    await page.route('**/api/admin/dashboard?view=overview', (route) =>
       route.fulfill({ status: 401, json: {} })
     );
     await page.locator('[data-og7="dashboard-refresh"]').click();
@@ -905,7 +905,7 @@ if (SERVICE_DELIVERY_TOUR_ENABLED) {
     await page.clock.fastForward(60_000);
     f.signedIn = true;
     f.accountId = 'guidance-tour-owner-b';
-    await page.unroute('**/api/admin/dashboard');
+    await page.unroute('**/api/admin/dashboard?view=overview');
     await page.goto(dashboardPath);
     await shellGuide(page).click();
     await expect(hook(page, 'tour-status')).toHaveAttribute(
@@ -2186,7 +2186,7 @@ test('revoking a session removes the discovery workspace panel before another ac
   await expectDiscoveryHub(page);
   const retained = await stored(page);
   fixture.signedIn = false;
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 401, json: {} })
   );
   await page.locator('[data-og7="dashboard-refresh"]').click();
@@ -2196,7 +2196,7 @@ test('revoking a session removes the discovery workspace panel before another ac
   expect(await stored(page)).toEqual(retained);
   fixture.signedIn = true;
   fixture.accountId = 'guidance-owner-b';
-  await page.unroute('**/api/admin/dashboard');
+  await page.unroute('**/api/admin/dashboard?view=overview');
   await page.goto(dashboardPath);
   await expect(hook(page, 'toggle')).toBeHidden();
   await expect(shellGuide(page)).toBeVisible();

@@ -76,11 +76,7 @@ export class AdminSponsorsQualityPageComponent {
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap
   });
-  readonly canOwn = computed(
-    () =>
-      this.admin.hasValidAdminSession() &&
-      (!this.admin.identity() || this.admin.identity()?.role === 'owner')
-  );
+  readonly canOwn = this.admin.canUseOwnerActions;
   readonly returnSponsorshipId = computed(() => {
     const values = this.params().getAll('returnSponsorshipId');
     return values.length === 1 &&

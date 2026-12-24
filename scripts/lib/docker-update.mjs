@@ -3,6 +3,7 @@ import {
   dockerComposeFileArgs,
   dockerComposeProfileArgs,
   dockerOperationsEnabled,
+  fundingImagePruneCommands,
   normalizeDockerBuildEnvironment
 } from './docker-config.mjs';
 import { keycloakEnabled } from './keycloak-config.mjs';
@@ -157,7 +158,10 @@ export async function resolveDockerUpdateOptions(
   };
 }
 
-export function dockerUpdatePlan(options, { env, localTls = false }) {
+export function dockerUpdatePlan(
+  options,
+  { env, localTls = false, resolveProject }
+) {
   const {
     targetEnvironment,
     useDatabase,
@@ -212,15 +216,23 @@ export function dockerUpdatePlan(options, { env, localTls = false }) {
     },
     { command: 'docker', args: [...compose, 'up', '-d', '--remove-orphans'] }
   );
-  if (pruneImages)
-    commands.push({ command: 'docker', args: ['image', 'prune', '-f'] });
+  const cleanup = pruneImages
+    ? fundingImagePruneCommands(resolveProject?.(compose, commandEnv))
+    : [];
+  commands.push(...cleanup);
   if (startStripeWebhook)
     commands.push({
       command: 'yarn',
       args: ['stripe:webhook:listen'],
       stripeWebhook: true
     });
-  return { ...options, angularConfiguration, commandEnv, commands };
+  return {
+    ...options,
+    pruneImages: cleanup.length > 0,
+    angularConfiguration,
+    commandEnv,
+    commands
+  };
 }
 
 const quoteWindowsArg = (arg) => {

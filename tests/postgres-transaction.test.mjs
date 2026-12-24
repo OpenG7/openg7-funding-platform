@@ -34,6 +34,31 @@ const fixture = (failures = {}) => {
   return { calls, client, pool, operation, result };
 };
 
+test('a pre-snapshot lock survives through rollback and a failed unlock discards the client', async () => {
+  const failure = new Error('synthetic conflict');
+  const f = fixture({ operation: failure });
+  const lock = 'SELECT pg_advisory_lock(hashtextextended($1,0))';
+  const unlock =
+    'SELECT pg_advisory_unlock(hashtextextended($1,0)) AS unlocked';
+  f.client.release = (destroy) => f.calls.push(destroy ? 'destroy' : 'release');
+  await assert.rejects(
+    withPostgresTransaction(f.pool, f.operation, {
+      repeatableRead: true,
+      lockBeforeSnapshot: 'synthetic-actor'
+    }),
+    failure
+  );
+  assert.deepEqual(f.calls, [
+    'connect',
+    lock,
+    'BEGIN ISOLATION LEVEL REPEATABLE READ',
+    'operation',
+    'ROLLBACK',
+    unlock,
+    'destroy'
+  ]);
+});
+
 const deferred = () => {
   let resolve;
   const promise = new Promise((resolvePromise) => {

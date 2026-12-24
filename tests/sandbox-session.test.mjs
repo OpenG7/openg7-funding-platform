@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import {
   mkdtemp,
@@ -9,6 +10,7 @@ import {
   utimes,
   writeFile
 } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -132,6 +134,29 @@ test('a concurrent launch waits for readiness and reuses the owner without reque
     first.release();
   }
 });
+
+test(
+  'an unrelated loopback listener cannot block a first Linux sandbox launch',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const { root, options } = await fixture(t);
+    // Reserve the legacy TCP lock port before there is any sandbox owner.
+    const key = createHash('sha256')
+      .update(`${root}\0${endpoint}`)
+      .digest('hex');
+    const port = 49152 + (Number.parseInt(key.slice(0, 8), 16) % 16384);
+    const listener = createServer();
+    try {
+      listener.listen(port, '127.0.0.1');
+      await once(listener, 'listening');
+      t.after(() => listener.close());
+    } catch (error) {
+      if (error.code !== 'EADDRINUSE') throw error;
+    }
+    const lease = await claimSandboxSession(options);
+    lease.release();
+  }
+);
 
 test('changed sources or a failed health check hand ownership back to a new launcher', async (t) => {
   for (const fingerprint of ['old', 'new']) {

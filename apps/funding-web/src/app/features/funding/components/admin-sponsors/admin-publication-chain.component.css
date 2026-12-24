@@ -34,7 +34,7 @@ article {
   gap: var(--gap);
 }
 ol {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   list-style: none;
   padding: 0 0 var(--gap);
   margin-bottom: var(--gap);
@@ -53,9 +53,56 @@ li strong {
 li:has(openg7-engine-motor) {
   text-align: center;
 }
+li[data-lane] {
+  --lane: #6ee5fb;
+}
+li[data-lane='collective'] {
+  --lane: #ffcc78;
+}
+li[data-lane] strong,
+.group-wait {
+  color: var(--lane);
+}
+.lane-count,
+.group-wait {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.chain .lane-toggle {
+  align-self: end;
+  justify-self: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  margin-top: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  color: var(--lane);
+  background: #061c26;
+  border: 1px solid currentColor;
+  border-radius: 2rem;
+  font-weight: 650;
+}
+.chain .lane-toggle:is(:hover, [aria-pressed='true']):not(:disabled) {
+  color: #041f29;
+  background: var(--lane);
+}
+@container calendar (32rem < width <= 52rem) {
+  ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 li span b {
   display: block;
   color: white;
+}
+/* Reserve the taller of the two localized captions as Preflight finishes. */
+.preflight-caption {
+  display: grid;
+}
+.preflight-caption > span {
+  grid-area: 1 / 1;
+}
+.preflight-caption .inactive {
+  visibility: hidden;
 }
 openg7-engine-motor {
   --motor-height: auto;
@@ -84,6 +131,14 @@ button {
 }
 .batch-action {
   padding-inline: 1.25rem;
+}
+.detail-toggle {
+  margin: 0.75rem auto 0;
+  color: var(--cyan);
+  border-color: var(--line);
+}
+.detail-toggle[aria-expanded='true'] {
+  margin-bottom: var(--gap);
 }
 h3 {
   font-size: clamp(1.375rem, 3cqi, 2.2rem);
@@ -351,7 +406,15 @@ summary:hover {
   outline: 3px solid #ffe187;
   outline-offset: 3px;
 }
+@keyframes slot-arrival {
+  from {
+    opacity: 0.35;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .chain:has(openg7-engine-motor) > :is(.heading, article) {
+    animation: slot-arrival 220ms ease-out;
+  }
   button,
   article,
   .segments i {
@@ -417,6 +480,10 @@ summary:hover {
   }
   li:has(openg7-engine-motor) strong {
     align-self: end;
+  }
+  .chain .lane-toggle {
+    grid-column: 2;
+    justify-self: start;
   }
   openg7-engine-motor {
     grid-column: 1;

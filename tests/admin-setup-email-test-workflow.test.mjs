@@ -60,6 +60,7 @@ const fixture = (values = new Map(), locale = 'fr-CA') => {
       }
     },
     scope: 'synthetic-owner',
+    current: () => true,
     token: () => 'synthetic-admin-session',
     t: (key) => {
       const text = key
@@ -74,10 +75,14 @@ const fixture = (values = new Map(), locale = 'fr-CA') => {
       removeItem: (key) => values.delete(key)
     }),
     requestId: () => (++uuidCalls === 1 ? firstId : secondId),
-    onAccessDenied: (status) => denied.push(status)
+    onAccessDenied: (status) => {
+      workflow.resetAccess();
+      denied.push(status);
+    }
   };
+  const workflow = new AdminSetupEmailTestWorkflow(ports);
   return {
-    workflow: new AdminSetupEmailTestWorkflow(ports),
+    workflow,
     ports,
     writes,
     reads,
@@ -366,3 +371,16 @@ for (const action of ['send', 'check']) {
     }
   }
 }
+
+test('a late test receipt cannot populate a different account or trigger a refresh', async () => {
+  const f = fixture();
+  const pending = Promise.withResolvers();
+  f.ports.admin.sendEmailTest = () => pending.promise;
+  const sending = f.workflow.send(setupFixture());
+  f.ports.current = () => false;
+  pending.resolve(resultFixture('sent', firstId));
+  assert.equal(await sending, false);
+  assert.equal(f.workflow.result(), null);
+  assert.equal(f.workflow.email(), '');
+  assert.equal(f.values.get(storageKey), firstId);
+});

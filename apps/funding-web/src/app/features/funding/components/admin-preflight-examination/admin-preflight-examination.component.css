@@ -324,31 +324,6 @@ dd {
   font-size: 0.9rem;
   line-height: 1.5;
 }
-.draft-steps ol {
-  display: grid;
-  gap: 1.2rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.draft-steps li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.8rem;
-  counter-increment: step;
-}
-.draft-steps li::before {
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 50%;
-  background: var(--admin-selected);
-  color: var(--admin-accent);
-  font-weight: 750;
-}
 .draft-steps p,
 .draft-required {
   display: flex;
@@ -385,6 +360,29 @@ dd {
 }
 .checks-panel h2 {
   border-bottom: 1px solid var(--admin-border);
+}
+#examination-interventions {
+  scroll-margin-block-start: 3.5rem;
+}
+.check-row.intervention summary {
+  padding-bottom: 0.5rem;
+  align-items: flex-start;
+}
+.intervention .admin-button {
+  margin: 0 0 0.8rem 2.6rem;
+  max-width: calc(100% - 2.6rem);
+  white-space: normal;
+  font-size: 0.8rem;
+}
+.intervention .check-details > code {
+  display: block;
+  margin-top: 0.3rem;
+}
+.profile-help {
+  margin: 0.75rem 0.85rem 0;
+}
+.profile-help summary {
+  cursor: pointer;
 }
 .check-row {
   border-bottom: 1px solid var(--admin-border);
@@ -619,6 +617,9 @@ details[open] > summary .chevron {
   align-items: center;
 }
 .approval-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -629,7 +630,9 @@ details[open] > summary .chevron {
   font: inherit;
   font-size: 0.82rem;
 }
-.approval-guidance:focus {
+.approval-guidance:focus,
+#examination-interventions:focus,
+.work-continuation:focus {
   outline: 3px solid var(--admin-focus);
   outline-offset: 3px;
 }
@@ -654,6 +657,7 @@ details[open] > summary .chevron {
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
+  .embedded-actions .next-step,
   .embedded-actions .correction-action,
   .embedded-actions .approval-help,
   .embedded-actions .draft-required {
@@ -677,6 +681,52 @@ details[open] > summary .chevron {
 .secondary-actions > div {
   display: grid;
   gap: 0.4rem;
+}
+.action-menu {
+  position: relative;
+}
+.action-menu summary {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--admin-control-border);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-panel);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.action-menu summary::-webkit-details-marker {
+  display: none;
+}
+.action-menu > div {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-end: 0;
+  width: min(16rem, 75vw);
+  gap: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-panel-raised);
+  box-shadow: var(--admin-shadow-raised);
+}
+.action-menu .back-link {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--admin-radius-control);
+  color: var(--admin-text);
+}
+.action-menu[open] summary,
+.action-menu :is(summary, button):hover {
+  background: var(--admin-selected);
+  color: var(--admin-accent);
+}
+.work-continuation + .preparation-summary,
+.embedded-feedback > :is(.approval-guidance, .reason-form) {
+  margin-top: 1rem;
 }
 .reason-form {
   flex-basis: 100%;
@@ -917,6 +967,9 @@ blockquote {
     grid-column: 1 / -1;
     grid-template-columns: 1fr 1fr;
   }
+  .checks-panel:only-child {
+    grid-column: 1 / -1;
+  }
   .decision-panel {
     position: static;
   }
@@ -942,6 +995,9 @@ blockquote {
   }
   .sibling-navigation {
     margin-inline-start: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
   }
   .workshop-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1103,10 +1159,13 @@ a[aria-disabled='true'] {
   }
 }
 @media (max-width: 720px) {
+  .proposal-summary,
   .compact-summary {
     padding: 0.6rem;
     gap: 0.5rem;
   }
+  .proposal-summary h2,
+  .proposal-summary .summary-totals,
   .compact-summary h2,
   .compact-summary > p {
     position: absolute;

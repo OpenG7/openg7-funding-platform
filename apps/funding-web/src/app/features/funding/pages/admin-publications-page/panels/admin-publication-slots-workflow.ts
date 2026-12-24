@@ -49,7 +49,7 @@ export interface AdminPublicationSlotsWorkflowPorts {
     action: 'publish' | 'cancelPublication',
     target: string
   ): Promise<boolean>;
-  failed(): void;
+  failed(error?: unknown): void;
   invalidDateTime?(): void;
   focusRequested(id: string): void;
   batchSelection(id: string): string;
@@ -117,7 +117,7 @@ export class AdminPublicationSlotsWorkflow {
     } catch (error) {
       if (error instanceof RangeError && this.ports.invalidDateTime)
         this.ports.invalidDateTime();
-      else this.ports.failed();
+      else this.ports.failed(error);
     } finally {
       state.slotActionState.set(null);
     }
@@ -166,7 +166,7 @@ export class AdminPublicationSlotsWorkflow {
     } catch (error) {
       if (error instanceof RangeError && this.ports.invalidDateTime)
         this.ports.invalidDateTime();
-      else this.ports.failed();
+      else this.ports.failed(error);
     } finally {
       state.slotActionState.set(null);
     }
@@ -184,8 +184,8 @@ export class AdminPublicationSlotsWorkflow {
         batchId
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.slotActionState.set(null);
     }
@@ -203,8 +203,8 @@ export class AdminPublicationSlotsWorkflow {
         draftId
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.slotActionState.set(null);
     }
@@ -220,8 +220,8 @@ export class AdminPublicationSlotsWorkflow {
         slotId: slot.id
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.slotActionState.set(null);
     }

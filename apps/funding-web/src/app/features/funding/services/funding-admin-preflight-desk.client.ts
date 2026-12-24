@@ -7,6 +7,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 /** Read-only projection of Funding's existing promised-service records. */
 export class FundingAdminPreflightDeskClient {
@@ -19,7 +20,7 @@ export class FundingAdminPreflightDeskClient {
     query: PreflightDeskQuery,
     signal?: AbortSignal
   ): Promise<PreflightDeskResponse> {
-    const generation = this.session.sessionGeneration();
+    const generation = fundingAdminIdentityKey(this.session);
     const params = new URLSearchParams({
       page: String(query.page),
       pageSize: String(query.pageSize),
@@ -42,7 +43,7 @@ export class FundingAdminPreflightDeskClient {
       if (
         response.status === 401 &&
         !cancellation.aborted &&
-        generation === this.session.sessionGeneration()
+        generation === fundingAdminIdentityKey(this.session)
       )
         this.clearSession();
       throw new AdminDashboardRequestError(response.status);

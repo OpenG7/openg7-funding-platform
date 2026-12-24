@@ -93,11 +93,7 @@ export class AdminSponsorshipCommitmentsComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private clauseDossier = '';
-  readonly canOwn = computed(
-    () =>
-      this.admin.hasValidAdminSession() &&
-      (!this.admin.identity() || this.admin.identity()?.role === 'owner')
-  );
+  readonly canOwn = this.admin.canUseOwnerActions;
   readonly c = new AdminSponsorshipCommitmentsController({
     dossier: () => this.dossier(),
     canOwn: () => this.canOwn(),
@@ -162,7 +158,7 @@ export class AdminSponsorshipCommitmentsComponent {
   constructor() {
     let assistanceIdentity = '';
     effect(() => {
-      const key = this.assistanceIdentity();
+      const key = this.admin.identityKey();
       untracked(() => {
         if (assistanceIdentity !== key) {
           this.c.invalidateAssistance();
@@ -194,7 +190,7 @@ export class AdminSponsorshipCommitmentsComponent {
   }
   openBenefitDetails(id: string): void {
     const dossierId = this.dossier().contributionId;
-    const session = this.assistanceIdentity();
+    const session = this.admin.identityKey();
     if (
       !isPlatformBrowser(this.platform) ||
       this.destroy.destroyed ||
@@ -211,7 +207,7 @@ export class AdminSponsorshipCommitmentsComponent {
           this.destroy.destroyed ||
           navigation !== this.benefitNavigation ||
           this.dossier().contributionId !== dossierId ||
-          this.assistanceIdentity() !== session ||
+          this.admin.identityKey() !== session ||
           !this.offerDetailsOpen() ||
           !this.scopedBenefit(id) ||
           !this.element.nativeElement.getClientRects().length
@@ -229,7 +225,7 @@ export class AdminSponsorshipCommitmentsComponent {
   }
   returnToBenefitSummary(id: string): void {
     const dossierId = this.dossier().contributionId;
-    const session = this.assistanceIdentity();
+    const session = this.admin.identityKey();
     if (
       !isPlatformBrowser(this.platform) ||
       this.destroy.destroyed ||
@@ -246,7 +242,7 @@ export class AdminSponsorshipCommitmentsComponent {
           this.destroy.destroyed ||
           navigation !== this.benefitNavigation ||
           this.dossier().contributionId !== dossierId ||
-          this.assistanceIdentity() !== session ||
+          this.admin.identityKey() !== session ||
           !this.scopedBenefit(id) ||
           !this.element.nativeElement.getClientRects().length
         )
@@ -406,7 +402,7 @@ export class AdminSponsorshipCommitmentsComponent {
   ): Promise<void> {
     if (this.locked() || !this.canOwn()) return;
     const id = this.dossier().contributionId;
-    const identity = this.assistanceIdentity();
+    const identity = this.admin.identityKey();
     if (selection.state.contributionId !== id) return;
     if (
       selection.state.run?.review?.offer &&
@@ -420,7 +416,7 @@ export class AdminSponsorshipCommitmentsComponent {
     if (
       this.destroy.destroyed ||
       this.dossier().contributionId !== id ||
-      identity !== this.assistanceIdentity() ||
+      identity !== this.admin.identityKey() ||
       this.locked()
     )
       return;
@@ -538,9 +534,6 @@ export class AdminSponsorshipCommitmentsComponent {
       );
       if (target) revealControllerFocus(target);
     } else this.focusQualification();
-  }
-  private assistanceIdentity(): string {
-    return `${this.admin.sessionGeneration()}:${this.admin.identity()?.id ?? 'token'}:${this.admin.identity()?.sessionId ?? 'token'}:${this.admin.identity()?.role ?? 'owner'}`;
   }
   private focusQualification(): void {
     afterNextRender(

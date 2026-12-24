@@ -70,7 +70,8 @@ export async function prepareCalendarRequest(
   job: CalendarJob,
   config: EnabledPreflightConfig,
   eligibleSource?: Awaited<ReturnType<typeof currentCalendarSource>>,
-  expiredReceipts: ReadonlySet<string> = new Set()
+  expiredReceipts: ReadonlySet<string> = new Set(),
+  reuse?: CalendarJob
 ): Promise<PreflightMission> {
   const source = eligibleSource ?? (await currentCalendarSource(db, job));
   const feeds = await calendarFeedSettings(db);
@@ -86,13 +87,39 @@ export async function prepareCalendarRequest(
   ).rows;
   const items: CalendarAiContext['items'][number][] = [];
   const now = new Date();
+  // Independently approved formats on the same feed must leave room for
+  // each other's proposals even before the operator reserves either slot.
+  const siblingOptions = job.source_basis?.editorialMissionId
+    ? (
+        await db.query<Pick<CalendarJob, 'payload' | 'plan'>>(
+          `SELECT payload,plan FROM calendar_ai_jobs WHERE tenant_id=$1 AND contribution_id=$2
+         AND id<>$3 AND state='review_ready' AND provider='cohere' AND simulated=FALSE`,
+          [job.tenant_id, job.contribution_id, job.id]
+        )
+      ).rows.flatMap(({ payload, plan }) => {
+        if (!payload || !plan) return [];
+        const context = calendarContext(payload);
+        return plan.selections.flatMap(
+          (s) =>
+            context.items
+              .find((i) => i.id === s.itemId)
+              ?.options.filter(
+                (o) =>
+                  o.id === s.optionId && Date.parse(o.startsAt) > now.getTime()
+              ) ?? []
+        );
+      })
+    : [];
   const calendars = new Map<
     string,
     Awaited<ReturnType<typeof continuousCalendar>>
   >();
-  const priorContext = job.payload ? calendarContext(job.payload) : undefined;
+  const prior = reuse ?? job;
+  const priorContext = prior.payload
+    ? calendarContext(prior.payload)
+    : undefined;
   const priorSelections = new Map(
-    (job.plan?.selections ?? []).map((selection) => [
+    (prior.plan?.selections ?? []).map((selection) => [
       selection.itemId,
       selection.optionId
     ])
@@ -154,8 +181,10 @@ export async function prepareCalendarRequest(
       ? (previousItem?.cadence || previousOption.id.startsWith('flow-')) &&
         Date.parse(previousOption.startsAt) <= now.getTime()
       : expiredReceipts.has(destination.obligationId);
+    // A new editorial revision can retain a still-valid selection. As with
+    // replan siblings, keep its original cadence, not a new review clock.
     const keepPrevious =
-      job.replan_obligation_id && !replanning && !refreshExpired;
+      !!reuse || (job.replan_obligation_id && !replanning && !refreshExpired);
     const continuous =
       job.requires_confirmation &&
       (feed!.continuousIntervalMinutes ?? 6) > 0 &&
@@ -231,6 +260,8 @@ export async function prepareCalendarRequest(
                 )
                 .map((o) => Date.parse(o.startsAt))
         ) ?? [];
+      for (const slot of siblingOptions)
+        if (slot.feedId === feedId) held.push(Date.parse(slot.startsAt));
       if (excluded && Date.parse(excluded) > now.getTime())
         held.push(Date.parse(excluded));
       const near = continuousOptions(

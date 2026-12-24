@@ -11,6 +11,11 @@ import {
   type PublicationPlanningContext
 } from './context.js';
 import { composeSponsorshipContent } from './content.js';
+import {
+  deliveryLocale,
+  editorialBudget,
+  publicationCopy
+} from './sandbox-publication.js';
 import { assert, digest, recurrenceTimes } from './policy.js';
 import { type Db, sourceIssues, repairSources } from './sources.js';
 
@@ -19,6 +24,14 @@ export async function repairPreview(
   id: string,
   db: Db = context.pool
 ): Promise<ProgrammeIssue['repair']> {
+  return (await planRepair(context, id, db))?.proposal ?? null;
+}
+
+async function planRepair(
+  context: PublicationPlanningContext,
+  id: string,
+  db: Db
+) {
   const row = (
     await db.query<DeliveryRow>(
       'SELECT * FROM publication_deliveries WHERE id=$1',
@@ -39,15 +52,21 @@ export async function repairPreview(
     return null;
   const issues = await sourceIssues(db, id);
   if (!issues.excludedSponsorIds.length) return null;
-  const candidates = await repairSources(db, row);
-  if (!candidates.length) return null;
   const feed = (await context.feeds(db)).find((f) => f.id === row.feed_id)!;
+  const locale = deliveryLocale(feed.sandboxLocale, row.message);
+  const candidates = await repairSources(db, row, locale);
+  if (!candidates.length) return null;
   const scheduledAt =
     row.scheduled_at.getTime() > Date.now()
       ? row.scheduled_at.toISOString()
       : recurrenceTimes(feed, new Date())[0];
   if (!scheduledAt) return null;
-  let message = await composeSponsorshipContent(db, row.feed_id, candidates);
+  let message = await composeSponsorshipContent(
+    db,
+    row.feed_id,
+    candidates,
+    locale
+  );
   // Keep previously rendered credits for retained photographs. The delegated
   // edit still verifies the current rights and exact asset versions.
   const retainedIds = new Set(
@@ -60,6 +79,7 @@ export async function repairPreview(
           .map((source) => source.media.usage.credit)
       : [];
   if (
+    !locale &&
     row.media_id &&
     row.media_snapshot?.kind !== 'derived' &&
     row.media_snapshot &&
@@ -79,7 +99,12 @@ export async function repairPreview(
     )
       message += `\n\n${credit}`;
   }
-  if (!isValidPublicationMessage(message)) return null;
+  if (
+    !isValidPublicationMessage(message) ||
+    message.length > editorialBudget(locale)
+  )
+    return null;
+  message = publicationCopy(message, !!locale, locale);
   const original = (
     await db.query(
       'SELECT contribution_id FROM sponsor_publication_drafts WHERE batch_id=$1',
@@ -90,7 +115,7 @@ export async function repairPreview(
     id: c.contribution_id,
     name: c.name
   }));
-  return {
+  const proposal = {
     version: digest(
       JSON.stringify({
         v: row.version,
@@ -106,6 +131,7 @@ export async function repairPreview(
     removed: original.filter((id) => !sponsors.some((s) => s.id === id)),
     added: sponsors.filter((s) => !original.includes(s.id)).map((s) => s.id)
   };
+  return { proposal, candidates, locale };
 }
 
 export async function repair(
@@ -143,9 +169,9 @@ export async function repair(
       `SELECT c.id FROM fund_contributions c JOIN sponsor_publication_drafts d ON d.contribution_id=c.id WHERE d.batch_id=$1 OR (d.batch_id IS NULL AND d.feed_target=$2 AND d.channel=$3) ORDER BY c.id,d.id FOR UPDATE OF d,c`,
       [row.batch_id, ...row.feed_id.split(':')]
     );
-    const proposal = await repairPreview(context, id, db);
-    assert(proposal && proposal.version === version, 'VERSION_CONFLICT');
-    const candidates = await repairSources(db, row);
+    const plan = await planRepair(context, id, db);
+    assert(plan && plan.proposal.version === version, 'VERSION_CONFLICT');
+    const { proposal, candidates, locale } = plan;
     await db.query(
       "UPDATE sponsor_publication_drafts SET batch_id=NULL,slot_id=NULL,scheduled_at=NULL,status='draft',approved_at=NULL,updated_at=NOW() WHERE batch_id=$1",
       [row.batch_id]
@@ -160,7 +186,11 @@ export async function repair(
       [row.batch_id, proposal.scheduledAt]
     );
     assert(
-      await publicationMembershipFits(db, { batchId: row.batch_id! }),
+      await publicationMembershipFits(
+        db,
+        { batchId: row.batch_id! },
+        locale ?? null
+      ),
       'BATCH_CAPACITY_EXCEEDED'
     );
     const slotId = (
@@ -170,11 +200,13 @@ export async function repair(
       )
     ).rows[0]?.slot_id;
     assert(
-      !slotId || (await publicationMembershipFits(db, { slotId })),
+      !slotId ||
+        (await publicationMembershipFits(db, { slotId }, locale ?? null)),
       'SLOT_CAPACITY_EXCEEDED'
     );
     // Recompose from retained source facts; a media from an excluded sponsor is removed.
     const keepMedia =
+      !locale &&
       row.media_id &&
       (
         await db.query(
@@ -188,6 +220,7 @@ export async function repair(
         id,
         version: row.version,
         message: proposal.message,
+        ...(locale && { publicationLocale: locale }),
         scheduledAt: proposal.scheduledAt,
         mediaId: keepMedia ? row.media_id : null,
         ...(row.publication_format &&

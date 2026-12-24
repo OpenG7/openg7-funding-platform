@@ -114,8 +114,14 @@ L’accès de construction hors du dépôt est accordé seulement au checkout Pr
 explicitement choisi et validé; aucun accès global n’est accordé à Bake.
 Il construit seulement les images nécessaires à la session, puis affiche le délai
 jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus long.
-Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
-la sandbox n’exécute aucune purge globale.
+Après vérification de l’arrêt, le lanceur supprime les anciennes images sans tag
+et inutilisées portant le label Bake `org.openg7.admin-sandbox.project` de cette
+sandbox. `yarn 6` conserve les tags réutilisables. Pour `yarn test:e2e:sandbox`
+(`--verify`), le lanceur retire aussi les tags jetables de son graphe Bake.
+Il vérifie le label de projet et l’identifiant de chaque image et ignore celles
+qui restent liées à un conteneur, même arrêté. Un changement d’identifiant
+interrompt le nettoyage. Les images antérieures sans ce label, les volumes
+persistants et le cache partagé de Docker sont conservés.
 
 Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affiche
 l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en
@@ -144,11 +150,53 @@ habituelle, mais y affiche seulement la commande de lancement : les données
 fictives sont créées exclusivement dans le bac à sable séparé. Sa lampe indique
 uniquement la confirmation du paiement fictif, jamais la réussite des autres moteurs.
 
-Sur une carte de prestation, **Examiner la prestation** agrandit la turbine.
+Sélectionner une carte affiche le texte et les photos de la prestation dans
+la turbine. Les flèches du panneau changent de prestation, celles de la photo
+changent de visuel. Une photo à valider peut nécessiter une nouvelle association
+après sa revue. Le panneau permet aussi de modifier le texte social et de
+confirmer la prestation seule. **Examiner la prestation** agrandit la turbine.
 Les flèches parcourent les prestations du dossier. L’aperçu, le texte, les médias,
 les vérifications et l’horaire disponible restent accessibles pendant le suivi.
 La barre fixe permet de demander une correction, de refuser ou d’approuver le
 contenu. L’approbation ne réserve aucun créneau et n’autorise aucun envoi.
+
+Avec Cohere, **Approuver tout**, **Approuver la sélection** ou l’approbation
+individuelle dans la Turbine lance la recherche des créneaux manquants pour
+les prestations Facebook et LinkedIn approuvées. Cet appel peut être facturé.
+Les cartes passent de la file d’attente à **Transmission en cours**, puis au
+créneau proposé. La présentation Web reste indépendante. En cas de blocage,
+consultez le Calendrier AI avant de demander un autre créneau.
+
+**Présentation Web** reprend le nom et le résumé de la fiche Funding. Pour un
+paiement fictif admissible, la [préparation privée](contribution-activity.md)
+fonctionne par défaut sans démarrer la publication. Si le panneau indique que
+la préparation est arrêtée, vérifiez le réglage du moteur. Après une correction,
+utilisez **Actualiser** pour relire la version disponible. L’approbation
+individuelle du passage laisse la visibilité du site inchangée.
+
+Quand **Approuver tout** approuve la présentation Web, la Turbine sélectionne
+sa carte et demande de confirmer la publication si la fiche est privée et
+admissible. Vérifiez le commanditaire avant de confirmer. Annuler laisse la
+fiche privée et conserve les approbations. **Approuver la sélection** sous
+un filtre social ne concerne que les prestations du filtre.
+
+Pour publier la fiche plus tard dans l’annuaire de la Sandbox, sélectionnez
+**Présentation Web** dans le carrousel, puis **Publier la fiche sur le site**.
+Vérifiez le commanditaire dans la confirmation. Si le bouton est désactivé,
+consultez les motifs sous **Visibilité sur le site**. Une fois la visibilité
+confirmée par le serveur, **Voir l’annuaire** ouvre le répertoire des
+commanditaires. Cette action ne programme aucun envoi sur les réseaux sociaux.
+
+Avec Preflight dans la pile jetable, le propriétaire ou la session par jeton
+peut approuver une proposition Facebook ou LinkedIn directement dans le carrousel.
+**Approuver la prestation** enregistre le texte affiché et approuve ce passage.
+**Approuver tout** inclut les propositions et les brouillons admissibles de la
+commande. **Modifier le texte** puis **Enregistrer** permet de corriger une
+proposition et de la garder privée sans l’approuver. Ces actions sont possibles
+avant la première revue du commanditaire. L’API vérifie le paiement fictif, le consentement et l’état
+réel des prestations. Un refus, une restriction de modération ou un blocage
+enregistré reste applicable. La fiche garde son état de revue et la diffusion
+ses propres conditions. L’exception figure dans l’audit de chaque action.
 
 Selon l’étape, **Voir le calendrier** ouvre le créneau de la prestation et
 **Ouvrir l’envoi** présente uniquement un envoi simulé lié au dossier.
@@ -207,12 +255,14 @@ Le dépôt choisi doit contenir son `package.json` OpenG7 Preflight et son `Dock
 Le lanceur construit ce checkout
 sans le modifier et ajoute API, worker, identité signée locale et PostgreSQL privé
 Preflight au même projet.
-Le relais Funding `preflight-connector` est démarré avec le transport éditorial
-unifié, en pause (`PREFLIGHT_ENABLED=false`, `PREFLIGHT_CONTROL_ENABLED=true`).
-Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire choisit
-**Activer le connecteur**, puis confirme. Le serveur vérifie le signal du relais
-et l’accès OAuth avant d’enregistrer la décision auditée. Les approbations et les publications simulées
-restent des décisions explicites dans leurs écrans propriétaires. Le mode sans
+Le relais Funding `preflight-connector` démarre avec le transport éditorial
+unifié activé par défaut (`PREFLIGHT_ENABLED=true`, `PREFLIGHT_CONTROL_ENABLED=true`).
+Une décision déjà enregistrée dans la base du profil reste prioritaire.
+Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire peut
+suspendre ou réactiver le connecteur avec confirmation. Le serveur vérifie
+le signal du relais et l’accès OAuth lors de l’activation et audite la décision.
+Les approbations et les publications simulées restent des décisions explicites
+dans leurs écrans propriétaires. Le mode sans
 Preflight indique cette limite; il ne prétend pas que la préparation IA a fonctionné.
 
 Le même lancement ouvre automatiquement un agent runtime sur l’hôte, limité aux
@@ -249,14 +299,46 @@ ce dernier restent appliqués. Aucun repli vers un autre daemon n’est effectu�
 les contrôles de santé Preflight à la même recette navigateur. La recette confirme
 les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
 
-### Parcours guidé jusqu’aux deux diffusions individuelles simulées
+### Suivi du dossier
 
-Dans la turbine, créer une **commandite de 15 CAD**, avec consentement public.
+Dans la sandbox avec Preflight, **En direct** indique que le flux authentifié
+`GET /api/admin/sandbox-events` est ouvert. Nginx relaie ce chemin SSE à Traefik
+sur le réseau interne, sans port publié supplémentaire. Le navigateur relit son
+dossier avec ses droits habituels après le signal générique `changed`. Le flux
+ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
+
+Après les migrations applicatives, le lanceur installe les déclencheurs de
+[suivi des dossiers](../../tests/sandbox/001_stream.sql) et de
+[l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql)
+uniquement dans PostgreSQL `acceptance`. PostgreSQL signale les écritures
+validées des tables suivies, y compris celles des workers et du connecteur
+Preflight. Les panneaux de médias et de publication sont relus même si le
+résumé du paiement reste identique.
+Les onglets partagent une connexion `LISTEN` par processus API.
+Les notifications et les réponses HTTP d’écriture réussies sont regroupées
+sur 100 ms. Le flux accepte 32 connexions simultanées par processus.
+
+Chaque ouverture (`ready`) relit le dossier. Le renouvellement (`renew`) après
+20 secondes vérifie les droits et rattrape les changements manqués. En cas de
+coupure ou sans Preflight, **Actualisation périodique** indique une lecture
+toutes les cinq secondes. Masquer l’onglet suspend le suivi. **Actualiser**
+reste disponible.
+
+La recette `yarn 6 --verify` mesure dans deux onglets le délai entre
+l’horodatage d’envoi SMTP simulé et la relecture de son état après notification.
+Le seuil local est d’une seconde et suppose des horloges hôte et Docker alignées.
+
+### Parcours guidé et bilan de la commande
+
+Dans la turbine, créer une **commandite avec consentement public**. Le guide
+suit les prestations de texte de l’engagement enregistré. Par exemple, au
+palier de 10 CAD du catalogue par défaut, il suit un texte individuel Facebook,
+deux textes collectifs (Facebook et LinkedIn) et la présentation Web.
 Sous le circuit de traitement, **Scénarios de test** s’ouvre par défaut.
 Vous pouvez replier la section. Elle se replie au lancement du guide et
 s’ouvre à la mise en pause pour permettre la reprise. Son ouverture ne lance
 aucune opération.
-Si les deux créneaux individuels issus de Cohere sont déjà proposés ou réservés
+Si tous les créneaux sociaux issus de Cohere sont déjà proposés ou réservés
 pour ce dossier, choisir **Continuer la simulation**. Le guide réutilise les
 résultats existants. Cette autorisation ne permet pas de lancer une nouvelle
 préparation. **Autre créneau** demande une confirmation distincte avant une
@@ -269,25 +351,61 @@ s’arrête pour la revue du dossier. **Vérifier la fiche ici** rejoint la déc
 dans la même fenêtre Simulation. La personne examine le contenu dans le panneau
 de modération natif, sans chercher parmi les prestations de l’onglet Publication.
 
-Après revue, le guide observe ou demande la préparation Preflight. La personne
-examine les trois textes et adopte la proposition directement dans Simulation,
-avec les contrôles et la confirmation de l’Atelier natif. Si cette adoption change le texte
-source, une nouvelle revue du contenu est exigée par la politique native. Le guide
-attend ensuite le Calendrier AI. La personne confirme les deux créneaux individuels
-affichés un par un ou avec **Tout approuver**. Les créneaux collectifs
-conservent leur propre suivi dans les espaces complets; leur confirmation ne
-termine pas cette étape du guide. Une proposition prête ne suffit pas :
-sans réservation confirmée, Publications reste en attente. Le guide vérifie les
-destinations Facebook et LinkedIn OpenG7, permet leur préparation automatique et
-active le worker du bac à sable. Les nouvelles propositions assistées utilisent
-par défaut le flux continu de six minutes par destination. Les réservations
-et rendez-vous planifiés restent en place. Le planificateur crée les envois aux
-dates réservées. Chaque contenu, destination et
-date doit être examiné et autorisé avant envoi. Simulation présente un seul envoi
-à la fois, Facebook puis LinkedIn, avec son texte exact, sa destination et sa date.
-Une case propre à cet envoi et la modération native restent nécessaires; le passage
-à l’envoi suivant remet la confirmation à zéro. Les écrans complets restent
-accessibles depuis les liens secondaires du dossier.
+Après revue, le guide reconnaît les textes déjà approuvés pour chaque prestation
+restante. Si tous les textes sont validés, inutile d’adopter aussi la proposition
+Preflight dans l’Atelier. Une adoption qui change le texte source exige une
+nouvelle revue du contenu. L’adoption seule ne programme aucun envoi.
+
+Le Calendrier AI propose les créneaux individuels et collectifs. Choisissez
+**Approuver le créneau** sur la carte Facebook ou LinkedIn, vérifiez le compte
+et l’heure, puis **Réserver**. Cette action ne programme aucun envoi.
+Pour réserver plusieurs horaires, utilisez **Approuver tous les créneaux**
+au-dessus des cartes. Avec un filtre, **Approuver les créneaux visibles**
+se limite aux propositions affichées. Vérifiez le récapitulatif, puis choisissez
+**Réserver**. Chaque carte indique la progression et conserve son horaire confirmé.
+L’autorisation de diffusion reste séparée.
+**Voir les options du calendrier** donne accès à **Autre créneau** et, pour
+plusieurs propositions, à **Tout approuver**. Le guide vérifie les destinations
+simulées concernées, permet leur préparation automatique et active le worker
+du bac à sable pour les réservations confirmées. Dans le guide actif, chaque
+validation relance la lecture du dossier. Le guide vérifie chaque changement
+de réglage avant de passer au suivant. Les nouvelles propositions
+assistées utilisent par défaut le flux continu de six minutes par destination.
+Le planificateur conserve les réservations et les rendez-vous existants.
+
+Dans le bac à sable isolé, choisissez **Tout approuver** puis **Approuver et programmer**
+pour autoriser les diffusions simulées des créneaux affichés et effectivement réservés.
+Le propriétaire peut le faire avant ou après les validations humaines. Le moteur
+attend la revue du dossier et la validation des textes de chaque participant.
+Il applique les autorisations au premier rendu automatique correspondant au
+compte, à la prestation et à l’heure, dans la transaction de modération et de
+programmation habituelle. Un collectif exige un accord pour chacun de ses membres.
+Une modification manuelle du rendu ou un changement de créneau nécessite une
+nouvelle décision. Les anciennes réservations ne sont pas converties.
+
+Une révision de la fiche conserve les créneaux dont l’API confirme encore
+la validité pour chaque prestation. Le champ facultatif `sandboxDispatchRecorded`
+du reçu indique l’accord donné sur le créneau. Le guide le comptabilise pendant
+le regroupement, puis suit l’état de l’envoi dès sa création. Seul un reçu
+de diffusion augmente le nombre de publications simulées confirmées.
+
+Pour une réservation individuelle ou sans accord applicable, vérifiez le texte, le format,
+la destination et la date. Pour un collectif, vérifiez aussi le nombre de
+commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
+que les autres envois autorisés suivent leur horaire. **Individuelles** et
+**Regroupements** affichent séparément leur progression. Choisir une turbine
+filtre les cartes, les approbations groupées et les créneaux. **Toutes les
+prestations** rétablit la vue complète. Le guide conserve le décompte global,
+suit les réservations déjà confirmées et présente les brouillons individuels
+en premier. Il attend tous les reçus et les preuves Web exigées avant de
+terminer le parcours. Le guide présente un
+envoi à la fois sous les turbines. **Approuver et programmer** confirme le texte final, la
+destination et le créneau affichés pour ce seul envoi simulé. La modération
+vérifie la version du contenu et le moteur vérifie la version de l’envoi.
+Toute fiche de commanditaire encore en attente conserve sa revue distincte.
+La turbine concernée tourne lentement pendant l’attente du créneau autorisé,
+puis rapidement pendant l’envoi. Le moteur attend l’heure prévue et collecte
+le reçu sans autre confirmation si la version approuvée reste valide.
 
 Le checkout Preflight utilisé doit accepter les trois destinations du contrat
 éditorial Funding : site, Facebook et LinkedIn. Les textes sociaux restent limités
@@ -295,22 +413,20 @@ Le checkout Preflight utilisé doit accepter les trois destinations du contrat
 Un ancien contrat qui refuse LinkedIn bloque la préparation; le guide n’enlève
 pas silencieusement cette destination pour poursuivre.
 
-La coche verte du paiement indique sa confirmation par le serveur. Le circuit
-précise les actions attendues à chaque étape. Pendant le scénario et après sa
-réussite, le compteur sous la progression indique les diffusions simulées
-confirmées sur les deux attendues. Lorsqu’une validation est requise, le bouton
-du guide place le focus sur la décision à prendre dans la même fenêtre. Cette
-navigation ne valide rien. **Parcours et reçus** affiche le nombre d’étapes
-terminées et le pourcentage, même replié. Dépliez-le pour voir les sept étapes,
-l’étape en cours et les reçus disponibles. La pause reste accessible lorsque
-les instructions de lancement sont repliées.
+La coche verte confirme le paiement reçu par le serveur. **Parcours et reçus**
+affiche les étapes du scénario et le nombre de diffusions simulées confirmées
+sur le nombre de passages sociaux attendus. Le bouton du guide rejoint la
+prochaine décision dans la turbine sans la valider. Chaque passage social
+simulé exige son propre reçu. Si une présentation Web est prévue, autorisez
+sa visibilité après **Approuver tout** ou depuis la carte. Le guide attend la preuve de
+livraison de la fiche, y compris la durée convenue le cas échéant.
 
-L’étape de planification des sept étapes exige les deux réservations confirmées.
-Le scénario atteint 100 % seulement après deux livraisons
-individuelles en mode `mock`, finalisées avec leur référence fournisseur. Ce
-pourcentage reste distinct du parcours métier : publications collectives et
-visibilité du site ne sont pas réalisées par ce scénario, et les engagements
-sociaux ne deviennent pas `fulfilled` grâce à des preuves simulées.
+Le **Bilan de la commande** présente chaque prestation, ses horaires, ses
+références de preuve et les liens publics disponibles. Son taux de livraison
+compte uniquement les preuves qualifiées du dossier, hors prestations ajustées.
+Le scénario de simulation peut atteindre 100 % avec un taux de livraison
+inférieur. Les reçus simulés sont identifiés séparément et ne valident aucun
+engagement social réel.
 
 La pause arrête l’accompagnement, sans annuler les envois déjà autorisés. Fermer
 le panneau suspend ses prochaines actions; le retour reprend les lectures. Un
@@ -329,9 +445,11 @@ source, y compris son empreinte et les recours. Elle ne confère aucun nouveau
 droit : chaque mutation utilise son endpoint habituel et son contrôle propriétaire.
 
 `yarn 6 --verify` joue ce parcours avec de vraies API/DB/worker jetables et des
-clics explicites tenant lieu des décisions humaines de recette. Il exige les
-arrêts de revue/adoption/autorisation avant de vérifier les deux reçus simulés,
-puis nettoie sa pile. Sans Preflight, cette recette complémentaire est ignorée.
+clics explicites tenant lieu des décisions humaines de recette. Il vérifie la
+revue, l’adoption, la réservation et les autorisations. Pour la commande de
+15 CAD de cette recette, il contrôle que les deux reçus individuels laissent
+les deux collectifs et le Web en attente, puis nettoie sa pile. Sans Preflight,
+cette recette complémentaire est ignorée.
 
 1. Dans l'administration, ouvrir **Manette virtuelle · Essais**, puis la rubrique
    des paiements de test **Simuler un paiement réussi**.

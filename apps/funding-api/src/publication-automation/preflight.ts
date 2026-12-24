@@ -19,6 +19,7 @@ import {
 import { canonicalPublicationAccount } from './account-reservations.js';
 import { assertSponsorshipContent } from './content.js';
 import { assert, validateContent } from './policy.js';
+import { checkPublicationCopy } from './sandbox-publication.js';
 import { assertDeliveryModeration } from './moderation.js';
 import type { PublicationDispatchMedia } from './provider.js';
 import {
@@ -98,7 +99,16 @@ export async function ready(
       'SOURCE_CHANGED'
     );
   }
-  const visual = await resolvePublicationVisual(db, storage, row, lockSources);
+  const locale = checkPublicationCopy(row.message, !!feed.sandboxSignatures);
+  const visual = await resolvePublicationVisual(
+    db,
+    storage,
+    row,
+    lockSources,
+    false,
+    false,
+    locale
+  );
   assert(
     isDeepStrictEqual(visual.snapshot, row.media_snapshot),
     'MEDIA_CHANGED'

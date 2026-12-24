@@ -1,6 +1,7 @@
 import type {
   AdminEmailQueueResponse,
   AdminEmailQueueMessageRecord,
+  AdminEmailQueueMessageStatus,
   AdminEmailDeliveryReconcileRequest,
   AdminEmailQueueRetryRequest,
   AdminEmailQueueRetryResult,
@@ -28,6 +29,7 @@ export class FundingAdminOperationsClient {
   ): Promise<{
     run: import('@openg7/funding-core').AdminStripeBackfillRun | null;
   }> {
+    const current = this.session.captureSession();
     const response = await this.session.requestAdminJson(
       `/admin/stripe-backfill${id ? '?' + new URLSearchParams({ id }) : ''}`,
       {
@@ -40,7 +42,7 @@ export class FundingAdminOperationsClient {
       }
     );
     if (!response.ok) {
-      if (response.status === 401) this.clearAdminSession();
+      if (response.status === 401 && current()) this.clearAdminSession();
       const body = (await response.json().catch(() => ({}))) as {
         code?: string;
       };
@@ -59,6 +61,7 @@ export class FundingAdminOperationsClient {
     | import('@openg7/funding-core').AdminBackupsResponse
     | import('@openg7/funding-core').AdminDatabaseBackup
   > {
+    const current = this.session.captureSession();
     const response = await this.session.requestAdminJson(
       `/admin/backups${requestId ? '?requestId=' + encodeURIComponent(requestId) : ''}`,
       {
@@ -70,7 +73,7 @@ export class FundingAdminOperationsClient {
       }
     );
     if (!response.ok) {
-      if (response.status === 401) this.clearAdminSession();
+      if (response.status === 401 && current()) this.clearAdminSession();
       const body = (await response.json().catch(() => ({}))) as {
         code?: string;
       };
@@ -84,6 +87,7 @@ export class FundingAdminOperationsClient {
   }
 
   async getSetupStatus(token: string): Promise<AdminSetupStatusResponse> {
+    const current = this.session.captureSession(token);
     const response = await this.session.requestAdminJson(
       '/admin/setup-status',
       {
@@ -93,7 +97,7 @@ export class FundingAdminOperationsClient {
     );
 
     if (!response.ok) {
-      await this.session.accessError(response);
+      await this.session.accessError(response, current);
     }
 
     return (await response.json()) as AdminSetupStatusResponse;
@@ -103,6 +107,7 @@ export class FundingAdminOperationsClient {
     token: string,
     payload: AdminEmailTestRequest
   ): Promise<AdminEmailTestResult> {
+    const current = this.session.captureSession(token);
     const response = await this.session.requestAdminJson('/admin/email/test', {
       auth: { token },
       method: 'POST',
@@ -111,7 +116,7 @@ export class FundingAdminOperationsClient {
     });
 
     if (!response.ok) {
-      await this.session.accessError(response);
+      await this.session.accessError(response, current);
     }
 
     return (await response.json()) as AdminEmailTestResult;
@@ -121,22 +126,29 @@ export class FundingAdminOperationsClient {
     token: string,
     requestId: string
   ): Promise<AdminEmailTestResult> {
+    const current = this.session.captureSession(token);
     const response = await this.session.requestAdminJson(
       `/admin/email/test?requestId=${encodeURIComponent(requestId)}`,
       {
         auth: { token }
       }
     );
-    if (!response.ok) await this.session.accessError(response);
+    if (!response.ok) await this.session.accessError(response, current);
     return response.json();
   }
 
   async getEmailQueue(
     token: string,
-    id?: string
+    id?: string,
+    status?: AdminEmailQueueMessageStatus
   ): Promise<AdminEmailQueueResponse> {
+    const query = id
+      ? '?messageId=' + encodeURIComponent(id)
+      : status
+        ? '?status=' + status
+        : '';
     const response = await this.session.requestAdminJson(
-      `/admin/email-queue${id ? '?messageId=' + encodeURIComponent(id) : ''}`,
+      `/admin/email-queue${query}`,
       {
         auth: { token },
         method: 'GET'
@@ -189,6 +201,7 @@ export class FundingAdminOperationsClient {
     updated: boolean;
     message: AdminEmailQueueMessageRecord | null;
   }> {
+    const current = this.session.captureSession(token);
     const response = await this.session.requestAdminJson(
       '/admin/email-queue/reconcile',
       {
@@ -198,7 +211,7 @@ export class FundingAdminOperationsClient {
         body: payload
       }
     );
-    if (!response.ok) await this.session.accessError(response);
+    if (!response.ok) await this.session.accessError(response, current);
     return response.json();
   }
 }

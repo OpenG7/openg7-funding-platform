@@ -215,6 +215,7 @@ async function fixtures(
     saveStatus: 200,
     saveGate: null as Promise<void> | null,
     applyBeforeSaveFailure: false,
+    loseDecisionResponse: false,
     signedIn: true
   };
   const report = () => {
@@ -480,6 +481,7 @@ async function fixtures(
           history: [...previous.history, decision]
         };
         report();
+        if (state.loseDecisionResponse) return route.abort();
         return route.fulfill({ json: state.receipts[index] });
       }
       return route.fulfill({ status: 405, json: {} });
@@ -1119,4 +1121,34 @@ test('starting a new session after finishing keeps the old activity separate wit
     )
   ).toBe(true);
   expect(saves(state)).toHaveLength(0);
+});
+
+test('reconciling a lost approval after a revision reports only the changed source', async ({
+  page
+}) => {
+  const state = await fixtures(page);
+  state.loseDecisionResponse = true;
+  await begin(page);
+  await hook(page, 'examination-approve').click();
+  await hook(page, 'confirm-action').click();
+  const reconcile = hook(page, 'work-session-reconcile');
+  await expect(reconcile).toBeVisible();
+  expect(state.receipts[0]!.history).toHaveLength(1);
+  state.receipts[0] = {
+    ...state.receipts[0]!,
+    version: 'c'.repeat(64),
+    contentVersion: 'd'.repeat(64),
+    status: 'review_required',
+    decision: null,
+    canApprove: true,
+    canDecide: true
+  };
+  await reconcile.click();
+  await expect(
+    page.getByText(/La version ou la décision a changé/)
+  ).toBeVisible();
+  await expect(page.getByText(/Décision enregistrée/)).toHaveCount(0);
+  expect(
+    state.writes.filter((item) => item.path === preparation + '/decision')
+  ).toHaveLength(1);
 });

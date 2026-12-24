@@ -16,6 +16,7 @@ const operatorActions = new Set([
   '/admin/automatic-runs/preparation/approve',
   '/admin/sponsorships/preparation/approve',
   '/admin/sponsorships/preparation/service/decision',
+  '/admin/sponsorships/preparation/service/approve-all',
   '/admin/sponsorships/preparation/service/save-draft',
   '/admin/sponsorships/publication-workshop/prepare',
   '/admin/sponsorships/publication-workshop/adopt',

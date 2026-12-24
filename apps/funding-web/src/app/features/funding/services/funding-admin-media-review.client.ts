@@ -128,13 +128,20 @@ export class FundingAdminMediaReviewClient {
     }
     return response.json() as Promise<SponsorMediaUploadResult>;
   }
-  async thumbnail(assetId: string, expectedVersion?: string): Promise<Blob> {
+  thumbnail(assetId: string, expectedVersion?: string): Promise<Blob> {
+    return this.preview(assetId, expectedVersion, true);
+  }
+  async preview(
+    assetId: string,
+    expectedVersion?: string,
+    thumbnail = false
+  ): Promise<Blob> {
     const response = await this.session.requestAdminJson(
       '/admin/sponsorships/media/content/' +
         encodeURIComponent(assetId) +
         '?' +
         new URLSearchParams({
-          variant: 'thumbnail',
+          ...(thumbnail ? { variant: 'thumbnail' } : {}),
           ...(expectedVersion !== undefined ? { expectedVersion } : {})
         }),
       { auth: 'saved', cache: 'no-store', headers: { Accept: 'image/webp' } }

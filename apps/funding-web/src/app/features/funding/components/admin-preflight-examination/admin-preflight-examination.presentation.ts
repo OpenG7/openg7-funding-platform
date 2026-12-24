@@ -3,6 +3,8 @@ import type {
   AdminServicePreparationReceipt
 } from '@openg7/funding-core';
 
+import type { SandboxControl } from '../../models/sandbox-workshop.js';
+
 export type PreflightExaminationTranslate = (key: string) => string;
 
 export type PreflightApprovalGuidance =
@@ -90,6 +92,8 @@ const knownBlockers = [
   'prepared_media_stale',
   'prepared_media_unavailable',
   'service_draft_missing',
+  'website_draft_outdated',
+  'recognition_hidden',
   'obligation_blocked',
   'service_closed'
 ] as const;
@@ -112,8 +116,35 @@ export function preflightCheckState(
 
 export function preflightBlockerLabel(
   translate: PreflightExaminationTranslate,
-  code: string
+  code: string,
+  receipt?: AdminServicePreparationReceipt | null
 ): string {
+  if (
+    code === 'service_draft_missing' &&
+    receipt?.service.channel === 'website'
+  ) {
+    const { service, siblings, dossier } = receipt;
+    if (
+      siblings.some(
+        (other) =>
+          other.channel === 'website' &&
+          other.target === service.target &&
+          other.ordinal < service.ordinal &&
+          !['fulfilled', 'adjusted'].includes(other.obligationState)
+      )
+    )
+      return translate('blockerReasons.website_previous');
+    switch (dossier?.websitePreparationState) {
+      case 'worker_stopped':
+        return translate('blockerReasons.website_stopped');
+      case 'unavailable':
+        return translate('blockerReasons.website_unavailable');
+      case 'ineligible':
+        return translate('blockerReasons.website_ineligible');
+      default:
+        return translate('blockerReasons.website_pending');
+    }
+  }
   if (knownBlockers.includes(code as (typeof knownBlockers)[number]))
     return translate('blockerReasons.' + code);
   const family = /payment|refund/.test(code)
@@ -196,4 +227,121 @@ export function blockerOwnerCode(code: string): string {
   if (code === 'obligation_blocked' || code === 'service_closed')
     return 'accepted_offer';
   return code;
+}
+
+export function preflightControl(
+  code: string,
+  website: boolean
+): SandboxControl | null {
+  if (
+    code === 'sponsor_review_required' ||
+    code === 'moderation_review_required'
+  )
+    return 'review';
+  if (
+    code === 'commitment_needs_confirmation' ||
+    code === 'obligation_unverified'
+  )
+    return 'agreement';
+  switch (guidedCheckKey(blockerOwnerCode(code))) {
+    case 'dossierReview':
+      return 'review';
+    case 'media':
+      return 'media';
+    case 'identity':
+      return 'identity';
+    case 'payment':
+      return 'payment';
+    case 'agreement':
+      return 'agreement';
+    case 'draft':
+    case 'textReview':
+      return website ? 'website' : null;
+    case 'content':
+      return 'website';
+    default:
+      return null;
+  }
+}
+
+export type InterventionAction =
+  SandboxControl | 'consent' | 'textReview' | 'workshop' | 'text' | 'details';
+
+export interface Intervention {
+  action: InterventionAction;
+  codes: string[];
+  checks: AdminPreparationCheck[];
+}
+
+/** Group by the in-room action, preserving every original reason and check. */
+export function preflightInterventions(
+  receipt: AdminServicePreparationReceipt,
+  blockers: readonly string[]
+) {
+  const website = receipt.service.channel === 'website';
+  const groups = new Map<InterventionAction, Intervention>();
+  function add(action: InterventionAction, code: string): void {
+    const group = groups.get(action);
+    if (group) group.codes.push(code);
+    else groups.set(action, { action, codes: [code], checks: [] });
+  }
+  const missing = (code: string) =>
+    receipt.checks.some(
+      (check) => check.code === code && check.state === 'missing'
+    );
+  for (const code of new Set(blockers)) {
+    // Funding can report one moderation blocker for two distinct reviews.
+    if (
+      code === 'moderation_review_required' &&
+      receipt.draft?.kind === 'publication' &&
+      missing('draft_moderation_review')
+    ) {
+      add('textReview', code);
+      if (!missing('moderation_review')) continue;
+    }
+    if (code === 'public_consent_missing') add('consent', code);
+    else if (
+      code === 'service_draft_missing' ||
+      code === 'service_draft_ambiguous'
+    )
+      add(website ? 'website' : 'workshop', code);
+    else if (code === 'publication_draft_incomplete')
+      add(website ? 'website' : 'text', code);
+    else add(preflightControl(code, website) ?? 'details', code);
+  }
+  const remaining = receipt.checks.filter((check) => {
+    if (check.state !== 'missing') return true;
+    const key = guidedCheckKey(check.code);
+    const action =
+      key === 'consent'
+        ? 'consent'
+        : !website && key === 'textReview'
+          ? 'textReview'
+          : !website && key === 'draft'
+            ? 'workshop'
+            : preflightControl(check.code, website);
+    const group = action && groups.get(action);
+    if (!group) return true;
+    group.checks.push(check);
+    return false;
+  });
+  const order: InterventionAction[] = [
+    'identity',
+    'website',
+    'payment',
+    'consent',
+    'media',
+    'review',
+    'agreement',
+    'workshop',
+    'text',
+    'textReview',
+    'details'
+  ];
+  return {
+    groups: [...groups.values()].sort(
+      (a, b) => order.indexOf(a.action) - order.indexOf(b.action)
+    ),
+    remaining
+  };
 }

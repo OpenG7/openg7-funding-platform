@@ -25,11 +25,9 @@ Sponsor-side locks remain enforced. Public media uses `Cache-Control: no-store`;
 downloaded copies cannot be revoked. See the
 [media recipe](../sponsorship-e2e-coverage.md#recette-navigateur--retrait-et-remplacement-de-médias-approuvés).
 
-Admin dashboard: `/admin/fundraiser`.
-
-`/admin/login`: production requires OIDC/MFA and revocable HttpOnly sessions.
-Local/test token mode exchanges `FUNDING_ADMIN_TOKEN` at `POST /api/admin/session`;
-other routes refuse the root secret. API authorization remains authoritative.
+`/admin/login` requires OIDC/MFA and revocable HttpOnly sessions in production.
+Only local/test `POST /api/admin/session` accepts `FUNDING_ADMIN_TOKEN`.
+The API enforces access.
 
 Session, sponsorship review/publication and draft/slot/batch mutations
 require JSON objects. `null`, arrays or primitives return `400` before provider,
@@ -44,13 +42,14 @@ OIDC owners manage roles/accounts/sessions; confirmed account changes revoke
 sessions and protect the last owner. Token mode has no named accounts.
 Alerts remain opt-in (`yarn operations:watch` or Compose).
 
-`yarn test:ui:admin` uses synthetic APIs without DB.
-`GET /api/admin/attention` serves `/admin/fundraiser/attention` with pagination,
-URL filters, exact record links and a [dossier count](admin-automatic-runs.md#pending-dossiers).
-`GET /api/admin/assistant/context` accepts
-optional `sponsorshipId`. [Information requests](assistant-information-receipts.md)
-require a reviewed preview, confirmation and UUID; exact receipts reconcile lost
-responses without resending.
+`GET /api/admin/attention` supports URL filters, paging, exact links and a
+[dossier count](admin-automatic-runs.md#pending-dossiers).
+`GET /api/admin/assistant/context` accepts optional `sponsorshipId` or
+`?view=conversation` for `conversationMode` alone. Audited
+`GET /api/admin/assistant/summary?view=financial` returns `generatedAt` and
+`financialSummary`. Both views reject extra parameters.
+[Information requests](assistant-information-receipts.md) require preview,
+confirmation and UUID. Recover lost responses by receipt.
 
 `GET /api/admin/sponsorships/progress?sponsorshipId=<uuid>`: dossier progress.
 [Commitments](sponsorship-commitments.md) define recorded offers and owner actions.
@@ -64,16 +63,16 @@ current timing version, reason and exact obligation confirmation. Duration
 closure also requires its start observation and confirmed continuity evidence.
 Commitment reads expose timing. Scope, schema, interruptions and retries:
 [timing contract](sponsorship-obligation-timing.md).
-Protected cockpit reads: `/api/admin/cockpit/{metrics,activity,systems,journeys}`.
-Amounts use integer minor units per currency; missing fees leave net unavailable.
-Checks expire and send no email or test files. Stripe's optional `connection`
-is independent of webhooks. Journeys include six dated chains and steps;
-[evidence and states](../operations/admin-setup.md#état-des-parcours).
+Protected `/api/admin/cockpit/{metrics,activity,systems,journeys}` reads use
+minor units per currency. Missing fees leave net unavailable. Checks expire
+and send nothing. Stripe `connection` is independent of webhooks.
+Six dated journeys have [evidence and states](../operations/admin-setup.md#état-des-parcours).
 `POST /api/admin/search` uses private JSON, grouped results and bounded pagination;
 terms stay out of URLs/storage. Exact IDs precede list limits;
 invoice/publication pages reload on target changes. Drawers protect private
 previews and require confirmations; Stripe inspection excludes raw webhooks.
-Dashboard `data_available=false` means no PostgreSQL.
+Dashboard `data_available=false` means no PostgreSQL. `/admin/fundraiser`
+uses `?view=overview` to omit `recent_contributions`.
 
 ```text
 GET /api/admin/dashboard
@@ -122,8 +121,8 @@ GET /api/admin/sponsorship-credit-notes/pdf?creditNoteId=<uuid>
 POST /api/admin/sponsorship-credit-notes/resend
 ```
 
-The dashboard summarizes funds, reviews, feed and Stripe errors. Contributions
-support type/payment/consent filters and search.
+The dashboard covers funds, reviews, feeds and Stripe errors. Filter or search
+contributions by type, payment and consent.
 See [expense creation receipts](expense-creation-receipts.md).
 Scalar totals for contributions, invoices/credit notes, expenses and the legacy
 dashboard reject mixed currencies: `409 ADMIN_FINANCIAL_CURRENCY_CONFLICT`, without
@@ -133,25 +132,27 @@ retain their individual amounts/currencies.
 The [private CSV export](../operations/private-contributions-export.md) requires
 owner access and a confirmed, versioned selection. Expenses manage `fund_allocations`;
 see the [confirmation, version and amount contract](../funding-transparency.md#allocations-publiées-et-réalisations).
-Publications generate and moderate drafts for approved sponsorships;
-audit lists recent sensitive admin actions.
+Publications manage approved sponsors’ drafts. Audit lists 100 actions or one `entryId`.
 
-Owner-only `/admin/fundraiser/setup` uses cockpit observations and [idempotent SMTP tests](../email-smtp.md#admin-configuration-test).
-`GET /api/admin/setup-status` adds optional `identity`: `mode=oidc|token`, nullable
+Owners use `/admin/fundraiser/setup` for cockpit checks and [SMTP tests](../email-smtp.md#admin-configuration-test).
+`GET /api/admin/setup-status` may return `identity` with `mode=oidc|token`, nullable
 `issuer`/`callback_url`, booleans `client_id_configured`, `client_secret_configured`,
 `owner_bootstrap_configured`, `private_data_encryption_configured`, and `mfa_policy=amr|acr`.
-No secrets/subjects/claims; presence does not prove provider/MFA validity. Missing
-identity stays unknown; bootstrap=false allows existing owners. See [guided setup](../operations/admin-setup.md#guidage-oidc).
+No secrets, subjects, claims or MFA/health guarantees. Missing means unknown.
+Existing owners need no [bootstrap](../operations/admin-setup.md#guidage-oidc).
 
-`/admin/fundraiser/email-queue` lists queued, sending, sent, failed and `uncertain`
-messages. Uncertain delivery blocks automatic sends and ordinary retry
-(`409 EMAIL_DELIVERY_RECONCILIATION_REQUIRED`). Migration 033 is required.
-Manual retry accepts `{messageId, requestId?}`; new clients reuse their UUID after
-an unresolved response. The response includes `requestId` and `replayed`.
-Intent and claim commit before SMTP; a replay never sends again. Request reuse
-for a different actor/target returns `409 EMAIL_RETRY_REQUEST_CONFLICT`;
-unavailable finalization returns `503 EMAIL_RETRY_RESULT_UNAVAILABLE` with the
-intent retained for recovery. See [SMTP retry and evidence](../email-smtp.md).
+Setup `email.failed_count` excludes uncertain deliveries if `email.uncertain_count` exists.
+`/admin/fundraiser/email-queue` uses `GET /api/admin/email-queue`.
+It filters by `messageId` or `status` (queued, sending,
+sent, failed, uncertain) before limiting to 150 recent rows. Totals stay global.
+Invalid, repeated or combined status filters return 400.
+Uncertain delivery (migration 033) blocks automatic and manual retries
+(`409 EMAIL_DELIVERY_RECONCILIATION_REQUIRED`).
+Retry `{messageId, requestId?}` returns `requestId` and `replayed`.
+Reuse the UUID after a lost response. Intent and claim commit before SMTP.
+Replay never resends. Changed actor/target yields `409 EMAIL_RETRY_REQUEST_CONFLICT`.
+Failed finalization preserves intent for [recovery](../email-smtp.md)
+(`503 EMAIL_RETRY_RESULT_UNAVAILABLE`).
 Operators/owners reconcile evidence through `POST /api/admin/email-queue/reconcile`
 (also `/admin`): JSON `messageId` (UUID), `expectedUpdatedAt` (exact GET version),
 `confirmation=messageId`, `outcome=sent|not_sent` and non-secret `evidenceReference`
@@ -193,7 +194,7 @@ Private APIs: [connector](preflight-connector.md), [workshop](publication-worksh
 
 ## Sponsorship review admin
 
-Review at `/admin/fundraiser/sponsors`. Private endpoints:
+Private routes for `/admin/fundraiser/sponsors`
 
 ```text
 GET /api/admin/sponsorships
@@ -207,7 +208,9 @@ POST /api/admin/sponsorships/refund
 POST /api/admin/sponsorships/publication
 ```
 
-See [documented consent](sponsorship-public-consent.md).
+GET with `view=list` omits the legacy `sponsorships` alias of `items`.
+`view=candidates` pages eligible IDs, companies, targets and channels for draft
+preparation. See [documented consent](sponsorship-public-consent.md).
 
 Local/test `token`: `Authorization: Bearer <sessionToken>` after login.
 Anonymous/root-secret requests are refused. OIDC requires cookies,
@@ -216,8 +219,7 @@ See [authentication rules](../operations/admin-identity-and-alerts.md).
 
 See [agreement assistance](preparation-assistance.md).
 
-The sponsorship publication endpoint prepares the public sponsor profile and
-records feed placement metadata:
+The publication endpoint prepares the public profile and records feed metadata.
 
 - public slug and short public summary
 - feed target: `openg7` or `openg20`
@@ -260,11 +262,9 @@ marks full refund only at the original amount. The form defaults to that amount;
 Stripe enforces the refundable remainder. See the
 [isolated refund recipe](../payment-trust-validation.md#recette-des-remboursements-et-avoirs)
 for the tested cases and limitations.
-The sponsor detail panel also includes an "Historique & audit" tab that merges
-the sponsorship timeline with recent `admin_audit_log` entries for that
-specific sponsorship, including the recorded admin actor. A dedicated
-"Remboursements" tab summarizes the current refund workflow, dated milestones,
-Stripe refund id, notes/errors, and refund-related admin audit entries.
+“Historique & audit” combines the dossier timeline with recent admin audit entries
+and actors. “Remboursements” shows refund status, dates, Stripe ID, notes,
+errors and audit entries.
 
 Compatibility endpoint `POST /api/admin/sponsorships/logo` accepts PNG/JPEG/WebP after MIME/signature
 validation, stores files outside the bundle in local or OVH private storage,

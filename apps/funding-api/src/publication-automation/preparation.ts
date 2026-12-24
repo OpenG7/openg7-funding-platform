@@ -30,6 +30,11 @@ import {
   type PublicationPlanningContext
 } from './context.js';
 import { composeSponsorshipContent } from './content.js';
+import {
+  editorialBudget,
+  publicationCopy,
+  sandboxVisual
+} from './sandbox-publication.js';
 import { lockPublicationPlanningFeed } from './planning-lock.js';
 import {
   preparationMaterializationScopeSql,
@@ -107,6 +112,7 @@ export async function prepare(
     const feeds = await context.feeds(db);
     const feed = feeds.find((f) => f.id === feedId)!;
     assert(feed, 'INVALID_FEED', 400);
+    const budget = editorialBudget(feed.sandboxLocale);
     const candidateScope = preparationMaterializationScopeSql;
     // Lock delivery authority before source contributions, like term adjustments.
     // Creation then uses only this locked set and rereads current terms after a wait.
@@ -261,9 +267,11 @@ export async function prepare(
           db,
           target!,
           channel!,
-          PREPARATION_SCAN_LIMIT
+          PREPARATION_SCAN_LIMIT,
+          feed.sandboxLocale
         )) {
           const individual = selectPublicationRecognitionSources({
+            budget,
             existingSources: [],
             candidates: [recognitionSource(candidate)],
             capacity: 1
@@ -333,6 +341,7 @@ export async function prepare(
           );
           if (!capability.available) return false;
           const compatible = selectPublicationRecognitionSources({
+            budget,
             existingSources: [],
             candidates: dateCandidates
               .filter(
@@ -362,6 +371,7 @@ export async function prepare(
           !participantIds.has(candidate.contribution_id)
       );
       const selection = selectPublicationRecognitionSources({
+        budget,
         existingSources: members.map(recognitionSource),
         candidates: formatCandidates.map(recognitionSource),
         capacity: capability.requiresSingleSponsor ? 1 : batch.capacity
@@ -398,15 +408,23 @@ export async function prepare(
         if (existingIds.has(retained.id)) continue;
         const candidate = byId.get(retained.id)!;
         if (
-          !(await publicationMembershipFits(db, {
-            batchId: batch.id,
-            draftIds: [candidate.id]
-          })) ||
-          (batch.slot_id &&
-            !(await publicationMembershipFits(db, {
-              slotId: batch.slot_id,
+          !(await publicationMembershipFits(
+            db,
+            {
+              batchId: batch.id,
               draftIds: [candidate.id]
-            })))
+            },
+            feed.sandboxLocale ?? null
+          )) ||
+          (batch.slot_id &&
+            !(await publicationMembershipFits(
+              db,
+              {
+                slotId: batch.slot_id,
+                draftIds: [candidate.id]
+              },
+              feed.sandboxLocale ?? null
+            )))
         ) {
           continue;
         }
@@ -434,10 +452,30 @@ export async function prepare(
       if (job) {
         try {
           const sources = await loadSources(db, batch.id, feedId, true);
-          const message = await composeSponsorshipContent(db, feedId, sources);
-          validateContent(message, date);
           const c = feedConfig(feedId, context.env);
+          const editorial = await composeSponsorshipContent(
+            db,
+            feedId,
+            sources,
+            c.config.sandboxLocale
+          );
+          const message = publicationCopy(
+            editorial,
+            c.sandbox,
+            c.config.sandboxLocale
+          );
+          validateContent(message, date);
+          const textFormat =
+            format === 'individual_text' || format === 'collective_text';
+          const trialImage = textFormat ? c.config.sandboxLocale : undefined;
+          const savedTrialImage =
+            textFormat && job.media_snapshot?.kind === 'derived'
+              ? job.media_snapshot.sandboxLocale
+              : undefined;
+          const updateVisual = trialImage !== savedTrialImage;
+          if (trialImage) assert(!job.media_id, 'FORMAT_COMMITMENT_MISMATCH');
           if (
+            updateVisual ||
             !sourceEqual(sources, job.source_snapshot) ||
             message !== job.message ||
             canonicalPublicationAccount(job).accountId !==
@@ -447,14 +485,21 @@ export async function prepare(
               }).accountId ||
             job.mode !== c.config.mode
           ) {
+            const media =
+              updateVisual && trialImage
+                ? (await sandboxVisual(job, trialImage)).snapshot
+                : null;
             await db.query(
-              `UPDATE publication_deliveries SET message=$2,source_snapshot=$3::jsonb,account_id=$4,mode=$5,version=version+1,updated_at=NOW() WHERE id=$1`,
+              `UPDATE publication_deliveries SET message=$2,source_snapshot=$3::jsonb,account_id=$4,mode=$5,
+                ${updateVisual ? 'media_snapshot=$6::jsonb,provider_media_id=NULL,' : ''}
+                version=version+1,updated_at=NOW() WHERE id=$1`,
               [
                 job.id,
                 message,
                 JSON.stringify(sources),
                 c.accountId,
-                c.config.mode
+                c.config.mode,
+                ...(updateVisual ? [media ? JSON.stringify(media) : null] : [])
               ]
             );
             await audit(db, actor, 'refresh_proposal', job.id);

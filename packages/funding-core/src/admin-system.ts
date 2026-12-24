@@ -47,6 +47,8 @@ export interface AdminSetupStatusResponse {
     readonly sending_count: number;
     readonly sent_count: number;
     readonly failed_count: number;
+    /** Absent on older servers whose failed_count included uncertain deliveries. */
+    readonly uncertain_count?: number;
     readonly last_failed_at: string | null;
     readonly last_error: string | null;
   };

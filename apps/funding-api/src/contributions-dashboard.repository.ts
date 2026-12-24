@@ -1,4 +1,7 @@
-import type { AdminDashboardResponse } from '@openg7/funding-core';
+import type {
+  AdminDashboardResponse,
+  AdminDashboardOverview
+} from '@openg7/funding-core';
 import type { Pool } from 'pg';
 
 import {
@@ -118,21 +121,19 @@ const getAdminStripeEventSummary = async (
   };
 };
 
-export const getAdminDashboard = async (
+export const getAdminDashboardOverview = async (
   pool: Pool | null
-): Promise<AdminDashboardResponse> => {
+): Promise<AdminDashboardOverview> => {
   const [
     { summary, lastUpdatedAt },
     sponsorshipReview,
     feedPublication,
-    stripeEvents,
-    recentContributions
+    stripeEvents
   ] = await Promise.all([
     getAdminContributionsSummary(pool),
     getAdminSponsorshipReviewSummary(pool),
     getAdminFeedPublicationSummary(pool),
-    getAdminStripeEventSummary(pool),
-    listRecentAdminContributions(pool, 8)
+    getAdminStripeEventSummary(pool)
   ]);
 
   const currentAvailableEstimate = Number(
@@ -158,7 +159,17 @@ export const getAdminDashboard = async (
     sponsorship_review: sponsorshipReview,
     feed_publication: feedPublication,
     stripe_events: stripeEvents,
-    recent_contributions: recentContributions,
     last_updated_at: lastUpdatedAt
   };
+};
+
+/** Legacy repository callers explicitly requesting private contribution records. */
+export const getAdminDashboard = async (
+  pool: Pool | null
+): Promise<AdminDashboardResponse> => {
+  const [overview, recentContributions] = await Promise.all([
+    getAdminDashboardOverview(pool),
+    listRecentAdminContributions(pool, 8)
+  ]);
+  return { ...overview, recent_contributions: recentContributions };
 };

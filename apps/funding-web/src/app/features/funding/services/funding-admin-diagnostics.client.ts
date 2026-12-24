@@ -7,7 +7,7 @@ import type {
   AdminCockpitSystems,
   AdminPlatformJourneys,
   AdminAuditLogResponse,
-  AdminDashboardResponse
+  AdminDashboardOverview
 } from '@openg7/funding-core';
 
 import {
@@ -20,11 +20,14 @@ import { errorDetailsFromResponse } from './funding-admin-response.js';
 export class FundingAdminDiagnosticsClient {
   constructor(private readonly session: FundingAdminSession) {}
 
-  async getDashboard(token: string): Promise<AdminDashboardResponse> {
-    const response = await this.session.requestAdminJson('/admin/dashboard', {
-      auth: { token },
-      method: 'GET'
-    });
+  async getDashboard(token: string): Promise<AdminDashboardOverview> {
+    const response = await this.session.requestAdminJson(
+      '/admin/dashboard?view=overview',
+      {
+        auth: { token },
+        method: 'GET'
+      }
+    );
     if (!response.ok) {
       const { code } =
         response.status === 409 ? await errorDetailsFromResponse(response) : {};
@@ -73,6 +76,7 @@ export class FundingAdminDiagnosticsClient {
     signal: AbortSignal
   ): Promise<AdminSearchResponse> {
     const response = await this.session.requestAdminJson('/admin/search', {
+      consultation: true,
       auth: { token },
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -95,7 +99,10 @@ export class FundingAdminDiagnosticsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin audit log could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin audit log could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminAuditLogResponse;

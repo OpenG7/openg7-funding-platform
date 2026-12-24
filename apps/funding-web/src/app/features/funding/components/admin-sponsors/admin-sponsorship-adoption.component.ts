@@ -37,7 +37,7 @@ export class AdminSponsorshipAdoptionComponent {
   readonly c = new AdminSponsorshipAdoptionController({
     canOwn: () => this.canOwn(),
     destroyed: () => this.destroy.destroyed,
-    identity: () => this.identityKey(),
+    identity: () => this.admin.identityKey(),
     preview: (size, cursor) =>
       this.admin.sponsorshipCommitmentAdoptionPreview(size, cursor),
     unauthorized: async () => {
@@ -50,15 +50,10 @@ export class AdminSponsorshipAdoptionComponent {
 
   constructor() {
     effect(() => {
-      this.identityKey();
+      this.admin.identityKey();
       this.canOwn();
       untracked(() => this.c.reset());
     });
-  }
-
-  private identityKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'owner'}`;
   }
 
   setPageSize(event: Event): void {

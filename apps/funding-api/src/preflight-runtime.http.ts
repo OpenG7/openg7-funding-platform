@@ -166,6 +166,7 @@ export function createPreflightRuntimeHttpHandler(
         return true;
       }
     }
+    let dispatched = false;
     try {
       const target = new URL(config.url);
       target.search = url.search;
@@ -199,6 +200,7 @@ export function createPreflightRuntimeHttpHandler(
           send(409, 'PREFLIGHT_RUNTIME_TARGET_CHANGED');
           return true;
         }
+        dispatched = true;
         const response = await call('POST', body);
         const result: unknown = await response.json();
         if (response.status === 409) send(409, 'PREFLIGHT_RUNTIME_CONFLICT');
@@ -213,7 +215,12 @@ export function createPreflightRuntimeHttpHandler(
         else ports.writeJson(req, res, 202, result);
       }
     } catch {
-      send(503, 'PREFLIGHT_RUNTIME_UNAVAILABLE');
+      send(
+        503,
+        body && !dispatched
+          ? 'PREFLIGHT_RUNTIME_CHECK_UNAVAILABLE'
+          : 'PREFLIGHT_RUNTIME_UNAVAILABLE'
+      );
     }
     return true;
   };

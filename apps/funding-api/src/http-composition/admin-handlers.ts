@@ -10,7 +10,10 @@ import { createAdminSponsorshipAccessHttpHandler } from '../admin-sponsorship-ac
 import { createAdminSponsorshipRefundHttpHandler } from '../admin-sponsorship-refund.http.js';
 import { createAdminStripeBackfillHttpHandler } from '../admin-stripe-backfill.http.js';
 import { createAdminAssistantHttpHandler } from '../admin-assistant.http.js';
-import { buildAdminAssistantSummary } from '../admin-assistant/attention.service.js';
+import {
+  buildAdminAssistantFinancialOverview,
+  buildAdminAssistantSummary
+} from '../admin-assistant/attention.service.js';
 import { getAdminAssistantContext } from '../admin-assistant/context.service.js';
 import { runAdminAssistantQuery } from '../admin-assistant/orchestrator.js';
 import { prepareAdminAssistantDraft } from '../admin-assistant/preparation.service.js';
@@ -82,6 +85,7 @@ import {
   allowedSponsorFeedStatuses,
   allowedSponsorshipReviewStatuses,
   getAdminDashboard,
+  getAdminDashboardOverview,
   getAdminSponsorshipById,
   getSponsorshipRefundTarget,
   listAdminContributions,
@@ -147,7 +151,10 @@ import type {
   AdminHttpHandlers
 } from './contracts.js';
 import { createAdminEngineRoomRequest } from './admin-engine-room-composition.js';
-import { createAdminSponsorshipPreparationComposition } from './admin-sponsorship-preparation-composition.js';
+import {
+  canUseSandboxPreparation,
+  createAdminSponsorshipPreparationComposition
+} from './admin-sponsorship-preparation-composition.js';
 import { createAdminSponsorshipMediaComposition } from './admin-sponsorship-media-composition.js';
 import { createAdminPublicationComposition } from './admin-publication-composition.js';
 
@@ -338,6 +345,7 @@ export const createAdminHttpHandlers = (
     getCockpitJourneys: () => getCockpitJourneys(dbPool, new Date(), true),
     readCockpitSystems,
     getAdminDashboard: () => getAdminDashboard(dbPool),
+    getAdminDashboardOverview: () => getAdminDashboardOverview(dbPool),
     reportFailure: (message, error) => console.error(message, error)
   });
 
@@ -389,6 +397,10 @@ export const createAdminHttpHandlers = (
 
   const { handleAdminSponsorshipMediaRequest, handleSandboxFixture } =
     createAdminSponsorshipMediaComposition(context);
+  const conversationMode =
+    adminAssistantConfig.enabled && adminAssistantConfig.providerConfigured
+      ? adminAssistantConfig.provider
+      : 'disabled';
   const handleAdminAssistantRequest = createAdminAssistantHttpHandler({
     publicBaseOrigin,
     ensureAdminAuthorization,
@@ -397,14 +409,10 @@ export const createAdminHttpHandlers = (
     writeJson,
     isValidUuid,
     adminAssistantConfig,
+    conversationMode,
     getAdminAssistantContext: (sponsorshipId) =>
-      getAdminAssistantContext(
-        dbPool,
-        sponsorshipId,
-        adminAssistantConfig.enabled && adminAssistantConfig.providerConfigured
-          ? adminAssistantConfig.provider
-          : 'disabled'
-      ),
+      getAdminAssistantContext(dbPool, sponsorshipId, conversationMode),
+    getFinancialOverview: () => buildAdminAssistantFinancialOverview(dbPool),
     buildAdminAssistantSummary: () => buildAdminAssistantSummary(dbPool),
     runAdminAssistantQuery: (input) =>
       runAdminAssistantQuery({
@@ -437,6 +445,10 @@ export const createAdminHttpHandlers = (
     campaigns: dbPool ? new AdminCampaignsService(dbPool) : null
   });
 
+  const sandboxPreparations =
+    sandboxFlowEnabled && !isProduction && dbPool
+      ? new AdminPreparationService(dbPool, 'sandbox', publicationWorkshop)
+      : null;
   const handleAdminAutomaticRunsRequest = createAdminAutomaticRunsHttpHandler({
     publicBaseOrigin,
     ensureAdminAccess,
@@ -445,6 +457,8 @@ export const createAdminHttpHandlers = (
     writeJson,
     automaticRuns: dbPool ? new AdminAutomaticRunsService(dbPool) : null,
     dossierPreparations: dbPool ? new AdminPreparationService(dbPool) : null,
+    sandboxPreparations: (request) =>
+      canUseSandboxPreparation(context, request) ? sandboxPreparations : null,
     reportPreparationFailure: (diagnostic) =>
       console.error(JSON.stringify(diagnostic))
   });
@@ -579,7 +593,7 @@ export const createAdminHttpHandlers = (
     writeJson,
     isBackupId,
     BackupError,
-    backupStatus: (id) => backupStatus(dbPool!, id),
+    backupStatus: (id, actor) => backupStatus(dbPool!, id, actor),
     requestBackup: (id, actor) => requestBackup(dbPool!, id, actor)
   });
 

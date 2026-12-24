@@ -1208,7 +1208,7 @@ const explicitJsonRequests = [
   {
     name: 'dashboard',
     invoke: (service, token) => service.getDashboard(token),
-    path: '/admin/dashboard',
+    path: '/admin/dashboard?view=overview',
     method: 'GET'
   },
   ...['metrics', 'activity', 'systems'].map((block) => ({
@@ -1727,7 +1727,7 @@ test('root-token requests reuse a valid saved session and exchange expired sessi
             ttlSeconds: 60
           });
         }
-        assert.equal(url, baseUrl + '/admin/dashboard');
+        assert.equal(url, baseUrl + '/admin/dashboard?view=overview');
         assert.equal(
           options.headers.Authorization,
           `Bearer ${expired ? explicitToken : syntheticToken}`
@@ -1739,8 +1739,8 @@ test('root-token requests reuse a valid saved session and exchange expired sessi
       await service.getDashboard(' synthetic-root-token ');
       assert.deepEqual(paths, [
         ...(expired ? ['/admin/session'] : []),
-        '/admin/dashboard',
-        '/admin/dashboard'
+        '/admin/dashboard?view=overview',
+        '/admin/dashboard?view=overview'
       ]);
       assert.equal(service.sessionGeneration(), expired ? 2 : 0);
       assert.equal(window.sessionStorage.getItem('openg7-admin-token'), null);
@@ -1887,6 +1887,22 @@ test('work queue keeps the latest snapshot when an older request completes or fa
       assert.equal(fetchMock.mock.callCount(), 2);
     });
   }
+});
+
+test('simultaneous badge refreshes share a read only within the same identity and data revision', async (t) => {
+  const { service } = serviceFixture(t, cookieMarker);
+  service.identity.set(syntheticIdentity);
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(syntheticQueue)
+  );
+  const first = service.refreshWorkQueue();
+  const duplicate = service.refreshWorkQueue();
+  service.identity.set({ ...syntheticIdentity, sessionId: 'another-session' });
+  await Promise.all([first, duplicate, service.refreshWorkQueue()]);
+  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.deepEqual(service.workQueue(), syntheticQueue);
+  await service.refreshWorkQueue();
+  assert.equal(fetchMock.mock.callCount(), 3);
 });
 
 test('a current work queue refusal expires bearer and cookie sessions without replaying a refresh', async (t) => {
@@ -2155,6 +2171,15 @@ const operationalRequests = [
     errorKind: 'status',
     invoke: (service, token) => service.getEmailQueue(token, 'message /'),
     path: '/admin/email-queue?messageId=message%20%2F',
+    method: 'GET',
+    fallback: 'Admin email queue could not be loaded.'
+  },
+  {
+    name: 'email queue by status',
+    errorKind: 'status',
+    invoke: (service, token) =>
+      service.getEmailQueue(token, undefined, 'uncertain'),
+    path: '/admin/email-queue?status=uncertain',
     method: 'GET',
     fallback: 'Admin email queue could not be loaded.'
   },
@@ -2500,28 +2525,32 @@ const remainingReadRequests = [
   [
     'getPublicationDrafts',
     '/publication-drafts?draftId=target%20%2F',
-    'Admin publication drafts could not be loaded.'
+    'Admin publication drafts could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getPublicationBatches',
     '/publication-batches?batchId=target%20%2F',
-    'Admin publication batches could not be loaded.'
+    'Admin publication batches could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getPublicationSlots',
     '/publication-slots?slotId=target%20%2F',
-    'Admin publication slots could not be loaded.'
+    'Admin publication slots could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getSocialPublicationJobs',
     '/social-publication-jobs',
-    'Admin social publication jobs could not be loaded.'
+    'Admin social publication jobs could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getAuditLog',
     '/audit-log?entryId=target%20%2F',
     'Admin audit log could not be loaded.',
-    { cache: 'no-store' }
+    { cache: 'no-store', errorKind: 'status-fixed' }
   ],
   [
     'getSponsorLogoPreview',
@@ -2551,7 +2580,10 @@ const remainingReadRequests = [
   path: '/admin' + path,
   fallback,
   method: 'GET',
-  invoke: (service, token) => service[name](token, 'target /'),
+  invoke: (service, token) =>
+    name === 'getSocialPublicationJobs'
+      ? service[name](token)
+      : service[name](token, 'target /'),
   ...policy
 }));
 const remainingMutationRequests = [
@@ -2570,78 +2602,92 @@ const remainingMutationRequests = [
   [
     'createPublicationDraft',
     '/publication-drafts',
-    'Admin publication draft could not be created.'
+    'Admin publication draft could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'updatePublicationDraft',
     '/publication-drafts/update',
-    'Admin publication draft could not be updated.'
+    'Admin publication draft could not be updated.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'createPublicationBatch',
     '/publication-batches',
-    'Admin publication batch could not be created.'
+    'Admin publication batch could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'createPublicationSlot',
     '/publication-slots',
-    'Admin publication slot could not be created.'
+    'Admin publication slot could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'updatePublicationSlot',
     '/publication-slots/update',
-    'Admin publication slot could not be updated.'
+    'Admin publication slot could not be updated.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignBatchToPublicationSlot',
     '/publication-slots/assign-batch',
-    'Batch could not be assigned to the publication slot.'
+    'Batch could not be assigned to the publication slot.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignDraftToPublicationSlot',
     '/publication-slots/assign-draft',
-    'Draft could not be assigned to the publication slot.'
+    'Draft could not be assigned to the publication slot.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishPublicationSlot',
     '/publication-slots/publish',
-    'Publication slot could not be published.'
+    'Publication slot could not be published.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'cancelPublicationSlot',
     '/publication-slots/cancel',
-    'Publication slot could not be cancelled.'
+    'Publication slot could not be cancelled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignDraftToBatch',
     '/publication-batches/assign',
-    'Draft could not be assigned to the publication batch.'
+    'Draft could not be assigned to the publication batch.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'unassignDraftFromBatch',
     '/publication-batches/unassign',
-    'Draft could not be removed from the publication batch.'
+    'Draft could not be removed from the publication batch.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'schedulePublicationBatch',
     '/publication-batches/schedule',
-    'Publication batch could not be scheduled.'
+    'Publication batch could not be scheduled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishPublicationBatch',
     '/publication-batches/publish',
-    'Publication batch could not be published.'
+    'Publication batch could not be published.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishSocialPublicationBatch',
     '/publication-batches/publish-social',
     'Publication batch could not be sent to the social provider.',
-    { errorKind: 'message' }
+    { errorKind: 'status-message' }
   ],
   [
     'cancelPublicationBatch',
     '/publication-batches/cancel',
-    'Publication batch could not be cancelled.'
+    'Publication batch could not be cancelled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'reviewSponsorMedia',
@@ -2743,7 +2789,7 @@ const remainingRequests = [
   },
   {
     name: 'getSponsorships',
-    path: '/admin/sponsorships?page=2&pageSize=6&search=synthetic+%2F&reviewStatus=approved&feedStatus=planned&paymentStatus=paid&sort=company&direction=desc',
+    path: '/admin/sponsorships?page=2&pageSize=6&search=synthetic+%2F&reviewStatus=approved&feedStatus=planned&paymentStatus=paid&sort=company&direction=desc&view=list',
     method: 'GET',
     errorKind: 'status-message',
     fallback: 'Admin sponsorships could not be loaded.',
@@ -3139,8 +3185,8 @@ test('collection queries preserve omitted IDs and default sponsorship filters', 
     '/admin/assistant/context?',
     '/admin/contribution-activity?',
     '/admin/pilotage?',
-    '/admin/sponsorships',
-    '/admin/sponsorships?page=1&pageSize=6'
+    '/admin/sponsorships?view=list',
+    '/admin/sponsorships?page=1&pageSize=6&view=list'
   ]);
 });
 
@@ -3210,7 +3256,7 @@ test('sponsorship and publication requests share session expiry, cache invalidat
   await service.publicationMedia();
   assert.deepEqual(paths, [
     '/admin/session',
-    '/admin/sponsorships',
+    '/admin/sponsorships?view=list',
     '/admin/publication-automation',
     '/admin/publication-automation/media'
   ]);
@@ -3257,7 +3303,8 @@ test('operation refusals keep facade invalidation and prevent a pending queue fr
       const pendingQueue = service.getWorkQueue(syntheticToken);
       await queueStarted.promise;
       await assert.rejects(service.getAuditLog(syntheticToken), {
-        name: 'Error',
+        name: 'AdminDashboardRequestError',
+        status: 401,
         message: 'Admin audit log could not be loaded.'
       });
       assert.equal(clearCalls, 0);
@@ -3288,5 +3335,138 @@ test('operation refusals keep facade invalidation and prevent a pending queue fr
       ]);
       assert.equal(fetchMock.mock.callCount(), 3);
     });
+  }
+});
+
+test('restoring a different account, session or role detaches all previous pilotage and preflight reads', async (t) => {
+  for (const replacement of [
+    { id: 'another-actor' },
+    { sessionId: 'renewed-session' },
+    { role: 'reader' }
+  ]) {
+    await t.test(Object.keys(replacement)[0], async (t) => {
+      const { service, sessionStorage } = serviceFixture(t, cookieMarker);
+      const gate = Promise.withResolvers();
+      let identity = syntheticIdentity;
+      let reads = 0;
+      t.mock.method(globalThis, 'fetch', async (url) => {
+        if (url.endsWith('/admin/auth/current')) return Response.json(identity);
+        reads++;
+        await gate.promise;
+        return new Response(null, { status: 401 });
+      });
+      assert.equal(await service.restoreSession(), true);
+      const id = '10000000-0000-4000-8000-000000000001';
+      service.selectSponsorship(id);
+      service.workQueue.set(syntheticQueue);
+      assert.equal(await service.restoreSession(), true);
+      assert.equal(service.sessionGeneration(), 0);
+      assert.equal(service.getSelectedSponsorship(), id);
+      assert.equal(service.workQueue(), syntheticQueue);
+      const pending = Promise.allSettled([
+        service.pilotage(),
+        service.preflightInbox.read(1),
+        service.preflightDesk.read({ page: 1, pageSize: 20, stage: 'all' }),
+        service.preflightWorkSessions.read(),
+        service.preflightRehearsal.read(),
+        service.contributionActivity()
+      ]);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(reads, 6);
+      identity = { ...identity, ...replacement };
+      assert.equal(await service.restoreSession(), true);
+      assert.equal(service.sessionGeneration(), 1);
+      assert.equal(service.workQueue(), null);
+      assert.equal(service.getSelectedSponsorship(), undefined);
+      assert.equal(sessionStorage.getItem(selectionKey), null);
+      gate.resolve();
+      for (const result of await pending)
+        assert.equal(result.status, 'rejected');
+      assert.deepEqual(service.identity(), identity);
+      assert.equal(service.sessionGeneration(), 1);
+      assert.equal(sessionStorage.getItem(sessionKey), cookieMarker);
+    });
+  }
+});
+
+test('a cookie response arriving after session cleanup cannot restore an identity', async (t) => {
+  const { service, sessionStorage } = serviceFixture(t, cookieMarker);
+  const gate = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', () => gate.promise);
+  const restoring = service.restoreSession();
+  service.clearAdminSession();
+  gate.resolve(Response.json(syntheticIdentity));
+  assert.equal(await restoring, false);
+  assert.equal(service.identity(), null);
+  assert.equal(sessionStorage.getItem(sessionKey), null);
+});
+
+test('consultation POSTs do not invalidate operational reads and concurrent progress only shares the same revision', async (t) => {
+  const { service } = serviceFixture(t);
+  const gate = Promise.withResolvers();
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal('consultation' in options, false);
+    if (url.includes('/sponsorships/progress?')) {
+      reads++;
+      await gate.promise;
+    }
+    return Response.json({});
+  });
+  const id = '10000000-0000-4000-8000-000000000001';
+  const read = () => service.getSponsorshipProgress(syntheticToken, id);
+  const a = read();
+  const revision = service.dataRevision();
+  await service.queryAssistant(syntheticToken, queryRequest);
+  await service.prepareAssistantDraft(syntheticToken, prepareRequest);
+  await service.search(syntheticToken, remainingPayload);
+  await service.claimContributionToasts([id]);
+  assert.equal(service.dataRevision(), revision);
+  const b = read();
+  await service.pilotageCommand(pilotCommand);
+  assert.equal(service.dataRevision(), revision + 1);
+  const c = read();
+  gate.resolve();
+  await Promise.all([a, b, c]);
+  assert.equal(reads, 2);
+  await read();
+  assert.equal(reads, 3);
+});
+
+test('a late 401 on a system request cannot revoke the next session or role', async (t) => {
+  for (const request of operationalRequests.filter(
+    (item) => item.clearsUnauthorizedSession
+  )) {
+    for (const change of ['account', 'role', 'token']) {
+      await t.test(request.name + ' / ' + change, async (t) => {
+        const { service, sessionStorage } = serviceFixture(t);
+        service.identity.set(syntheticIdentity);
+        const started = Promise.withResolvers();
+        const response = Promise.withResolvers();
+        t.mock.method(globalThis, 'fetch', async () => {
+          started.resolve();
+          return response.promise;
+        });
+        const pending = request.invoke(service, syntheticToken);
+        await started.promise;
+        if (change === 'token') service.saveAdminToken(explicitToken);
+        else
+          service.identity.set({
+            ...syntheticIdentity,
+            ...(change === 'account'
+              ? { id: 'next-account' }
+              : { role: 'reader' })
+          });
+        const current = service.identity();
+        response.resolve(Response.json({}, { status: 401 }));
+        await assert.rejects(pending, { status: 401 });
+        assert.equal(service.identity(), current);
+        assert.equal(service.sessionGeneration(), 0);
+        assert.equal(
+          sessionStorage.getItem(sessionKey),
+          change === 'token' ? explicitToken : syntheticToken
+        );
+      });
+    }
   }
 });

@@ -105,11 +105,13 @@
       >
         {{ 'admin.operationalQueue.load' | translate }}
       </button>
-      <openg7-admin-operational-queue
-        [queue]="state() === 'ready' ? data() : null"
-        [loading]="state() === 'loading'"
-      />
-
+      @if (state() !== 'idle' && state() !== 'forbidden') {
+        <openg7-admin-operational-queue
+          [returnTo]="returnTo()"
+          [queue]="state() === 'ready' ? data() : null"
+          [loading]="state() === 'loading'"
+        />
+      }
       <openg7-admin-assistant-summary
         [summaryState]="summaryState()"
         [summary]="summary()"

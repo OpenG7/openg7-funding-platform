@@ -24,24 +24,141 @@ humaine en un clic pour le dossier fictif. Les médias doivent déjà être appr
 décision éditoriale N0 et le reçu; elle n’autorise aucune publication. Un résultat
 incertain impose une relecture du reçu avant toute nouvelle commande.
 L’étape **Préparation et diffusion simulée** présente sur le convoyeur une carte
-par passage dû, issue du suivi Publication. Chaque carte indique le canal, le
-format, la destination et l’étape en cours. Elle affiche l’extrait disponible
-du brouillon ou de la proposition et le motif connu d’un blocage sans survol.
+par passage dû, issue du suivi Publication. Sélectionner une carte ou utiliser
+les flèches affiche le passage, sa destination et son texte sous le convoyeur.
+Les deux passages d’un même canal conservent leur propre identifiant.
+Les changements de prestation et de photo utilisent un fondu court, désactivé
+si la réduction des mouvements est demandée. Le carrousel reste manuel.
 Le créneau proposé, la réservation et l’horaire enregistré se distinguent de
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
-Chaque carte ouvre le calendrier, la livraison simulée ou l’examen Preflight du
-passage dans le même panneau **Turbine / Simulation**, sans changer d’URL.
-L’atelier Preflight s’ouvre aussi dans ce panneau. Depuis une prestation,
-**Retour à la prestation** ou Échap revient à son examen. Après confirmation
-du transfert de la proposition complète dans les brouillons Funding, le panneau
-relit cette même prestation. L’approbation et la diffusion restent distinctes.
+Sur une carte sociale, **Approuver le créneau** ouvre la confirmation de
+réservation pour ce seul passage. Dès deux propositions admissibles, **Approuver
+tous les créneaux** réserve les horaires visibles après une confirmation commune.
+La carte distingue l’attente, la réservation en cours et le reçu confirmé.
+Le traitement s’arrête au premier résultat incertain ou changement de proposition.
+**Voir les options du calendrier** affiche
+les créneaux restants et les commandes groupées. La zone se déplie si une
+intervention est requise et disparaît après la dernière confirmation.
+Les horaires confirmés restent visibles sur les cartes.
+Une action dans le panneau sélectionné ouvre le calendrier, la livraison
+simulée ou l’examen Preflight dans **Turbine / Simulation**, sans changer d’URL.
+Un créneau expiré propose de choisir une autre date lorsque la replanification
+est permise. Les commandes du calendrier restent accessibles aux sessions par
+jeton valides et aux rôles opérateur et propriétaire, sous contrôle de l’API.
+Si le suivi devient temporairement indisponible pendant l’examen, le panneau
+conserve les saisies en mémoire et suspend les décisions jusqu’à la prochaine
+lecture réussie. Une perte d’accès retire les informations privées.
+Dans la turbine de simulation isolée, le carrousel affiche le titre, le texte et
+la mention de commandite de la proposition Facebook ou LinkedIn courante. La
+consultation reste en lecture seule. Si le brouillon manque, **Approuver la
+prestation** enregistre et approuve cette version en une transaction après la
+confirmation dans le panneau. Les autres passages et la fiche Web restent intacts.
+
+Chaque carte reçoit le diagnostic de sa propre prestation, y compris quand le
+texte manque. Deux formats Facebook ou LinkedIn d’une même commande peuvent
+être approuvés séparément ou dans le même lot. Dans la pile isolée, l’absence
+de première décision sur le commanditaire suit la même règle qu’une revue
+en attente. Un refus ou une restriction de modération reste bloquant.
+
+Pour **Présentation Web**, la Turbine lit le reçu de la prestation même si la
+file n’affiche encore aucun texte. La carte et le carrousel utilisent la fiche
+Web privée dès qu’elle est prête. L’approbation porte sur la version du nom et
+du résumé enregistrés dans Funding. Une proposition Preflight seule reste un
+aperçu. Le reçu indique le prérequis à régler pour ce passage. Le champ
+`dossier.websitePreparationState` précise l’état de la préparation Web sans
+modifier la version à approuver. **Actualiser** relit la fiche et la file.
+
+Le carrousel propose séparément **Publier la fiche sur le site** pour la
+prestation Web sélectionnée. Il lit l’admissibilité et les blocages dans
+`dossier.website`. La confirmation partagée avec le dossier vérifie de nouveau
+la sélection, la session et la version de visibilité avant d’envoyer la décision
+à `/api/admin/sponsorships/website-visibility`. Si une actualisation a démarré
+pendant la confirmation, la turbine termine cette lecture avant de vérifier
+la version. Un changement de version interrompt l’envoi et affiche le conflit.
+La turbine relit la fiche après l’envoi et affiche le lien vers l’annuaire
+dès que le serveur confirme la visibilité.
+En cas de conflit ou de réponse incertaine, **Actualiser** relit le dossier
+sans renvoyer la décision. La visibilité ne prouve pas la fin d’affichage
+convenue et ne déclenche aucun envoi social.
+
+Le bandeau des approbations compte les décisions de revue vérifiées pour
+la dernière action. Le compteur de livraison utilise les preuves qualifiées
+du dossier. Quatre approbations peuvent donc coexister avec une seule
+prestation livrée lorsque seule la fiche Web possède sa preuve.
+
+Dans l’examen détaillé, **Utiliser dans les brouillons Funding** conserve sa
+portée distincte et demande de confirmer le transfert de la proposition complète.
+L’atelier complet reste accessible dans ce panneau.
+Depuis l’atelier, **Retour à la prestation** ou Échap revient à l’examen.
+**Modifier le texte** enregistre le brouillon social dans la session de travail
+sur sa version exacte. Le titre accepte 160 caractères, le texte 2 500 et
+la mention de commandite 300. Un refus de validation conserve la saisie et
+permet de la corriger. Sur une proposition Preflight, **Enregistrer** crée
+le brouillon du passage avec les corrections, sans décision. Après une écriture,
+les variantes devenues obsolètes attendent la prochaine proposition de Preflight.
+Le compteur et les deux parcours d’approbation vérifient la session de travail.
+Si la version observée est périmée, **Actualiser la session pour cette version**
+enregistre la relecture du seul passage sélectionné après action explicite.
+Cette action ne reprend pas une session en pause et conserve toute décision en attente.
+
+Les formats texte n’affichent aucune photo. Les formats sociaux illustrés
+requièrent une affectation explicite. Le Web conserve sa sélection admissible
+si aucune affectation privée ne la remplace. Les aperçus privés et miniatures
+vérifient la version reçue. **Valider la photo** prépare un plan limité au fichier
+affiché, avec confirmation des droits. Si la validation modifie sa version,
+**Actualiser l’association** permet de confirmer la nouvelle version pour le
+passage. Une affectation obsolète ou indisponible empêche de sélectionner
+la prestation pour approbation. Si le passage disparaît, le carrousel abandonne
+son plan photo non confirmé. Les autres corrections restent dans la médiathèque.
+
+**Approuver tout** apparaît une seule fois au-dessus des cartes de la commande.
+Le clic confirme directement les prestations prêtes dans une
+[transaction commune](preflight-examination.md). Le nombre d’approbations
+confirmées ou le motif du blocage s’affiche au-dessus des cartes, sans quitter
+le convoyeur. Dans la [pile de simulation isolée](../operations/admin-sandbox.md#créer-un-paiement-et-suivre-ses-actions),
+la turbine permet de transférer les propositions et d’approuver une ou plusieurs
+prestations avant la première revue du commanditaire. La fiche reste en attente.
+Le lot peut associer des brouillons existants et des propositions sociales
+prêtes. Une prestation sans version admissible ou avec une décision en attente
+reste à examiner individuellement.
+Le bouton est désactivé pendant la vérification et l’envoi. Une pause, un
+changement de révision de la session ou une modification du brouillon affiché
+bloquent le lot. Juste avant l’envoi, la Turbine vérifie encore la présence et
+l’admissibilité de chaque prestation sélectionnée, y compris les versions de
+ses médias. Un échec d’aperçu pendant la vérification interrompt le lot.
+Un refus d’accès à la préparation retire les cartes et leurs descriptions
+accessibles pour la commande et la connexion courantes. Après une réponse incertaine,
+**Actualiser les prestations** vérifie les décisions courantes et leur historique
+sans renvoyer le lot. Une lecture partielle bloque la confirmation. Si aucune
+décision du lot n’est retrouvée et que les versions et la sélection sont
+identiques, une nouvelle approbation explicite réutilise les identifiants
+conservés en mémoire dans cet onglet pour la même connexion. Pour une approbation
+individuelle, la vérification porte sur la seule prestation envoyée, même si
+d’autres sont prêtes.
+Après vérification des décisions du lot, **Approuver tout** sélectionne la
+présentation Web approuvée dans ce lot si la fiche est encore masquée. Si elle
+est admissible, la Turbine ouvre la même confirmation de publication que la
+carte. Annuler ou échouer à publier conserve les approbations. Une relecture
+de reçu, une approbation individuelle ou un filtre social ne déclenche pas
+cette confirmation. Ces raccourcis ne réservent aucun créneau et n’autorisent
+aucun envoi social.
+Dans la salle des moteurs, **Contrôles et vérifications** regroupe les blocages
+qui se corrigent au même endroit. Les références techniques restent accessibles
+dans chaque ligne. La barre inférieure affiche le nombre de points à régler
+et ouvre la prochaine intervention sans quitter la prestation. Le compteur
+ramène aux contrôles. Quand une intervention est requise, les décisions
+de correction et de refus disponibles restent accessibles dans le menu **⋯**.
+Ce menu donne aussi accès à l’historique, aux références,
+à l’actualisation et à la session de travail. Celle-ci démarre automatiquement
+si nécessaire lors de la décision. Les options de reprise et de vérification
+réapparaissent en cas de pause, de conflit ou de résultat incertain.
 Le transfert exige une proposition courante du fournisseur de la simulation
 et, depuis une prestation, une déclinaison portant son identifiant exact.
 Si un autre passage est prioritaire, l’atelier propose de l’examiner sans
 transférer les textes. Les contrôles du dossier, des médias et du consentement
 restent dans le panneau. Les paramètres Web permettent de masquer la fiche
 après confirmation puis de modifier son résumé privé. Le retour prévient
-de la perte de modifications locales. Aucune action ici ne rend la fiche publique.
+de la perte de modifications locales. La mise en ligne reste dans le carrousel.
 Depuis le convoyeur, l’atelier permet d’examiner chaque brouillon adopté.
 **Retour aux moteurs** ou Échap ramène à la carte ou au bouton d’origine après
 vérification des modifications en cours.
@@ -52,14 +169,21 @@ En cas de panne ou d’erreur de traitement, une alerte sous les turbines préci
 le problème et ouvre la Salle des moteurs sur Preflight. Une intervention humaine
 seule ne déclenche pas cette alerte. Les observations de la salle sont transmises
 à cette vue sans nouvelle sonde ni commande. Le convoyeur ne défile que pendant
-une préparation en cours avec les services démarrés. Les trois turbines de la
+une préparation en cours avec les services démarrés. Les quatre turbines de la
 simulation affichent aussi leur état en texte. Un traitement observé entraîne
 une rotation rapide (2 s par tour, voyant vert). La rotation lente (8 s, cyan)
 indique une activité vérifiée. Preflight utilise le relevé de son service.
 Calendrier AI exige un signal récent du relais et un créneau proposé ou réservé
 pour une prestation du dossier, avec la provenance IA attendue. La confirmation
-du créneau reste une action séparée. Publications croise la présence du worker
-avec une diffusion en cours ou terminée du dossier, y compris en simulation.
+du créneau reste une action séparée. **Individuelles** et **Regroupements**
+suivent chacune les prestations de leur format. Le filtre limite les cartes,
+les approbations en lot et les créneaux visibles. Le bilan du dossier comprend
+toujours toutes les prestations, y compris le site Web. Un collectif qui attend
+des partenaires reste en ambre. La carte indique le minimum prévu au contrat
+lorsqu’il est connu. Chaque turbine affiche en ambre un envoi à autoriser. Après autorisation, un envoi simulé programmé entraîne la rotation
+lente si le worker est actif. La rotation rapide correspond à une diffusion
+en cours. Le bilan confirme les diffusions quand chaque prestation sociale
+dispose d’un reçu simulé ou d’une preuve de livraison qualifiée.
 Un signal du relais ou du worker de plus de 45 secondes ne suffit plus à la
 rotation. L’état est réévalué avec l’horloge de la salle. Les turbines restent
 immobiles en cas d’arrêt, de données insuffisantes (gris), de blocage demandant
@@ -112,12 +236,26 @@ Le pourcentage correspond à `completed / total` (y compris les étapes sans act
 requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
 au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
-anciens résultats jusqu’à une lecture réussie. Préparation et autorisation restent
-dans le guide, avec leurs confirmations humaines. Pour la commandite guidée,
-la décision du moment est présentée en haut de Simulation : fiche, adoption
-Preflight, puis un seul envoi à autoriser. Le parcours détaillé est replié pendant
-ces décisions. Le lien principal reste dans la fenêtre; les écrans propriétaires
-complets restent accessibles depuis les commandes secondaires.
+anciens résultats jusqu’à une lecture réussie. Pour la commandite guidée,
+la personne examine la fiche et valide les textes. Dans Simulation, **Tout approuver**
+sur les créneaux proposés autorise les diffusions simulées correspondantes.
+Une réservation individuelle conserve sa décision d’envoi séparée. Le parcours
+détaillé est replié pendant ces décisions. Les écrans propriétaires complets
+restent accessibles depuis les commandes secondaires.
+
+Le guide compare le montant en cents confirmé par l’API à celui du paiement
+et du dossier. Il dérive les passages de l’engagement actif, hors ajustements.
+Une réservation relie une obligation à son lot, son format, sa destination et
+son horaire. Le guide vérifie aussi la participation de la commandite, le
+nombre de participants distincts et la version de l’envoi à autoriser.
+Un collectif peut attendre son regroupement pendant qu’un autre passage
+avance. La présentation Web a sa propre décision et sa propre preuve.
+
+Le [bilan de la commande](../operations/admin-sandbox.md#parcours-guidé-et-bilan-de-la-commande)
+compte les prestations dont le dossier confirme la preuve de livraison.
+Les références des envois simulés alimentent uniquement la progression du
+scénario. Un envoi sans reçu reste en attente. Aucune de ces lectures ne
+modifie l’engagement ni l’état de paiement.
 La commande de pause reste disponible pendant une erreur de relecture; les
 résultats du guide sont alors masqués et sa reprise reste désactivée.
 Une prochaine action humaine indiquée par le serveur porte un voyant ambre,
@@ -143,8 +281,13 @@ configuration de fournisseur IA n’est renvoyée.
 
 La scène industrielle CSS/SVG représente une chaîne : prestation, Preflight,
 préparation et contrôles qualité, Calendrier AI, créneaux proposés, conditions
-administratives, réservation confirmée et contenu autorisé, Publications, résultat
-de diffusion. Les trois turbines réutilisent les mêmes illustrations. Les dossiers
+administratives, réservation confirmée et contenu autorisé, deux turbines de
+diffusion en parallèle, résultat. **Individuelles** et **Regroupements** partagent
+le moteur de diffusion et ses contrôles. Leur inspection distingue les sources
+en préparation, les envois et les résultats simulés ou réels. Les sources en
+regroupement sont incluses dans les sources en préparation. Ces compteurs
+couvrent toutes les pages de la file. Si la liste des envois est partielle,
+ses compteurs sont masqués. Les dossiers
 du convoyeur statique désignent des types d’entrées et de sorties, sans suivi
 individuel ni note chiffrée inventée. Les destinations restent rattachées à Funding.
 Le poste administratif explique deux conditions distinctes, sans imposer leur
@@ -548,6 +691,8 @@ et [navigation FR/EN](../../tests/playwright/admin-engine-room.spec.ts).
 `sponsorshipId` et `deliveryId`, UUID uniques. Les deux filtres se combinent par
 intersection. Les paramètres inconnus, répétés ou invalides sont refusés avant
 les lectures. Après autorisation, une autre méthode retourne 405, même pour le propriétaire.
+Le calendrier d’une commande entière reste fermé quand une livraison précise
+est sélectionnée. Un filtre vide ou répété bloque la lecture dans l’interface.
 
 L’authentification utilise `ensureAdminAccess`, y compris pour le rôle lecteur.
 La salle conserve les frontières Funding : elle n’accède pas à la base Preflight.
@@ -559,7 +704,10 @@ décrit deux observations indépendantes. Une source en échec n’efface pas le
 faits retournés par l’autre et ne devient pas un résultat vide réussi. Le champ
 `observedAt` date le début de la lecture agrégée; les sources ne forment pas un
 snapshot transactionnel commun. Connexion et signal de présence ont leurs dates
-propres.
+propres. Un échec de lecture du réglage du connecteur donne
+`preflight.available = false` et `connection = unavailable`. Les autres
+observations restent consultables. Le diagnostic accessible depuis la simulation
+ouvre directement les contrôles Preflight dans la salle.
 
 ## Contexte, fraîcheur et parcours
 

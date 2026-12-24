@@ -36,6 +36,8 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
   readonly id: string;
   readonly contributionId: string;
   readonly parentMissionId?: string;
+  /** Scoped to approved passages independently of subsequent editorial imports. */
+  readonly approvalScoped?: true;
   readonly sourceVersion?: number;
   readonly observedAt?: string;
   readonly planDigest?: string | null;
@@ -62,6 +64,8 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
     readonly expired?: boolean;
     readonly publicationFormat?: import('./sponsorship-publication-formats.js').SponsorshipPublicationFormat;
     readonly reservation?: {
+      /** Owner decision on this mock slot. Never a delivery receipt or a live approval. */
+      readonly sandboxDispatchRecorded?: true;
       readonly provenance?: CalendarAiProvenance;
       readonly slotId: string;
       readonly batchId: string;
@@ -71,8 +75,9 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
   })[];
 }
 
-/** Confirms one private scheduling proposal. It never approves content or sends a publication. */
+/** Reservation only unless the isolated sandbox owner explicitly approved the proposed schedule. */
 export interface CalendarAiConfirmRequest {
+  readonly authorizeSandboxDispatch?: true;
   readonly contributionId: string;
   readonly jobId: string;
   readonly obligationId: string;
@@ -83,7 +88,10 @@ export interface CalendarAiConfirmRequest {
 }
 
 /** Requests a fresh private proposal for one obligation. It never moves a reservation. */
-export type CalendarAiReplanRequest = CalendarAiConfirmRequest;
+export type CalendarAiReplanRequest = Omit<
+  CalendarAiConfirmRequest,
+  'authorizeSandboxDispatch'
+>;
 
 export interface CalendarAiObligationState {
   readonly state:

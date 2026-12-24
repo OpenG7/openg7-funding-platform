@@ -11,6 +11,7 @@ import type {
 import { prepareContributionWebsite } from '../../../packages/funding-core/src/contribution-activity.js';
 
 import { queueAdminContributionReceived } from './email-notification.service.js';
+import { sandboxSponsorSql } from './sandbox-flow-capability.js';
 import { sponsorshipAdminUrl } from './sponsorship-admin-presentation.js';
 
 export interface ContributionNotificationConfig {
@@ -85,14 +86,25 @@ interface SourceRow {
   sponsor_feed_status: string;
   sponsorship_refund_status: string;
   media_approved: boolean;
+  website_enabled: boolean;
   source_version: string;
 }
+
+// The isolated stack disables dispatch by default. Only its synthetic payments
+// get a private Web preview by default. An explicit operator setting wins.
+function websitePreparationDefault(isolatedSandbox: boolean, fallback: string) {
+  return isolatedSandbox
+    ? `(CASE WHEN c.paid_at IS NOT NULL AND ${sandboxSponsorSql} THEN TRUE ELSE ${fallback} END)`
+    : fallback;
+}
+
 export class ContributionActivityService {
   private preparing = false;
   private delivering = false;
   constructor(
     private readonly pool: Pool,
-    private readonly config: ContributionNotificationConfig
+    private readonly config: ContributionNotificationConfig,
+    private readonly isolatedSandbox = false
   ) {}
 
   async tick(): Promise<void> {
@@ -125,21 +137,30 @@ export class ContributionActivityService {
       );
       if (!setting.rows[0])
         throw new Error('Missing publication worker settings.');
-      const enabled = setting.rows[0].enabled ?? this.config.workerDefault;
+      const settingValue = setting.rows[0].enabled;
+      const enabled = websitePreparationDefault(
+        this.isolatedSandbox && settingValue === null,
+        '$1::boolean'
+      );
       const sources = await db.query<SourceRow>(
         `SELECT e.*,c.public_reference,c.sponsor_company_name,c.status,c.contribution_type,c.public_display_consent,
           c.sponsor_public_summary,c.sponsor_review_status,c.sponsor_feed_status,c.sponsorship_refund_status,
           COALESCE(m.approved,FALSE) AS media_approved,
-          concat(c.updated_at::text,'|',m.version,'|',$1::text) AS source_version
+          ${enabled} AS website_enabled,
+          concat(c.updated_at::text,'|',m.version,'|',${enabled}::text) AS source_version
          FROM contribution_activity e JOIN fund_contributions c ON c.id=e.contribution_id
          LEFT JOIN LATERAL (SELECT max(updated_at)::text AS version,
            bool_or(kind='supporting_image' AND review_status='approved' AND deleted_at IS NULL) AS approved
            FROM sponsor_media_assets WHERE contribution_id=c.id) m ON TRUE
-         WHERE e.source_version IS DISTINCT FROM concat(c.updated_at::text,'|',m.version,'|',$1::text)
+         WHERE e.source_version IS DISTINCT FROM concat(c.updated_at::text,'|',m.version,'|',${enabled}::text)
            OR (e.email_id IS NULL AND $2::boolean)
            OR ($3::boolean AND NOT EXISTS(SELECT 1 FROM contribution_sms_deliveries s WHERE s.activity_id=e.id))
          ORDER BY e.id LIMIT 100 FOR UPDATE OF e SKIP LOCKED`,
-        [enabled, !!this.config.email, !!this.config.smsUrl]
+        [
+          settingValue ?? this.config.workerDefault,
+          !!this.config.email,
+          !!this.config.smsUrl
+        ]
       );
       for (const row of sources.rows) {
         const facts: ContributionPreparationFacts = {
@@ -156,7 +177,7 @@ export class ContributionActivityService {
             row.sponsorship_refund_status
           ),
           mediaApproved: row.media_approved,
-          workerEnabled: enabled
+          workerEnabled: row.website_enabled
         };
         const snapshot = prepareContributionWebsite(facts);
         const changed = !isDeepStrictEqual(snapshot, row.snapshot);
@@ -331,7 +352,8 @@ export class ContributionActivityService {
       history: ContributionActivityItem['history'];
     }>(
       `SELECT e.*,c.public_reference,c.sponsor_company_name,
-        CASE WHEN e.source_version=concat(c.updated_at::text,'|',media.version,'|',COALESCE(w.enabled,$4::boolean)::text)
+        CASE WHEN e.source_version=concat(c.updated_at::text,'|',media.version,'|',
+          COALESCE(w.enabled,${websitePreparationDefault(this.isolatedSandbox, '$4::boolean')})::text)
           THEN e.snapshot ELSE NULL END AS snapshot,
         COALESCE(m.status,'not_configured') AS email,COALESCE(s.status,'disabled') AS sms,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'state',h.state,'reasons',h.reasons,'at',h.created_at) ORDER BY h.revision)

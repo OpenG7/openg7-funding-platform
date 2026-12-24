@@ -69,6 +69,8 @@ const fixture = (storedId = null) => {
         browserState.reads++;
         return browserState.id;
       },
+      readLegacyId: () => null,
+      clearLegacyId: () => assert.fail('no legacy receipt expected'),
       writePendingId: (id) => {
         browserState.id = id;
         events.push(id ? 'remember' : 'forget');
@@ -117,6 +119,64 @@ test('backup construction has no request or recovery effects and initialization 
   assert.equal(f.browserState.reads, 1);
   assert.deepEqual(f.reads, [undefined]);
   assert.deepEqual(f.writes, []);
+});
+
+for (const outcome of ['owned', 'other', 'missing', 'old-api', 'mismatch']) {
+  test(`legacy backup lookup is read-only and bound to the server actor (${outcome})`, async () => {
+    const f = fixture();
+    const cleared = [];
+    f.ports.browser.readLegacyId = () => previousId;
+    f.ports.browser.clearLegacyId = (id) => cleared.push(id);
+    f.ports.admin.databaseBackups = async (id, payload) => {
+      assert.equal(payload, undefined);
+      f.reads.push(id);
+      return snapshot({
+        request:
+          outcome === 'missing'
+            ? null
+            : job('succeeded', outcome === 'mismatch' ? requestId : previousId),
+        requestOwnedByCaller:
+          outcome === 'old-api' ? undefined : outcome !== 'other'
+      });
+    };
+    await f.controller.initialize();
+    await f.controller.request(true);
+    assert.deepEqual(f.reads, [previousId]);
+    assert.equal(
+      f.controller.receipt()?.requestId,
+      outcome === 'owned' ? previousId : undefined
+    );
+    assert.deepEqual(cleared, outcome === 'owned' ? [previousId] : []);
+    assert.equal(f.controller.pendingId(), null);
+    assert.equal(f.browserState.uuids, 0);
+  });
+}
+
+test('an explicit setup refresh can restore backup access and retain a scoped pending UUID', async () => {
+  const f = fixture(previousId);
+  f.ports.browser.readLegacyId = () =>
+    assert.fail('scoped receipt takes precedence');
+  let denied = true;
+  f.ports.admin.databaseBackups = async (id, payload) => {
+    assert.equal(payload, undefined);
+    f.reads.push(id);
+    if (denied) throw new AdminDashboardRequestError(403);
+    return snapshot({ request: job('succeeded', previousId) });
+  };
+  await f.controller.initialize();
+  await f.controller.refresh();
+  await f.controller.refresh(true);
+  assert.equal(f.controller.accessDenied(), true);
+  assert.equal(f.controller.pendingId(), previousId);
+  denied = false;
+  await f.controller.refresh(true);
+  assert.equal(f.controller.accessDenied(), false);
+  assert.equal(f.controller.receipt().requestId, previousId);
+  assert.equal(f.browserState.id, null);
+  f.session.generation++;
+  await f.controller.refresh(true);
+  assert.equal(f.controller.accessDenied(), true);
+  assert.deepEqual(f.reads, [previousId, previousId, previousId]);
 });
 
 test('a confirmed request stores its UUID before the POST and rereads before focusing', async () => {

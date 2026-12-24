@@ -54,6 +54,12 @@ export interface AdminContributionsExportRequest {
   }[];
 }
 
+/** Dashboard HTTP reads exclude private row details retained by the legacy repository. */
+export type AdminDashboardOverview = Omit<
+  AdminDashboardResponse,
+  'recent_contributions'
+>;
+
 export interface AdminDashboardResponse {
   readonly data_source: 'database';
   /** False when PostgreSQL is not configured. Optional for older API versions. */

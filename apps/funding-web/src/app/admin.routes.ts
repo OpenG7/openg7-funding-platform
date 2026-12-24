@@ -134,6 +134,7 @@ export const adminRoutes: Routes = protectWorkspaceNavigation([
   },
   {
     path: 'fundraiser',
+    pathMatch: 'full',
     canMatch: [adminSessionRequired],
     loadComponent: () =>
       import('./features/funding/pages/admin-dashboard-page/admin-dashboard-page.component.js').then(

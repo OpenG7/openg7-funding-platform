@@ -1,0 +1,38 @@
+@if (phase(); as progress) {
+  <p role="status" class="admin-processing">{{ t(progress) }}</p>
+} @else if (error() || confirmed() || summary()) {
+  <div #feedback tabindex="-1" data-og7="sandbox-approvals">
+    @if (error(); as problem) {
+      <div role="alert" class="notice" data-og7="sandbox-approvals-error">
+        <p>{{ t(problem) }}</p>
+        @if (problem !== 'forbidden') {
+          <button
+            class="admin-button"
+            type="button"
+            data-og7="sandbox-approvals-refresh"
+            [disabled]="trackingInterrupted()"
+            (click)="refresh()"
+          >
+            {{ t('refresh') }}
+          </button>
+        }
+      </div>
+    } @else if (confirmed()) {
+      <p role="status" class="success" data-og7="sandbox-approvals-result">
+        {{
+          t(confirmed() < total() ? 'partialResult' : 'result', {
+            count: confirmed(),
+            total: total()
+          })
+        }}
+        @if (sponsorReviewSkipped()) {
+          <span>{{ t('sandboxReviewSkipped') }}</span>
+        }
+      </p>
+    } @else if (summary(); as message) {
+      <p role="status" class="notice" data-og7="sandbox-approvals-summary">
+        {{ t(message, { count: readyCount(), total: total() }) }}
+      </p>
+    }
+  </div>
+}

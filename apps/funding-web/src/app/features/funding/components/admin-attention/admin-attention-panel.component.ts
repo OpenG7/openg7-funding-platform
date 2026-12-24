@@ -16,11 +16,14 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type {
-  AdminWorkQueueQuery,
-  AdminWorkQueueResponse
+import {
+  WORK_QUEUE_TYPES,
+  WORK_QUEUE_PRIORITIES,
+  type AdminWorkQueueQuery,
+  type AdminWorkQueueResponse
 } from '@openg7/funding-core';
 
+import { workQueueReturn } from '../../models/admin-work-queue-navigation.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import {
@@ -60,28 +63,11 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
   >('loading');
   readonly query = signal<AdminWorkQueueQuery>({});
   readonly returnTo = signal('/admin/fundraiser/attention');
-  readonly types = [
-    'sponsorship_needs_info',
-    'sponsorship_needs_commitment',
-    'sponsorship_needs_review',
-    'sponsorship_media_review',
-    'sponsorship_needs_fulfilment',
-    'sponsorship_refund_followup',
-    'sponsorship_credit_missing',
-    'sponsorship_timing_review',
-    'publication_reliability_incident',
-    'publication_needs_preparation',
-    'publication_late',
-    'email_delivery_failed',
-    'financial_data_warning',
-    'invoice_missing',
-    'stripe_event_failed',
-    'stripe_event_stalled',
-    'publication_ready',
-    'publication_slot_upcoming'
-  ] as const;
-  readonly actionPriorities = ['urgent', 'today', 'this_week'] as const;
-  readonly priorities = [...this.actionPriorities, 'informational'] as const;
+  readonly types = WORK_QUEUE_TYPES;
+  readonly priorities = WORK_QUEUE_PRIORITIES;
+  readonly actionPriorities = this.priorities.filter(
+    (priority) => priority !== 'informational'
+  );
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly route = inject(ActivatedRoute);
@@ -119,6 +105,7 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
     this.initialized = true;
     this.destroy.onDestroy(this.queueRefresh.connect(() => this.load(true)));
     if (this.compact()) {
+      this.returnTo.set('/admin/fundraiser/attention?due=today');
       void this.load();
       return;
     }
@@ -135,17 +122,7 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
           pageSize: 25,
           itemId: params.get('itemId') || undefined
         });
-        this.returnTo.set(
-          this.router.serializeUrl(
-            this.router.createUrlTree(['/admin/fundraiser/attention'], {
-              queryParams: Object.fromEntries(
-                params.keys
-                  .filter((key) => key !== 'returnTo')
-                  .map((key) => [key, params.get(key)])
-              )
-            })
-          )
-        );
+        this.returnTo.set(workQueueReturn(this.router, 'attention', params));
         this.data.set(null);
         void this.load();
       });

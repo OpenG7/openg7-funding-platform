@@ -180,15 +180,23 @@ export class FundingAdminPublicationsClient {
 
   async getPublicationDrafts(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationDraftsResponse> {
     const response = await this.session.requestAdminJson(
       `/admin/publication-drafts${id ? '?draftId=' + encodeURIComponent(id) : ''}`,
-      { auth: { token }, method: 'GET' }
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication drafts could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication drafts could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminPublicationDraftsResponse;
@@ -209,7 +217,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication draft could not be created.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication draft could not be created.'
+      );
     }
 
     return (await response.json()) as AdminPublicationDraftMutationResult;
@@ -230,7 +241,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication draft could not be updated.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication draft could not be updated.'
+      );
     }
 
     return (await response.json()) as AdminPublicationDraftMutationResult;
@@ -238,15 +252,23 @@ export class FundingAdminPublicationsClient {
 
   async getPublicationBatches(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationBatchesResponse> {
     const response = await this.session.requestAdminJson(
       `/admin/publication-batches${id ? '?batchId=' + encodeURIComponent(id) : ''}`,
-      { auth: { token }, method: 'GET' }
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication batches could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication batches could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminPublicationBatchesResponse;
@@ -267,7 +289,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication batch could not be created.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication batch could not be created.'
+      );
     }
 
     return (await response.json()) as AdminPublicationBatchMutationResult;
@@ -275,15 +300,23 @@ export class FundingAdminPublicationsClient {
 
   async getPublicationSlots(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationSlotsResponse> {
     const response = await this.session.requestAdminJson(
       `/admin/publication-slots${id ? '?slotId=' + encodeURIComponent(id) : ''}`,
-      { auth: { token }, method: 'GET' }
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication slots could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication slots could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotsResponse;
@@ -304,7 +337,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication slot could not be created.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication slot could not be created.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -325,7 +361,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Admin publication slot could not be updated.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin publication slot could not be updated.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -346,7 +385,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Batch could not be assigned to the publication slot.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Batch could not be assigned to the publication slot.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -367,7 +409,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Draft could not be assigned to the publication slot.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Draft could not be assigned to the publication slot.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -388,7 +433,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Publication slot could not be published.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Publication slot could not be published.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -409,7 +457,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Publication slot could not be cancelled.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Publication slot could not be cancelled.'
+      );
     }
 
     return (await response.json()) as AdminPublicationSlotMutationResult;
@@ -430,7 +481,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Draft could not be assigned to the publication batch.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Draft could not be assigned to the publication batch.'
+      );
     }
 
     return (await response.json()) as AdminPublicationDraftMutationResult;
@@ -451,7 +505,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Draft could not be removed from the publication batch.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Draft could not be removed from the publication batch.'
+      );
     }
 
     return (await response.json()) as AdminPublicationDraftMutationResult;
@@ -472,7 +529,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Publication batch could not be scheduled.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Publication batch could not be scheduled.'
+      );
     }
 
     return (await response.json()) as AdminPublicationBatchMutationResult;
@@ -493,22 +553,33 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Publication batch could not be published.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Publication batch could not be published.'
+      );
     }
 
     return (await response.json()) as AdminPublicationBatchMutationResult;
   }
 
   async getSocialPublicationJobs(
-    token: string
+    token: string,
+    signal?: AbortSignal
   ): Promise<AdminSocialPublicationJobsResponse> {
     const response = await this.session.requestAdminJson(
       '/admin/social-publication-jobs',
-      { auth: { token }, method: 'GET' }
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
     );
 
     if (!response.ok) {
-      throw new Error('Admin social publication jobs could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin social publication jobs could not be loaded.'
+      );
     }
 
     return (await response.json()) as AdminSocialPublicationJobsResponse;
@@ -529,7 +600,8 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error(
+      throw new AdminDashboardRequestError(
+        response.status,
         await errorMessageFromResponse(
           response,
           'Publication batch could not be sent to the social provider.'
@@ -555,7 +627,10 @@ export class FundingAdminPublicationsClient {
     );
 
     if (!response.ok) {
-      throw new Error('Publication batch could not be cancelled.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Publication batch could not be cancelled.'
+      );
     }
 
     return (await response.json()) as AdminPublicationBatchMutationResult;

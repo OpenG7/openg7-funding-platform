@@ -18,7 +18,11 @@
       t(sandbox.journey() ? 'console.identity' : 'configuration.title')
     }}</small>
   </div>
-  @if (flow.bound() && activeControl() !== 'review') {
+  @if (
+    flow.bound() &&
+    activeControl() !== 'review' &&
+    flow.decisionPhase() !== 'authorization'
+  ) {
     <openg7-engine-sandbox-decision (openRequested)="openPublication($event)" />
   }
   <div class="simulation-workspace">
@@ -29,7 +33,10 @@
           data-og7="simulation-tracker"
           [attr.aria-label]="t('trackingTitle')"
         >
-          @if (!sandbox.trackingFailed()) {
+          @if (
+            !sandbox.trackingFailed() ||
+            (sandbox.trackingInterrupted() && target())
+          ) {
             <section
               class="simulation-telemetry"
               [attr.aria-label]="t('console.telemetry')"
@@ -71,7 +78,9 @@
                 ></progress>
               }
               @if (
-                flow.bound() && (flow.active() || flow.phase() === 'complete')
+                flow.bound() &&
+                flow.deliveryGoal &&
+                (flow.active() || flow.phase() === 'complete')
               ) {
                 <small
                   class="simulation-receipts"
@@ -80,6 +89,19 @@
                 >
                   {{ t('fullFlow.confirmedDeliveries') }} ·
                   {{ flow.confirmedDeliveries() }} / {{ flow.deliveryGoal }}
+                  @for (progress of flow.deliveryLanes(); track progress.lane) {
+                    <span
+                      [attr.data-og7]="'simulation-receipts-' + progress.lane"
+                    >
+                      {{ t('fullFlow.steps.' + progress.lane + 'Delivery') }} ·
+                      {{ progress.confirmed }} / {{ progress.total }}
+                      @if (progress.waiting) {
+                        · {{ t('publications.grouping') }} ({{
+                          progress.waiting
+                        }})
+                      }
+                    </span>
+                  }
                 </small>
               }
             </section>
@@ -342,17 +364,18 @@
                             [contributionId]="journey.contributionId"
                             [approvalShortcut]="true"
                             [singleClickApproval]="sandbox.available()"
-                            [refreshToken]="journey"
+                            [refreshToken]="sandbox.observedAt() ?? journey"
                             (workspaceRead)="mediaInventory.set($event)"
                             [disabled]="
                               sandbox.trackingFailed() ||
+                              !!publications()?.approvalBusy() ||
                               flow.active() ||
                               flow.busy() ||
                               flow.humanBusy() ||
                               !!fixture()?.busy() ||
                               !!fixture()?.commandPending()
                             "
-                            (changed)="sandbox.refreshJourney()"
+                            (changed)="refreshAfterDecision()"
                             (busyChange)="mediaApprovalBusy.set($event)"
                           />
                         }
@@ -370,7 +393,16 @@
                       >
                       @if (step.id === 'publication') {
                         <openg7-engine-sandbox-publications
+                          [waitingGroup]="
+                            flow.bound() ? flow.waitingGroup() : null
+                          "
+                          [receipts]="flow.bound() ? flow.byPassage() : null"
                           (openRequested)="openPublication($event)"
+                          (approvalsChanged)="refreshAfterDecision()"
+                          [inventory]="mediaInventory()"
+                          [mediaBusy]="mediaApprovalBusy() || flow.humanBusy()"
+                          [flowBusy]="flow.busy()"
+                          [trackingInterrupted]="sandbox.trackingInterrupted()"
                           [sandboxProvider]="sandbox.preflightProvider()"
                           class="publication-step-workspace"
                           [engineSnapshot]="engineSnapshot()"
@@ -378,8 +410,20 @@
                           [runtime]="runtime()"
                           [contributionId]="journey.contributionId"
                           [reference]="journey.reference"
-                          [refreshToken]="journey"
-                        />
+                          [refreshToken]="sandbox.observedAt() ?? journey"
+                        >
+                          @if (
+                            flow.decisionPhase() === 'authorization' &&
+                            activeControl() !== 'review'
+                          ) {
+                            <openg7-engine-sandbox-decision
+                              [disabled]="
+                                !!publications()?.approvalBusy() ||
+                                mediaApprovalBusy()
+                              "
+                            />
+                          }
+                        </openg7-engine-sandbox-publications>
                       }
                     }
                   </li>
@@ -398,6 +442,12 @@
           @if (journey.contributionType === 'sponsorship_interest') {
             <openg7-engine-sandbox-flow
               (openDecision)="decision()?.focus()"
+              (openService)="publications()?.focusService($event)"
+              [observedDossier]="
+                publications()?.tracking?.error()
+                  ? null
+                  : (publications()?.tracking?.progress() ?? null)
+              "
               [observedWorkshop]="
                 publications()?.tracking?.error()
                   ? null
@@ -532,7 +582,7 @@
                 flow.humanBusy() ||
                 !!controlReview()?.busy()
               "
-              (changed)="controlReview()?.load(); sandbox.refreshJourney()"
+              (changed)="controlReview()?.load(); refreshAfterDecision()"
               (busyChange)="controlMediaBusy.set($event)"
             />
           }
@@ -564,7 +614,7 @@
         <button
           type="button"
           class="admin-button"
-          (click)="sandbox.refreshJourney()"
+          (click)="sandbox.refreshManually()"
         >
           {{ t('console.refresh') }}
         </button>
@@ -572,13 +622,18 @@
     } @else {
       <openg7-engine-publication-workspace
         #workspace
+        [trackingInterrupted]="sandbox.trackingInterrupted()"
         data-og7="simulation-publication-workspace"
         [target]="service"
         [timing]="serviceTiming()"
         [workshop]="publications()?.tracking?.workshop() ?? null"
+        [dossier]="publications()?.tracking?.progress() ?? null"
         [provider]="sandbox.preflightProvider()"
-        (changed)="publications()?.tracking?.workshop?.set($event)"
-        (deliveryChanged)="sandbox.refreshJourney()"
+        (changed)="
+          publications()?.tracking?.workshop?.set($event);
+          refreshAfterDecision()
+        "
+        (deliveryChanged)="refreshAfterDecision()"
         (siblingRequested)="openSibling($event)"
         (workshopRequested)="openWorkshop()"
         (controlRequested)="openControl($event)"
@@ -604,7 +659,20 @@
         <span aria-hidden="true">←</span>
         {{ backLabel() }}
       </button>
-      @if (workshop(); as editor) {
+      @if (sandbox.trackingInterrupted()) {
+        <span role="alert" data-og7="simulation-workspace-interrupted">{{
+          t('trackingInterrupted')
+        }}</span>
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="simulation-workspace-refresh"
+          [disabled]="sandbox.tracking()"
+          (click)="sandbox.refreshManually()"
+        >
+          <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
+        </button>
+      } @else if (workshop(); as editor) {
         @if (editor.canAdopt()) {
           <button
             type="button"
@@ -630,8 +698,8 @@
 <ng-template #simulationActions>
   <div class="simulation-footer" data-og7="simulation-footer">
     @if (sandbox.journey()) {
-      <div class="simulation-sync" role="status">
-        <span
+      <div class="simulation-sync">
+        <span role="status" data-og7="simulation-sync"
           ><openg7-admin-icon name="refresh" />
           {{
             t(
@@ -639,9 +707,7 @@
                 ? 'console.sync.offline'
                 : sandbox.trackingFailed()
                   ? 'console.sync.error'
-                  : sandbox.tracking()
-                    ? 'console.sync.reading'
-                    : 'console.sync.auto'
+                  : 'console.sync.' + syncState()
             )
           }}</span
         >
@@ -687,7 +753,7 @@
           class="admin-button"
           data-og7="simulation-refresh"
           [disabled]="sandbox.tracking()"
-          (click)="sandbox.refreshJourney()"
+          (click)="sandbox.refreshManually()"
         >
           <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
         </button>
@@ -697,6 +763,7 @@
           data-og7="sandbox-payment-new"
           [disabled]="
             sandbox.tracking() ||
+            publications()?.approvalBusy() ||
             flow.active() ||
             flow.busy() ||
             fixture()?.commandPending() ||

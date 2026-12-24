@@ -8,11 +8,17 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 /** Owns authenticated work-queue reads and discards stale session responses. */
 export class FundingAdminWorkQueueClient {
   readonly state = signal<AdminWorkQueueResponse | null>(null);
   private generation = 0;
+  private pendingRefresh?: {
+    key: string;
+    generation: number;
+    result: Promise<void>;
+  };
 
   constructor(private readonly session: () => FundingAdminSession) {}
 
@@ -26,13 +32,23 @@ export class FundingAdminWorkQueueClient {
   }
 
   async refresh(): Promise<void> {
-    const token = this.session().getSavedAdminToken();
+    const session = this.session();
+    const token = session.getSavedAdminToken();
     if (!token) return;
-    try {
-      await this.read(token, { pageSize: 1 });
-    } catch {
-      /* Count is unknown after a failed refresh. */
-    }
+    // Navigation and the session observer may request the same badges together.
+    const key = fundingAdminIdentityKey(session) + ':' + session.dataRevision();
+    if (
+      this.pendingRefresh?.key === key &&
+      this.pendingRefresh.generation === this.generation
+    )
+      return this.pendingRefresh.result;
+    const result = this.read(token, { pageSize: 1 }).then(
+      () => undefined,
+      () => undefined
+    );
+    this.pendingRefresh = { key, generation: this.generation, result };
+    await result;
+    if (this.pendingRefresh?.result === result) this.pendingRefresh = undefined;
   }
 
   async read(
@@ -41,18 +57,10 @@ export class FundingAdminWorkQueueClient {
   ): Promise<AdminWorkQueueResponse> {
     const generation = ++this.generation;
     const session = this.session();
-    const sessionGeneration = session.sessionGeneration();
-    const identity = session.identity();
-    const actor = `${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
-    const current = () => {
-      const profile = session.identity();
-      return (
-        generation === this.generation &&
-        sessionGeneration === session.sessionGeneration() &&
-        actor ===
-          `${profile?.id ?? 'token'}:${profile?.sessionId ?? 'token'}:${profile?.role ?? 'token'}`
-      );
-    };
+    const identity = fundingAdminIdentityKey(session);
+    const current = () =>
+      generation === this.generation &&
+      identity === fundingAdminIdentityKey(session);
 
     try {
       const params = new URLSearchParams();

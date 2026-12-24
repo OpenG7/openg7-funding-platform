@@ -58,7 +58,7 @@ async function renderedDashboardFixtures(page: Page) {
     recent_contributions: [],
     last_updated_at: data.metrics.generatedAt
   };
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ json: dashboard })
   );
   return data;

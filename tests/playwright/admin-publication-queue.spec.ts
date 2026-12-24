@@ -557,6 +557,8 @@ test('publication preparation includes eligible sponsors beyond the first API pa
 }) => {
   const { reads, mutations } = await preparationFixtures(page);
   await page.goto('/admin/fundraiser/publications/drafts');
+  await expect(page.locator('#attention-object-draft-first')).toBeVisible();
+  expect(reads).toHaveLength(0);
   await page
     .getByRole('button', { name: 'Préparer une publication', exact: true })
     .click();
@@ -571,8 +573,7 @@ test('publication preparation includes eligible sponsors beyond the first API pa
   expect(
     reads.every(
       (query) =>
-        query.get('reviewStatus') === 'approved' &&
-        query.get('paymentStatus') === 'paid'
+        query.get('view') === 'candidates' && query.get('pageSize') === '25'
     )
   ).toBe(true);
   expect(mutations).toEqual([]);
@@ -584,10 +585,10 @@ test('a later sponsorship page failure is reported and a retry loads the complet
   const f = await preparationFixtures(page);
   f.failSecondPage(true);
   await page.goto('/admin/fundraiser/publications/drafts');
-  await expect(page.getByRole('alert')).toContainText('Impossible de charger');
   await page
     .getByRole('button', { name: 'Préparer une publication', exact: true })
     .click();
+  await expect(page.getByRole('alert')).toContainText('Impossible de charger');
   const eligible = page.getByRole('region', { name: 'Commandites pretes' });
   await expect(
     eligible.getByText('Commandite 01', { exact: true })
@@ -1075,7 +1076,7 @@ test('requires an admin session when opening a dedicated publication page', asyn
 });
 
 for (const status of [401, 403]) {
-  test(`a ${status} draft mutation keeps unsaved input and reports failure without a retry or success`, async ({
+  test(`a ${status} draft mutation respects session validity without a retry or success`, async ({
     page
   }) => {
     const record = {
@@ -1106,14 +1107,24 @@ for (const status of [401, 403]) {
       exact: true
     });
     await save.click();
-    await expect(page.getByRole('alert')).toContainText(
-      'Impossible de charger'
-    );
-    await expect(title).toHaveValue('Révision privée à conserver');
-    await expect(
-      card.getByText('Modifications non enregistrées')
-    ).toBeVisible();
-    await expect(save).toBeEnabled();
+    if (status === 401) {
+      await expect(page).toHaveURL(/\/admin\/login/);
+      await expect(card).toHaveCount(0);
+      expect(
+        await page.evaluate(() =>
+          sessionStorage.getItem('openg7-admin-session-token')
+        )
+      ).toBeNull();
+    } else {
+      await expect(page.getByRole('alert')).toContainText(
+        'Impossible de charger'
+      );
+      await expect(title).toHaveValue('Révision privée à conserver');
+      await expect(
+        card.getByText('Modifications non enregistrées')
+      ).toBeVisible();
+      await expect(save).toBeEnabled();
+    }
     await expect(
       page.getByText('Brouillon enregistré.', { exact: true })
     ).toHaveCount(0);
@@ -1352,4 +1363,75 @@ test('calendar moves a batch only after a confirmed schedule and keeps failed ch
     page.locator('[data-og7-date="2030-07-15"] [data-og7-id="moving"]')
   ).toBeVisible();
   expect(attempts).toBe(2);
+});
+
+test('a refused publication read purges private edits, retries explicitly and expires only on 401', async ({
+  page
+}) => {
+  const mutations = await fixtures(page);
+  let status = 200;
+  const reads: string[] = [];
+  page.on('request', (request) => reads.push(new URL(request.url()).pathname));
+  await page.route('**/api/admin/publication-drafts**', (route) =>
+    status === 200 ? route.fallback() : route.fulfill({ status, json: {} })
+  );
+  await page.goto('/admin/fundraiser/publications/drafts');
+  const card = page.locator('#attention-object-draft-first');
+  await card.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await card
+    .getByLabel('Titre', { exact: true })
+    .fill('Synthetic private revision');
+  expect(reads).not.toContain('/api/admin/sponsorships');
+  expect(reads).not.toContain('/api/admin/social-publication-jobs');
+  const refresh = page.getByRole('button', { name: 'Actualiser', exact: true });
+  status = 403;
+  await refresh.click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Votre session ne permet pas'
+  );
+  await expect(card).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => !!sessionStorage.getItem('openg7-admin-session-token')
+    )
+  ).toBe(true);
+  status = 200;
+  await refresh.click();
+  await card.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await expect(card.getByLabel('Titre', { exact: true })).toHaveValue(
+    draft.title
+  );
+  status = 401;
+  await refresh.click();
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await expect(card).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      sessionStorage.getItem('openg7-admin-session-token')
+    )
+  ).toBeNull();
+  expect(mutations).toEqual([]);
+});
+
+test('social jobs are read only when batches open and reused across navigation', async ({
+  page
+}) => {
+  const mutations = await fixtures(page);
+  let jobs = 0;
+  await page.route('**/api/admin/social-publication-jobs', (route) => {
+    jobs++;
+    return route.fallback();
+  });
+  await page.goto('/admin/fundraiser/publications');
+  await expect(
+    page.locator('[data-og7="publication-queue-card"]').first()
+  ).toBeVisible();
+  expect(jobs).toBe(0);
+  await openSpace(page, 'batches');
+  await expect.poll(() => jobs).toBe(1);
+  await openSpace(page, 'calendar');
+  await openSpace(page, 'batches');
+  await expect(page.locator('#publication-panel-batches')).toBeVisible();
+  expect(jobs).toBe(1);
+  expect(mutations).toEqual([]);
 });

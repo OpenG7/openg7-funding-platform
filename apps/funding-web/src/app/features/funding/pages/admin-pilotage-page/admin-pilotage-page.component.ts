@@ -29,6 +29,8 @@ import type {
 } from '@openg7/funding-core';
 import type { SponsorMediaWorkspace } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
+import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminGuideComponent } from '../../components/admin-guide/admin-guide.component.js';
 import { PILOTAGE_GUIDE } from '../../components/admin-pilotage/pilotage-guides.js';
@@ -147,10 +149,13 @@ export class AdminPilotagePageComponent {
   readonly queueVisible = signal(false);
   readonly mediaWorkspace = signal<SponsorMediaWorkspace | null>(null);
   readonly mediaRefresh = signal(0);
-  private readonly approvalContext = computed(
-    () =>
-      `${this.admin.sessionGeneration()}:${this.admin.identity()?.id ?? 'token'}:${this.admin.identity()?.role ?? 'token'}`
+  private readonly approvalContext = computed(() =>
+    fundingAdminIdentityKey(this.admin)
   );
+  private readonly refresh = inject(AdminWorkQueueRefreshService);
+  private contextKey(): string {
+    return 'og7-pilot-context:' + (this.admin.identity()?.id ?? 'token');
+  }
   private readonly sponsorApproval = new AdminPilotageSponsorApprovalController(
     {
       admin: this.admin,
@@ -492,9 +497,33 @@ export class AdminPilotagePageComponent {
   incidentReason = '';
 
   constructor() {
+    let context = this.approvalContext();
     effect(() => {
-      this.approvalContext();
-      untracked(() => this.sponsorApproval.clear());
+      const current = this.approvalContext();
+      if (context === current) return;
+      context = current;
+      untracked(() => {
+        this.commands.resetIdentity();
+        this.reads.resetIdentity();
+        this.close();
+        this.pendingTarget.set(null);
+        this.targetUnavailable.set(false);
+        this.mediaWorkspace.set(null);
+        this.reason = this.incidentReason = '';
+        this.edit = { message: '', scheduledAt: '', mediaId: '' };
+        this.metrics.set({ decisions: 0, details: 0, portal: 0 });
+        this.session.reset();
+        if (!this.admin.hasValidAdminSession()) {
+          void this.router.navigate(['/admin/login'], {
+            queryParams: { returnUrl: this.router.url, sessionExpired: '1' }
+          });
+          return;
+        }
+        this.session.restore();
+        this.restoreReceipt();
+        this.pendingTarget.set(this.requestedDecisionId);
+        if (this.unresolved()) void this.recover();
+      });
     });
     effect(() => {
       const id = this.pendingTarget();
@@ -514,6 +543,7 @@ export class AdminPilotagePageComponent {
     });
     const destroy = inject(DestroyRef);
     destroy.onDestroy(() => {
+      this.commands.resetIdentity();
       this.sponsorApproval.dispose();
       this.reads.dispose();
       this.releaseController?.();
@@ -523,10 +553,12 @@ export class AdminPilotagePageComponent {
         );
     });
     afterNextRender(() => {
+      this.restoreReceipt();
       try {
         const storage = this.document.defaultView!.sessionStorage;
+        storage.removeItem('og7-pilot-context');
         const saved = JSON.parse(
-          storage.getItem('og7-pilot-context') ?? 'null'
+          storage.getItem(this.contextKey()) ?? 'null'
         ) as { id?: string; domain?: string; page?: number } | null;
         if (saved?.domain && this.domains.some((d) => d.id === saved.domain))
           this.domain.set(saved.domain as PilotDomain);
@@ -534,9 +566,6 @@ export class AdminPilotagePageComponent {
           this.reads.restoreSelection(
             typeof saved?.id === 'string' ? saved.id : ''
           );
-        this.unresolved.set(
-          storage.getItem(this.commands.receiptStorageKey()) ?? ''
-        );
         if (!this.route.snapshot.queryParamMap.get('decisionId'))
           void this.load(
             true,
@@ -609,11 +638,23 @@ export class AdminPilotagePageComponent {
       destroy.onDestroy(() => clearInterval(sessionTimer));
       Object.assign(this.profile, structuredClone(this.controller.profile()));
       if (this.unresolved()) void this.recover();
-      const timer = setInterval(() => {
-        if (!this.busy() && !this.document.hidden) void this.load(false);
-      }, 30000);
-      destroy.onDestroy(() => clearInterval(timer));
+      destroy.onDestroy(
+        this.refresh.connect(async () => {
+          if (!this.busy() && !this.loading()) await this.load(false);
+        })
+      );
     });
+  }
+  private restoreReceipt(): void {
+    try {
+      this.unresolved.set(
+        this.document.defaultView?.sessionStorage.getItem(
+          this.commands.receiptStorageKey()
+        ) ?? ''
+      );
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
   }
   startSession(): void {
     this.session.start();
@@ -640,6 +681,9 @@ export class AdminPilotagePageComponent {
     }
   }
   private async openTargetDecision(id: string): Promise<void> {
+    const identity = this.approvalContext();
+    const current = () =>
+      this.requestedDecisionId === id && identity === this.approvalContext();
     this.reads.invalidateReadContext();
     this.close();
     this.targetedDecision.set(true);
@@ -650,11 +694,11 @@ export class AdminPilotagePageComponent {
     this.state.set(null);
     this.loading.set(true);
     const snapshot = await this.reads.lookup(id);
-    if (this.requestedDecisionId !== id) return;
+    if (!current()) return;
     const decision = snapshot?.decisions.find((item) => item.id === id);
     if (snapshot && decision) {
       const focused = await this.reads.focusDecision(snapshot, decision, '');
-      if (this.requestedDecisionId !== id) return;
+      if (!current()) return;
       if (focused) this.document.getElementById('admin-main')?.focus();
       else this.targetUnavailable.set(true);
     } else {
@@ -740,7 +784,7 @@ export class AdminPilotagePageComponent {
   private persist(): void {
     try {
       this.document.defaultView?.sessionStorage.setItem(
-        'og7-pilot-context',
+        this.contextKey(),
         JSON.stringify({
           id: this.selected()?.id,
           domain: this.domain(),

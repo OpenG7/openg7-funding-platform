@@ -44,18 +44,26 @@ le parcours spécialisé. Les raccourcis du pilotage sont neutralisés lorsque
 le focus est dans la navigation globale ou la recherche; le retour aux décisions
 exige de relâcher la manette.
 
-Les quatre entrées du cadre administratif précisent leur rôle : **Vue d’ensemble —
-Observer**, **À traiter — Prioriser**, **Décisions — Décider** et
-**Assistant — Préparer**. Le repère Décider reste visible en concentration;
-l'Assistant conserve Préparer lorsqu'un dossier est sélectionné. Les liens
-rejoignent les écrans propriétaires existants, avec leurs droits et confirmations.
+Dans le menu **Pilotage**, **Décisions** permet de trancher les dossiers,
+**Vue d’ensemble** de consulter les indicateurs, **À traiter** de prioriser
+les interventions et **Assistant** de préparer un dossier. Les liens conservent
+les filtres et la page de départ pour le retour. L’Assistant charge la file, la
+conversation et le résumé financier à la demande.
+
+Le badge **À traiter** compte les interventions hors mentions informatives.
+Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
+peuvent donc différer du badge. Dans **Décisions**, les compteurs proviennent de
+`attentionActionCounts` dans la réponse de pilotage. Si une source de la file
+manque, la valeur est nulle et le menu masque les compteurs. La page partage le
+rafraîchissement de la file toutes les 30 secondes au premier plan.
 
 L’entrée **Preflight**, accessible aussi en lecture seule, ouvre
 `/admin/fundraiser/preflight` : **Mon comptoir**, **Recette locale**,
 **Propositions (toutes)** et **Parcours et preuves**. L’onglet et les filtres du
 comptoir sont conservés dans l’URL. Le comptoir réutilise les prestations promises
-Funding et leurs preuves qualifiées; Examiner ouvre la fiche de préparation
-existante du dossier. L’état du rattachement Preflight reste explicite, sans
+Funding et leurs preuves qualifiées. **Examiner** ouvre l’examen ciblé.
+Cet examen et l’atelier de publication évitent la lecture de la liste des
+propositions. L’état du rattachement Preflight reste explicite, sans
 approbation ni publication implicite. Voir le [workspace](../technical/preflight-workspace.md).
 La consultation reste ouverte aux lecteurs; la recette locale permet aux
 opérateurs et propriétaires de lancer un dossier synthétique et de suivre ses

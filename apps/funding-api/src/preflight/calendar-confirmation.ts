@@ -9,6 +9,8 @@ import {
   type SponsorshipPublicationFormat
 } from '../../../../packages/funding-core/src/index.js';
 import { withPostgresTransaction } from '../postgres-transaction.js';
+import { isSandboxSponsorship } from '../sandbox-flow-capability.js';
+import { sandboxDispatchDigest } from '../publication-automation/sandbox-calendar-dispatch.js';
 import { lockPublicationPlanningFeed } from '../publication-automation/planning-lock.js';
 import {
   lockPreparationAccount,
@@ -44,7 +46,7 @@ import {
 
 type Feeds = (db: PoolClient) => Promise<PublicationFeed[]>;
 
-/** Confirms one date using the native slot/batch/recurrence owners. No content, approval or sending mutation. */
+/** Bind a conditional mock dispatch to the same immutable receipt as the slot. */
 export async function confirmCalendarReservation(
   pool: Pool,
   tenantId: string,
@@ -94,6 +96,15 @@ export async function confirmCalendarReservation(
       const initialFeeds = await feeds(db);
       const feed = initialFeeds.find((f) => f.id === option.feedId);
       requireWorkshop(feed, 'CALENDAR_FEED_MISSING');
+      if (input.authorizeSandboxDispatch)
+        requireWorkshop(
+          feed.mode === 'mock' &&
+            !!feed.accountId &&
+            !!actor &&
+            (await isSandboxSponsorship(db, input.contributionId)),
+          'CALENDAR_SANDBOX_REQUIRED',
+          403
+        );
       await lockPreparationAccount(db, feed);
       await db.query(
         'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
@@ -325,8 +336,16 @@ export async function confirmCalendarReservation(
           'CALENDAR_SLOT_FULL'
         );
       }
+      const dispatch = input.authorizeSandboxDispatch
+        ? sandboxDispatchDigest(
+            source,
+            input.obligationId,
+            feed,
+            option.startsAt
+          )
+        : null;
       await db.query(
-        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor,provenance,replaces_request_id) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11,$12::jsonb,$13::uuid)`,
+        `INSERT INTO calendar_ai_reservations(request_id,tenant_id,job_id,contribution_id,obligation_id,option_id,plan_digest,request_hash,slot_id,batch_id,actor,provenance,replaces_request_id,sandbox_dispatch_digest) VALUES($1::uuid,$2,$3::uuid,$4::uuid,$5::uuid,$6,$7,$8,$9::uuid,$10::uuid,$11,$12::jsonb,$13::uuid,$14)`,
         [
           input.requestId,
           tenantId,
@@ -340,9 +359,17 @@ export async function confirmCalendarReservation(
           batchId,
           actor,
           JSON.stringify(calendarProvenance(job)),
-          predecessor?.request_id ?? null
+          predecessor?.request_id ?? null,
+          dispatch
         ]
       );
+      // A previous preparation can predate this reservation. Let the next
+      // worker tick pick it up without changing pause or activation settings.
+      if (dispatch)
+        await db.query(
+          'UPDATE publication_feeds SET last_prepared_at=NULL WHERE id=$1',
+          [feed.id]
+        );
       await db.query(
         `INSERT INTO admin_audit_log(actor,action,entity_type,entity_id,summary,metadata) VALUES($1,'calendar_ai.reserved','calendar_ai_job',$2,'Calendar proposal reservation confirmed',$3::jsonb)`,
         [
@@ -350,6 +377,7 @@ export async function confirmCalendarReservation(
           job.id,
           JSON.stringify({
             requestId: input.requestId,
+            sandboxDispatch: !!dispatch,
             replacesRequestId: predecessor?.request_id ?? null,
             obligationId: input.obligationId,
             slotId,

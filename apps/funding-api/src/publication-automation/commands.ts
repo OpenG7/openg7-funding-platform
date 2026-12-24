@@ -52,6 +52,7 @@ import {
   validId
 } from './policy.js';
 import { ready } from './preflight.js';
+import { publicationCopy, savedSandboxCopy } from './sandbox-publication.js';
 import { checkConnection } from './provider.js';
 import { connectionFailureCode } from './connection-diagnostic.js';
 import {
@@ -262,11 +263,24 @@ async function executeCommand(
       const sources = input.batchId
         ? await loadSources(db, input.batchId, input.feedId, true)
         : [];
-      const message =
+      const c = feedConfig(input.feedId, context.env);
+      const editorial =
         input.message ??
         (input.batchId
-          ? await composeSponsorshipContent(db, input.feedId, sources)
+          ? await composeSponsorshipContent(
+              db,
+              input.feedId,
+              sources,
+              c.sandbox
+                ? (input.publicationLocale ?? c.config.sandboxLocale)
+                : undefined
+            )
           : await editorialMessage(db, input.feedId, '', []));
+      const message = publicationCopy(
+        editorial,
+        c.sandbox,
+        input.publicationLocale ?? c.config.sandboxLocale
+      );
       const date =
         input.scheduledAt ??
         (input.batchId
@@ -279,7 +293,6 @@ async function executeCommand(
           : null) ??
         new Date(Date.now() + 86400000).toISOString();
       validateContent(message, date);
-      const c = feedConfig(input.feedId, context.env);
       const visualRow = {
         id: randomUUID(),
         feed_id: input.feedId,
@@ -299,7 +312,8 @@ async function executeCommand(
         visualRow,
         true,
         true,
-        true
+        true,
+        c.sandbox ? savedSandboxCopy(message)!.locale : undefined
       );
       if (existing) {
         await db.query(
@@ -363,13 +377,21 @@ async function executeCommand(
         ['draft', 'approved', 'blocked'].includes(row.status),
         'DELIVERY_LOCKED'
       );
-      validateContent(input.message, input.scheduledAt);
+      const c = feedConfig(row.feed_id, context.env);
+      const message = publicationCopy(
+        input.message,
+        c.sandbox,
+        input.publicationLocale ??
+          savedSandboxCopy(row.message)?.locale ??
+          c.config.sandboxLocale
+      );
+      validateContent(message, input.scheduledAt);
       const sources = row.batch_id
         ? await loadSources(db, row.batch_id, row.feed_id, true)
         : [];
       const visualRow = {
         ...row,
-        message: input.message,
+        message,
         source_snapshot: sources,
         media_id: input.mediaId,
         publication_format:
@@ -386,16 +408,16 @@ async function executeCommand(
         visualRow,
         true,
         true,
-        true
+        true,
+        c.sandbox ? savedSandboxCopy(message)!.locale : undefined
       );
-      const c = feedConfig(row.feed_id, context.env);
       await releaseAccountReservation(db, row);
       await releasePublicationObligations(db, row.id);
       await db.query(
         `UPDATE publication_deliveries SET message=$2,scheduled_at=$3,media_id=$4,media_snapshot=$5::jsonb,source_snapshot=$6::jsonb,account_id=$7,mode=$8,publication_format=$9,photo_selections=$10::jsonb,status='draft',auto_managed=FALSE,approved_at=NULL,approved_by=NULL,public_schedule=FALSE,error_code=NULL,next_attempt_at=NULL,provider_media_id=NULL,version=version+1,updated_at=NOW() WHERE id=$1`,
         [
           row.id,
-          input.message,
+          message,
           input.scheduledAt,
           visualRow.media_id,
           media ? JSON.stringify(media) : null,

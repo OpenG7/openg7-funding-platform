@@ -82,7 +82,19 @@
       </article>
     </div>
 
-    <article class="empty-state" *ngIf="eligibleSponsorships().length === 0">
+    @if (candidatesLoading()) {
+      <p role="status">
+        {{ 'admin.legacy.chargement_des_publications' | translate }}
+      </p>
+    }
+    <article
+      class="empty-state"
+      *ngIf="
+        state() === 'ready' &&
+        !candidatesLoading() &&
+        eligibleSponsorships().length === 0
+      "
+    >
       <h3>
         {{ 'admin.legacy.aucune_commandite_prete' | translate }}
       </h3>

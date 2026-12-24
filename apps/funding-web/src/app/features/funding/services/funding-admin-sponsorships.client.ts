@@ -21,7 +21,8 @@ import type {
   AdminSponsorshipRefundResult,
   AdminSponsorshipReviewRequest,
   AdminSponsorshipReviewResult,
-  AdminSponsorshipsResponse,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidatesResponse,
   SponsorMediaDeleteResult,
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
@@ -30,6 +31,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import {
   errorDetailsFromResponse,
   errorMessageFromResponse
@@ -152,20 +154,47 @@ export class FundingAdminSponsorshipsClient {
     return response.json();
   }
 
+  private readonly progressReads = new Map<
+    string,
+    { token: string; pending: Promise<AdminSponsorshipProgressResponse> }
+  >();
+
   async getSponsorshipProgress(
     token: string,
     sponsorshipId?: string,
     signal?: AbortSignal
   ): Promise<AdminSponsorshipProgressResponse> {
     const params = new URLSearchParams(sponsorshipId ? { sponsorshipId } : {});
-    return this.session.requestAdminData(
-      `/admin/sponsorships/progress?${params}`,
-      {
-        auth: { token },
-        cache: 'no-store',
-        ...(signal ? { signal, abortBeforeFetch: true } : {})
-      }
-    );
+    const read = () =>
+      this.session.requestAdminData<AdminSponsorshipProgressResponse>(
+        `/admin/sponsorships/progress?${params}`,
+        {
+          auth: { token },
+          cache: 'no-store',
+          ...(signal ? { signal, abortBeforeFetch: true } : {})
+        }
+      );
+    // Only share concurrent, non-cancellable reads for the exact authenticated dossier.
+    if (
+      signal ||
+      !sponsorshipId ||
+      !token ||
+      token !== this.session.getSavedAdminToken()
+    )
+      return read();
+    const key = JSON.stringify([
+      fundingAdminIdentityKey(this.session),
+      this.session.dataRevision(),
+      sponsorshipId
+    ]);
+    const active = this.progressReads.get(key);
+    if (active?.token === token) return active.pending;
+    const pending = read().finally(() => {
+      if (this.progressReads.get(key)?.pending === pending)
+        this.progressReads.delete(key);
+    });
+    this.progressReads.set(key, { token, pending });
+    return pending;
   }
 
   async requestSponsorshipInformation(
@@ -240,10 +269,22 @@ export class FundingAdminSponsorshipsClient {
     );
   }
 
+  getPublicationCandidates(
+    token: string,
+    page: number,
+    signal: AbortSignal
+  ): Promise<AdminPublicationCandidatesResponse> {
+    return this.session.requestAdminData(
+      '/admin/sponsorships?view=candidates&page=' + page + '&pageSize=25',
+      { auth: { token }, method: 'GET', signal, abortBeforeFetch: true }
+    );
+  }
+
   async getSponsorships(
     token: string,
-    query?: AdminSponsorshipListQuery
-  ): Promise<AdminSponsorshipsResponse> {
+    query?: AdminSponsorshipListQuery,
+    signal?: AbortSignal
+  ): Promise<AdminSponsorshipListResponse> {
     const params = new URLSearchParams();
     if (query) {
       params.set('page', String(query.page));
@@ -268,13 +309,15 @@ export class FundingAdminSponsorshipsClient {
       }
     }
 
-    const url = `/admin/sponsorships${
-      params.toString() ? `?${params.toString()}` : ''
-    }`;
-    const response = await this.session.requestAdminJson(url, {
-      auth: { token },
-      method: 'GET'
-    });
+    params.set('view', 'list');
+    const response = await this.session.requestAdminJson(
+      '/admin/sponsorships?' + params.toString(),
+      {
+        auth: { token },
+        method: 'GET',
+        ...(signal ? { signal, abortBeforeFetch: true } : {})
+      }
+    );
 
     if (!response.ok) {
       throw new AdminDashboardRequestError(
@@ -286,7 +329,7 @@ export class FundingAdminSponsorshipsClient {
       );
     }
 
-    return (await response.json()) as AdminSponsorshipsResponse;
+    return (await response.json()) as AdminSponsorshipListResponse;
   }
 
   async uploadSponsorLogo(

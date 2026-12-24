@@ -401,7 +401,7 @@ export class MediaReviewWorkspaceComponent {
           !this.approveAll.busy() &&
           !this.approveAll.unresolved()
         )
-          void this.c.load();
+          void this.c.refreshInBackground();
       });
     });
     effect(() => {

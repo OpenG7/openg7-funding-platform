@@ -318,11 +318,24 @@
         }}</strong>
       </div>
       <div>
-        <span>{{ 'admin.legacy.echecs' | translate }}</span>
+        <span>{{
+          (data.email.uncertain_count === undefined
+            ? 'admin.emailDelivery.legacyIncidents'
+            : 'admin.legacy.echecs'
+          ) | translate
+        }}</span>
         <strong>{{
           readiness().queueReadable ? data.email.failed_count : '—'
         }}</strong>
       </div>
+      @if (data.email.uncertain_count !== undefined) {
+        <div data-og7="setup-uncertain-count">
+          <span>{{ 'admin.emailDelivery.uncertain' | translate }}</span>
+          <strong>{{
+            readiness().queueReadable ? data.email.uncertain_count : '—'
+          }}</strong>
+        </div>
+      }
     </div>
     <p class="panel-note" *ngIf="!readiness().queueReadable">
       {{ 'admin.setup.queueUnavailable' | translate }}

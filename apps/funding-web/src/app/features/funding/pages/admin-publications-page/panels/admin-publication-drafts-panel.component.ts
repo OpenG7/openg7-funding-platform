@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import type {
   AdminPublicationBatchRecord,
   AdminPublicationDraftRecord,
-  AdminSponsorshipRecord,
+  AdminPublicationCandidate,
   PublicationBatchStatus,
   PublicationDraftStatus,
   SponsorFeedChannel
@@ -80,15 +80,16 @@ export class AdminPublicationDraftsPanelComponent {
 
   readonly active = input.required<boolean>();
   readonly state = input.required<PublicationLoadState>();
-  readonly adminToken = input.required<string>();
   readonly drafts = input.required<readonly AdminPublicationDraftRecord[]>();
-  readonly sponsorships = input.required<readonly AdminSponsorshipRecord[]>();
+  readonly eligibleSponsorships =
+    input.required<readonly AdminPublicationCandidate[]>();
+  readonly candidatesLoading = input.required<boolean>();
   readonly batches = input.required<readonly AdminPublicationBatchRecord[]>();
-  readonly reload = input.required<() => Promise<void>>();
+  readonly reload = input.required<(scope?: 'drafts') => Promise<void>>();
   readonly draftTargetId = input<string | null>(null);
   readonly selectedDraftId = model<string | null>(null);
   readonly showEligible = model(false);
-  readonly failed = output<void>();
+  readonly failed = output<unknown>();
   readonly notice = output<string>();
   readonly focusRequested = output<string>();
   readonly batchRequested = output<string>();
@@ -114,10 +115,10 @@ export class AdminPublicationDraftsPanelComponent {
       selectedDraftId: this.selectedDraftId,
       statusFilter: this.statusFilter
     },
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
     moderate: (subject, level, initial) =>
       this.moderation.requestDecision(subject, level, initial),
-    reload: () => this.reload()(),
+    reload: (scope) => this.reload()(scope),
     confirm: (action, target) =>
       this.confirmation.confirm(
         this.i18n.t(
@@ -127,22 +128,13 @@ export class AdminPublicationDraftsPanelComponent {
         ),
         target
       ),
-    failed: () => this.failed.emit(),
+    failed: (error) => this.failed.emit(error),
     invalidDateTime: () => this.dateTimeError.set(true),
     notice: (key) => this.notice.emit(key),
     focusRequested: (id) => this.focusRequested.emit(id),
     batchSelection: (id) => this.draftBatchSelection(id)
   });
 
-  readonly eligibleSponsorships = computed(() =>
-    this.sponsorships().filter(
-      (sponsorship) =>
-        sponsorship.sponsor_review_status === 'approved' &&
-        sponsorship.public_display_consent &&
-        Boolean(sponsorship.sponsor_feed_target) &&
-        sponsorship.sponsor_feed_channels.length > 0
-    )
-  );
   readonly filteredDrafts = computed(() => {
     const search = this.search().trim().toLowerCase();
     const status = this.statusFilter();
@@ -196,7 +188,7 @@ export class AdminPublicationDraftsPanelComponent {
   }
 
   createDraft(
-    sponsorship: AdminSponsorshipRecord,
+    sponsorship: AdminPublicationCandidate,
     channel: SponsorFeedChannel
   ): Promise<void> {
     return this.workflow.createDraft(sponsorship, channel);
@@ -293,7 +285,7 @@ export class AdminPublicationDraftsPanelComponent {
     return this.workflow.editFor(draftId);
   }
 
-  trackBySponsor(_: number, sponsorship: AdminSponsorshipRecord): string {
+  trackBySponsor(_: number, sponsorship: AdminPublicationCandidate): string {
     return sponsorship.id;
   }
 
@@ -305,7 +297,7 @@ export class AdminPublicationDraftsPanelComponent {
     return publicationChannelLabel(this.i18n, channel);
   }
 
-  feedTargetLabel(sponsorship: AdminSponsorshipRecord): string {
+  feedTargetLabel(sponsorship: AdminPublicationCandidate): string {
     return publicationFeedTargetName(
       sponsorship.sponsor_feed_target ?? 'openg7'
     );

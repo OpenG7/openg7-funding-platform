@@ -4,17 +4,31 @@ import type {
   AdminPreparationReceipt,
   AdminPreparationReceiptData,
   AdminDossierPreparationReceipt,
+  AdminServicePreparationDecisionRequest,
+  AdminServiceApprovalBatchResult,
   AdminServicePreparationReceipt
 } from '@openg7/funding-core';
 import type { Pool, PoolClient } from 'pg';
 
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
+import { workSessionActorKey } from './admin-preflight-work-sessions.commands.js';
+import {
+  lockApprovalSession,
+  syncApprovalSession
+} from './admin-preflight-work-session-approvals.js';
 import { assertPreparationReadiness } from './admin-preparation-readiness.js';
 import { assertServicePreparationReadiness } from './admin-service-preparation-readiness.js';
 import { loadServicePreparationFacts } from './admin-service-preparation-scope.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 import { withPostgresTransaction } from './postgres-transaction.js';
+import type { PublicationWorkshopService } from './preflight/workshop.js';
+import { enqueueApprovedSandboxCalendar } from './preflight/calendar-ai-queue.js';
 import {
+  createSandboxServiceDraft,
+  sandboxServiceProposals
+} from './preflight/sandbox-service-proposal.js';
+import {
+  parseServiceApprovalBatch,
   parseServicePreparationDecision,
   projectServicePreparation,
   type ServicePreparationDecisionRow
@@ -65,7 +79,14 @@ type PreparationReceipt =
 
 /** No dispatch or financial port exists. Approval and audit share one transaction. */
 export class AdminPreparationService {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly context?: 'sandbox',
+    private readonly workshop?: Pick<
+      PublicationWorkshopService,
+      'readOnConnection' | 'config'
+    > | null
+  ) {}
 
   /** Reuse a caller-owned snapshot when projecting several services of one dossier. */
   dossierPreparationOnConnection(
@@ -83,7 +104,9 @@ export class AdminPreparationService {
     return projectServicePreparation(
       db,
       await this.dossierReceipt(db, contributionId),
-      obligationId
+      obligationId,
+      undefined,
+      this.context
     );
   }
 
@@ -101,12 +124,19 @@ export class AdminPreparationService {
     await assertServicePreparationReadiness(this.pool);
     return withPostgresTransaction(
       this.pool,
-      (db) =>
-        this.servicePreparationOnConnection(
+      async (db) => {
+        const receipt = await this.servicePreparationOnConnection(
           db,
           contributionId.toLowerCase(),
           obligationId.toLowerCase()
-        ),
+        );
+        if (this.context !== 'sandbox' || !this.workshop) return receipt;
+        const proposals = await sandboxServiceProposals(db, this.workshop, [
+          receipt
+        ]);
+        const sandboxProposal = proposals.get(receipt.service.id);
+        return sandboxProposal ? { ...receipt, sandboxProposal } : receipt;
+      },
       { readOnlySnapshot: true }
     );
   }
@@ -116,6 +146,30 @@ export class AdminPreparationService {
     actor: string
   ): Promise<AdminServicePreparationReceipt> {
     const input = parseServicePreparationDecision(raw);
+    const [receipt] = await this.recordServiceDecisions([input], actor);
+    return receipt!;
+  }
+
+  async approveServiceBatch(
+    raw: unknown,
+    actor: string
+  ): Promise<AdminServiceApprovalBatchResult> {
+    const batch = parseServiceApprovalBatch(raw);
+    const { commands } = batch;
+    const receipts = await this.recordServiceDecisions(commands, actor, batch);
+    return {
+      contributionId: commands[0]!.contributionId,
+      decisions: receipts.map((receipt) => receipt.decision!)
+    };
+  }
+
+  private async recordServiceDecisions(
+    commands: readonly (AdminServicePreparationDecisionRequest & {
+      readonly proposalVersion?: string;
+    })[],
+    actor: string,
+    batch?: Pick<ReturnType<typeof parseServiceApprovalBatch>, 'workSession'>
+  ): Promise<AdminServicePreparationReceipt[]> {
     check(
       typeof actor === 'string' &&
         actor.trim().length > 0 &&
@@ -125,28 +179,70 @@ export class AdminPreparationService {
     );
     await assertPreparationReadiness(this.pool, 'approve');
     await assertServicePreparationReadiness(this.pool, 'decide');
-    const hash = preparationDigest({ ...input, actor });
-    const reconcile = async (
-      db: PoolClient
-    ): Promise<AdminServicePreparationReceipt | null> => {
-      const receipt = await this.servicePreparationOnConnection(
-        db,
-        input.contributionId,
-        input.obligationId
+    const { contributionId } = commands[0]!;
+    const proposed = commands.filter((command) => command.proposalVersion);
+    if (proposed.length)
+      check(
+        batch && this.context === 'sandbox' && this.workshop,
+        'PREPARATION_VERSION_CONFLICT'
       );
+    // Bind each idempotency key to the whole selection, including all versions.
+    const selection = batch ? preparationDigest({ commands, actor }) : null;
+    const hashes = commands.map((input) =>
+      preparationDigest({ ...input, actor, ...(selection && { selection }) })
+    );
+    const read = async (db: PoolClient) => {
+      const first = await this.servicePreparationOnConnection(
+        db,
+        contributionId,
+        commands[0]!.obligationId
+      );
+      const receipts = [first];
+      for (const input of commands.slice(1)) {
+        receipts.push(
+          await projectServicePreparation(
+            db,
+            first.dossier,
+            input.obligationId,
+            { items: first.siblings, generatedAt: first.generatedAt },
+            this.context
+          )
+        );
+      }
+      return receipts;
+    };
+    const reconcile = async (
+      db: PoolClient,
+      receipts: AdminServicePreparationReceipt[]
+    ) => {
       const prior = (
         await db.query<ServicePreparationDecisionRow>(
-          'SELECT * FROM admin_service_preparation_decisions WHERE request_id=$1::uuid',
-          [input.requestId]
+          'SELECT * FROM admin_service_preparation_decisions WHERE request_id = ANY($1::uuid[])',
+          [commands.map((command) => command.requestId)]
         )
-      ).rows[0];
-      if (prior) {
+      ).rows;
+      if (prior.length) {
+        const byId = new Map(prior.map((row) => [row.request_id, row]));
         check(
-          prior.actor === actor && prior.request_hash === hash,
+          commands.every((input, index) => {
+            const row = byId.get(input.requestId.toLowerCase());
+            return row?.actor === actor && row.request_hash === hashes[index];
+          }),
           'PREPARATION_REQUEST_CONFLICT'
         );
-        return receipt;
+        check(
+          receipts.every(
+            (receipt, index) =>
+              receipt.decision?.requestId ===
+              commands[index]!.requestId.toLowerCase()
+          ),
+          'PREPARATION_VERSION_CONFLICT'
+        );
+        return true;
       }
+      if (batch) return false;
+      const input = commands[0]!;
+      const receipt = receipts[0]!;
       const latest = (
         await db.query<ServicePreparationDecisionRow>(
           'SELECT * FROM admin_service_preparation_decisions WHERE contribution_id=$1::uuid AND obligation_id=$2::uuid ORDER BY created_at DESC,id DESC LIMIT 1',
@@ -160,20 +256,27 @@ export class AdminPreparationService {
         latest.decision === input.decision &&
         latest.reason === (input.reason || null)
       )
-        return receipt;
-      return null;
+        return true;
+      return false;
     };
     try {
       return await withPostgresTransaction(
         this.pool,
         async (db) => {
-          await db.query(
-            'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
-            ['service-preparation-request:' + input.requestId]
-          );
+          for (const requestId of commands
+            .map((command) => command.requestId.toLowerCase())
+            .sort()) {
+            await db.query(
+              'SELECT pg_advisory_xact_lock(hashtextextended($1,0))',
+              ['service-preparation-request:' + requestId]
+            );
+          }
+          const session = batch
+            ? await lockApprovalSession(db, actor)
+            : undefined;
           const source = await db.query(
             'SELECT id FROM fund_contributions WHERE id=$1::uuid FOR UPDATE',
-            [input.contributionId]
+            [contributionId]
           );
           check(source.rows[0], 'PREPARATION_NOT_FOUND', 404);
           // The same determinant locks as dossier review; navigation never takes them.
@@ -187,93 +290,104 @@ export class AdminPreparationService {
           ]) {
             await db.query(
               `SELECT 1 FROM ${table} WHERE contribution_id=$1::uuid FOR SHARE`,
-              [input.contributionId]
+              [contributionId]
             );
           }
           await db.query('SELECT version FROM moderation_policies FOR SHARE');
-          const receipt = await this.servicePreparationOnConnection(
-            db,
-            input.contributionId,
-            input.obligationId
-          );
-          const recovered = await reconcile(db);
-          if (recovered) return recovered;
-          check(
-            receipt.version === input.expectedVersion,
-            'PREPARATION_VERSION_CONFLICT'
-          );
-          check(!receipt.decision, 'PREPARATION_ALREADY_DECIDED');
-          check(
-            receipt.canDecide && receipt.draft,
-            'PREPARATION_DRAFT_UNAVAILABLE'
-          );
-          if (input.decision === 'approved')
-            check(receipt.canApprove, 'PREPARATION_INCOMPLETE');
-          const audit = (
-            await db.query<{ id: string }>(
-              `INSERT INTO admin_audit_log(actor,action,entity_type,entity_id,summary,metadata)
-           VALUES($1,'preparation.service_decided','sponsorship_obligation',$2,'Private service preparation reviewed; no publication or delivery authorized.',$3::jsonb) RETURNING id`,
-              [
+          const before = await read(db);
+          if (await reconcile(db, before)) return before;
+          for (const [index, input] of commands.entries()) {
+            const receipt = before[index]!;
+            check(
+              receipt.version === input.expectedVersion,
+              'PREPARATION_VERSION_CONFLICT'
+            );
+            check(!receipt.decision, 'PREPARATION_ALREADY_DECIDED');
+          }
+          const created = new Map<string, string>();
+          if (proposed.length) {
+            const missing = before.filter(
+              (_, i) => commands[i]!.proposalVersion
+            );
+            const proposals = await sandboxServiceProposals(
+              db,
+              this.workshop,
+              missing
+            );
+            for (const [index, input] of proposed.entries()) {
+              const receipt = missing[index]!;
+              const draftId = await createSandboxServiceDraft(
+                db,
                 actor,
-                input.obligationId,
-                JSON.stringify({
-                  contributionId: input.contributionId,
-                  obligationId: input.obligationId,
-                  draftId: receipt.draft.id,
-                  contentVersion: receipt.contentVersion,
-                  decision: input.decision,
-                  requestId: input.requestId,
-                  correlationId: input.requestId
-                })
-              ]
-            )
-          ).rows[0];
-          check(audit, 'RUN_AUDIT_UNAVAILABLE', 503);
-          await db.query(
-            `INSERT INTO admin_service_preparation_decisions(contribution_id,obligation_id,draft_id,draft_version,content_version,expected_version,decision,reason,actor,request_id,request_hash,audit_reference,snapshot)
-           VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11,$12::uuid,$13::jsonb)`,
-            [
-              input.contributionId,
-              input.obligationId,
-              receipt.draft.id,
-              receipt.draft.version,
-              receipt.contentVersion,
-              input.expectedVersion,
-              input.decision,
-              input.reason || null,
+                receipt,
+                input,
+                proposals.get(input.obligationId)
+              );
+              created.set(input.obligationId, draftId);
+            }
+          }
+          const receipts = created.size ? await read(db) : before;
+          for (const [index, input] of commands.entries()) {
+            const receipt = receipts[index]!;
+            check(
+              input.proposalVersion
+                ? receipt.draft?.id === created.get(input.obligationId)
+                : receipt.version === input.expectedVersion,
+              'PREPARATION_VERSION_CONFLICT'
+            );
+            check(
+              receipt.canDecide && receipt.draft,
+              'PREPARATION_DRAFT_UNAVAILABLE'
+            );
+            if (input.decision === 'approved')
+              check(receipt.canApprove, 'PREPARATION_INCOMPLETE');
+          }
+          for (const [index, input] of commands.entries()) {
+            await this.writeServiceDecision(
+              db,
+              input,
               actor,
-              input.requestId,
-              hash,
-              audit.id,
-              JSON.stringify({
-                contentVersion: receipt.contentVersion,
-                payment: receipt.dossier.payment,
-                acceptedOffer: receipt.dossier.acceptedOffer,
-                obligation:
-                  receipt.dossier.balance?.obligations.find(
-                    (obligation) => obligation.id === input.obligationId
-                  ) ?? null,
-                determiningFacts: await loadServicePreparationFacts(
-                  db,
-                  input.contributionId,
-                  receipt.service,
-                  receipt.draft.id
-                ),
-                draft: receipt.draft,
-                checks: receipt.checks,
-                blockers: receipt.blockers,
-                service: receipt.service,
-                provenance: receipt.provenance
-              })
-            ]
-          );
-          return this.servicePreparationOnConnection(
-            db,
-            input.contributionId,
-            input.obligationId
-          );
+              hashes[index]!,
+              receipts[index]!,
+              commands[0]!.requestId,
+              session?.id
+            );
+          }
+          const result = await read(db);
+          if (batch) {
+            check(
+              result.every(
+                (receipt, index) =>
+                  receipt.decision?.requestId === commands[index]!.requestId
+              ),
+              'PREPARATION_VERSION_CONFLICT'
+            );
+            await syncApprovalSession(
+              db,
+              session,
+              batch.workSession,
+              before,
+              result
+            );
+          }
+          if (this.context === 'sandbox' && this.workshop?.config.enabled) {
+            await enqueueApprovedSandboxCalendar(
+              db,
+              this.workshop.config.tenantId,
+              result.flatMap(({ decision, service }) =>
+                decision?.decision === 'approved' &&
+                service.channel !== 'website'
+                  ? [decision]
+                  : []
+              )
+            );
+          }
+          return result;
         },
-        { repeatableRead: true }
+        {
+          repeatableRead: true,
+          ...(batch && { lockBeforeSnapshot: workSessionActorKey(actor) })
+        }
       );
     } catch (error) {
       if (error instanceof AdminAutomaticRunError) throw error;
@@ -283,14 +397,99 @@ export class AdminPreparationService {
         'code' in error &&
         ['40001', '40P01', '23505'].includes(String(error.code))
       ) {
-        const recovered = await withPostgresTransaction(this.pool, reconcile, {
-          readOnlySnapshot: true
-        });
+        const recovered = await withPostgresTransaction(
+          this.pool,
+          async (db) => {
+            const receipts = await read(db);
+            return (await reconcile(db, receipts)) ? receipts : null;
+          },
+          { readOnlySnapshot: true }
+        );
         if (recovered) return recovered;
         throw new AdminAutomaticRunError('PREPARATION_VERSION_CONFLICT');
       }
       throw error;
     }
+  }
+
+  private async writeServiceDecision(
+    db: PoolClient,
+    input: AdminServicePreparationDecisionRequest & {
+      readonly proposalVersion?: string;
+    },
+    actor: string,
+    hash: string,
+    receipt: AdminServicePreparationReceipt,
+    correlationId: string,
+    workSessionId?: string
+  ) {
+    check(receipt.draft, 'PREPARATION_DRAFT_UNAVAILABLE');
+    const exception =
+      receipt.sandboxSponsorReviewSkipped && input.decision === 'approved'
+        ? { sandboxSponsorReviewSkipped: true }
+        : {};
+    const audit = (
+      await db.query<{ id: string }>(
+        `INSERT INTO admin_audit_log(actor,action,entity_type,entity_id,summary,metadata)
+           VALUES($1,'preparation.service_decided','sponsorship_obligation',$2,'Private service preparation reviewed; no publication or delivery authorized.',$3::jsonb) RETURNING id`,
+        [
+          actor,
+          input.obligationId,
+          JSON.stringify({
+            contributionId: input.contributionId,
+            obligationId: input.obligationId,
+            draftId: receipt.draft.id,
+            proposalVersion: input.proposalVersion,
+            contentVersion: receipt.contentVersion,
+            decision: input.decision,
+            ...exception,
+            requestId: input.requestId,
+            correlationId,
+            workSessionId
+          })
+        ]
+      )
+    ).rows[0];
+    check(audit, 'RUN_AUDIT_UNAVAILABLE', 503);
+    await db.query(
+      `INSERT INTO admin_service_preparation_decisions(contribution_id,obligation_id,draft_id,draft_version,content_version,expected_version,decision,reason,actor,request_id,request_hash,audit_reference,snapshot)
+           VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11,$12::uuid,$13::jsonb)`,
+      [
+        input.contributionId,
+        input.obligationId,
+        receipt.draft.id,
+        receipt.draft.version,
+        receipt.contentVersion,
+        input.expectedVersion,
+        input.decision,
+        input.reason || null,
+        actor,
+        input.requestId,
+        hash,
+        audit.id,
+        JSON.stringify({
+          contentVersion: receipt.contentVersion,
+          payment: receipt.dossier.payment,
+          acceptedOffer: receipt.dossier.acceptedOffer,
+          obligation:
+            receipt.dossier.balance?.obligations.find(
+              (obligation) => obligation.id === input.obligationId
+            ) ?? null,
+          determiningFacts: await loadServicePreparationFacts(
+            db,
+            input.contributionId,
+            receipt.service,
+            receipt.draft.id
+          ),
+          draft: receipt.draft,
+          checks: receipt.checks,
+          blockers: receipt.blockers,
+          ...exception,
+          service: receipt.service,
+          provenance: receipt.provenance
+        })
+      ]
+    );
   }
 
   private async manifest(

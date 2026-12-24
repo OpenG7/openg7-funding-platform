@@ -1,7 +1,56 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sandboxFlowEnabled } from '../dist/apps/funding-api/src/sandbox-flow-config.js';
+import { sandboxFlowSource } from '../dist/apps/funding-api/src/sandbox-flow-capability.js';
 import { createAdminEngineRoomHttpHandler } from '../dist/apps/funding-api/src/admin-engine-room.http.js';
+import { canUseSandboxPreparation } from '../dist/apps/funding-api/src/http-composition/admin-sponsorship-preparation-composition.js';
+
+test('guided simulation reads the paid stub amount and current moderation together for the selected order only', async () => {
+  const id = '30000000-0000-4000-8000-000000000010';
+  const source = { amountMinor: 1000, reviewCurrent: false };
+  const db = {
+    query: async (sql, values) => {
+      assert.deepEqual(values, [id]);
+      assert.match(sql, /c.id=\$1::uuid/);
+      assert.match(sql, /c.status='paid'/);
+      assert.match(sql, /cs_test_stub_/);
+      assert.match(sql, /public_display_consent IS TRUE/);
+      assert.match(sql, /c.amount_cents/);
+      assert.match(sql, /mc.subject_id=c.id/);
+      return { rows: [source] };
+    }
+  };
+  assert.deepEqual(await sandboxFlowSource(db, id), source);
+  assert.equal(await sandboxFlowSource(null, id), null);
+  assert.equal(
+    await sandboxFlowSource({ query: async () => ({ rows: [] }) }, id),
+    null
+  );
+});
+
+test('sandbox preparation requires server isolation and the simulation owner or token session', () => {
+  const context = {
+    sandboxFlowEnabled: true,
+    isProduction: false,
+    resolveAdminAuthorization: () => ({ source: 'session' })
+  };
+  const allowed = (patch) =>
+    canUseSandboxPreparation({ ...context, ...patch }, {});
+  assert.equal(allowed({}), true);
+  assert.equal(allowed({ isProduction: true }), false);
+  assert.equal(allowed({ sandboxFlowEnabled: false }), false);
+  assert.equal(allowed({ resolveAdminAuthorization: () => null }), false);
+  assert.equal(
+    allowed({ resolveAdminAuthorization: () => ({ source: 'token' }) }),
+    false
+  );
+  for (const role of ['reader', 'operator', 'owner']) {
+    assert.equal(
+      allowed({ adminIdentity: { identity: () => ({ role }) } }),
+      role === 'owner'
+    );
+  }
+});
 
 const environment = () => ({
   FUNDING_SANDBOX_FLOW_ENABLED: 'true',

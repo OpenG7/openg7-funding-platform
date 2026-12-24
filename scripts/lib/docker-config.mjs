@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { validateKeycloakConfig } from './keycloak-config.mjs';
 import {
   localIdentityHostname,
@@ -22,6 +23,50 @@ export function dockerBuildEnvironment(environment, env) {
 
 export const dockerComposeProfileArgs = (useDatabase) =>
   useDatabase ? ['--profile', 'database'] : [];
+
+export const isLocalDockerSocket = (endpoint) =>
+  /^(unix:\/\/\/|npipe:\/\/\/\/\.\/pipe\/)/.test(endpoint ?? '');
+
+// Capture both streams privately. The resolved model and diagnostics can include secrets.
+export function readComposeProject(compose, env, cwd = process.cwd()) {
+  const result = spawnSync(
+    'docker',
+    [...compose, 'config', '--format', 'json'],
+    {
+      cwd,
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 30000,
+      windowsHide: true
+    }
+  );
+  if (result.error || result.status !== 0) return null;
+  try {
+    return JSON.parse(result.stdout).name;
+  } catch {
+    return null;
+  }
+}
+
+export function fundingImagePruneCommands(project, webOnly = false) {
+  if (typeof project !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(project)) {
+    console.warn('Projet Compose non vérifié. Nettoyage des images ignoré.');
+    return [];
+  }
+  return (webOnly ? ['web'] : ['web', 'api']).map((service) => ({
+    command: 'docker',
+    args: [
+      'image',
+      'prune',
+      '-f',
+      '--filter',
+      'label=com.docker.compose.project=' + project,
+      '--filter',
+      'label=com.docker.compose.service=' + service
+    ]
+  }));
+}
 
 export function dockerOperationsEnabled(env) {
   // Match the existing Bash switch: unset or empty leaves the worker disabled.

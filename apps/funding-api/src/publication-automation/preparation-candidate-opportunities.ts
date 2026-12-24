@@ -7,11 +7,11 @@ import type {
 
 import {
   composePublicationRecognition,
-  PUBLICATION_MESSAGE_MAX_CODE_UNITS,
   selectPublicationRecognitionSources
 } from '../../../../packages/funding-core/src/index.js';
 
 import { preparationMaterializationSql } from './preparation-materialization.js';
+import { editorialBudget } from './sandbox-publication.js';
 import type { PreparationOpportunityPlanner } from './preparation-opportunity.js';
 import {
   preparationModerationSubjectSql,
@@ -50,6 +50,7 @@ export async function preparationCandidateOpportunities(
       const source = recognitionSource({ ...row, id: row.obligation_id });
       const message = composePublicationRecognition([source]);
       const issue = selectPublicationRecognitionSources({
+        budget: editorialBudget(feed.sandboxLocale),
         existingSources: [],
         candidates: [source],
         capacity: 1
@@ -78,7 +79,7 @@ export async function preparationCandidateOpportunities(
         name: row.name,
         ...facts,
         renderedLength: message.length,
-        budget: PUBLICATION_MESSAGE_MAX_CODE_UNITS,
+        budget: editorialBudget(feed.sandboxLocale),
         nextOpportunity: planner.project(facts, source)
       });
     }

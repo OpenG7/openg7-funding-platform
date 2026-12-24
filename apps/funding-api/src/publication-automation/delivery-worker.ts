@@ -1,6 +1,9 @@
+import { sandboxFlowEnabled } from '../sandbox-flow-config.js';
+
 import { claimNextDelivery, expireClaims } from './claims.js';
 import type { PublicationDeliveryWorkerContext } from './context.js';
 import { executeDelivery } from './delivery-execution.js';
+import { applySandboxSchedule } from './sandbox-calendar-dispatch.js';
 
 export { complete } from './delivery-outcomes.js';
 
@@ -41,6 +44,8 @@ export class PublicationDeliveryWorker {
         if (claim.rowCount)
           await this.context.prepare(f.id, 'publication-worker', now);
       }
+      if (sandboxFlowEnabled(this.context.env))
+        await applySandboxSchedule(this.context, now);
       for (let i = 0; i < 5; i++) {
         const row = await claimNextDelivery(this.context, now);
         if (!row) break;

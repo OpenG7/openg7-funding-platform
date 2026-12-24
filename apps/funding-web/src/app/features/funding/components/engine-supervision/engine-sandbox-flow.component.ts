@@ -10,8 +10,12 @@ import {
   output,
   viewChild
 } from '@angular/core';
-import type { PublicationWorkshopState } from '@openg7/funding-core';
+import type {
+  AdminSponsorshipProgress,
+  PublicationWorkshopState
+} from '@openg7/funding-core';
 
+import { sandboxOrder } from '../../models/sandbox-order.js';
 import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -46,23 +50,21 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
           <div class="scenario-brief">
             <div class="scenario-scope">
               <h3>
-                {{ t('title') }} <span>{{ t('amount') }}</span>
+                {{ t('title') }} <span>{{ amount() }}</span>
               </h3>
               <div class="scenario-networks">
-                <span
-                  ><openg7-admin-icon name="facebook" [filled]="true" />{{
-                    t('facebook')
-                  }}</span
-                >
-                <span
-                  ><openg7-admin-icon name="linkedin" [filled]="true" />{{
-                    t('linkedin')
-                  }}</span
-                >
+                @for (channel of networks(); track channel) {
+                  <span
+                    ><openg7-admin-icon
+                      [name]="channel === 'facebook' ? 'facebook' : 'linkedin'"
+                      [filled]="true"
+                    />{{ t(channel) }}</span
+                  >
+                }
               </div>
               <p>{{ t('scope') }}</p>
             </div>
-            @if (flow.eligible()) {
+            @if (eligible()) {
               <div class="scenario-roles">
                 <div>
                   <openg7-admin-icon
@@ -95,9 +97,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
               </p>
             }
           </div>
-          @if (
-            flow.eligible() && !flow.active() && flow.phase() !== 'complete'
-          ) {
+          @if (eligible() && !flow.active() && flow.phase() !== 'complete') {
             <div class="scenario-launch">
               <label>
                 <input
@@ -188,6 +188,15 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 {{ decisionLabel(phase) }}
                 <openg7-admin-icon name="arrow" />
               </button>
+            } @else if (nextService(); as id) {
+              <button
+                type="button"
+                class="admin-button guide-open"
+                data-og7="sandbox-guide-service"
+                (click)="openService.emit(id)"
+              >
+                {{ t('seeService') }} <openg7-admin-icon name="arrow" />
+              </button>
             }
           </div>
           @if (
@@ -221,8 +230,10 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 </span>
               </summary>
               <ol class="guide-steps" data-og7="sandbox-flow-steps">
+                @let timing = deliverySteps.has(currentStep() ?? '');
                 @for (step of flow.steps(); track step.id; let index = $index) {
                   @let current = step.id === currentStep();
+                  @let awaitingTime = current && waitingForPublicationTime();
                   <li
                     [attr.data-state]="step.done ? 'complete' : 'pending'"
                     [attr.aria-current]="current ? 'step' : null"
@@ -234,10 +245,60 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                         {{ index + 1 }}
                       }
                     </span>
-                    <strong>{{ t('steps.' + step.id) }}</strong>
-                    <small>{{
-                      t(step.done ? 'done' : current ? 'current' : 'waiting')
-                    }}</small>
+                    <strong>{{
+                      t('steps.' + (awaitingTime ? 'publicationTime' : step.id))
+                    }}</strong>
+                    <small>
+                      @if (
+                        awaitingTime ||
+                        (timing && !step.done && deliverySteps.has(step.id))
+                      ) {
+                        <span
+                          class="delivery-time"
+                          data-og7="sandbox-delivery-time"
+                          [attr.data-og7-id]="step.id"
+                          aria-hidden="true"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.7"
+                            stroke-linecap="round"
+                          >
+                            @if (current) {
+                              <circle cx="12" cy="12" r="10" />
+                              <path d="M12 12 8 9" />
+                              <path class="clock-hand" d="M12 12V5" />
+                              <circle
+                                cx="12"
+                                cy="12"
+                                r="1.5"
+                                fill="currentColor"
+                                stroke="none"
+                              />
+                            } @else {
+                              <g class="hourglass">
+                                <path
+                                  d="M5 2h14M5 22h14M6 2v3q0 4 6 7 6-3 6-7V2M6 22v-3q0-4 6-7 6 3 6 7v3"
+                                />
+                                <g fill="currentColor" stroke="none">
+                                  <path class="sand-top" d="M8 6h8l-4 4Z" />
+                                  <path class="sand-bottom" d="M8 18h8l-4-4Z" />
+                                </g>
+                              </g>
+                            }
+                          </svg>
+                        </span>
+                      }
+                      @if (!awaitingTime) {
+                        {{
+                          t(
+                            step.done ? 'done' : current ? 'current' : 'waiting'
+                          )
+                        }}
+                      }
+                    </small>
                   </li>
                 }
               </ol>
@@ -248,8 +309,19 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                       job.feedId === 'openg7:facebook' ? 'facebook' : 'linkedin'
                     )
                   }}</strong>
-                  {{ t('deliveryStates.' + job.status) }}
-                  @if (job.status === 'published' && job.externalPostId) {
+                  {{ format(job.publicationFormat) }}
+                  {{
+                    t(
+                      'deliveryStates.' +
+                        (job.status === 'published' &&
+                        !job.externalPostId?.trim()
+                          ? 'missingReceipt'
+                          : job.status)
+                    )
+                  }}
+                  @if (
+                    job.status === 'published' && job.externalPostId?.trim()
+                  ) {
                     <span
                       >{{ t('receipt') }}
                       <code>{{ job.externalPostId }}</code></span
@@ -287,7 +359,28 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 export class EngineSandboxFlowComponent {
   readonly flow = inject(AdminSandboxFlowService);
   readonly observedWorkshop = input.required<PublicationWorkshopState | null>();
-  readonly mode = computed(() => this.flow.launchMode(this.observedWorkshop()));
+  readonly observedDossier = input.required<AdminSponsorshipProgress | null>();
+  readonly order = computed(() => sandboxOrder(this.observedDossier()));
+  readonly networks = computed(() => [
+    ...new Set(this.order()?.social.map((item) => item.channel))
+  ]);
+  readonly eligible = computed(
+    () =>
+      this.flow.eligible() &&
+      (this.order()?.supported === true ||
+        (this.flow.bound() && this.readFailed()))
+  );
+  readonly mode = computed(() =>
+    this.flow.launchMode(this.observedWorkshop(), this.observedDossier())
+  );
+  readonly openService = output<string>();
+  readonly nextService = computed(() => {
+    if (this.controlState() === 'website')
+      return this.flow.webPending()?.obligation.id;
+    if (this.controlState() === 'grouping')
+      return [...this.flow.waitingGroup()][0];
+    return null;
+  });
   readonly openDecision = output<void>();
   readonly readFailed = this.flow.sandbox.trackingFailed;
   readonly fixtureBusy = input(false);
@@ -299,6 +392,32 @@ export class EngineSandboxFlowComponent {
   readonly currentStep = computed(() =>
     this.flow.active() ? this.flow.steps().find((step) => !step.done)?.id : null
   );
+  readonly waitingForPublicationTime = computed(() => {
+    if (
+      this.currentStep() !== 'authorization' ||
+      !['scheduling', 'sending'].includes(this.flow.phase())
+    )
+      return false;
+    const jobs = this.flow.byPassage();
+    const waiting = this.flow.waitingGroup();
+    const slots = this.flow.slots();
+    const now = Date.now();
+    return this.flow.social().every(({ id }) => {
+      const job = jobs.get(id);
+      if (job)
+        return ['approved', 'publishing', 'published'].includes(job.status);
+      if (waiting.has(id)) return true;
+      const reservation = slots.get(id)?.slot?.reservation;
+      return (
+        reservation?.sandboxDispatchRecorded === true &&
+        Date.parse(reservation.startsAt) > now
+      );
+    });
+  });
+  readonly deliverySteps = new Set([
+    'individualDelivery',
+    'collectiveDelivery'
+  ]);
   readonly statusIcon = computed(() => {
     switch (this.controlState()) {
       case 'review':
@@ -337,6 +456,15 @@ export class EngineSandboxFlowComponent {
     });
   }
   private readonly prefix = 'admin.engineRoom.cockpit.simulation.';
+  amount(): string {
+    const amount = this.flow.sandbox.journey()?.amountMinor;
+    return amount
+      ? this.i18n.t(this.prefix + 'fullFlow.amount', { amount: amount / 100 })
+      : '';
+  }
+  format(format?: string): string {
+    return this.i18n.t(this.prefix + 'publications.formats.' + format);
+  }
   t(key: string): string {
     return this.i18n.t(this.prefix + 'fullFlow.' + key);
   }

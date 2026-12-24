@@ -5,6 +5,7 @@ import type {
   AdminCockpitMetrics,
   AdminCockpitSystems,
   AdminPlatformJourneys,
+  AdminDashboardOverview,
   AdminDashboardResponse,
   AdminSearchRequest,
   AdminSearchResponse,
@@ -50,6 +51,7 @@ export interface AdminInsightsHttpDependencies {
   readonly readCockpitSystems: () => Promise<AdminCockpitSystems>;
   readonly getCockpitJourneys: () => Promise<AdminPlatformJourneys>;
   readonly getAdminDashboard: () => Promise<AdminDashboardResponse>;
+  readonly getAdminDashboardOverview: () => Promise<AdminDashboardOverview>;
   readonly reportFailure: (message: string, error: unknown) => void;
 }
 
@@ -71,6 +73,7 @@ export const createAdminInsightsHttpHandler = ({
   readCockpitSystems,
   getCockpitJourneys,
   getAdminDashboard,
+  getAdminDashboardOverview,
   reportFailure
 }: AdminInsightsHttpDependencies) => {
   const { routeMatches } = createRouteMatcher(publicBaseOrigin);
@@ -244,8 +247,22 @@ export const createAdminInsightsHttpHandler = ({
         return true;
       }
       try {
-        const result = await getAdminDashboard();
-        writeJson(request, response, 200, result);
+        const params = new URL(request.url!, publicBaseOrigin).searchParams;
+        if (
+          params.has('view') &&
+          (params.size !== 1 || params.get('view') !== 'overview')
+        ) {
+          writeJson(request, response, 400, {
+            error: 'Invalid dashboard view.'
+          });
+          return true;
+        }
+        const result = params.has('view')
+          ? await getAdminDashboardOverview()
+          : await getAdminDashboard();
+        writeJson(request, response, 200, result, {
+          'Cache-Control': 'private, no-store'
+        });
       } catch (error) {
         if (error instanceof AdminFinancialCurrencyConflictError) {
           writeJson(request, response, error.status, {

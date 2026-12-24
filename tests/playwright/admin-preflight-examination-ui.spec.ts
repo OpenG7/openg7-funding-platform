@@ -1787,6 +1787,32 @@ test('Preflight examination keeps a failed decision uncertain and never automati
   expect(state.receipts[0]!.status).toBe('ready');
 });
 
+test('An old HTTP success without an active decision never confirms the current text', async ({
+  page
+}) => {
+  const state = await fixtures(page);
+  await page.route('**' + endpoint + '/decision', (route) =>
+    route.fulfill({
+      json: {
+        ...state.receipts[0]!,
+        version: 'd'.repeat(64),
+        contentVersion: 'e'.repeat(64),
+        status: 'review_required',
+        decision: null
+      }
+    })
+  );
+  await page.goto(examinationUrl());
+  await hook(page, 'approve').click();
+  await confirm(page);
+  await expect(hook(page, 'stale')).toBeVisible();
+  await expect(hook(page, 'approve')).toBeDisabled();
+  await expect(hook(page, 'decision-guidance')).toHaveAttribute(
+    'data-reason',
+    'stale'
+  );
+});
+
 test('Preflight examination rejects a stale decision and refreshes explicitly before another decision', async ({
   page
 }) => {
@@ -1862,6 +1888,9 @@ test('Preflight examination ignores a late receipt from a previously selected ob
   }, examinationUrl(1));
   await expect(hook(page, 'preview')).toContainText('SYNTHETIC FACEBOOK TITLE');
   await expect.poll(() => state.settledReads.length).toBe(2);
+  expect(
+    state.reads.filter((url) => url.pathname === '/api/admin/preflight/inbox')
+  ).toEqual([]);
   await expect(hook(page, 'preview')).toContainText('SYNTHETIC FACEBOOK TITLE');
   await expect(page.locator('body')).not.toContainText(webBody);
   expect(state.writes).toEqual([]);

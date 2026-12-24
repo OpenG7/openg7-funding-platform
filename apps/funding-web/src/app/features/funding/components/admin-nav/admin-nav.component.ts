@@ -15,6 +15,7 @@ import {
   RouterLink,
   RouterLinkActive
 } from '@angular/router';
+import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
@@ -139,6 +140,12 @@ interface AdminNavigationGroup {
                       <span
                         class="action-count"
                         aria-hidden="true"
+                        [attr.title]="
+                          link.key === 'email'
+                            ? ('admin.emailDelivery.failedCount'
+                              | translate: { count })
+                            : null
+                        "
                         data-og7="nav-count"
                         [attr.data-og7-id]="link.key"
                         >{{ count }}</span
@@ -150,7 +157,10 @@ interface AdminNavigationGroup {
                       class="count-description"
                       [id]="'admin-count-' + link.key"
                       >{{
-                        'admin.dossier.actionCount' | translate: { count }
+                        (link.key === 'email'
+                          ? 'admin.emailDelivery.failedCount'
+                          : 'admin.dossier.actionCount'
+                        ) | translate: { count }
                       }}</span
                     >
                   }
@@ -202,13 +212,10 @@ interface AdminNavigationGroup {
   ]
 })
 export class AdminNavComponent implements OnInit {
+  readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
-  readonly canOwn = computed(
-    () =>
-      this.admin.hasValidAdminSession() &&
-      (!this.admin.identity() || this.admin.identity()?.role === 'owner')
-  );
+  readonly canOwn = this.admin.canUseOwnerActions;
   readonly logoutFailed = signal(false);
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
@@ -226,6 +233,7 @@ export class AdminNavComponent implements OnInit {
   private readonly queueRefresh = inject(AdminWorkQueueRefreshService);
   private readonly destroy = inject(DestroyRef);
   ngOnInit(): void {
+    if (this.pilotageCounts() !== undefined) return;
     this.destroy.onDestroy(this.queueRefresh.connect());
     // The cockpit and queue page already load the same projection.
     const globalAssistant =
@@ -241,7 +249,9 @@ export class AdminNavComponent implements OnInit {
       void this.admin.refreshWorkQueue();
   }
   badge(key: string): number {
-    const counts = this.admin.workQueue()?.actionCounts;
+    const pilotage = this.pilotageCounts();
+    const counts =
+      pilotage === undefined ? this.admin.workQueue()?.actionCounts : pilotage;
     if (!counts) return 0;
     if (key === 'attention')
       return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
@@ -278,7 +288,7 @@ export class AdminNavComponent implements OnInit {
         {
           key: 'pilotage',
           url: '/admin/fundraiser/pilotage',
-          icon: 'dashboard'
+          icon: 'check'
         },
         { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
         { key: 'attention', url: '/admin/fundraiser/attention', icon: 'audit' },
@@ -357,7 +367,12 @@ export class AdminNavComponent implements OnInit {
       links: [
         { key: 'email', url: '/admin/fundraiser/email-queue', icon: 'email' },
         { key: 'audit', url: '/admin/fundraiser/audit', icon: 'audit' },
-        { key: 'settings', url: '/admin/fundraiser/setup', icon: 'settings' }
+        {
+          key: 'settings',
+          url: '/admin/fundraiser/setup',
+          icon: 'settings',
+          ownerOnly: true
+        }
       ]
     }
   ];

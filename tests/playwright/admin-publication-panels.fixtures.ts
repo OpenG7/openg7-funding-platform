@@ -103,17 +103,7 @@ export async function fixtures(
       '/api/admin/publication-batches': { batches: records },
       '/api/admin/publication-drafts': { drafts: draftRecords },
       '/api/admin/publication-slots': { slots: [slot] },
-      '/api/admin/sponsorships': {
-        sponsorships: [],
-        pagination: {
-          page: 1,
-          pageSize: 25,
-          totalItems: 0,
-          totalPages: 1,
-          hasPreviousPage: false,
-          hasNextPage: false
-        }
-      },
+      '/api/admin/sponsorships': { candidates: [], hasNextPage: false },
       '/api/admin/social-publication-jobs': {
         jobs: [],
         mode: 'disabled',
@@ -147,25 +137,29 @@ export async function preparationFixtures(page: Page) {
     const pageSize = Number(query.get('pageSize') ?? 6);
     if (currentPage === 2 && failNextPage)
       return route.fulfill({ status: 503, json: {} });
-    const items = records.slice(
-      (currentPage - 1) * pageSize,
-      currentPage * pageSize
-    );
+    const candidates = records
+      .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+      .filter(
+        (item) =>
+          item.public_display_consent &&
+          item.sponsor_feed_target &&
+          item.sponsor_feed_channels.length
+      )
+      .map(
+        ({
+          id,
+          sponsor_company_name,
+          sponsor_feed_target,
+          sponsor_feed_channels
+        }) => ({
+          id,
+          sponsor_company_name,
+          sponsor_feed_target,
+          sponsor_feed_channels
+        })
+      );
     return route.fulfill({
-      json: {
-        data_source: 'database',
-        items,
-        sponsorships: items,
-        pagination: {
-          page: currentPage,
-          pageSize,
-          totalItems: records.length,
-          totalPages: Math.ceil(records.length / pageSize),
-          hasPreviousPage: currentPage > 1,
-          hasNextPage: currentPage * pageSize < records.length
-        },
-        last_updated_at: timestamp
-      }
+      json: { candidates, hasNextPage: currentPage * pageSize < records.length }
     });
   });
   return {

@@ -17,6 +17,11 @@ import { assertPreparationReadiness } from './admin-preparation-readiness.js';
 import { assertServicePreparationReadiness } from './admin-service-preparation-readiness.js';
 import { loadAdminCampaignDeskSnapshot } from './admin-campaigns.service.js';
 import { preflightDeskStage } from './preflight/desk.js';
+import type { PublicationWorkshopService } from './preflight/workshop.js';
+import {
+  createSandboxServiceDraft,
+  sandboxServiceProposals
+} from './preflight/sandbox-service-proposal.js';
 import { updateAdminPublicationDraftOnConnection } from './fund-publication-drafts.repository.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 import { withPostgresTransaction } from './postgres-transaction.js';
@@ -24,7 +29,8 @@ import {
   parseServicePreparationSaveDraft,
   parseWorkSessionCommand,
   parseWorkSessionStart,
-  requireWorkSession
+  requireWorkSession,
+  workSessionActorKey
 } from './admin-preflight-work-sessions.commands.js';
 
 interface SessionRow {
@@ -484,7 +490,12 @@ export class AdminPreflightWorkSessionsService {
           );
           return operation(db, await this.prior(db, actor, requestId, hash));
         },
-        { preserveOriginalError: true, repeatableRead: true }
+        {
+          preserveOriginalError: true,
+          repeatableRead: true,
+          // A session opened behind an approval must observe its committed versions.
+          lockBeforeSnapshot: workSessionActorKey(actor)
+        }
       );
     } catch (error) {
       if (error instanceof AdminAutomaticRunError) throw error;
@@ -585,9 +596,6 @@ export class AdminPreflightWorkSessionsService {
           db,
           await this.row(db, actor, prior.session_id!)
         );
-      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        'preflight-work-actor:' + actor
-      ]);
       requireWorkSession(
         !(
           await db.query(
@@ -635,10 +643,6 @@ export class AdminPreflightWorkSessionsService {
     return this.execute(actor, input.requestId, hash, async (db, prior) => {
       if (prior)
         return this.projection(db, await this.row(db, actor, sessionId));
-      // The actor lock serializes resume with start of another session.
-      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        'preflight-work-actor:' + actor
-      ]);
       const row = await this.row(db, actor, sessionId, true);
       requireWorkSession(
         row.revision === input.expectedRevision,
@@ -760,11 +764,17 @@ export class AdminPreflightWorkSessionsService {
   }
   async saveDraft(
     raw: unknown,
-    actor: string
+    actor: string,
+    sandboxWorkshop?: Pick<
+      PublicationWorkshopService,
+      'readOnConnection'
+    > | null
   ): Promise<AdminServicePreparationSaveDraftResult> {
     this.actor(actor);
     const input = parseServicePreparationSaveDraft(raw),
       hash = preparationDigest({ kind: 'save_draft', actor, input });
+    if (input.proposalVersion)
+      requireWorkSession(sandboxWorkshop, 'PREPARATION_VERSION_CONFLICT', 409);
     await this.ready();
     return this.execute(actor, input.requestId, hash, async (db, prior) => {
       if (prior)
@@ -797,8 +807,14 @@ export class AdminPreflightWorkSessionsService {
         requireWorkSession(
           (
             await db.query(
-              'SELECT 1 FROM admin_preflight_work_session_items WHERE session_id=$1::uuid AND contribution_id=$2::uuid AND obligation_id=$3::uuid',
-              [session.id, input.contributionId, input.obligationId]
+              `SELECT 1 FROM admin_preflight_work_session_items WHERE session_id=$1::uuid AND contribution_id=$2::uuid AND obligation_id=$3::uuid
+              AND ($4::text IS NULL OR (observed_version=$4 AND checkpoint->>'pendingDecision' IS NULL))`,
+              [
+                session.id,
+                input.contributionId,
+                input.obligationId,
+                input.proposalVersion ? input.expectedVersion : null
+              ]
             )
           ).rows[0],
           'WORK_SESSION_ITEM_NOT_FOUND',
@@ -828,39 +844,69 @@ export class AdminPreflightWorkSessionsService {
           [input.contributionId]
         );
       await db.query('SELECT version FROM moderation_policies FOR SHARE');
-      const before = await this.receipt(
-        db,
-        input.contributionId,
-        input.obligationId
-      );
+      const before = input.proposalVersion
+        ? await new AdminPreparationService(
+            this.pool,
+            'sandbox'
+          ).servicePreparationOnConnection(
+            db,
+            input.contributionId,
+            input.obligationId
+          )
+        : await this.receipt(db, input.contributionId, input.obligationId);
       requireWorkSession(
         before.version === input.expectedVersion,
         'PREPARATION_VERSION_CONFLICT',
         409
       );
-      requireWorkSession(
-        before.draft?.kind === 'publication' &&
-          ['draft', 'pending_review'].includes(before.draft.status) &&
-          !['fulfilled', 'adjusted'].includes(before.service.obligationState),
-        'PREPARATION_DRAFT_NOT_EDITABLE',
-        409
-      );
-      const saved = await updateAdminPublicationDraftOnConnection(
-        db,
-        {
-          draftId: before.draft.id,
-          title: input.title,
-          body: input.body,
-          disclosureText: input.disclosureText
-        },
-        actor
-      );
-      requireWorkSession(saved.updated, 'PREPARATION_DRAFT_NOT_EDITABLE', 409);
+      let createdId: string | undefined;
+      if (input.proposalVersion) {
+        const proposals = await sandboxServiceProposals(db, sandboxWorkshop, [
+          before
+        ]);
+        createdId = await createSandboxServiceDraft(
+          db,
+          actor,
+          before,
+          input,
+          proposals.get(input.obligationId),
+          input
+        );
+      } else {
+        requireWorkSession(
+          before.draft?.kind === 'publication' &&
+            ['draft', 'pending_review'].includes(before.draft.status) &&
+            !['fulfilled', 'adjusted'].includes(before.service.obligationState),
+          'PREPARATION_DRAFT_NOT_EDITABLE',
+          409
+        );
+        const saved = await updateAdminPublicationDraftOnConnection(
+          db,
+          {
+            draftId: before.draft.id,
+            title: input.title,
+            body: input.body,
+            disclosureText: input.disclosureText
+          },
+          actor
+        );
+        requireWorkSession(
+          saved.updated,
+          'PREPARATION_DRAFT_NOT_EDITABLE',
+          409
+        );
+      }
       const receipt = await this.receipt(
         db,
         input.contributionId,
         input.obligationId
       );
+      if (createdId)
+        requireWorkSession(
+          receipt.draft?.id === createdId,
+          'PREPARATION_VERSION_CONFLICT',
+          409
+        );
       if (session) {
         await db.query(
           `UPDATE admin_preflight_work_session_items SET state='saved',observed_version=$4,observed_content_version=$5,saved_at=clock_timestamp(),checkpoint=checkpoint-'decisionRequestId'-'expectedPreparationVersion'

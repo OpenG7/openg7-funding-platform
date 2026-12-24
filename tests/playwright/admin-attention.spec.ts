@@ -1116,3 +1116,20 @@ for (const type of ['stripe_event_failed', 'stripe_event_stalled'] as const) {
     expect(mutations).toEqual([]);
   });
 }
+
+test('an exact task keeps its decision destination and drops unrelated or nested return parameters', async ({
+  page
+}) => {
+  await fixtures(page);
+  await page.goto(
+    '/admin/fundraiser/attention?itemId=task-125&extra=ignore&returnTo=%2Fadmin%2Ffundraiser'
+  );
+  const link = page.locator('[data-og7-id="task-125"] a');
+  await expect(link).toHaveText('Examiner la décision');
+  const decision = new URL((await link.getAttribute('href'))!, page.url());
+  expect(decision.pathname).toBe('/admin/fundraiser/pilotage');
+  expect(decision.searchParams.get('decisionId')).toBe('task-125');
+  expect(decision.searchParams.get('returnTo')).toBe(
+    '/admin/fundraiser/attention?itemId=task-125'
+  );
+});

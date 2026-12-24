@@ -15,6 +15,8 @@ export interface EmailQueueMessageView {
   readonly statusLabel: string;
   readonly templateLabel: string;
   readonly nextAttemptAtLabel: string;
+  readonly canRetry: boolean;
+  readonly canReconcile: boolean;
   readonly retryState: EmailQueueRetryState;
   readonly retryMessage: string;
 }

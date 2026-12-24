@@ -33,6 +33,7 @@ import {
 } from '@angular/router';
 import type {
   AdminPreparationCheck,
+  AdminSponsorshipProgress,
   PublicationWorkshopState,
   SandboxAiProvider,
   AdminPreflightWorkSessionCheckpoint,
@@ -52,6 +53,7 @@ import {
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
+import { matchesDraft } from '../../services/funding-admin-preflight-examination.client.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminPreflightWorkSessionCoordinator } from '../../services/admin-preflight-work-session-coordinator.js';
 import { AdminSponsorshipConsentController } from '../../services/admin-sponsorship-consent-controller.js';
@@ -63,6 +65,7 @@ import {
   type AdminIconName
 } from '../admin-ui/admin-icon.component.js';
 import { publicationReturnId } from '../admin-sponsors/publication-monitor-navigation.js';
+import { AdminPublicationWorkshopComponent } from '../admin-sponsors/admin-publication-workshop.component.js';
 
 import { PreflightServicePreviewComponent } from './preflight-service-preview.component.js';
 import { AdminSponsorshipConsentFormComponent } from './admin-sponsorship-consent-form.component.js';
@@ -74,9 +77,14 @@ import {
   preflightBlockerLabel,
   preflightCheckLabel,
   preflightCheckState,
+  preflightControl,
+  preflightInterventions,
   preflightOwnerUrl
 } from './admin-preflight-examination.presentation.js';
-import type { PreflightApprovalGuidance } from './admin-preflight-examination.presentation.js';
+import type {
+  InterventionAction,
+  PreflightApprovalGuidance
+} from './admin-preflight-examination.presentation.js';
 import { projectPreflightExaminationNavigation } from './admin-preflight-examination-navigation.js';
 
 type Section = 'preview' | 'text' | 'media' | 'checks' | 'details' | 'history';
@@ -91,6 +99,7 @@ type State =
     NgTemplateOutlet,
     RouterLink,
     AdminIconComponent,
+    AdminPublicationWorkshopComponent,
     PreflightServicePreviewComponent,
     AdminDrawerComponent,
     AdminSponsorshipConsentFormComponent,
@@ -110,11 +119,17 @@ export class AdminPreflightExaminationComponent {
   readonly contributionId = input.required<string>();
   readonly obligationId = input.required<string>();
   readonly embedded = input(false);
+  readonly trackingInterrupted = input(false);
   readonly focusConsent = input(false);
   private consentFocused = false;
   readonly siblingRequested = output<string>();
   readonly workshopRequested = output<void>();
   readonly workshopState = input<PublicationWorkshopState | null>(null);
+  readonly workshopDossier = input<AdminSponsorshipProgress | null>(null);
+  readonly draftAdopted = output<void>();
+  readonly inlineWorkshop =
+    viewChild<AdminPublicationWorkshopComponent>('inlineWorkshop');
+  readonly transferring = signal(false);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
   readonly controlRequested = output<SandboxControl>();
   readonly draftStep = computed(() => {
@@ -130,8 +145,8 @@ export class AdminPreflightExaminationComponent {
   });
   readonly returnRequested = output<void>();
   readonly decisionActions = viewChild<TemplateRef<unknown>>('decisionActions');
-  private readonly approvalGuidance =
-    viewChild<ElementRef<HTMLElement>>('approvalGuidance');
+  private readonly actionsTrigger =
+    viewChild<ElementRef<HTMLElement>>('actionsTrigger');
   readonly admin = inject(FundingAdminService);
   readonly work = inject(AdminPreflightWorkSessionCoordinator);
   readonly i18n = inject(FundingI18nService);
@@ -242,6 +257,7 @@ export class AdminPreflightExaminationComponent {
   readonly message = signal<string | null>(null);
   readonly success = signal(false);
   readonly workNotice = signal<string | null>(null);
+  readonly sessionExpanded = signal(false);
   readonly sourceChanged = signal(false);
   readonly decisionUncertain = signal(false);
   readonly decisionReconciled = signal(false);
@@ -272,6 +288,7 @@ export class AdminPreflightExaminationComponent {
   readonly continuationBlocked = computed(
     () =>
       this.busy() ||
+      this.transferring() ||
       this.mediaBusy() ||
       this.consent.busy() ||
       this.consentRequestBusy() ||
@@ -317,6 +334,17 @@ export class AdminPreflightExaminationComponent {
     );
   });
   readonly readOnly = computed(() => this.admin.identity()?.role === 'reader');
+  readonly sessionNeedsAttention = computed(() => {
+    const session = this.work.current();
+    return !!(
+      (session && session.status !== 'active') ||
+      this.sourceChanged() ||
+      this.work.error() ||
+      this.work.unresolved() ||
+      this.decisionUncertain() ||
+      this.draftUncertain()
+    );
+  });
   readonly canRequestConsent = computed(
     () =>
       this.state() === 'ready' &&
@@ -400,36 +428,129 @@ export class AdminPreflightExaminationComponent {
       this.needsPublicationDraft() &&
       !this.receipt()?.blockers.includes('service_closed')
   );
+  // The preview and footer already guide the transfer of a missing social draft.
+  readonly attentionBlockers = computed(() => {
+    const blockers = this.receipt()?.blockers ?? [];
+    return this.showDraftSteps()
+      ? blockers.filter((code) => code !== 'service_draft_missing')
+      : blockers;
+  });
+  readonly sidebar = computed(() => {
+    const receipt = this.receipt();
+    return this.embedded() && receipt
+      ? preflightInterventions(receipt, this.attentionBlockers())
+      : { groups: [], remaining: receipt?.checks ?? [] };
+  });
+  readonly nextIntervention = computed(() => {
+    const reason = this.approvalReason();
+    if (
+      this.sessionNeedsAttention() ||
+      (reason !== 'incomplete' &&
+        reason !== 'missing-draft' &&
+        reason !== 'closed')
+    )
+      return null;
+    return this.sidebar().groups[0]?.action ?? null;
+  });
+  readonly guidanceReason = computed(() => {
+    const reason = this.approvalReason();
+    if (!this.embedded()) return reason;
+    switch (reason) {
+      case 'dirty':
+      case 'buffer-readonly':
+        return reason;
+      case 'incomplete':
+      case 'missing-draft':
+        return this.showDraftSteps() || this.attentionBlockers().length
+          ? null
+          : reason;
+      case 'uncertain':
+      case 'stale':
+        return this.sessionNeedsAttention() ? null : reason;
+      default:
+        return null;
+    }
+  });
+  readonly approvalHelpId = computed(() => {
+    if (this.guidanceReason()) return 'examination-approval-guidance';
+    if (!this.embedded() || !this.approvalReason()) return null;
+    if (!this.readOnly() && this.sessionNeedsAttention())
+      return 'examination-session';
+    return this.sidebar().groups.length ? 'examination-interventions' : null;
+  });
+  readonly inlineDossier = computed(() => {
+    const dossier = this.workshopDossier();
+    return this.showDraftSteps() &&
+      (this.draftStep() === 'ready' || this.transferring()) &&
+      dossier?.contributionId === this.contributionId()
+      ? dossier
+      : null;
+  });
+  async adoptInline(): Promise<void> {
+    const editor = this.inlineWorkshop();
+    if (
+      !editor?.canAdopt() ||
+      this.continuationBlocked() ||
+      this.draftStep() !== 'ready'
+    )
+      return;
+    this.transferring.set(true);
+    try {
+      await editor.adopt();
+    } finally {
+      this.transferring.set(false);
+    }
+  }
+  async onDraftAdopted(): Promise<void> {
+    const key = this.selectionKey;
+    this.draftAdopted.emit();
+    await this.load(true);
+    if (!this.disposed && this.sameSelection(key) && this.state() === 'ready')
+      this.selectSection('preview');
+  }
   async openPublicationWorkshop(): Promise<void> {
     const key = this.selectionKey;
     if (!this.embedded() || !(await this.prepareDeparture())) return;
     if (this.sameSelection(key)) this.workshopRequested.emit();
   }
   embeddedControl(code: string): SandboxControl | null {
-    if (!this.embedded()) return null;
-    if (
-      code === 'sponsor_review_required' ||
-      code === 'moderation_review_required'
-    )
-      return 'review';
-    switch (guidedCheckKey(blockerOwnerCode(code))) {
-      case 'dossierReview':
-        return 'review';
-      case 'media':
-        return 'media';
-      case 'identity':
-        return 'identity';
-      case 'payment':
-        return 'payment';
-      case 'agreement':
-        return 'agreement';
-      case 'draft':
+    return this.embedded()
+      ? preflightControl(code, this.receipt()?.service.channel === 'website')
+      : null;
+  }
+  interventionLabel(action: InterventionAction): string {
+    switch (action) {
+      case 'consent':
+        return this.t(
+          this.readOnly()
+            ? 'guided.actions.viewConsent'
+            : 'guided.actions.consent'
+        );
       case 'textReview':
-        return this.receipt()?.service.channel === 'website' ? 'website' : null;
-      case 'content':
-        return 'website';
+        return this.t('guided.actions.textReview');
+      case 'workshop':
+        return this.t('approvalSteps.workshop');
+      case 'text':
+      case 'details':
+        return this.t('sections.' + action);
       default:
-        return null;
+        return this.t('approvalSteps.controls.' + action);
+    }
+  }
+  runIntervention(action: InterventionAction): void {
+    if (!this.embedded() || this.continuationBlocked()) return;
+    switch (action) {
+      case 'consent':
+        return void this.openConsent();
+      case 'textReview':
+        return this.openTextReview();
+      case 'workshop':
+        return void this.openPublicationWorkshop();
+      case 'text':
+      case 'details':
+        return this.selectSection(action);
+      default:
+        return void this.openControl(action);
     }
   }
   async openControl(control: SandboxControl): Promise<void> {
@@ -462,11 +583,15 @@ export class AdminPreflightExaminationComponent {
       this.receipt()?.checks.filter((check) => check.state === 'complete')
         .length ?? 0
   );
-  readonly interventionCount = computed(
-    () =>
-      (this.receipt()?.checks.filter((check) => check.state === 'missing')
-        .length ?? 0) + (this.receipt()?.canDecide ? 1 : 0)
-  );
+  readonly interventionCount = computed(() => {
+    const { groups, remaining } = this.sidebar();
+    // Count actionable groups before later steps such as reviewing a missing draft.
+    if (groups.length) return groups.length;
+    return (
+      remaining.filter((check) => check.state === 'missing').length +
+      (this.receipt()?.canDecide ? 1 : 0)
+    );
+  });
   readonly navigation = computed(() => {
     return projectPreflightExaminationNavigation(
       this.receipt(),
@@ -546,6 +671,7 @@ export class AdminPreflightExaminationComponent {
         this.message.set(null);
         this.success.set(false);
         this.workNotice.set(null);
+        this.sessionExpanded.set(false);
         this.sourceChanged.set(false);
         this.decisionUncertain.set(false);
         this.decisionReconciled.set(false);
@@ -642,7 +768,7 @@ export class AdminPreflightExaminationComponent {
     return preflightCheckState((key) => this.t(key), check);
   }
   blockerLabel(code: string): string {
-    return preflightBlockerLabel((key) => this.t(key), code);
+    return preflightBlockerLabel((key) => this.t(key), code, this.receipt());
   }
   ownerUrl(url: string | null | undefined): string | null {
     return this.embedded() ? null : preflightOwnerUrl(url);
@@ -683,7 +809,8 @@ export class AdminPreflightExaminationComponent {
       const receipt = await this.admin.preflightExamination.read(
         this.contributionId(),
         this.obligationId(),
-        request.signal
+        request.signal,
+        this.embedded() && this.sandboxProvider() ? 'sandbox' : undefined
       );
       if (!this.current(ticket, key)) return;
       const keepEditor = this.draftDirty();
@@ -736,7 +863,7 @@ export class AdminPreflightExaminationComponent {
   }
 
   selectSection(section: Section): void {
-    if (this.mediaBusy()) return;
+    if (this.mediaBusy() || this.transferring()) return;
     this.section.set(section);
     afterNextRender(
       () =>
@@ -747,7 +874,7 @@ export class AdminPreflightExaminationComponent {
     );
   }
   openGuided(code?: string): void {
-    if (this.mediaBusy()) return;
+    if (this.mediaBusy() || this.transferring()) return;
     this.section.set('checks');
     afterNextRender(
       () => {
@@ -770,9 +897,38 @@ export class AdminPreflightExaminationComponent {
     );
   }
   focusApprovalGuidance(): void {
-    const guidance = this.approvalGuidance()?.nativeElement;
-    guidance?.focus({ preventScroll: true });
-    guidance?.scrollIntoView({ block: 'center' });
+    const id = this.guidanceReason()
+      ? 'examination-guidance-panel'
+      : this.approvalHelpId();
+    if (id) this.focusPanel(id);
+  }
+  private focusPanel(id: string): void {
+    const panel = this.host.nativeElement.querySelector<HTMLElement>('#' + id);
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({
+      block: id === 'examination-interventions' ? 'start' : 'center'
+    });
+  }
+  closeActions(menu: HTMLDetailsElement, event?: Event): void {
+    if (!this.embedded() || !menu.open) return;
+    event?.preventDefault();
+    event?.stopPropagation();
+    menu.open = false;
+    this.actionsTrigger()?.nativeElement.focus({ preventScroll: true });
+  }
+  leaveActions(menu: HTMLDetailsElement, event: FocusEvent): void {
+    if (this.embedded() && !menu.contains(event.relatedTarget as Node | null))
+      menu.open = false;
+  }
+  toggleSession(): void {
+    this.sessionExpanded.update((expanded) => !expanded);
+    afterNextRender(
+      () => {
+        if (this.sessionExpanded()) this.focusPanel('examination-session');
+        else this.actionsTrigger()?.nativeElement.focus();
+      },
+      { injector: this.injector }
+    );
   }
   guidedCheckKey(code: string): string {
     return guidedCheckKey(code);
@@ -908,16 +1064,29 @@ export class AdminPreflightExaminationComponent {
     this.busy.set(true);
     this.message.set(null);
     this.success.set(false);
+    const draft = this.embedded() && kind === 'approved' ? receipt.draft : null;
+    const { target, ordinal, quantity } = receipt.service;
     const accepted = await this.confirmation.confirm(
       this.t(`confirm.${kind}`, {
         reference: receipt.reference,
         channel: this.channel(),
         version: receipt.version.slice(0, 8)
       }),
-      receipt.reference
+      draft
+        ? [
+            `${this.channel()} · ${target === 'openg20' ? 'OpenG20' : 'OpenG7'} · ${ordinal}/${quantity}`,
+            draft.title,
+            draft.body,
+            draft.disclosureText
+          ]
+            .filter(Boolean)
+            .join('\n\n')
+        : receipt.reference,
+      draft ? this.request?.signal : undefined
     );
     if (
       !accepted ||
+      this.trackingInterrupted() ||
       this.disposed ||
       !this.sameSelection(key) ||
       ticket !== this.decisionSerial ||
@@ -943,6 +1112,7 @@ export class AdminPreflightExaminationComponent {
       this.decisionReconciled.set(false);
       if (
         !(await this.ensureSession(receipt)) ||
+        this.trackingInterrupted() ||
         !this.sameSelection(key) ||
         ticket !== this.decisionSerial
       )
@@ -960,18 +1130,34 @@ export class AdminPreflightExaminationComponent {
         return;
       if (
         this.disposed ||
+        this.trackingInterrupted() ||
         !this.sameSelection(key) ||
         ticket !== this.decisionSerial
       )
         return;
       this.decisionUncertain.set(true);
-      const result = await this.admin.preflightExamination.decide(intent);
+      const result = await this.admin.preflightExamination.decide(
+        intent,
+        this.embedded() &&
+          this.sandboxProvider() &&
+          receipt.sandboxSponsorReviewSkipped &&
+          intent.decision === 'approved'
+          ? 'sandbox'
+          : undefined
+      );
       if (
         this.disposed ||
         !this.sameSelection(key) ||
         ticket !== this.decisionSerial
       )
         return;
+      if (
+        result.status !== kind ||
+        !matchesDraft(receipt, result.decision, kind) ||
+        !matchesDraft(result, result.decision, kind) ||
+        result.decision?.reason !== (intent.reason || null)
+      )
+        throw new AdminDashboardRequestError(409);
       ++this.serial;
       this.request?.abort();
       this.receipt.set(result);
@@ -1198,15 +1384,7 @@ export class AdminPreflightExaminationComponent {
   private async ensureSession(
     receipt: AdminServicePreparationReceipt
   ): Promise<boolean> {
-    const session = this.work.current();
-    if (session && session.status !== 'active') return false;
-    if (!session) return this.work.start(receipt, this.filters());
-    if (this.work.item(receipt.contributionId, receipt.service.id)) return true;
-    return this.work.command('visit', {
-      contributionId: receipt.contributionId,
-      obligationId: receipt.service.id,
-      observedVersion: receipt.version
-    });
+    return this.work.ensureItem(receipt, this.filters());
   }
   private personalCheckpoint(): AdminPreflightWorkSessionCheckpoint {
     const reason = this.departureAccepted ? this.savedReason() : this.reason();
@@ -1334,14 +1512,18 @@ export class AdminPreflightExaminationComponent {
           decision.decision === this.decisionIntent!.decision
       )
     ) {
+      const active =
+        receipt.decision?.requestId === this.decisionIntent.requestId &&
+        matchesDraft(receipt, receipt.decision, this.decisionIntent.decision);
       this.decisionIntent = null;
       this.decisionUncertain.set(false);
       this.pendingDecision.set(null);
       this.reason.set('');
       this.savedReason.set('');
       this.savedPending.set(null);
-      this.workNotice.set('decisionConfirmed');
+      this.workNotice.set(active ? 'decisionConfirmed' : 'sourceChanged');
       this.sourceChanged.set(false);
+      if (!active) this.message.set('errors.conflict');
       if (
         session.status === 'active' &&
         !this.work.busy() &&
@@ -1357,6 +1539,7 @@ export class AdminPreflightExaminationComponent {
   async saveDraft(retry = false): Promise<boolean> {
     const receipt = this.receipt();
     if (
+      this.trackingInterrupted() ||
       !receipt ||
       (!retry &&
         (!this.socialEditable() ||
@@ -1581,6 +1764,7 @@ export class AdminPreflightExaminationComponent {
     return result;
   }
   async leaveWithSave(): Promise<void> {
+    if (this.trackingInterrupted()) return;
     if (await this.saveAll()) this.answerLeave(true);
   }
   answerLeave(accepted: boolean): void {

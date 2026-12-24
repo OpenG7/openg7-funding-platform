@@ -13,6 +13,7 @@ import {
   SponsorshipInterventionError
 } from '../dist/apps/funding-api/src/sponsorship-interventions.service.js';
 import {
+  listAdminPublicationCandidates,
   allowedSponsorshipReviewStatuses,
   allowedSponsorFeedStatuses
 } from '../dist/apps/funding-api/src/fund-contributions.repository.js';
@@ -86,6 +87,7 @@ const fixture = ({
   const calls = [];
   const failure = new Error('synthetic private persistence diagnostics');
   const results = {
+    candidates: { candidates: [], hasNextPage: false },
     list: {
       items: [{ contribution_id: id }],
       pagination: { page: 1, pageSize: 6 },
@@ -158,6 +160,7 @@ const fixture = ({
     allowedSponsorshipReviewStatuses,
     allowedSponsorFeedStatuses,
     listAdminSponsorships: port('list'),
+    listAdminPublicationCandidates: port('candidates'),
     getSponsorshipProgress: port('progress'),
     requestSponsorshipInformation: port('information'),
     readSponsorshipInformationRequestReceipt: port('receipt'),
@@ -221,8 +224,7 @@ test('record routes preserve aliases, authoritative service inputs and private r
             last_updated_at: f.results.list.lastUpdatedAt
           });
         else assert.deepEqual(result.payload, f.results[name]);
-        if (name !== 'list')
-          assert.equal(result.headers['Cache-Control'], 'private, no-store');
+        assert.equal(result.headers['Cache-Control'], 'private, no-store');
         if (method === 'POST') {
           assert.deepEqual(f.calls.find((call) => call.name === name).args, [
             JSON.parse(body),
@@ -639,4 +641,67 @@ test('adjacent routes and unsupported methods leave dispatch to other adapters',
     assert.equal(result.handled, false);
     assert.deepEqual(f.calls, []);
   }
+});
+
+test('compact lists omit the duplicate collection and candidate reads cannot override eligibility', async () => {
+  const f = fixture({ role: 'reader' });
+  const list = await f.run('/admin/sponsorships?view=list');
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.payload.items, f.results.list.items);
+  assert.equal(Object.hasOwn(list.payload, 'sponsorships'), false);
+  const query =
+    '/api/admin/sponsorships?view=candidates&page=2&pageSize=25&paymentStatus=refunded&reviewStatus=rejected';
+  const candidates = await f.run(query);
+  assert.deepEqual(candidates.payload, f.results.candidates);
+  assert.equal(candidates.headers['Cache-Control'], 'private, no-store');
+  assert.deepEqual(f.calls.find(({ name }) => name === 'candidates').args, [
+    { page: 2, pageSize: 25 }
+  ]);
+  for (const accessDenied of [401, 403]) {
+    const rejected = fixture({ accessDenied });
+    assert.equal((await rejected.run(query)).status, accessDenied);
+    assert.equal(
+      rejected.calls.some(
+        ({ name }) => name === 'candidates' || name === 'list'
+      ),
+      false
+    );
+  }
+});
+
+test('candidate projection selects no audit, contact or financial fields and normalizes channels before pagination continues', async () => {
+  const candidate = {
+    id,
+    sponsor_company_name: 'Example',
+    sponsor_feed_target: 'openg7',
+    sponsor_feed_channels: ['linkedin']
+  };
+  let reads = 0;
+  const result = await listAdminPublicationCandidates(
+    {
+      async query(sql, params) {
+        reads++;
+        assert.match(sql, /status = 'paid'/);
+        assert.match(sql, /sponsor_review_status = 'approved'/);
+        assert.match(sql, /public_display_consent IS TRUE/);
+        assert.doesNotMatch(sql, /audit|contact|refund|amount|commitment/i);
+        assert.deepEqual(params, [4, 3]);
+        return {
+          rows: [
+            {
+              ...candidate,
+              sponsor_contact_email: 'example@example.invalid',
+              sponsor_feed_channels: ['linkedin', 'unknown']
+            },
+            { ...candidate, sponsor_feed_target: 'unknown' },
+            { ...candidate, sponsor_feed_channels: [] },
+            candidate
+          ]
+        };
+      }
+    },
+    { page: 2, pageSize: 3 }
+  );
+  assert.equal(reads, 1);
+  assert.deepEqual(result, { candidates: [candidate], hasNextPage: true });
 });

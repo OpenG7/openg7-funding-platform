@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import type { AdminSessionResponse } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { resolveFundingApiBaseUrl } from './funding-api-base-url.js';
 
 const sessionTokenStorageKey = 'openg7-admin-session-token';
@@ -8,6 +9,7 @@ const sessionExpiresAtStorageKey = 'openg7-admin-session-expires-at';
 const legacyTokenStorageKey = 'openg7-admin-token';
 const adminSessionTokenPrefix = 'openg7-admin-session.';
 const selectedSponsorshipStorageKey = 'openg7-admin-selected-sponsorship';
+const selectionActorKey = selectedSponsorshipStorageKey + '-actor';
 const cookieSessionMarker = 'openg7-admin-session.cookie';
 export interface AdminIdentityProfile {
   id: string;
@@ -46,6 +48,8 @@ export class AdminDashboardRequestError extends Error {
 
 interface AdminRequestOptions {
   readonly auth: 'saved' | { readonly token: string };
+  /** Some POSTs only read data or update presentation markers. */
+  readonly consultation?: boolean;
   readonly method?: 'GET' | 'POST';
   readonly cache?: RequestCache;
   readonly headers?: Readonly<Record<string, string>>;
@@ -69,6 +73,7 @@ export class FundingAdminSession {
   readonly identity = signal<AdminIdentityProfile | null>(null);
   readonly apiBaseUrl = resolveFundingApiBaseUrl();
   private usesCookieSession = false;
+  private restoreRequest = 0;
 
   constructor(
     private readonly onClear: () => void,
@@ -90,15 +95,30 @@ export class FundingAdminSession {
     if (typeof window === 'undefined') return false;
     const saved = this.getSavedAdminToken();
     if (saved && saved !== cookieSessionMarker) return true;
+    const request = ++this.restoreRequest;
     try {
       const response = await fetch(`${this.apiBaseUrl}/admin/auth/current`, {
         cache: 'no-store'
       });
-      if (!response.ok) {
-        this.clearAdminSession();
-        return false;
-      }
+      if (!response.ok) throw new Error('Session unavailable.');
       const identity = (await response.json()) as AdminIdentityProfile;
+      if (request !== this.restoreRequest) return false;
+      const previous = this.identity();
+      if (
+        previous &&
+        (previous.id !== identity.id ||
+          previous.sessionId !== identity.sessionId ||
+          previous.role !== identity.role)
+      ) {
+        this.sessionGeneration.update((value) => value + 1);
+        this.onClear();
+        this.selectSponsorship(null);
+      } else if (
+        !previous &&
+        window.sessionStorage.getItem(selectionActorKey) !== identity.id
+      ) {
+        this.selectSponsorship(null);
+      }
       this.usesCookieSession = true;
       this.identity.set(identity);
       window.sessionStorage.setItem(
@@ -111,7 +131,7 @@ export class FundingAdminSession {
       );
       return true;
     } catch {
-      this.clearAdminSession();
+      if (request === this.restoreRequest) this.clearAdminSession();
       return false;
     }
   }
@@ -131,10 +151,11 @@ export class FundingAdminSession {
     this.clearAdminSession();
   }
   async accessAccounts(): Promise<AdminAccessResponse> {
+    const current = this.captureSession();
     const response = await fetch(`${this.apiBaseUrl}/admin/access`, {
       cache: 'no-store'
     });
-    if (!response.ok) await this.accessError(response);
+    if (!response.ok) await this.accessError(response, current);
     return response.json();
   }
   async updateAccess(
@@ -142,15 +163,28 @@ export class FundingAdminSession {
       confirmation: string;
     }
   ): Promise<void> {
+    const current = this.captureSession();
     const response = await fetch(`${this.apiBaseUrl}/admin/access`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input)
     });
-    if (!response.ok) await this.accessError(response);
+    if (!response.ok) await this.accessError(response, current);
   }
-  async accessError(response: Response): Promise<never> {
-    if (response.status === 401) this.clearAdminSession();
+  /** A delayed denial belongs to the account, role and credential that issued the request. */
+  captureSession(token = this.getSavedAdminToken()): () => boolean {
+    const key = fundingAdminIdentityKey(this);
+    return () =>
+      key === fundingAdminIdentityKey(this) &&
+      !!token.trim() &&
+      token.trim() === this.getSavedAdminToken();
+  }
+
+  async accessError(
+    response: Response,
+    current: () => boolean
+  ): Promise<never> {
+    if (response.status === 401 && current()) this.clearAdminSession();
     const body = (await response.json().catch(() => ({}))) as { code?: string };
     throw new AdminDashboardRequestError(
       response.status,
@@ -172,6 +206,9 @@ export class FundingAdminSession {
     if (typeof window === 'undefined') return;
     if (id) window.sessionStorage.setItem(selectedSponsorshipStorageKey, id);
     else window.sessionStorage.removeItem(selectedSponsorshipStorageKey);
+    const actor = this.identity()?.id;
+    if (id && actor) window.sessionStorage.setItem(selectionActorKey, actor);
+    else window.sessionStorage.removeItem(selectionActorKey);
   }
 
   getSavedAdminToken(): string {
@@ -226,6 +263,7 @@ export class FundingAdminSession {
   }
 
   clearAdminSession(): void {
+    ++this.restoreRequest;
     this.sessionGeneration.update((value) => value + 1);
     this.identity.set(null);
     this.onClear();
@@ -234,7 +272,7 @@ export class FundingAdminSession {
     }
 
     window.sessionStorage.removeItem(sessionTokenStorageKey);
-    window.sessionStorage.removeItem(selectedSponsorshipStorageKey);
+    this.selectSponsorship(null);
     window.sessionStorage.removeItem(sessionExpiresAtStorageKey);
     window.sessionStorage.removeItem(legacyTokenStorageKey);
     this.clearLegacyPersistentToken();
@@ -252,7 +290,13 @@ export class FundingAdminSession {
     return Boolean(this.getSavedAdminToken());
   }
 
+  hasTokenSession(): boolean {
+    const saved = this.getSavedAdminToken();
+    return !!saved && saved !== cookieSessionMarker;
+  }
+
   async signIn(token: string): Promise<AdminSessionResponse> {
+    ++this.restoreRequest;
     this.usesCookieSession = false;
     this.identity.set(null);
     const session = await this.createAdminSession(token);
@@ -304,10 +348,12 @@ export class FundingAdminSession {
     options: AdminRequestOptions,
     body?: () => BodyInit
   ): Promise<Response> {
-    const { auth, headers, abortBeforeFetch, ...request } = options;
+    const { auth, headers, abortBeforeFetch, consultation, ...request } =
+      options;
     const authenticationHeaders = await this.createHeaders(
       auth === 'saved' ? this.getSavedAdminToken() : auth.token
     );
+    const generation = this.sessionGeneration();
     if (abortBeforeFetch) request.signal?.throwIfAborted();
     const response = await fetch(`${this.apiBaseUrl}${path}`, {
       ...request,
@@ -319,6 +365,8 @@ export class FundingAdminSession {
     });
     if (
       response.ok &&
+      !consultation &&
+      generation === this.sessionGeneration() &&
       !['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? 'GET')
     ) {
       this.dataRevision.update((value) => value + 1);
@@ -343,7 +391,11 @@ export class FundingAdminSession {
     }
 
     if (this.isAdminSessionToken(trimmed)) {
-      this.saveAdminToken(trimmed);
+      if (
+        typeof window !== 'undefined' &&
+        window.sessionStorage.getItem(sessionTokenStorageKey) !== trimmed
+      )
+        this.saveAdminToken(trimmed);
       return trimmed;
     }
 
@@ -381,6 +433,9 @@ export class FundingAdminSession {
       return;
     }
 
+    ++this.restoreRequest;
+    this.usesCookieSession = false;
+    this.identity.set(null);
     const changed =
       window.sessionStorage.getItem(sessionTokenStorageKey) !==
         session.sessionToken ||

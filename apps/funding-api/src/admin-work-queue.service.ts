@@ -20,7 +20,10 @@ export type {
 } from './admin-work-queue/contracts.js';
 export { parseWorkQueueQuery } from './admin-work-queue/query.js';
 export { buildWorkQueueItems } from './admin-work-queue/projection.js';
-export { paginateWorkQueue } from './admin-work-queue/pagination.js';
+export {
+  paginateWorkQueue,
+  workQueueActionCounts
+} from './admin-work-queue/pagination.js';
 export { loadAdminWorkQueue } from './admin-work-queue/repository.js';
 
 export const getAdminWorkQueue = async (

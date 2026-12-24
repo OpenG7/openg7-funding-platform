@@ -10,10 +10,15 @@
   "motor": {
     "running": "Traitement en cours",
     "verified": "Activité vérifiée",
+    "awaitingApproval": "En attente d’autorisation",
+    "scheduled": "Envoi programmé",
+    "completed": "Diffusions confirmées",
     "attention": "Intervention requise",
     "error": "Erreur technique",
     "off": "À l’arrêt",
-    "unknown": "Activité non vérifiée"
+    "unknown": "Activité non vérifiée",
+    "idle": "Aucune prestation",
+    "grouping": "En attente de regroupement"
   },
   "prepared": "Propositions reçues · adoption du contenu distincte",
   "preparation": "Préparation des contenus",
@@ -27,7 +32,19 @@
   "inference": "Proposition Calendrier AI",
   "unobserved": "Mode IA non observé",
   "confirm": "Confirmer",
+  "approveSlot": "Approuver le créneau",
+  "approveAllSlots": "Approuver tous les créneaux",
+  "approveVisibleSlots": "Approuver les créneaux visibles",
+  "confirmingSlots": "Réservation des créneaux en cours",
+  "slotQueued": "En attente de réservation",
+  "showDetails": "Voir les options du calendrier",
+  "hideDetails": "Masquer les options du calendrier",
   "approveAll": "Tout approuver",
+  "sandboxAuthority": "Diffusion simulée aux horaires approuvés après validation du contenu",
+  "dispatchTitle": "Approuver les {{count}} créneaux et autoriser les diffusions simulées",
+  "dispatchMessage": "Vérifiez les destinations et les horaires. Chaque créneau confirmé autorise la diffusion simulée du contenu validé, sans autre clic.",
+  "dispatchAccept": "Approuver et programmer",
+  "dispatchNotice": "Les diffusions attendent les validations humaines. Pour un texte collectif, approuvez les créneaux de tous les commanditaires concernés. Aucun réseau social réel ne sera contacté.",
   "reserve": "Réserver",
   "reserveOne": "Réserver ce créneau",
   "reserveMany": "Réserver {{count}} créneaux",
@@ -86,5 +103,15 @@
     "only": "Seul créneau {{platform}} proposé.",
     "earliest": "Premier créneau {{platform}} disponible.",
     "other": "Créneau retenu parmi les options {{platform}}."
+  },
+  "individual": "Individuelles",
+  "collective": "Regroupements",
+  "groupMission": "Publications collectives après regroupement et autorisation",
+  "confirmed": "{{done}} / {{total}} avec preuve ou reçu simulé",
+  "waitingCount": "En regroupement · {{count}}",
+  "allServices": "Toutes les prestations",
+  "show": {
+    "individual": "Voir les individuelles",
+    "collective": "Voir les collectives"
   }
 }

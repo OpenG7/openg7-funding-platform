@@ -16,6 +16,12 @@ for (const language of ['fr-CA', 'en']) {
         ...options.snapshot,
         publications: {
           ...options.snapshot.publications,
+          preparation: { individual: 0, collective: 3, waitingForGroup: 2 },
+          deliveries: options.snapshot.publications.deliveries.map((job) => ({
+            ...job,
+            publicationFormat: 'individual_text' as const,
+            status: 'approved' as const
+          })),
           feeds: [
             ...options.snapshot.publications.feeds,
             ...options.snapshot.publications.feeds.map((feed) => ({
@@ -76,6 +82,23 @@ for (const language of ['fr-CA', 'en']) {
         fullPage: true
       });
       const readCount = reads.length;
+      const groups = line.locator('[data-og7="engine-groups"]');
+      await expect(groups).toContainText(
+        language === 'en' ? '2 waiting' : '2 en attente'
+      );
+      await expect(
+        line.locator('[data-og7="engine-publications"]')
+      ).toContainText(language === 'en' ? 'Scheduled' : 'Envoi programmé');
+      await groups.click();
+      await expect(
+        inspector.locator('[data-og7="engine-groups-details"]')
+      ).toContainText(
+        language === 'en'
+          ? 'Of which waiting for a group'
+          : 'Dont en regroupement'
+      );
+      await page.keyboard.press('Escape');
+      await expect(groups).toBeFocused();
       const preflight = page.locator('[data-og7="engine-preflight"]');
       await preflight.focus();
       await page.keyboard.press('Enter');

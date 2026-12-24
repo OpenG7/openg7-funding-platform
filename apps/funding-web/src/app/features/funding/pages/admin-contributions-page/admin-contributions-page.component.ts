@@ -5,7 +5,6 @@ import {
   Component,
   DestroyRef,
   Injector,
-  OnInit,
   afterNextRender,
   afterRenderEffect,
   computed,
@@ -16,7 +15,7 @@ import {
   viewChild
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import type { AdminContributionRecord } from '@openg7/funding-core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -67,7 +66,7 @@ import type {
     './admin-contributions-page.component.css'
   ]
 })
-export class AdminContributionsPageComponent implements OnInit {
+export class AdminContributionsPageComponent {
   readonly guidance = inject(AdminGuidanceService);
   private readonly confirmation = inject(AdminConfirmationService);
   readonly i18n = inject(FundingI18nService);
@@ -80,10 +79,8 @@ export class AdminContributionsPageComponent implements OnInit {
   private readonly stripeBackfill = viewChild(AdminStripeBackfillComponent);
   private readonly detail = viewChild(AdminContributionsDetailComponent);
   readonly refreshChoicesOpen = signal(false);
-  readonly adminToken = signal<string>('');
-  readonly canExport = computed(
-    () => !this.admin.identity() || this.admin.identity()?.role === 'owner'
-  );
+  readonly sessions = this.admin.activeSessionKeys;
+  readonly canExport = this.admin.canUseOwnerActions;
   readonly canOpenStripe = computed(() => {
     const stripe = this.stripeBackfill();
     return (
@@ -108,7 +105,7 @@ export class AdminContributionsPageComponent implements OnInit {
   });
   private readonly controller = new AdminContributionsController({
     admin: this.admin,
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
     canExport: () => this.canExport(),
     accessRevision: () => this.admin.sessionGeneration(),
     unauthorized: () => this.expireSession(true)
@@ -116,7 +113,7 @@ export class AdminContributionsPageComponent implements OnInit {
   private readonly exportWorkflow = new AdminContributionsExportWorkflow({
     admin: this.admin,
     confirmation: this.confirmation,
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
     ready: () => this.state() === 'ready',
     scopeRevision: () =>
       this.controller.exportScopeRevision() + this.admin.sessionGeneration(),
@@ -164,39 +161,30 @@ export class AdminContributionsPageComponent implements OnInit {
         detail.focus();
       }
     });
-    let identity = this.admin.identity();
-    let sessionGeneration = this.admin.sessionGeneration();
+    const params = toSignal(this.route.queryParamMap, {
+      initialValue: this.route.snapshot.queryParamMap
+    });
+    const target = computed(() => params().get('contributionId'));
+    let previousSession = this.admin.identityKey();
     effect(() => {
-      const nextIdentity = this.admin.identity();
-      const nextGeneration = this.admin.sessionGeneration();
-      if (identity === nextIdentity && sessionGeneration === nextGeneration)
-        return;
-      const sessionChanged = sessionGeneration !== nextGeneration;
-      identity = nextIdentity;
-      sessionGeneration = nextGeneration;
+      const session = this.admin.identityKey();
+      const contributionId = target();
       untracked(() => {
+        if (!this.admin.hasValidAdminSession()) return this.expireSession();
+        if (previousSession !== session) {
+          previousSession = session;
+          focusedId = null;
+          this.controller.notifyAccessChanged();
+        }
         this.refreshChoicesOpen.set(false);
-        this.controller.notifyAccessChanged();
-        this.exportWorkflow.clearError();
-        if (sessionChanged) this.expireSession();
-        else void this.loadContributions();
+        this.controller.setRouteContribution(contributionId);
+        void this.loadContributions();
       });
     });
-  }
-
-  ngOnInit(): void {
-    this.adminToken.set(this.admin.getSavedAdminToken());
     this.destroy.onDestroy(() => {
       this.controller.dispose();
       this.exportWorkflow.dispose();
     });
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe((params) => {
-        this.refreshChoicesOpen.set(false);
-        this.controller.setRouteContribution(params.get('contributionId'));
-        void this.loadContributions();
-      });
   }
 
   loadContributions(): Promise<void> {
@@ -240,7 +228,6 @@ export class AdminContributionsPageComponent implements OnInit {
     this.refreshChoicesOpen.set(false);
     this.controller.notifyAccessChanged();
     this.exportWorkflow.clearError();
-    this.adminToken.set('');
     if (this.sessionExpired) return;
     this.sessionExpired = true;
     if (clearSession) this.admin.clearAdminSession();
@@ -251,13 +238,6 @@ export class AdminContributionsPageComponent implements OnInit {
 
   exportCsv(): Promise<void> {
     return this.exportWorkflow.exportCsv();
-  }
-
-  setAdminToken(event: Event): void {
-    const token = this.valueFromEvent(event);
-    if (token !== this.adminToken()) this.controller.notifyAccessChanged();
-    this.adminToken.set(token);
-    this.admin.saveAdminToken(this.adminToken());
   }
 
   setSearch(value: string): void {
@@ -361,11 +341,5 @@ export class AdminContributionsPageComponent implements OnInit {
       amountLabel: this.formatMoney(contribution.amount, contribution.currency),
       dateLabel: this.dateLabel(contribution.paid_at || contribution.updated_at)
     };
-  }
-
-  private valueFromEvent(event: Event): string {
-    return (
-      (event.target as HTMLInputElement | HTMLSelectElement | null)?.value ?? ''
-    );
   }
 }

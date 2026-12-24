@@ -2,11 +2,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
 import type { AdminPreflightWorkSessionsService } from './admin-preflight-work-sessions.service.js';
+import type { PublicationWorkshopService } from './preflight/workshop.js';
 import type { createHttpTransport } from './http-transport.js';
 import { firstHeaderValue, isJsonContentType } from './http-routing.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 
 export interface AdminPreflightWorkSessionsHttpDependencies {
+  readonly sandboxWorkshop?: (
+    request: IncomingMessage
+  ) => PublicationWorkshopService | null | undefined;
   readonly publicBaseOrigin: string;
   readonly ensureAdminAccess: (
     request: IncomingMessage,
@@ -89,8 +93,17 @@ export function createAdminPreflightWorkSessionsHttpHandler(
         } catch {
           throw new AdminAutomaticRunError('WORK_SESSION_INVALID_REQUEST', 400);
         }
+        const workshop =
+          save &&
+          input &&
+          typeof input === 'object' &&
+          'proposalVersion' in input
+            ? deps.sandboxWorkshop?.(request)
+            : null;
         const result = save
-          ? await deps.workSessions.saveDraft(input, actor)
+          ? workshop
+            ? await deps.workSessions.saveDraft(input, actor, workshop)
+            : await deps.workSessions.saveDraft(input, actor)
           : command
             ? await deps.workSessions.command(command[1]!, input, actor)
             : await deps.workSessions.start(input, actor);

@@ -5,6 +5,8 @@ import type {
   PublicationAutomationState
 } from '@openg7/funding-core';
 
+import { publicationLane } from '../../../packages/funding-core/src/index.js';
+
 export interface EngineRoomReadPorts {
   readonly calendarAi?: (
     scope: EngineRoomScope
@@ -23,7 +25,7 @@ export interface EngineRoomReadPorts {
   ) => Promise<SponsorshipGoldenPathObservation>;
   readonly publications:
     ((scope: EngineRoomScope) => Promise<PublicationAutomationState>) | null;
-  readonly connectorEnabled: boolean;
+  readonly connectorEnabled: boolean | (() => Promise<boolean>);
   readonly localPreparationEnabled: boolean;
   readonly preparationTransport?: 'connector' | 'standalone' | 'disabled';
   readonly connector: () => Promise<{
@@ -49,8 +51,14 @@ export async function readEngineRoom(
       : {})
   };
   const observedAt = now().toISOString();
+  const setting = Promise.resolve().then(() =>
+    typeof ports.connectorEnabled === 'function'
+      ? ports.connectorEnabled()
+      : ports.connectorEnabled
+  );
   const [
     publication,
+    activation,
     connector,
     goldenPath,
     workQueue,
@@ -61,7 +69,8 @@ export async function readEngineRoom(
     ports.publications
       ? ports.publications(scope)
       : Promise.reject(new Error('UNAVAILABLE')),
-    ports.connectorEnabled ? ports.connector() : Promise.resolve(null),
+    setting,
+    setting.then((enabled) => (enabled ? ports.connector() : null)),
     scope.sponsorshipId && !scope.deliveryId && ports.goldenPath
       ? ports.goldenPath(scope.sponsorshipId)
       : Promise.resolve(null),
@@ -83,6 +92,18 @@ export async function readEngineRoom(
           item.sponsors.some((s) => s.id.toLowerCase() === scope.sponsorshipId))
     ) ?? [];
   const feedIds = new Set(deliveries.map((item) => item.feedId));
+  const lanes = data?.queue?.lanes;
+  const preparation =
+    lanes &&
+    !scope.deliveryId &&
+    (lanes.sponsorshipId?.toLowerCase() ?? null) ===
+      (scope.sponsorshipId ?? null)
+      ? {
+          individual: lanes.individual,
+          collective: lanes.collective,
+          waitingForGroup: lanes.waitingForGroup
+        }
+      : null;
   for (const item of data?.queue?.entries ?? [])
     if (
       scope.sponsorshipId &&
@@ -95,9 +116,21 @@ export async function readEngineRoom(
       scope.sponsorshipId &&
       item.sponsorshipId.toLowerCase() === scope.sponsorshipId &&
       !scope.deliveryId
-    )
+    ) {
       feedIds.add(item.feedId);
+      const lane = publicationLane(item.publicationFormat);
+      if (preparation && lane) {
+        preparation[lane]++;
+        if (
+          lane === 'collective' &&
+          item.nextOpportunity.reason === 'GROUP_PARTICIPANTS_REQUIRED'
+        )
+          preparation.waitingForGroup++;
+      }
+    }
   const status = connector.status === 'fulfilled' ? connector.value : null;
+  const connectorEnabled =
+    activation.status === 'fulfilled' && activation.value;
   return {
     observedAt,
     scope,
@@ -134,22 +167,29 @@ export async function readEngineRoom(
       feeds:
         data?.feeds.filter((feed) => !scoped || feedIds.has(feed.id)) ?? [],
       deliveries,
+      ...(preparation ? { preparation } : {}),
+      deliveriesPartial: data !== null && data.deliveries.length >= 200,
       partial:
         data !== null &&
         (data.deliveries.length >= 200 || !!data.queue?.hasMore)
     },
     preflight: {
-      connectorEnabled: ports.connectorEnabled,
+      connectorEnabled,
       localPreparationEnabled: ports.localPreparationEnabled,
       ...(ports.preparationTransport
         ? { preparationTransport: ports.preparationTransport }
         : {}),
-      available: !ports.connectorEnabled || status !== null,
-      connection: !ports.connectorEnabled
-        ? 'disabled'
-        : status
-          ? 'not_verified'
-          : 'unavailable',
+      available:
+        activation.status === 'fulfilled' &&
+        (!connectorEnabled || status !== null),
+      connection:
+        activation.status === 'rejected'
+          ? 'unavailable'
+          : !connectorEnabled
+            ? 'disabled'
+            : status
+              ? 'not_verified'
+              : 'unavailable',
       lastWorkerSeenAt: status?.lastWorkerSeenAt ?? null,
       pending: status?.pending ?? null,
       quarantined: status

@@ -97,6 +97,7 @@ export function feedConfig(
   env: NodeJS.ProcessEnv = process.env
 ): {
   config: SocialPublicationConfig;
+  sandbox: boolean;
   accountId: string;
   expiresAt: string | null;
   fingerprint: string;
@@ -140,6 +141,7 @@ export function feedConfig(
       : config.linkedin.accessToken;
   return {
     config,
+    sandbox: !!config.sandboxLocale,
     accountId,
     expiresAt,
     fingerprint: digest(

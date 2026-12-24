@@ -75,7 +75,7 @@ test('contributions reads are explicit and preserve the historical target and to
   assert.deepEqual(f.reads, [
     { token: 'synthetic-session', contributionId: ' old-contribution ' }
   ]);
-  assert.deepEqual(f.saved, ['synthetic-session']);
+  assert.deepEqual(f.saved, []);
   assert.equal(f.controller.state(), 'ready');
   f.ports.admin.getContributions = async () => {
     throw new Error('Synthetic unavailable');
@@ -84,7 +84,7 @@ test('contributions reads are explicit and preserve the historical target and to
   await f.controller.load();
   assert.equal(f.controller.state(), 'error');
   assert.equal(f.controller.data(), confirmed);
-  assert.deepEqual(f.saved, ['synthetic-session']);
+  assert.deepEqual(f.saved, []);
 });
 
 test('an authorized reload restores the historical route selection after identity refresh', async () => {

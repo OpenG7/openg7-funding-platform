@@ -101,11 +101,12 @@ export async function loadWorkshopSource(
     await db.query<{
       id: string;
       version: number;
+      benefit_id: string;
       channel: 'website' | 'facebook' | 'linkedin';
       target: 'openg7' | 'openg20';
       publication_format: string | null;
     }>(
-      `SELECT id,version,channel,target,publication_format FROM sponsorship_obligations
+      `SELECT id,version,benefit_id,channel,target,publication_format FROM sponsorship_obligations
     WHERE contribution_id=$1::uuid AND state IN ('pending','blocked') AND channel IN ('website','facebook','linkedin')
     ORDER BY channel,target,ordinal,id`,
       [contributionId]
@@ -156,7 +157,12 @@ export async function loadWorkshopSource(
   ];
   const nextDestinations = new Map<string, (typeof obligations)[number]>();
   for (const obligation of obligations) {
-    const key = obligation.channel + ':' + obligation.target;
+    const key =
+      obligation.channel +
+      ':' +
+      obligation.target +
+      ':' +
+      obligation.benefit_id;
     if (!nextDestinations.has(key)) nextDestinations.set(key, obligation);
   }
   const snapshot = {

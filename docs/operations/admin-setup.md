@@ -136,13 +136,23 @@ ne sont jamais exposés. L'absence du champ, avec une ancienne API, ne prouve
 aucune connexion. Les requêtes simultanées partagent le même contrôle en cours.
 
 La recommandation priorise la connexion DB, la lecture de la file, les messages
-en échec et les problèmes observés, puis les conseils d’identité et les autres
+en livraison incertaine ou en échec et les problèmes observés, puis les conseils d’identité et les autres
 paramètres incomplets, avant les observations manquantes. Son bouton ouvre un
 diagnostic ou la file courriel; il ne lance aucune opération externe. Le bilan
 favorable exige les quatre contrôles de service valides et les points de
 configuration vérifiés. Pour Stripe,
 une absence d'activité seule n'invalide pas une connexion confirmée; les erreurs
 de webhooks et les observations indisponibles ou périmées restent à examiner.
+
+Courriels et Configuration distinguent les échecs confirmés des livraisons
+incertaines. Le cockpit signale les deux, ainsi que les retards de plus de
+15 minutes. Le badge Courriels dénombre les échecs de la liste À traiter.
+Pour une mise à niveau progressive, livrer le Web en premier. Il accepte
+aussi l’ancien compteur combiné sans `email.uncertain_count`.
+La recommandation ouvre le statut concerné avec la nouvelle API. La file
+filtre avant de retenir les 150 derniers résultats. Les totaux restent globaux
+et la recherche textuelle porte sur les lignes chargées. Un lien vers un
+message précis conserve sa cible même si son statut change.
 
 La checklist utilise `GET /api/admin/setup-status` et distingue ses paramètres
 des observations. Elle ne certifie pas un déploiement. Si la lecture de la file
@@ -166,7 +176,10 @@ est affichée en America/Toronto, en français ou en anglais.
 
 Le test courriel conserve son [contrat d'envoi et de reprise](../email-smtp.md#admin-configuration-test) :
 requête identifiée, statut serveur, résultat incertain consultable sans nouvel
-envoi. Le test est une action explicite, jamais une conséquence de l'actualisation.
+envoi. Après un test confirmé, seule la configuration est relue. Chaque compte
+OIDC retrouve ses propres identifiants de demande de test et de sauvegarde
+dans l’onglet. Un changement de compte ou de rôle ferme le guide et retire les
+données privées avant toute nouvelle consultation.
 
 La section pleine largeur [Sauvegardes et récupération](admin-database-backups.md),
 accessible depuis la navigation, rassemble synthèse, activation guidée, demandes

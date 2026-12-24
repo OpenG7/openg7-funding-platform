@@ -112,7 +112,9 @@ centralisés dans la [politique du worker](../../apps/funding-api/src/database-b
 ## Demandes et reprise
 
 `GET /api/admin/backups` retourne politique, disponibilité horodatée et historique.
-`?requestId=<UUID>` ajoute le reçu ou `null`. `POST` accepte exclusivement
+`?requestId=<UUID>` ajoute le reçu ou `null`. Pour un reçu trouvé, le booléen
+`requestOwnedByCaller` indique si la demande manuelle vient du compte connecté.
+L’API ne renvoie pas l’identité de l’auteur. `POST` accepte exclusivement
 `requestId` et `confirmation: "BACKUP_DATABASE"`, après le dialogue UI.
 Session signée ou OIDC propriétaire requise; secret racine brut et accès local
 sans session sont refusés. Origines Web vérifiées; réponses `private, no-store`.
@@ -128,6 +130,13 @@ du navigateur. Sans reçu, elle permet de confirmer le renvoi de **la même dema
 Elle ne crée pas automatiquement un autre identifiant. Un worker interrompu laisse
 un résultat incertain au redémarrage. Un verrou PostgreSQL interdit deux workers
 actifs; les résultats incertains bloquent les demandes suivantes.
+
+Dans un onglet OIDC, la reprise privilégie la clé du compte. En son absence,
+l’ancienne clé commune sert uniquement à rechercher le reçu. Seule la
+confirmation de l’UUID et de l’auteur par l’API permet de rattacher le reçu et
+d’effacer cette clé. Une réponse sans preuve conserve la clé sans proposer de
+renvoi. Après un refus, « Actualiser » dans Configuration vérifie les accès
+avant de reprendre le suivi automatique des sauvegardes.
 
 Pour réconcilier un transfert incertain, arrêter le worker puis, sur la cible
 autorisée avec le même staging et la même destination :

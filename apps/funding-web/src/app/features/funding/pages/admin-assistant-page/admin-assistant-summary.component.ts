@@ -5,7 +5,7 @@ import {
   output
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { AdminAssistantSummary } from '@openg7/funding-core';
+import type { AdminAssistantFinancialOverview } from '@openg7/funding-core';
 
 import type { AssistantLoadState } from './admin-assistant.contracts.js';
 
@@ -26,7 +26,7 @@ import type { AssistantLoadState } from './admin-assistant.contracts.js';
 })
 export class AdminAssistantSummaryComponent {
   readonly summaryState = input.required<AssistantLoadState>();
-  readonly summary = input.required<AdminAssistantSummary | null>();
+  readonly summary = input.required<AdminAssistantFinancialOverview | null>();
   readonly generatedAtLabel = input.required<string>();
   readonly opened = output<boolean>();
   toggle(event: Event): void {

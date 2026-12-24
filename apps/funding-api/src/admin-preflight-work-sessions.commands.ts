@@ -9,6 +9,9 @@ import type {
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
 
+export const workSessionActorKey = (actor: string) =>
+  'preflight-work-actor:' + actor;
+
 export function requireWorkSession(
   value: unknown,
   code = 'WORK_SESSION_INVALID_REQUEST',
@@ -184,6 +187,7 @@ export function parseServicePreparationSaveDraft(
     'contributionId',
     'obligationId',
     'expectedVersion',
+    'proposalVersion',
     'requestId',
     'title',
     'body',
@@ -195,7 +199,9 @@ export function parseServicePreparationSaveDraft(
     isValidUuid(data.contributionId) &&
       isValidUuid(data.obligationId) &&
       isValidUuid(data.requestId) &&
-      workVersion(data.expectedVersion)
+      workVersion(data.expectedVersion) &&
+      (data.proposalVersion === undefined ||
+        (workVersion(data.proposalVersion) && data.workSessionId !== undefined))
   );
   requireWorkSession(
     text(data.title, 160) &&
@@ -216,6 +222,9 @@ export function parseServicePreparationSaveDraft(
     obligationId: (data.obligationId as string).toLowerCase(),
     requestId: (data.requestId as string).toLowerCase(),
     expectedVersion: data.expectedVersion as string,
+    ...(data.proposalVersion === undefined
+      ? {}
+      : { proposalVersion: data.proposalVersion }),
     title: data.title.trim(),
     body: data.body.trim(),
     disclosureText: data.disclosureText.trim(),

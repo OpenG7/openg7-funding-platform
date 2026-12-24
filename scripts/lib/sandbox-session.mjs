@@ -96,23 +96,24 @@ async function ownerAlive(record, isRunning, recordedAt) {
   });
 }
 
-/** An OS-owned pipe/loopback lock expires even after forced process termination. */
-async function replacementLock(key, deadline, intervalMs) {
+function replacementAddress(key) {
+  const name = 'openg7-sandbox-lock-' + key;
+  if (process.platform === 'win32') return { path: '\\\\.\\pipe\\' + name };
+  // Linux abstract sockets keep the full checkout/daemon key off ephemeral TCP ports.
+  if (process.platform === 'linux') return { path: '\0' + name };
   const port = 49152 + (Number.parseInt(key.slice(0, 8), 16) % 16384);
+  return { port, host: '127.0.0.1' };
+}
+
+/** The OS releases this listener even after forced process termination. */
+async function replacementLock(key, deadline, intervalMs) {
+  const address = replacementAddress(key);
   while (true) {
     const server = createServer((socket) => socket.destroy());
     try {
       await new Promise((done, fail) => {
         server.once('error', fail);
-        server.listen(
-          process.platform === 'win32'
-            ? {
-                path: `\\\\.\\pipe\\openg7-sandbox-lock-${key}`,
-                exclusive: true
-              }
-            : { port, host: '127.0.0.1', exclusive: true },
-          done
-        );
+        server.listen({ ...address, exclusive: true }, done);
       });
       return () => new Promise((done) => server.close(done));
     } catch (error) {

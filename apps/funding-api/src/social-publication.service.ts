@@ -1,11 +1,13 @@
 import type {
   AdminSocialPublicationJobRecord,
+  PublicationLocale,
   SocialPublicationMode,
   SponsorFeedChannel
 } from '@openg7/funding-core';
 
 export interface SocialPublicationConfig {
   readonly mode: SocialPublicationMode;
+  readonly sandboxLocale?: PublicationLocale;
   /** Optional private HTTP receiver for isolated mock rehearsals. */
   readonly mockBaseUrl?: string;
   readonly facebook: {
@@ -86,10 +88,49 @@ const localMockReceiver = (env: NodeJS.ProcessEnv): string | undefined => {
   );
 };
 
+// The isolated acceptance stack never enables external trials. NODE_ENV is
+// the Node runtime optimisation mode, not evidence of the platform's origin.
+function sandboxSettings(
+  env: NodeJS.ProcessEnv
+): Pick<SocialPublicationConfig, 'sandboxLocale'> {
+  const enabled = trimmed(env.FUNDING_SANDBOX_PUBLICATION_ENABLED) || 'false';
+  const locale = trimmed(env.FUNDING_SANDBOX_PUBLICATION_LOCALE) || 'fr-CA';
+  if (locale === 'fr-CA' || locale === 'en') {
+    if (enabled === 'false') return {};
+    if (
+      enabled === 'true' &&
+      ['development', 'test'].includes(env.FUNDING_PLATFORM_ENV ?? '') &&
+      normalizeSocialPublicationMode(env.SOCIAL_PUBLICATION_MODE) === 'live' &&
+      !['1', 'true'].includes(env.OPENG7_E2E_ISOLATED ?? '') &&
+      (!env.FUNDING_SANDBOX_FLOW_ENABLED ||
+        env.FUNDING_SANDBOX_FLOW_ENABLED === 'false') &&
+      [
+        env.SOCIAL_PUBLICATION_FACEBOOK_GRAPH_BASE_URL,
+        env.SOCIAL_PUBLICATION_LINKEDIN_API_BASE_URL
+      ].every((value) => {
+        if (!trimmed(value)) return true;
+        const url = URL.parse(trimmed(value));
+        return (
+          url?.protocol === 'https:' &&
+          !['localhost', '127.0.0.1', '[::1]', 'stripe-stub'].includes(
+            url.hostname
+          )
+        );
+      })
+    )
+      return { sandboxLocale: locale };
+  }
+  throw new SocialPublicationError(
+    'SANDBOX_PUBLICATION_CONFIG_INVALID',
+    'External Sandbox trials require an explicit non-production platform, live HTTPS destinations, and a supported publication locale.'
+  );
+}
+
 export const loadSocialPublicationConfig = (
   env: NodeJS.ProcessEnv = process.env
 ): SocialPublicationConfig => ({
   mode: normalizeSocialPublicationMode(env.SOCIAL_PUBLICATION_MODE),
+  ...sandboxSettings(env),
   mockBaseUrl: localMockReceiver(env),
   facebook: {
     graphBaseUrl: stripTrailingSlash(
@@ -155,6 +196,12 @@ export const publishSocialPublicationJob = async (
   config: SocialPublicationConfig,
   job: AdminSocialPublicationJobRecord
 ): Promise<SocialPublicationProviderResult> => {
+  if (config.sandboxLocale) {
+    throw new SocialPublicationError(
+      'SANDBOX_PUBLICATION_REQUIRES_DELIVERY',
+      'Sandbox trials require an approved delivery with an exact preview.'
+    );
+  }
   if (config.mode === 'disabled') {
     throw new SocialPublicationError(
       'SOCIAL_PUBLICATION_DISABLED',

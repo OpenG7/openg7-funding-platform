@@ -57,6 +57,7 @@ function fixture() {
     sourceVersion: 1,
     mission: null,
     proposal: null,
+    history: [],
     calendarAi: {
       available: true,
       partial: false,
@@ -95,6 +96,31 @@ function fixture() {
     workerVersion: 1,
     deliveries: []
   };
+  const dossier = {
+    contributionId: id,
+    amountMinor: 1500,
+    currency: 'CAD',
+    paymentStatus: 'paid',
+    publicConsent: true,
+    publications: [],
+    commitment: {
+      id: 'agreement',
+      contributionId: id,
+      state: 'active',
+      offer: {},
+      obligations: ['facebook', 'linkedin'].map((channel) => ({
+        id: channel + '-obligation',
+        contributionId: id,
+        commitmentId: 'agreement',
+        channel,
+        target: 'openg7',
+        state: 'pending',
+        format: 'individual_text',
+        benefitId: channel + '_individual',
+        ordinal: 1
+      }))
+    }
+  };
   const sandbox = {
     available: signal(true),
     preflightAvailable: signal(true),
@@ -127,11 +153,15 @@ function fixture() {
       reviewCurrent:
         options.reviewCurrent ?? record.sponsor_review_status === 'approved',
       scenario: 'sponsorship_text_v1',
-      amountMinor: 1500,
+      amountMinor: dossier.amountMinor,
       currency: 'CAD',
       feeds: state.feeds.map((f) => f.id)
     }),
     getSponsorships: async () => ({ items: [record] }),
+    getSponsorshipProgress: async () => ({
+      status: 'ok',
+      dossier: structuredClone(dossier)
+    }),
     updateSponsorshipDetails: async (_token, input) => {
       calls.push(['profile', input]);
       if (!options.throwProfile || options.commitBeforeThrow)
@@ -191,8 +221,10 @@ function fixture() {
   });
   const flow = TestBed.inject(AdminSandboxFlowService);
   TestBed.tick();
+  flow.progress.set(structuredClone(dossier));
   return {
     flow,
+    dossier,
     sandbox,
     admin,
     generation,
@@ -214,6 +246,224 @@ function reserveCalendar(f) {
       confirmedAt: new Date().toISOString()
     };
 }
+
+function mixedOrder() {
+  const f = fixture();
+  f.sandbox.journey.update((value) => ({ ...value, amountMinor: 1000 }));
+  f.dossier.amountMinor = 1000;
+  Object.assign(f.record, {
+    amount: 10,
+    sponsor_details_admin_completed_at: 'synthetic',
+    sponsor_public_summary: 'Synthetic',
+    sponsor_public_slug: 'synthetic',
+    sponsor_review_status: 'approved'
+  });
+  const [facebook, linkedin] = f.dossier.commitment.obligations;
+  const collective = {
+    ...facebook,
+    id: 'facebook-group',
+    benefitId: 'facebook_batch',
+    format: 'collective_text',
+    minimumParticipants: 2
+  };
+  Object.assign(linkedin, {
+    format: 'collective_text',
+    benefitId: 'linkedin_batch',
+    minimumParticipants: 2
+  });
+  f.dossier.commitment.obligations.push(
+    collective,
+    {
+      ...facebook,
+      id: 'web',
+      channel: 'website',
+      benefitId: 'website_mention',
+      format: null
+    },
+    { ...facebook, id: 'adjusted', state: 'adjusted' }
+  );
+  const calendar = f.workshop.calendarAi.jobs[0];
+  calendar.slots[1].publicationFormat = 'collective_text';
+  calendar.slots.push({
+    ...calendar.slots[0],
+    id: 'group-slot',
+    obligationId: collective.id,
+    publicationFormat: 'collective_text'
+  });
+  calendar.obligationIds.push(collective.id);
+  f.workshop.proposal = {
+    adoptedAt: 'synthetic',
+    provenance: { simulated: true }
+  };
+  reserveCalendar(f);
+  f.state.workerEnabled = true;
+  f.flow.accepted.set('mock');
+  const jobs = calendar.slots.map((slot) => ({
+    id: 'delivery-' + slot.id,
+    kind: 'sponsorship',
+    feedId: slot.feedId,
+    batchId: slot.reservation.batchId,
+    publicationFormat: slot.publicationFormat,
+    mode: 'mock',
+    status: 'draft',
+    version: 1,
+    scheduledAt: slot.startsAt,
+    message: slot.id,
+    accountId: slot.feedId,
+    sponsors:
+      slot.publicationFormat === 'individual_text'
+        ? [{ id }]
+        : [{ id: 'partner' }, { id }]
+  }));
+  return { ...f, jobs };
+}
+
+test('10 CAD guide tracks three exact social passages and the website, independently of payment and commercial fulfilment', async (t) => {
+  const f = mixedOrder();
+  t.after(() => TestBed.resetTestingModule());
+  const { flow, jobs, dossier } = f;
+  f.state.deliveries = [jobs[0]];
+  await flow.start();
+  assert.equal(flow.deliveryGoal, 3);
+  assert.equal(flow.steps().length, 9);
+  assert.equal(flow.phase(), 'authorization');
+  assert.equal(flow.waitingGroup().size, 2);
+  assert.equal(flow.deliveries()[0].id, jobs[0].id);
+  jobs[0].status = 'approved';
+  await flow.advance();
+  assert.equal(flow.phase(), 'sending');
+  assert.deepEqual(flow.steps().slice(6, 8), [
+    { id: 'individualDelivery', done: false },
+    { id: 'collectiveDelivery', done: false }
+  ]);
+  Object.assign(jobs[0], {
+    status: 'published',
+    externalPostId: 'mock-single'
+  });
+  await flow.advance();
+  assert.equal(flow.phase(), 'grouping');
+  assert.equal(flow.confirmedDeliveries(), 1);
+  assert.deepEqual(flow.steps().slice(6, 8), [
+    { id: 'individualDelivery', done: true },
+    { id: 'collectiveDelivery', done: false }
+  ]);
+  f.state.deliveries = [...jobs].reverse();
+  await flow.advance();
+  assert.equal(flow.phase(), 'authorization');
+  assert.equal(flow.currentDraft(jobs[1]), true);
+  assert.equal(flow.currentDraft({ ...jobs[1], version: 2 }), false);
+  assert.equal(
+    flow.currentDraft({ ...jobs[1], sponsors: [{ id }, { id: 'changed' }] }),
+    false
+  );
+  assert.equal(flow.currentDraft({ ...jobs[1], mode: 'live' }), false);
+  assert.equal(
+    flow.currentDraft({ ...jobs[1], sponsors: [{ id }, { id }] }),
+    false
+  );
+  for (const job of jobs.slice(1))
+    Object.assign(job, {
+      status: 'published',
+      externalPostId: 'receipt-' + job.id
+    });
+  dossier.website = { visible: true };
+  await flow.advance();
+  assert.equal(flow.confirmedDeliveries(), 3);
+  assert.equal(flow.phase(), 'website');
+  const web = dossier.commitment.obligations.find((item) => item.id === 'web');
+  Object.assign(web, { state: 'fulfilled', fulfilmentEvidenceId: 'web-proof' });
+  dossier.fulfilmentEvidence = [
+    {
+      id: 'web-proof',
+      obligationId: 'web',
+      channel: 'website',
+      target: 'openg7'
+    }
+  ];
+  await flow.advance();
+  assert.notEqual(flow.percent(), 100);
+  dossier.qualifiedFulfilmentEvidenceIds = ['web-proof'];
+  await flow.advance();
+  assert.equal(flow.phase(), 'complete');
+  assert.equal(flow.percent(), 100);
+  assert.equal(flow.active(), false);
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.sandbox.journey().completed, 0);
+});
+
+test('the guide drops stale receipts when reservations disappear and respects preparation blockers', async (t) => {
+  const f = mixedOrder();
+  t.after(() => TestBed.resetTestingModule());
+  const { flow, jobs, state, workshop } = f;
+  Object.assign(jobs[0], {
+    status: 'published',
+    externalPostId: 'mock-single'
+  });
+  state.deliveries = [jobs[0]];
+  state.preparationCandidates = [
+    {
+      sponsorshipId: id,
+      obligationId: 'facebook-group',
+      nextOpportunity: { reason: 'MODERATION_REVIEW_REQUIRED' }
+    },
+    {
+      sponsorshipId: id,
+      obligationId: f.dossier.commitment.obligations[1].id,
+      nextOpportunity: { reason: 'GROUP_PARTICIPANTS_REQUIRED' }
+    }
+  ];
+  await flow.start();
+  assert.equal(flow.confirmedDeliveries(), 1);
+  assert.equal(flow.waitingGroup().size, 1);
+  assert.equal(flow.waitingGroup().has('facebook-group'), false);
+  workshop.calendarAi.jobs = [];
+  await flow.advance();
+  assert.equal(flow.confirmedDeliveries(), 0);
+  assert.equal(flow.waitingGroup().size, 0);
+  assert.equal(flow.phase(), 'calendar_waiting');
+});
+
+test('the guide never substitutes a different batch, incomplete group or non-mock delivery', async (t) => {
+  for (const kind of [
+    'foreign',
+    'missing',
+    'differentOrder',
+    'partial',
+    'duplicate',
+    'live',
+    'participant',
+    'wrongBatch',
+    'version'
+  ]) {
+    await t.test(kind, async () => {
+      const f = mixedOrder();
+      try {
+        const group = f.jobs[1];
+        f.state.deliveries = [group];
+        if (kind === 'foreign')
+          f.dossier.commitment.obligations[1].contributionId = 'other';
+        if (kind === 'missing') f.dossier.commitment = null;
+        if (kind === 'differentOrder') f.dossier.amountMinor = 1500;
+        if (kind === 'partial') f.workshop.calendarAi.partial = true;
+        if (kind === 'duplicate')
+          f.state.deliveries.push({ ...group, id: 'other' });
+        if (kind === 'live') group.mode = 'live';
+        if (kind === 'participant') group.sponsors = [{ id }];
+        if (kind === 'wrongBatch') group.batchId = 'different';
+        if (kind === 'version')
+          f.workshop.calendarAi.jobs[0].sourceVersion = 55;
+        await f.flow.start();
+        assert.equal(f.flow.confirmedDeliveries(), 0);
+        assert.equal(f.flow.deliveries().length, 0);
+        assert.equal(f.flow.decisionPhase(), null);
+        assert.notEqual(f.flow.phase(), 'complete');
+        assert.deepEqual(f.calls, []);
+      } finally {
+        TestBed.resetTestingModule();
+      }
+    });
+  }
+});
 
 test('Cohere reuse needs both current individual destinations and their actual provenance', (t) => {
   const f = fixture();
@@ -327,11 +577,7 @@ test('queued and partial calendar observations never start Publications', async 
         await f.flow.start();
         assert.equal(
           f.flow.phase(),
-          kind === 'unavailable'
-            ? 'unavailable'
-            : kind === 'collective'
-              ? 'calendar'
-              : 'calendar_waiting'
+          kind === 'unavailable' ? 'unavailable' : 'calendar_waiting'
         );
         assert.deepEqual(f.calls, []);
       } finally {
@@ -371,6 +617,8 @@ test('periodic reads keep a delivery review mounted until its state is known', a
   reserveCalendar(f);
   f.state.deliveries = f.state.feeds.map((feed, index) => ({
     id: 'job-' + index,
+    kind: 'sponsorship',
+    batchId: f.workshop.calendarAi.jobs[0].slots[index].reservation.batchId,
     feedId: feed.id,
     publicationFormat: 'individual_text',
     status: 'draft',
@@ -434,6 +682,7 @@ for (const provider of ['mock', 'cohere'])
     assert.equal(f.flow.decisionPhase(), null);
     f.workshop.proposal = {
       adoptedAt: null,
+      sourceVersion: f.workshop.sourceVersion,
       provenance
     };
     await f.flow.advance();
@@ -456,6 +705,8 @@ for (const provider of ['mock', 'cohere'])
     assert.equal(f.calls[3][1].action, 'worker');
     f.state.deliveries = f.state.feeds.map((feed, index) => ({
       id: 'job-' + index,
+      kind: 'sponsorship',
+      batchId: f.workshop.calendarAi.jobs[0].slots[index].reservation.batchId,
       feedId: feed.id,
       publicationFormat: 'individual_text',
       status: 'draft',

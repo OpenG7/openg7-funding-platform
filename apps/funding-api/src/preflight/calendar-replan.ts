@@ -17,13 +17,10 @@ import {
   calendarFeedDigest,
   calendarFeedSettings,
   calendarReceipts,
-  currentCalendarSource
+  currentCalendarSource,
+  unreservedCalendarSource
 } from './calendar-source.js';
 import { prepareCalendarRequest } from './calendar-options.js';
-import {
-  calendarSourceBasis,
-  calendarObligationMatches
-} from './calendar-basis.js';
 import {
   PublicationWorkshopError,
   requireWorkshop,
@@ -148,18 +145,11 @@ export async function requestCalendarAiReplan(
       (await readConnectorSetting(db, config, true)).enabled,
       'PREFLIGHT_DISABLED'
     );
-    const basis = calendarSourceBasis(source);
-    const reserved = new Set(
-      receipts
-        .filter(
-          (r) =>
-            r.active &&
-            calendarObligationMatches(r.source_basis, basis, r.obligation_id)
-        )
-        .map((r) => r.obligation_id)
-    );
+    const remaining = unreservedCalendarSource(source, receipts);
     requireWorkshop(
-      !reserved.has(request.obligationId) &&
+      remaining.destinations.some(
+        (d) => d.obligationId === request.obligationId
+      ) &&
         !receipts.some(
           (r) =>
             r.job_id === job.id &&
@@ -185,12 +175,7 @@ export async function requestCalendarAiReplan(
           replan_excluded_starts_at: option.startsAt
         },
         config,
-        {
-          ...source,
-          destinations: source.destinations.filter(
-            (d) => !reserved.has(d.obligationId)
-          )
-        },
+        remaining,
         new Set(expired.map((r) => r.obligation_id))
       );
     } catch (error) {

@@ -6,6 +6,8 @@ import type {
   AdminInformationRequestReceipt,
   AdminInformationRequestReceiptRequest,
   AdminSponsorshipDetailsResult,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidatesResponse,
   AdminSponsorshipsResponse,
   SponsorFeedStatus,
   SponsorshipIntervention,
@@ -43,6 +45,9 @@ export interface AdminSponsorshipRecordsHttpDependencies {
   readonly isValidUuid: (value: unknown) => value is string;
   readonly allowedSponsorshipReviewStatuses: ReadonlySet<SponsorshipReviewStatus>;
   readonly allowedSponsorFeedStatuses: ReadonlySet<SponsorFeedStatus>;
+  readonly listAdminPublicationCandidates: (
+    query: Pick<AdminSponsorshipListInput, 'page' | 'pageSize'>
+  ) => Promise<AdminPublicationCandidatesResponse>;
   readonly listAdminSponsorships: (
     query: AdminSponsorshipListInput
   ) => ReturnType<typeof listAdminSponsorships>;
@@ -99,6 +104,7 @@ export const createAdminSponsorshipRecordsHttpHandler = ({
   allowedSponsorshipReviewStatuses,
   allowedSponsorFeedStatuses,
   listAdminSponsorships,
+  listAdminPublicationCandidates,
   getSponsorshipProgress,
   requestSponsorshipInformation,
   readSponsorshipInformationRequestReceipt,
@@ -109,9 +115,8 @@ export const createAdminSponsorshipRecordsHttpHandler = ({
 }: AdminSponsorshipRecordsHttpDependencies) => {
   const { routeMatches } = createRouteMatcher(publicBaseOrigin);
   const parseAdminSponsorshipsQuery = (
-    url: string | undefined
+    searchParams: URLSearchParams
   ): AdminSponsorshipListInput => {
-    const searchParams = new URL(url ?? '/', publicBaseOrigin).searchParams;
     const requestedPage = Number.parseInt(searchParams.get('page') ?? '1', 10);
     const requestedPageSize = Number.parseInt(
       searchParams.get('pageSize') ?? '6',
@@ -307,18 +312,37 @@ export const createAdminSponsorshipRecordsHttpHandler = ({
       }
 
       try {
-        const sponsorships = await listAdminSponsorships(
-          parseAdminSponsorshipsQuery(request.url)
-        );
-        const result: AdminSponsorshipsResponse = {
+        const params = new URL(request.url ?? '/', publicBaseOrigin)
+          .searchParams;
+        const query = parseAdminSponsorshipsQuery(params);
+        const view = params.get('view');
+        const headers = { 'Cache-Control': 'private, no-store' };
+        if (view === 'candidates') {
+          const { page, pageSize } = query;
+          writeJson(
+            request,
+            response,
+            200,
+            await listAdminPublicationCandidates({ page, pageSize }),
+            headers
+          );
+          return true;
+        }
+        const sponsorships = await listAdminSponsorships(query);
+        const list: AdminSponsorshipListResponse = {
           data_source: 'database',
           items: sponsorships.items,
-          sponsorships: sponsorships.items,
           pagination: sponsorships.pagination,
           last_updated_at: sponsorships.lastUpdatedAt
         };
-
-        writeJson(request, response, 200, result);
+        const result =
+          view === 'list'
+            ? list
+            : ({
+                ...list,
+                sponsorships: list.items
+              } satisfies AdminSponsorshipsResponse);
+        writeJson(request, response, 200, result, headers);
       } catch (error) {
         reportFailure('Failed to load admin sponsorships.', error);
         writeJson(request, response, 502, {

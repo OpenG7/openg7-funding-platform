@@ -1,7 +1,7 @@
 import type { WritableSignal } from '@angular/core';
 import type {
   AdminPublicationDraftRecord,
-  AdminSponsorshipRecord,
+  AdminPublicationCandidate,
   PublicationDraftStatus,
   SponsorFeedChannel
 } from '@openg7/funding-core';
@@ -42,9 +42,9 @@ export interface AdminPublicationDraftsWorkflowPorts {
     >;
   };
   token(): string;
-  reload(): Promise<void>;
+  reload(scope?: 'drafts'): Promise<void>;
   confirm(action: 'refuse' | 'publish', target: string): Promise<boolean>;
-  failed(): void;
+  failed(error?: unknown): void;
   invalidDateTime?(): void;
   notice(key: string): void;
   focusRequested(id: string): void;
@@ -72,7 +72,7 @@ export class AdminPublicationDraftsWorkflow {
   }
 
   async createDraft(
-    sponsorship: AdminSponsorshipRecord,
+    sponsorship: AdminPublicationCandidate,
     channel: SponsorFeedChannel
   ): Promise<void> {
     const { state } = this.ports;
@@ -87,15 +87,15 @@ export class AdminPublicationDraftsWorkflow {
           channel
         }
       );
-      await this.ports.reload();
+      await this.ports.reload('drafts');
       if (result.draft) {
         state.showEligible.set(false);
         state.selectedDraftId.set(result.draft.id);
         state.statusFilter.set('all');
         this.ports.focusRequested(result.draft.id);
       }
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.actionState.set(null);
     }
@@ -168,11 +168,11 @@ export class AdminPublicationDraftsWorkflow {
         });
       }
       this.ports.notice('admin.publications.saved');
-      await this.ports.reload();
+      await this.ports.reload('drafts');
     } catch (error) {
       if (error instanceof RangeError && this.ports.invalidDateTime)
         this.ports.invalidDateTime();
-      else this.ports.failed();
+      else this.ports.failed(error);
     } finally {
       state.actionState.set(null);
     }
@@ -189,8 +189,8 @@ export class AdminPublicationDraftsWorkflow {
         batchId
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.actionState.set(null);
     }
@@ -205,8 +205,8 @@ export class AdminPublicationDraftsWorkflow {
         draftId: draft.id
       });
       await this.ports.reload();
-    } catch {
-      this.ports.failed();
+    } catch (error) {
+      this.ports.failed(error);
     } finally {
       state.actionState.set(null);
     }

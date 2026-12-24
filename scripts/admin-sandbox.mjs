@@ -429,15 +429,12 @@ async function main({
     await writeFile(nginxFile, sandboxNginxConfiguration(nginx));
     await writeFile(
       moderationNginxFile,
-      sandboxNginxConfiguration(nginx, { oidc: true })
+      sandboxNginxConfiguration(nginx, { oidc: true, stream: !!preflightRoot })
     );
     portLease = await reserveWorkspacePorts(profile.ports, reassignPorts);
     const { ports } = portLease;
-    await writeFile(
-      bakeFile,
-      JSON.stringify(sandboxBuildDefinition({ root, project, preflightRoot })),
-      { mode: 0o600 }
-    );
+    const bake = sandboxBuildDefinition({ root, project, preflightRoot });
+    await writeFile(bakeFile, JSON.stringify(bake), { mode: 0o600 });
     Object.assign(
       env,
       sandboxEnvironment({
@@ -511,7 +508,14 @@ async function main({
           }
         },
         removeResources: async () => {
-          await cleanupSandboxResources({ project, readDocker, run });
+          await cleanupSandboxResources({
+            project,
+            readDocker,
+            run,
+            disposableTags: verify
+              ? Object.values(bake.target).flatMap((target) => target.tags)
+              : []
+          });
           removed = true;
         }
       });
@@ -604,6 +608,32 @@ async function main({
           }
         : undefined,
       ready: async () => {
+        if (preflightRoot) {
+          const migrations = ['001_stream.sql', '002_workshop_stream.sql'];
+          const sql = (
+            await Promise.all(
+              migrations.map((file) =>
+                readFile(join(root, 'tests/sandbox', file), 'utf8')
+              )
+            )
+          ).join('\n');
+          await run('docker', [
+            'compose',
+            'exec',
+            '-T',
+            'postgres',
+            'psql',
+            '-X',
+            '-v',
+            'ON_ERROR_STOP=1',
+            '-U',
+            'acceptance',
+            '-d',
+            'acceptance',
+            '-c',
+            sql
+          ]);
+        }
         if (persistent) {
           profile.initialized = true;
           await saveProfile();

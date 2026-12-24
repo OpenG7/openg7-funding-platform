@@ -25,9 +25,11 @@ import {
   type CalendarAiReplanRequest,
   type CalendarAiJobView,
   type CalendarAiObservation,
+  type CalendarAiObligationState,
   type SponsorshipPublicationFormat,
   type PublicationWorkshopState
 } from '@openg7/funding-core';
+import type { PublicationLane } from '@openg7/funding-core';
 
 import en from '../../../../../assets/i18n/admin-publication-chain.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-chain.fr-CA.json' with { type: 'json' };
@@ -40,6 +42,7 @@ import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
 import {
   calendarCards,
   calendarDestination,
+  expiredCalendarProposal,
   type CalendarCard,
   type CalendarSlot
 } from './publication-calendar-cards.js';
@@ -50,17 +53,31 @@ const stages = [
   {
     id: 'publications',
     symbol: 'G7',
-    title: 'publication',
+    title: 'individual',
     caption: 'authority'
-  }
+  },
+  { id: 'groups', symbol: 'GR', title: 'collective', caption: 'groupMission' }
 ] as const;
 
-export type PublicationChainMotors = Readonly<
-  Record<
-    (typeof stages)[number]['id'],
-    ReturnType<EngineMotorComponent['state']>
-  >
->;
+type MotorState = ReturnType<EngineMotorComponent['state']>;
+type DispatchState =
+  | MotorState
+  | 'awaitingApproval'
+  | 'scheduled'
+  | 'completed'
+  | 'idle'
+  | 'grouping';
+export interface PublicationLaneProgress {
+  readonly total: number;
+  readonly confirmed: number;
+  readonly waiting: number;
+}
+export interface PublicationChainMotors {
+  readonly preflight: MotorState;
+  readonly calendar: MotorState;
+  readonly publications: DispatchState;
+  readonly groups: DispatchState;
+}
 
 type Proposal = CalendarCard & {
   job: CalendarAiJobView & { planDigest: string };
@@ -94,6 +111,9 @@ export class AdminPublicationChainComponent {
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly sandboxDispatch = computed(
+    () => !!this.sandboxProvider() && this.admin.identity()?.role === 'owner'
+  );
   providerAllowed(job: CalendarAiJobView): boolean {
     const provider = this.sandboxProvider();
     return !provider || matchesSandboxAi(provider, job);
@@ -101,10 +121,30 @@ export class AdminPublicationChainComponent {
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
   readonly autoRead = input(false);
   readonly motors = input<PublicationChainMotors | null>(null);
+  readonly lanes = input<Record<
+    PublicationLane,
+    PublicationLaneProgress
+  > | null>(null);
+  readonly selectedLane = input<PublicationLane | null>(null);
+  readonly laneLocked = input(false);
+  readonly flowBusy = input(false);
+  private readonly reservationLocked = computed(
+    () => this.laneLocked() || this.flowBusy()
+  );
+  readonly laneSelected = output<PublicationLane | null>();
+  motorAppearance(state: PublicationChainMotors['publications']): MotorState {
+    if (state === 'idle') return 'unknown';
+    if (state === 'grouping') return 'attention';
+    if (state === 'awaitingApproval') return 'attention';
+    if (state === 'scheduled' || state === 'completed') return 'verified';
+    return state;
+  }
   readonly showOverview = input(true);
+  readonly serviceCards = input(false);
   readonly showPreflightLink = input(true);
   readonly obligationOrdinal = input<number | null>(null);
   readonly obligationId = input<string | null>(null);
+  readonly obligationIds = input<ReadonlySet<string> | null>(null);
   private readonly local = signal<PublicationWorkshopState | null>(null);
   readonly model = computed(() => this.state() ?? this.local());
   readonly observation = computed(
@@ -127,6 +167,7 @@ export class AdminPublicationChainComponent {
   private writeQueue: Promise<PublicationWorkshopState | undefined> =
     Promise.resolve(undefined);
   readonly batchAction = signal<CalendarAction['kind'] | null>(null);
+  readonly cardBatch = signal<ReadonlySet<string> | null>(null);
   readonly batchDisabled = computed(
     () =>
       !!this.batchAction() || !!this.pending() || !!this.observation()?.partial
@@ -143,7 +184,7 @@ export class AdminPublicationChainComponent {
   );
   readonly destination = calendarDestination;
   readonly canManage = computed(() =>
-    ['operator', 'owner'].includes(this.admin.identity()?.role ?? '')
+    this.admin.canManagePublicationCalendar()
   );
   readonly prepared = computed(
     () =>
@@ -171,6 +212,8 @@ export class AdminPublicationChainComponent {
     this.cards().filter(
       (item) =>
         (!this.obligationId() || item.obligationId === this.obligationId()) &&
+        (!this.obligationIds() ||
+          this.obligationIds()!.has(item.obligationId)) &&
         (!this.publicationFormat() ||
           item.slot?.publicationFormat === this.publicationFormat())
     )
@@ -195,6 +238,52 @@ export class AdminPublicationChainComponent {
         )
     )
   );
+  // Only the Turbine already shows times and progress on the service cards.
+  // Keep recovery actions reachable even if a reservation arrives during a write.
+  private readonly outstanding = computed(() =>
+    this.rows().filter(
+      (item) =>
+        item.error ||
+        !!this.operation(item) ||
+        !['reserved', 'waiting', 'processing'].includes(item.state)
+    )
+  );
+  readonly detailsRequired = computed(
+    () =>
+      (!!this.batchAction() && !this.cardBatch()) ||
+      this.batchChanged() ||
+      this.outstanding().some((item) => {
+        const op = this.operation(item);
+        return (
+          item.error ||
+          this.expired(item) ||
+          item.state === 'blocked' ||
+          item.state === 'replanning' ||
+          op?.phase === 'uncertain' ||
+          op?.phase === 'failed'
+        );
+      })
+  );
+  readonly offerDetails = computed(
+    () =>
+      this.serviceCards() &&
+      this.outstanding().length > 0 &&
+      !this.detailsRequired()
+  );
+  readonly detailsOpen = linkedSignal(() => {
+    this.contributionId();
+    this.admin.sessionGeneration();
+    this.selectedLane();
+    this.offerDetails();
+    return false;
+  });
+  readonly detailRows = computed(() =>
+    !this.serviceCards()
+      ? this.rows()
+      : this.detailsRequired() || this.detailsOpen()
+        ? this.outstanding()
+        : []
+  );
   operation(item: CalendarCard) {
     return [...this.operations().values()].find(
       (op) =>
@@ -218,20 +307,20 @@ export class AdminPublicationChainComponent {
   }
   private readonly observedTime = signal(0);
   expired(item: Pick<CalendarCard, 'slot' | 'state'>): boolean {
-    const slot = item.slot;
-    return (
-      item.state === 'ready' &&
-      !!slot &&
-      (slot.expired === true ||
-        (slot.expired === false &&
-          Date.parse(slot.startsAt) <= this.observedTime()))
-    );
+    return expiredCalendarProposal(item, this.observedTime());
   }
   readonly proposals = computed(() =>
     this.rows().filter(
       (item): item is Proposal => this.actionable(item) && !this.expired(item)
     )
   );
+  cardProposal(calendar: CalendarAiObligationState | undefined) {
+    if (!calendar?.slot || this.observation()?.partial) return undefined;
+    // Both views project the same workshop snapshot. Never join two reads by channel.
+    return this.proposals().find(
+      (item) => item.job === calendar.job && item.slot === calendar.slot
+    );
+  }
   readonly expiredProposals = computed(() =>
     this.rows().filter(
       (item) =>
@@ -243,6 +332,7 @@ export class AdminPublicationChainComponent {
   ): item is Proposal {
     return (
       this.allowConfirmation() &&
+      (!this.serviceCards() || !this.observation()?.partial) &&
       this.canManage() &&
       !!item.job?.requiresConfirmation &&
       item.job.contributionId === this.contributionId() &&
@@ -284,6 +374,7 @@ export class AdminPublicationChainComponent {
         this.local.set(null);
         this.operations.set(new Map());
         this.batchAction.set(null);
+        this.cardBatch.set(null);
         this.batchChanged.set(false);
         this.targets.set(new Map());
         this.watchingReplan = false;
@@ -424,7 +515,8 @@ export class AdminPublicationChainComponent {
 
   private reviewSchedule(
     intent: CalendarIntent,
-    selected: readonly Proposal[]
+    selected: readonly Proposal[],
+    authorize: boolean
   ) {
     const entries = selected.map((item) => {
       const { slot } = item;
@@ -443,6 +535,13 @@ export class AdminPublicationChainComponent {
     });
     if (intent === 'confirm') {
       const count = entries.length;
+      if (authorize)
+        return this.confirmation.confirm(this.t('dispatchMessage'), {
+          title: this.t('dispatchTitle', { count }),
+          acceptLabel: this.t('dispatchAccept'),
+          notice: this.t('dispatchNotice'),
+          entries
+        });
       return this.confirmation.confirm(
         this.t(count > 1 ? 'confirmAll' : 'confirmation'),
         {
@@ -469,14 +568,22 @@ export class AdminPublicationChainComponent {
   }
 
   async requestAction(
-    intent: CalendarIntent,
+    action: CalendarIntent | 'reserveAll',
     selected: readonly CalendarCard[]
   ): Promise<void> {
+    // The service-card shortcut only reserves times. Sandbox dispatch has its
+    // own explicit confirmation in the calendar.
+    const reserveOnly = action === 'reserveAll';
+    const intent = reserveOnly ? 'confirm' : action;
     const replanAll = intent === 'replanAll';
     const kind = replanAll ? 'replan' : intent;
     const batch = replanAll || selected.length > 1;
     if (
       !selected.length ||
+      (reserveOnly &&
+        (!this.serviceCards() ||
+          selected.length < 2 ||
+          this.reservationLocked())) ||
       !selected.every((item): item is Proposal => this.actionable(item)) ||
       this.batchAction() ||
       (batch && (intent === 'replan' || this.batchDisabled())) ||
@@ -489,8 +596,13 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const accepted = await this.reviewSchedule(intent, selected);
+    const authorize = action === 'confirm' && batch && this.sandboxDispatch();
+    const accepted = await this.reviewSchedule(intent, selected, authorize);
     if (!accepted || !current() || this.batchAction()) return;
+    if (reserveOnly) {
+      if (this.reservationLocked() || !this.serviceCards()) return;
+      this.cardBatch.set(new Set(selected.map((item) => item.obligationId)));
+    }
     this.batchChanged.set(false);
     if (batch) this.batchAction.set(kind);
     try {
@@ -517,6 +629,7 @@ export class AdminPublicationChainComponent {
             obligationId,
             optionId: slot.id,
             planDigest: job.planDigest,
+            ...(authorize ? { authorizeSandboxDispatch: true as const } : {}),
             requestId: crypto.randomUUID(),
             confirmed: true
           }
@@ -525,7 +638,10 @@ export class AdminPublicationChainComponent {
         if (replanAll) replannedJobs.add(job.id);
       }
     } finally {
-      if (batch && current()) this.batchAction.set(null);
+      if (batch && current()) {
+        this.batchAction.set(null);
+        this.cardBatch.set(null);
+      }
     }
   }
 
@@ -600,7 +716,10 @@ export class AdminPublicationChainComponent {
         );
       this.local.set(state);
       this.changed.emit(state);
-      if (action.kind === 'confirm' && this.batchAction() === 'confirm') {
+      if (
+        action.kind === 'confirm' &&
+        (this.serviceCards() || this.batchAction() === 'confirm')
+      ) {
         const receipt = calendarAiObligationState(
           state.calendarAi,
           action.request.obligationId

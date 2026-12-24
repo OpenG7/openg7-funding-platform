@@ -1,0 +1,138 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 0.65rem;
+}
+.frame {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 9rem;
+  aspect-ratio: 1.97;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #031720;
+  border: 1px solid #437785;
+}
+.frame img {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.frame button,
+.counter {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  background: #031822e8;
+  color: #fff;
+  border: 1px solid #c2edf599;
+}
+.frame button {
+  cursor: pointer;
+  border-radius: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.previous {
+  left: 0.55rem;
+}
+.previous openg7-admin-icon {
+  transform: rotate(180deg);
+}
+.next {
+  right: 0.55rem;
+}
+.counter {
+  right: 0.6rem;
+  bottom: 0.6rem;
+  border: 0;
+  border-radius: 2rem;
+  padding: 0.12rem 0.65rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar,
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.strip {
+  max-width: 100%;
+}
+.strip button {
+  border: 1px solid #87c0ce;
+  background: #061b2a;
+  border-radius: 0.6rem;
+  padding: 0.17rem;
+  overflow: hidden;
+  width: clamp(3.9rem, 10cqi, 5.5rem);
+  min-height: 44px;
+  cursor: pointer;
+}
+.strip button[aria-pressed='true'] {
+  border-color: #58e7e5;
+  box-shadow: 0 0 0 2px #58e7e5;
+}
+.strip openg7-media-review-thumbnail {
+  height: clamp(2.55rem, 6cqi, 3.25rem);
+  min-height: 0;
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+.caption {
+  color: #c4deed;
+  font-size: 0.78rem;
+}
+.validation {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  background: #071e2d;
+  border-radius: 0.6rem;
+  border: 1px solid #cdb169;
+}
+.validate.admin-button {
+  border-color: #ffcc69;
+  color: #ffdb8b;
+  background: #092932;
+}
+.library {
+  justify-self: start;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 2px solid #ffd36a;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frame img {
+    animation: photo-appear 200ms ease-out;
+  }
+}
+@keyframes photo-appear {
+  from {
+    opacity: 0;
+  }
+}

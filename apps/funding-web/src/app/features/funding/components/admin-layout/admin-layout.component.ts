@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
+import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -73,7 +74,11 @@ import {
       "
       data-og7="admin-layout"
     >
-      <openg7-admin-nav id="admin-sidebar" [collapsible]="true" />
+      <openg7-admin-nav
+        [pilotageCounts]="pilotageCounts()"
+        id="admin-sidebar"
+        [collapsible]="true"
+      />
       <div class="workspace">
         <header #topbar class="topbar">
           <button
@@ -213,6 +218,7 @@ import {
   ]
 })
 export class AdminLayoutComponent {
+  readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly sponsorshipId = input<string>();
   readonly pilotage = input(false);
   readonly immersive = input(false);

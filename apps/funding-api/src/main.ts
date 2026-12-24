@@ -90,6 +90,7 @@ import { createRequestValidationHelpers } from './business-helpers/request-valid
 import { createSponsorshipFollowupHelpers } from './business-helpers/sponsorship-followup.js';
 import { createPublicHttpHandlers } from './http-composition/public-handlers.js';
 import { createAdminHttpHandlers } from './http-composition/admin-handlers.js';
+import { createSandboxEvents } from './sandbox-events.js';
 import { sandboxFlowEnabled } from './sandbox-flow-config.js';
 import { createHttpDispatcher } from './http-composition/dispatcher.js';
 import { createApiRequestListener } from './http-composition/request-listener.js';
@@ -186,8 +187,15 @@ const socialPublicationConfig = loadApiRuntimeSocialPublicationConfig();
 validateApiRuntimeConfig(runtimeConfig);
 const privateDataEncryptionConfigured = privateDataEncryptionKey() !== null;
 
-const { writeJson, writeText, writeCsv, writeBinary, writePdf, writeOptions } =
-  createHttpTransport({ isProduction, allowedOrigins });
+const {
+  writeJson,
+  writeText,
+  writeCsv,
+  writeBinary,
+  writePdf,
+  writeOptions,
+  writeResponseHeaders
+} = createHttpTransport({ isProduction, allowedOrigins });
 const { routeMatches, routeStartsWith } = createRouteMatcher(publicBaseOrigin);
 const enforceRequestRateLimit = createRequestRateLimit(
   {
@@ -354,8 +362,13 @@ const publicationWorkshop = dbPool
 const contributionNotifications = loadApiRuntimeContributionNotificationConfig(
   process.env
 );
+const isolatedSandbox = sandboxFlowEnabled(process.env);
 const contributionActivity = dbPool
-  ? new ContributionActivityService(dbPool, contributionNotifications)
+  ? new ContributionActivityService(
+      dbPool,
+      contributionNotifications,
+      isolatedSandbox
+    )
   : null;
 const adminPilotage =
   dbPool && publicationAutomation
@@ -436,7 +449,7 @@ const publicHandlers = createPublicHttpHandlers({
 });
 
 const adminHandlers = createAdminHttpHandlers({
-  sandboxFlowEnabled: sandboxFlowEnabled(process.env),
+  sandboxFlowEnabled: isolatedSandbox,
   preflightConfig,
   dbPool,
   preflightInboxConfig,
@@ -488,6 +501,17 @@ const adminHandlers = createAdminHttpHandlers({
 });
 
 const handleRequest = createHttpDispatcher({
+  ...(isolatedSandbox && !isProduction
+    ? {
+        sandboxEvents: createSandboxEvents({
+          pool: dbPool,
+          routeMatches,
+          ensureAdminAccess,
+          writeResponseHeaders,
+          writeJson
+        })
+      }
+    : {}),
   transport: { writeOptions, writeJson, writeText },
   enforceRequestRateLimit,
   matcher: { routeMatches, routeStartsWith },

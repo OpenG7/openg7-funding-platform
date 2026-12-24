@@ -32,6 +32,14 @@ Aucun backfill historique automatique n’est effectué.
 Après un import valide au stade `review_ready` (ou `completed` pour l’Atelier),
 la transaction crée une demande dans `calendar_ai_jobs`. La clé tenant/mission
 parente déduplique les répétitions. Aucun historique n’est repris automatiquement.
+Dans la Turbine du bac à sable Cohere, l’import de l’Atelier laisse le calendrier
+en attente. La transaction d’approbation crée une demande pour les passages
+sociaux approuvés encore sans proposition ni demande en cours. L’identifiant
+de la première décision sociale distingue les lots issus du même import chez
+Funding et Preflight. Le champ `source_basis.editorialMissionId` conserve la
+mission éditoriale publiée dans `parentMissionId`. Pour ces demandes uniquement,
+`approvalScoped` indique que la version du passage et le consentement vérifiés
+par l’API restent déterminants lors d’une nouvelle révision éditoriale.
 Les migrations additives 078 à 082 sont requises côté Funding. Preflight doit fournir le
 workflow `publication-calendar-preparation-v1`, version 1.0. Les deux dépôts
 évoluent ensemble, sans import de leurs sources privées.
@@ -104,6 +112,36 @@ la proposition. Si la réponse initiale arrive après l’heure d’un créneau
 continu, ce créneau reste visible avec `expired: true`. Seule l’action
 **Autre créneau** reste disponible. **Tout approuver** exclut les dates
 expirées. Une relance qui arrive trop tard conserve le plan précédent.
+
+Deux préparations du même dossier peuvent se chevaucher. Avant de proposer
+des dates, le relais écarte les prestations déjà réservées pour le même tenant,
+le même dossier et la même version de l’engagement concerné.
+
+Une nouvelle révision éditoriale attend le calcul en cours pour les mêmes
+engagements. Le relais reprend les choix du dernier calendrier disponible si
+les engagements sociaux, le fournisseur, le mode et les réglages concordent.
+Il vérifie chaque choix restant avec les dates fixes, la capacité, les
+échéances et les disponibilités actuelles. Le passage du temps ne décale pas
+la borne `notBefore` d’un choix encore valide. En cas de réutilisation, le
+relais inscrit `calendar_ai.reused` avec la référence au calendrier précédent.
+Le coût supplémentaire est nul. Aucun créneau n’est confirmé par cette opération.
+
+Si un choix a expiré ou devient incompatible, la nouvelle révision suit le
+circuit de calcul habituel. Une demande explicite de remplacement et la reprise
+d’une requête déjà enregistrée conservent leur propre mission.
+
+Après la réponse
+de Preflight, il relit les reçus sous verrou. Une réservation confirmée entre
+les deux lectures reste acquise. Les autres dates sont contrôlées avec cette
+réservation dans le calendrier. Le relais conserve le résultat complet et la
+provenance de chaque reçu.
+
+Pour un ancien `CALENDAR_SLOT_CONFLICT`, la lecture peut retrouver le plan
+précédent si son reçu atteste la confirmation du même créneau continu pendant
+le calcul, avec les mêmes engagements et réglages. Les dates restantes doivent
+encore passer les contrôles du calendrier. Le calcul redondant apparaît alors
+comme obsolète. La lecture ne modifie aucun reçu ni historique et ne sollicite
+aucun fournisseur. Une date échue demande toujours une relance explicite.
 
 Sur une mission en échec, Funding traduit les codes Preflight
 `provider_output_limit` et `provider_response_incomplete` en

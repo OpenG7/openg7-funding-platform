@@ -58,16 +58,24 @@ test('the assistant is wired into the Angular admin shell', () => {
     [
       'openg7-admin-assistant-page',
       'getWorkQueue',
+      'WORK_QUEUE_TYPES',
+      'WORK_QUEUE_PRIORITIES',
+      'Poser une question',
+      'openg7-admin-drawer'
+    ],
+    'admin-assistant-page'
+  );
+  assertIncludesAll(
+    read('packages/funding-core/src/admin-work-queue.ts'),
+    [
       'sponsorship_needs_info',
       'sponsorship_needs_review',
       'publication_needs_preparation',
       'publication_late',
       'email_delivery_failed',
-      'financial_data_warning',
-      'Poser une question',
-      'openg7-admin-drawer'
+      'financial_data_warning'
     ],
-    'admin-assistant-page'
+    'admin work queue catalogue'
   );
 });
 

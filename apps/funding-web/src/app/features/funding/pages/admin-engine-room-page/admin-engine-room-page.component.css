@@ -211,13 +211,35 @@ a {
   display: grid;
   grid-template-columns:
     minmax(0, 0.65fr) minmax(0, 1.7fr) minmax(0, 0.8fr)
-    minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1.35fr) minmax(0, 0.9fr)
-    minmax(0, 1.7fr) minmax(0, 0.65fr);
+    minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(8.25rem, 1.56fr) minmax(0, 0.9fr)
+    minmax(0, 3.6fr) minmax(0, 0.65fr);
   gap: 0.5rem;
   align-items: stretch;
   list-style: none;
   margin: 0;
   padding: 1rem;
+}
+.dispatch-lanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.dispatch-lanes button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dispatch-lanes button:last-child strong {
+  color: var(--room-amber);
+}
+.lane-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+.lane-stats dd {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0;
 }
 .assembly-stage {
   min-width: 0;
@@ -250,7 +272,8 @@ button[aria-pressed='true'] {
 }
 .assembly-machine > strong,
 .assembly-gate > strong {
-  font-size: 1.15rem;
+  font-size: clamp(0.9rem, 1.3cqi, 1.15rem);
+  overflow-wrap: anywhere;
   line-height: 1.25;
   min-height: 2.5em;
   display: grid;
@@ -283,6 +306,7 @@ button[aria-pressed='true'] {
   width: 100%;
 }
 .assembly-gate {
+  padding-inline: 0.35rem;
   background: linear-gradient(#343329, #132d39);
   border-color: #a58b53;
 }
@@ -704,6 +728,9 @@ summary {
 }
 /* Stack by available content width, including zoom and the surrounding admin shell. */
 @container (max-width: 68rem) {
+  .dispatch-lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .assembly-line {
     grid-template-columns: minmax(0, 1fr);
     max-width: 36rem;
@@ -737,7 +764,9 @@ summary {
     --motor-height: 7rem;
     --motor-width: 10rem;
   }
-  .assembly-machine > strong {
+  .assembly-machine > strong,
+  .assembly-gate > strong {
+    font-size: 1.1rem;
     min-height: 0;
     display: block;
   }
@@ -760,10 +789,6 @@ summary {
   }
   .assembly-gate > :not(openg7-admin-icon) {
     grid-column: 2;
-  }
-  .assembly-gate > strong {
-    min-height: 0;
-    display: block;
   }
   .engine-room-secondary {
     grid-template-columns: minmax(0, 1fr);

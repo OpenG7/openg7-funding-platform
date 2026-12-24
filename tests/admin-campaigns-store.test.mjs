@@ -34,6 +34,8 @@ const { FundingAdminService } =
   await import('../dist/apps/funding-web/src/app/features/funding/services/funding-admin.service.js');
 const { AdminDashboardRequestError } =
   await import('../dist/apps/funding-web/src/app/features/funding/services/funding-admin-session.js');
+const { fundingAdminIdentityKey } =
+  await import('../dist/apps/funding-web/src/app/features/funding/services/funding-admin-identity-key.js');
 workspaceHook.deregister();
 
 before(() =>
@@ -112,6 +114,7 @@ function fixture(t, { browser = true } = {}) {
   const state = { valid: true, clears: 0 };
   const admin = {
     sessionGeneration: signal(0),
+    identityKey: () => fundingAdminIdentityKey(admin),
     dataRevision: signal(0),
     identity: signal({
       id: 'synthetic-owner',

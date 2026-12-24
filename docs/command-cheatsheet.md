@@ -80,10 +80,11 @@ jusqu'à API/Web et la première connexion admin avant d'utiliser les raccourcis
 | Mise à jour guidée | `yarn docker:update` |
 | Code local dans les images | `yarn docker:update --development --no-build-app --no-prune-images --no-stripe-webhook` |
 | Ajouter le listener Stripe local | `yarn docker:update --development --stripe-webhook` |
-| Conserver / supprimer les images dangling | `yarn docker:update --no-prune-images` / `yarn docker:update --prune-images` |
+| [Nettoyage](docker-deployment.md#nettoyage-docker-local) | `yarn docker:update --no-prune-images` / `yarn docker:update --prune-images` |
 | Arrêter sans supprimer les volumes | `yarn docker:down` |
 | Recréer Web/API avec les overlays configurés | `yarn docker:recreate` |
-| Reconstruire les images puis recréer Web/API | `yarn 4` ou `yarn docker:rebuild` |
+| Reconstruire Web/API | `yarn 4` ou `yarn docker:rebuild` |
+| Web seul | `yarn 5` |
 | Redémarrer un service | `docker compose restart web` (ou `api`, `traefik`) |
 | État / ressources | `docker compose ps` / `docker stats` |
 | Logs ciblés | `docker compose logs --tail=100 api` (ou `web`, `traefik`; `-f` pour suivre) |

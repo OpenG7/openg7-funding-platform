@@ -109,6 +109,33 @@ export function observedTimestamp(
   return Number.isFinite(time) && time <= now ? value : null;
 }
 
+export function publicationWorkerStop(
+  snapshot: EngineRoomSnapshot,
+  now: number
+): 'off' | 'error' | 'unknown' | null {
+  if (snapshot.publications.workerEnabled === false) return 'off';
+  if (snapshot.publications.workerEnabled !== true) return 'unknown';
+  const { workerActivity: worker } = engineSupervision(
+    snapshot,
+    'publications',
+    null,
+    now
+  );
+  if (worker?.presence !== 'recent') return 'unknown';
+  if (worker.lastErrorAt && !worker.recovered) return 'error';
+  if (
+    worker.lastPausedAt &&
+    Date.parse(worker.lastPausedAt) >=
+      Math.max(
+        Date.parse(worker.lastCycleStartedAt ?? '') || 0,
+        Date.parse(worker.lastCycleCompletedAt ?? '') || 0
+      )
+  )
+    return 'off';
+
+  return null;
+}
+
 /** Presentation of native observations. Never tests a provider or calculates operational health. */
 export function engineSupervision(
   snapshot: EngineRoomSnapshot,
@@ -158,12 +185,18 @@ export function engineSupervision(
     });
     add({
       id: 'relay',
-      state: preflight.connectorEnabled ? relay : 'disabled',
-      tone: !preflight.connectorEnabled
-        ? 'off'
-        : relay === 'recent'
-          ? 'ready'
-          : 'attention',
+      state: !preflight.available
+        ? 'unavailable'
+        : preflight.connectorEnabled
+          ? relay
+          : 'disabled',
+      tone: !preflight.available
+        ? 'unknown'
+        : !preflight.connectorEnabled
+          ? 'off'
+          : relay === 'recent'
+            ? 'ready'
+            : 'attention',
       at: relayAt
     });
     add({ id: 'verification', state: 'unchecked', tone: 'unknown', at: null });

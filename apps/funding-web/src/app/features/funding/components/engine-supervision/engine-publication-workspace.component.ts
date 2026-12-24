@@ -11,6 +11,7 @@ import {
   viewChild
 } from '@angular/core';
 import type {
+  AdminSponsorshipProgress,
   PublicationWorkshopState,
   SandboxAiProvider
 } from '@openg7/funding-core';
@@ -79,8 +80,10 @@ import type {
 })
 export class EnginePublicationWorkspaceComponent implements OnInit {
   readonly target = input.required<SandboxPublicationTarget>();
+  readonly trackingInterrupted = input(false);
   readonly timing = input<SandboxPublicationTiming | null>(null);
   readonly workshop = input.required<PublicationWorkshopState | null>();
+  readonly dossier = input.required<AdminSponsorshipProgress | null>();
   readonly provider = input.required<SandboxAiProvider>();
   readonly changed = output<PublicationWorkshopState>();
   readonly siblingRequested = output<string>();

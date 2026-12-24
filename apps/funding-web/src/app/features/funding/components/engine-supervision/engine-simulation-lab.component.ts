@@ -9,8 +9,9 @@ import {
   TemplateRef,
   afterNextRender,
   afterRenderEffect,
-  effect,
   computed,
+  effect,
+  untracked,
   inject,
   input,
   linkedSignal,
@@ -27,6 +28,10 @@ import type {
 import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import {
+  watchSandbox,
+  type SandboxSync
+} from '../../services/sandbox-events.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
@@ -50,6 +55,7 @@ import {
 /** Admin organism: launch a synthetic customer journey in the existing isolated sandbox. */
 @Component({
   selector: 'openg7-engine-simulation-lab',
+  host: { '[inert]': '!!target() && sandbox.trackingInterrupted()' },
   standalone: true,
   imports: [
     MediaReviewWorkspaceComponent,
@@ -77,6 +83,7 @@ export class EngineSimulationLabComponent {
   readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
   readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
+  readonly syncState = signal<SandboxSync>('connecting');
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);
   private readonly i18n = inject(FundingI18nService);
@@ -107,6 +114,7 @@ export class EngineSimulationLabComponent {
   readonly workspaceBusy = computed(
     () =>
       this.workspace()?.busy() ||
+      this.publications()?.blocksExit() ||
       this.workshop()?.busy() ||
       this.website()?.busy() ||
       this.controlReview()?.busy() ||
@@ -186,10 +194,19 @@ export class EngineSimulationLabComponent {
     if (
       !body ||
       !this.workspaceContext() ||
+      this.publications()?.approvalBusy() ||
       this.target() ||
       target.contributionId !== this.sandbox.journey()?.contributionId
     )
       return;
+    if (
+      target.kind === 'delivery' &&
+      this.flow.decisionPhase() === 'authorization' &&
+      this.decision()?.delivery()?.id === target.deliveryId
+    ) {
+      this.publications()?.reviewDelivery();
+      return;
+    }
     this.origin = { opener, body, scrollTop: body.scrollTop };
     this.target.set(target);
     this.focusPublication();
@@ -240,10 +257,16 @@ export class EngineSimulationLabComponent {
     this.focusPublication();
   }
 
+  refreshAfterDecision(): void {
+    // Only an explicitly running guide can take over from the human decision.
+    if (this.flow.active() && this.flow.bound()) void this.flow.advance();
+    else void this.sandbox.refreshJourney();
+  }
+
   workshopAdopted(): void {
     const target = this.target();
     if (target?.kind !== 'workshop') return;
-    void this.sandbox.refreshJourney();
+    this.refreshAfterDecision();
     if (target.obligationId) this.openSibling(target.obligationId);
   }
 
@@ -287,6 +310,11 @@ export class EngineSimulationLabComponent {
         const { opener, body, scrollTop } = origin;
         body.scrollTop = scrollTop;
         (opener.isConnected ? opener : body).focus({ preventScroll: true });
+        if (
+          opener.isConnected &&
+          opener.dataset['og7'] === 'sandbox-publication-shortcut'
+        )
+          opener.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       },
       { injector: this.injector }
     );
@@ -312,9 +340,16 @@ export class EngineSimulationLabComponent {
   });
   readonly footer = viewChild<TemplateRef<unknown>>('footer');
   readonly configuration = viewChild(EngineSimulationConfigurationComponent);
-  readonly profileMethod = signal<'manual' | 'demo'>('manual');
   readonly mediaApprovalBusy = signal(false);
-  readonly mediaInventory = signal<SponsorMediaWorkspace | null>(null);
+  readonly mediaInventory = linkedSignal<string, SponsorMediaWorkspace | null>({
+    source: computed(() =>
+      JSON.stringify([
+        fundingAdminIdentityKey(this.admin),
+        this.sandbox.journey()?.contributionId
+      ])
+    ),
+    computation: () => null
+  });
   readonly decisionRefreshToken = computed(() => {
     const journey = this.sandbox.journey();
     if (!journey) return null;
@@ -359,9 +394,10 @@ export class EngineSimulationLabComponent {
       ? inventory.assets.every((asset) => asset.reviewStatus === 'approved')
       : step.state === 'not_required' || step.state === 'complete';
   }
-  private readonly profileContext = computed(
-    () => this.sandbox.journey()?.contributionId
-  );
+  readonly profileMethod = linkedSignal<string | undefined, 'manual' | 'demo'>({
+    source: computed(() => this.sandbox.journey()?.contributionId),
+    computation: () => 'demo'
+  });
   readonly profileMethods = [
     { id: 'manual', icon: 'userRoundPen' },
     { id: 'demo', icon: 'wandSparkles' }
@@ -486,10 +522,6 @@ export class EngineSimulationLabComponent {
     this.profileMethod.set(method);
   }
   constructor() {
-    effect(() => {
-      this.profileContext();
-      this.profileMethod.set('manual');
-    });
     afterRenderEffect(() => {
       const step = this.sandbox
         .journey()
@@ -503,18 +535,59 @@ export class EngineSimulationLabComponent {
     });
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
-      const refresh = () => {
-        if (this.document.visibilityState !== 'hidden') {
-          void this.sandbox.refreshJourney();
-          void this.flow.advance();
-        }
+      const visible = signal(this.document.visibilityState !== 'hidden');
+      const id = computed(() => this.sandbox.journey()?.contributionId);
+      const visibility = () => {
+        visible.set(this.document.visibilityState !== 'hidden');
+        if (visible()) void this.flow.advance();
       };
-      refresh();
-      const timer = setInterval(refresh, 5000);
-      this.document.addEventListener('visibilitychange', refresh);
+      effect(
+        (cleanup) => {
+          if (!visible() || !this.sandbox.available() || !id()) return;
+          this.admin.sessionGeneration();
+          cleanup(
+            untracked(() =>
+              watchSandbox(
+                (signal) => this.admin.openSandboxEvents(signal),
+                () => void this.sandbox.refreshJourney(),
+                (state) => this.syncState.set(state)
+              )
+            )
+          );
+        },
+        { injector: this.injector }
+      );
+      // Only the guide's own clock and explicit actions may drive its commands.
+      visibility();
+      const timer = setInterval(() => {
+        const panel = this.publications();
+        if (!visible() || panel?.blocksExit()) return;
+        // While awaiting reservations, keep observing without
+        // locking the cards. A confirmed decision advances the guide directly.
+        if (
+          this.flow.active() &&
+          this.flow.bound() &&
+          this.flow.phase() === 'calendar' &&
+          panel?.slotProposals().size &&
+          panel.monitor()?.rows.every(({ obligation, calendar }) => {
+            const known = this.flow.slots().get(obligation.id);
+            return (
+              (calendar?.state === 'reserved') ===
+                (known?.state === 'reserved') &&
+              (known?.state !== 'reserved' ||
+                known.slot?.id === calendar?.slot?.id)
+            );
+          })
+        ) {
+          void this.sandbox.refreshJourney();
+          return;
+        }
+        void this.flow.advance();
+      }, 5000);
+      this.document.addEventListener('visibilitychange', visibility);
       destroy.onDestroy(() => {
         clearInterval(timer);
-        this.document.removeEventListener('visibilitychange', refresh);
+        this.document.removeEventListener('visibilitychange', visibility);
       });
     });
   }

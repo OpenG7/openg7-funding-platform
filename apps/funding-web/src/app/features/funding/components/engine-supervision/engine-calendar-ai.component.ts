@@ -32,7 +32,7 @@ import { heartbeatState } from './engine-room-view.js';
 export class EngineCalendarAiComponent {
   readonly destination = calendarDestination;
   readonly observation = input<CalendarAiObservation | null>(null);
-  readonly enabled = input(false);
+  readonly enabled = input<boolean | null>(false);
   readonly stale = input(false);
   readonly heartbeat = input<string | null>(null);
   readonly detailsOnly = input(false);
@@ -43,7 +43,7 @@ export class EngineCalendarAiComponent {
   readonly status = computed(() =>
     this.stale()
       ? 'stale'
-      : !this.observation()?.available
+      : !this.observation()?.available || this.enabled() === null
         ? 'unavailable'
         : !this.enabled()
           ? 'paused'

@@ -12,7 +12,7 @@ const emptyResults = () => ({
   listAdminPublicationDrafts: { drafts: [] },
   listAdminPublicationBatches: { batches: [] },
   listAdminPublicationSlots: { slots: [] },
-  listAdminEmailQueue: { messages: [] },
+  listEmailFailuresForAttention: { messages: [] },
   getAdminDashboard: {
     totals: {
       total_received: 0,
@@ -76,7 +76,7 @@ test('complete datasets request every source without caps and preserve source tr
       'slots',
       Array.from({ length: 101 }, (_unused, id) => ({ id }))
     ],
-    listAdminEmailQueue: [
+    listEmailFailuresForAttention: [
       'messages',
       Array.from({ length: 151 }, (_unused, id) => ({ id }))
     ]

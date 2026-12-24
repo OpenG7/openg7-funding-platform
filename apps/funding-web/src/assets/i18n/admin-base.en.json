@@ -1446,7 +1446,13 @@
           "edit": "View profile settings",
           "publish": "Publish profile on the website",
           "hide": "Hide profile from the website",
-          "confirmPublish": "Publish this profile in the public sponsor directory? This decision does not schedule any social post.",
+          "sponsor": "Sponsor",
+          "confirmPublish": {
+            "title": "Publish this profile?",
+            "effect": "The profile will be visible in the public sponsor directory.",
+            "notice": "This action does not schedule any social media posts.",
+            "accept": "Publish profile"
+          },
           "textHelp": "Approved text can be published without an image. Images added later remain private until reviewed and selected. A promised visual remains to be delivered.",
           "refresh": "Check the service with selected media",
           "confirmRefresh": "Check this website service against the currently selected text and media? This keeps the profile visible and creates no additional passage.",
@@ -1454,7 +1460,12 @@
           "refreshUncertain": "The result remains unconfirmed. Resume the check with the same request before making another decision.",
           "refreshSaved": "Check confirmed. Consult the service and duration status to see what remains to be delivered.",
           "refreshBlocked": "This service’s conditions are not yet met. Check the promised visual and its selection; authorized text remains visible.",
-          "confirmHide": "Hide this profile from the public directory? Social posts already sent will remain recorded.",
+          "confirmHide": {
+            "title": "Hide this profile?",
+            "effect": "The profile will no longer be visible in the public sponsor directory.",
+            "notice": "Previously sent social media posts will remain on record.",
+            "accept": "Hide profile"
+          },
           "saving": "Updating visibility…",
           "saved": "Profile visibility has been updated.",
           "failed": "Visibility could not be changed. Refresh the dossier before trying again.",
@@ -1585,7 +1596,7 @@
     "attention": {
       "title": "Needs attention",
       "queueTitle": "Active interventions",
-      "globalCountsHelp": "Entire queue · counts before filters.",
+      "globalCountsHelp": "Entire queue · counts before filters. The menu badge counts required actions. The total also includes informational items. One case can have several actions.",
       "examineDecision": "Review decision",
       "todayTitle": "To do today",
       "help": "Interventions are ordered by priority. A task disappears when its underlying condition is resolved.",
@@ -3277,6 +3288,9 @@
       "noImage": "No image",
       "save": "Save draft",
       "contentReview": {
+        "publicationLocale": "Publication language",
+        "sandboxImage": "The OpenG7 Funding image and Sandbox notice are added automatically. Review the saved preview before authorizing publication.",
+        "trialChanged": "Sandbox publishing mode has changed. Select Edit, save the draft and review the new text and image before approving.",
         "readOnly": "Read only: you can review this publication, without editing it or authorizing delivery.",
         "savedVersion": "Saved version:",
         "unsaved": "Unsaved changes",
@@ -4050,9 +4064,13 @@
           "body": "The email queue could not be read. Review the diagnostic before starting a test.",
           "action": "View queue"
         },
+        "emailUncertain": {
+          "title": "Verify email delivery",
+          "body": "Some delivery outcomes are unknown. Check the provider’s records before deciding whether to retry."
+        },
         "emailFailures": {
           "title": "Some emails need attention",
-          "body": "The queue contains failed messages. Review them to decide what to do next."
+          "body": "Review the delivery results in the queue before retrying."
         },
         "service": {
           "title": "A service needs your attention",
@@ -4106,6 +4124,8 @@
       "variables": "View configuration variables"
     },
     "emailDelivery": {
+      "legacyIncidents": "Failed or uncertain deliveries",
+      "failedCount": "Failed emails ({{count}})",
       "uncertain": "Delivery outcome unknown",
       "evidenceReference": "Provider evidence reference (no secrets)",
       "markSent": "Mark as sent",

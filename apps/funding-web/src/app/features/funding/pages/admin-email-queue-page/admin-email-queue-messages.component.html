@@ -94,94 +94,95 @@
             }}
           </td>
           <td class="actions-cell">
-            <button
-              type="button"
-              class="admin-button"
-              [disabled]="
-                view.message.status === 'sent' ||
-                view.message.status === 'uncertain' ||
-                view.message.status === 'sending' ||
-                view.retryState === 'sending'
-              "
-              (click)="retryRequested.emit(view.message)"
-              [openg7AutomaticPrepare]="'email-retry:' + view.message.id"
-              [automaticFor]="contributionIdFor(view.message)"
-              [automaticExecutionMode]="'confirmation_required'"
-              (automaticPrepare)="retryRequested.emit(view.message)"
-            >
-              {{
-                view.retryState === 'sending'
-                  ? ('admin.legacy.relance' | translate)
-                  : ('admin.legacy.relancer' | translate)
-              }}
-            </button>
-            @if (view.message.status === 'uncertain') {
-              <div class="reconciliation">
-                <p>{{ 'admin.emailDelivery.explanation' | translate }}</p>
-                <label>
-                  {{ 'admin.emailDelivery.evidenceReference' | translate }}
-                  <input
-                    #evidence
-                    type="text"
-                    maxlength="100"
-                    data-og7="email-delivery-evidence"
-                  />
-                </label>
-                <button
-                  type="button"
-                  class="admin-button"
-                  data-og7="email-delivery-mark-sent"
-                  [openg7AutomaticPrepare]="
-                    'email-reconcile-sent:' + view.message.id
-                  "
-                  [automaticFor]="contributionIdFor(view.message)"
-                  [automaticExecutionMode]="'confirmation_required'"
-                  (automaticPrepare)="
-                    reconcileRequested.emit({
-                      message: view.message,
-                      outcome: 'sent',
-                      evidenceReference: evidence.value
-                    })
-                  "
-                  [disabled]="view.retryState === 'sending'"
-                  (click)="
-                    reconcileRequested.emit({
-                      message: view.message,
-                      outcome: 'sent',
-                      evidenceReference: evidence.value
-                    })
-                  "
-                >
-                  {{ 'admin.emailDelivery.markSent' | translate }}
-                </button>
-                <button
-                  type="button"
-                  class="admin-button"
-                  data-og7="email-delivery-mark-not-sent"
-                  [openg7AutomaticPrepare]="
-                    'email-reconcile-not-sent:' + view.message.id
-                  "
-                  [automaticFor]="contributionIdFor(view.message)"
-                  [automaticExecutionMode]="'confirmation_required'"
-                  (automaticPrepare)="
-                    reconcileRequested.emit({
-                      message: view.message,
-                      outcome: 'not_sent',
-                      evidenceReference: evidence.value
-                    })
-                  "
-                  [disabled]="view.retryState === 'sending'"
-                  (click)="
-                    reconcileRequested.emit({
-                      message: view.message,
-                      outcome: 'not_sent',
-                      evidenceReference: evidence.value
-                    })
-                  "
-                >
-                  {{ 'admin.emailDelivery.markNotSent' | translate }}
-                </button>
-              </div>
+            @if (canOperate()) {
+              <button
+                type="button"
+                class="admin-button"
+                [disabled]="!view.canRetry || view.retryState === 'sending'"
+                (click)="retryRequested.emit(view.message)"
+                [openg7AutomaticPrepare]="'email-retry:' + view.message.id"
+                [automaticFor]="contributionIdFor(view.message)"
+                [automaticExecutionMode]="'confirmation_required'"
+                (automaticPrepare)="retryRequested.emit(view.message)"
+              >
+                {{
+                  view.retryState === 'sending'
+                    ? ('admin.legacy.relance' | translate)
+                    : ('admin.legacy.relancer' | translate)
+                }}
+              </button>
+              @if (view.message.status === 'uncertain') {
+                <div class="reconciliation">
+                  <p>{{ 'admin.emailDelivery.explanation' | translate }}</p>
+                  <label>
+                    {{ 'admin.emailDelivery.evidenceReference' | translate }}
+                    <input
+                      #evidence
+                      type="text"
+                      maxlength="100"
+                      data-og7="email-delivery-evidence"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    class="admin-button"
+                    data-og7="email-delivery-mark-sent"
+                    [openg7AutomaticPrepare]="
+                      'email-reconcile-sent:' + view.message.id
+                    "
+                    [automaticFor]="contributionIdFor(view.message)"
+                    [automaticExecutionMode]="'confirmation_required'"
+                    (automaticPrepare)="
+                      reconcileRequested.emit({
+                        message: view.message,
+                        outcome: 'sent',
+                        evidenceReference: evidence.value
+                      })
+                    "
+                    [disabled]="
+                      !view.canReconcile || view.retryState === 'sending'
+                    "
+                    (click)="
+                      reconcileRequested.emit({
+                        message: view.message,
+                        outcome: 'sent',
+                        evidenceReference: evidence.value
+                      })
+                    "
+                  >
+                    {{ 'admin.emailDelivery.markSent' | translate }}
+                  </button>
+                  <button
+                    type="button"
+                    class="admin-button"
+                    data-og7="email-delivery-mark-not-sent"
+                    [openg7AutomaticPrepare]="
+                      'email-reconcile-not-sent:' + view.message.id
+                    "
+                    [automaticFor]="contributionIdFor(view.message)"
+                    [automaticExecutionMode]="'confirmation_required'"
+                    (automaticPrepare)="
+                      reconcileRequested.emit({
+                        message: view.message,
+                        outcome: 'not_sent',
+                        evidenceReference: evidence.value
+                      })
+                    "
+                    [disabled]="
+                      !view.canReconcile || view.retryState === 'sending'
+                    "
+                    (click)="
+                      reconcileRequested.emit({
+                        message: view.message,
+                        outcome: 'not_sent',
+                        evidenceReference: evidence.value
+                      })
+                    "
+                  >
+                    {{ 'admin.emailDelivery.markNotSent' | translate }}
+                  </button>
+                </div>
+              }
             }
             <small
               class="retry-message"

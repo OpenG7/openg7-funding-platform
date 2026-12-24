@@ -18,7 +18,7 @@ import type {
   PublicationFeedId,
   EditorialIntent
 } from '@openg7/funding-core';
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type {
   SponsorMediaRuleRequest,
   SponsorMediaBatchRequest,
@@ -57,11 +57,12 @@ import type {
   AdminAuditLogResponse,
   AdminContributionsResponse,
   AdminContributionsExportRequest,
-  AdminDashboardResponse,
+  AdminDashboardOverview,
   AdminEmailQueueResponse,
   AdminEmailQueueRetryRequest,
   AdminEmailDeliveryReconcileRequest,
   AdminEmailQueueMessageRecord,
+  AdminEmailQueueMessageStatus,
   AdminEmailQueueRetryResult,
   AdminEmailTestRequest,
   AdminEmailTestResult,
@@ -110,13 +111,15 @@ import type {
   AdminSponsorshipRefundResult,
   AdminSponsorshipReviewRequest,
   AdminSponsorshipReviewResult,
-  AdminSponsorshipsResponse,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidatesResponse,
   AdminTransparencyResponse,
   SponsorMediaDeleteResult,
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
 import { FundingAdminMediaReviewClient } from './funding-admin-media-review.client.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { FundingAdminSession } from './funding-admin-session.js';
 import { FundingAdminPreflightDeskClient } from './funding-admin-preflight-desk.client.js';
 import { FundingAdminPreflightExaminationClient } from './funding-admin-preflight-examination.client.js';
@@ -236,6 +239,27 @@ export class FundingAdminService {
   );
   readonly dataRevision = this.session.dataRevision.asReadonly();
   readonly identity = this.session.identity;
+  readonly identityKey = computed(() => fundingAdminIdentityKey(this.session));
+  // A reused route must destroy its local forms, media and pending actions on account or role change.
+  readonly activeSessionKeys = computed(() => {
+    const key = this.identityKey();
+    return this.hasValidAdminSession() ? [key] : [];
+  });
+  readonly canUseOperatorActions = computed(() => {
+    this.sessionGeneration();
+    const identity = this.identity();
+    return identity
+      ? ['operator', 'owner'].includes(identity.role) &&
+          this.hasValidAdminSession()
+      : this.session.hasTokenSession();
+  });
+  readonly canUseOwnerActions = computed(() => {
+    this.sessionGeneration();
+    const identity = this.identity();
+    return identity
+      ? identity.role === 'owner' && this.hasValidAdminSession()
+      : this.session.hasTokenSession();
+  });
   private readonly commitmentsClient = new FundingAdminCommitmentsClient(
     this.session
   );
@@ -584,6 +608,16 @@ export class FundingAdminService {
     return this.sponsorshipsClient.approveSponsorshipPreparation(payload);
   }
 
+  openSandboxEvents(signal: AbortSignal): Promise<Response> {
+    return this.session.requestAdmin('/admin/sandbox-events', {
+      auth: 'saved',
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+      headers: { Accept: 'text/event-stream' }
+    });
+  }
+
   getPaymentJourney(
     contributionId: string
   ): Promise<import('@openg7/funding-core').AdminPaymentJourneyResponse> {
@@ -604,6 +638,10 @@ export class FundingAdminService {
     });
   }
 
+  captureSession(): () => boolean {
+    return this.session.captureSession();
+  }
+
   getSavedAdminToken(): string {
     return this.session.getSavedAdminToken();
   }
@@ -620,6 +658,10 @@ export class FundingAdminService {
     return this.session.hasValidAdminSession();
   }
 
+  canManagePublicationCalendar(): boolean {
+    return this.canUseOperatorActions();
+  }
+
   signIn(token: string): Promise<AdminSessionResponse> {
     return this.session.signIn(token);
   }
@@ -630,7 +672,7 @@ export class FundingAdminService {
     return this.workQueueClient.read(token, query);
   }
 
-  getDashboard(token: string): Promise<AdminDashboardResponse> {
+  getDashboard(token: string): Promise<AdminDashboardOverview> {
     return this.diagnosticsClient.getDashboard(token);
   }
 
@@ -648,6 +690,12 @@ export class FundingAdminService {
     return this.diagnosticsClient.getCockpit(block, token);
   }
 
+  getAssistantFinancialOverview(token: string) {
+    return this.assistantClient.getAssistantFinancialOverview(token);
+  }
+  getAssistantConversation(token: string) {
+    return this.assistantClient.getAssistantConversation(token);
+  }
   async getAssistantSummary(token: string): Promise<AdminAssistantSummary> {
     return this.assistantClient.getAssistantSummary(token);
   }
@@ -735,8 +783,12 @@ export class FundingAdminService {
     return this.operationsClient.getEmailTest(token, requestId);
   }
 
-  getEmailQueue(token: string, id?: string): Promise<AdminEmailQueueResponse> {
-    return this.operationsClient.getEmailQueue(token, id);
+  getEmailQueue(
+    token: string,
+    id?: string,
+    status?: AdminEmailQueueMessageStatus
+  ): Promise<AdminEmailQueueResponse> {
+    return this.operationsClient.getEmailQueue(token, id, status);
   }
 
   retryEmailQueueMessage(
@@ -871,9 +923,10 @@ export class FundingAdminService {
 
   getPublicationDrafts(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationDraftsResponse> {
-    return this.publicationsClient.getPublicationDrafts(token, id);
+    return this.publicationsClient.getPublicationDrafts(token, id, signal);
   }
 
   createPublicationDraft(
@@ -892,9 +945,10 @@ export class FundingAdminService {
 
   getPublicationBatches(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationBatchesResponse> {
-    return this.publicationsClient.getPublicationBatches(token, id);
+    return this.publicationsClient.getPublicationBatches(token, id, signal);
   }
 
   createPublicationBatch(
@@ -906,9 +960,10 @@ export class FundingAdminService {
 
   getPublicationSlots(
     token: string,
-    id?: string
+    id?: string,
+    signal?: AbortSignal
   ): Promise<AdminPublicationSlotsResponse> {
-    return this.publicationsClient.getPublicationSlots(token, id);
+    return this.publicationsClient.getPublicationSlots(token, id, signal);
   }
 
   publicationSeries(
@@ -990,9 +1045,10 @@ export class FundingAdminService {
   }
 
   getSocialPublicationJobs(
-    token: string
+    token: string,
+    signal?: AbortSignal
   ): Promise<AdminSocialPublicationJobsResponse> {
-    return this.publicationsClient.getSocialPublicationJobs(token);
+    return this.publicationsClient.getSocialPublicationJobs(token, signal);
   }
 
   publishSocialPublicationBatch(
@@ -1016,11 +1072,24 @@ export class FundingAdminService {
     return this.diagnosticsClient.getAuditLog(token, entryId);
   }
 
+  getPublicationCandidates(
+    token: string,
+    page: number,
+    signal: AbortSignal
+  ): Promise<AdminPublicationCandidatesResponse> {
+    return this.sponsorshipsClient.getPublicationCandidates(
+      token,
+      page,
+      signal
+    );
+  }
+
   getSponsorships(
     token: string,
-    query?: AdminSponsorshipListQuery
-  ): Promise<AdminSponsorshipsResponse> {
-    return this.sponsorshipsClient.getSponsorships(token, query);
+    query?: AdminSponsorshipListQuery,
+    signal?: AbortSignal
+  ): Promise<AdminSponsorshipListResponse> {
+    return this.sponsorshipsClient.getSponsorships(token, query, signal);
   }
 
   uploadSponsorLogo(
@@ -1091,6 +1160,9 @@ export class FundingAdminService {
   }
   mediaApproveAllReceipt(contributionId: string, requestId: string) {
     return this.mediaReviewClient.approveAllReceipt(contributionId, requestId);
+  }
+  mediaPreview(assetId: string, expectedVersion: string) {
+    return this.mediaReviewClient.preview(assetId, expectedVersion);
   }
   mediaThumbnail(assetId: string, expectedVersion?: string) {
     return this.mediaReviewClient.thumbnail(assetId, expectedVersion);

@@ -137,6 +137,8 @@ progress::-moz-progress-bar {
   background: #78e7f5;
 }
 .simulation-receipts {
+  display: grid;
+  gap: 0.25rem;
   grid-column: 1 / -1;
   color: var(--simulation-cyan);
 }

@@ -1,10 +1,10 @@
 import type {
-  AdminEmailQueueMessageRecord,
   AdminPublicationBatchRecord,
   AdminPublicationDraftRecord,
   AdminPublicationSlotRecord
 } from '@openg7/funding-core';
 
+import type { EmailAttentionRecord } from '../../email-notification.service.js';
 import type { SponsorshipAttentionRecord } from '../../fund-contributions.repository.js';
 
 import type { AttentionPublicationWorkflow } from './workflows.js';
@@ -42,7 +42,7 @@ export interface AttentionDataset {
   readonly batches: readonly AdminPublicationBatchRecord[];
   readonly slots: readonly AdminPublicationSlotRecord[];
   readonly publicationSlotExecutions?: readonly PublicationSlotExecution[];
-  readonly emailMessages: readonly AdminEmailQueueMessageRecord[];
+  readonly emailMessages: readonly EmailAttentionRecord[];
   /** Operational queues do not require a scalar monetary summary. */
   readonly financialTotals: FinancialTotalsInput | null;
   readonly disputedTotals?: readonly {

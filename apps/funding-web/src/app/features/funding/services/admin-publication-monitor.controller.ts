@@ -38,7 +38,10 @@ export class AdminPublicationMonitorController {
       | 'getSponsorshipProgress'
       | 'getSavedAdminToken'
     >,
-    private readonly options: { readonly poll?: boolean } = {}
+    private readonly options: {
+      readonly poll?: boolean;
+      readonly context?: 'sandbox';
+    } = {}
   ) {}
 
   async load(
@@ -88,8 +91,13 @@ export class AdminPublicationMonitorController {
       AbortSignal.timeout(15000)
     ]);
     this.loading.set(true);
+    const initialWorkshop = this.workshop();
     const results = await Promise.allSettled([
-      this.admin.publicationWorkshop.read(contributionId, signal),
+      this.admin.publicationWorkshop.read(
+        contributionId,
+        signal,
+        this.options.context
+      ),
       this.admin.preflightDesk.read(
         { page: 1, pageSize: 50, stage: 'all', search: reference },
         signal
@@ -134,6 +142,12 @@ export class AdminPublicationMonitorController {
       this.contributionId = contributionId;
       this.identity = identity;
       this.error.set('not_found');
+      return;
+    }
+    // A calendar write may have returned a newer snapshot while these reads
+    // were pending. Access loss and missing dossiers still take precedence.
+    if (this.workshop() !== initialWorkshop) {
+      this.loading.set(false);
       return;
     }
     const progressValid =

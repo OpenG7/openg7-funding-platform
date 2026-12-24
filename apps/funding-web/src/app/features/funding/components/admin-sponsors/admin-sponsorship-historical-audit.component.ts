@@ -65,7 +65,7 @@ export class AdminSponsorshipHistoricalAuditComponent {
   readonly c = new AdminSponsorshipHistoricalAuditController({
     contributionId: () => this.contributionId(),
     scope: () => this.scope(),
-    identity: () => this.identityKey(),
+    identity: () => this.admin.identityKey(),
     canOwn: () => this.canOwn(),
     disabled: () => this.disabled(),
     destroyed: () => this.destroy.destroyed,
@@ -115,7 +115,7 @@ export class AdminSponsorshipHistoricalAuditComponent {
       this.contributionId();
       this.scope();
       const owner = this.canOwn(),
-        identity = this.identityKey(),
+        identity = this.admin.identityKey(),
         context = this.reviewContext();
       if (isPlatformBrowser(this.platform))
         untracked(() => {
@@ -148,7 +148,7 @@ export class AdminSponsorshipHistoricalAuditComponent {
     });
   }
   private reviewContext(): string {
-    return `${this.identityKey()}:${this.scope()}:${this.contributionId()}`;
+    return `${this.admin.identityKey()}:${this.scope()}:${this.contributionId()}`;
   }
   openReview(item: SponsorshipHistoricalAuditItem, event: Event): void {
     if (
@@ -235,10 +235,6 @@ export class AdminSponsorshipHistoricalAuditComponent {
   }
   reviewLabel(item: SponsorshipHistoricalAuditItem): string {
     return `${this.i18n.t('admin.historicalAudit.review')} : ${this.i18n.t('admin.commitments.channels.' + item.channel)} · ${item.target === 'openg20' ? 'OpenG20' : 'OpenG7'}`;
-  }
-  private identityKey(): string {
-    const identity = this.admin.identity();
-    return `${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'owner'}`;
   }
   channelIcon(
     channel: SponsorshipHistoricalAuditItem['channel']

@@ -13,6 +13,12 @@ export class AdminPilotageSession {
 
   constructor(private readonly ports: PilotageSessionPorts) {}
 
+  reset(): void {
+    this.startedAt.set(0);
+    this.decisions.set(0);
+    this.elapsedMinutes.set(0);
+  }
+
   restore(now = Date.now()): void {
     try {
       const saved = JSON.parse(

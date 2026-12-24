@@ -3,12 +3,19 @@ import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { PublicationWorkshopService } from '../../dist/apps/funding-api/src/preflight/workshop.js';
+import { prepareCalendarRequest } from '../../dist/apps/funding-api/src/preflight/calendar-options.js';
+import { createCalendarAiRelay } from '../../dist/apps/funding-api/src/preflight/calendar-relay.js';
+import { readyDetail } from '../support/preflight-ready-fixture.mjs';
+import { AdminPreparationService } from '../../dist/apps/funding-api/src/admin-preparation.service.js';
+import { AdminPreflightWorkSessionsService } from '../../dist/apps/funding-api/src/admin-preflight-work-sessions.service.js';
 import { PreflightClientError } from '../../dist/apps/funding-api/src/preflight/client.js';
 import {
   createAdminPublicationDraftOnConnection,
   updateAdminPublicationDraftOnConnection
 } from '../../dist/apps/funding-api/src/fund-publication-drafts.repository.js';
 import { withPostgresTransaction } from '../../dist/apps/funding-api/src/postgres-transaction.js';
+import { qualifySponsorshipCommitment } from '../../dist/apps/funding-api/src/sponsorship-commitments/qualification.js';
+import { createSponsorshipOfferSnapshot } from '../../dist/packages/funding-core/src/index.js';
 import {
   startDisposablePostgres,
   observePostgresTransactions
@@ -38,6 +45,7 @@ test(
     const { pool, stop } = await startDisposablePostgres();
     t.after(stop);
     const remote = new Map();
+    let cohereFixture = false;
     const client = {
       async notifySourceUpdate() {
         return { duplicate: false, invalidated: 0 };
@@ -49,6 +57,11 @@ test(
       },
       async submit(mission) {
         const detail = workshopRemoteDetail(mission);
+        if (cohereFixture)
+          Object.assign(detail.proposals[0].provenance, {
+            provider: 'cohere',
+            simulated: false
+          });
         for (const variant of detail.proposals[0].editorialPreparation.variants)
           variant.body = `Synthetic private ${variant.destination} preparation`;
         remote.set(mission.missionId, detail);
@@ -203,6 +216,600 @@ test(
       ).rows[0].body,
       'Human LinkedIn correction to preserve'
     );
+    await t.test(
+      'a pending sandbox sponsor can transfer a proposal privately before review',
+      async () => {
+        const synthetic = (
+          await pool.query(
+            `INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,sponsor_company_name,
+         sponsor_contact_email,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held)
+         VALUES('sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic pending partner','demo@example.invalid',
+          'Private presentation',TRUE,'pending_review',TRUE) RETURNING id`
+          )
+        ).rows[0].id;
+        await recordFixtureSponsorshipAgreement(pool, synthetic, {
+          channels: ['website', 'facebook', 'linkedin']
+        });
+        await service.tick();
+        const pending = await service.read(synthetic, 'sandbox');
+        assert.ok(pending.proposal);
+        assert.equal(pending.canAdopt, false);
+        await pool.query(
+          'UPDATE fund_contributions SET stripe_session_id=$2 WHERE id=$1',
+          [synthetic, 'cs_test_stub_' + randomUUID().replaceAll('-', '')]
+        );
+        const transfer = {
+          contributionId: synthetic,
+          proposalId: pending.proposal.id,
+          expectedSourceVersion: pending.sourceVersion,
+          requestId: randomUUID()
+        };
+        assert.equal((await service.read(synthetic)).canAdopt, false);
+        await assert.rejects(service.adopt(transfer, 'synthetic-owner'), {
+          code: 'PUBLICATION_WORKSHOP_PROPOSAL_NOT_CURRENT'
+        });
+        const scoped = await service.read(synthetic, 'sandbox');
+        assert.equal(scoped.canAdopt, true);
+        assert.equal(scoped.sandboxSponsorReviewSkipped, true);
+        await service.adopt(transfer, 'synthetic-owner', 'sandbox');
+        const result = (
+          await pool.query(
+            `SELECT sponsor_review_status, sponsor_site_visibility_held,
+          (SELECT count(*)::int FROM sponsor_publication_drafts WHERE contribution_id=$1) AS drafts,
+          (SELECT count(*)::int FROM admin_service_preparation_decisions WHERE contribution_id=$1) AS decisions,
+          (SELECT count(*)::int FROM admin_audit_log WHERE action='publication_workshop.adopt' AND entity_id=$1::text
+            AND metadata @> '{"sandboxSponsorReviewSkipped":true}') AS audits
+          FROM fund_contributions WHERE id=$1::uuid`,
+            [synthetic]
+          )
+        ).rows[0];
+        assert.deepEqual(result, {
+          sponsor_review_status: 'pending_review',
+          sponsor_site_visibility_held: true,
+          drafts: 2,
+          decisions: 0,
+          audits: 1
+        });
+        const approvals = new AdminPreparationService(pool, 'sandbox');
+        const social = pending.proposal.editorialPreparation.variants.find(
+          (variant) => variant.destination === 'facebook'
+        ).obligationId;
+        const draft = await approvals.servicePreparation(synthetic, social);
+        assert.equal(draft.canApprove, true, JSON.stringify(draft.blockers));
+        const approved = await approvals.decideServicePreparation(
+          {
+            contributionId: synthetic,
+            obligationId: social,
+            decision: 'approved',
+            confirmed: true,
+            expectedVersion: draft.version,
+            requestId: randomUUID()
+          },
+          'synthetic-owner'
+        );
+        assert.equal(approved.decision.decision, 'approved');
+        assert.equal(approved.sandboxSponsorReviewSkipped, true);
+      }
+    );
+
+    const turbine = new AdminPreparationService(pool, 'sandbox', service);
+    const sessions = new AdminPreflightWorkSessionsService(pool);
+    async function proposals() {
+      const contributionId = (
+        await pool.query(
+          `INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,sponsor_company_name,
+          sponsor_contact_email,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held,stripe_session_id)
+        VALUES('sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic turbine partner','demo@example.invalid',
+          'Original summary',TRUE,'pending_review',FALSE,$1) RETURNING id`,
+          ['cs_test_stub_' + randomUUID().replaceAll('-', '')]
+        )
+      ).rows[0].id;
+      await recordFixtureSponsorshipAgreement(pool, contributionId, {
+        channels: ['website', 'facebook', 'linkedin']
+      });
+      // A tick processes one mission, including regeneration for the preceding test.
+      let state;
+      for (let attempt = 0; attempt < 5 && !state?.proposal; attempt++) {
+        await service.tick();
+        state = await service.read(contributionId, 'sandbox');
+      }
+      assert.ok(state.proposal);
+      assert.equal(
+        state.canAdopt,
+        false,
+        'a whole proposal cannot change an unheld Web profile'
+      );
+      assert.equal(state.canSaveSandboxSocialDraft, true);
+      assert.equal(
+        (await service.read(contributionId)).canSaveSandboxSocialDraft,
+        undefined
+      );
+      const services = [];
+      for (const variant of state.proposal.editorialPreparation.variants) {
+        const { obligationId, destination } = variant;
+        const receipt = await turbine.servicePreparation(
+          contributionId,
+          obligationId
+        );
+        if (destination === 'website') {
+          assert.equal(receipt.sandboxProposal, undefined);
+          continue;
+        }
+        assert.equal(receipt.draft, null);
+        assert.equal(
+          receipt.sandboxProposal?.body,
+          variant.body,
+          JSON.stringify(receipt.blockers)
+        );
+        services.push({
+          obligationId,
+          requestId: randomUUID(),
+          expectedVersion: receipt.version,
+          proposalVersion: receipt.sandboxProposal.version
+        });
+      }
+      assert.equal(services.length, 2);
+      return { contributionId, confirmed: true, workSession: null, services };
+    }
+    const draftsFor = async (id) =>
+      (
+        await pool.query(
+          'SELECT id,obligation_id,channel,body,status,approved_at,published_at FROM sponsor_publication_drafts WHERE contribution_id=$1 ORDER BY channel',
+          [id]
+        )
+      ).rows;
+
+    await t.test(
+      'Turbine creates only the confirmed passage, synchronizes its session and replays the exact private decision',
+      async () => {
+        const batch = await proposals();
+        const {
+          contributionId,
+          services: [first, other]
+        } = batch;
+        const actor = 'synthetic-reviewer';
+        const session = await sessions.start(
+          {
+            requestId: randomUUID(),
+            contributionId,
+            obligationId: first.obligationId
+          },
+          actor
+        );
+        batch.services = [first];
+        assert.deepEqual(await draftsFor(contributionId), []);
+        await assert.rejects(turbine.approveServiceBatch(batch, actor), {
+          code: 'WORK_SESSION_VERSION_CONFLICT'
+        });
+        assert.deepEqual(await draftsFor(contributionId), []);
+        batch.workSession = { id: session.id, revision: session.revision };
+        const result = await turbine.approveServiceBatch(batch, actor);
+        assert.deepEqual(
+          await turbine.approveServiceBatch(batch, actor),
+          result
+        );
+        const [draft] = await draftsFor(contributionId);
+        assert.equal(draft.obligation_id, first.obligationId);
+        assert.equal(draft.id, result.decisions[0].draftId);
+        assert.equal(draft.status, 'draft');
+        assert.equal(draft.approved_at, null);
+        assert.equal(draft.published_at, null);
+        const receipt = await turbine.servicePreparation(
+          contributionId,
+          first.obligationId
+        );
+        assert.equal(result.decisions[0].draftVersion, receipt.draft.version);
+        assert.equal(receipt.decision.decision, 'approved');
+        assert.equal(
+          (await sessions.state(actor)).current.revision,
+          session.revision + 1
+        );
+        assert.equal((await draftsFor(contributionId)).length, 1);
+        assert.equal(
+          (await turbine.servicePreparation(contributionId, other.obligationId))
+            .draft,
+          null
+        );
+        assert.equal(
+          (
+            await pool.query(
+              'SELECT sponsor_public_summary FROM fund_contributions WHERE id=$1',
+              [contributionId]
+            )
+          ).rows[0].sponsor_public_summary,
+          'Original summary'
+        );
+        assert.equal(
+          (
+            await pool.query(
+              `SELECT 1 FROM admin_audit_log WHERE action='publication_draft.create' AND entity_id=$1 AND metadata->>'proposalVersion'=$2`,
+              [draft.id, first.proposalVersion]
+            )
+          ).rowCount,
+          1
+        );
+        await assert.rejects(
+          turbine.approveServiceBatch(
+            {
+              ...batch,
+              services: [{ ...first, proposalVersion: other.proposalVersion }]
+            },
+            actor
+          ),
+          { code: 'PREPARATION_REQUEST_CONFLICT' }
+        );
+      }
+    );
+    await t.test(
+      'Turbine validates the whole proposal selection atomically and refuses the normal API context',
+      async () => {
+        const batch = await proposals();
+        const {
+          contributionId,
+          services: [first, second]
+        } = batch;
+        const actor = 'synthetic-batch';
+        await assert.rejects(
+          new AdminPreparationService(pool).approveServiceBatch(batch, actor),
+          { code: 'PREPARATION_VERSION_CONFLICT' }
+        );
+        await assert.rejects(
+          turbine.approveServiceBatch(
+            {
+              ...batch,
+              services: [
+                first,
+                { ...second, proposalVersion: first.proposalVersion }
+              ]
+            },
+            actor
+          ),
+          { code: 'PREPARATION_VERSION_CONFLICT' }
+        );
+        assert.deepEqual(await draftsFor(contributionId), []);
+        const result = await turbine.approveServiceBatch(batch, actor);
+        assert.equal(result.decisions.length, 2);
+        assert.deepEqual(
+          (await draftsFor(contributionId)).map((d) => d.body),
+          [
+            'Synthetic private facebook preparation',
+            'Synthetic private linkedin preparation'
+          ]
+        );
+        assert.equal(
+          (await pool.query('SELECT 1 FROM publication_deliveries')).rowCount,
+          0
+        );
+      }
+    );
+    await t.test(
+      'Turbine edits a proposal without approving it and preserves the saved version against stale approval',
+      async () => {
+        const batch = await proposals();
+        const {
+          contributionId,
+          services: [first, second]
+        } = batch;
+        const actor = 'synthetic-editor';
+        const session = await sessions.start(
+          {
+            requestId: randomUUID(),
+            contributionId,
+            obligationId: first.obligationId
+          },
+          actor
+        );
+        const input = {
+          ...first,
+          contributionId,
+          requestId: randomUUID(),
+          workSessionId: session.id,
+          expectedSessionRevision: session.revision,
+          title: 'Edited title',
+          body: 'Edited text',
+          disclosureText: 'Edited disclosure'
+        };
+        await assert.rejects(sessions.saveDraft(input, actor), {
+          code: 'PREPARATION_VERSION_CONFLICT'
+        });
+        const saved = await sessions.saveDraft(input, actor, service);
+        assert.equal(saved.receipt.draft.body, input.body);
+        assert.equal(saved.receipt.decision, null);
+        assert.equal(
+          (await sessions.saveDraft(input, actor, service)).receipt.draft.id,
+          saved.receipt.draft.id
+        );
+        await assert.rejects(
+          turbine.approveServiceBatch(batch, 'synthetic-other'),
+          { code: 'PREPARATION_VERSION_CONFLICT' }
+        );
+        await assert.rejects(
+          turbine.approveServiceBatch(
+            { ...batch, services: [second] },
+            'synthetic-other'
+          ),
+          { code: 'PREPARATION_VERSION_CONFLICT' }
+        );
+        assert.deepEqual(
+          (await draftsFor(contributionId)).map((d) => d.body),
+          [input.body]
+        );
+        await service.tick();
+        const fresh = await turbine.servicePreparation(
+          contributionId,
+          second.obligationId
+        );
+        const mixed = await turbine.approveServiceBatch(
+          {
+            ...batch,
+            services: [
+              {
+                obligationId: first.obligationId,
+                requestId: randomUUID(),
+                expectedVersion: saved.receipt.version
+              },
+              {
+                ...second,
+                proposalVersion: fresh.sandboxProposal.version,
+                expectedVersion: fresh.version
+              }
+            ]
+          },
+          'synthetic-other'
+        );
+        assert.equal(mixed.decisions.length, 2);
+        assert.equal(mixed.decisions[0].draftId, saved.receipt.draft.id);
+      }
+    );
+    async function dualOrder() {
+      const contributionId = (
+        await pool.query(
+          `
+        INSERT INTO fund_contributions(contribution_type,amount_cents,currency,status,paid_at,sponsor_company_name,
+          sponsor_contact_email,sponsor_public_summary,public_display_consent,sponsor_review_status,sponsor_site_visibility_held,stripe_session_id)
+        VALUES('sponsorship_interest',50000,'CAD','paid',NOW(),'Synthetic dual partner','demo@example.invalid',
+          'Private presentation',TRUE,NULL,TRUE,$1) RETURNING id`,
+          ['cs_test_stub_' + randomUUID().replaceAll('-', '')]
+        )
+      ).rows[0].id;
+      const offer = createSponsorshipOfferSnapshot(50000, 'CAD');
+      await withPostgresTransaction(pool, async (db) => {
+        const agreement = (
+          await db.query(
+            "INSERT INTO sponsorship_commitments(contribution_id,provenance,state,qualification_reason) VALUES($1,'historical_unverified','needs_confirmation','synthetic') RETURNING version",
+            [contributionId]
+          )
+        ).rows[0];
+        await qualifySponsorshipCommitment(
+          db,
+          {
+            requestId: randomUUID(),
+            contributionId,
+            expectedVersion: agreement.version,
+            confirmation: contributionId,
+            reason: 'Synthetic dual social benefits',
+            evidenceReference: 'synthetic://dual',
+            offer: { ...offer, version: 'historical-qualification-v1' }
+          },
+          'synthetic-admin'
+        );
+      });
+      let state;
+      for (let i = 0; i < 10 && !state?.proposal; i++) {
+        await service.tick();
+        state = await service.read(contributionId, 'sandbox');
+      }
+      assert.ok(state.proposal);
+      assert.equal(state.canSaveSandboxSocialDraft, true);
+      assert.equal(state.sandboxSponsorReviewSkipped, true);
+      const variants = state.proposal.editorialPreparation.variants;
+      assert.equal(variants.length, offer.benefits.length);
+      const facebook = variants.filter((v) => v.destination === 'facebook');
+      assert.deepEqual(facebook.map((v) => v.format).sort(), [
+        'collective',
+        'individual'
+      ]);
+      assert.equal(facebook[0].body, facebook[1].body);
+      return { contributionId, state, variants, facebook };
+    }
+    cohereFixture = true;
+    for (const mode of ['collective', 'batch', 'adopt']) {
+      await t.test(
+        'Turbine retains both Facebook formats and scopes identical copy by obligation · ' +
+          mode,
+        async () => {
+          const { contributionId, state, variants, facebook } =
+            await dualOrder();
+          assert.deepEqual(
+            state.calendarAi.jobs,
+            [],
+            'Cohere slots wait for service approval'
+          );
+          const normal = new AdminPreparationService(pool);
+          const collective = facebook.find((v) => v.format === 'collective');
+          const standard = await normal.servicePreparation(
+            contributionId,
+            collective.obligationId
+          );
+          assert.ok(standard.blockers.includes('sponsor_review_required'));
+          assert.equal(standard.sandboxSponsorReviewSkipped, undefined);
+          const social = variants.filter((v) => v.destination !== 'website');
+          const selected = mode === 'collective' ? [collective] : social;
+          if (mode === 'adopt') {
+            await service.adopt(
+              {
+                contributionId,
+                proposalId: state.proposal.id,
+                expectedSourceVersion: state.sourceVersion,
+                requestId: randomUUID()
+              },
+              'synthetic-owner',
+              'sandbox'
+            );
+          } else {
+            const services = [];
+            for (const { obligationId, format } of selected) {
+              const receipt = await turbine.servicePreparation(
+                contributionId,
+                obligationId
+              );
+              assert.equal(receipt.service.format, format + '_text');
+              assert.equal(
+                receipt.sandboxProposal?.canApprove,
+                true,
+                JSON.stringify(receipt.blockers)
+              );
+              services.push({
+                obligationId,
+                requestId: randomUUID(),
+                expectedVersion: receipt.version,
+                proposalVersion: receipt.sandboxProposal.version
+              });
+            }
+            const batch = {
+              contributionId,
+              confirmed: true,
+              workSession: null,
+              services
+            };
+            const result = await turbine.approveServiceBatch(
+              batch,
+              'synthetic-dual'
+            );
+            assert.equal(result.decisions.length, selected.length);
+            assert.deepEqual(
+              await turbine.approveServiceBatch(batch, 'synthetic-dual'),
+              result
+            );
+            const jobs = (
+              await pool.query(
+                'SELECT * FROM calendar_ai_jobs WHERE contribution_id=$1',
+                [contributionId]
+              )
+            ).rows;
+            assert.equal(jobs.length, 1);
+            assert.equal(jobs[0].state, 'queued');
+            const payload = await prepareCalendarRequest(pool, jobs[0], config);
+            assert.deepEqual(
+              payload.input.calendarContext.items.map((i) => i.id).sort(),
+              selected.map((v) => v.obligationId).sort()
+            );
+            assert.equal(
+              (await service.read(contributionId)).calendarAi.jobs[0]
+                .parentMissionId,
+              state.mission.id
+            );
+          }
+          const drafts = await draftsFor(contributionId);
+          assert.equal(drafts.length, selected.length);
+          for (const variant of social) {
+            const receipt = await turbine.servicePreparation(
+              contributionId,
+              variant.obligationId
+            );
+            const draft = drafts.find(
+              (d) => d.obligation_id === variant.obligationId
+            );
+            if (!selected.includes(variant)) {
+              assert.equal(receipt.draft, null);
+              assert.equal(receipt.decision, null);
+              continue;
+            }
+            assert.equal(receipt.service.content.draftId, draft.id);
+            assert.equal(receipt.draft.id, draft.id);
+            assert.equal(draft.body, variant.body);
+            assert.equal(draft.published_at, null);
+            assert.equal(draft.approved_at, null);
+            if (mode === 'adopt') assert.equal(receipt.decision, null);
+            else {
+              assert.equal(receipt.decision.draftId, draft.id);
+              assert.equal(
+                receipt.service.preparation.serviceDecision.decision,
+                'approved'
+              );
+            }
+          }
+          if (mode === 'adopt') {
+            assert.deepEqual(
+              (await service.read(contributionId)).calendarAi.jobs,
+              []
+            );
+            for (const { obligationId } of facebook) {
+              const receipt = await turbine.servicePreparation(
+                contributionId,
+                obligationId
+              );
+              await turbine.decideServicePreparation(
+                {
+                  contributionId,
+                  obligationId,
+                  decision: 'approved',
+                  confirmed: true,
+                  expectedVersion: receipt.version,
+                  requestId: randomUUID()
+                },
+                'synthetic-owner'
+              );
+            }
+            const jobs = (await service.read(contributionId)).calendarAi.jobs;
+            assert.equal(jobs.length, 2);
+            assert.ok(
+              jobs.every(
+                (j) => j.approvalScoped && j.obligationIds.length === 1
+              )
+            );
+            assert.deepEqual(
+              jobs.flatMap((j) => j.obligationIds).sort(),
+              facebook.map((f) => f.obligationId).sort()
+            );
+            // Isolate the two successive approvals from unrelated test missions.
+            await pool.query(
+              "UPDATE calendar_ai_jobs SET next_attempt_at=NOW()+interval '1 day' WHERE contribution_id<>$1",
+              [contributionId]
+            );
+            const calls = [];
+            const relay = createCalendarAiRelay(pool, config, {
+              ...client,
+              async submit(mission) {
+                const detail = readyDetail(mission);
+                const draft = detail.results.find((r) => r.kind === 'draft');
+                Object.assign(draft.provenance, {
+                  provider: 'cohere',
+                  simulated: false
+                });
+                const items = mission.input.calendarContext.items;
+                calls.push(items.map((item) => item.id));
+                draft.output.body = JSON.stringify({
+                  selections: items.map((item) => ({
+                    itemId: item.id,
+                    optionId: item.options[0].id,
+                    reason: 'Synthetic choice'
+                  }))
+                });
+                remote.set(mission.missionId, detail);
+                return { mission: detail.mission, duplicate: false };
+              }
+            });
+            await relay.tick();
+            await relay.tick();
+            await relay.tick();
+            assert.deepEqual(
+              calls,
+              facebook.map((v) => [v.obligationId])
+            );
+            const ready = (await service.read(contributionId)).calendarAi.jobs;
+            assert.deepEqual(
+              ready.map((j) => j.state),
+              ['review_ready', 'review_ready']
+            );
+            assert.notEqual(
+              ready[0].slots[0].startsAt,
+              ready[1].slots[0].startsAt
+            );
+          }
+        }
+      );
+    }
   }
 );
 

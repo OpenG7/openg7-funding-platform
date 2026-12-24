@@ -2,22 +2,43 @@ export interface AdminBackupsBrowser {
   now(): number;
   randomUUID(): string;
   readPendingId(): string | null;
+  readLegacyId(): string | null;
+  clearLegacyId(id: string): void;
   writePendingId(id: string | null): void;
 }
 
-const storageKey = 'openg7-backup-request';
+const legacyKey = 'openg7-backup-request';
+
+function readId(key: string): string | null {
+  try {
+    const id = sessionStorage.getItem(key);
+    return id &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        id
+      )
+      ? id
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Browser recovery is optional; creating the adapter reads no browser globals. */
-export function createAdminBackupsBrowser(): AdminBackupsBrowser {
+export function createAdminBackupsBrowser(
+  actorId?: string
+): AdminBackupsBrowser {
+  const storageKey = actorId ? legacyKey + ':' + actorId : legacyKey;
   return {
     now: () => Date.now(),
     randomUUID: () => crypto.randomUUID(),
-    readPendingId: () => {
+    readPendingId: () => readId(storageKey),
+    readLegacyId: () => (actorId ? readId(legacyKey) : null),
+    clearLegacyId: (id) => {
       try {
-        const id = sessionStorage.getItem(storageKey);
-        return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
+        if (actorId && readId(legacyKey) === id)
+          sessionStorage.removeItem(legacyKey);
       } catch {
-        return null;
+        // A future read can safely verify the same receipt again.
       }
     },
     writePendingId: (id) => {

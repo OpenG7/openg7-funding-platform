@@ -136,5 +136,7 @@
       {{ t('unavailable') }}
     </p>
   }
-  <a routerLink="/admin/fundraiser/attention">{{ t('fullQueue') }}</a>
+  @if (!returnTo()) {
+    <a routerLink="/admin/fundraiser/attention">{{ t('fullQueue') }}</a>
+  }
 </section>

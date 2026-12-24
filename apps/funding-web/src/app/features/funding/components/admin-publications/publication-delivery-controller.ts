@@ -8,6 +8,7 @@ import type {
   PublicationAutomationState,
   PublicationDelivery,
   PublicationFeedId,
+  PublicationLocale,
   PublicationPhotoSelection,
   SponsorshipPublicationFormat
 } from '@openg7/funding-core';
@@ -92,6 +93,7 @@ export class PublicationDeliveryController {
   readonly formats: readonly SponsorshipPublicationFormat[];
   composeFeed: PublicationFeedId = 'openg7:facebook';
   composeKind: PublicationDelivery['kind'] = 'news';
+  publicationLocale: PublicationLocale = 'fr-CA';
   approved = false;
   announceSchedule = false;
   externalPostId = '';
@@ -136,15 +138,16 @@ export class PublicationDeliveryController {
     this.absenceChecked = false;
     this.absenceReason = '';
     this.selected.set(job);
+    this.publicationLocale = this.initialLocale(job);
     this.editing.set(false);
     this.composing.set(false);
     this.approved = false;
     this.announceSchedule = false;
     this.externalPostId = '';
     this.edit = {
-      message: job.message,
+      message: job.sandboxPublication?.editorialMessage ?? job.message,
       scheduledAt: this.localDate(job.scheduledAt),
-      mediaId: this.derived(job.publicationFormat) ? '' : (job.mediaId ?? ''),
+      mediaId: this.editableMediaId(job),
       publicationFormat: job.publicationFormat ?? 'collective_text',
       photoSelections: structuredClone(job.photoSelections ?? [])
     };
@@ -157,6 +160,7 @@ export class PublicationDeliveryController {
     if (this.disposed) return;
     this.clear();
     this.composing.set(true);
+    this.publicationLocale = this.initialLocale();
     this.editing.set(true);
     this.edit = {
       message: '',
@@ -244,6 +248,13 @@ export class PublicationDeliveryController {
   }
 
   mediaPreview(): { url: string; alt: string } | undefined {
+    if (
+      this.editing() &&
+      this.trialChanged() &&
+      !this.edit.mediaId &&
+      !this.derived(this.edit.publicationFormat)
+    )
+      return undefined;
     return this.mediaController.mediaPreview();
   }
 
@@ -254,18 +265,70 @@ export class PublicationDeliveryController {
     );
   }
 
+  private currentFeed() {
+    const feedId = this.selected()?.feedId ?? this.composeFeed;
+    return this.state()?.feeds.find((feed) => feed.id === feedId);
+  }
+
+  private initialLocale(job?: PublicationDelivery): PublicationLocale {
+    return (
+      job?.sandboxPublication?.locale ??
+      this.currentFeed()?.sandboxLocale ??
+      'fr-CA'
+    );
+  }
+
+  private editableMediaId(job: PublicationDelivery): string {
+    return this.sandboxSignature() ||
+      job.sandboxPublication ||
+      this.derived(job.publicationFormat)
+      ? ''
+      : (job.mediaId ?? '');
+  }
+
+  changeFeed(feedId: PublicationFeedId): void {
+    if (feedId === this.composeFeed || !this.composing()) return;
+    this.composeFeed = feedId;
+    this.changeLocale(this.initialLocale());
+    this.edit.mediaId = '';
+    this.clearPreview();
+    void this.loadMedia();
+  }
+
+  sandboxSignature(): string | undefined {
+    return this.currentFeed()?.sandboxSignatures?.[this.publicationLocale];
+  }
+
+  trialChanged(): boolean {
+    const selected = this.selected();
+    return (
+      !!selected && !!selected.sandboxPublication !== !!this.sandboxSignature()
+    );
+  }
+
+  previewMessage(): string {
+    const signature = this.sandboxSignature();
+    return signature && this.edit.message
+      ? this.edit.message + '\n\n' + signature
+      : this.edit.message;
+  }
+
+  changeLocale(locale: PublicationLocale): void {
+    this.publicationLocale = locale;
+    this.approved = this.announceSchedule = false;
+  }
+
   dirty(): boolean {
     if (this.composing())
       return this.draftSignature() !== this.compositionBaseline;
     const selected = this.selected();
     return (
       !!selected &&
-      (this.edit.message !== selected.message ||
+      (this.edit.message !==
+        (selected.sandboxPublication?.editorialMessage ?? selected.message) ||
+        this.publicationLocale !== this.initialLocale(selected) ||
         this.edit.scheduledAt !== this.localDate(selected.scheduledAt) ||
-        this.edit.mediaId !==
-          (this.derived(selected.publicationFormat)
-            ? ''
-            : (selected.mediaId ?? '')) ||
+        this.edit.mediaId !== this.editableMediaId(selected) ||
         this.edit.publicationFormat !==
           (selected.publicationFormat ?? 'collective_text') ||
         JSON.stringify(this.edit.photoSelections) !==
@@ -313,15 +376,19 @@ export class PublicationDeliveryController {
       this.dateTimeError.set(true);
       return;
     }
+    const mediaId = this.sandboxSignature() ? null : this.edit.mediaId || null;
     if (this.composing())
       await this.ports.commands.run(
         {
           action: 'compose',
           feedId: this.composeFeed,
           kind: this.composeKind,
+          ...(this.sandboxSignature() && {
+            publicationLocale: this.publicationLocale
+          }),
           message: this.edit.message,
           scheduledAt,
-          mediaId: this.edit.mediaId || null
+          mediaId
         },
         true
       );
@@ -330,11 +397,14 @@ export class PublicationDeliveryController {
       if (selected)
         await this.ports.commands.run({
           action: 'edit',
+          ...(this.sandboxSignature() && {
+            publicationLocale: this.publicationLocale
+          }),
           id: selected.id,
           version: selected.version,
           message: this.edit.message,
           scheduledAt,
-          mediaId: this.edit.mediaId || null,
+          mediaId,
           ...(selected.publicationFormat ||
           this.derived(this.edit.publicationFormat)
             ? {
@@ -355,6 +425,7 @@ export class PublicationDeliveryController {
       !this.busy() &&
       selected?.status === 'draft' &&
       this.approved &&
+      !this.trialChanged() &&
       !this.dirty() &&
       !this.missingPresentation() &&
       ((!selected.mediaId && !this.derived(selected.publicationFormat)) ||
@@ -392,6 +463,7 @@ export class PublicationDeliveryController {
       );
       if (
         !moderationDecision ||
+        this.trialChanged() ||
         !this.currentSelection(selected, generation) ||
         this.busy() ||
         this.dirty()
@@ -593,6 +665,7 @@ export class PublicationDeliveryController {
       this.composing(),
       this.composeFeed,
       this.composeKind,
+      this.publicationLocale,
       this.edit.message,
       this.edit.scheduledAt,
       this.edit.mediaId,

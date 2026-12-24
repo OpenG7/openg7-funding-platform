@@ -1,13 +1,13 @@
 import type { Pool } from 'pg';
 
-import { listAdminEmailQueue } from '../../email-notification.service.js';
+import { listEmailFailuresForAttention } from '../../email-notification.service.js';
 import {
   listAdminPublicationBatches,
   listAdminPublicationDrafts,
   listAdminPublicationSlots
 } from '../../fund-admin.repository.js';
 import {
-  getAdminDashboard,
+  getAdminDashboardOverview as getAdminDashboard,
   listSponsorshipsForAttention
 } from '../../fund-contributions.repository.js';
 
@@ -44,7 +44,7 @@ export interface AttentionDatasetReaders {
   readonly listAdminPublicationDrafts: typeof listAdminPublicationDrafts;
   readonly listAdminPublicationBatches: typeof listAdminPublicationBatches;
   readonly listAdminPublicationSlots: typeof listAdminPublicationSlots;
-  readonly listAdminEmailQueue: typeof listAdminEmailQueue;
+  readonly listEmailFailuresForAttention: typeof listEmailFailuresForAttention;
   readonly getAdminDashboard: typeof getAdminDashboard;
 }
 
@@ -72,7 +72,7 @@ export const createAttentionDatasetLoader =
       readers.listAdminPublicationDrafts(pool, { all: complete }),
       readers.listAdminPublicationBatches(pool, { all: complete }),
       readers.listAdminPublicationSlots(pool, { all: complete }),
-      readers.listAdminEmailQueue(pool, { all: complete }),
+      readers.listEmailFailuresForAttention(pool, { all: complete }),
       includeFinancialSummary ? readers.getAdminDashboard(pool) : null,
       includeFinancialSummary ? undefined : disputedTotals(pool),
       readers.loadPublicationSlotExecutions?.(pool),
@@ -117,6 +117,6 @@ export const loadAttentionDataset = createAttentionDatasetLoader({
   listAdminPublicationDrafts,
   listAdminPublicationBatches,
   listAdminPublicationSlots,
-  listAdminEmailQueue,
+  listEmailFailuresForAttention,
   getAdminDashboard
 });

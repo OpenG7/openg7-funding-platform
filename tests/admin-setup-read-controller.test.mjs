@@ -24,6 +24,7 @@ const fixture = () => {
         return { environment: 'test' };
       }
     },
+    current: () => true,
     token: () => 'synthetic-admin-session',
     t: (key) => key,
     onAccessDenied: (status) => denied.push(status)
@@ -132,4 +133,29 @@ test('access loss invalidates a pending setup read instead of revealing its late
   assert.equal(f.controller.refreshKey(), 0);
   assert.equal(f.controller.accessError(), 'admin.setupEmail.forbidden');
   assert.deepEqual(f.denied, [403]);
+});
+
+test('an email test refresh updates queue metrics without remounting independent diagnostics', async () => {
+  const f = fixture();
+  const initial = await f.controller.load();
+  const pending = deferred();
+  f.ports.admin.getSetupStatus = () => pending.promise;
+  const loading = f.controller.load(false);
+  assert.equal(f.controller.setup(), initial);
+  pending.resolve({ environment: 'updated' });
+  await loading;
+  assert.equal(f.controller.setup().environment, 'updated');
+  assert.equal(f.controller.refreshKey(), 1);
+});
+
+test('a setup response cannot be accepted after the active account changes', async () => {
+  const f = fixture();
+  const pending = deferred();
+  f.ports.admin.getSetupStatus = () => pending.promise;
+  const loading = f.controller.load();
+  f.ports.current = () => false;
+  pending.resolve({ environment: 'previous-account' });
+  assert.equal(await loading, null);
+  assert.equal(f.controller.setup(), null);
+  assert.equal(f.controller.refreshKey(), 0);
 });

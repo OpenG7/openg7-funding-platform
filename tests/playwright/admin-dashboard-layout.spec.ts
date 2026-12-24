@@ -782,7 +782,7 @@ test('loading prevents duplicate refreshes; failures preserve and label the last
 }) => {
   await fixtures(page);
   let release: (() => void) | undefined;
-  await page.route('**/api/admin/dashboard', async (route) => {
+  await page.route('**/api/admin/dashboard?view=overview', async (route) => {
     await new Promise<void>((resolve) => {
       release = resolve;
     });
@@ -797,8 +797,8 @@ test('loading prevents duplicate refreshes; failures preserve and label the last
   await expect(
     page.getByRole('article', { name: 'Montants encaissés' })
   ).toBeVisible();
-  await page.unroute('**/api/admin/dashboard');
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.unroute('**/api/admin/dashboard?view=overview');
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 502, json: {} })
   );
   await page.locator('[data-og7=dashboard-refresh]').click();
@@ -808,7 +808,7 @@ test('loading prevents duplicate refreshes; failures preserve and label the last
   await expect(
     page.getByRole('article', { name: 'Montants encaissés' })
   ).toBeVisible();
-  await page.unroute('**/api/admin/dashboard');
+  await page.unroute('**/api/admin/dashboard?view=overview');
   await page.locator('[data-og7=dashboard-refresh]').click();
   await expect(
     page.getByRole('alert').filter({ hasText: 'périmées' })
@@ -820,7 +820,7 @@ test('unavailable storage is distinct from an empty fund', async ({ page }) => {
   await page.route('**/api/admin/cockpit/metrics', (route) =>
     route.fulfill({ json: { ...cockpitFixtures().metrics, available: false } })
   );
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ json: { ...dashboard, data_available: false } })
   );
   await page.goto('/admin/fundraiser');
@@ -830,8 +830,8 @@ test('unavailable storage is distinct from an empty fund', async ({ page }) => {
       .filter({ hasText: 'Données du fonds indisponibles' })
   ).toContainText('Données du fonds indisponibles');
   await expect(page.getByRole('article')).toHaveCount(0);
-  await page.unroute('**/api/admin/dashboard');
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.unroute('**/api/admin/dashboard?view=overview');
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({
       json: {
         ...dashboard,
@@ -878,7 +878,7 @@ test('a forbidden response removes previously displayed operation summaries', as
   await expect(
     page.getByRole('region', { name: 'Synthèse des opérations' })
   ).toBeVisible();
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 403, json: {} })
   );
   await page.locator('[data-og7=dashboard-refresh]').click();
@@ -895,7 +895,7 @@ test('an expired session returns to login before loading the dashboard', async (
 }) => {
   let requests = 0;
   page.on('request', (request) => {
-    if (request.url().endsWith('/api/admin/dashboard')) requests++;
+    if (new URL(request.url()).pathname === '/api/admin/dashboard') requests++;
   });
   await fixtures(page, true);
   await page.goto('/admin/fundraiser');
@@ -908,7 +908,7 @@ test('server session rejection clears credentials and login returns to the dashb
   page
 }) => {
   await fixtures(page);
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 401, json: {} })
   );
   await page.goto('/admin/fundraiser');
@@ -918,7 +918,7 @@ test('server session rejection clears credentials and login returns to the dashb
       sessionStorage.getItem('openg7-admin-session-token')
     )
   ).toBeNull();
-  await page.unroute('**/api/admin/dashboard');
+  await page.unroute('**/api/admin/dashboard?view=overview');
   await page.getByLabel(/Jeton admin/).fill('ui-fixture-token');
   await page.getByRole('button', { name: /Se connecter/ }).click();
   await expect(

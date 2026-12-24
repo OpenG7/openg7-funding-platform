@@ -293,6 +293,36 @@ summary {
     padding-top: 1rem;
   }
 }
+.workshop.inline-review {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.inline-review details {
+  border: 1px solid var(--admin-border);
+  border-radius: 0.65rem;
+  background: var(--admin-subtle);
+}
+.inline-review .selected-variant {
+  border-color: var(--admin-accent);
+}
+.inline-review summary {
+  padding: 0.8rem 1rem;
+  color: var(--admin-accent);
+  font-weight: 700;
+}
+.review-copy {
+  padding: 0 1rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+  white-space: pre-wrap;
+}
+.review-copy p {
+  color: inherit;
+}
 .workshop-guided .workshop-layout {
   display: block;
 }

@@ -36,6 +36,7 @@ export type {
 } from './sponsorship-followup.js';
 
 export {
+  WORK_QUEUE_TYPES,
   WORK_QUEUE_PRIORITIES,
   compareAdminWorkQueueItems
 } from './admin-work-queue.js';
@@ -243,6 +244,9 @@ export type {
   AdminSponsorshipStripeRefundReason,
   AdminSponsorshipRecord,
   AdminSponsorshipsResponse,
+  AdminSponsorshipListResponse,
+  AdminPublicationCandidate,
+  AdminPublicationCandidatesResponse,
   AdminSponsorshipReviewRequest,
   AdminSponsorshipRejectionRefundHandling,
   AdminSponsorshipReviewResult,
@@ -271,6 +275,7 @@ export type {
   AdminContributionsSummary,
   AdminContributionsResponse,
   AdminContributionsExportRequest,
+  AdminDashboardOverview,
   AdminDashboardResponse
 } from './admin-contributions.js';
 
@@ -321,6 +326,7 @@ export type {
   AdminAttentionSuggestedAction,
   AdminAttentionFactValue,
   AdminAttentionItem,
+  AdminAssistantFinancialOverview,
   AdminAssistantFinancialSummary,
   AdminAssistantSummary,
   AdminAssistantQueryRequest,

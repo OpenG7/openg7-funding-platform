@@ -101,6 +101,15 @@
       {{ t(notConfigured() ? 'notConfigured' : 'unavailable') }}
     </p>
   }
+  @if (startDeclined() && status()?.state === 'stopped') {
+    <p
+      class="service-feedback"
+      role="alert"
+      data-og7="preflight-runtime-declined"
+    >
+      {{ t('declined') }}
+    </p>
+  }
   @if (pendingId() && !status()?.operation) {
     <p class="service-feedback" role="status">{{ t('uncertain') }}</p>
   }

@@ -1446,7 +1446,13 @@
           "edit": "Voir les paramètres de la fiche",
           "publish": "Publier la fiche sur le site",
           "hide": "Masquer la fiche du site",
-          "confirmPublish": "Publier cette fiche dans l’annuaire public des commanditaires ? Cette décision ne programme aucun envoi social.",
+          "sponsor": "Commanditaire",
+          "confirmPublish": {
+            "title": "Publier la fiche ?",
+            "effect": "La fiche sera visible dans l’annuaire public des commanditaires.",
+            "notice": "Cette action ne programme aucune publication sur les réseaux sociaux.",
+            "accept": "Publier la fiche"
+          },
           "textHelp": "Le texte validé peut être publié sans image. Toute image ajoutée ensuite reste privée jusqu’à sa validation et sa sélection. Un visuel promis reste à livrer.",
           "refresh": "Vérifier la prestation avec les médias sélectionnés",
           "confirmRefresh": "Vérifier cette prestation Web avec le texte et les médias actuellement sélectionnés ? Cette action conserve la fiche visible et ne crée aucun passage supplémentaire.",
@@ -1454,7 +1460,12 @@
           "refreshUncertain": "Le résultat reste à confirmer. Reprenez la vérification avec la même requête avant toute nouvelle décision.",
           "refreshSaved": "Vérification confirmée. Consultez l’état de la prestation et de sa durée pour connaître ce qui reste à réaliser.",
           "refreshBlocked": "Les conditions de cette prestation ne sont pas encore remplies. Vérifiez le visuel convenu et sa sélection ; le texte autorisé reste visible.",
-          "confirmHide": "Masquer cette fiche de l’annuaire public ? Les publications sociales déjà envoyées restent conservées.",
+          "confirmHide": {
+            "title": "Masquer la fiche ?",
+            "effect": "La fiche ne sera plus visible dans l’annuaire public des commanditaires.",
+            "notice": "Les publications déjà envoyées sur les réseaux sociaux seront conservées.",
+            "accept": "Masquer la fiche"
+          },
           "saving": "Mise à jour de la visibilité…",
           "saved": "La visibilité de la fiche a été mise à jour.",
           "failed": "La visibilité n’a pas pu être modifiée. Actualisez le dossier avant de réessayer.",
@@ -1585,7 +1596,7 @@
     "attention": {
       "title": "À traiter",
       "queueTitle": "Interventions actives",
-      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres.",
+      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres. Le badge du menu compte les actions requises. Le total inclut aussi les informations. Un dossier peut avoir plusieurs actions.",
       "examineDecision": "Examiner la décision",
       "todayTitle": "À traiter aujourd’hui",
       "help": "Les interventions sont classées selon leur priorité. Une tâche disparaît lorsque sa condition est résolue.",
@@ -3273,6 +3284,9 @@
       "noImage": "Sans image",
       "save": "Enregistrer le brouillon",
       "contentReview": {
+        "publicationLocale": "Langue de publication",
+        "sandboxImage": "Le visuel OpenG7 Funding et la mention Sandbox sont ajoutés automatiquement. Vérifiez l’aperçu enregistré avant d’autoriser la diffusion.",
+        "trialChanged": "Le mode de diffusion Sandbox a changé. Ouvrez « Modifier », enregistrez le brouillon puis vérifiez le nouveau texte et le visuel avant d’approuver.",
         "readOnly": "Lecture seule : vous pouvez consulter cette publication, sans la modifier ni autoriser son envoi.",
         "savedVersion": "Version enregistrée :",
         "unsaved": "Modifications non enregistrées",
@@ -4046,9 +4060,13 @@
           "body": "La lecture de la file courriel n’a pas pu être confirmée. Consultez le diagnostic avant de lancer un test.",
           "action": "Consulter la file"
         },
+        "emailUncertain": {
+          "title": "Vérifier la livraison des courriels",
+          "body": "Le résultat de certains envois reste inconnu. Consultez la preuve du fournisseur avant de décider d’une relance."
+        },
         "emailFailures": {
           "title": "Des courriels demandent une intervention",
-          "body": "La file contient des messages en échec. Examinez-les pour déterminer la suite à donner."
+          "body": "Examinez les résultats de livraison dans la file avant toute relance."
         },
         "service": {
           "title": "Un service demande votre attention",
@@ -4102,6 +4120,8 @@
       "variables": "Voir les variables de configuration"
     },
     "emailDelivery": {
+      "legacyIncidents": "Échecs ou livraisons à vérifier",
+      "failedCount": "Courriels en échec ({{count}})",
       "uncertain": "Résultat de livraison inconnu",
       "evidenceReference": "Référence de la preuve fournisseur (sans secret)",
       "markSent": "Marquer comme envoyé",

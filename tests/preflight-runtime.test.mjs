@@ -251,6 +251,24 @@ function httpFixture(
   return { invoke, calls };
 }
 
+test('a failed pre-start observation is distinguishable from an uncertain dispatch', async () => {
+  for (const failure of ['GET', 'POST']) {
+    const fixture = httpFixture({}, async (_, options) => {
+      if (options.method === failure) throw new Error('Synthetic outage');
+      return Response.json({ ...observation, operation: null });
+    });
+    const result = await fixture.invoke('POST');
+    assert.equal(result.status, 503);
+    assert.equal(
+      result.body.code,
+      failure === 'GET'
+        ? 'PREFLIGHT_RUNTIME_CHECK_UNAVAILABLE'
+        : 'PREFLIGHT_RUNTIME_UNAVAILABLE'
+    );
+    assert.equal(fixture.calls.length, failure === 'GET' ? 1 : 2);
+  }
+});
+
 test('API requires an owner, a valid origin, JSON, explicit confirmation and an audit before invoking the agent', async () => {
   for (const [overrides, headers, expected] of [
     [{ isOwner: () => false }, {}, 403],

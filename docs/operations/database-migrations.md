@@ -6,6 +6,11 @@ Les migrations déjà appliquées restent immuables.
 
 ## Schéma disponible
 
+La migration [086](../../apps/funding-api/migrations/086_calendar_sandbox_dispatch.sql)
+ajoute une empreinte facultative aux réservations du calendrier. Appliquer avant
+la nouvelle API. Les anciens reçus restent sans autorisation de diffusion simulée.
+La colonne est nullable, sans valeur par défaut ni reprise des données.
+
 | Migration                                                                               | Fonctionnalité                                              |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | [001](../../apps/funding-api/migrations/001_create_fund_transparency_tables.sql)        | Transactions et allocations                                 |
@@ -61,6 +66,16 @@ et conserve les données existantes. Préconditions, reprise et retour vers une
 ancienne image : [connecteur](../technical/preflight-connector.md#activation-depuis-la-turbine).
 
 ## Première application locale
+
+La migration [085](../../apps/funding-api/migrations/085_sandbox_publication_media.sql)
+étend la contrainte média de 053 au JPEG officiel des essais Sandbox pour les
+formats texte individuels et collectifs en mode `live`. Elle ne réécrit ni les
+livraisons existantes ni leurs preuves. Suspendre les écritures et les workers
+avant application après 084. Prévoir un verrou exclusif pendant la vérification
+des lignes existantes. Appliquer avant l’API et vérifier le scénario PostgreSQL
+de [diffusion Sandbox](publication-automation.md#sandbox-publication-trials)
+sur une copie jetable. En cas d’écart, garder les envois suspendus et corriger
+en avant. Aucune conversion automatique d’une ancienne autorisation.
 
 La migration [079](../../apps/funding-api/migrations/079_calendar_ai_reservations.sql),
 après 078, ajoute l’empreinte de planification et les reçus immuables des

@@ -1,3 +1,5 @@
+import type { IncomingMessage } from 'node:http';
+
 import { createConnectorControl } from '../preflight/activation.js';
 import { createConnectorControlHttpHandler } from '../preflight/activation-http.js';
 import {
@@ -27,6 +29,7 @@ import { createAdminSponsorshipRecordsHttpHandler } from '../admin-sponsorship-r
 import {
   allowedSponsorFeedStatuses,
   allowedSponsorshipReviewStatuses,
+  listAdminPublicationCandidates,
   listAdminSponsorships
 } from '../fund-contributions.repository.js';
 import { requestSponsorshipInformation } from '../sponsorship-information.service.js';
@@ -50,6 +53,20 @@ export interface AdminSponsorshipPreparationBindings {
   readonly handleConnectorControl: HttpHandler;
   readonly handlePreflightRepair: HttpHandler;
   readonly handleAdminSponsorshipRecordsRequest: AdminHttpHandlers['handleAdminSponsorshipRecordsRequest'];
+}
+
+/** The server launch guard is the authority for the disposable stack. */
+export function canUseSandboxPreparation(
+  context: AdminHttpCompositionContext,
+  request: IncomingMessage
+): boolean {
+  return (
+    context.sandboxFlowEnabled === true &&
+    !context.isProduction &&
+    (context.adminIdentity
+      ? context.adminIdentity.identity(request)?.role === 'owner'
+      : context.resolveAdminAuthorization(request)?.source === 'session')
+  );
 }
 
 /** Bind preflight, preparation and sponsorship-record routes as one route family. */
@@ -127,6 +144,8 @@ export function createAdminSponsorshipPreparationComposition(
       isValidUuid,
       allowedSponsorshipReviewStatuses,
       allowedSponsorFeedStatuses,
+      listAdminPublicationCandidates: (query) =>
+        listAdminPublicationCandidates(dbPool, query),
       listAdminSponsorships: (query) => listAdminSponsorships(dbPool, query),
       getSponsorshipProgress: (id) => getSponsorshipProgress(dbPool, id),
       requestSponsorshipInformation: (input, actor) =>
@@ -229,6 +248,8 @@ export function createAdminSponsorshipPreparationComposition(
   const handlePreflightWorkSessionsRequest =
     createAdminPreflightWorkSessionsHttpHandler({
       publicBaseOrigin,
+      sandboxWorkshop: (request) =>
+        canUseSandboxPreparation(context, request) ? publicationWorkshop : null,
       ensureAdminAccess,
       getAdminAuditActor,
       readBody,
@@ -260,6 +281,7 @@ export function createAdminSponsorshipPreparationComposition(
   const handlePublicationWorkshopRequest = createPublicationWorkshopHttpHandler(
     {
       publicBaseOrigin,
+      canUseSandbox: (request) => canUseSandboxPreparation(context, request),
       confirmCalendar:
         dbPool && preflightConfig?.enabled && publicationAutomation?.feeds
           ? (input, actor) =>

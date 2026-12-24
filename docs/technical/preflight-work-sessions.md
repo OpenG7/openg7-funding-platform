@@ -52,6 +52,10 @@ Les contrats publics sont dans
 - `POST /api/admin/sponsorships/preparation/service/save-draft` sauvegarde le
   brouillon social existant avec la version attendue du reçu. Lorsqu’une session
   est attachée, sauvegarde, progression et audit partagent la transaction.
+  Dans la [turbine isolée](preflight-examination.md), `proposalVersion` permet
+  de créer le brouillon à partir du texte corrigé d’une proposition courante.
+  Il faut une session active, la révision attendue et un passage observé à
+  jour sans décision en attente. Un brouillon concurrent bloque la création.
 
 Les mutations sont réservées aux opérateurs et propriétaires. L’API dérive
 l’acteur de la session authentifiée et vérifie l’origine; les entrées ne peuvent
@@ -83,7 +87,7 @@ ou d’un changement d’identité.
 
 ## Sauvegarder, poursuivre et terminer
 
-La sauvegarde de contenu social utilise le brouillon privé existant. Elle ne
+La sauvegarde de contenu social enregistre un brouillon privé. Elle ne
 vaut aucune approbation et ne confirme son succès qu’après réponse positive du
 serveur. Un conflit de version conserve la saisie affichée pour permettre sa
 réconciliation; il n’autorise pas un écrasement du nouveau contenu.

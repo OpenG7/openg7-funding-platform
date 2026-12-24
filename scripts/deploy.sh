@@ -128,39 +128,67 @@ if [[ -n "${CURRENT_WEB}" && -n "${CURRENT_API}" && -f backups/deployment-curren
   fi
 fi
 
-if [[ -n "${CURRENT_WEB}" ]]; then
-  docker tag "${CURRENT_WEB}" "${ROLLBACK_WEB_IMAGE}"
-fi
-
-if [[ -n "${CURRENT_API}" ]]; then
-  docker tag "${CURRENT_API}" "${ROLLBACK_API_IMAGE}"
-fi
-if [[ -n "${CURRENT_OPERATIONS}" ]]; then
-  docker tag "${CURRENT_OPERATIONS}" "${ROLLBACK_OPERATIONS_IMAGE}"
-fi
-if [[ -n "${CURRENT_WEB}" && -n "${CURRENT_API}" ]]; then
-  (umask 077; printf '%s\n' "ROLLBACK_OPERATIONS_ENABLED=$([[ -n "${CURRENT_OPERATIONS}" ]] && echo true || echo false)" > backups/deployment-rollback.env.tmp)
-  mv backups/deployment-rollback.env.tmp backups/deployment-rollback.env
-  if [[ -n "${PREVIOUS_REVISION}" ]]; then
-    write_deployment_revision backups/deployment-rollback.revision "${PREVIOUS_REVISION}" "${CURRENT_WEB}" "${CURRENT_API}" "${CURRENT_OPERATIONS}"
-  else
-    (umask 077; printf 'unknown\n' > backups/deployment-rollback.revision)
+save_rollback_snapshot() {
+  if [[ -n "${CURRENT_WEB}" ]]; then
+    docker tag "${CURRENT_WEB}" "${ROLLBACK_WEB_IMAGE}"
   fi
-  ROLLBACK_READY=1
-fi
+
+  if [[ -n "${CURRENT_API}" ]]; then
+    docker tag "${CURRENT_API}" "${ROLLBACK_API_IMAGE}"
+  fi
+  if [[ -n "${CURRENT_OPERATIONS}" ]]; then
+    docker tag "${CURRENT_OPERATIONS}" "${ROLLBACK_OPERATIONS_IMAGE}"
+  fi
+  if [[ -n "${CURRENT_WEB}" && -n "${CURRENT_API}" ]]; then
+    (umask 077; printf '%s\n' "ROLLBACK_OPERATIONS_ENABLED=$([[ -n "${CURRENT_OPERATIONS}" ]] && echo true || echo false)" > backups/deployment-rollback.env.tmp)
+    mv backups/deployment-rollback.env.tmp backups/deployment-rollback.env
+    if [[ -n "${PREVIOUS_REVISION}" ]]; then
+      write_deployment_revision backups/deployment-rollback.revision "${PREVIOUS_REVISION}" "${CURRENT_WEB}" "${CURRENT_API}" "${CURRENT_OPERATIONS}"
+    else
+      (umask 077; printf 'unknown\n' > backups/deployment-rollback.revision)
+    fi
+    ROLLBACK_READY=1
+  fi
+}
 
 if [[ "${NO_BUILD}" -eq 1 ]]; then
   application_services
   compose pull "${APPLICATION_SERVICES[@]}"
-  migrate_database
-  compose up -d --no-build "${APPLICATION_SERVICES[@]}"
 else
   corepack yarn install --immutable
   corepack yarn build
   corepack yarn workspace @openg7/funding-web build
   application_services
   compose build --pull "${APPLICATION_SERVICES[@]}"
-  migrate_database
+fi
+
+same_delivery=false
+if [[ -n "$EXPECTED_REVISION" && "$EXPECTED_REVISION" == "$PREVIOUS_REVISION" ]]; then
+  target_web="$(deployment_image_id "${WEB_IMAGE:-openg7-funding-web:local}")"
+  target_api="$(deployment_image_id "${API_IMAGE:-openg7-funding-api:local}")"
+  target_worker=none
+  if [[ "${FUNDING_OPERATIONS_WATCHER_ENABLED:-false}" == true ]]; then target_worker="$target_api"; fi
+  if [[ "$target_web" == "$previous_web_id" && "$target_api" == "$previous_api_id" && "$target_worker" == "$previous_operations_id" ]]; then
+    same_delivery=true
+  fi
+fi
+if [[ "$same_delivery" == true ]]; then
+  # Never replace the previous stable snapshot with a duplicate of this delivery.
+  PREVIOUS_REVISION=""
+  if [[ -f backups/deployment-rollback.revision ]] && read_rollback_snapshot; then
+    PREVIOUS_REVISION="$SNAPSHOT_REVISION"
+    ROLLBACK_READY=1
+  else
+    echo 'Retry without a verified rollback snapshot. Skipping image cleanup.' >&2
+  fi
+else
+  save_rollback_snapshot
+fi
+
+migrate_database
+if [[ "${NO_BUILD}" -eq 1 ]]; then
+  compose up -d --no-build "${APPLICATION_SERVICES[@]}"
+else
   compose up -d "${APPLICATION_SERVICES[@]}"
 fi
 
@@ -180,3 +208,11 @@ fi
 echo "Deployment succeeded for https://${APP_DOMAIN}"
 
 trap - ERR
+
+# Maintenance must never roll back an already healthy deployment.
+if [[ "$NO_BUILD" == 1 && -n "$EXPECTED_REVISION" && -n "$PREVIOUS_REVISION" ]]; then
+  prune_delivery_images "$EXPECTED_REVISION" "$PREVIOUS_REVISION" || {
+    echo 'Delivery succeeded, local image cleanup incomplete. Check receipts and image IDs.' >&2
+    exit 1
+  }
+fi

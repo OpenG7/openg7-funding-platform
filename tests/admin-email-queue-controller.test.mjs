@@ -74,6 +74,8 @@ const fixture = (t) => {
         return retryResult();
       }
     },
+    current: () => true,
+    canRecover: () => true,
     token: () => 'synthetic-session',
     t: (key) => key,
     confirm: async (text, detail) => {
@@ -494,6 +496,47 @@ for (const status of ['sent', 'sending', 'failed', 'queued'])
     );
   });
 
+for (const status of ['sent', 'failed', 'missing']) {
+  test(`checking one lost retry (${status}) never unlocks other stale messages`, async (t) => {
+    const { controller: c, ports, calls } = fixture(t);
+    const first = message();
+    const other = message({ id: 'synthetic-email-b' });
+    const unknown = message({ id: 'synthetic-email-c', status: 'uncertain' });
+    const list = snapshot(first, { messages: [first, other, unknown] });
+    ports.admin.getEmailQueue = async () => list;
+    await c.loadEmailQueue();
+    ports.admin.retryEmailQueueMessage = async (_, payload) => {
+      calls.retries.push(payload);
+      throw new Error('Lost response');
+    };
+    await c.retryMessage(first);
+    ports.admin.getEmailQueue = async (_, target) => {
+      if (!target) throw new AdminDashboardRequestError(503);
+      assert.equal(target, first.id);
+      return snapshot(first, {
+        messages: status === 'missing' ? [] : [message({ status })]
+      });
+    };
+    await c.loadEmailQueue();
+    await c.retryMessage(first);
+    assert.equal(c.stale(), true);
+    assert.equal(c.state(), 'error');
+    assert.equal(c.canRetry(other), false);
+    assert.equal(c.canReconcile(unknown), false);
+    await c.retryMessage(other);
+    assert.equal(calls.retries.length, status === 'failed' ? 2 : 1);
+    assert.ok(
+      calls.retries.every(
+        (item) => item.requestId === calls.retries[0].requestId
+      )
+    );
+    ports.admin.getEmailQueue = async () => list;
+    await c.loadEmailQueue();
+    assert.equal(c.canRetry(other), true);
+    assert.equal(c.canReconcile(unknown), true);
+  });
+}
+
 test('a missing message cannot resolve an uncertain POST and no retry is sent', async (t) => {
   const { controller: c, ports, calls } = fixture(t);
   ports.admin.retryEmailQueueMessage = async (token, payload) => {
@@ -607,4 +650,71 @@ test('reconciliation requires a non-secret reference and respects cancellation',
   ports.confirm = async () => false;
   await c.reconcileMessage(row, 'not_sent', 'synthetic-case');
   assert.equal(c.retryStateFor(row.id), 'idle');
+});
+
+test('a denied targeted read clears private data but refresh stays on the same message', async (t) => {
+  const { controller, ports, calls } = fixture(t);
+  controller.setTarget(message().id);
+  const read = ports.admin.getEmailQueue;
+  await controller.loadEmailQueue();
+  ports.admin.getEmailQueue = async () => {
+    throw new AdminDashboardRequestError(403);
+  };
+  await controller.loadEmailQueue();
+  assert.equal(controller.queue(), null);
+  assert.equal(controller.targetId(), message().id);
+  ports.admin.getEmailQueue = read;
+  await controller.loadEmailQueue();
+  assert.deepEqual(
+    calls.reads.map((item) => item.target),
+    [message().id, message().id]
+  );
+});
+
+test('loss of permission during confirmation prevents both email mutations', async (t) => {
+  for (const status of ['failed', 'uncertain']) {
+    const { controller, ports, calls } = fixture(t);
+    const row = message({ status });
+    let allowed = true;
+    ports.canRecover = () => allowed;
+    ports.confirm = async () => {
+      allowed = false;
+      return true;
+    };
+    ports.admin.reconcileEmailDelivery = async () =>
+      assert.fail('reconciliation denied');
+    const act = () =>
+      status === 'failed'
+        ? controller.retryMessage(row)
+        : controller.reconcileMessage(row, 'sent', 'synthetic-reference');
+    await act();
+    ports.confirm = async () => assert.fail('reader must not see confirmation');
+    await act();
+    assert.equal(calls.retries.length, 0);
+    assert.equal(controller.retryStateFor(row.id), 'idle');
+  }
+});
+
+test('a failed refresh blocks mutations until a new snapshot succeeds, including a pending refresh', async (t) => {
+  const { controller, ports, calls } = fixture(t);
+  await controller.loadEmailQueue();
+  ports.admin.getEmailQueue = async () => {
+    throw new AdminDashboardRequestError(503);
+  };
+  await controller.loadEmailQueue();
+  assert.equal(controller.stale(), true);
+  assert.equal(
+    controller.canReconcile(message({ status: 'uncertain' })),
+    false
+  );
+  await controller.retryMessage(message());
+  const loading = deferred();
+  ports.admin.getEmailQueue = () => loading.promise;
+  const pending = controller.loadEmailQueue();
+  await controller.retryMessage(message());
+  assert.equal(calls.confirmations.length, 0);
+  assert.equal(calls.retries.length, 0);
+  loading.resolve(snapshot());
+  await pending;
+  assert.equal(controller.canRetry(message()), true);
 });
