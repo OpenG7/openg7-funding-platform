@@ -51,13 +51,42 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
       route.fulfill({
         json: {
           feeds: [{ id: feedId, mode: 'mock' }],
+          deliveries: [
+            {
+              id: 'ready',
+              kind: 'sponsorship',
+              mode: 'mock',
+              status: 'approved',
+              feedId,
+              publicationFormat: 'individual_text',
+              sponsors: [{ name: 'Scheduled partner' }],
+              scheduledAt: '2030-05-11T12:00:00Z',
+              message: 'Prepared'
+            }
+          ],
           queue: {
             scope: 'global',
             offset: 0,
             limit: 200,
-            total: 2,
+            total: 3,
+            evaluatedAt: '2030-05-10T00:00:00Z',
             hasMore: false,
-            entries,
+            entries: [
+              ...entries.map((entry) => ({
+                ...entry,
+                simulation: {
+                  reservedAt: '2030-05-09T00:00:00Z',
+                  text: 'Approved copy'
+                }
+              })),
+              {
+                ...entries[0],
+                draftId: 'single',
+                name: 'Individual partner',
+                feedId: 'openg7:linkedin',
+                publicationFormat: 'individual_text'
+              }
+            ],
             collectivePlans: [{ feedId, publicationFormat, members }]
           }
         }
@@ -108,7 +137,25 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
     }
   );
   await page.goto(path);
+  const cards = page.locator('[data-og7="queue-card"]');
+  await page.locator('[data-og7="engine-publications"]').click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Individual partner');
+  await page
+    .getByRole('button', { name: 'Envoi autorisé (1)', exact: true })
+    .click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Scheduled partner');
+  await page.keyboard.press('Escape');
   await page.locator('[data-og7="engine-groups"]').click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Créneau expiré');
+  await cards.first().locator('summary').click();
+  await expect(cards.first().locator('.copy')).toBeVisible();
+  await page.getByRole('button', { name: 'LinkedIn (0)', exact: true }).click();
+  await expect(cards).toHaveCount(0);
+  await page.getByRole('button', { name: 'Facebook (2)', exact: true }).click();
+  await expect(cards).toHaveCount(2);
   await page.locator('[data-og7="optimize-collectives"]').click();
   const partners = page.locator('[data-og7="collective-partner"]');
   await expect(partners).toHaveCount(2);

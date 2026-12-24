@@ -42,6 +42,7 @@ import type { Db, Source } from './sources.js';
 export const PREPARATION_QUEUE_PAGE_SIZE = 200;
 
 interface QueueRow extends Source {
+  reserved_at: Date | null;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
   minimum_participants: number;
   name: string;
@@ -251,6 +252,9 @@ export async function preparationQueue(
         SELECT d.id,d.contribution_id,d.obligation_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
            ${preparationFormatSql()} AS publication_format,
            ${preparationMinimumParticipantsSql()} AS minimum_participants,
+           (SELECT slot.starts_at FROM calendar_ai_reservations reservation JOIN publication_slots slot ON slot.id=reservation.slot_id
+            WHERE reservation.obligation_id=d.obligation_id AND reservation.contribution_id=d.contribution_id AND slot.status<>'cancelled'
+            ORDER BY reservation.created_at DESC LIMIT 1) AS reserved_at,
            COALESCE(c.sponsor_company_name,'') AS name,d.created_at,d.created_at::text AS created_at_key,d.scheduled_at,d.batch_id,d.slot_id,d.status,
            delivery.id AS delivery_id,delivery.status AS delivery_status,delivery.message AS delivery_message,
            b.capacity AS batch_capacity,${batchSourcesSql('d.batch_id')} AS batch_sources,
@@ -311,7 +315,25 @@ export async function preparationQueue(
         result.total >= offset &&
         result.entries.length < PREPARATION_QUEUE_PAGE_SIZE
       ) {
-        result.entries.push(entry);
+        result.entries.push(
+          feed?.mode === 'mock'
+            ? {
+                ...entry,
+                simulation: {
+                  reservedAt: row.reserved_at?.toISOString() ?? null,
+                  obligationId: row.obligation_id,
+                  ...(row.moderation_allowed &&
+                  ['approved', 'scheduled'].includes(row.status)
+                    ? {
+                        text: [row.title, row.body, row.disclosure_text]
+                          .filter(Boolean)
+                          .join('\n\n')
+                      }
+                    : {})
+                }
+              }
+            : entry
+        );
         if (
           feed?.mode === 'mock' &&
           lane === 'collective' &&

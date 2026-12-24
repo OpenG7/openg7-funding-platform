@@ -756,7 +756,18 @@ test(
           ).size,
           8
         );
-        assert.equal((await snapshot()).collectivePlans, undefined);
+        assert.ok(
+          queue.entries.every(
+            (entry) =>
+              entry.simulation?.obligationId &&
+              entry.simulation.reservedAt === null
+          )
+        );
+        const nonMock = await snapshot();
+        assert.equal(nonMock.collectivePlans, undefined);
+        assert.ok(
+          nonMock.entries.every((entry) => entry.simulation === undefined)
+        );
         assert.deepEqual(await drafts(), before);
         assert.equal((await jobs()).length, 0);
       }

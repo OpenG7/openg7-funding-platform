@@ -382,7 +382,14 @@ programmation habituelle. Un collectif exige un accord pour chacun de ses membre
 Une modification manuelle du rendu ou un changement de créneau nécessite une
 nouvelle décision. Les anciennes réservations ne sont pas converties.
 
-Dans la salle des moteurs, ouvrez **Regroupements → Optimiser la file** avec
+Dans la salle des moteurs, **Individuelles** et **Regroupements** affichent
+les cartes de la file simulée. Les filtres comptent les cartes de la page
+courante. La première page inclut aussi les envois autorisés retournés par
+le serveur, à raison d’une carte par envoi. **Actualiser** relit la file.
+Un créneau expiré peut aussi figurer parmi les attentes de partenaires.
+**Examiner les créneaux** ouvre le calendrier de la prestation ou du lot.
+
+Ouvrez **Regroupements → Optimiser la file** avec
 un compte propriétaire, sans filtre de dossier. La lecture propose des lots
 de partenaires distincts par destination et format selon la capacité et la
 longueur des textes. Les suggestions portent sur la page courante de la file

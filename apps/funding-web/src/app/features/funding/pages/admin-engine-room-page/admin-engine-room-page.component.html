@@ -458,8 +458,10 @@
                   <p>{{ t('partialShort') }}</p>
                 }
                 <p>{{ ct('assembly.countHelp') }}</p>
-                @if (lane.id === 'groups' && canOptimize()) {
-                  <openg7-engine-collective-plans />
+                @if (canOptimize()) {
+                  @for (active of [lane.lane]; track active) {
+                    <openg7-engine-collective-plans [lane]="active" />
+                  }
                 }
               } @else {
                 <p>

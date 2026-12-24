@@ -221,6 +221,12 @@ export type PublicationPreparationReason =
   | 'MODERATION_REVIEW_REQUIRED'
   | 'AWAITING_APPROVAL';
 export interface PublicationPreparationEntry {
+  /** Private simulation preview. A previous reservation does not authorize a new slot. */
+  readonly simulation?: {
+    readonly text?: string;
+    readonly reservedAt: string | null;
+    readonly obligationId?: string;
+  };
   readonly minimumParticipants?: number;
   draftId: string;
   sponsorshipId: string;
