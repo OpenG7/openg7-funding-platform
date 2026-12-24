@@ -608,6 +608,16 @@ export class FundingAdminService {
     return this.sponsorshipsClient.approveSponsorshipPreparation(payload);
   }
 
+  openSandboxEvents(signal: AbortSignal): Promise<Response> {
+    return this.session.requestAdmin('/admin/sandbox-events', {
+      auth: 'saved',
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+      headers: { Accept: 'text/event-stream' }
+    });
+  }
+
   getPaymentJourney(
     contributionId: string
   ): Promise<import('@openg7/funding-core').AdminPaymentJourneyResponse> {

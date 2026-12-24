@@ -255,12 +255,14 @@ Le dépôt choisi doit contenir son `package.json` OpenG7 Preflight et son `Dock
 Le lanceur construit ce checkout
 sans le modifier et ajoute API, worker, identité signée locale et PostgreSQL privé
 Preflight au même projet.
-Le relais Funding `preflight-connector` est démarré avec le transport éditorial
-unifié, en pause (`PREFLIGHT_ENABLED=false`, `PREFLIGHT_CONTROL_ENABLED=true`).
-Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire choisit
-**Activer le connecteur**, puis confirme. Le serveur vérifie le signal du relais
-et l’accès OAuth avant d’enregistrer la décision auditée. Les approbations et les publications simulées
-restent des décisions explicites dans leurs écrans propriétaires. Le mode sans
+Le relais Funding `preflight-connector` démarre avec le transport éditorial
+unifié activé par défaut (`PREFLIGHT_ENABLED=true`, `PREFLIGHT_CONTROL_ENABLED=true`).
+Une décision déjà enregistrée dans la base du profil reste prioritaire.
+Dans **Salle des moteurs → Preflight → Connecteur**, le propriétaire peut
+suspendre ou réactiver le connecteur avec confirmation. Le serveur vérifie
+le signal du relais et l’accès OAuth lors de l’activation et audite la décision.
+Les approbations et les publications simulées restent des décisions explicites
+dans leurs écrans propriétaires. Le mode sans
 Preflight indique cette limite; il ne prétend pas que la préparation IA a fonctionné.
 
 Le même lancement ouvre automatiquement un agent runtime sur l’hôte, limité aux
@@ -296,6 +298,35 @@ ce dernier restent appliqués. Aucun repli vers un autre daemon n’est effectu�
 `yarn sandbox:admin --verify --preflight-root C:/GitHub/openg7-preflight` ajoute
 les contrôles de santé Preflight à la même recette navigateur. La recette confirme
 les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
+
+### Suivi du dossier
+
+Dans la sandbox avec Preflight, **En direct** indique que le flux authentifié
+`GET /api/admin/sandbox-events` est ouvert. Nginx relaie ce chemin SSE à Traefik
+sur le réseau interne, sans port publié supplémentaire. Le navigateur relit son
+dossier avec ses droits habituels après le signal générique `changed`. Le flux
+ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
+
+Après les migrations applicatives, le lanceur installe les déclencheurs de
+[suivi des dossiers](../../tests/sandbox/001_stream.sql) et de
+[l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql)
+uniquement dans PostgreSQL `acceptance`. PostgreSQL signale les écritures
+validées des tables suivies, y compris celles des workers et du connecteur
+Preflight. Les panneaux de médias et de publication sont relus même si le
+résumé du paiement reste identique.
+Les onglets partagent une connexion `LISTEN` par processus API.
+Les notifications et les réponses HTTP d’écriture réussies sont regroupées
+sur 100 ms. Le flux accepte 32 connexions simultanées par processus.
+
+Chaque ouverture (`ready`) relit le dossier. Le renouvellement (`renew`) après
+20 secondes vérifie les droits et rattrape les changements manqués. En cas de
+coupure ou sans Preflight, **Actualisation périodique** indique une lecture
+toutes les cinq secondes. Masquer l’onglet suspend le suivi. **Actualiser**
+reste disponible.
+
+La recette `yarn 6 --verify` mesure dans deux onglets le délai entre
+l’horodatage d’envoi SMTP simulé et la relecture de son état après notification.
+Le seuil local est d’une seconde et suppose des horloges hôte et Docker alignées.
 
 ### Parcours guidé et bilan de la commande
 

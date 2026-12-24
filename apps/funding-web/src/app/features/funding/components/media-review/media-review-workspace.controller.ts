@@ -192,6 +192,8 @@ export class MediaReviewWorkspaceController {
   private contributionId = '';
   private generation = 0;
   private readGeneration = 0;
+  private refreshing = false;
+  private refreshQueued = false;
   private disposed = false;
 
   constructor(private readonly ports: MediaReviewPorts) {}
@@ -200,6 +202,8 @@ export class MediaReviewWorkspaceController {
     if (contributionId === this.contributionId) return;
     this.generation++;
     this.readGeneration++;
+    this.refreshing = false;
+    this.refreshQueued = false;
     this.contributionId = contributionId;
     this.data.set(null);
     this.selectedIds.set([]);
@@ -232,12 +236,38 @@ export class MediaReviewWorkspaceController {
     );
   }
 
-  async load(): Promise<void> {
+  /** Keep a confirmed workspace visible while checking the same scope. */
+  async refreshInBackground(): Promise<void> {
+    if (this.refreshing) {
+      this.refreshQueued = true;
+      return;
+    }
+    const generation = this.generation;
+    this.refreshing = true;
+    try {
+      do {
+        this.refreshQueued = false;
+        if (this.loading() || this.busy() || !this.data()) return;
+        await this.readWorkspace(true);
+      } while (this.current(generation) && this.refreshQueued);
+    } finally {
+      if (this.current(generation)) this.refreshing = false;
+    }
+  }
+
+  load(): Promise<void> {
+    return this.readWorkspace(false);
+  }
+
+  private async readWorkspace(background: boolean): Promise<void> {
     if (!this.contributionId || this.disposed) return;
     const generation = this.generation,
       read = ++this.readGeneration;
-    this.loading.set(true);
-    this.error.set('');
+    const previous = this.data();
+    if (!background) {
+      this.loading.set(true);
+      this.error.set('');
+    }
     try {
       const data = await this.ports.admin.mediaWorkspace(this.contributionId);
       if (!this.current(generation) || read !== this.readGeneration) return;
@@ -250,6 +280,12 @@ export class MediaReviewWorkspaceController {
         this.data.set(null);
         this.selectedIds.set([]);
         throw new Error('Media workspace scope mismatch.');
+      }
+      if (background) {
+        if (this.busy() || this.data() !== previous) return;
+        if (this.error() === 'loadFailed') this.error.set('');
+        // Assignments and write permissions can change independently of revision.
+        if (JSON.stringify(previous) === JSON.stringify(data)) return;
       }
       this.data.set(data);
       this.selectedIds.update((ids) =>

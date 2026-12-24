@@ -134,6 +134,7 @@ export class AdminSandboxService {
         this.accepted.set(false);
         this.error.set(false);
         this.busy.set(false);
+        this.reading = undefined;
         this.tracking.set(false);
         this.trackingFailure.set(null);
         this.observedAt.set(null);
@@ -389,6 +390,7 @@ export class AdminSandboxService {
     const result = await this.admin.getPaymentJourney(contributionId);
     this.assertSession(session);
     if (
+      this.pending() !== attempt ||
       result.status !== 'ok' ||
       result.journey?.contributionId !== contributionId ||
       result.journey.paymentStatus !== 'paid' ||
@@ -407,26 +409,61 @@ export class AdminSandboxService {
   }
 
   /** Read-only live supervision; never repeats Checkout or a provider command. */
-  async refreshJourney(): Promise<void> {
-    const attempt = this.pending();
-    const current = this.journey();
-    if (
-      !this.available() ||
-      !attempt ||
-      !current ||
-      this.busy() ||
-      this.tracking()
-    )
-      return;
+  private reading?: Promise<void>;
+  private queued = false;
+
+  /** Only a user-initiated refresh locks the footer. */
+  async refreshManually(): Promise<void> {
+    if (this.tracking() || this.busy() || !this.journey()) return;
     const session = this.sessionKey();
     this.tracking.set(true);
+    try {
+      await this.refreshJourney();
+    } finally {
+      if (session === this.sessionKey()) this.tracking.set(false);
+    }
+  }
+
+  async refreshJourney(): Promise<void> {
+    if (this.reading) {
+      this.queued = true;
+      return this.reading;
+    }
+    const session = this.sessionKey();
+    const attempt = this.pending();
+    const read = async () => {
+      do {
+        this.queued = false;
+        await this.refreshOnce();
+      } while (
+        this.queued &&
+        session === this.sessionKey() &&
+        this.pending() === attempt
+      );
+    };
+    const reading = read().finally(() => {
+      if (this.reading === reading) this.reading = undefined;
+    });
+    this.reading = reading;
+    return reading;
+  }
+
+  private async refreshOnce(): Promise<void> {
+    const attempt = this.pending();
+    const current = this.journey();
+    if (!this.available() || !attempt || !current || this.busy()) return;
+    const session = this.sessionKey();
     try {
       const journey = await this.readJourney(
         current.contributionId,
         attempt,
         session
       );
-      if (this.pending() === attempt) this.journeyState.set(journey);
+      if (
+        this.pending() === attempt &&
+        JSON.stringify(current) !== JSON.stringify(journey)
+      )
+        this.journeyState.set(journey);
     } catch (error) {
       if (session === this.sessionKey() && this.pending() === attempt)
         this.trackingFailure.set(
@@ -438,8 +475,6 @@ export class AdminSandboxService {
             ? 'temporary'
             : 'invalid'
         );
-    } finally {
-      if (session === this.sessionKey()) this.tracking.set(false);
     }
   }
 
@@ -478,6 +513,8 @@ export class AdminSandboxService {
       this.error.set(true);
       return;
     }
+    this.reading = undefined;
+    this.queued = false;
     this.pending.set(null);
     this.journeyState.set(null);
     this.accepted.set(false);

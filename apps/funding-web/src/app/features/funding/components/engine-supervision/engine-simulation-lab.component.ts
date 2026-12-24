@@ -10,6 +10,8 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
+  untracked,
   inject,
   input,
   linkedSignal,
@@ -26,6 +28,10 @@ import type {
 import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import {
+  watchSandbox,
+  type SandboxSync
+} from '../../services/sandbox-events.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminStatusLightComponent } from '../admin-ui/admin-status-light.component.js';
@@ -77,6 +83,7 @@ export class EngineSimulationLabComponent {
   readonly engineSnapshot = input<EngineRoomSnapshot | null>(null);
   readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
+  readonly syncState = signal<SandboxSync>('connecting');
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);
   private readonly i18n = inject(FundingI18nService);
@@ -528,18 +535,37 @@ export class EngineSimulationLabComponent {
     });
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
-      const refresh = () => {
-        if (this.document.visibilityState !== 'hidden') {
-          void this.sandbox.refreshJourney();
-          void this.flow.advance();
-        }
+      const visible = signal(this.document.visibilityState !== 'hidden');
+      const id = computed(() => this.sandbox.journey()?.contributionId);
+      const visibility = () => {
+        visible.set(this.document.visibilityState !== 'hidden');
+        if (visible()) void this.flow.advance();
       };
-      refresh();
-      const timer = setInterval(refresh, 5000);
-      this.document.addEventListener('visibilitychange', refresh);
+      effect(
+        (cleanup) => {
+          if (!visible() || !this.sandbox.available() || !id()) return;
+          this.admin.sessionGeneration();
+          cleanup(
+            untracked(() =>
+              watchSandbox(
+                (signal) => this.admin.openSandboxEvents(signal),
+                () => void this.sandbox.refreshJourney(),
+                (state) => this.syncState.set(state)
+              )
+            )
+          );
+        },
+        { injector: this.injector }
+      );
+      // Only the guide's own clock and explicit actions may drive its commands.
+      visibility();
+      const timer = setInterval(() => {
+        if (visible()) void this.flow.advance();
+      }, 5000);
+      this.document.addEventListener('visibilitychange', visibility);
       destroy.onDestroy(() => {
         clearInterval(timer);
-        this.document.removeEventListener('visibilitychange', refresh);
+        this.document.removeEventListener('visibilitychange', visibility);
       });
     });
   }

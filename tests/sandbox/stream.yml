@@ -1,0 +1,13 @@
+http:
+  routers:
+    sandbox-events:
+      entryPoints: [stream]
+      rule: Path(`/api/admin/sandbox-events`)
+      service: sandbox-api
+  services:
+    sandbox-api:
+      loadBalancer:
+        servers:
+          - url: http://api:3334
+        responseForwarding:
+          flushInterval: -1ms

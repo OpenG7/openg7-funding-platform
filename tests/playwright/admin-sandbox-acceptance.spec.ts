@@ -75,6 +75,54 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   );
   await expect(hook(page, 'sandbox-payment-amount')).toHaveValue('25');
   await hook(page, 'sandbox-payment-accept').check();
+  // Only the Preflight stack provides the isolated stream. Both tabs share
+  // the real OIDC cookie. No timer or test request drives the SMTP worker.
+  const observer =
+    process.env.OPENG7_PREFLIGHT_ACCEPTANCE === '1'
+      ? await page.context().newPage()
+      : null;
+  if (observer) {
+    await observer.goto(origin + '/health');
+    await Promise.all(
+      [page, observer].map((tab) =>
+        tab.evaluate(
+          () =>
+            new Promise<void>((resolve, reject) => {
+              const events = new EventSource('/api/admin/sandbox-events');
+              events.onerror = () => {
+                events.close();
+                reject(new Error('Sandbox SSE unavailable'));
+              };
+              events.onmessage = async ({ data }) => {
+                if (data === 'ready') resolve();
+                if (data !== 'changed') return;
+                const response = await fetch('/api/admin/email-queue', {
+                  cache: 'no-store'
+                });
+                if (!response.ok) return;
+                const queue =
+                  (await response.json()) as AdminEmailQueueResponse;
+                const sent = queue.messages.find(
+                  (message) =>
+                    message.template_key === 'admin_contribution_received' &&
+                    message.status === 'sent'
+                );
+                if (
+                  sent?.sent_at &&
+                  !document.documentElement.dataset.workerMs
+                ) {
+                  document.documentElement.dataset.workerMs = String(
+                    Date.now() - Date.parse(sent.sent_at)
+                  );
+                  events.close();
+                }
+              };
+            })
+        )
+      )
+    );
+    await page.bringToFront();
+  }
   const checkout = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/checkout-sessions' &&
@@ -149,6 +197,26 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
       { timeout: 15000 }
     )
     .toBe('sent');
+  if (observer) {
+    const latencies = await Promise.all(
+      [page, observer].map(async (tab) => {
+        await tab.waitForFunction(
+          () => !!document.documentElement.dataset.workerMs,
+          undefined,
+          { timeout: 5000 }
+        );
+        return tab.evaluate(() =>
+          Number(document.documentElement.dataset.workerMs)
+        );
+      })
+    );
+    console.log('Sandbox SMTP to browser (ms)', latencies.join(', '));
+    await observer.close();
+    for (const latency of latencies) {
+      expect(latency).toBeGreaterThanOrEqual(0);
+      expect(latency).toBeLessThan(1000);
+    }
+  }
   const queuedResponse = await page.request.get('/api/admin/email-queue');
   expect(queuedResponse.status()).toBe(200);
   const queued = (await queuedResponse.json()) as AdminEmailQueueResponse;
@@ -324,6 +392,10 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
     'data-contribution-id'
   ))!;
   expect(companyId).not.toBe(id);
+  if (process.env.OPENG7_PREFLIGHT_ACCEPTANCE === '1')
+    await expect(page.locator('[data-og7="simulation-sync"]')).toHaveText(
+      'Live'
+    );
   const company = (await contributions()).contributions.find(
     (row) => row.id === companyId
   )!;

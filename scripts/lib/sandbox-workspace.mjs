@@ -239,6 +239,7 @@ export async function healthyWorkspace(project, port, preflight, readDocker) {
     'web-oidc',
     ...(preflight
       ? [
+          'sandbox-stream',
           'postgres-preflight',
           'preflight-api',
           'preflight-worker',

@@ -552,8 +552,9 @@
       "sync": {
         "offline": "Sandbox unavailable",
         "error": "Synchronization unavailable",
-        "reading": "Reading the server…",
-        "auto": "Synchronization · every 5 seconds"
+        "connecting": "Connecting…",
+        "live": "Live",
+        "fallback": "Periodic updates"
       }
     },
     "profile": {

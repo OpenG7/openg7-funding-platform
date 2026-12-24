@@ -749,6 +749,11 @@ test('sandbox nginx preserves production routes while adding no-store same-origi
     'utf8'
   );
   const configured = sandboxNginxConfiguration(source, { oidc: true });
+  assert.ok(!configured.includes('sandbox-stream'));
+  const live = sandboxNginxConfiguration(source, { oidc: true, stream: true });
+  assert.ok(live.includes('location = /api/admin/sandbox-events {'));
+  assert.ok(live.includes('proxy_buffering off;'));
+  assert.ok(live.includes('proxy_pass http://sandbox-stream:8080;'));
   assert.ok(configured.includes('location = /openg7-sandbox.json {'));
   assert.ok(configured.includes('try_files /openg7-sandbox.json =404;'));
   assert.ok(configured.includes('location ^~ /__sandbox/stripe/ {'));
