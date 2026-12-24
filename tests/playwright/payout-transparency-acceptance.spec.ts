@@ -50,7 +50,9 @@ test('250 CAD company: late fees, repeated and failed payouts, replacement and c
   const get = async <T>(url: string, admin = false): Promise<T> => {
     const response = await request.get(
       url,
-      admin ? { headers: await adminSessionHeaders(request) } : {}
+      admin
+        ? { headers: await adminSessionHeaders(request) }
+        : { maxRetries: url.startsWith(stub + '/') ? 1 : 0 }
     );
     expect(response.ok(), url).toBe(true);
     return response.json();
