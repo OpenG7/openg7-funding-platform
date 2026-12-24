@@ -170,7 +170,10 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
       [JSON.stringify([{ contribution_id: id }])]
     )
   ).toEqual([{ count: 0 }]);
-  await fixture.screenshot({ path: info.outputPath('fixture-receipt.png') });
+  // Reconciliation closes the form once the confirmed profile is complete.
+  const profile = page.locator('[data-og7="profile-step"]');
+  await expect(profile).toHaveAttribute('data-profile-state', 'complete');
+  await profile.screenshot({ path: info.outputPath('fixture-receipt.png') });
   // A separate scenario with user-supplied media must preserve their IDs and bytes.
   await page
     .locator('[data-og7="simulation-footer"] [data-og7="sandbox-payment-new"]')

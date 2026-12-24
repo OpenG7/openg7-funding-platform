@@ -552,8 +552,9 @@
       "sync": {
         "offline": "Bac à sable non disponible",
         "error": "Synchronisation impossible",
-        "reading": "Lecture du serveur…",
-        "auto": "Synchronisation · toutes les 5 secondes"
+        "connecting": "Connexion…",
+        "live": "En direct",
+        "fallback": "Actualisation périodique"
       }
     },
     "profile": {

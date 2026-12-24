@@ -204,6 +204,10 @@ export interface AdminHttpCompositionContext
 // The dispatcher owns global precedence and interleaves named public/admin ports
 // in the historical order. It requires no runtime constructors or environment.
 export interface HttpDispatcherContext {
+  readonly sandboxEvents?: (
+    request: ApiRequest,
+    response: ApiResponse
+  ) => boolean;
   readonly transport: Pick<
     ReturnType<typeof createHttpTransport>,
     'writeOptions' | 'writeJson' | 'writeText'

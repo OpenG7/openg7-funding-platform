@@ -407,12 +407,28 @@ export function sandboxComposeArgs({
 }
 
 /** The proxy stays on the sandbox origin; no browser CORS exception is needed. */
-export function sandboxNginxConfiguration(source, { oidc = false } = {}) {
+export function sandboxNginxConfiguration(
+  source,
+  { oidc = false, stream = false } = {}
+) {
   if (
     !source.includes('proxy_pass http://api:3333;') ||
     !source.includes('  location = /health {')
   )
     throw new Error('Missing sandbox proxy insertion point.');
+  const events =
+    oidc && stream
+      ? `  location = /api/admin/sandbox-events {
+    access_log off;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_pass http://sandbox-stream:8080;
+  }
+
+`
+      : '';
   const proxy = `  location = /openg7-sandbox.json {
     default_type application/json;
     add_header Cache-Control "no-store" always;
@@ -440,7 +456,7 @@ export function sandboxNginxConfiguration(source, { oidc = false } = {}) {
     : source;
   return configured.replace(
     '  location = /health {',
-    proxy + '  location = /health {'
+    events + proxy + '  location = /health {'
   );
 }
 

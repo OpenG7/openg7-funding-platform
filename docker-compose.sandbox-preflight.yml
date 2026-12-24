@@ -1,5 +1,27 @@
 # Extends sandbox ownership checks to the optional, disposable Preflight services.
 services:
+  web-oidc:
+    depends_on:
+      sandbox-stream: { condition: service_healthy }
+  sandbox-stream:
+    image: traefik:v3.7.13
+    labels:
+      org.openg7.admin-sandbox: 'true'
+    networks: [edge]
+    command:
+      - --entrypoints.stream.address=:8080
+      - --providers.file.filename=/etc/traefik/stream.yml
+      - --ping.entrypoint=stream
+      - --ping=true
+      - --global.sendanonymoususage=false
+      - --global.checknewversion=false
+    volumes:
+      - ./tests/sandbox/stream.yml:/etc/traefik/stream.yml:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8080/ping]
+      interval: 2s
+      timeout: 3s
+      retries: 15
   api:
     extra_hosts:
       - host.docker.internal:host-gateway

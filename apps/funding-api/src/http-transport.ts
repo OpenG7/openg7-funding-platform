@@ -167,6 +167,7 @@ export const createHttpTransport = ({
   };
 
   return {
+    writeResponseHeaders,
     writeJson,
     writeText,
     writeCsv,

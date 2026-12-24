@@ -43,7 +43,7 @@ test('guided sandbox recipe follows the order after one schedule approval for tw
   );
   expect(connectorBefore.ok()).toBe(true);
   expect(await connectorBefore.json()).toMatchObject({
-    enabled: false,
+    enabled: true,
     canChange: true,
     blockers: []
   });
@@ -52,11 +52,17 @@ test('guided sandbox recipe follows the order after one schedule approval for tw
     .locator('[data-og7="engine-configuration-node"][data-og7-id="connector"]')
     .click();
   const connectorDialog = page.getByRole('dialog');
-  await connectorDialog.locator('[data-og7="connector-toggle"]').click();
-  await connectorDialog.locator('[data-og7="connector-confirm"]').click();
-  await expect(
-    connectorDialog.locator('[data-og7="connector-control-status"]')
-  ).toHaveAttribute('data-state', 'enabled');
+  const connectorState = connectorDialog.locator(
+    '[data-og7="connector-control-status"]'
+  );
+  await expect(connectorState).toHaveAttribute('data-state', 'enabled');
+  // The isolated Compose profile starts enabled. Exercise both explicit
+  // owner decisions before running the simulated preparation.
+  for (const expected of ['disabled', 'enabled']) {
+    await connectorDialog.locator('[data-og7="connector-toggle"]').click();
+    await connectorDialog.locator('[data-og7="connector-confirm"]').click();
+    await expect(connectorState).toHaveAttribute('data-state', expected);
+  }
   await page.goto('/admin/fundraiser/engine-room');
   await page.locator('[data-og7="engine-simulation"]').click();
   const lab = page.locator('[data-og7="simulation-lab"]');
@@ -141,37 +147,60 @@ test('guided sandbox recipe follows the order after one schedule approval for tw
   await expect(state).toHaveAttribute('data-state', 'adoption', {
     timeout: 120000
   });
-  const workshop = await get<PublicationWorkshopState>(
-    '/api/admin/sponsorships/publication-workshop?contributionId=' + id
-  );
-  expect(workshop.proposal?.provenance).toMatchObject({
-    provider: 'mock',
-    simulated: true
-  });
-  expect(workshop.proposal?.adoptedAt).toBeNull();
-  expect(workshop.proposal?.editorialPreparation.publicationAuthorized).toBe(
-    false
-  );
-  expect((await native()).deliveries).toEqual([]);
-  const panel = lab.locator('[data-og7="publication-workshop"]');
-  await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(
-    workshop.proposal!.editorialPreparation.variants.length
-  );
-  await panel.locator('[data-og7="workshop-adopt"]').click();
-  await page.locator('[data-og7="confirm-action"]').click();
-  await expect
-    .poll(async () => {
-      const data = await get<PublicationWorkshopState>(
-        '/api/admin/sponsorships/publication-workshop?contributionId=' + id
-      );
-      return data.history.some((proposal) => !!proposal.adoptedAt);
-    })
-    .toBe(true);
+  const adoptCurrent = async (previousId?: string) => {
+    const workshop = await get<PublicationWorkshopState>(
+      '/api/admin/sponsorships/publication-workshop?contributionId=' + id
+    );
+    expect(workshop.proposal?.id).not.toBe(previousId);
+    expect(workshop.proposal?.provenance).toMatchObject({
+      provider: 'mock',
+      simulated: true
+    });
+    expect(workshop.proposal?.adoptedAt).toBeNull();
+    expect(workshop.proposal?.editorialPreparation.publicationAuthorized).toBe(
+      false
+    );
+    expect((await native()).deliveries).toEqual([]);
+    const panel = lab.locator('[data-og7="publication-workshop"]');
+    await expect(panel.locator('[data-og7="workshop-variant"]')).toHaveCount(
+      workshop.proposal!.editorialPreparation.variants.length
+    );
+    await panel.locator('[data-og7="workshop-adopt"]').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect
+      .poll(async () => {
+        const data = await get<PublicationWorkshopState>(
+          '/api/admin/sponsorships/publication-workshop?contributionId=' + id
+        );
+        return data.history.some(
+          (proposal) =>
+            proposal.id === workshop.proposal?.id && !!proposal.adoptedAt
+        );
+      })
+      .toBe(true);
+    return workshop;
+  };
+  let workshop = await adoptCurrent();
   // Adopting changed source text never replaces the native source-content review.
   await expect(state).toHaveAttribute('data-state', 'review', {
     timeout: 30000
   });
   await reviewSource();
+  // The connector may prepare a distinct proposal for the revised source.
+  // Require its own mock provenance and explicit adoption, never replay the first.
+  await expect(state).toHaveAttribute('data-state', /^(adoption|calendar)$/, {
+    timeout: 120000
+  });
+  if ((await state.getAttribute('data-state')) === 'adoption') {
+    workshop = await adoptCurrent(workshop.proposal!.id);
+    await expect(state).toHaveAttribute(
+      'data-state',
+      /^(review|calendar|calendar_waiting)$/,
+      { timeout: 30000 }
+    );
+    if ((await state.getAttribute('data-state')) === 'review')
+      await reviewSource();
+  }
   await expect(state).toHaveAttribute('data-state', 'calendar', {
     timeout: 120000
   });

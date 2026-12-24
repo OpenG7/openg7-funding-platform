@@ -655,6 +655,51 @@ for (const locale of ['fr-CA', 'en'])
         }
         if (scenario === 'inline-blocked') {
           await expect(button).toBeDisabled();
+          const shortcut = lab.locator(
+            '[data-og7="sandbox-media-approve-all"]'
+          );
+          const hint = review.getByRole('status');
+          await expect(hint).toBeVisible();
+          await expect(shortcut).toBeEnabled();
+          const plansBefore = mediaPlans;
+          const workspaceUrl = '**/api/admin/sponsorships/media/workspace?*';
+          let release!: () => void;
+          const hold = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route(
+            workspaceUrl,
+            async (route) => {
+              await hold;
+              await route.fallback();
+            },
+            { times: 1 }
+          );
+          await shortcut.focus();
+          const originalHint = await hint.elementHandle();
+          const requestStarted = page.waitForRequest(workspaceUrl);
+          const read = page.waitForResponse(workspaceUrl);
+          try {
+            await page
+              .locator('[data-og7="simulation-refresh"]')
+              .evaluate((el: HTMLButtonElement) => el.click());
+            await requestStarted;
+            await page.evaluate(
+              () =>
+                new Promise<void>((resolve) =>
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => resolve())
+                  )
+                )
+            );
+            await expect(shortcut).toBeEnabled();
+            await expect(shortcut).toBeFocused();
+            expect(await originalHint?.isVisible()).toBe(true);
+          } finally {
+            release();
+          }
+          await read;
+          expect(mediaPlans).toBe(plansBefore);
           approved = true;
           await page.locator('[data-og7="simulation-refresh"]').click();
           await expect(button).toBeEnabled();
@@ -1524,6 +1569,41 @@ for (const locale of ['fr-CA', 'en']) {
       page
     }, info) => {
       const { writes } = await engineRoomFixture(page);
+      await page.route('**/api/admin/sandbox-events', (route) =>
+        route.fulfill({ status: 503 })
+      );
+      await page.addInitScript(() => {
+        const original = window.fetch;
+        let opened = false;
+        window.fetch = async (input, options) => {
+          if (!opened && String(input).endsWith('/admin/sandbox-events')) {
+            opened = true;
+            const stream = new ReadableStream({
+              start(controller) {
+                const emit = (value: string) =>
+                  controller.enqueue(
+                    new TextEncoder().encode('data: ' + value + '\n\n')
+                  );
+                emit('ready');
+                window.addEventListener(
+                  'fixture-change',
+                  () => emit('changed'),
+                  { once: true }
+                );
+                window.addEventListener(
+                  'fixture-disconnect',
+                  () => controller.close(),
+                  { once: true }
+                );
+              }
+            });
+            return new Response(stream, {
+              headers: { 'Content-Type': 'text/event-stream' }
+            });
+          }
+          return original(input, options);
+        };
+      });
       const checkoutId = 'cs_test_simulation_retained';
       await page.addInitScript(
         ({ language, checkoutId }) => {
@@ -1692,6 +1772,8 @@ for (const locale of ['fr-CA', 'en']) {
         lab.locator('[data-og7="simulation-tracker"]')
       ).toContainText('33 %');
       const identity = timeline.locator(':scope > li').nth(1);
+      // The shared fixture deliberately returns 404 for demo profiles.
+      await lab.locator('[data-og7="profile-method-manual"]').check();
       await expect(identity).toHaveAttribute('data-activity', 'attention');
       await expect(
         identity.locator('[data-og7="status-light"]')
@@ -1701,14 +1783,54 @@ for (const locale of ['fr-CA', 'en']) {
       );
       await expect(timeline.locator('[aria-current]')).toHaveCount(0);
       // A pending step alone provides no proof of human work or active processing.
+      await expect(page.locator('[data-og7="simulation-sync"]')).toHaveText(
+        locale === 'en' ? 'Live' : 'En direct'
+      );
+      const footer = page.locator('[data-og7="simulation-footer"]');
+      const refresh = footer.locator('[data-og7="simulation-refresh"]');
+      const newSimulation = footer.locator('[data-og7="sandbox-payment-new"]');
+      await expect(refresh).toBeEnabled();
+      await expect(newSimulation).toBeEnabled();
+      // Catch even a one-frame disabled state during SSE and fallback reads.
+      const changes = await footer.evaluateHandle((root) => {
+        const changes: string[] = [];
+        const observer = new MutationObserver((records) => {
+          for (const record of records)
+            changes.push((record.target as HTMLElement).dataset.og7 ?? '');
+        });
+        for (const button of root.querySelectorAll(
+          '[data-og7="simulation-refresh"], [data-og7="sandbox-payment-new"]'
+        ))
+          observer.observe(button, { attributeFilter: ['disabled'] });
+        return { observer, changes };
+      });
+      await refresh.focus();
       humanNext = false;
-      await page.locator('[data-og7="simulation-refresh"]').click();
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('fixture-change'))
+      );
       await expect(identity).toHaveAttribute('data-activity', 'unknown');
+      await expect(refresh).toBeFocused();
+      await newSimulation.focus();
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('fixture-disconnect'))
+      );
+      await expect(page.locator('[data-og7="simulation-sync"]')).toContainText(
+        locale === 'en' ? 'Periodic updates' : 'Actualisation'
+      );
       completed = 2;
       // The automatic read updates the panel without any simulated provider call.
       await expect(lab.locator('progress')).toHaveAttribute('value', '2', {
         timeout: 10000
       });
+      await expect(newSimulation).toBeFocused();
+      expect(
+        await changes.evaluate(({ observer, changes }) => {
+          observer.disconnect();
+          return changes;
+        })
+      ).toEqual([]);
+      await changes.dispose();
       await expect(brief).toBeHidden();
       await scenarios.press('Space');
       await expect(brief).toBeVisible();

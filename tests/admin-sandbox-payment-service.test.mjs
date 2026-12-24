@@ -73,6 +73,10 @@ test('retained orders read receipts before provider retry and refuse mismatched 
       TestBed.configureTestingModule({
         providers: [
           {
+            provide: DOCUMENT,
+            useValue: { defaultView: { sessionStorage: { removeItem() {} } } }
+          },
+          {
             provide: FundingService,
             useValue: {
               startCheckout: async () => {
@@ -150,6 +154,16 @@ test('retained orders read receipts before provider retry and refuse mismatched 
         assert.equal(sandbox.pending().checkoutId, 'cs_test_retained');
         assert.equal(calls[0], 'read');
         if (outcome === 'confirmed') {
+          const initial = sandbox.journey();
+          const before = calls.filter((call) => call === 'receipt').length;
+          await Promise.all(
+            Array.from({ length: 5 }, () => sandbox.refreshJourney())
+          );
+          assert.equal(
+            calls.filter((call) => call === 'receipt').length - before,
+            2
+          );
+          assert.equal(sandbox.journey(), initial);
           receiptUnavailable = true;
           await sandbox.refreshJourney();
           assert.equal(sandbox.trackingFailed(), true);
@@ -160,6 +174,33 @@ test('retained orders read receipts before provider retry and refuse mismatched 
           assert.equal(calls.filter((call) => call === 'read').length, 1);
           assert.equal(calls.includes('provider'), false);
           assert.equal(calls.includes('checkout'), false);
+
+          const admin = TestBed.inject(FundingAdminService);
+          const manual = Promise.withResolvers();
+          admin.getPaymentJourney = () => manual.promise;
+          const click = sandbox.refreshManually();
+          assert.equal(sandbox.tracking(), true);
+          sandbox.newPayment();
+          assert.equal(sandbox.journey(), initial);
+          manual.resolve({ status: 'ok', journey });
+          await click;
+          assert.equal(sandbox.tracking(), false);
+
+          const late = Promise.withResolvers();
+          admin.getPaymentJourney = () => late.promise;
+          const background = sandbox.refreshJourney();
+          assert.equal(sandbox.tracking(), false);
+          sandbox.newPayment();
+          assert.equal(sandbox.pending(), null);
+          late.resolve({
+            status: 'ok',
+            journey,
+            generatedAt: '2026-12-23T10:00:00Z'
+          });
+          await background;
+          assert.equal(sandbox.journey(), null);
+          assert.equal(sandbox.observedAt(), null);
+          assert.equal(sandbox.trackingFailed(), false);
         }
       } finally {
         globalThis.fetch = originalFetch;

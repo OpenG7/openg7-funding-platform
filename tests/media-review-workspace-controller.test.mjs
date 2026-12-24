@@ -134,6 +134,49 @@ function fixture(
   };
 }
 
+test('silent refresh preserves the confirmed inventory and coalesces concurrent notifications', async () => {
+  const { c, ports, data } = fixture([asset(1)]);
+  await c.load();
+  const pending = Promise.withResolvers();
+  let reads = 0;
+  ports.admin.mediaWorkspace = async () =>
+    ++reads === 1 ? pending.promise : { ...data, writable: false };
+  const refreshing = c.refreshInBackground();
+  assert.equal(c.loading(), false);
+  assert.equal(c.data(), data);
+  assert.equal(c.canWrite(), true);
+  await c.refreshInBackground();
+  await c.refreshInBackground();
+  pending.resolve(structuredClone(data));
+  await refreshing;
+  assert.equal(reads, 2);
+  assert.equal(c.canWrite(), false);
+  const latest = c.data();
+  await c.refreshInBackground();
+  assert.equal(c.data(), latest);
+});
+
+test('silent refresh discards late responses across scopes and clears revoked access', async () => {
+  const { c, ports } = fixture([asset(1)]);
+  await c.load();
+  const pending = Promise.withResolvers();
+  const original = c.data();
+  ports.admin.mediaWorkspace = () => pending.promise;
+  const stale = c.refreshInBackground();
+  c.setScope('');
+  pending.resolve(original);
+  await stale;
+  assert.equal(c.data(), null);
+  c.setScope(id);
+  await c.load();
+  ports.admin.mediaWorkspace = async () => {
+    throw new AdminDashboardRequestError(403);
+  };
+  await c.refreshInBackground();
+  assert.equal(c.error(), 'forbidden');
+  assert.equal(c.data(), null);
+});
+
 const acceptedMedia = (index = 0) => ({
   ...asset(index),
   usageSource: 'media',

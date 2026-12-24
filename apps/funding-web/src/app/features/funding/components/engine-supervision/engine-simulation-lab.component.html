@@ -364,7 +364,7 @@
                             [contributionId]="journey.contributionId"
                             [approvalShortcut]="true"
                             [singleClickApproval]="sandbox.available()"
-                            [refreshToken]="journey"
+                            [refreshToken]="sandbox.observedAt() ?? journey"
                             (workspaceRead)="mediaInventory.set($event)"
                             [disabled]="
                               sandbox.trackingFailed() ||
@@ -413,7 +413,7 @@
                           [runtime]="runtime()"
                           [contributionId]="journey.contributionId"
                           [reference]="journey.reference"
-                          [refreshToken]="journey"
+                          [refreshToken]="sandbox.observedAt() ?? journey"
                         >
                           @if (
                             flow.decisionPhase() === 'authorization' &&
@@ -617,7 +617,7 @@
         <button
           type="button"
           class="admin-button"
-          (click)="sandbox.refreshJourney()"
+          (click)="sandbox.refreshManually()"
         >
           {{ t('console.refresh') }}
         </button>
@@ -671,7 +671,7 @@
           class="admin-button"
           data-og7="simulation-workspace-refresh"
           [disabled]="sandbox.tracking()"
-          (click)="sandbox.refreshJourney()"
+          (click)="sandbox.refreshManually()"
         >
           <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
         </button>
@@ -701,8 +701,8 @@
 <ng-template #simulationActions>
   <div class="simulation-footer" data-og7="simulation-footer">
     @if (sandbox.journey()) {
-      <div class="simulation-sync" role="status">
-        <span
+      <div class="simulation-sync">
+        <span role="status" data-og7="simulation-sync"
           ><openg7-admin-icon name="refresh" />
           {{
             t(
@@ -710,9 +710,7 @@
                 ? 'console.sync.offline'
                 : sandbox.trackingFailed()
                   ? 'console.sync.error'
-                  : sandbox.tracking()
-                    ? 'console.sync.reading'
-                    : 'console.sync.auto'
+                  : 'console.sync.' + syncState()
             )
           }}</span
         >
@@ -758,7 +756,7 @@
           class="admin-button"
           data-og7="simulation-refresh"
           [disabled]="sandbox.tracking()"
-          (click)="sandbox.refreshJourney()"
+          (click)="sandbox.refreshManually()"
         >
           <openg7-admin-icon name="refresh" /> {{ t('console.refresh') }}
         </button>

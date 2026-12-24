@@ -5,6 +5,7 @@ import type { HttpDispatcher, HttpDispatcherContext } from './contracts.js';
 /** Importing or composing dispatch has no effects; global guards precede all routes. */
 export const createHttpDispatcher = ({
   transport,
+  sandboxEvents,
   enforceRequestRateLimit,
   matcher,
   adminAuthMode,
@@ -106,6 +107,8 @@ export const createHttpDispatcher = ({
         return;
       }
     }
+
+    if (!isProduction && sandboxEvents?.(request, response)) return;
 
     // Keep the historical interleaving: regrouping public/admin routes changes precedence.
     if (await handleAdminModerationRequest(request, response)) return;
