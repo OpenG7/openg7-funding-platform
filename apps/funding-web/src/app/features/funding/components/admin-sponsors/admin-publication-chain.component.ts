@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import {
   calendarAiObligationState,
   matchesSandboxAi,
+  publicationLane,
   type SandboxAiProvider,
   type CalendarAiConfirmRequest,
   type CalendarAiReplanRequest,
@@ -522,11 +523,15 @@ export class AdminPublicationChainComponent {
       const { slot } = item;
       const { icon, platform, account } = calendarDestination(slot.feedId);
       const at = slot.reservation?.startsAt ?? slot.startsAt;
+      const lane = publicationLane(slot.publicationFormat);
       return {
         icon,
         name: platform,
         account,
         reference: this.reference(item),
+        destinationLabel: lane
+          ? this.t('destinationTurbine', { name: this.t(lane) })
+          : undefined,
         at,
         timezone: slot.timezone,
         date: this.part(at, slot.timezone, 'date'),

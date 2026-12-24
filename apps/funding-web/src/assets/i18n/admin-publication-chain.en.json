@@ -105,6 +105,7 @@
     "other": "Selected from the available {{platform}} slots."
   },
   "individual": "Individual posts",
+  "destinationTurbine": "Turbine · {{name}}",
   "collective": "Groups",
   "groupMission": "Group posts after matching and approval",
   "confirmed": "{{done}} / {{total}} with proof or simulated receipt",

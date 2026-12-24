@@ -105,6 +105,7 @@
     "other": "Créneau retenu parmi les options {{platform}}."
   },
   "individual": "Individuelles",
+  "destinationTurbine": "Turbine · {{name}}",
   "collective": "Regroupements",
   "groupMission": "Publications collectives après regroupement et autorisation",
   "confirmed": "{{done}} / {{total}} avec preuve ou reçu simulé",

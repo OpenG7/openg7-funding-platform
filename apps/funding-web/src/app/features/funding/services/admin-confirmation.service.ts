@@ -21,6 +21,7 @@ export interface ConfirmationSchedule {
     readonly name: string;
     readonly account: string;
     readonly reference: string;
+    readonly destinationLabel?: string;
     readonly at: string;
     readonly date: string;
     readonly time: string;

@@ -75,6 +75,14 @@ import { AdminIconComponent } from './admin-icon.component.js';
                   <strong class="network">{{ entry.name }}</strong>
                   <span class="account">{{ entry.account }}</span>
                   <span class="reference">{{ entry.reference }}</span>
+                  @if (entry.destinationLabel) {
+                    <span
+                      class="destination"
+                      data-og7="confirmation-destination"
+                    >
+                      {{ entry.destinationLabel }}
+                    </span>
+                  }
                   <time
                     [attr.datetime]="entry.at"
                     [attr.aria-label]="

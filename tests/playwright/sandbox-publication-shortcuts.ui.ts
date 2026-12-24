@@ -3894,7 +3894,7 @@ export function registerSandboxPublicationShortcutsTests() {
     );
 
   for (const mode of ['all', 'filtered', 'uncertain'] as const) {
-    test('Sandbox slot batch · ' + mode, async ({ page }) => {
+    test('Sandbox slot batch · ' + mode, async ({ page }, info) => {
       const base = calendarSlots().jobs[0];
       const job = {
         ...base,
@@ -3904,6 +3904,8 @@ export function registerSandboxPublicationShortcutsTests() {
           ...base.slots[0],
           obligationId,
           id: 'option-' + i,
+          publicationFormat:
+            i % 2 ? ('individual_text' as const) : ('collective_text' as const),
           feedId:
             i < 2 ? ('openg7:facebook' as const) : ('openg7:linkedin' as const),
           startsAt: i % 2 ? '2030-03-10T22:06:00Z' : '2030-03-10T22:00:00Z'
@@ -4000,6 +4002,24 @@ export function registerSandboxPublicationShortcutsTests() {
       }
       await group.click();
       await expect(confirm).toHaveText('Approuver et programmer');
+      const summaryList = page.locator('[data-og7="confirmation-schedule"]');
+      await expect(
+        summaryList.locator('[data-og7="confirmation-destination"]')
+      ).toHaveText(
+        expected.map((id) =>
+          ids.indexOf(id) % 2
+            ? 'Turbine · Individuelles'
+            : 'Turbine · Regroupements'
+        )
+      );
+      expect(
+        await summaryList.evaluate(
+          (list) => list.scrollWidth <= list.clientWidth + 1
+        )
+      ).toBe(true);
+      await summaryList.screenshot({
+        path: info.outputPath('destinations.png')
+      });
       await page.keyboard.press('Escape');
       expect(requests).toEqual([]);
       await group.click();
