@@ -606,7 +606,8 @@ export function registerPublicationChainTests() {
         await expect(chain.locator('ol li strong')).toHaveText([
           '1 · Preflight',
           '2 · Calendrier AI',
-          '3 · Publications'
+          locale === 'en' ? '3 · Individual posts' : '3 · Individuelles',
+          locale === 'en' ? '4 · Groups' : '4 · Regroupements'
         ]);
         expect(fixture.writes).toHaveLength(0);
         await expect(
