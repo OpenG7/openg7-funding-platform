@@ -20,6 +20,10 @@ import {
 } from '../../../../packages/funding-core/src/index.js';
 
 import { recurrenceTimes } from './policy.js';
+import {
+  collectivePlans,
+  type CollectiveCandidate
+} from './collective-plans.js';
 import { deliveryLocale, editorialBudget } from './sandbox-publication.js';
 import {
   createPreparationOpportunityPlanner,
@@ -217,6 +221,7 @@ export async function preparationQueue(
   const opportunityPlanner =
     planner ?? (await createPreparationOpportunityPlanner(db, feeds, now));
   const offset = filter.queueOffset ?? 0;
+  const candidates: CollectiveCandidate[] = [];
   const lanes = {
     sponsorshipId: filter.sponsorshipId ?? null,
     individual: 0,
@@ -243,7 +248,7 @@ export async function preparationQueue(
   const cursorName = `publication_queue_${randomUUID().replaceAll('-', '')}`;
   await db.query(
     `DECLARE ${cursorName} NO SCROLL CURSOR FOR
-        SELECT d.id,d.contribution_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
+        SELECT d.id,d.contribution_id,d.obligation_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
            ${preparationFormatSql()} AS publication_format,
            ${preparationMinimumParticipantsSql()} AS minimum_participants,
            COALESCE(c.sponsor_company_name,'') AS name,d.created_at,d.created_at::text AS created_at_key,d.scheduled_at,d.batch_id,d.slot_id,d.status,
@@ -305,8 +310,28 @@ export async function preparationQueue(
       if (
         result.total >= offset &&
         result.entries.length < PREPARATION_QUEUE_PAGE_SIZE
-      )
+      ) {
         result.entries.push(entry);
+        if (
+          feed?.mode === 'mock' &&
+          lane === 'collective' &&
+          row.obligation_id &&
+          !entry.batchId &&
+          !entry.deliveryId &&
+          !row.slot_id &&
+          entry.nextOpportunity?.reason === 'GROUP_PARTICIPANTS_REQUIRED'
+        ) {
+          candidates.push({
+            feedId: entry.feedId,
+            publicationFormat: row.publication_format,
+            source: recognitionSource(row),
+            obligationId: row.obligation_id,
+            capacity: feed.capacity,
+            minimum: Math.max(2, row.minimum_participants ?? 2),
+            budget: entry.budget
+          });
+        }
+      }
       result.total++;
     }
     if (rows.length < PREPARATION_QUEUE_PAGE_SIZE) break;
@@ -315,5 +340,7 @@ export async function preparationQueue(
   // a CLOSE in that aborted transaction, which would conceal the original error.
   await db.query(`CLOSE ${cursorName}`);
   result.hasMore = offset + result.entries.length < result.total;
-  return result;
+  return candidates.length
+    ? { ...result, collectivePlans: collectivePlans(candidates) }
+    : result;
 }

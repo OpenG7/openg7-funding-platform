@@ -6,6 +6,123 @@ import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
 const path = '/admin/fundraiser/engine-room';
 const inspectorSelector = '[data-og7="engine-detail"]';
 
+test('Regroupements opens only matching Calendar AI obligations without submitting a decision', async ({
+  page
+}) => {
+  const { writes } = await engineRoomFixture(page, 'cookie');
+  await page.route('**/api/admin/auth/current', (route) =>
+    route.fulfill({
+      json: {
+        id: 'synthetic-owner',
+        sessionId: 'synthetic-session',
+        displayName: 'Synthetic owner',
+        role: 'owner',
+        expiresAt: '2099-01-01T00:00:00Z'
+      }
+    })
+  );
+  await page.route('**/openg7-sandbox.json', (route) =>
+    route.fulfill({
+      json: {
+        version: 1,
+        enabled: true,
+        stripeBasePath: '/__sandbox/stripe',
+        preflight: true,
+        preflightProvider: 'mock'
+      }
+    })
+  );
+  const feedId = 'openg7:facebook';
+  const publicationFormat = 'collective_text';
+  const entries = [1, 2].map((i) => ({
+    draftId: 'draft-' + i,
+    sponsorshipId: 'synthetic-' + i,
+    name: 'Partner ' + i,
+    feedId,
+    publicationFormat
+  }));
+  const members = entries.map((entry) => ({
+    draftId: entry.draftId,
+    obligationId: entry.sponsorshipId + '-collective'
+  }));
+  await page.route(
+    '**/api/admin/publication-automation?queueOffset=0',
+    (route) =>
+      route.fulfill({
+        json: {
+          feeds: [{ id: feedId, mode: 'mock' }],
+          queue: {
+            scope: 'global',
+            offset: 0,
+            limit: 200,
+            total: 2,
+            hasMore: false,
+            entries,
+            collectivePlans: [{ feedId, publicationFormat, members }]
+          }
+        }
+      })
+  );
+  await page.route(
+    '**/api/admin/sponsorships/publication-workshop?*',
+    (route) => {
+      const contributionId = new URL(route.request().url()).searchParams.get(
+        'contributionId'
+      );
+      const slots = ['collective', 'individual'].map((kind) => ({
+        id: 'slot-' + kind,
+        obligationId: contributionId + '-' + kind,
+        feedId,
+        publicationFormat: kind + '_text',
+        timezone: 'America/Toronto',
+        startsAt: '2030-05-10T20:00:00Z',
+        reason: 'Synthetic'
+      }));
+      return route.fulfill({
+        json: {
+          contributionId,
+          enabled: true,
+          canPrepare: true,
+          canAdopt: false,
+          sourceVersion: 1,
+          history: [],
+          proposal: null,
+          calendarAi: {
+            available: true,
+            partial: false,
+            jobs: [
+              {
+                id: contributionId,
+                contributionId,
+                provider: 'mock',
+                simulated: true,
+                requiresConfirmation: true,
+                state: 'review_ready',
+                planDigest: 'a'.repeat(64),
+                slots
+              }
+            ]
+          }
+        }
+      });
+    }
+  );
+  await page.goto(path);
+  await page.locator('[data-og7="engine-groups"]').click();
+  await page.locator('[data-og7="optimize-collectives"]').click();
+  const partners = page.locator('[data-og7="collective-partner"]');
+  await expect(partners).toHaveCount(2);
+  await expect(
+    partners.locator('[data-og7="calendar-obligation"]')
+  ).toHaveCount(2);
+  await partners.first().locator('[data-og7="calendar-confirm"]').click();
+  await expect(
+    page.locator('[data-og7="confirmation-destination"]')
+  ).toContainText('Regroupements');
+  await page.keyboard.press('Escape');
+  expect(writes).toEqual([]);
+});
+
 for (const language of ['fr-CA', 'en']) {
   for (const width of [390, 768, 1024, 1440, 1920]) {
     test(`assembly reads in order and inspects without writes in ${language} at ${width}`, async ({

@@ -298,6 +298,15 @@ export interface PublicationPreparationCounts {
   readonly waitingForGroup: number;
 }
 export interface PublicationPreparationQueue {
+  /** Read-only suggestions for the current mock queue page. No slot is held. */
+  readonly collectivePlans?: readonly {
+    readonly feedId: PublicationFeedId;
+    readonly publicationFormat: SponsorshipPublicationFormat;
+    readonly members: readonly {
+      readonly draftId: string;
+      readonly obligationId: string;
+    }[];
+  }[];
   /** Sources without a delivery, counted across all pages of the exact scope. */
   readonly lanes?: PublicationPreparationCounts & {
     readonly sponsorshipId: string | null;

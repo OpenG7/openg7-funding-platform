@@ -557,6 +557,20 @@ up the individual service. Group size is rechecked before final authorization,
 dispatch and fulfilment. Existing offers without a minimum retain their earlier
 behaviour. Preparation never authorizes the resulting publication.
 
+For mock destinations, the private preparation queue may include
+`collectivePlans` for the current page. Each suggestion identifies its feed,
+format and members by draft and obligation ID. Older responses can omit the
+field. Suggestions consider distinct sponsors, participant minimums, feed
+capacity and the complete recognition text budget. They confer no reservation,
+approval or delivery status. Refresh the page to recalculate them.
+
+Continuous Calendar AI proposals prefer compatible assisted batches with room
+over opening a new slot. Concurrent proposals at the exact same time can join
+the same eligible collective batch. Confirmation rechecks the tenant, format,
+capacity, distinct membership and account calendar under lock. An expired time
+still requires a replan and a fresh decision. No provider receives the list of
+candidate partners from this projection.
+
 ## Configuration and activation
 
 Migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)

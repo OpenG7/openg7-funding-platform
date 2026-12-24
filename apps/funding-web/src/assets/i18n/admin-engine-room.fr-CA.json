@@ -1188,6 +1188,18 @@
     "mission": "Propose des créneaux assistés par IA."
   },
   "assembly": {
+    "optimizer": {
+      "optimize": "Optimiser la file",
+      "reading": "Recherche de partenaires compatibles…",
+      "failed": "La file simulée est indisponible. Actualisez la salle.",
+      "explanation": "Suggestions par destination et format sur cette page, en commençant par les prestations les plus anciennes. Aucune réservation ni diffusion automatique.",
+      "choose": "Lot à examiner",
+      "batch": "Lot",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "review": "Vérifiez les créneaux dans Calendrier AI. Confirmez un premier horaire puis relancez les propositions expirées ou incompatibles des partenaires. Vérifiez que les horaires correspondent avant de les approuver. Un créneau déjà confirmé est conservé.",
+      "empty": "Aucun lot compatible à proposer sur cette page. Vérifiez la file et les validations dans l’espace des publications."
+    },
     "production": "Chaîne de production numérique",
     "intro": "De la préparation à la diffusion : des relais contrôlés et une autorisation humaine.",
     "service": "Prestation à préparer",

@@ -713,6 +713,56 @@ test(
     );
 
     await t.test(
+      'mock queue groups distinct eligible partners per destination without reserving slots',
+      async () => {
+        await reset(3, 5);
+        await seed('openg7', 'facebook', 6);
+        await seed('openg7', 'linkedin', 2, {
+          createdAt: '2021-01-01T00:00:00Z'
+        });
+        await pool.query(
+          "UPDATE fund_contributions SET sponsor_review_status='approved'"
+        );
+        await pool.query(
+          "UPDATE sponsorship_obligations SET minimum_participants=2 WHERE publication_format='collective_text'"
+        );
+        await pool.query(
+          'UPDATE sponsor_publication_drafts d SET obligation_id=o.id FROM sponsorship_obligations o WHERE o.contribution_id=d.contribution_id AND o.channel=d.channel'
+        );
+        const before = await drafts();
+        const mock = new PublicationAutomationService(
+          pool,
+          {},
+          { SOCIAL_PUBLICATION_MODE: 'mock' }
+        );
+        const queue = await withPostgresTransaction(
+          pool,
+          async (db) => preparationQueue(db, await mock.feeds(db), {}, now),
+          { readOnlySnapshot: true }
+        );
+        assert.deepEqual(
+          queue.collectivePlans.map((p) => [p.feedId, p.members.length]),
+          [
+            ['openg7:facebook', 4],
+            ['openg7:facebook', 2],
+            ['openg7:linkedin', 2]
+          ]
+        );
+        assert.equal(
+          new Set(
+            queue.collectivePlans.flatMap((p) =>
+              p.members.map((m) => m.obligationId)
+            )
+          ).size,
+          8
+        );
+        assert.equal((await snapshot()).collectivePlans, undefined);
+        assert.deepEqual(await drafts(), before);
+        assert.equal((await jobs()).length, 0);
+      }
+    );
+
+    await t.test(
       'paused, invalid, manual, insufficient collection and bounded search expose actions without invented dates',
       async () => {
         await reset(1, 1);

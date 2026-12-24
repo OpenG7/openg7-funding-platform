@@ -113,7 +113,7 @@ test('calendar fills the four choices only after applying the deadline and repla
     destination: 'facebook',
     format: 'collective'
   };
-  async function dates(sharedDays, deadline, excluded) {
+  async function dates(sharedDays, deadline, excluded, continuous = false) {
     const db = {
       async query(sql) {
         if (sql.includes('FROM publication_feeds')) return { rows: [feed] };
@@ -137,7 +137,7 @@ test('calendar fills the four choices only after applying the deadline and repla
     };
     const job = excluded
       ? { replan_obligation_id: 'one', replan_excluded_starts_at: excluded }
-      : {};
+      : { requires_confirmation: continuous };
     const mission = await prepareCalendarRequest(
       db,
       job,
@@ -149,6 +149,12 @@ test('calendar fills the four choices only after applying the deadline and repla
     );
   }
   const free = [at(1), at(2), at(3)];
+  const continuous = await dates([1], at(3), null, true);
+  assert.deepEqual(continuous[0], at(1, 16));
+  assert.ok(
+    continuous[1] < continuous[0],
+    'an earlier empty slot must not split the group'
+  );
   assert.deepEqual(await dates([], at(3)), free);
   assert.deepEqual(await dates([1, 6, 7, 8], at(3)), [at(1, 16), ...free]);
   assert.deepEqual(await dates([5, 6, 7, 8], at(3)), free);

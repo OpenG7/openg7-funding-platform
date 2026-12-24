@@ -382,6 +382,24 @@ programmation habituelle. Un collectif exige un accord pour chacun de ses membre
 Une modification manuelle du rendu ou un changement de créneau nécessite une
 nouvelle décision. Les anciennes réservations ne sont pas converties.
 
+Dans la salle des moteurs, ouvrez **Regroupements → Optimiser la file** avec
+un compte propriétaire, sans filtre de dossier. La lecture propose des lots
+de partenaires distincts par destination et format selon la capacité et la
+longueur des textes. Les suggestions portent sur la page courante de la file
+simulée. Elles ne réservent aucune place et ne déclenchent aucune inférence.
+
+1. Choisissez un lot et examinez les prestations dans Calendrier AI.
+2. Conservez les réservations valides. Si nécessaire, relancez la proposition
+   expirée du premier partenaire, puis confirmez son horaire.
+3. Relancez les propositions expirées ou incompatibles des autres dossiers.
+   Une relance explicite peut être facturée avec Cohere. Le flux continu
+   privilégie les places libres dans les lots compatibles déjà ouverts.
+4. Vérifiez que les comptes, les formats et les horaires concordent avant
+   **Approuver et programmer**. Si le lot est plein, actualisez la file.
+   Une réservation active sur un autre créneau n’est pas déplacée.
+5. Vérifiez la préparation automatique et les reçus. Une autorisation manquante
+   ou inapplicable nécessite une décision sur le rendu final dans **À valider**.
+
 Une révision de la fiche conserve les créneaux dont l’API confirme encore
 la validité pour chaque prestation. Le champ facultatif `sandboxDispatchRecorded`
 du reçu indique l’accord donné sur le créneau. Le guide le comptabilise pendant

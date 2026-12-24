@@ -1188,6 +1188,18 @@
     "mission": "Proposes AI-assisted publication slots."
   },
   "assembly": {
+    "optimizer": {
+      "optimize": "Optimize queue",
+      "reading": "Finding compatible partners…",
+      "failed": "The simulation queue is unavailable. Refresh the engine room.",
+      "explanation": "Suggestions by destination and format on this page, oldest services first. This review does not reserve slots or dispatch posts.",
+      "choose": "Batch to review",
+      "batch": "Batch",
+      "previous": "Previous page",
+      "next": "Next page",
+      "review": "Check Calendar AI slots. Confirm a first time, then replan expired or conflicting partner proposals. Check that times match before approving them. Confirmed slots are preserved.",
+      "empty": "No compatible batch on this page. Review the queue and approvals in the publication workspace."
+    },
     "production": "Digital production chain",
     "intro": "From preparation to delivery: controlled handoffs with human authorization.",
     "service": "Service to prepare",

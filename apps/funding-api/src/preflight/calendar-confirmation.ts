@@ -226,12 +226,22 @@ export async function confirmCalendarReservation(
             slot_id: string;
             batch_id: string;
             capacity: number;
+            has_reservation: boolean;
             publication_format: SponsorshipPublicationFormat | null;
           }>(
-            `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
+            `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format,
+            EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=s.id) AS has_reservation
+          FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
           WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at=$3::timestamptz AND s.status='open' AND b.status='open'
-          AND (${sharedCalendarSlotSql('$4', '$5')} OR ${emptyCalendarRecurrenceSql()})`,
-            [target, channel, option.startsAt, format, input.contributionId]
+          AND (${sharedCalendarSlotSql('$4', '$5', '$6')} OR ${emptyCalendarRecurrenceSql()})`,
+            [
+              target,
+              channel,
+              option.startsAt,
+              format,
+              input.contributionId,
+              tenantId
+            ]
           )
         ).rows[0];
         if (option.id.startsWith('shared-'))
@@ -239,7 +249,9 @@ export async function confirmCalendarReservation(
             own?.slot_id === option.id.slice(7),
             'CALENDAR_SLOT_CONFLICT'
           );
-        if (option.id.startsWith('flow-')) {
+        // A partner may have reserved this exact option after the proposal.
+        // The locked query above already checked membership and capacity.
+        if (option.id.startsWith('flow-') && !own?.has_reservation) {
           const calendar = await continuousCalendar(db, feed, new Date());
           requireWorkshop(
             continuousTimeAvailable(calendar, option.startsAt),

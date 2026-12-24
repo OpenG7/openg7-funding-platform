@@ -25,6 +25,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { EngineCalendarAiComponent } from '../../components/engine-supervision/engine-calendar-ai.component.js';
+import { EngineCollectivePlansComponent } from '../../components/engine-supervision/engine-collective-plans.component.js';
 import { AdminPublicationChainComponent } from '../../components/admin-sponsors/admin-publication-chain.component.js';
 import { EnginePreflightConnectorComponent } from '../../components/engine-supervision/engine-preflight-connector.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
@@ -77,6 +78,7 @@ import {
   standalone: true,
   imports: [
     EngineCalendarAiComponent,
+    EngineCollectivePlansComponent,
     AdminPublicationChainComponent,
     NgTemplateOutlet,
     RouterLink,
@@ -204,6 +206,12 @@ export class AdminEngineRoomPageComponent {
     });
   }
   readonly sandbox = inject(AdminSandboxService);
+  readonly canOptimize = computed(
+    () =>
+      this.sandbox.available() &&
+      !this.contextual() &&
+      this.admin.identity()?.role === 'owner'
+  );
   private readonly guide = inject(AdminSandboxFlowService);
   private readonly dispatchMotor =
     viewChild<ElementRef<HTMLButtonElement>>('dispatchMotor');
