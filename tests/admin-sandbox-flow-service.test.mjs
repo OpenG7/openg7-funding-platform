@@ -57,6 +57,7 @@ function fixture() {
     sourceVersion: 1,
     mission: null,
     proposal: null,
+    history: [],
     calendarAi: {
       available: true,
       partial: false,
@@ -670,6 +671,7 @@ for (const provider of ['mock', 'cohere'])
     assert.equal(f.flow.decisionPhase(), null);
     f.workshop.proposal = {
       adoptedAt: null,
+      sourceVersion: f.workshop.sourceVersion,
       provenance
     };
     await f.flow.advance();
