@@ -2175,6 +2175,15 @@ const operationalRequests = [
     fallback: 'Admin email queue could not be loaded.'
   },
   {
+    name: 'email queue by status',
+    errorKind: 'status',
+    invoke: (service, token) =>
+      service.getEmailQueue(token, undefined, 'uncertain'),
+    path: '/admin/email-queue?status=uncertain',
+    method: 'GET',
+    fallback: 'Admin email queue could not be loaded.'
+  },
+  {
     name: 'email retry',
     errorKind: 'status',
     invoke: (service, token) =>
@@ -2541,7 +2550,7 @@ const remainingReadRequests = [
     'getAuditLog',
     '/audit-log?entryId=target%20%2F',
     'Admin audit log could not be loaded.',
-    { cache: 'no-store' }
+    { cache: 'no-store', errorKind: 'status-fixed' }
   ],
   [
     'getSponsorLogoPreview',
@@ -3294,7 +3303,8 @@ test('operation refusals keep facade invalidation and prevent a pending queue fr
       const pendingQueue = service.getWorkQueue(syntheticToken);
       await queueStarted.promise;
       await assert.rejects(service.getAuditLog(syntheticToken), {
-        name: 'Error',
+        name: 'AdminDashboardRequestError',
+        status: 401,
         message: 'Admin audit log could not be loaded.'
       });
       assert.equal(clearCalls, 0);
@@ -3421,4 +3431,42 @@ test('consultation POSTs do not invalidate operational reads and concurrent prog
   assert.equal(reads, 2);
   await read();
   assert.equal(reads, 3);
+});
+
+test('a late 401 on a system request cannot revoke the next session or role', async (t) => {
+  for (const request of operationalRequests.filter(
+    (item) => item.clearsUnauthorizedSession
+  )) {
+    for (const change of ['account', 'role', 'token']) {
+      await t.test(request.name + ' / ' + change, async (t) => {
+        const { service, sessionStorage } = serviceFixture(t);
+        service.identity.set(syntheticIdentity);
+        const started = Promise.withResolvers();
+        const response = Promise.withResolvers();
+        t.mock.method(globalThis, 'fetch', async () => {
+          started.resolve();
+          return response.promise;
+        });
+        const pending = request.invoke(service, syntheticToken);
+        await started.promise;
+        if (change === 'token') service.saveAdminToken(explicitToken);
+        else
+          service.identity.set({
+            ...syntheticIdentity,
+            ...(change === 'account'
+              ? { id: 'next-account' }
+              : { role: 'reader' })
+          });
+        const current = service.identity();
+        response.resolve(Response.json({}, { status: 401 }));
+        await assert.rejects(pending, { status: 401 });
+        assert.equal(service.identity(), current);
+        assert.equal(service.sessionGeneration(), 0);
+        assert.equal(
+          sessionStorage.getItem(sessionKey),
+          change === 'token' ? explicitToken : syntheticToken
+        );
+      });
+    }
+  }
 });

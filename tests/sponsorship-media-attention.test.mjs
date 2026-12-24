@@ -237,7 +237,7 @@ test('production dataset wiring propagates media-source failures and never repor
     listAdminPublicationDrafts: async () => ({ drafts: [] }),
     listAdminPublicationBatches: async () => ({ batches: [] }),
     listAdminPublicationSlots: async () => ({ slots: [] }),
-    listAdminEmailQueue: async () => ({ messages: [] }),
+    listEmailFailuresForAttention: async () => ({ messages: [] }),
     getAdminDashboard: async () => ({
       totals: {
         total_received: 0,

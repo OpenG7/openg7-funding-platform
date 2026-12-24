@@ -1,5 +1,6 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
+import { distinctUntilChanged, map } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
@@ -8,10 +9,7 @@ import {
   Component,
   OnInit,
   computed,
-  effect,
-  inject,
-  signal,
-  untracked
+  inject
 } from '@angular/core';
 import type {
   AdminEmailQueueMessageRecord,
@@ -28,7 +26,11 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminEmailQueueController } from './admin-email-queue-controller.js';
 import { AdminEmailQueueFiltersComponent } from './admin-email-queue-filters.component.js';
 import { AdminEmailQueueMessagesComponent } from './admin-email-queue-messages.component.js';
-import type { EmailQueueMessageView } from './admin-email-queue-presentation.js';
+import {
+  normalizeEmailQueueStatusFilter,
+  type EmailQueueMessageView,
+  type EmailQueueStatusFilter
+} from './admin-email-queue-presentation.js';
 import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.component.js';
 
 @Component({
@@ -36,7 +38,6 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
   standalone: true,
   imports: [
     CommonModule,
-    AdminLayoutComponent,
     AdminIconComponent,
     AdminEmailQueueSummaryComponent,
     AdminEmailQueueFiltersComponent,
@@ -45,73 +46,72 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <openg7-admin-layout>
-      <section class="admin-content">
-        <header class="admin-topbar">
-          <div>
-            <h1>{{ 'admin.legacy.file_courriel' | translate }}</h1>
-          </div>
-          <button
-            type="button"
-            class="admin-button"
-            (click)="loadEmailQueue()"
-            [disabled]="state() === 'loading'"
-          >
-            <openg7-admin-icon name="refresh" />
-            {{ 'admin.legacy.actualiser' | translate }}
-          </button>
-        </header>
-        @if (targetId) {
-          <p class="state" data-og7="attention-object-target">
-            {{ 'admin.attention.targetObject' | translate: { id: targetId } }}
-          </p>
-        }
-        @if (targetId && state() === 'ready' && !messages().length) {
-          <p role="status">{{ 'admin.attention.objectMissing' | translate }}</p>
-        }
-
-        <p class="state" *ngIf="state() === 'loading'" aria-live="polite">
-          {{ 'admin.legacy.chargement_de_la_file_courriel' | translate }}
-        </p>
-        <p
-          class="state state-error"
-          *ngIf="state() === 'error'"
-          aria-live="polite"
+    <section class="admin-content">
+      <header class="admin-topbar">
+        <div>
+          <h1>{{ 'admin.legacy.file_courriel' | translate }}</h1>
+        </div>
+        <button
+          type="button"
+          class="admin-button"
+          (click)="loadEmailQueue()"
+          [disabled]="state() === 'loading'"
         >
-          {{ errorMessage() }}
+          <openg7-admin-icon name="refresh" />
+          {{ 'admin.legacy.actualiser' | translate }}
+        </button>
+      </header>
+      @if (targetId) {
+        <p class="state" data-og7="attention-object-target">
+          {{ 'admin.attention.targetObject' | translate: { id: targetId } }}
         </p>
-        @if (state() === 'error' && queue()) {
-          <p role="status">{{ 'admin.privacy.stale' | translate }}</p>
-        }
+      }
+      @if (targetId && state() === 'ready' && !messages().length) {
+        <p role="status">{{ 'admin.attention.objectMissing' | translate }}</p>
+      }
 
-        <ng-container *ngIf="queue() as response">
-          <openg7-admin-email-queue-summary
-            [summary]="response.summary"
-            [updatedAtLabel]="shortDateLabel(response.last_updated_at)"
-          />
-          <openg7-admin-email-queue-filters
-            [status]="statusFilter()"
-            [search]="search()"
-            (statusChange)="statusFilter.set($event)"
-            (searchChange)="search.set($event)"
-          />
-          <openg7-admin-email-queue-messages
-            [messages]="messageViews()"
-            [state]="state()"
-            [lastFailedAtLabel]="dateLabel(response.summary.last_failed_at)"
-            (inspectRequested)="inspection.email($event)"
-            (retryRequested)="retryMessage($event)"
-            (reconcileRequested)="
-              controller.reconcileMessage(
-                $event.message,
-                $event.outcome,
-                $event.evidenceReference
-              )
-            "
-          />
-        </ng-container>
-      </section>
-    </openg7-admin-layout>
+      <p class="state" *ngIf="state() === 'loading'" aria-live="polite">
+        {{ 'admin.legacy.chargement_de_la_file_courriel' | translate }}
+      </p>
+      <p
+        class="state state-error"
+        *ngIf="state() === 'error'"
+        aria-live="polite"
+      >
+        {{ errorMessage() }}
+      </p>
+      @if (controller.stale()) {
+        <p role="status">{{ 'admin.privacy.stale' | translate }}</p>
+      }
+
+      <ng-container *ngIf="queue() as response">
+        <openg7-admin-email-queue-summary
+          [summary]="response.summary"
+          [updatedAtLabel]="shortDateLabel(response.last_updated_at)"
+        />
+        <openg7-admin-email-queue-filters
+          [status]="statusFilter()"
+          [search]="search()"
+          (statusChange)="selectStatus($event)"
+          (searchChange)="search.set($event)"
+        />
+        <openg7-admin-email-queue-messages
+          [messages]="messageViews()"
+          [canOperate]="canOperate()"
+          [state]="state()"
+          [lastFailedAtLabel]="dateLabel(response.summary.last_failed_at)"
+          (inspectRequested)="inspection.email($event)"
+          (retryRequested)="retryMessage($event)"
+          (reconcileRequested)="
+            controller.reconcileMessage(
+              $event.message,
+              $event.outcome,
+              $event.evidenceReference
+            )
+          "
+        />
+      </ng-container>
+    </section>
   `,
   styleUrls: [
     '../../components/admin-ui/admin-theme.css',
@@ -120,7 +120,7 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
     './admin-email-queue-page.component.css'
   ]
 })
-export class AdminEmailQueuePageComponent implements OnInit {
+class AdminEmailQueueWorkspaceComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -129,22 +129,22 @@ export class AdminEmailQueuePageComponent implements OnInit {
   private readonly admin = inject(FundingAdminService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private sessionExpired = false;
+  readonly canOperate = this.admin.canUseOperatorActions;
   get targetId(): string | undefined {
     return this.controller.targetId();
   }
 
-  readonly adminToken = signal('');
   readonly controller = new AdminEmailQueueController({
     admin: this.admin,
-    token: () => this.adminToken(),
-    accessRevision: () => this.admin.sessionGeneration(),
+    token: () => this.admin.getSavedAdminToken(),
+    current: this.admin.captureSession(),
+    canRecover: this.canOperate,
     t: (key, params) => this.i18n.t(key, params),
     confirm: (message, detail) => this.confirmation.confirm(message, detail),
     onAccessDenied: (status) => {
       this.confirmation.answer(false);
       this.inspection.close();
-      if (status === 401) this.expireSession(true);
+      if (status === 401) this.admin.clearAdminSession();
     }
   });
   readonly state = this.controller.state;
@@ -160,43 +160,47 @@ export class AdminEmailQueuePageComponent implements OnInit {
       statusLabel: this.statusLabel(message.status),
       templateLabel: this.templateLabel(message.template_key),
       nextAttemptAtLabel: this.dateLabel(message.next_attempt_at),
+      canRetry: this.controller.canRetry(message),
+      canReconcile: this.controller.canReconcile(message),
       retryState: this.controller.retryStateFor(message.id),
       retryMessage: this.controller.retryMessageFor(message.id)
     }))
   );
 
-  constructor() {
-    let generation = this.admin.sessionGeneration();
-    effect(() => {
-      const next = this.admin.sessionGeneration();
-      if (generation === next) return;
-      generation = next;
-      untracked(() => this.expireSession());
-    });
-  }
-
-  private expireSession(clearSession = false): void {
-    this.controller.notifyAccessChanged();
-    this.adminToken.set('');
-    this.confirmation.answer(false);
-    this.inspection.close();
-    if (this.sessionExpired) return;
-    this.sessionExpired = true;
-    if (clearSession) this.admin.clearAdminSession();
-    void this.router.navigate(['/admin/login'], {
-      queryParams: { returnUrl: this.router.url, sessionExpired: '1' }
-    });
-  }
-
   ngOnInit(): void {
-    this.adminToken.set(this.admin.getSavedAdminToken());
-    this.destroyRef.onDestroy(() => this.controller.dispose());
+    this.destroyRef.onDestroy(() => {
+      this.controller.dispose();
+      this.confirmation.answer(false);
+      this.inspection.close();
+    });
     this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        this.controller.setTarget(params.get('messageId') ?? undefined);
+      .pipe(
+        map((params) => ({
+          id: params.get('messageId') || undefined,
+          status: normalizeEmailQueueStatusFilter(params.get('status') ?? '')
+        })),
+        distinctUntilChanged((a, b) => a.id === b.id && a.status === b.status),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(({ id, status }) => {
+        if (id !== this.targetId) this.controller.setTarget(id);
+        if (!id) this.statusFilter.set(status);
         void this.loadEmailQueue();
       });
+  }
+
+  selectStatus(status: EmailQueueStatusFilter): void {
+    // A deep link always reads its exact message, even if its status has changed.
+    if (this.targetId) {
+      this.statusFilter.set(status);
+      return;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: status === 'all' ? null : status },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   loadEmailQueue(): Promise<void> {
@@ -256,4 +260,20 @@ export class AdminEmailQueuePageComponent implements OnInit {
       dateStyle: 'medium'
     }).format(date);
   }
+}
+
+@Component({
+  selector: 'openg7-admin-email-queue-route',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AdminLayoutComponent, AdminEmailQueueWorkspaceComponent],
+  template: `
+    <openg7-admin-layout>
+      @for (key of sessions(); track key) {
+        <openg7-admin-email-queue-page />
+      }
+    </openg7-admin-layout>
+  `
+})
+export class AdminEmailQueuePageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
 }

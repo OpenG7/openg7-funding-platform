@@ -65,6 +65,17 @@ test(
       (await db.pool.query('SELECT * FROM admin_audit_log')).rowCount,
       1
     );
+    const mine = await backupStatus(db.pool, id, 'owner');
+    assert.equal(mine.requestOwnedByCaller, true);
+    assert.equal('actor' in mine.request, false);
+    assert.equal(
+      (await backupStatus(db.pool, id, 'another-owner')).requestOwnedByCaller,
+      false
+    );
+    assert.equal(
+      (await backupStatus(db.pool, randomUUID(), 'owner')).requestOwnedByCaller,
+      undefined
+    );
     await assert.rejects(requestBackup(db.pool, id, 'another-owner'), {
       code: 'BACKUP_REQUEST_CONFLICT'
     });

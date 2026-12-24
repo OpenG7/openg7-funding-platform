@@ -54,8 +54,8 @@ const fixture = ({
     writeJson,
     isBackupId,
     BackupError,
-    backupStatus: async (requestId) => {
-      calls.push(['status', requestId]);
+    backupStatus: async (requestId, caller) => {
+      calls.push(['status', requestId, caller]);
       if (failure) throw failure;
       return statusResult;
     },
@@ -107,7 +107,7 @@ test('backup aliases preserve status selection and repeat queued request receipt
     assert.deepEqual(selected.payload, f.statusResult);
     assert.deepEqual(
       f.calls.find(([name]) => name === 'status'),
-      ['status', id]
+      ['status', id, actor]
     );
     for (let repeat = 0; repeat < 2; repeat++) {
       const result = await f.request(`${prefix}backups`, {

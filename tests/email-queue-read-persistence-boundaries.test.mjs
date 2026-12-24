@@ -43,6 +43,7 @@ const emptyStatus = {
   sendingCount: 0,
   sentCount: 0,
   failedCount: 0,
+  uncertainCount: 0,
   lastFailedAt: null,
   lastError: null
 };
@@ -159,6 +160,7 @@ test('listing preserves the default limit, optional ID filter and all override w
     [undefined, [null, 150], [message()]],
     [{ all: false }, [null, 150], []],
     [{ id: messageId }, [messageId, 150], [message()]],
+    [{ status: 'uncertain' }, [null, 150], []],
     [{ all: true }, [null, null], [message()]],
     [{ all: true, id: messageId }, [messageId, null], [message()]],
     [{ id: '' }, ['', 150], []]
@@ -169,7 +171,8 @@ test('listing preserves the default limit, optional ID filter and all override w
         sql: /WHERE \(\$1::text IS NULL OR id::text = \$1\)/,
         rows,
         inspect: (actual, sql) => {
-          assert.deepEqual(actual, params);
+          assert.deepEqual(actual, [...params, options?.status ?? null]);
+          assert.match(sql, /AND \(\$3::text IS NULL OR status = \$3\)/);
           assert.match(
             sql,
             /ORDER BY updated_at DESC, created_at DESC\s+LIMIT \$2/
@@ -222,6 +225,7 @@ test('queue status maps all aggregates and latest failure without the listing li
     sending_count: 2,
     sent_count: 11,
     failed_count: 3,
+    uncertain_count: 2,
     last_failed_at: timestamp,
     last_error: 'Synthetic status failure'
   };
@@ -245,6 +249,7 @@ test('queue status maps all aggregates and latest failure without the listing li
     sendingCount: 2,
     sentCount: 11,
     failedCount: 3,
+    uncertainCount: 2,
     lastFailedAt: timestamp,
     lastError: 'Synthetic status failure'
   });

@@ -32,6 +32,7 @@ export interface SetupRecommendation {
     | 'database'
     | 'queue'
     | 'emailFailures'
+    | 'emailUncertain'
     | 'service'
     | 'stripe'
     | 'email'
@@ -89,6 +90,7 @@ export function projectReadiness(
     queue:
       queueReadable &&
       setup.email.failed_count === 0 &&
+      !setup.email.uncertain_count &&
       !setup.email.last_error,
     canSendEmailTest: email && queueReadable
   };
@@ -145,12 +147,16 @@ export function projectRecommendation({
   const readiness = projectReadiness(setup);
   if (!readiness.queueReadable)
     return { key: 'queue', section: 'queue', tone: 'warning' };
-  if (setup.email.failed_count > 0)
+  if (setup.email.failed_count > 0 || setup.email.uncertain_count)
     return {
-      key: 'emailFailures',
+      key: setup.email.uncertain_count ? 'emailUncertain' : 'emailFailures',
       section: 'queue',
       tone: 'warning',
-      url: '/admin/fundraiser/email-queue'
+      url: setup.email.uncertain_count
+        ? '/admin/fundraiser/email-queue?status=uncertain'
+        : setup.email.uncertain_count === undefined
+          ? '/admin/fundraiser/email-queue'
+          : '/admin/fundraiser/email-queue?status=failed'
     };
   const problem = systems.find(
     (system) =>

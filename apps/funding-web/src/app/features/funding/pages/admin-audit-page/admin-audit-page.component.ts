@@ -1,4 +1,5 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, map } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
@@ -19,12 +20,15 @@ import { AdminInspectionService } from '../../services/admin-inspection.service.
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
-import { FundingAdminService } from '../../services/funding-admin.service.js';
+import {
+  AdminDashboardRequestError,
+  FundingAdminService
+} from '../../services/funding-admin.service.js';
 
 @Component({
   selector: 'openg7-admin-audit-page',
   standalone: true,
-  imports: [TranslatePipe, AdminLayoutComponent, AdminIconComponent],
+  imports: [TranslatePipe, AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-audit-page.component.html',
   styleUrls: [
@@ -34,17 +38,18 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
     './admin-audit-page.component.css'
   ]
 })
-export class AdminAuditPageComponent implements OnInit {
+class AdminAuditWorkspaceComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   private readonly destroyRef = inject(DestroyRef);
   private requestGeneration = 0;
-  private exactId: string | undefined;
+  exactId: string | undefined;
   private readonly route = inject(ActivatedRoute);
 
   readonly inspection = inject(AdminInspectionService);
   private readonly admin = inject(FundingAdminService);
 
-  readonly adminToken = signal<string>('');
+  private readonly current = this.admin.captureSession();
+  readonly forbidden = signal(false);
   readonly response = signal<AdminAuditLogResponse | null>(null);
   readonly state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   readonly search = signal<string>('');
@@ -85,14 +90,18 @@ export class AdminAuditPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.adminToken.set(this.admin.getSavedAdminToken());
     this.destroyRef.onDestroy(() => {
       this.requestGeneration++;
+      this.inspection.close();
     });
     this.route.queryParamMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => {
-        this.exactId = params.get('entryId') ?? undefined;
+      .pipe(
+        map((params) => params.get('entryId') ?? undefined),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((id) => {
+        this.exactId = id;
         this.response.set(null);
         this.clearSearch();
 
@@ -101,21 +110,32 @@ export class AdminAuditPageComponent implements OnInit {
   }
 
   async loadAuditLog(): Promise<void> {
+    if (!this.current()) return;
     const generation = ++this.requestGeneration;
+    this.forbidden.set(false);
     this.state.set('loading');
 
     try {
       const result = await this.admin.getAuditLog(
-        this.adminToken(),
+        this.admin.getSavedAdminToken(),
         this.exactId
       );
-      if (generation !== this.requestGeneration) return;
+      if (generation !== this.requestGeneration || !this.current()) return;
       this.response.set(result);
       this.requestedPage.set(this.page());
       this.state.set('ready');
-      this.admin.saveAdminToken(this.adminToken());
-    } catch {
-      if (generation !== this.requestGeneration) return;
+    } catch (error) {
+      if (generation !== this.requestGeneration || !this.current()) return;
+      if (
+        error instanceof AdminDashboardRequestError &&
+        (error.status === 401 || error.status === 403)
+      ) {
+        this.response.set(null);
+        this.clearSearch();
+        this.inspection.close();
+        if (error.status === 401) this.admin.clearAdminSession();
+        else this.forbidden.set(true);
+      }
       this.state.set('error');
     }
   }
@@ -158,4 +178,20 @@ export class AdminAuditPageComponent implements OnInit {
   private valueFromEvent(event: Event): string {
     return (event.target as HTMLInputElement | null)?.value ?? '';
   }
+}
+
+@Component({
+  selector: 'openg7-admin-audit-route',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AdminLayoutComponent, AdminAuditWorkspaceComponent],
+  template: `
+    <openg7-admin-layout>
+      @for (key of sessions(); track key) {
+        <openg7-admin-audit-page />
+      }
+    </openg7-admin-layout>
+  `
+})
+export class AdminAuditPageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
 }

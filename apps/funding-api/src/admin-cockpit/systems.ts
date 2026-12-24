@@ -224,7 +224,7 @@ export const readSystemObservation = async (
         ? `SELECT max(processed_at) FILTER (WHERE processing_status = 'processed' AND event_type IN ('payment_intent.succeeded', 'charge.updated', 'checkout.session.completed', 'charge.refunded'))::text AS success,
         count(*) FILTER (WHERE processing_status = 'failed' OR (processing_status = 'processing' AND received_at < now() - interval '15 minutes'))::integer AS issues FROM stripe_events`
         : `SELECT max(sent_at) FILTER (WHERE status = 'sent')::text AS success,
-        count(*) FILTER (WHERE status = 'failed' OR (status = 'sending' AND updated_at < now() - interval '15 minutes')
+        count(*) FILTER (WHERE status IN ('failed', 'uncertain') OR (status = 'sending' AND updated_at < now() - interval '15 minutes')
           OR (status = 'queued' AND next_attempt_at < now() - interval '15 minutes'))::integer AS issues FROM email_messages`;
     const result = await client.query<{
       success: string | null;

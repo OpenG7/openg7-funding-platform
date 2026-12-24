@@ -21,6 +21,8 @@ export interface AdminBackupsResponse {
   readonly jobs: readonly AdminDatabaseBackup[];
   /** Included when looking up a request, including null for a missing receipt. */
   readonly request?: AdminDatabaseBackup | null;
+  /** Only true for a manual receipt belonging to the authenticated caller. */
+  readonly requestOwnedByCaller?: boolean;
 }
 
 export interface AdminBackupRequest {

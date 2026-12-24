@@ -1,3 +1,4 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,6 +11,7 @@ import {
   PLATFORM_ID,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal
 } from '@angular/core';
@@ -54,7 +56,6 @@ interface SetupTourStep {
   imports: [
     TranslatePipe,
     CommonModule,
-    AdminLayoutComponent,
     AdminAutomaticPreparationDirective,
     AdminBackupsComponent,
     RouterLink,
@@ -78,26 +79,33 @@ interface SetupTourStep {
     './admin-setup-page.component.css'
   ]
 })
-export class AdminSetupPageComponent implements OnInit {
+class AdminSetupWorkspaceComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   private readonly admin = inject(FundingAdminService);
-  private readonly adminToken = signal(this.admin.getSavedAdminToken());
-  private readonly route = inject(ActivatedRoute);
+  private readonly current = this.admin.captureSession();
+  private restored = false;
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, {
+    requireSync: true
+  });
+  private readonly section = computed(() => this.query().get('section'));
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly setupRead = new AdminSetupReadController({
     admin: this.admin,
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
+    current: this.current,
     t: (key, params) => this.i18n.t(key, params),
     onAccessDenied: () => {
+      this.restored = false;
       this.emailTestWorkflow.resetAccess();
       this.endTour();
     }
   });
   private readonly emailTestWorkflow = new AdminSetupEmailTestWorkflow({
     admin: this.admin,
-    token: () => this.adminToken(),
+    token: () => this.admin.getSavedAdminToken(),
+    current: this.current,
     t: (key, params) => this.i18n.t(key, params),
     scope: this.admin.identity()?.id ?? 'token',
     storage: () => (this.browser ? window.sessionStorage : null),
@@ -115,15 +123,22 @@ export class AdminSetupPageComponent implements OnInit {
   readonly testBusy = this.emailTestWorkflow.busy;
   readonly accessError = this.setupRead.accessError;
   readonly refreshKey = this.setupRead.refreshKey;
+  private readonly hasSetup = computed(
+    () => !!this.setup() && !this.accessError()
+  );
   readonly systems = createCockpitBlock(
     'systems',
     this.refreshKey,
-    () => !!this.setup() && !this.accessError()
+    this.hasSetup
   );
   readonly labels = new SetupPresentation(this.i18n);
   readonly readiness = computed(() => {
     const setup = this.setup();
-    return setup ? projectReadiness(setup) : null;
+    if (!setup) return null;
+    const readiness = projectReadiness(setup);
+    return this.state() === 'ready'
+      ? readiness
+      : { ...readiness, canSendEmailTest: false };
   });
   readonly emailTest = this.emailTestWorkflow.view;
   readonly operationalCount = computed(() =>
@@ -153,6 +168,32 @@ export class AdminSetupPageComponent implements OnInit {
   readonly tourIndex = signal(-1);
 
   constructor() {
+    effect((onCleanup) => {
+      if (!this.browser || !this.hasSetup()) return;
+      const section = this.section();
+      if (
+        !section ||
+        ![
+          'overview',
+          'readiness',
+          'identity',
+          'stripe',
+          'email',
+          'queue',
+          'database',
+          'backups',
+          'storage',
+          'env',
+          'activity'
+        ].includes(section)
+      )
+        return;
+      const pending = afterNextRender(
+        () => this.focusSection(section as SetupSection),
+        { injector: this.injector }
+      );
+      onCleanup(() => pending.destroy());
+    });
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       this.setupRead.dispose();
@@ -224,45 +265,24 @@ export class AdminSetupPageComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.browser) return;
-    void this.initialize();
+    void this.loadSetup();
   }
 
-  private async initialize(): Promise<void> {
-    await this.loadSetup();
-    if (this.destroyed || !this.setup()) return;
-    const section = this.route.snapshot.queryParamMap.get('section');
-    if (
-      section &&
-      [
-        'overview',
-        'readiness',
-        'identity',
-        'stripe',
-        'email',
-        'queue',
-        'database',
-        'backups',
-        'storage',
-        'env',
-        'activity'
-      ].includes(section)
-    ) {
-      afterNextRender(() => this.focusSection(section as SetupSection), {
-        injector: this.injector
-      });
+  async loadSetup(refreshCockpit = true): Promise<void> {
+    if (this.destroyed || !this.browser || !this.current()) return;
+    const setup = await this.setupRead.load(refreshCockpit);
+    if (!setup || this.destroyed || !this.current()) return;
+    this.emailTestWorkflow.defaultRecipient(setup);
+    if (!this.restored) {
+      this.restored = true;
+      await this.emailTestWorkflow.restore();
     }
-    await this.emailTestWorkflow.restore();
-  }
-
-  async loadSetup(): Promise<void> {
-    if (this.destroyed || !this.browser) return;
-    const setup = await this.setupRead.load();
-    if (setup) this.emailTestWorkflow.defaultRecipient(setup);
   }
 
   async sendEmailTest(): Promise<void> {
-    if (this.destroyed || !this.browser) return;
-    if (await this.emailTestWorkflow.send(this.setup())) await this.loadSetup();
+    if (this.destroyed || !this.browser || this.state() !== 'ready') return;
+    if (await this.emailTestWorkflow.send(this.setup()))
+      await this.loadSetup(false);
   }
 
   async checkEmailTest(): Promise<void> {
@@ -358,4 +378,25 @@ export class AdminSetupPageComponent implements OnInit {
       target?.scrollIntoView({ behavior: 'instant', block: 'center' });
     });
   }
+}
+
+@Component({
+  selector: 'openg7-admin-setup-route',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AdminLayoutComponent, AdminSetupWorkspaceComponent, TranslatePipe],
+  template: `
+    <openg7-admin-layout>
+      @for (key of sessions(); track key) {
+        @if (canOwn()) {
+          <openg7-admin-setup-page />
+        } @else {
+          <p role="alert">{{ 'admin.setupEmail.forbidden' | translate }}</p>
+        }
+      }
+    </openg7-admin-layout>
+  `
+})
+export class AdminSetupPageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
+  readonly canOwn = inject(FundingAdminService).canUseOwnerActions;
 }

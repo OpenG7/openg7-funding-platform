@@ -16,7 +16,6 @@ import type {
   AdminPlatformJourneys
 } from '@openg7/funding-core';
 
-import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import {
   AdminDashboardRequestError,
   FundingAdminService
@@ -66,7 +65,7 @@ export const createCockpitBlock = <K extends keyof Blocks>(
     )
       return;
     const request = ++generation;
-    const identity = fundingAdminIdentityKey(admin);
+    const identity = admin.identityKey();
     pending = true;
     state.set('loading');
     const token = admin.getSavedAdminToken();
@@ -77,7 +76,7 @@ export const createCockpitBlock = <K extends keyof Blocks>(
       if (
         destroyed ||
         request !== generation ||
-        identity !== fundingAdminIdentityKey(admin)
+        identity !== admin.identityKey()
       )
         return;
       if (!admin.getSavedAdminToken())
@@ -103,7 +102,7 @@ export const createCockpitBlock = <K extends keyof Blocks>(
       if (
         destroyed ||
         request !== generation ||
-        identity !== fundingAdminIdentityKey(admin)
+        identity !== admin.identityKey()
       )
         return;
       if (error instanceof AdminDashboardRequestError && error.status === 401) {
@@ -128,10 +127,10 @@ export const createCockpitBlock = <K extends keyof Blocks>(
       if (request === generation) pending = false;
     }
   };
-  let context = fundingAdminIdentityKey(admin);
+  let context = admin.identityKey();
   effect(() => {
     refresh();
-    const identity = fundingAdminIdentityKey(admin);
+    const identity = admin.identityKey();
     if (context !== identity) {
       context = identity;
       generation++;

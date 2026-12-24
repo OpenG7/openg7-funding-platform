@@ -31,7 +31,10 @@ export interface AdminBackupsHttpDependencies {
     code: string,
     status?: number
   ) => Error & { readonly code: string; readonly status: number };
-  readonly backupStatus: (requestId?: string) => Promise<AdminBackupsResponse>;
+  readonly backupStatus: (
+    requestId?: string,
+    actor?: string
+  ) => Promise<AdminBackupsResponse>;
   readonly requestBackup: (
     requestId: string,
     actor: string
@@ -86,7 +89,15 @@ export const createAdminBackupsHttpHandler = ({
         ).searchParams.get('requestId');
         if (id !== null && !isBackupId(id))
           throw new BackupError('INVALID_BACKUP_REQUEST', 400);
-        writeJson(request, response, 200, await backupStatus(id ?? undefined));
+        writeJson(
+          request,
+          response,
+          200,
+          await backupStatus(
+            id ?? undefined,
+            id ? getAdminAuditActor(request) : undefined
+          )
+        );
       } else if (request.method === 'POST') {
         if (
           request.headers['content-type']

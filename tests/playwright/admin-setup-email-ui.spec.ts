@@ -25,9 +25,19 @@ for (const language of ['fr-CA', 'en']) {
     let calls = 0;
     const recoveredIds: (string | null)[] = [];
     let setupFailed = false;
+    const reads: string[] = [];
     const id = '10000000-0000-4000-8000-000000000701';
     await page.route('**/api/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (
+        [
+          '/setup-status',
+          '/cockpit/systems',
+          '/cockpit/activity',
+          '/backups'
+        ].some((endpoint) => path.endsWith(endpoint))
+      )
+        reads.push(path);
       if (path.endsWith('/setup-status'))
         return route.fulfill({
           status: setupFailed ? 503 : 200,
@@ -71,6 +81,20 @@ for (const language of ['fr-CA', 'en']) {
     await expect(result).not.toContainText(
       english ? 'accepted by' : 'accepté par'
     );
+    await expect(
+      page.locator('#setup-overview').getByRole('button', {
+        name: english ? 'Refresh' : 'Actualiser',
+        exact: true
+      })
+    ).toBeEnabled();
+    await expect.poll(() => reads.length).toBeGreaterThanOrEqual(5);
+    expect(reads.sort()).toEqual([
+      '/api/admin/backups',
+      '/api/admin/cockpit/activity',
+      '/api/admin/cockpit/systems',
+      '/api/admin/setup-status',
+      '/api/admin/setup-status'
+    ]);
     const originalRequestId = requestId;
     expect(originalRequestId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

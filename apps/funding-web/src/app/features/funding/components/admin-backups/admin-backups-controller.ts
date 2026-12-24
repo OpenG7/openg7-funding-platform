@@ -70,6 +70,7 @@ export class AdminBackupsController {
   private generation;
   private reconciledGeneration: number | null = null;
   private initialized = false;
+  private legacyId: string | null = null;
   private disposed = false;
 
   constructor(private readonly ports: AdminBackupsPorts) {
@@ -85,7 +86,7 @@ export class AdminBackupsController {
     if (id) {
       this.pendingId.set(id);
       this.uncertain.set(true);
-    }
+    } else this.legacyId = this.ports.browser.readLegacyId();
     await this.refresh();
   }
 
@@ -105,26 +106,37 @@ export class AdminBackupsController {
     if (!this.disposed) this.clock.set(this.ports.browser.now());
   }
 
-  async refresh(): Promise<void> {
+  async refresh(recheckAccess = false): Promise<void> {
     this.reconcileSession();
     if (
       !this.active() ||
       this.busy() ||
       this.confirming() ||
-      this.accessDenied()
+      (this.accessDenied() && !recheckAccess)
     )
       return;
     this.busy.set(true);
     try {
       const data = (await this.ports.admin.databaseBackups(
-        this.pendingId() ?? undefined
+        this.pendingId() ?? this.legacyId ?? undefined
       )) as AdminBackupsResponse;
       this.reconcileSession();
       if (!this.active()) return;
+      this.accessDenied.set(false);
       this.data.set(data);
       this.error.set('');
       this.tick();
-      if (this.pendingId()) {
+      if (this.legacyId) {
+        // An old tab-wide UUID is a lookup hint only. Never offer it for replay.
+        if (
+          data.requestOwnedByCaller === true &&
+          data.request?.requestId === this.legacyId
+        ) {
+          this.receipt.set(data.request);
+          this.ports.browser.clearLegacyId(this.legacyId);
+        }
+        this.legacyId = null;
+      } else if (this.pendingId()) {
         if (data.request) {
           this.receipt.set(data.request);
           this.uncertain.set(false);

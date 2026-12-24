@@ -51,7 +51,8 @@ const map = (row: Row): AdminDatabaseBackup => ({
 
 export async function backupStatus(
   pool: Pool,
-  requestId?: string
+  requestId?: string,
+  actor?: string
 ): Promise<AdminBackupsResponse> {
   const worker = (
     await pool.query<{ ready: boolean; checked_at: Date; fresh: boolean }>(
@@ -66,9 +67,10 @@ export async function backupStatus(
   ).rows.map(map);
   const request = requestId
     ? (
-        await pool.query<Row>(
-          `SELECT ${fields} FROM database_backup_jobs WHERE request_id=$1`,
-          [requestId]
+        await pool.query<Row & { owned: boolean }>(
+          `SELECT ${fields}, (source='manual' AND actor=$2) AS owned
+           FROM database_backup_jobs WHERE request_id=$1`,
+          [requestId, actor ?? null]
         )
       ).rows[0]
     : undefined;
@@ -84,7 +86,8 @@ export async function backupStatus(
     checkedAt: new Date().toISOString(),
     lastWorkerAt: worker?.checked_at.toISOString() ?? null,
     jobs,
-    ...(requestId ? { request: request ? map(request) : null } : {})
+    ...(requestId ? { request: request ? map(request) : null } : {}),
+    ...(actor && request ? { requestOwnedByCaller: request.owned } : {})
   };
 }
 

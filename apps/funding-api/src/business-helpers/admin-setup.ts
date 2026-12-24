@@ -84,6 +84,7 @@ export const createAdminSetupHelpers = ({
       sendingCount: 0,
       sentCount: 0,
       failedCount: 0,
+      uncertainCount: 0,
       lastFailedAt: null,
       lastError: null
     };
@@ -144,6 +145,7 @@ export const createAdminSetupHelpers = ({
         sending_count: emailQueueStatus.sendingCount,
         sent_count: emailQueueStatus.sentCount,
         failed_count: emailQueueStatus.failedCount,
+        uncertain_count: emailQueueStatus.uncertainCount,
         last_failed_at: emailQueueStatus.lastFailedAt,
         last_error: emailQueueStatus.lastError ?? emailQueueStatusError
       },
