@@ -999,8 +999,8 @@ for (const locale of ['fr-CA', 'en'])
       await expect(brief).toContainText('LinkedIn');
       await expect(consent).toHaveAccessibleDescription(
         locale === 'en'
-          ? /Approve all.*authorizes simulated deliveries/
-          : /Tout approuver.*autorise les diffusions simulées/
+          ? /Approve and schedule.*authorizes simulated deliveries/
+          : /Approuver et programmer.*autorise les diffusions simulées/
       );
       expect(
         await brief.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
@@ -1122,8 +1122,18 @@ for (const locale of ['fr-CA', 'en'])
         const preview = page.locator('[data-og7="sandbox-delivery-preview"]');
         await expect(button).toBeVisible();
         await expect(preview).toBeHidden();
-        await button.press('Enter');
+        const action = page.locator(
+          '[data-og7="simulation-footer"] [data-og7="sandbox-footer-authorization"]'
+        );
+        await expect(action).toBeInViewport();
+        const top = (await action.boundingBox())!.y;
+        await expect(action).toHaveAccessibleName(
+          locale === 'en' ? 'Delivery authorization' : 'Autorisation des envois'
+        );
+        await action.press('Enter');
         await expect(preview).toBeVisible();
+        await expect(action).toBeInViewport();
+        expect((await action.boundingBox())!.y).toBeCloseTo(top, 0);
         await expect(preview).toContainText('Final preview');
         const retry = preview.locator('[data-og7="sandbox-decision-refresh"]');
         if (locale === 'en') {
@@ -1163,10 +1173,13 @@ for (const locale of ['fr-CA', 'en'])
             )
           );
         await expect(steps.nth(6)).toHaveAttribute('aria-current', 'step');
-        await expect(steps.nth(7)).toContainText('En attente');
-        await expect(timers).toHaveCount(2);
+        await expect(steps).toHaveCount(8);
+        await expect(steps.nth(7)).toContainText(
+          'Preuve de la présentation Web'
+        );
+        await expect(timers).toHaveCount(1);
         await expect(timers.first()).toHaveAttribute('aria-hidden', 'true');
-        await expect.poll(running).toEqual([true, true]);
+        await expect.poll(running).toEqual([true]);
         expect(
           await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
         ).toBe(true);
@@ -1174,7 +1187,7 @@ for (const locale of ['fr-CA', 'en'])
           path: info.outputPath('delivery-time.png')
         });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await expect.poll(running).toEqual([false, false]);
+        await expect.poll(running).toEqual([false]);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         individualPublished = true;
         await page.evaluate(() =>
@@ -1182,11 +1195,7 @@ for (const locale of ['fr-CA', 'en'])
         );
         await expect(status).toHaveAttribute('data-state', 'grouping');
         await expect(steps.nth(7)).toHaveAttribute('aria-current', 'step');
-        await expect(timers).toHaveAttribute(
-          'data-og7-id',
-          'collectiveDelivery'
-        );
-        await expect.poll(running).toEqual([true]);
+        await expect(timers).toHaveCount(0);
         await expect(steps.nth(4)).toHaveAttribute('data-state', 'complete');
         await expect(steps.nth(5)).toHaveAttribute('data-state', 'complete');
         await expect(steps.nth(6)).toHaveAttribute('data-state', 'complete');

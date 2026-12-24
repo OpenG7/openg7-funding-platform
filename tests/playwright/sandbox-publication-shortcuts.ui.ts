@@ -3749,9 +3749,15 @@ export function registerSandboxPublicationShortcutsTests() {
     });
   }
 
-  for (const width of [390, 1440])
+  for (const { width, controls } of [
+    { width: 390, controls: true },
+    { width: 1440, controls: true },
+    { width: 1440, controls: false }
+  ])
     test(
-      'Sandbox slot approval on a service card at ' + width,
+      'Sandbox slot approval on a service card at ' +
+        width +
+        (controls ? ' owner' : ' token'),
       async ({ page }) => {
         const base = calendarSlots().jobs[0];
         const job = {
@@ -3768,7 +3774,13 @@ export function registerSandboxPublicationShortcutsTests() {
             }
           ]
         };
-        const machine: { calendar: CalendarAiObservation } = {
+        const machine: {
+          calendar: CalendarAiObservation;
+          controls: boolean;
+          consent: boolean;
+        } = {
+          controls,
+          consent: true,
           calendar: { available: true, partial: false, jobs: [job] }
         };
         const { panel } = await fixture(page, 'fr-CA', width, machine);
@@ -3795,7 +3807,8 @@ export function registerSandboxPublicationShortcutsTests() {
               planDigest: job.planDigest,
               confirmed: true
             });
-            expect(request).not.toHaveProperty('authorizeSandboxDispatch');
+            if (controls) expect(request.authorizeSandboxDispatch).toBe(true);
+            else expect(request).not.toHaveProperty('authorizeSandboxDispatch');
             const slot = job.slots.find(
               (s) => s.obligationId === request.obligationId
             )!;
@@ -3848,7 +3861,9 @@ export function registerSandboxPublicationShortcutsTests() {
           /Approuver le créneau.*LinkedIn/
         );
         await linkedin.press('Enter');
-        await expect(confirm).toHaveText('Réserver');
+        await expect(confirm).toHaveText(
+          controls ? 'Approuver et programmer' : 'Réserver'
+        );
         await expect(page.locator('openg7-admin-confirmation')).toContainText(
           'LinkedIn'
         );
@@ -3894,7 +3909,13 @@ export function registerSandboxPublicationShortcutsTests() {
           startsAt: i % 2 ? '2030-03-10T22:06:00Z' : '2030-03-10T22:00:00Z'
         }))
       };
-      const machine: { calendar: CalendarAiObservation } = {
+      const machine: {
+        calendar: CalendarAiObservation;
+        controls: boolean;
+        consent: boolean;
+      } = {
+        controls: true,
+        consent: true,
         calendar: { available: true, partial: false, jobs: [job] }
       };
       const { panel } = await fixture(
@@ -3928,7 +3949,7 @@ export function registerSandboxPublicationShortcutsTests() {
         '**/publication-workshop/calendar/confirm',
         async (route) => {
           const request = route.request().postDataJSON();
-          expect(request).not.toHaveProperty('authorizeSandboxDispatch');
+          expect(request.authorizeSandboxDispatch).toBe(true);
           expect(request.optionId).toBe(
             'option-' + ids.indexOf(request.obligationId)
           );
@@ -3978,7 +3999,7 @@ export function registerSandboxPublicationShortcutsTests() {
         );
       }
       await group.click();
-      await expect(confirm).toHaveText('Réserver');
+      await expect(confirm).toHaveText('Approuver et programmer');
       await page.keyboard.press('Escape');
       expect(requests).toEqual([]);
       await group.click();

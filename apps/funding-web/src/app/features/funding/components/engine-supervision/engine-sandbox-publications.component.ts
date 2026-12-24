@@ -519,7 +519,7 @@ export class EngineSandboxPublicationsComponent {
     )?.nativeElement;
     if (id) this.select(id);
     const previous = this.tracking.workshop();
-    await chain.requestAction(id ? 'confirm' : 'reserveAll', selected);
+    await chain.requestAction(id ? 'confirm' : 'confirmCards', selected);
     if (this.lifetime.signal.aborted) return;
     if (!id && this.chain() === chain && this.tracking.workshop() !== previous)
       this.approvalsChanged.emit();

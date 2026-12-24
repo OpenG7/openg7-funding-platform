@@ -230,7 +230,6 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 </span>
               </summary>
               <ol class="guide-steps" data-og7="sandbox-flow-steps">
-                @let timing = deliverySteps.has(currentStep() ?? '');
                 @for (step of flow.steps(); track step.id; let index = $index) {
                   @let current = step.id === currentStep();
                   @let awaitingTime = current && waitingForPublicationTime();
@@ -251,7 +250,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                     <small>
                       @if (
                         awaitingTime ||
-                        (timing && !step.done && deliverySteps.has(step.id))
+                        (current && step.id === 'individualDelivery')
                       ) {
                         <span
                           class="delivery-time"
@@ -266,28 +265,16 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                             stroke-width="1.7"
                             stroke-linecap="round"
                           >
-                            @if (current) {
-                              <circle cx="12" cy="12" r="10" />
-                              <path d="M12 12 8 9" />
-                              <path class="clock-hand" d="M12 12V5" />
-                              <circle
-                                cx="12"
-                                cy="12"
-                                r="1.5"
-                                fill="currentColor"
-                                stroke="none"
-                              />
-                            } @else {
-                              <g class="hourglass">
-                                <path
-                                  d="M5 2h14M5 22h14M6 2v3q0 4 6 7 6-3 6-7V2M6 22v-3q0-4 6-7 6 3 6 7v3"
-                                />
-                                <g fill="currentColor" stroke="none">
-                                  <path class="sand-top" d="M8 6h8l-4 4Z" />
-                                  <path class="sand-bottom" d="M8 18h8l-4-4Z" />
-                                </g>
-                              </g>
-                            }
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M12 12 8 9" />
+                            <path class="clock-hand" d="M12 12V5" />
+                            <circle
+                              cx="12"
+                              cy="12"
+                              r="1.5"
+                              fill="currentColor"
+                              stroke="none"
+                            />
                           </svg>
                         </span>
                       }
@@ -414,10 +401,6 @@ export class EngineSandboxFlowComponent {
       );
     });
   });
-  readonly deliverySteps = new Set([
-    'individualDelivery',
-    'collectiveDelivery'
-  ]);
   readonly statusIcon = computed(() => {
     switch (this.controlState()) {
       case 'review':

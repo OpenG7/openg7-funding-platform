@@ -41,7 +41,7 @@
   "hideDetails": "Hide calendar options",
   "approveAll": "Approve all",
   "sandboxAuthority": "Simulated delivery at approved times after content review",
-  "dispatchTitle": "Approve {{count}} slots and authorize simulated deliveries",
+  "dispatchTitle": "Authorize simulated delivery · Selected slots: {{count}}",
   "dispatchMessage": "Check the destinations and times. Each confirmed slot authorizes simulated delivery of the reviewed content without another click.",
   "dispatchAccept": "Approve and schedule",
   "dispatchNotice": "Deliveries wait for human reviews. Each sponsor in a group post needs an authorized slot. No real social network will be contacted.",

@@ -187,6 +187,14 @@ export class EngineSimulationLabComponent {
     scrollTop: number;
   };
 
+  openDecision(): void {
+    if (this.flow.decisionPhase() === 'authorization') {
+      this.publications()?.reviewDelivery();
+      return;
+    }
+    this.decision()?.focus();
+  }
+
   openPublication({ target, opener }: SandboxPublicationRequest): void {
     const body = opener.closest<HTMLElement>(
       '[data-og7="admin-drawer-content"]'

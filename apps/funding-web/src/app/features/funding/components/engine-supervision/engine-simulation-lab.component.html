@@ -441,7 +441,7 @@
           }
           @if (journey.contributionType === 'sponsorship_interest') {
             <openg7-engine-sandbox-flow
-              (openDecision)="decision()?.focus()"
+              (openDecision)="openDecision()"
               (openService)="publications()?.focusService($event)"
               [observedDossier]="
                 publications()?.tracking?.error()
@@ -726,12 +726,27 @@
     @if (sandbox.available() && sandbox.journey()) {
       <nav class="simulation-actions" [attr.aria-label]="t('console.actions')">
         @if (!sandbox.trackingFailed()) {
-          @if (flow.decisionPhase(); as phase) {
+          @let phase = flow.decisionPhase();
+          @if (phase === 'authorization') {
+            <button
+              type="button"
+              class="admin-button simulation-primary"
+              data-og7="sandbox-footer-authorization"
+              [disabled]="
+                !publications()?.pendingId() ||
+                publications()?.navigationLocked()
+              "
+              (click)="publications()?.reviewDelivery()"
+            >
+              <openg7-admin-icon name="send" />
+              {{ t('decision.open.authorization') }}
+            </button>
+          } @else if (phase) {
             <button
               type="button"
               class="admin-button simulation-primary"
               data-og7="sandbox-flow-human-action"
-              (click)="decision()?.focus()"
+              (click)="openDecision()"
             >
               <openg7-admin-icon name="audit" />
               {{ t('decision.open.' + phase) }}
@@ -740,7 +755,7 @@
           <button
             type="button"
             class="admin-button"
-            [class.simulation-primary]="!flow.decisionPhase()"
+            [class.simulation-primary]="!phase"
             data-og7="simulation-open-dossier"
             (click)="sandbox.openDossier()"
           >

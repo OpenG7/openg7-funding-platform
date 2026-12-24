@@ -229,12 +229,12 @@
         "review": "Examinez la fiche fictive, ses photos et son logo, puis confirmez leur approbation ensemble.",
         "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
         "authorization": "En approuvant ce texte final, vous autorisez sa diffusion à la destination et à l’heure indiquées.",
-        "calendar": "Vérifiez les destinations et les horaires. « Tout approuver » autorise les diffusions simulées correspondantes."
+        "calendar": "Vérifiez les destinations et les horaires. « Approuver et programmer » autorise les diffusions simulées correspondantes."
       },
       "open": {
         "review": "Vérifier la fiche ici",
         "adoption": "Revoir les textes ici",
-        "authorization": "Vérifier le prochain envoi",
+        "authorization": "Autorisation des envois",
         "calendar": "Examiner les créneaux AI ici"
       },
       "next": {
@@ -381,14 +381,14 @@
       "automation": "Préparation automatique",
       "slotsReady": "Créneaux déjà proposés",
       "reuseSlots": "Cohere a déjà proposé les créneaux de cette commande. Le guide reprend le dossier sans relancer Cohere.",
-      "remainingDecisions": "Terminez les validations en attente. « Tout approuver » autorise les diffusions simulées aux horaires proposés.",
+      "remainingDecisions": "Terminez les validations en attente. « Approuver et programmer » autorise les diffusions simulées aux horaires proposés.",
       "confirmReuse": "J’autorise la poursuite de la simulation.",
       "reuseNotice": "Demander un autre créneau peut entraîner un nouvel appel facturable.",
       "continue": "Continuer la simulation",
       "prepareCohere": "Le guide complète la fiche fictive si nécessaire. Cohere prépare les textes. Approuvez les prestations dans la Turbine pour rechercher les créneaux manquants.",
       "prepareMock": "Le guide remplit la fiche fictive, simule les propositions de l’IA, vérifie les destinations et active la préparation et la diffusion simulées.",
       "review": "Vos validations",
-      "decisions": "Vérifiez la fiche et les textes. Dans le calendrier, « Tout approuver » autorise les diffusions simulées aux horaires proposés.",
+      "decisions": "Vérifiez la fiche et les textes. Dans le calendrier, « Approuver et programmer » autorise les diffusions simulées aux horaires proposés.",
       "confirmCohere": "J’autorise ce scénario et, si nécessaire, de nouveaux appels à Cohere.",
       "cost": "Les nouveaux appels peuvent être facturés.",
       "confirm": "J’autorise le guide à exécuter ce scénario dans le bac à sable.",
@@ -411,8 +411,7 @@
         "publicationTime": "En attente de l’heure de publication",
         "delivery": "Diffusions simulées confirmées",
         "website": "Preuve de la présentation Web",
-        "individualDelivery": "Diffusions individuelles",
-        "collectiveDelivery": "Diffusions collectives"
+        "individualDelivery": "Diffusions individuelles"
       },
       "phases": {
         "idle": "Le guide vérifie les informations du dossier.",
@@ -421,7 +420,7 @@
         "preparing": "Preflight prépare les textes. Aucune diffusion n’est autorisée à cette étape.",
         "adoption": "Comparez les versions pour le site, Facebook et LinkedIn avant de les adopter.",
         "calendar_waiting": "Avec Cohere, approuvez les prestations sociales dans la Turbine pour lancer la recherche. Vous confirmerez ensuite les créneaux proposés.",
-        "calendar": "« Tout approuver » autorise les diffusions simulées aux horaires proposés. Une réservation individuelle reste à autoriser séparément.",
+        "calendar": "« Approuver et programmer » autorise les diffusions simulées aux horaires sélectionnés, pour un ou plusieurs créneaux.",
         "scheduling": "Le moteur prépare les envois simulés aux horaires confirmés.",
         "authorization": "Vérifiez le texte final, la destination et le créneau, puis choisissez « Approuver et programmer » pour cet envoi.",
         "sending": "Le moteur attend les horaires prévus et les reçus de diffusion simulée.",

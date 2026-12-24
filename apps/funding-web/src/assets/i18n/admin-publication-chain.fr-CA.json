@@ -41,7 +41,7 @@
   "hideDetails": "Masquer les options du calendrier",
   "approveAll": "Tout approuver",
   "sandboxAuthority": "Diffusion simulée aux horaires approuvés après validation du contenu",
-  "dispatchTitle": "Approuver les {{count}} créneaux et autoriser les diffusions simulées",
+  "dispatchTitle": "Autoriser la diffusion simulée · Créneaux sélectionnés : {{count}}",
   "dispatchMessage": "Vérifiez les destinations et les horaires. Chaque créneau confirmé autorise la diffusion simulée du contenu validé, sans autre clic.",
   "dispatchAccept": "Approuver et programmer",
   "dispatchNotice": "Les diffusions attendent les validations humaines. Pour un texte collectif, approuvez les créneaux de tous les commanditaires concernés. Aucun réseau social réel ne sera contacté.",

@@ -568,19 +568,18 @@ export class AdminPublicationChainComponent {
   }
 
   async requestAction(
-    action: CalendarIntent | 'reserveAll',
+    action: CalendarIntent | 'confirmCards',
     selected: readonly CalendarCard[]
   ): Promise<void> {
-    // The service-card shortcut only reserves times. Sandbox dispatch has its
-    // own explicit confirmation in the calendar.
-    const reserveOnly = action === 'reserveAll';
-    const intent = reserveOnly ? 'confirm' : action;
+    // Card batches share one progress indicator and one final refresh.
+    const cardSelection = action === 'confirmCards';
+    const intent = cardSelection ? 'confirm' : action;
     const replanAll = intent === 'replanAll';
     const kind = replanAll ? 'replan' : intent;
     const batch = replanAll || selected.length > 1;
     if (
       !selected.length ||
-      (reserveOnly &&
+      (cardSelection &&
         (!this.serviceCards() ||
           selected.length < 2 ||
           this.reservationLocked())) ||
@@ -596,10 +595,16 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const authorize = action === 'confirm' && batch && this.sandboxDispatch();
+    const authorize = intent === 'confirm' && this.sandboxDispatch();
     const accepted = await this.reviewSchedule(intent, selected, authorize);
-    if (!accepted || !current() || this.batchAction()) return;
-    if (reserveOnly) {
+    if (
+      !accepted ||
+      !current() ||
+      this.batchAction() ||
+      (authorize && !this.sandboxDispatch())
+    )
+      return;
+    if (cardSelection) {
       if (this.reservationLocked() || !this.serviceCards()) return;
       this.cardBatch.set(new Set(selected.map((item) => item.obligationId)));
     }

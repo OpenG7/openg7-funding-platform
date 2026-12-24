@@ -358,12 +358,11 @@ nouvelle revue du contenu. L’adoption seule ne programme aucun envoi.
 
 Le Calendrier AI propose les créneaux individuels et collectifs. Choisissez
 **Approuver le créneau** sur la carte Facebook ou LinkedIn, vérifiez le compte
-et l’heure, puis **Réserver**. Cette action ne programme aucun envoi.
+et l’heure, puis **Approuver et programmer** pour autoriser la diffusion simulée.
 Pour réserver plusieurs horaires, utilisez **Approuver tous les créneaux**
 au-dessus des cartes. Avec un filtre, **Approuver les créneaux visibles**
 se limite aux propositions affichées. Vérifiez le récapitulatif, puis choisissez
-**Réserver**. Chaque carte indique la progression et conserve son horaire confirmé.
-L’autorisation de diffusion reste séparée.
+**Approuver et programmer**. Chaque carte indique la progression et conserve son horaire confirmé.
 **Voir les options du calendrier** donne accès à **Autre créneau** et, pour
 plusieurs propositions, à **Tout approuver**. Le guide vérifie les destinations
 simulées concernées, permet leur préparation automatique et active le worker
@@ -389,7 +388,7 @@ du reçu indique l’accord donné sur le créneau. Le guide le comptabilise pen
 le regroupement, puis suit l’état de l’envoi dès sa création. Seul un reçu
 de diffusion augmente le nombre de publications simulées confirmées.
 
-Pour une réservation individuelle ou sans accord applicable, vérifiez le texte, le format,
+Pour une réservation sans accord applicable, vérifiez le texte, le format,
 la destination et la date. Pour un collectif, vérifiez aussi le nombre de
 commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
 que les autres envois autorisés suivent leur horaire. **Individuelles** et
