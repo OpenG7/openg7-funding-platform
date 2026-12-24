@@ -64,10 +64,10 @@ export function matchesSandboxCalendarVersion(
   return (
     workshop.sourceVersion != null &&
     version < workshop.sourceVersion &&
-    item.state === 'reserved' &&
     item.job?.state !== 'obsolete' &&
     !item.slot?.obsolete &&
-    !!item.slot?.reservation?.provenance
+    (item.job?.approvalScoped === true ||
+      (item.state === 'reserved' && !!item.slot?.reservation?.provenance))
   );
 }
 

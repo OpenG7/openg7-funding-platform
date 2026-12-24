@@ -3,6 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { PublicationWorkshopService } from '../../dist/apps/funding-api/src/preflight/workshop.js';
+import { prepareCalendarRequest } from '../../dist/apps/funding-api/src/preflight/calendar-options.js';
+import { createCalendarAiRelay } from '../../dist/apps/funding-api/src/preflight/calendar-relay.js';
+import { readyDetail } from '../support/preflight-ready-fixture.mjs';
 import { AdminPreparationService } from '../../dist/apps/funding-api/src/admin-preparation.service.js';
 import { AdminPreflightWorkSessionsService } from '../../dist/apps/funding-api/src/admin-preflight-work-sessions.service.js';
 import { PreflightClientError } from '../../dist/apps/funding-api/src/preflight/client.js';
@@ -42,6 +45,7 @@ test(
     const { pool, stop } = await startDisposablePostgres();
     t.after(stop);
     const remote = new Map();
+    let cohereFixture = false;
     const client = {
       async notifySourceUpdate() {
         return { duplicate: false, invalidated: 0 };
@@ -53,6 +57,11 @@ test(
       },
       async submit(mission) {
         const detail = workshopRemoteDetail(mission);
+        if (cohereFixture)
+          Object.assign(detail.proposals[0].provenance, {
+            provider: 'cohere',
+            simulated: false
+          });
         for (const variant of detail.proposals[0].editorialPreparation.variants)
           variant.body = `Synthetic private ${variant.destination} preparation`;
         remote.set(mission.missionId, detail);
@@ -603,6 +612,7 @@ test(
       assert.equal(facebook[0].body, facebook[1].body);
       return { contributionId, state, variants, facebook };
     }
+    cohereFixture = true;
     for (const mode of ['collective', 'batch', 'adopt']) {
       await t.test(
         'Turbine retains both Facebook formats and scopes identical copy by obligation · ' +
@@ -610,6 +620,11 @@ test(
         async () => {
           const { contributionId, state, variants, facebook } =
             await dualOrder();
+          assert.deepEqual(
+            state.calendarAi.jobs,
+            [],
+            'Cohere slots wait for service approval'
+          );
           const normal = new AdminPreparationService(pool);
           const collective = facebook.find((v) => v.format === 'collective');
           const standard = await normal.servicePreparation(
@@ -666,6 +681,24 @@ test(
               await turbine.approveServiceBatch(batch, 'synthetic-dual'),
               result
             );
+            const jobs = (
+              await pool.query(
+                'SELECT * FROM calendar_ai_jobs WHERE contribution_id=$1',
+                [contributionId]
+              )
+            ).rows;
+            assert.equal(jobs.length, 1);
+            assert.equal(jobs[0].state, 'queued');
+            const payload = await prepareCalendarRequest(pool, jobs[0], config);
+            assert.deepEqual(
+              payload.input.calendarContext.items.map((i) => i.id).sort(),
+              selected.map((v) => v.obligationId).sort()
+            );
+            assert.equal(
+              (await service.read(contributionId)).calendarAi.jobs[0]
+                .parentMissionId,
+              state.mission.id
+            );
           }
           const drafts = await draftsFor(contributionId);
           assert.equal(drafts.length, selected.length);
@@ -695,6 +728,84 @@ test(
                 'approved'
               );
             }
+          }
+          if (mode === 'adopt') {
+            assert.deepEqual(
+              (await service.read(contributionId)).calendarAi.jobs,
+              []
+            );
+            for (const { obligationId } of facebook) {
+              const receipt = await turbine.servicePreparation(
+                contributionId,
+                obligationId
+              );
+              await turbine.decideServicePreparation(
+                {
+                  contributionId,
+                  obligationId,
+                  decision: 'approved',
+                  confirmed: true,
+                  expectedVersion: receipt.version,
+                  requestId: randomUUID()
+                },
+                'synthetic-owner'
+              );
+            }
+            const jobs = (await service.read(contributionId)).calendarAi.jobs;
+            assert.equal(jobs.length, 2);
+            assert.ok(
+              jobs.every(
+                (j) => j.approvalScoped && j.obligationIds.length === 1
+              )
+            );
+            assert.deepEqual(
+              jobs.flatMap((j) => j.obligationIds).sort(),
+              facebook.map((f) => f.obligationId).sort()
+            );
+            // Isolate the two successive approvals from unrelated test missions.
+            await pool.query(
+              "UPDATE calendar_ai_jobs SET next_attempt_at=NOW()+interval '1 day' WHERE contribution_id<>$1",
+              [contributionId]
+            );
+            const calls = [];
+            const relay = createCalendarAiRelay(pool, config, {
+              ...client,
+              async submit(mission) {
+                const detail = readyDetail(mission);
+                const draft = detail.results.find((r) => r.kind === 'draft');
+                Object.assign(draft.provenance, {
+                  provider: 'cohere',
+                  simulated: false
+                });
+                const items = mission.input.calendarContext.items;
+                calls.push(items.map((item) => item.id));
+                draft.output.body = JSON.stringify({
+                  selections: items.map((item) => ({
+                    itemId: item.id,
+                    optionId: item.options[0].id,
+                    reason: 'Synthetic choice'
+                  }))
+                });
+                remote.set(mission.missionId, detail);
+                return { mission: detail.mission, duplicate: false };
+              }
+            });
+            await relay.tick();
+            await relay.tick();
+            await relay.tick();
+            assert.deepEqual(
+              calls,
+              facebook.map((v) => [v.obligationId])
+            );
+            const ready = (await service.read(contributionId)).calendarAi.jobs;
+            assert.deepEqual(
+              ready.map((j) => j.state),
+              ['review_ready', 'review_ready']
+            );
+            assert.notEqual(
+              ready[0].slots[0].startsAt,
+              ready[1].slots[0].startsAt
+            );
           }
         }
       );

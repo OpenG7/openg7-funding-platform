@@ -617,7 +617,12 @@ export class PublicationWorkshopService {
           );
         if (
           ['review_ready', 'completed'].includes(detail.mission.status) &&
-          proposals.length
+          proposals.length &&
+          // In the Cohere sandbox the human service decision starts scheduling.
+          !(
+            proposals.some((p) => p.provenance.provider === 'cohere') &&
+            (await isSandboxSponsorship(db, row.contribution_id))
+          )
         )
           await enqueueCalendarAi(db, {
             tenantId: config.tenantId,

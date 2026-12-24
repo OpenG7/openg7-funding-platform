@@ -87,6 +87,29 @@ export async function prepareCalendarRequest(
   ).rows;
   const items: CalendarAiContext['items'][number][] = [];
   const now = new Date();
+  // Independently approved formats on the same feed must leave room for
+  // each other's proposals even before the operator reserves either slot.
+  const siblingOptions = job.source_basis?.editorialMissionId
+    ? (
+        await db.query<Pick<CalendarJob, 'payload' | 'plan'>>(
+          `SELECT payload,plan FROM calendar_ai_jobs WHERE tenant_id=$1 AND contribution_id=$2
+         AND id<>$3 AND state='review_ready' AND provider='cohere' AND simulated=FALSE`,
+          [job.tenant_id, job.contribution_id, job.id]
+        )
+      ).rows.flatMap(({ payload, plan }) => {
+        if (!payload || !plan) return [];
+        const context = calendarContext(payload);
+        return plan.selections.flatMap(
+          (s) =>
+            context.items
+              .find((i) => i.id === s.itemId)
+              ?.options.filter(
+                (o) =>
+                  o.id === s.optionId && Date.parse(o.startsAt) > now.getTime()
+              ) ?? []
+        );
+      })
+    : [];
   const calendars = new Map<
     string,
     Awaited<ReturnType<typeof continuousCalendar>>
@@ -237,6 +260,8 @@ export async function prepareCalendarRequest(
                 )
                 .map((o) => Date.parse(o.startsAt))
         ) ?? [];
+      for (const slot of siblingOptions)
+        if (slot.feedId === feedId) held.push(Date.parse(slot.startsAt));
       if (excluded && Date.parse(excluded) > now.getTime())
         held.push(Date.parse(excluded));
       const near = continuousOptions(

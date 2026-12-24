@@ -31,6 +31,15 @@ Les changements de prestation et de photo utilisent un fondu court, désactivé
 si la réduction des mouvements est demandée. Le carrousel reste manuel.
 Le créneau proposé, la réservation et l’horaire enregistré se distinguent de
 l’autorisation d’envoi. La fiche Web conserve sa visibilité indépendante.
+Sur une carte sociale, **Approuver le créneau** ouvre la confirmation de
+réservation pour ce seul passage. Dès deux propositions admissibles, **Approuver
+tous les créneaux** réserve les horaires visibles après une confirmation commune.
+La carte distingue l’attente, la réservation en cours et le reçu confirmé.
+Le traitement s’arrête au premier résultat incertain ou changement de proposition.
+**Voir les options du calendrier** affiche
+les créneaux restants et les commandes groupées. La zone se déplie si une
+intervention est requise et disparaît après la dernière confirmation.
+Les horaires confirmés restent visibles sur les cartes.
 Une action dans le panneau sélectionné ouvre le calendrier, la livraison
 simulée ou l’examen Preflight dans **Turbine / Simulation**, sans changer d’URL.
 Un créneau expiré propose de choisir une autre date lorsque la replanification
@@ -126,8 +135,13 @@ identiques, une nouvelle approbation explicite réutilise les identifiants
 conservés en mémoire dans cet onglet pour la même connexion. Pour une approbation
 individuelle, la vérification porte sur la seule prestation envoyée, même si
 d’autres sont prêtes.
-Aucune réservation, publication
-ou preuve de livraison ne découle de ces raccourcis.
+Après vérification des décisions du lot, **Approuver tout** sélectionne la
+présentation Web approuvée dans ce lot si la fiche est encore masquée. Si elle
+est admissible, la Turbine ouvre la même confirmation de publication que la
+carte. Annuler ou échouer à publier conserve les approbations. Une relecture
+de reçu, une approbation individuelle ou un filtre social ne déclenche pas
+cette confirmation. Ces raccourcis ne réservent aucun créneau et n’autorisent
+aucun envoi social.
 Dans la salle des moteurs, **Contrôles et vérifications** regroupe les blocages
 qui se corrigent au même endroit. Les références techniques restent accessibles
 dans chaque ligne. La barre inférieure affiche le nombre de points à régler
@@ -155,14 +169,18 @@ En cas de panne ou d’erreur de traitement, une alerte sous les turbines préci
 le problème et ouvre la Salle des moteurs sur Preflight. Une intervention humaine
 seule ne déclenche pas cette alerte. Les observations de la salle sont transmises
 à cette vue sans nouvelle sonde ni commande. Le convoyeur ne défile que pendant
-une préparation en cours avec les services démarrés. Les trois turbines de la
+une préparation en cours avec les services démarrés. Les quatre turbines de la
 simulation affichent aussi leur état en texte. Un traitement observé entraîne
 une rotation rapide (2 s par tour, voyant vert). La rotation lente (8 s, cyan)
 indique une activité vérifiée. Preflight utilise le relevé de son service.
 Calendrier AI exige un signal récent du relais et un créneau proposé ou réservé
 pour une prestation du dossier, avec la provenance IA attendue. La confirmation
-du créneau reste une action séparée. Publications affiche en ambre un envoi
-à autoriser. Après autorisation, un envoi simulé programmé entraîne la rotation
+du créneau reste une action séparée. **Individuelles** et **Regroupements**
+suivent chacune les prestations de leur format. Le filtre limite les cartes,
+les approbations en lot et les créneaux visibles. Le bilan du dossier comprend
+toujours toutes les prestations, y compris le site Web. Un collectif qui attend
+des partenaires reste en ambre. La carte indique le minimum prévu au contrat
+lorsqu’il est connu. Chaque turbine affiche en ambre un envoi à autoriser. Après autorisation, un envoi simulé programmé entraîne la rotation
 lente si le worker est actif. La rotation rapide correspond à une diffusion
 en cours. Le bilan confirme les diffusions quand chaque prestation sociale
 dispose d’un reçu simulé ou d’une preuve de livraison qualifiée.

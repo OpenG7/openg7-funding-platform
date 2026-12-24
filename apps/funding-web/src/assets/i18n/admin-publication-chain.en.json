@@ -16,7 +16,9 @@
     "attention": "Action required",
     "error": "Technical error",
     "off": "Stopped",
-    "unknown": "Activity unverified"
+    "unknown": "Activity unverified",
+    "idle": "No services",
+    "grouping": "Waiting for a group"
   },
   "prepared": "Proposals received · content adoption remains separate",
   "preparation": "Content preparation",
@@ -30,6 +32,13 @@
   "inference": "Calendar AI proposal",
   "unobserved": "AI mode not observed",
   "confirm": "Confirm",
+  "approveSlot": "Approve time slot",
+  "approveAllSlots": "Approve all time slots",
+  "approveVisibleSlots": "Approve visible time slots",
+  "confirmingSlots": "Reserving time slots",
+  "slotQueued": "Waiting for reservation",
+  "showDetails": "Show calendar options",
+  "hideDetails": "Hide calendar options",
   "approveAll": "Approve all",
   "sandboxAuthority": "Simulated delivery at approved times after content review",
   "dispatchTitle": "Approve {{count}} slots and authorize simulated deliveries",
@@ -94,5 +103,15 @@
     "only": "Only {{platform}} slot offered.",
     "earliest": "Earliest available {{platform}} slot.",
     "other": "Selected from the available {{platform}} slots."
+  },
+  "individual": "Individual posts",
+  "collective": "Groups",
+  "groupMission": "Group posts after matching and approval",
+  "confirmed": "{{done}} / {{total}} with proof or simulated receipt",
+  "waitingCount": "Waiting for a group · {{count}}",
+  "allServices": "All services",
+  "show": {
+    "individual": "View individual posts",
+    "collective": "View group posts"
   }
 }

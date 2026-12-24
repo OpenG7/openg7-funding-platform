@@ -55,7 +55,7 @@ async function failCalendarAttempt(
   );
 }
 
-/** One persistent, fenced job per imported Preflight mission. No reservation or delivery port. */
+/** One persistent, fenced job per import or approval batch. No reservation or delivery port. */
 export function createCalendarAiRelay(
   pool: Pool,
   config: EnabledPreflightConfig,
@@ -72,7 +72,10 @@ export function createCalendarAiRelay(
              AND (j.state IN ('queued','waiting') OR (j.state='processing' AND j.lease_until<NOW()))
              AND (j.payload IS NOT NULL OR NOT EXISTS (
                SELECT 1 FROM calendar_ai_jobs older WHERE older.tenant_id=j.tenant_id
-                 AND older.contribution_id=j.contribution_id AND older.basis_digest=j.basis_digest
+                 AND older.contribution_id=j.contribution_id AND (
+                   older.basis_digest=j.basis_digest OR
+                   (j.source_basis ? 'editorialMissionId' AND older.source_basis ? 'editorialMissionId')
+                 )
                  AND older.state IN ('queued','processing','waiting')
                  AND (older.created_at,older.id)<(j.created_at,j.id)
              ))
@@ -95,7 +98,11 @@ export function createCalendarAiRelay(
               [job.contribution_id]
             );
           const current = await currentRelaySource(db, job);
-          if (fresh && (await reuseCalendarPlan(db, job, config, current)))
+          if (
+            fresh &&
+            !job.source_basis?.editorialMissionId &&
+            (await reuseCalendarPlan(db, job, config, current))
+          )
             return null;
           const request =
             job.replan_payload ??
@@ -176,7 +183,12 @@ export function createCalendarAiRelay(
                 JSON.stringify({
                   requestId: job.replan_request_id ?? job.id,
                   remoteMissionId,
-                  parentMissionId: job.parent_mission_id,
+                  parentMissionId:
+                    job.source_basis?.editorialMissionId ??
+                    job.parent_mission_id,
+                  ...(job.source_basis?.editorialMissionId && {
+                    approvalDecisionId: job.parent_mission_id
+                  }),
                   result: 'review_ready',
                   count: plan.selections.length,
                   simulated: provenance.simulated,

@@ -83,7 +83,8 @@ export function publicationsMotorState(
   snapshot: EngineRoomSnapshot,
   rows: readonly PublicationMonitorRow[],
   now: number,
-  deliveries: ReadonlyMap<string, PublicationDelivery> | null
+  deliveries: ReadonlyMap<string, PublicationDelivery> | null,
+  waiting: ReadonlySet<string> = new Set()
 ): PublicationChainMotors['publications'] {
   const { available, partial, workerEnabled } = snapshot.publications;
   if (!available || partial || workerEnabled === null) return 'unknown';
@@ -164,6 +165,7 @@ export function publicationsMotorState(
         return 'scheduled';
       if (job?.status === 'draft' || publication?.deliveryStatus === 'draft')
         return 'awaitingApproval';
+      if (waiting.has(obligation.id)) return 'grouping';
       if (
         status === 'collective_review' ||
         publication?.status === 'pending_review'
@@ -177,6 +179,7 @@ export function publicationsMotorState(
   if (states.includes('scheduled')) return 'scheduled';
   if (states.includes('awaitingApproval')) return 'awaitingApproval';
   if (states.includes('attention')) return 'attention';
+  if (states.includes('grouping')) return 'grouping';
   return states.includes('verified') || states.includes('completed')
     ? 'verified'
     : 'unknown';

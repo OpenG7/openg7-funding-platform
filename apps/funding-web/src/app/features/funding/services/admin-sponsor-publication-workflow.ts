@@ -36,15 +36,19 @@ export async function confirmWebsiteVisibility(
       : null;
   };
   const expectedVersion = eligibleVersion();
+  if (!expectedVersion) return;
+  const site = (key: string) =>
+    ports.t('admin.dossier.publicationBridge.site.' + key);
+  const action = visible ? 'confirmPublish' : 'confirmHide';
   if (
-    !expectedVersion ||
-    !(await ports.confirm(
-      ports.t(
-        'admin.dossier.publicationBridge.site.' +
-          (visible ? 'confirmPublish' : 'confirmHide')
-      ),
-      label
-    ))
+    !(await ports.confirm(site(action + '.effect'), {
+      title: site(action + '.title'),
+      acceptLabel: site(action + '.accept'),
+      icon: 'globe',
+      label: site('sponsor'),
+      name: label,
+      notice: site(action + '.notice')
+    }))
   )
     return;
   if (eligibleVersion() !== expectedVersion) {

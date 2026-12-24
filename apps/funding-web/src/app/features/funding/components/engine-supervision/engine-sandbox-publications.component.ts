@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -18,6 +20,8 @@ import { RouterLink } from '@angular/router';
 import {
   matchesSandboxAi,
   publicationFormatCapability,
+  publicationLane,
+  type PublicationLane,
   type SponsorMediaWorkspace
 } from '@openg7/funding-core';
 import type {
@@ -76,6 +80,7 @@ import {
 } from './sandbox-publication-motors.js';
 
 export interface SandboxPublicationTiming {
+  slotState: 'proposed' | 'confirmed' | null;
   label: string;
   at: string;
   date: string;
@@ -137,6 +142,7 @@ export class EngineSandboxPublicationsComponent {
     () => this.trackingInterrupted() || !!this.tracking.error()
   );
   private readonly approvals = viewChild(EngineServiceApprovalsComponent);
+  private readonly chain = viewChild(AdminPublicationChainComponent);
   readonly inventory = input<SponsorMediaWorkspace | null>(null);
   readonly waitingGroup = input<ReadonlySet<string> | null>(null);
   readonly receipts = input<ReadonlyMap<string, PublicationDelivery> | null>(
@@ -150,6 +156,8 @@ export class EngineSandboxPublicationsComponent {
     () =>
       !!(
         this.websiteBusy() ||
+        this.chain()?.busy() ||
+        this.chain()?.batchAction() ||
         this.approvals()?.busy() ||
         this.panel()?.locked() ||
         this.media.busy() ||
@@ -206,17 +214,49 @@ export class EngineSandboxPublicationsComponent {
     this.contributionId();
     return '';
   });
+  private readonly injector = inject(Injector);
+  readonly laneFilter = linkedSignal<PublicationLane | null>(() => {
+    this.contributionId();
+    return null;
+  });
+  readonly selectedLane = computed(() => {
+    const lane = this.laneFilter();
+    return lane && this.lanes()?.[lane].total ? lane : null;
+  });
+  readonly visibleCards = computed(() => {
+    const lane = this.selectedLane();
+    return lane
+      ? this.cards().filter((card) => card.lane === lane)
+      : this.cards();
+  });
+  readonly slotProposals = computed(() => {
+    const chain = this.chain();
+    return new Map(
+      this.visibleCards().flatMap(({ row, timing }) => {
+        const proposal =
+          timing?.slotState === 'proposed' && chain?.cardProposal(row.calendar);
+        return proposal ? [[row.obligation.id, proposal] as const] : [];
+      })
+    );
+  });
+  readonly laneObligations = computed(() =>
+    this.selectedLane()
+      ? new Set(this.visibleCards().map((card) => card.row.obligation.id))
+      : null
+  );
   readonly selectedId = computed(() =>
-    this.monitor()?.rows.some((row) => row.obligation.id === this.selection())
+    this.visibleCards().some(
+      ({ row }) => row.obligation.id === this.selection()
+    )
       ? this.selection()
-      : (this.monitor()?.rows[0]?.obligation.id ?? '')
+      : (this.visibleCards()[0]?.row.obligation.id ?? '')
   );
   readonly selectedIndex = computed(() =>
-    this.cards().findIndex(
+    this.visibleCards().findIndex(
       (card) => card.row.obligation.id === this.selectedId()
     )
   );
-  readonly active = computed(() => this.cards()[this.selectedIndex()]);
+  readonly active = computed(() => this.visibleCards()[this.selectedIndex()]);
   private monitorRead?: Promise<void>;
   private readonly websitePhase = signal<'checking' | 'saving' | null>(null);
   readonly websiteBusy = computed(() => !!this.websitePhase());
@@ -268,7 +308,29 @@ export class EngineSandboxPublicationsComponent {
     return blockers.join(' ') || this.siteLabel('status.blocked');
   });
 
-  async publishWebsite(): Promise<void> {
+  async onApprovalsChanged(approvedWebsiteId?: string): Promise<void> {
+    const context = this.context;
+    if (
+      approvedWebsiteId &&
+      !this.locked() &&
+      !this.selectedLane() &&
+      this.tracking.progress()?.website?.visible === false &&
+      this.visibleCards().some(
+        ({ row }) =>
+          row.obligation.id === approvedWebsiteId &&
+          row.obligation.channel === 'website'
+      )
+    ) {
+      this.select(approvedWebsiteId);
+      await this.publishWebsite('batch');
+    }
+    // Advancing the guided simulation locks the panel. Refresh once, after
+    // the operator has confirmed or declined the separate website decision.
+    if (!this.lifetime.signal.aborted && context === this.context)
+      this.approvalsChanged.emit();
+  }
+
+  async publishWebsite(source: 'card' | 'batch' = 'card'): Promise<void> {
     const dossier = this.tracking.progress();
     if (!dossier || !this.canPublishWebsite()) return;
     const id = this.contributionId();
@@ -315,7 +377,7 @@ export class EngineSandboxPublicationsComponent {
                 : 'admin.dossier.publicationBridge.site.help.unknown'
             );
         },
-        submit: (command) => this.submitWebsite(command, current)
+        submit: (command) => this.submitWebsite(command, current, source)
       },
       id,
       dossier.companyName || dossier.reference,
@@ -325,7 +387,8 @@ export class EngineSandboxPublicationsComponent {
 
   private async submitWebsite(
     command: SponsorshipWebsiteVisibilityRequest,
-    current: () => boolean
+    current: () => boolean,
+    source: 'card' | 'batch'
   ): Promise<void> {
     this.websitePhase.set('saving');
     try {
@@ -339,7 +402,7 @@ export class EngineSandboxPublicationsComponent {
         this.reference(),
         this.context
       );
-      this.approvalsChanged.emit();
+      if (source === 'card') this.approvalsChanged.emit();
       await reload;
       if (current() && !this.website()?.visible)
         this.websiteError.set(
@@ -381,18 +444,63 @@ export class EngineSandboxPublicationsComponent {
           box.left - bounds.left - (bounds.width - box.width) / 2;
     }
   }
+  async approveSlots(id?: string): Promise<void> {
+    const chain = this.chain();
+    if (
+      !chain ||
+      this.locked() ||
+      chain.batchDisabled() ||
+      this.monitor()?.complete
+    )
+      return;
+    const selected = Array.from(this.slotProposals().values()).filter(
+      (proposal) => id === undefined || proposal.obligationId === id
+    );
+    const first = selected[0];
+    if (!first || selected.some((item) => chain.locked(item.job))) return;
+    const opener = this.selectors().find(
+      (ref) => ref.nativeElement.dataset['og7Id'] === first.obligationId
+    )?.nativeElement;
+    if (id) this.select(id);
+    const previous = this.tracking.workshop();
+    await chain.requestAction(id ? 'confirm' : 'reserveAll', selected);
+    if (this.lifetime.signal.aborted) return;
+    if (!id && this.chain() === chain && this.tracking.workshop() !== previous)
+      this.approvalsChanged.emit();
+    if (!opener) return;
+    afterNextRender(
+      () => {
+        const doc = opener.ownerDocument;
+        if (opener.isConnected && doc.activeElement === doc.body)
+          opener.focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+  }
   focusService(id: string): void {
     if (
       this.locked() ||
       !this.cards().some((card) => card.row.obligation.id === id)
     )
       return;
+    if (!this.visibleCards().some((card) => card.row.obligation.id === id)) {
+      this.laneFilter.set(null);
+      this.selection.set(id);
+      afterNextRender(
+        () => {
+          if (this.selectedId() === id)
+            this.selectors()[this.selectedIndex()]?.nativeElement.focus();
+        },
+        { injector: this.injector }
+      );
+      return;
+    }
     this.select(id);
     this.selectors()[this.selectedIndex()]?.nativeElement.focus();
   }
   step(direction: number, event?: Event): void {
     if (this.locked()) return;
-    const cards = this.cards();
+    const cards = this.visibleCards();
     const next =
       (this.selectedIndex() + direction + cards.length) % cards.length;
     if (!cards[next]) return;
@@ -489,10 +597,26 @@ export class EngineSandboxPublicationsComponent {
       return {
         preflight: 'unknown',
         calendar: 'unknown',
-        publications: 'unknown'
+        publications: 'unknown',
+        groups: 'unknown'
       };
 
     const stopped = this.mechanicalIssue() === 'stopped';
+    const laneState = (lane: PublicationLane) => {
+      const cards = this.cards().filter((card) => card.lane === lane);
+      if (!cards.length) return 'idle' as const;
+      return publicationsMotorState(
+        snapshot,
+        cards.map((card) => card.row),
+        now,
+        this.receipts(),
+        new Set(
+          cards
+            .filter((card) => card.grouping)
+            .map((card) => card.row.obligation.id)
+        )
+      );
+    };
     return {
       preflight:
         stopped || this.mechanicalIssue() === 'unconfigured'
@@ -511,12 +635,8 @@ export class EngineSandboxPublicationsComponent {
             this.sandboxProvider(),
             now
           ),
-      publications: publicationsMotorState(
-        snapshot,
-        monitor.rows,
-        now,
-        this.receipts()
-      )
+      publications: laneState('individual'),
+      groups: laneState('collective')
     };
   });
   readonly preparationFailure = computed(() => {
@@ -685,8 +805,13 @@ export class EngineSandboxPublicationsComponent {
         (!row.publication?.deliveryId || row.publication.deliveryId === job.id)
           ? job.externalPostId?.trim()
           : null;
+      const lane =
+        row.obligation.channel === 'website' ||
+        row.obligation.state === 'adjusted'
+          ? null
+          : publicationLane(row.obligation.format);
       const grouping =
-        row.obligation.format === 'collective_text' &&
+        lane === 'collective' &&
         row.obligation.state === 'pending' &&
         !row.publication?.deliveryId &&
         !row.evidence &&
@@ -701,6 +826,7 @@ export class EngineSandboxPublicationsComponent {
         photos,
         reviewable,
         visibleWebsite,
+        lane,
         grouping,
         incident:
           row.status === 'exception' &&
@@ -728,6 +854,7 @@ export class EngineSandboxPublicationsComponent {
                   : this.status(row, calendar, visibleWebsite),
         tone: this.tone(row, visibleWebsite),
         timing: this.timing(row, calendar),
+        calendarProgress: this.calendarProgress(row, calendar, reviewable),
         warning: this.warning(row),
         preview: preview?.slice(0, 220),
         summary: !draft && row.summary !== preview ? row.summary : null,
@@ -746,6 +873,23 @@ export class EngineSandboxPublicationsComponent {
     })
   );
 
+  readonly lanes = computed(() => {
+    if (this.monitor()?.agreementState !== 'ready' || this.suspended())
+      return null;
+    const progress = (lane: PublicationLane) => {
+      const cards = this.cards().filter((card) => card.lane === lane);
+      return {
+        total: cards.length,
+        confirmed: cards.filter((card) => card.row.evidence || card.receipt)
+          .length,
+        waiting: cards.filter((card) => card.grouping).length
+      };
+    };
+    return {
+      individual: progress('individual'),
+      collective: progress('collective')
+    };
+  });
   readonly report = computed(() => {
     const monitor = this.monitor();
     if (
@@ -784,7 +928,7 @@ export class EngineSandboxPublicationsComponent {
     );
   }
   readonly approvalItems = computed(() =>
-    this.cards()
+    this.visibleCards()
       .filter((card) => card.reviewable)
       .map(({ row, photos }) => ({
         id: row.obligation.id,
@@ -828,7 +972,9 @@ export class EngineSandboxPublicationsComponent {
       job.contributionId !== this.contributionId() ||
       (workshop && !matchesSandboxCalendarVersion(row.calendar, workshop)) ||
       (slot &&
-        slot.feedId !== `${row.obligation.target}:${row.obligation.channel}`) ||
+        (slot.feedId !== `${row.obligation.target}:${row.obligation.channel}` ||
+          (slot.publicationFormat &&
+            slot.publicationFormat !== row.obligation.format))) ||
       !matchesCalendarProvider(this.sandboxProvider(), row.calendar)
     )
       return undefined;
@@ -950,6 +1096,48 @@ export class EngineSandboxPublicationsComponent {
     return this.m('state.' + row.status);
   }
 
+  private calendarProgress(
+    row: PublicationMonitorRow,
+    calendar: PublicationMonitorRow['calendar'],
+    reviewable: boolean
+  ) {
+    if (
+      this.sandboxProvider() !== 'cohere' ||
+      row.obligation.channel === 'website' ||
+      !['pending', 'blocked'].includes(row.obligation.state) ||
+      row.publication?.deliveryId ||
+      row.evidence ||
+      row.delivery ||
+      this.tracking.error()
+    )
+      return null;
+    const workshop = this.tracking.workshop();
+    if (!workshop?.calendarAi?.available || workshop.calendarAi.partial)
+      return null;
+    const job = calendar?.job;
+    if (!job)
+      return reviewable && !row.calendar?.job ? 'awaitingApproval' : null;
+    if (job.replanObligationId && job.replanObligationId !== row.obligation.id)
+      return null;
+    if (job.state === 'blocked') return 'calendarFailed';
+    if (
+      job.errorCode ||
+      this.mechanicalIssue() ||
+      !this.engineSnapshot()?.preflight.connectorEnabled
+    )
+      return null;
+    if (job.state === 'queued') return 'calendarQueued';
+    if (
+      (job.state === 'processing' || job.state === 'waiting') &&
+      heartbeatState(
+        this.engineSnapshot()?.preflight.lastWorkerSeenAt ?? null,
+        Math.max(this.now(), Date.now())
+      ) === 'recent'
+    )
+      return 'transmitting';
+    return null;
+  }
+
   private timing(
     row: PublicationMonitorRow,
     calendar: PublicationMonitorRow['calendar']
@@ -958,7 +1146,7 @@ export class EngineSandboxPublicationsComponent {
       label: string,
       at?: string | null,
       timeZone = 'America/Toronto'
-    ) => {
+    ): SandboxPublicationTiming | null => {
       if (!at || !Number.isFinite(Date.parse(at))) return null;
       try {
         const locale = this.i18n.currentLanguage();
@@ -973,7 +1161,14 @@ export class EngineSandboxPublicationsComponent {
           minute: '2-digit',
           timeZoneName: 'short'
         }).format(instant);
-        return { label: this.t(label), at, date, time };
+        return {
+          slotState:
+            label === 'proposed' || label === 'confirmed' ? label : null,
+          label: this.t(label),
+          at,
+          date,
+          time
+        };
       } catch {
         return null;
       }

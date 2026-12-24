@@ -27,11 +27,13 @@ import {
     <dialog
       #dialog
       [attr.aria-label]="title()"
+      [attr.aria-describedby]="descriptionId()"
       [class.wide]="wide()"
       [class.expanded]="expanded()"
       [class.docked]="docked()"
       [attr.aria-modal]="docked() ? 'false' : 'true'"
       [class.industrial]="appearance() === 'industrial'"
+      [class.compact]="appearance() === 'compact'"
       [attr.data-og7-appearance]="appearance()"
       [class.fixed-footer]="fixedFooter()"
       (cancel)="requestClose($event)"
@@ -79,6 +81,7 @@ import {
 export class AdminDrawerComponent {
   readonly opened = input(false);
   readonly title = input.required<string>();
+  readonly descriptionId = input<string | null>(null);
   readonly icon = input<AdminIconName | null>(null);
   readonly closeLabel = input.required<string>();
   readonly busy = input(false);
@@ -86,7 +89,7 @@ export class AdminDrawerComponent {
   readonly expanded = input(false);
   readonly docked = input(false);
   readonly restoreFocusTo = input<HTMLElement | null>(null);
-  readonly appearance = input<'default' | 'industrial'>('default');
+  readonly appearance = input<'default' | 'industrial' | 'compact'>('default');
   readonly fixedFooter = input(false);
   readonly closed = output<void>();
   private readonly document = inject(DOCUMENT);

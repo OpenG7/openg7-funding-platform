@@ -22,6 +22,7 @@ import { loadServicePreparationFacts } from './admin-service-preparation-scope.j
 import { isValidUuid } from './business-helpers/request-validation.js';
 import { withPostgresTransaction } from './postgres-transaction.js';
 import type { PublicationWorkshopService } from './preflight/workshop.js';
+import { enqueueApprovedSandboxCalendar } from './preflight/calendar-ai-queue.js';
 import {
   createSandboxServiceDraft,
   sandboxServiceProposals
@@ -83,7 +84,7 @@ export class AdminPreparationService {
     private readonly context?: 'sandbox',
     private readonly workshop?: Pick<
       PublicationWorkshopService,
-      'readOnConnection'
+      'readOnConnection' | 'config'
     > | null
   ) {}
 
@@ -367,6 +368,18 @@ export class AdminPreparationService {
               batch.workSession,
               before,
               result
+            );
+          }
+          if (this.context === 'sandbox' && this.workshop?.config.enabled) {
+            await enqueueApprovedSandboxCalendar(
+              db,
+              this.workshop.config.tenantId,
+              result.flatMap(({ decision, service }) =>
+                decision?.decision === 'approved' &&
+                service.channel !== 'website'
+                  ? [decision]
+                  : []
+              )
             );
           }
           return result;

@@ -32,6 +32,14 @@ Aucun backfill historique automatique n’est effectué.
 Après un import valide au stade `review_ready` (ou `completed` pour l’Atelier),
 la transaction crée une demande dans `calendar_ai_jobs`. La clé tenant/mission
 parente déduplique les répétitions. Aucun historique n’est repris automatiquement.
+Dans la Turbine du bac à sable Cohere, l’import de l’Atelier laisse le calendrier
+en attente. La transaction d’approbation crée une demande pour les passages
+sociaux approuvés encore sans proposition ni demande en cours. L’identifiant
+de la première décision sociale distingue les lots issus du même import chez
+Funding et Preflight. Le champ `source_basis.editorialMissionId` conserve la
+mission éditoriale publiée dans `parentMissionId`. Pour ces demandes uniquement,
+`approvalScoped` indique que la version du passage et le consentement vérifiés
+par l’API restent déterminants lors d’une nouvelle révision éditoriale.
 Les migrations additives 078 à 082 sont requises côté Funding. Preflight doit fournir le
 workflow `publication-calendar-preparation-v1`, version 1.0. Les deux dépôts
 évoluent ensemble, sans import de leurs sources privées.

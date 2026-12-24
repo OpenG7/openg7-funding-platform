@@ -16,6 +16,8 @@ export type CalendarSource = Omit<WorkshopSourceSnapshot, 'destinations'> & {
   destinations: CalendarDestination[];
 };
 export interface CalendarSourceBasis {
+  /** Approval batches have their own parent identity and share an editorial import. */
+  editorialMissionId?: string;
   schemaVersion?: number;
   contributionId: string;
   commitmentId: string;

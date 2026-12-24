@@ -37,29 +37,55 @@
       </p>
     }
     <openg7-admin-publication-chain
+      #chain
+      [serviceCards]="monitor.agreementState === 'ready'"
+      [allowConfirmation]="!suspended()"
       [contributionId]="contributionId()"
       [state]="tracking.workshop()"
       [sandboxProvider]="sandboxProvider()"
       [motors]="chainMotors()"
+      [lanes]="lanes()"
+      [laneLocked]="locked()"
+      [selectedLane]="selectedLane()"
+      [obligationIds]="laneObligations()"
+      (laneSelected)="laneFilter.set($event)"
       [showPreflightLink]="false"
-      (changed)="tracking.workshop.set($event); approvalsChanged.emit()"
+      (changed)="
+        tracking.workshop.set($event);
+        !chain.cardBatch() && approvalsChanged.emit()
+      "
     >
       <ng-content />
       @if (monitor.agreementState === 'ready') {
         <div class="production-machine" [attr.data-active]="productionActive()">
           @if (monitor.total > 1 && approvalItems().length) {
             <div class="order-actions">
-              <strong>{{ t('approval.order') }} · {{ reference() }}</strong>
+              <strong
+                >{{
+                  t(
+                    selectedLane()
+                      ? 'approval.' + selectedLane()
+                      : 'approval.order'
+                  )
+                }}
+                · {{ reference() }}</strong
+              >
               <button
                 type="button"
                 class="admin-button admin-button--primary"
                 data-og7="sandbox-publication-approve-all"
                 [attr.data-og7-id]="contributionId()"
-                [attr.title]="t('approval.scope')"
+                [attr.title]="
+                  t(
+                    selectedLane() ? 'approval.filteredScope' : 'approval.scope'
+                  )
+                "
                 [disabled]="locked() || !!batch.error()"
                 (click)="batch.approveAll()"
               >
-                <openg7-admin-icon name="check" />{{ t('approveAll') }}
+                <openg7-admin-icon name="check" />{{
+                  t(selectedLane() ? 'approval.approveVisible' : 'approveAll')
+                }}
                 @if (batch.readyTotal(); as count) {
                   ({{ count }})
                 }
@@ -68,13 +94,40 @@
           }
           <openg7-engine-service-approvals
             #batch
+            [cohereCalendar]="sandboxProvider() === 'cohere'"
             [trackingInterrupted]="suspended()"
             [contributionId]="contributionId()"
             [serviceSource]="approvalItems"
             [activeId]="selectedId()"
             (accessDenied)="denyAccess()"
-            (changed)="approvalsChanged.emit()"
+            (changed)="onApprovalsChanged($event.approvedWebsiteId)"
           />
+          @if (
+            !monitor.complete && (slotProposals().size > 1 || chain.cardBatch())
+          ) {
+            <div class="slot-actions">
+              <button
+                type="button"
+                class="admin-button admin-button--primary"
+                data-og7="sandbox-slot-approve-all"
+                [disabled]="locked() || chain.batchDisabled()"
+                (click)="approveSlots()"
+              >
+                @if (chain.cardBatch()) {
+                  <span class="transmission-rotor" aria-hidden="true"></span>
+                  {{ chain.t('confirmingSlots') }}
+                } @else {
+                  <openg7-admin-icon name="check" />
+                  {{
+                    chain.t(
+                      selectedLane() ? 'approveVisibleSlots' : 'approveAllSlots'
+                    )
+                  }}
+                  ({{ slotProposals().size }})
+                }
+              </button>
+            </div>
+          }
           <section
             class="publication-conveyor"
             [attr.aria-label]="t('conveyor')"
@@ -91,8 +144,15 @@
                 [class.is-complete]="monitor.complete"
                 data-og7="sandbox-publication-cards"
               >
-                @for (card of cards(); track card.row.obligation.id) {
+                @for (card of visibleCards(); track card.row.obligation.id) {
                   @let row = card.row;
+                  @let proposal = slotProposals().get(row.obligation.id);
+                  @let confirming =
+                    proposal && chain.operation(proposal)?.phase === 'sending';
+                  @let queued =
+                    proposal &&
+                    !confirming &&
+                    chain.cardBatch()?.has(row.obligation.id);
                   @let serviceReview = batch.previews().get(row.obligation.id);
                   @let status =
                     !card.grouping &&
@@ -173,19 +233,86 @@
                         class="service-info"
                         [id]="'publication-info-' + row.obligation.id"
                       >
+                        @if (
+                          card.grouping &&
+                          (row.obligation.minimumParticipants ?? 0) > 1
+                        ) {
+                          <span>{{
+                            t('groupMinimum', {
+                              count: row.obligation.minimumParticipants!
+                            })
+                          }}</span>
+                        }
                         @if (!monitor.complete && card.timing; as timing) {
                           <span
                             class="service-timing"
                             data-og7="sandbox-publication-time"
+                            [attr.data-slot-state]="
+                              confirming
+                                ? 'confirming'
+                                : queued
+                                  ? 'queued'
+                                  : timing.slotState
+                            "
+                            [style.--slot-delay]="$index * 110 + 'ms'"
+                            [attr.aria-live]="
+                              timing.slotState ? 'polite' : null
+                            "
                           >
-                            <openg7-admin-icon name="calendar" />
+                            @if (confirming) {
+                              <span
+                                class="transmission-rotor"
+                                aria-hidden="true"
+                              ></span>
+                            } @else {
+                              <openg7-admin-icon
+                                [name]="
+                                  timing.slotState === 'confirmed'
+                                    ? 'check'
+                                    : 'calendar'
+                                "
+                              />
+                            }
                             <span
-                              >{{ timing.label }}
+                              >{{
+                                confirming
+                                  ? chain.t('confirming')
+                                  : queued
+                                    ? chain.t('slotQueued')
+                                    : timing.label
+                              }}
                               <time [attr.datetime]="timing.at">
                                 <span>{{ timing.date }}</span>
                                 <span>{{ timing.time }}</span>
                               </time>
                             </span>
+                          </span>
+                        } @else if (
+                          !monitor.complete && card.calendarProgress
+                        ) {
+                          @let progress = card.calendarProgress;
+                          <span
+                            class="service-timing calendar-progress"
+                            data-og7="sandbox-calendar-progress"
+                            [attr.data-state]="progress"
+                            role="status"
+                          >
+                            @if (progress === 'transmitting') {
+                              <span
+                                class="transmission-rotor"
+                                aria-hidden="true"
+                                data-og7="sandbox-calendar-rotor"
+                              ></span>
+                            } @else {
+                              <openg7-admin-icon
+                                [name]="
+                                  progress === 'calendarFailed'
+                                    ? 'warning'
+                                    : 'calendar'
+                                "
+                              />
+                            }
+                            <span>{{ t('slotProgress.' + progress) }}</span>
                           </span>
                         }
                         @if (
@@ -224,6 +351,30 @@
                         }
                       </span>
                     </button>
+                    @if (!monitor.complete && proposal) {
+                      <button
+                        type="button"
+                        class="slot-approval"
+                        data-og7="sandbox-slot-approve"
+                        [attr.data-og7-id]="row.obligation.id"
+                        [attr.aria-label]="
+                          chain.t('approveSlot') +
+                          ' · ' +
+                          label(row) +
+                          ' · ' +
+                          chain.label(proposal)
+                        "
+                        [disabled]="
+                          locked() ||
+                          chain.batchDisabled() ||
+                          chain.locked(proposal.job)
+                        "
+                        (click)="approveSlots(row.obligation.id)"
+                      >
+                        <openg7-admin-icon name="check" />
+                        {{ chain.t('approveSlot') }}
+                      </button>
+                    }
                     @if (card.publicUrl; as url) {
                       <a
                         class="public-link"
@@ -307,7 +458,7 @@
                     >
                   </div>
                 </div>
-                @if (cards().length > 1) {
+                @if (visibleCards().length > 1) {
                   <div class="review-nav">
                     <button
                       type="button"
@@ -322,7 +473,7 @@
                     <span>{{
                       t('review.position', {
                         index: selectedIndex() + 1,
-                        total: cards().length
+                        total: visibleCards().length
                       })
                     }}</span>
                     <button
