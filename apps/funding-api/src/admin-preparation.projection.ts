@@ -125,6 +125,7 @@ export async function projectPreparation(
   const checks: AdminPreparationCheck[] = [];
   const authorizations: AdminPreparationCheck[] = [];
   const drafts: AdminPreparationDraft[] = [];
+  let websitePreparationState: AdminPreparationReceiptData['websitePreparationState'];
   if (manifest.examined !== undefined) {
     if (!manifest.examined) block('dossier_not_examined');
     checks.push({
@@ -240,10 +241,15 @@ export async function projectPreparation(
           [id]
         )
       ).rows;
-      // Only the next outstanding passage per destination can have a current source draft.
+      // Each promised benefit owns its next outstanding passage on this destination.
       const next = new Map<string, (typeof open)[number]>();
       for (const obligation of open.sort((a, b) => a.ordinal - b.ordinal)) {
-        const key = obligation.target + ':' + obligation.channel;
+        const key =
+          obligation.target +
+          ':' +
+          obligation.channel +
+          ':' +
+          obligation.benefitId;
         if (!next.has(key)) next.set(key, obligation);
       }
       for (const obligation of next.values()) {
@@ -259,6 +265,9 @@ export async function projectPreparation(
               [id]
             )
           ).rows[0];
+          websitePreparationState = activity
+            ? (activity.snapshot?.state ?? 'pending')
+            : 'unavailable';
           if (
             activity?.snapshot?.state !== 'prepared' ||
             !activity.snapshot.cartouche
@@ -411,6 +420,7 @@ export async function projectPreparation(
     checks,
     authorizations,
     drafts,
+    ...(websitePreparationState && { websitePreparationState }),
     blockers,
     canApprove: blockers.length === 0
   };

@@ -15,6 +15,7 @@ import {
   type PreparationCalendarBatch
 } from './preparation-calendar.js';
 import { recurrenceTimes } from './policy.js';
+import { editorialBudget } from './sandbox-publication.js';
 import type { Db } from './sources.js';
 
 export const PREPARATION_OPPORTUNITY_SEARCH_DAYS = 366;
@@ -153,6 +154,7 @@ export async function createPreparationOpportunityPlanner(
       if (feed.capacity < minimumParticipants)
         return result('CAPACITY_INSUFFICIENT', 'REVIEW_CALENDAR');
       const individual = selectPublicationRecognitionSources({
+        budget: editorialBudget(feed.sandboxLocale),
         existingSources: [],
         candidates: [source],
         capacity: 1
@@ -163,6 +165,7 @@ export async function createPreparationOpportunityPlanner(
         if (batch?.publication_format && batch.publication_format !== format)
           continue;
         const selection = selectPublicationRecognitionSources({
+          budget: editorialBudget(feed.sandboxLocale),
           existingSources: batch?.sources ?? [],
           candidates: [source],
           capacity: capability.requiresSingleSponsor

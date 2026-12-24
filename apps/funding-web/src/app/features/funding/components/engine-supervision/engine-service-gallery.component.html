@@ -1,0 +1,161 @@
+@let c = media();
+@if (asset(); as photo) {
+  <div class="frame">
+    @if (source(); as url) {
+      @for (src of [url]; track src) {
+        <img
+          [src]="src"
+          [alt]="photo.altText || photo.originalFilename"
+          (load)="previewLoaded()"
+          (error)="previewFailed()"
+          data-og7="sandbox-service-photo"
+        />
+      }
+    }
+    @if (!loaded() && !failed()) {
+      <p role="status">{{ t('loading') }}</p>
+    }
+    @if (assets().length > 1) {
+      <button
+        class="previous"
+        type="button"
+        [disabled]="locked()"
+        (click)="select(index() - 1)"
+        [attr.aria-label]="t('prevPhoto')"
+        data-og7="sandbox-photo-previous"
+      >
+        <openg7-admin-icon name="arrow" />
+      </button>
+      <button
+        class="next"
+        type="button"
+        [disabled]="locked()"
+        (click)="select(index() + 1)"
+        [attr.aria-label]="t('nextPhoto')"
+        data-og7="sandbox-photo-next"
+      >
+        <openg7-admin-icon name="arrow" />
+      </button>
+      <span class="counter" aria-live="polite"
+        >{{ index() + 1 }} / {{ assets().length }}</span
+      >
+    }
+  </div>
+  <div class="toolbar">
+    @if (assets().length > 1) {
+      <div class="strip">
+        @for (item of assets(); track item.id + item.version) {
+          <button
+            type="button"
+            [disabled]="locked()"
+            data-og7="sandbox-photo-thumb"
+            [attr.aria-label]="t('photo', { index: $index + 1 })"
+            [attr.aria-pressed]="index() === $index"
+            (click)="select($index)"
+          >
+            <openg7-media-review-thumbnail
+              [assetId]="item.id"
+              [version]="item.version"
+              [collection]="thumbnails"
+            />
+          </button>
+        }
+      </div>
+    }
+    @if (operation(); as action) {
+      @if (!c.plan()) {
+        <button
+          type="button"
+          class="admin-button validate"
+          data-og7="sandbox-photo-review"
+          [disabled]="locked()"
+          (click)="prepare()"
+        >
+          <openg7-admin-icon name="check" />{{
+            t(action === 'approve' ? 'validate' : 'reassign')
+          }}
+        </button>
+      }
+    }
+  </div>
+  <p class="caption">
+    {{ photo.altText || photo.originalFilename }}
+    @if (photo.usage?.credit; as credit) {
+      · {{ credit }}
+    }
+  </p>
+  @if (c.plan(); as plan) {
+    <div class="validation" data-og7="sandbox-photo-plan">
+      <strong>{{
+        t(plan.action === 'approve' ? 'verifyPhoto' : 'verifyLink')
+      }}</strong>
+      <p>
+        {{ photo.originalFilename }} · {{ photo.width }} × {{ photo.height }}
+      </p>
+      <p>
+        {{ photo.usage?.channels?.join(', ') }} ·
+        {{ photo.usage?.targets?.join(', ') }}
+      </p>
+      @if (photo.usage?.restrictions; as restrictions) {
+        <p>{{ restrictions }}</p>
+      }
+      <div class="toolbar">
+        <button
+          type="button"
+          class="admin-button"
+          [disabled]="c.busy()"
+          (click)="c.plan.set(null)"
+        >
+          {{ t('cancel') }}
+        </button>
+        <button
+          type="button"
+          class="admin-button admin-button--primary"
+          data-og7="sandbox-photo-confirm"
+          [disabled]="blocked() || !c.canWrite() || unavailable()"
+          (click)="confirm()"
+        >
+          {{ t('confirmPhoto') }}
+        </button>
+      </div>
+    </div>
+  }
+} @else if (c.loading()) {
+  <p role="status">{{ t('loading') }}</p>
+}
+@if (c.uncertain()) {
+  <p role="alert">{{ t('uncertain') }}</p>
+  <button
+    type="button"
+    class="admin-button"
+    [disabled]="c.busy()"
+    (click)="c.reconcile()"
+  >
+    {{ t('verifyResult') }}
+  </button>
+} @else if (c.error() || failed()) {
+  <p role="alert">{{ t('photoError') }}</p>
+  <button
+    type="button"
+    class="admin-button"
+    [disabled]="locked() || c.loading()"
+    (click)="retryPreview()"
+  >
+    {{ t('retry') }}
+  </button>
+}
+@if (
+  !c.loading() &&
+  !c.plan() &&
+  (photos()?.pending || photos()?.requiresAssignment || c.error())
+) {
+  <button
+    #opener
+    type="button"
+    class="admin-button library"
+    [disabled]="locked()"
+    (click)="library.emit(opener)"
+  >
+    {{ t('library') }} <openg7-admin-icon name="arrow" />
+  </button>
+}

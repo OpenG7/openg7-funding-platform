@@ -11,13 +11,21 @@ import type { PoolClient } from 'pg';
 
 import { AdminAutomaticRunError } from './admin-automatic-run-error.js';
 import { loadAdminCampaignsOnClient } from './admin-campaigns.service.js';
-import { workRevision } from './admin-preflight-work-sessions.commands.js';
+import {
+  workRevision,
+  workVersion
+} from './admin-preflight-work-sessions.commands.js';
 import { preparationDigest } from './admin-preparation.projection.js';
 import {
   loadServicePreparationFacts,
+  serviceDraftCandidates,
   servicePreparationScope
 } from './admin-service-preparation-scope.js';
 import { isValidUuid } from './business-helpers/request-validation.js';
+import {
+  canSkipSandboxSponsorReview,
+  isInitialSponsorReview
+} from './sandbox-flow-capability.js';
 
 export interface ServicePreparationDecisionRow {
   id: string;
@@ -133,8 +141,16 @@ export function parseServiceApprovalBatch(raw: unknown) {
       typeof item !== 'object' ||
       Array.isArray(item) ||
       Object.keys(item).some(
-        (key) => !['obligationId', 'expectedVersion', 'requestId'].includes(key)
-      )
+        (key) =>
+          ![
+            'obligationId',
+            'expectedVersion',
+            'requestId',
+            'proposalVersion'
+          ].includes(key)
+      ) ||
+      (item.proposalVersion !== undefined &&
+        (!workVersion(item.proposalVersion) || session === undefined))
     )
       throw invalid();
     const command = parseServicePreparationDecision({
@@ -151,7 +167,11 @@ export function parseServiceApprovalBatch(raw: unknown) {
       throw invalid();
     obligations.add(command.obligationId);
     requests.add(requestId);
-    return { ...command, requestId };
+    return {
+      ...command,
+      requestId,
+      ...(item.proposalVersion && { proposalVersion: item.proposalVersion })
+    };
   });
   return {
     commands,
@@ -167,7 +187,8 @@ export async function projectServicePreparation(
   db: PoolClient,
   dossier: AdminDossierPreparationReceipt,
   obligationId: string,
-  campaigns?: Pick<AdminCampaignsResponse, 'items' | 'generatedAt'>
+  campaigns?: Pick<AdminCampaignsResponse, 'items' | 'generatedAt'>,
+  context?: 'sandbox'
 ): Promise<AdminServicePreparationReceipt> {
   const result =
     campaigns ??
@@ -186,21 +207,32 @@ export async function projectServicePreparation(
     ));
   const service = result.items.find((item) => item.id === obligationId);
   if (!service) throw new AdminAutomaticRunError('PREPARATION_NOT_FOUND', 404);
-  const matchingDraft = dossier.drafts.find(
-    (draft) =>
-      draft.channel === service.channel &&
-      draft.target === service.target &&
-      draft.title === service.content?.title &&
-      draft.body === service.content?.body
-  );
+  const [matchingDraft] = serviceDraftCandidates(dossier, service);
   const facts = await loadServicePreparationFacts(
     db,
     dossier.contributionId,
     service,
     matchingDraft?.id ?? null
   );
-  const { draft, active, blockers, checks, contentVersion } =
-    servicePreparationScope(dossier, service, facts);
+  const {
+    draft,
+    active,
+    blockers,
+    checks,
+    contentVersion,
+    sandboxSponsorReviewSkipped
+  } = servicePreparationScope(
+    dossier,
+    service,
+    facts,
+    context === 'sandbox' &&
+      isInitialSponsorReview(facts.source?.sponsor_review_status) &&
+      (await canSkipSandboxSponsorReview(
+        db,
+        dossier.contributionId,
+        obligationId
+      ))
+  );
   const rows = (
     await db.query<ServicePreparationDecisionRow>(
       'SELECT * FROM admin_service_preparation_decisions WHERE contribution_id=$1::uuid AND obligation_id=$2::uuid ORDER BY created_at DESC,id DESC',
@@ -249,6 +281,7 @@ export async function projectServicePreparation(
     dossier,
     checks,
     blockers,
+    ...(sandboxSponsorReviewSkipped && { sandboxSponsorReviewSkipped }),
     canApprove: !!draft && active && blockers.length === 0 && !decision,
     canDecide: !!draft && active && !decision,
     decision,

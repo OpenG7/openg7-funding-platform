@@ -1151,6 +1151,9 @@ export class FundingAdminService {
   mediaApproveAllReceipt(contributionId: string, requestId: string) {
     return this.mediaReviewClient.approveAllReceipt(contributionId, requestId);
   }
+  mediaPreview(assetId: string, expectedVersion: string) {
+    return this.mediaReviewClient.preview(assetId, expectedVersion);
+  }
   mediaThumbnail(assetId: string, expectedVersion?: string) {
     return this.mediaReviewClient.thumbnail(assetId, expectedVersion);
   }

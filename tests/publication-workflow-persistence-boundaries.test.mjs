@@ -199,7 +199,7 @@ test('draft creation declines ineligible sponsors without inserting a publicatio
     async query(sql, values) {
       if (sql.includes('to_regclass')) return { rows: [presence] };
       assert.ok(sql.includes('FROM fund_contributions'));
-      assert.deepEqual(values, [draftRow.contribution_id]);
+      assert.deepEqual(values, [draftRow.contribution_id, false]);
       return { rows: [] };
     }
   };

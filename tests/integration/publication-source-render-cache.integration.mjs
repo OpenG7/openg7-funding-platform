@@ -9,6 +9,7 @@ import {
   selectPublicationRecognitionSources
 } from '../../dist/packages/funding-core/src/index.js';
 import { withPostgresTransaction } from '../../dist/apps/funding-api/src/postgres-transaction.js';
+import { publicationMembershipFits } from '../../dist/apps/funding-api/src/fund-publication-rendering.persistence.js';
 import { getModerationContent } from '../../dist/apps/funding-api/src/moderation/repository.js';
 import {
   preparationCandidates,
@@ -17,6 +18,10 @@ import {
   recordBlockedSource
 } from '../../dist/apps/funding-api/src/publication-automation/preparation-sources.js';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+import {
+  editorialBudget,
+  sandboxSignatures
+} from '../../dist/apps/funding-api/src/publication-automation/sandbox-publication.js';
 import { buildRuntimeRoleSql } from '../../scripts/lib/database-runtime-role.mjs';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 import { recordFixtureSponsorshipAgreement } from './support/sponsorship-agreement-fixture.mjs';
@@ -110,9 +115,9 @@ test(
       ).rows[0];
     }
 
-    async function candidates() {
+    async function candidates(locale) {
       return withPostgresTransaction(runtime, (client) =>
-        preparationCandidates(client, 'openg20', 'facebook', 400)
+        preparationCandidates(client, 'openg20', 'facebook', 400, locale)
       );
     }
 
@@ -143,6 +148,105 @@ test(
         return composePublicationRecognition([recognitionSource(source)]);
       });
     }
+
+    await t.test(
+      'a French trial rejection is specific to the signature and automatic language',
+      async () => {
+        await reset();
+        const source = await seed({ body: 'x'.repeat(2640) });
+        const env = {
+          FUNDING_PLATFORM_ENV: 'test',
+          FUNDING_SANDBOX_PUBLICATION_ENABLED: 'true',
+          SOCIAL_PUBLICATION_MODE: 'live',
+          SOCIAL_PUBLICATION_OPENG20_FACEBOOK_ACCOUNT_ID: '20',
+          SOCIAL_PUBLICATION_OPENG20_FACEBOOK_ACCESS_TOKEN:
+            'synthetic-cache-test',
+          SOCIAL_PUBLICATION_WORKER_ENABLED: 'false'
+        };
+        const trial = new PublicationAutomationService(
+          runtime,
+          { readPrivateObject: async () => null },
+          env
+        );
+        await trial.prepare(feedId, 'synthetic-planner', now);
+        await trial.prepare(feedId, 'synthetic-planner', now);
+        const audit = await runtime.query(
+          "SELECT metadata FROM admin_audit_log WHERE entity_id=$1 AND action='publication_automation.source_render_blocked'",
+          [source.draftId]
+        );
+        assert.equal(audit.rowCount, 1);
+        const { budget, renderedLength } = audit.rows[0].metadata;
+        assert.equal(budget, editorialBudget('fr-CA'));
+        assert.ok(
+          renderedLength > budget && renderedLength <= editorialBudget('en')
+        );
+        assert.equal((await candidates('fr-CA')).length, 0);
+        assert.equal((await candidates())[0].id, source.draftId);
+        assert.equal((await candidates('en'))[0].id, source.draftId);
+        env.FUNDING_SANDBOX_PUBLICATION_LOCALE = 'en';
+        await trial.prepare(feedId, 'synthetic-planner', now);
+        const { rows } = await runtime.query(
+          'SELECT * FROM publication_deliveries'
+        );
+        assert.equal(rows.length, 1);
+        const delivery = rows[0];
+        assert.equal(delivery.status, 'draft');
+        assert.equal(delivery.approved_at, null);
+        assert.ok(delivery.message.includes(source.body));
+        assert.ok(delivery.message.endsWith('\n\n' + sandboxSignatures.en));
+        assert.equal(delivery.media_snapshot.sandboxLocale, 'en');
+        assert.equal(
+          delivery.message.length,
+          renderedLength + 2 + sandboxSignatures.en.length
+        );
+        // A manually saved language survives a later change of the default.
+        await trial.command(
+          {
+            action: 'edit',
+            id: delivery.id,
+            version: delivery.version,
+            publicationLocale: 'en',
+            message: delivery.message,
+            mediaId: null,
+            scheduledAt: delivery.scheduled_at.toISOString()
+          },
+          'synthetic-editor'
+        );
+        env.FUNDING_SANDBOX_PUBLICATION_LOCALE = 'fr-CA';
+        const state = await trial.state(runtime, { deliveryId: delivery.id });
+        assert.equal(state.queue.entries[0].budget, editorialBudget('en'));
+        assert.equal(state.queue.entries[0].status, 'retained');
+        assert.equal(state.deliveries[0].message, delivery.message);
+        assert.equal(
+          await withPostgresTransaction(runtime, (client) =>
+            publicationMembershipFits(
+              client,
+              { batchId: delivery.batch_id },
+              'fr-CA'
+            )
+          ),
+          true
+        );
+        await reset();
+        await seed({ body: 'An automatic proposal.' });
+        for (const locale of ['fr-CA', 'en']) {
+          env.FUNDING_SANDBOX_PUBLICATION_LOCALE = locale;
+          await trial.prepare(feedId, 'synthetic-planner', now);
+          const automatic = await runtime.query(
+            'SELECT * FROM publication_deliveries'
+          );
+          assert.equal(automatic.rowCount, 1);
+          const job = automatic.rows[0];
+          assert.ok(job.message.endsWith('\n\n' + sandboxSignatures[locale]));
+          assert.equal(job.media_snapshot.sandboxLocale, locale);
+          assert.equal(job.status, 'draft');
+          assert.equal(
+            (await trial.imagePreview(job.id, job.version)).sha256,
+            job.media_snapshot.derivedHash
+          );
+        }
+      }
+    );
 
     await t.test(
       'raw corrections invalidate exact hashes even when canonical rendering agrees',

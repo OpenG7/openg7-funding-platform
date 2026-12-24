@@ -39,7 +39,7 @@ async function failCalendarAttempt(
        FROM calendar_ai_jobs WHERE tenant_id=$1 AND ${fence} FOR UPDATE
      ), released AS (
        UPDATE calendar_ai_jobs j SET
-         state=CASE WHEN f.retained THEN 'review_ready' WHEN $2='CALENDAR_SOURCE_OBSOLETE' THEN 'obsolete' ELSE 'blocked' END,
+         state=CASE WHEN f.retained THEN 'review_ready' WHEN $2 IN ('CALENDAR_SOURCE_OBSOLETE','CALENDAR_ALREADY_CONFIRMED') THEN 'obsolete' ELSE 'blocked' END,
          remote_mission_id=CASE WHEN f.retained THEN NULLIF((j.payload->>'missionId')::uuid,j.id) ELSE j.remote_mission_id END,
          replan_payload=NULL,replan_request_id=NULL,replan_obligation_id=NULL,replan_excluded_starts_at=NULL,
          error_code=$2,claim_token=NULL,lease_until=NULL,updated_at=NOW()
@@ -73,11 +73,11 @@ export function createCalendarAiRelay(
       if (!job) return;
       try {
         const payload = await withPostgresTransaction(pool, async (db) => {
-          await currentRelaySource(db, job);
+          const current = await currentRelaySource(db, job);
           const request =
             job.replan_payload ??
             job.payload ??
-            (await prepareCalendarRequest(db, job, config));
+            (await prepareCalendarRequest(db, job, config, current));
           if (job.replan_obligation_id)
             requireCalendar(
               calendarFeedDigest(await calendarFeedSettings(db)) ===

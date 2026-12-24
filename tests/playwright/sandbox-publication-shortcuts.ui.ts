@@ -86,8 +86,18 @@ async function fixture(
     calendar?: CalendarAiObservation;
     signalAge?: number;
     laterPassage?: boolean;
+    gallery?: () => object;
     reviewNeeded?: boolean;
+    skipSponsorReview?: boolean;
     wrongProvider?: boolean;
+    proposalReview?: {
+      dualFacebook?: boolean;
+      web?: 'worker_stopped' | 'waiting_consent' | 'prepared';
+      changed?: boolean;
+      edited?: string;
+      lost?: boolean;
+      requests: Map<string, string>;
+    };
     controls?: boolean;
     consent?: boolean;
     role?: 'owner' | 'operator' | 'reader';
@@ -125,7 +135,7 @@ async function fixture(
   }
   await page.route('**/api/admin/sponsorships/media/workspace?*', (route) =>
     route.fulfill({
-      json: {
+      json: machine.gallery?.() ?? {
         contributionId: engineSponsorId,
         revision: 'synthetic-media-v1',
         assets: [],
@@ -194,6 +204,7 @@ async function fixture(
     >(),
     proofUrls: new Map<string, string>(),
     drafts: [] as string[],
+    approvedServices: new Set<string>(),
     blockers: [] as string[],
     reads: 0,
     examined: '',
@@ -213,7 +224,8 @@ async function fixture(
       state: state.complete ? 'fulfilled' : 'pending',
       version: 1,
       blockedReason: null,
-      format: formats[index],
+      format:
+        machine.gallery && index === 2 ? 'image_collection' : formats[index],
       fulfilmentEvidenceId: state.complete ? 'proof-' + id : null
     }));
   const progress = () => ({
@@ -224,7 +236,10 @@ async function fixture(
     amountMinor: 1500,
     currency: 'CAD',
     paymentStatus: 'paid',
-    reviewStatus: machine.controls ? 'pending_review' : 'approved',
+    reviewStatus:
+      machine.controls || machine.skipSponsorReview
+        ? 'pending_review'
+        : 'approved',
     website: {
       visible: !state.held,
       held: state.held,
@@ -406,8 +421,10 @@ async function fixture(
                   stage: 'to_deliver',
                   blocked: false,
                   blockers: [],
-                  preparation: {},
-                  content: { title: '', body }
+                  preparation: state.approvedServices.has(ids[index])
+                    ? { serviceDecision: { decision: 'approved' } }
+                    : {},
+                  content: { title: 'Updated private title ' + index, body }
                 }))
               }
             ]
@@ -429,10 +446,13 @@ async function fixture(
     })
   );
   await page.route(
-    /\/api\/admin\/sponsorships\/publication-workshop(?:\?.*|\/adopt)$/,
+    /\/api\/admin\/sponsorships\/publication-workshop(?:\?.*|\/adopt(?:\?context=sandbox)?)$/,
     (route) => {
+      const sandbox =
+        new URL(route.request().url()).searchParams.get('context') ===
+        'sandbox';
       if (route.request().method() === 'POST') {
-        expect(route.request().url()).toMatch(/\/adopt$/);
+        expect(sandbox).toBe(!!machine.skipSponsorReview);
         expect(route.request().postDataJSON()).toMatchObject({
           contributionId: engineSponsorId,
           proposalId: 'synthetic-proposal',
@@ -459,7 +479,13 @@ async function fixture(
             : null,
           history: [],
           canPrepare: true,
-          canAdopt: state.adoptions === 0 && !machine.controls,
+          canSaveSandboxSocialDraft: !!machine.proposalReview && sandbox,
+          canAdopt:
+            !machine.proposalReview &&
+            state.adoptions === 0 &&
+            !machine.controls &&
+            (!machine.skipSponsorReview || sandbox),
+          sandboxSponsorReviewSkipped: machine.skipSponsorReview && sandbox,
           proposal: machine.processing
             ? null
             : {
@@ -478,7 +504,11 @@ async function fixture(
                   publicationAuthorized: false,
                   common: { missingInformation: [], sourceFacts: [] },
                   variants: obligations()
-                    .filter((_, index) => index % 2 === 0)
+                    .filter(
+                      (_, index) =>
+                        index % 2 === 0 ||
+                        (machine.proposalReview?.dualFacebook && index === 1)
+                    )
                     .map((o) => ({
                       obligationId: o.id,
                       obligationVersion: 1,
@@ -490,7 +520,11 @@ async function fixture(
                       version: state.version,
                       summary: 'Synthetic existing proposal for ' + o.channel,
                       title: 'Synthetic title',
-                      body: 'Synthetic saved content'
+                      body:
+                        machine.proposalReview?.dualFacebook &&
+                        o.channel === 'facebook'
+                          ? 'Facebook ' + o.format
+                          : 'Synthetic saved content'
                     }))
                 }
               }
@@ -506,6 +540,197 @@ async function fixture(
       return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } });
     }
   );
+  const review = machine.proposalReview;
+  if (review) {
+    const proposalVersion = (index: number) =>
+      (review.changed ? 'f' : String(index + 1)).repeat(64);
+    const current = () =>
+      workSession(
+        ids[0],
+        (review.edited ? 'b' : 'a').repeat(64),
+        'active',
+        review.edited ? 2 : 1
+      );
+    const receiptFor = (id: string) => {
+      const index = ids.indexOf(id);
+      const source = serviceReceipt(index === 4 ? 0 : 1, engineSponsorId, [
+        ids[4],
+        index === 4 ? ids[0] : id
+      ]);
+      const service = {
+        ...source.service,
+        channel: channels[index],
+        format: formats[index],
+        content: null
+      };
+      const requestId = review.requests.get(id);
+      if (index === 4 && review.web) {
+        const prepared = review.web === 'prepared';
+        const decision = requestId
+          ? {
+              requestId,
+              obligationId: id,
+              contributionId: engineSponsorId,
+              decision: 'approved',
+              draftId: source.draft!.id,
+              draftVersion: source.draft!.version,
+              contentVersion: source.contentVersion
+            }
+          : null;
+        return {
+          ...source,
+          dossier: { ...source.dossier, websitePreparationState: review.web },
+          service: prepared ? source.service : service,
+          draft: prepared ? source.draft : null,
+          decision,
+          history: decision ? [decision] : [],
+          canApprove: prepared && !decision,
+          canDecide: prepared && !decision,
+          version: prepared ? source.version : 'd'.repeat(64),
+          blockers: prepared
+            ? []
+            : review.web === 'waiting_consent'
+              ? ['public_consent_missing', 'service_draft_missing']
+              : ['service_draft_missing']
+        };
+      }
+      const saved = !!requestId || (index === 0 && !!review.edited);
+      const copy = {
+        title: 'Synthetic title',
+        body:
+          review.dualFacebook && service.channel === 'facebook'
+            ? 'Facebook ' + service.format
+            : (index === 0 && review.edited) || 'Synthetic saved content',
+        disclosureText: 'Sponsored by a synthetic partner'
+      };
+      const draft = saved
+        ? {
+            ...source.draft!,
+            ...copy,
+            channel: service.channel,
+            status: 'draft'
+          }
+        : null;
+      const decision = requestId
+        ? {
+            requestId,
+            obligationId: id,
+            contributionId: engineSponsorId,
+            decision: 'approved',
+            draftId: draft!.id,
+            draftVersion: draft!.version,
+            contentVersion: source.contentVersion
+          }
+        : null;
+      return {
+        ...source,
+        service,
+        siblings: [service],
+        draft,
+        decision,
+        history: decision ? [decision] : [],
+        canApprove: saved && !decision,
+        canDecide: saved && !decision,
+        version: saved ? 'b'.repeat(64) : source.version,
+        blockers: saved ? [] : ['service_draft_missing'],
+        sandboxSponsorReviewSkipped: machine.skipSponsorReview,
+        sandboxProposal:
+          !saved &&
+          ([0, 2].includes(index) || (review.dualFacebook && index === 1))
+            ? {
+                ...copy,
+                proposalId: 'synthetic-proposal',
+                missionId: 'synthetic-mission',
+                canApprove: true,
+                version: proposalVersion(index)
+              }
+            : undefined
+      };
+    };
+    await page.route('**/api/admin/preflight/work-sessions*', (route) =>
+      route.fulfill({ json: { current: current(), recent: [], command: null } })
+    );
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service?*',
+      (route) =>
+        route.fulfill({
+          json: receiptFor(
+            new URL(route.request().url()).searchParams.get('obligationId')!
+          )
+        })
+    );
+    await page.route(
+      /\/api\/admin\/sponsorships\/preparation\/service\/approve-all(?:\?context=sandbox)?$/,
+      (route) => {
+        const body = route.request().postDataJSON();
+        const social = body.services.some(
+          (item: { obligationId: string }) => item.obligationId !== ids[4]
+        );
+        expect(new URL(route.request().url()).searchParams.get('context')).toBe(
+          social ? 'sandbox' : null
+        );
+        expect(body).toMatchObject({
+          contributionId: engineSponsorId,
+          confirmed: true,
+          workSession: { id: current().id, revision: 1 }
+        });
+        const decisions = body.services.map(
+          (item: {
+            obligationId: string;
+            requestId: string;
+            proposalVersion: string;
+          }) => {
+            const index = ids.indexOf(item.obligationId);
+            if (index === 4) {
+              expect(review.web).toBe('prepared');
+              expect(item).toEqual({
+                expectedVersion: 'a'.repeat(64),
+                obligationId: ids[4],
+                requestId: expect.any(String)
+              });
+            } else {
+              expect(review.dualFacebook ? [0, 1, 2] : [0, 2]).toContain(index);
+              expect(item).toMatchObject({
+                expectedVersion: 'a'.repeat(64),
+                proposalVersion: proposalVersion(index)
+              });
+              expect(Object.keys(item).sort()).toEqual([
+                'expectedVersion',
+                'obligationId',
+                'proposalVersion',
+                'requestId'
+              ]);
+            }
+            review.requests.set(item.obligationId, item.requestId);
+            state.approvedServices.add(item.obligationId);
+            return receiptFor(item.obligationId).decision;
+          }
+        );
+        if (review.lost) return route.abort('failed');
+        return route.fulfill({
+          json: { contributionId: engineSponsorId, decisions }
+        });
+      }
+    );
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service/save-draft',
+      (route) => {
+        const input = route.request().postDataJSON();
+        expect(input).toMatchObject({
+          contributionId: engineSponsorId,
+          obligationId: ids[0],
+          expectedVersion: 'a'.repeat(64),
+          proposalVersion: proposalVersion(0),
+          title: 'Synthetic title',
+          disclosureText: 'Sponsored by a synthetic partner'
+        });
+        review.edited = input.body;
+        return route.fulfill({
+          json: { session: current(), receipt: receiptFor(ids[0]) }
+        });
+      }
+    );
+  }
   await page.setViewportSize({ width, height: 1100 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/admin/fundraiser/engine-room?simulation=1');
@@ -591,7 +816,6 @@ async function missingDraft(
   width: number,
   machine: Parameters<typeof fixture>[3] & {
     facebook?: boolean;
-    approvalShortcut?: boolean;
     profileIssues?: boolean;
     session?: 'paused' | 'unavailable';
   } = {}
@@ -618,7 +842,8 @@ async function missingDraft(
       const params = new URL(route.request().url()).searchParams;
       expect(params.get('sponsorshipId')).toBe(engineSponsorId);
       const id = params.get('obligationId')!;
-      expect([selected, ids[2]]).toContain(id);
+      if (![selected, ids[2]].includes(id))
+        return route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } });
       state.examined = id;
       const receipt = serviceReceipt(1, engineSponsorId, [ids[4], id]);
       const service = {
@@ -631,6 +856,9 @@ async function missingDraft(
         json: state.adoptions
           ? {
               ...receipt,
+              sandboxSponsorReviewSkipped:
+                machine.skipSponsorReview &&
+                params.get('context') === 'sandbox',
               ...(machine.reviewNeeded && {
                 canApprove: false,
                 blockers: ['moderation_review_required'],
@@ -696,16 +924,187 @@ async function missingDraft(
       });
     }
   );
-  const action = machine.approvalShortcut
-    ? 'sandbox-publication-approve'
-    : 'sandbox-publication-shortcut';
   await panel
-    .locator(`[data-og7="${action}"][data-og7-id="${selected}"]`)
+    .locator(
+      `[data-og7="sandbox-publication-shortcut"][data-og7-id="${selected}"]`
+    )
     .click();
+  await panel.locator('[data-og7="sandbox-service-details"]').click();
   return { writes, state };
 }
 
 export function registerSandboxPublicationShortcutsTests() {
+  for (const batch of [false, true]) {
+    test(`Turbine carousel keeps collective and individual Facebook text independent · ${batch ? 'batch' : 'single'}`, async ({
+      page
+    }) => {
+      const review = {
+        dualFacebook: true,
+        requests: new Map<string, string>()
+      };
+      const { panel, state, writes } = await fixture(
+        page,
+        'fr-CA',
+        batch ? 1440 : 390,
+        { proposalReview: review, skipSponsorReview: true }
+      );
+      const get = (key: string) => panel.locator(`[data-og7="sandbox-${key}"]`);
+      const collective = get('publication-shortcut').nth(0);
+      const individual = get('publication-shortcut').nth(1);
+      await individual.click();
+      await expect(get('service-content')).toContainText(
+        'Facebook individual_text'
+      );
+      await collective.click();
+      await expect(get('service-content')).toContainText(
+        'Facebook collective_text'
+      );
+      await expect(get('service-content')).not.toContainText(
+        'Facebook individual_text'
+      );
+      await expect(get('service-review')).toContainText(
+        'Simulation uniquement'
+      );
+      await expect(get('publication-approve')).toBeEnabled();
+      expect(writes).toEqual([]);
+      if (batch) await get('publication-approve-all').click();
+      else {
+        await get('publication-approve').click();
+        await get('publication-approve').click();
+      }
+      await expect(get('approvals-result')).toBeVisible();
+      expect([...review.requests.keys()].sort()).toEqual(
+        batch ? [ids[0], ids[1], ids[2]] : [ids[0]]
+      );
+      expect(state.adoptions).toBe(0);
+      expect(writes).toHaveLength(1);
+    });
+  }
+  for (const mode of [
+    'worker_stopped',
+    'waiting_consent',
+    'prepared'
+  ] as const) {
+    test(`Turbine carousel verifies the private website profile without desk content · ${mode}`, async ({
+      page
+    }) => {
+      const review: { web: typeof mode; requests: Map<string, string> } = {
+        web: mode,
+        requests: new Map()
+      };
+      const { panel, writes, state } = await fixture(
+        page,
+        mode === 'waiting_consent' ? 'en' : 'fr-CA',
+        mode === 'worker_stopped' ? 390 : 1440,
+        { proposalReview: review }
+      );
+      const get = (key: string) => panel.locator(`[data-og7="sandbox-${key}"]`);
+      const web = get('publication-shortcut').last();
+      await web.click();
+      const selected = get('service-review');
+      const button = get('publication-approve');
+      if (mode !== 'prepared') {
+        const message =
+          mode === 'worker_stopped'
+            ? 'La préparation de la fiche Web est arrêtée'
+            : 'public consent';
+        await expect(selected).toContainText(message);
+        await expect(web).toContainText(message);
+        await expect(button).toBeDisabled();
+        expect(writes).toEqual([]);
+        if (mode === 'waiting_consent') return;
+        review.web = 'prepared';
+        await get('service-retry').click();
+      }
+      await expect(get('service-content')).toContainText(webBody);
+      await expect(get('service-content')).not.toContainText(
+        'Synthetic saved content'
+      );
+      await expect(web).toContainText(webBody);
+      await expect(get('service-edit')).toHaveCount(0);
+      await expect(button).toBeEnabled();
+      expect(writes).toEqual([]);
+      if (mode === 'prepared') {
+        await get('publication-approve-all').click();
+        await expect
+          .poll(() => [...review.requests.keys()].sort())
+          .toEqual([ids[0], ids[2], ids[4]]);
+      } else {
+        await button.click();
+        expect(writes).toEqual([]);
+        await button.click();
+        await expect.poll(() => [...review.requests.keys()]).toEqual([ids[4]]);
+      }
+      await expect(get('approvals-result')).toBeVisible();
+      expect(state.adoptions).toBe(0);
+      expect(writes).toHaveLength(1);
+    });
+  }
+  for (const mode of ['single', 'batch', 'stale', 'edit', 'lost'] as const) {
+    test(`Turbine carousel handles Preflight proposals directly · ${mode}`, async ({
+      page
+    }) => {
+      const review = {
+        requests: new Map<string, string>(),
+        changed: false,
+        lost: mode === 'lost'
+      };
+      const { panel, writes, state } = await fixture(
+        page,
+        mode === 'batch' ? 'en' : 'fr-CA',
+        mode === 'single' ? 390 : 1440,
+        { proposalReview: review }
+      );
+      const get = (key: string) => panel.locator(`[data-og7="sandbox-${key}"]`);
+      const button = get('publication-approve');
+      await expect(button).toBeEnabled();
+      await expect(get('service-content')).toContainText(
+        'Sponsored by a synthetic partner'
+      );
+      expect(writes).toEqual([]);
+      if (mode === 'edit') {
+        await get('service-edit').click();
+        const editor = get('service-editor');
+        await expect(editor.locator('[name=body]')).toHaveValue(
+          'Synthetic saved content'
+        );
+        await editor.locator('[name=body]').fill('My revised text');
+        await editor.locator('[type=submit]').click();
+        await expect(editor).toHaveCount(0);
+        await expect(get('service-content')).toContainText('My revised text');
+        expect(review.requests.size).toBe(0);
+      } else {
+        if (mode === 'batch') await get('publication-approve-all').click();
+        else {
+          await button.press('Enter');
+          expect(writes).toEqual([]);
+          review.changed = mode === 'stale';
+          await button.press('Enter');
+        }
+        if (mode === 'stale') {
+          await expect(get('approvals-error')).toContainText(
+            'Une prestation a changé'
+          );
+          expect(writes).toEqual([]);
+          return;
+        }
+        if (mode === 'lost') {
+          await expect(get('approvals-error')).toContainText('incertain');
+          await get('approvals-refresh').click();
+        }
+        await expect(get('approvals-result')).toContainText(
+          mode === 'batch'
+            ? '2 of 5'
+            : 'Approbations confirmées pour cette commande · 1'
+        );
+        expect([...review.requests.keys()].sort()).toEqual(
+          mode === 'batch' ? [ids[0], ids[2]] : [ids[0]]
+        );
+      }
+      expect(state.adoptions).toBe(0);
+      expect(writes).toHaveLength(1);
+    });
+  }
   test('Engine workspace keeps approval unavailable for missing drafts and opens the exact service', async ({
     page
   }) => {
@@ -747,18 +1146,18 @@ export function registerSandboxPublicationShortcutsTests() {
     );
     await panel.locator('[data-og7="sandbox-publication-approve-all"]').click();
     await expect(
-      page.locator(
-        '[data-og7="sandbox-approval-service"][data-state="missing"]'
-      )
-    ).toHaveCount(5);
+      panel.locator('[data-og7="sandbox-approvals-summary"]')
+    ).toContainText('Aucune version prête');
+    await expect(panel).toBeVisible();
     await expect(
       page.locator('[data-og7="sandbox-approvals-confirm"]')
     ).toHaveCount(0);
     await page
       .locator(
-        `[data-og7="sandbox-approval-service"][data-og7-id="${ids[2]}"] [data-og7="sandbox-approval-examine"]`
+        `[data-og7="sandbox-publication-shortcut"][data-og7-id="${ids[2]}"]`
       )
       .click();
+    await panel.locator('[data-og7="sandbox-service-details"]').click();
     await expect(
       page.locator('[data-og7="inline-proposal"] details').first()
     ).toHaveAttribute('data-og7-id', ids[2]);
@@ -767,12 +1166,27 @@ export function registerSandboxPublicationShortcutsTests() {
     expect(writes).toEqual([]);
   });
 
-  async function readyApprovals(page: Page, conflict = false) {
-    const { panel, writes } = await fixture(
+  async function readyApprovals(
+    page: Page,
+    conflict = false,
+    gallery?: () => object,
+    width?: number
+  ) {
+    const {
+      panel,
+      writes,
+      state: monitor
+    } = await fixture(
       page,
       conflict ? 'en' : 'fr-CA',
-      conflict ? 390 : 1440
+      width ?? (conflict ? 390 : 1440),
+      { gallery }
     );
+    // Finish the initial unavailable preview before installing the responses
+    // for the explicit retry. Otherwise an in-flight read can consume them.
+    await expect(
+      panel.locator('[data-og7="sandbox-service-retry"]')
+    ).toBeVisible();
     const url = page.url();
     const decisions: string[] = [];
     const requestIds = new Set<string>();
@@ -783,17 +1197,22 @@ export function registerSandboxPublicationShortcutsTests() {
     const attempts: string[][] = [];
     const state: {
       session: AdminPreflightWorkSession | null;
+      holdBatch?: Promise<void>;
+      nextSession?: AdminPreflightWorkSession;
+      sponsorReview?: boolean;
+      skipSponsorReview?: boolean;
       allReady?: boolean;
       partial?: boolean;
       dropped?: boolean;
       revised?: boolean;
+      editedBody?: string;
       deny?: boolean;
     } = { session: null };
-    await page.route('**/api/admin/preflight/work-sessions*', (route) =>
-      route.fulfill({
-        json: { current: state.session, recent: [], command: null }
-      })
-    );
+    await page.route('**/api/admin/preflight/work-sessions*', (route) => {
+      const current = state.session;
+      if (state.nextSession) state.session = state.nextSession;
+      return route.fulfill({ json: { current, recent: [], command: null } });
+    });
     const receiptFor = (id: string) => {
       const index = ids.indexOf(id);
       const receipt = serviceReceipt(index === 4 ? 0 : 1, engineSponsorId, [
@@ -803,11 +1222,12 @@ export function registerSandboxPublicationShortcutsTests() {
       const service = {
         ...receipt.service,
         channel: channels[index],
-        format: formats[index],
+        format: gallery && index === 2 ? 'image_collection' : formats[index],
+        obligationState: state.skipSponsorReview ? 'blocked' : 'pending',
         workflow: { ...receipt.service.workflow, channel: channels[index] }
       };
       const missing = index === 1 && !state.allReady;
-      const ready = !missing && !approved.has(id);
+      const ready = !state.sponsorReview && !missing && !approved.has(id);
       return {
         ...receipt,
         service,
@@ -822,20 +1242,28 @@ export function registerSandboxPublicationShortcutsTests() {
           ? null
           : {
               ...receipt.draft!,
+              status: 'draft',
               channel: channels[index],
               title: 'Updated private title ' + index,
               body:
-                'Synthetic review ' +
-                index +
-                '\n' +
-                'Full draft '.repeat(25) +
-                'end of draft'
+                index === 0 && state.editedBody
+                  ? state.editedBody
+                  : 'Synthetic review ' +
+                    index +
+                    '\n' +
+                    'Full draft '.repeat(25) +
+                    'end of draft'
             },
         decision: approved.get(id) ?? null,
         history: approved.has(id) ? [approved.get(id)] : [],
         canApprove: ready,
         canDecide: ready,
-        blockers: missing ? ['service_draft_missing'] : []
+        sandboxSponsorReviewSkipped: state.skipSponsorReview,
+        blockers: state.sponsorReview
+          ? ['sponsor_review_required']
+          : missing
+            ? ['service_draft_missing']
+            : []
       };
     };
     await page.route(
@@ -843,14 +1271,18 @@ export function registerSandboxPublicationShortcutsTests() {
       (route) => {
         const params = new URL(route.request().url()).searchParams;
         expect(params.get('sponsorshipId')).toBe(engineSponsorId);
+        expect(params.get('context')).toBe('sandbox');
         return route.fulfill({
           json: receiptFor(params.get('obligationId')!)
         });
       }
     );
     await page.route(
-      '**/api/admin/sponsorships/preparation/service/approve-all',
-      (route) => {
+      /\/api\/admin\/sponsorships\/preparation\/service\/approve-all(?:\?context=sandbox)?$/,
+      async (route) => {
+        expect(new URL(route.request().url()).searchParams.get('context')).toBe(
+          state.skipSponsorReview ? 'sandbox' : null
+        );
         expect(route.request().method()).toBe('POST');
         const body = route.request().postDataJSON();
         expect(body).toMatchObject({
@@ -884,6 +1316,7 @@ export function registerSandboxPublicationShortcutsTests() {
         attempts.push(
           result.map((item: { requestId: string }) => item.requestId)
         );
+        await state.holdBatch;
         if (state.dropped) return route.abort('failed');
         if (state.deny)
           return route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } });
@@ -892,7 +1325,13 @@ export function registerSandboxPublicationShortcutsTests() {
             status: 409,
             json: { code: 'PREPARATION_VERSION_CONFLICT' }
           });
-        for (const item of result) approved.set(item.obligationId, item);
+        for (const item of result) {
+          approved.set(item.obligationId, item);
+          monitor.approvedServices.add(item.obligationId);
+        }
+        monitor.drafts = ids.map((id) => receiptFor(id).draft?.body ?? '');
+        if (state.skipSponsorReview)
+          monitor.blockers = ['review_pending_review'];
         return route.fulfill({
           json: {
             contributionId: engineSponsorId,
@@ -906,33 +1345,730 @@ export function registerSandboxPublicationShortcutsTests() {
       writes,
       url,
       decisions,
+      showSavedDraft: async (body = receiptFor(ids[0]).draft!.body) => {
+        monitor.drafts = [body];
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(
+          panel.locator('[data-og7="sandbox-publication-preview"]').first()
+        ).toContainText(body.slice(0, 15));
+      },
       requestIds,
+      receiptFor,
+      monitor,
       state,
       attempts,
       approved
     };
   }
 
+  async function galleryReview(page: Page, width: number, initialRevision = 1) {
+    const target = {
+      id: ids[2],
+      version: 2,
+      channel: 'linkedin',
+      target: 'openg7',
+      format: 'image_collection',
+      ordinal: 1,
+      acceptsMedia: true,
+      state: 'pending'
+    };
+    let revision = initialRevision;
+    const workspace = () => {
+      const assets = ['launch', 'orbit', 'sky', 'unassigned'].map((id, i) => ({
+        id,
+        contributionId: engineSponsorId,
+        kind: 'supporting_image',
+        sortOrder: i,
+        version: i === 0 && revision > 1 ? 'v2' : 'v1',
+        reviewStatus: i === 0 && revision === 1 ? 'pending_review' : 'approved',
+        altText: 'Photo ' + id,
+        originalFilename: id + '.webp',
+        width: 640,
+        height: 420,
+        readiness: { state: 'ready', reasons: [] },
+        usage: {
+          state: 'confirmed',
+          targets: ['openg7'],
+          channels: ['linkedin'],
+          transformations: ['technical']
+        }
+      }));
+      return {
+        contributionId: engineSponsorId,
+        revision: 'r' + revision,
+        writable: true,
+        assets,
+        rules: [],
+        batches: [],
+        preparationObligations: [target],
+        preparationAssignments: assets.slice(0, 3).map((asset, i) => ({
+          id: 'assignment-' + i,
+          assetId: asset.id,
+          assetVersion: i === 0 && revision === 2 ? 'v1' : asset.version,
+          obligationId: target.id,
+          obligationVersion: target.version,
+          stale: i === 0 && revision === 2
+        }))
+      };
+    };
+    const { panel, state, decisions, url, monitor } = await readyApprovals(
+      page,
+      false,
+      workspace,
+      width
+    );
+    state.allReady = true;
+    const seen: string[] = [];
+    const preview = { outdated: false };
+    await page.route('**/api/admin/sponsorships/media/content/**', (route) => {
+      const uri = new URL(route.request().url());
+      const id = uri.pathname.split('/').pop()!;
+      seen.push(id);
+      const version = workspace().assets.find(
+        (item) => item.id === id
+      )!.version;
+      expect(uri.searchParams.get('expectedVersion')).toBe(version);
+      return route.fulfill({
+        contentType: 'image/png',
+        headers: {
+          'X-OpenG7-Media-Version':
+            preview.outdated && !uri.searchParams.has('variant')
+              ? 'wrong-version'
+              : version
+        },
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64'
+        )
+      });
+    });
+    const writes: string[] = [];
+    await page.route('**/api/admin/sponsorships/media/batch/plan', (route) => {
+      const body = route.request().postDataJSON();
+      const current = workspace();
+      const action = revision === 1 ? 'approve' : 'preparation_assign';
+      expect(body).toMatchObject({
+        action,
+        expectedRevision: current.revision,
+        contributionId: engineSponsorId,
+        assets: [{ id: 'launch', version: current.assets[0].version }]
+      });
+      if (revision === 2)
+        expect(body).toMatchObject({
+          targetObligationId: target.id,
+          targetObligationVersion: target.version
+        });
+      return route.fulfill({
+        json: {
+          ...current,
+          assets: current.assets.slice(0, 1),
+          action,
+          id: 'plan-' + action,
+          expiresAt: '2099-06-01T00:00:00Z',
+          blocked: [],
+          effects: [],
+          preparationTarget: target
+        }
+      });
+    });
+    await page.route(
+      '**/api/admin/sponsorships/media/batch/execute',
+      (route) => {
+        const command = route.request().postDataJSON(),
+          action = revision === 1 ? 'approve' : 'preparation_assign';
+        expect(command).toMatchObject({
+          confirmation: 'plan-' + action,
+          planId: 'plan-' + action,
+          humanReviewed: true
+        });
+        writes.push(action);
+        revision++;
+        return route.fulfill({
+          json: {
+            ...command,
+            action,
+            status: 'completed',
+            items: [{ id: 'launch' }]
+          }
+        });
+      }
+    );
+    const get = (id: string) => panel.locator('[data-og7="' + id + '"]');
+    const cards = get('sandbox-publication-shortcut');
+    const approval = get('sandbox-publication-approve');
+    await get('sandbox-service-retry').click();
+
+    return {
+      panel,
+      get,
+      cards,
+      approval,
+      decisions,
+      writes,
+      url,
+      target,
+      preview,
+      seen,
+      monitor
+    };
+  }
+
+  test('Turbine carousel cancels the batch if a private preview fails during verification', async ({
+    page
+  }) => {
+    const { get, cards, decisions } = await galleryReview(page, 1440, 3);
+    const all = get('sandbox-publication-approve-all');
+    await expect(all).toContainText('(5)');
+    let releasePhoto!: () => void, finishVerification!: () => void;
+    const photo = new Promise<void>((resolve) => {
+      releasePhoto = resolve;
+    });
+    const session = new Promise<void>((resolve) => {
+      finishVerification = resolve;
+    });
+    let reads = 0,
+      loading = false;
+    await page.route('**/api/admin/preflight/work-sessions*', async (route) => {
+      if (++reads === 2) await session;
+      return route.fallback();
+    });
+    await page.route(
+      '**/api/admin/sponsorships/media/content/**',
+      async (route) => {
+        if (new URL(route.request().url()).searchParams.has('variant'))
+          return route.fallback();
+        loading = true;
+        await photo;
+        return route.fulfill({
+          status: 503,
+          json: { code: 'MEDIA_UNAVAILABLE' }
+        });
+      }
+    );
+    await cards.nth(2).click();
+    await expect.poll(() => loading).toBe(true);
+    await all.click();
+    await expect.poll(() => reads).toBe(2);
+    releasePhoto();
+    await expect(get('sandbox-service-review')).toContainText(
+      'Impossible de vérifier ce média'
+    );
+    await expect(all).toContainText('(4)');
+    finishVerification();
+    await expect(get('sandbox-approvals-error')).toContainText(
+      'Une prestation a changé'
+    );
+    expect(decisions).toEqual([]);
+  });
+
+  test('Turbine carousel discards an unsubmitted photo plan when the passage disappears', async ({
+    page
+  }) => {
+    const { monitor, get, cards, writes } = await galleryReview(page, 390);
+    await cards.nth(2).click();
+    await get('sandbox-photo-review').click();
+    await expect(get('sandbox-photo-confirm')).toBeVisible();
+    monitor.count = 2;
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    await expect(cards).toHaveCount(2);
+    await expect(get('sandbox-photo-plan')).toHaveCount(0);
+    await expect(get('sandbox-publication-approve-all')).toBeEnabled();
+    await get('sandbox-service-next').click();
+    await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    expect(writes).toEqual([]);
+  });
+  for (const width of [390, 1440]) {
+    test(
+      'Turbine carousel reviews only assigned versions, then approves the selected service at ' +
+        width,
+      async ({ page }, info) => {
+        const {
+          panel,
+          get,
+          cards,
+          approval,
+          decisions,
+          writes,
+          url,
+          target,
+          preview,
+          seen
+        } = await galleryReview(page, width);
+        await expect(get('sandbox-service-content')).toContainText(
+          'Synthetic review 0'
+        );
+        await cards.first().press('ArrowRight');
+        await expect(cards.nth(1)).toBeFocused();
+        await expect(get('sandbox-service-content')).toContainText(
+          'Synthetic review 1'
+        );
+        await get('sandbox-service-next').click();
+        await expect(cards.nth(2)).toHaveAttribute('aria-pressed', 'true');
+        await expect(get('sandbox-service-content')).toContainText(
+          'Synthetic review 2'
+        );
+        await expect(get('sandbox-photo-thumb')).toHaveCount(3);
+        await expect(approval).toBeDisabled();
+        await expect(get('sandbox-publication-approve-all')).toContainText(
+          '(4)'
+        );
+        await get('sandbox-photo-next').click();
+        await expect(get('sandbox-service-photo')).toHaveAttribute(
+          'alt',
+          'Photo orbit'
+        );
+        await expect(get('sandbox-service-photo')).toHaveCSS(
+          'animation-name',
+          'none'
+        );
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await get('sandbox-photo-thumb').last().click();
+        await expect(get('sandbox-service-photo')).toHaveAttribute(
+          'alt',
+          'Photo sky'
+        );
+        await expect(get('sandbox-service-photo')).toHaveCSS(
+          'animation-name',
+          /photo-appear/
+        );
+        await get('sandbox-photo-next').click();
+        await expect(get('sandbox-photo-review')).toBeEnabled();
+        expect(
+          await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        await get('sandbox-service-review').screenshot({
+          path: info.outputPath('review.png')
+        });
+        if (width === 1440) {
+          expect(
+            (
+              await new AxeBuilder({ page })
+                .include('[data-og7="sandbox-service-review"]')
+                .analyze()
+            ).violations
+          ).toEqual([]);
+        }
+        for (const operation of ['approve', 'preparation_assign']) {
+          await get('sandbox-photo-review').click();
+          await expect(get('sandbox-photo-plan')).toContainText('launch.webp');
+          await expect(get('sandbox-service-next')).toBeDisabled();
+          await expect(get('sandbox-publication-approve-all')).toBeDisabled();
+          expect(writes).not.toContain(operation);
+          await get('sandbox-photo-confirm').click();
+          await expect.poll(() => writes.at(-1)).toBe(operation);
+          await expect(get('sandbox-photo-plan')).toHaveCount(0);
+        }
+        await expect(approval).toBeEnabled();
+        await get('sandbox-service-previous').click();
+        await expect(get('sandbox-service-photo')).toHaveCount(0);
+        preview.outdated = true;
+        await cards.nth(2).click();
+        await expect(get('sandbox-service-review')).toContainText(
+          'Impossible de vérifier ce média'
+        );
+        await expect(get('sandbox-service-photo')).toHaveCount(0);
+        await expect(approval).toBeDisabled();
+        await expect(get('sandbox-publication-approve-all')).toContainText(
+          '(4)'
+        );
+        preview.outdated = false;
+        await get('sandbox-service-review')
+          .getByRole('button', { name: 'Actualiser', exact: true })
+          .click();
+        await expect(get('sandbox-service-photo')).toBeVisible();
+        await approval.click();
+        expect(decisions).toEqual([]);
+        await approval.click();
+        await expect.poll(() => decisions).toEqual([target.id]);
+        await expect(get('sandbox-approvals-result')).toContainText('1');
+        expect(seen).not.toContain('unassigned');
+        await expect(page).toHaveURL(url);
+      }
+    );
+  }
+  test('Turbine carousel removes private excerpts and accessible descriptions after access is denied', async ({
+    page
+  }) => {
+    const { panel, showSavedDraft } = await readyApprovals(page);
+    const text = 'Extrait synthétique réservé à la revue';
+    let deny!: () => void;
+    const waitForDenial = new Promise<void>((resolve) => {
+      deny = resolve;
+    });
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service?*',
+      async (route) => {
+        await waitForDenial;
+        return route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } });
+      }
+    );
+    await showSavedDraft(text);
+    const cards = panel.locator('[data-og7="sandbox-publication-shortcut"]');
+    await expect(cards.first()).toHaveAccessibleDescription(
+      /Extrait synthétique/
+    );
+    deny();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toContainText('Accès refusé');
+    await expect(cards).toHaveCount(0);
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-preview"]')
+    ).toHaveCount(0);
+    await expect(panel).not.toContainText(text);
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toBeVisible();
+    await expect(panel).not.toContainText(text);
+  });
+
+  test('Turbine carousel keeps the individual request id after a lost response alongside other ready services', async ({
+    page
+  }) => {
+    const { panel, state, attempts, decisions } = await readyApprovals(page);
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    const approve = panel.locator('[data-og7="sandbox-publication-approve"]');
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-approve-all"]')
+    ).toContainText('(4)');
+    state.dropped = true;
+    await approve.click();
+    await approve.click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toContainText('incertain');
+    state.dropped = false;
+    await panel.locator('[data-og7="sandbox-approvals-refresh"]').click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-summary"]')
+    ).toContainText('1 sur 1');
+    expect(attempts).toHaveLength(1);
+    await approve.click();
+    await approve.click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-result"]')
+    ).toBeVisible();
+    expect(decisions).toEqual([ids[0], ids[0]]);
+    expect(attempts[1]).toEqual(attempts[0]);
+  });
+
+  test('Turbine carousel updates one obsolete session checkpoint only after explicit review', async ({
+    page
+  }) => {
+    const { panel, state, receiptFor, decisions } = await readyApprovals(page);
+    const old = workSession(ids[0], receiptFor(ids[0]).version, 'active', 1);
+    state.session = {
+      ...old,
+      items: old.items.map((item) => ({ ...item, obsolete: true }))
+    };
+    state.revised = true;
+    let visits = 0;
+    await page.route(
+      '**/api/admin/preflight/work-sessions/*/commands',
+      (route) => {
+        visits++;
+        expect(route.request().postDataJSON()).toMatchObject({
+          action: 'visit',
+          expectedRevision: 1,
+          contributionId: engineSponsorId,
+          obligationId: ids[0],
+          observedVersion: receiptFor(ids[0]).version
+        });
+        state.session = workSession(
+          ids[0],
+          receiptFor(ids[0]).version,
+          'active',
+          2
+        );
+        return route.fulfill({ json: state.session });
+      }
+    );
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
+    const approve = panel.locator('[data-og7="sandbox-publication-approve"]');
+    await expect(all).toContainText('(3)');
+    await expect(approve).toBeDisabled();
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-status"]').first()
+    ).not.toContainText('Prête à approuver');
+    expect(visits).toBe(0);
+    await panel.locator('[data-og7="sandbox-service-revisit"]').click();
+    await expect(all).toContainText('(4)');
+    await expect(approve).toBeEnabled();
+    expect(visits).toBe(1);
+    expect(decisions).toEqual([]);
+    await approve.click();
+    await approve.click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-result"]')
+    ).toBeVisible();
+    expect(decisions).toEqual([ids[0]]);
+  });
+
+  test('Turbine carousel preserves the draft for correction after a validation error', async ({
+    page
+  }) => {
+    const { panel, state, receiptFor, monitor } = await readyApprovals(page);
+    state.session = workSession(
+      ids[0],
+      receiptFor(ids[0]).version,
+      'active',
+      1
+    );
+    let submissions = 0;
+    const corrected = 'Une publication révisée.';
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service/save-draft',
+      (route) => {
+        submissions++;
+        if (submissions === 1)
+          return route.fulfill({
+            status: 400,
+            json: { code: 'WORK_SESSION_INVALID_REQUEST' }
+          });
+        const input = route.request().postDataJSON();
+        expect(input.body).toBe(corrected);
+        state.editedBody = corrected;
+        monitor.drafts = [corrected];
+        state.revised = true;
+        state.session = workSession(
+          ids[0],
+          receiptFor(ids[0]).version,
+          'active',
+          2
+        );
+        return route.fulfill({
+          json: { session: state.session, receipt: receiptFor(ids[0]) }
+        });
+      }
+    );
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    await panel.locator('[data-og7="sandbox-service-edit"]').click();
+    const form = panel.locator('[data-og7="sandbox-service-editor"]');
+    const title = form.locator('[name=title]');
+    const body = form.locator('[name=body]');
+    const submit = form.locator('[type=submit]');
+    await expect(title).toHaveAttribute('maxlength', '160');
+    await expect(body).toHaveAttribute('maxlength', '2500');
+    await expect(form.locator('[name=disclosure]')).toHaveAttribute(
+      'maxlength',
+      '300'
+    );
+    await title.fill('a'.repeat(161));
+    await expect(title).toHaveValue('a'.repeat(160));
+    await title.fill(receiptFor(ids[0]).draft!.title);
+    await body.fill('Saisie à conserver');
+    await submit.click();
+    await expect(
+      panel.locator('[data-og7="sandbox-service-review"]')
+    ).toContainText('Vérifiez les champs');
+    await expect(body).toHaveValue('Saisie à conserver');
+    await body.fill(corrected);
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(form).toHaveCount(0);
+    await expect(
+      panel.locator('[data-og7="sandbox-service-content"]')
+    ).toContainText(corrected);
+    expect(submissions).toBe(2);
+  });
+
+  test('Turbine carousel saves the exact text in the active session and blocks navigation while editing', async ({
+    page
+  }) => {
+    const { panel, receiptFor, state, monitor, decisions } =
+      await readyApprovals(page);
+    state.session = workSession(
+      ids[0],
+      receiptFor(ids[0]).version,
+      'active',
+      2
+    );
+    const updated = 'Une nouvelle version de la publication.';
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service/save-draft',
+      (route) => {
+        const input = route.request().postDataJSON();
+        expect(input).toMatchObject({
+          contributionId: engineSponsorId,
+          obligationId: ids[0],
+          workSessionId: state.session!.id,
+          expectedSessionRevision: 2,
+          body: updated,
+          expectedVersion: receiptFor(ids[0]).version
+        });
+        state.editedBody = updated;
+        state.revised = true;
+        monitor.drafts = [updated];
+        state.session = workSession(
+          ids[0],
+          receiptFor(ids[0]).version,
+          'active',
+          3
+        );
+        return route.fulfill({
+          json: { session: state.session, receipt: receiptFor(ids[0]) }
+        });
+      }
+    );
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    await panel.locator('[data-og7="sandbox-service-edit"]').click();
+    const form = panel.locator('[data-og7="sandbox-service-editor"]');
+    await form.locator('textarea[name=body]').fill(updated);
+    const refresh = page.locator('[data-og7="simulation-refresh"]');
+    const unavailable = panel.locator(
+      '[data-og7="sandbox-publications-unavailable"]'
+    );
+    monitor.unavailable = true;
+    await refresh.click();
+    await expect(unavailable).toBeVisible();
+    await expect(form.locator('[type=submit]')).toBeDisabled();
+    monitor.unavailable = false;
+    await refresh.click();
+    await expect(unavailable).toHaveCount(0);
+    await expect(form.locator('textarea[name=body]')).toHaveValue(updated);
+    await expect(
+      panel.locator('[data-og7="sandbox-service-next"]')
+    ).toBeDisabled();
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-approve-all"]')
+    ).toBeDisabled();
+    await form.locator('[type=submit]').click();
+    await expect(form).toHaveCount(0);
+    await expect(
+      panel.locator('[data-og7="sandbox-service-content"]')
+    ).toContainText(updated);
+    expect(decisions).toEqual([]);
+  });
+  test('Turbine carousel refuses a changed version after confirmation without sending a decision', async ({
+    page
+  }) => {
+    const { panel, state, attempts } = await readyApprovals(page);
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    const approve = panel.locator('[data-og7="sandbox-publication-approve"]');
+    await approve.click();
+    state.revised = true;
+    await approve.click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toContainText('Une prestation a changé');
+    expect(attempts).toEqual([]);
+  });
+  test('Engine workspace blocks a batch when a saved preview has changed', async ({
+    page
+  }) => {
+    const { panel, writes, state, showSavedDraft } = await readyApprovals(page);
+    state.editedBody = 'Earlier private text';
+    await showSavedDraft();
+    state.editedBody = 'Newer private text';
+    await panel.locator('[data-og7="sandbox-publication-approve-all"]').click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toContainText('Une prestation a changé');
+    expect(writes).toEqual([]);
+  });
+
+  test('Engine workspace sends one batch on a double click and keeps the missing draft available', async ({
+    page
+  }) => {
+    const { panel, writes, state, attempts, showSavedDraft } =
+      await readyApprovals(page);
+    await showSavedDraft();
+    let release!: () => void;
+    state.holdBatch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
+    const result = panel.locator('[data-og7="sandbox-approvals-result"]');
+    try {
+      await all.evaluate((element: HTMLButtonElement) => {
+        element.click();
+        element.click();
+      });
+      await expect.poll(() => attempts.length).toBe(1);
+      await expect(all).toBeDisabled();
+      await expect(
+        panel.locator('[data-og7="sandbox-publication-approve"]').first()
+      ).toBeDisabled();
+      await expect(result).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(result).toContainText('4 sur 5');
+    await panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .nth(1)
+      .click();
+    const remaining = panel.locator('[data-og7="sandbox-publication-approve"]');
+    await expect(remaining).toHaveCount(1);
+    await expect(remaining).toHaveAttribute('data-og7-id', ids[1]);
+    expect(writes).toHaveLength(1);
+  });
+
+  test('Engine workspace approves the ready services while the simulated sponsor remains pending', async ({
+    page
+  }) => {
+    const { panel, state, writes } = await readyApprovals(page);
+    state.skipSponsorReview = true;
+    state.allReady = true;
+    await panel.locator('[data-og7="sandbox-publication-approve-all"]').click();
+    const result = panel.locator('[data-og7="sandbox-approvals-result"]');
+    await expect(result).toContainText('5');
+    await expect(result).toContainText(
+      'La revue du commanditaire reste en attente'
+    );
+    await expect(
+      panel
+        .locator('[data-og7="sandbox-publication-status"]')
+        .filter({ hasText: 'Revue approuvée' })
+    ).toHaveCount(5);
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-approve-all"]')
+    ).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+  });
+
+  test('Engine workspace respects sponsor review when the API does not grant a sandbox exception', async ({
+    page
+  }) => {
+    const { panel, state, writes } = await readyApprovals(page);
+    state.sponsorReview = true;
+    await panel.locator('[data-og7="sandbox-publication-approve-all"]').click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-summary"]')
+    ).toContainText('revue du commanditaire');
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-approve-all"]')
+    ).toBeEnabled();
+    await expect(
+      page.locator('[data-og7="publication-simulation-return"]')
+    ).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
   for (const revised of [false, true]) {
-    test(`Engine workspace reconciles a dropped group request with ${revised ? 'revised' : 'unchanged'} drafts before manual confirmation`, async ({
+    test(`Engine workspace reconciles a dropped group request with ${revised ? 'revised' : 'unchanged'} drafts before manual retry`, async ({
       page
     }) => {
       const { panel, attempts, state, writes } = await readyApprovals(page);
       state.dropped = true;
-      await panel
-        .locator('[data-og7="sandbox-publication-approve-all"]')
-        .click();
-      const confirm = page.locator('[data-og7="sandbox-approvals-confirm"]');
-      await confirm.click();
+      const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
+      await all.click();
       await expect(
         page.locator('[data-og7="sandbox-approvals-error"]')
       ).toContainText('incertain');
       state.dropped = false;
       state.revised = revised;
+      await expect(all).toBeDisabled();
       await page.locator('[data-og7="sandbox-approvals-refresh"]').click();
-      await expect(confirm).toContainText('4');
+      await expect(
+        panel.locator('[data-og7="sandbox-approvals-summary"]')
+      ).toContainText('4');
       expect(writes).toHaveLength(1);
-      await confirm.click();
+      await all.click();
       await expect(
         page.locator('[data-og7="sandbox-approvals-result"]')
       ).toContainText('4');
@@ -955,30 +2091,26 @@ export function registerSandboxPublicationShortcutsTests() {
       const { panel, state, decisions, writes, approved } =
         await readyApprovals(page);
       state.session = workSession(ids[2], '3'.repeat(64), 'active', 1);
-      const confirm = page.locator('[data-og7="sandbox-approvals-confirm"]');
-      const rows = page.locator('[data-og7="sandbox-approval-service"]');
+      const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
       const error = page.locator('[data-og7="sandbox-approvals-error"]');
-      await panel
-        .locator('[data-og7="sandbox-publication-approve-all"]')
-        .click();
-      await expect(confirm).toContainText('4');
       if (interruption === 'correction') {
-        state.session = workSession(ids[0], '1'.repeat(64), 'active', 2, {
+        state.nextSession = workSession(ids[0], '1'.repeat(64), 'active', 2, {
           pendingDecision: 'correction_requested',
           reason: 'Synthetic correction'
         });
       } else if (interruption === 'denied') state.deny = true;
       else if (interruption === 'partial') state.partial = true;
       else
-        state.session = workSession(
+        state.nextSession = workSession(
           ids[2],
           '3'.repeat(64),
           interruption === 'paused' ? 'paused' : 'active',
           2
         );
-      await confirm.click();
+      await all.click();
       await expect(error).toBeVisible();
-      await expect(confirm).toHaveCount(0);
+      if (interruption === 'denied') await expect(all).toHaveCount(0);
+      else await expect(all).toBeDisabled();
       await expect(
         page.locator('[data-og7="sandbox-approvals-result"]')
       ).toHaveCount(0);
@@ -987,17 +2119,12 @@ export function registerSandboxPublicationShortcutsTests() {
       );
       if (interruption === 'partial') {
         await expect(error).toContainText('incertain');
-        await expect(
-          page.locator(
-            '[data-og7="sandbox-approval-service"][data-state="unverified"]'
-          )
-        ).toHaveCount(4);
         const refresh = page.locator('[data-og7="sandbox-approvals-refresh"]');
         const first = approved.get(ids[0])!;
         approved.delete(ids[0]);
         await refresh.click();
         await expect(error).toContainText('incertain');
-        await expect(confirm).toHaveCount(0);
+        await expect(all).toBeDisabled();
         await expect(
           page.locator('[data-og7="sandbox-approvals-result"]')
         ).toHaveCount(0);
@@ -1006,12 +2133,11 @@ export function registerSandboxPublicationShortcutsTests() {
         await expect(
           page.locator('[data-og7="sandbox-approvals-result"]')
         ).toContainText('4');
-        await expect(confirm).toHaveCount(0);
+        await expect(all).toBeEnabled();
         expect(writes).toHaveLength(1);
       } else if (interruption === 'denied') {
         expect(decisions).toHaveLength(4);
         await expect(error).toContainText('Accès refusé');
-        await expect(rows).toHaveCount(0);
         await expect(
           page.locator('[data-og7="sandbox-approvals"]')
         ).not.toContainText('Synthetic review');
@@ -1025,33 +2151,29 @@ export function registerSandboxPublicationShortcutsTests() {
             ? 'Reprenez votre session'
             : 'La session de travail a changé'
         );
-        await expect(
-          page.locator(
-            '[data-og7="sandbox-approval-service"][data-state="unverified"]'
-          )
-        ).toHaveCount(0);
         if (interruption === 'correction') {
           await page.locator('[data-og7="sandbox-approvals-refresh"]').click();
-          await expect(confirm).toContainText('3');
           await expect(
-            page.locator(
-              `[data-og7="sandbox-approval-service"][data-og7-id="${ids[0]}"]`
-            )
-          ).toHaveAttribute('data-state', 'blocked');
+            panel.locator('[data-og7="sandbox-approvals-summary"]')
+          ).toContainText('3');
           expect(decisions).toHaveLength(0);
+          await all.click();
+          await expect(
+            panel.locator('[data-og7="sandbox-approvals-result"]')
+          ).toContainText('3');
+          expect(decisions.sort()).toEqual([ids[2], ids[3], ids[4]].sort());
         }
       }
     });
   }
 
   for (const conflict of [false, true]) {
-    test(`Engine workspace confirms only displayed draft versions in one order ${conflict ? 'and stops at a conflict' : 'without publishing'}`, async ({
+    test(`Engine workspace approves ready drafts in one click ${conflict ? 'and stops at a conflict' : 'without publishing'}`, async ({
       page
     }, info) => {
       const { panel, writes, url, decisions, requestIds, state } =
         await readyApprovals(page, conflict);
       state.allReady = !conflict;
-      const total = conflict ? 4 : 5;
       const first = panel
         .locator('[data-og7="sandbox-publication-approve"]')
         .first();
@@ -1060,16 +2182,19 @@ export function registerSandboxPublicationShortcutsTests() {
         panel.locator('[data-og7="sandbox-publication-preview"]').first()
       ).toContainText('Synthetic saved content');
       await page.screenshot({ path: info.outputPath('cards.png') });
+      await panel.locator('[data-og7="sandbox-service-retry"]').click();
+      await expect(first).toBeEnabled();
       await first.press('Enter');
-      await expect(page.locator('[data-og7="confirm-action"]')).toBeVisible();
-      const confirmation = page.locator('openg7-admin-confirmation');
+      const confirmation = panel.locator('[data-og7="sandbox-service-review"]');
       await expect(confirmation).toContainText('Updated private title 0');
       await expect(confirmation).toContainText('Synthetic review 0');
       await expect(confirmation).toContainText('end of draft');
       await expect(confirmation).toContainText('Commandite synthétique.');
       await expect(confirmation).not.toContainText('Synthetic saved content');
+      await expect(
+        panel.locator('[data-og7="sandbox-publication-approve-all"]')
+      ).toBeDisabled();
       await page.keyboard.press('Escape');
-      await page.locator('[data-og7="publication-simulation-return"]').click();
       await expect(first).toBeFocused();
       const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
       await expect(all).toHaveCount(1);
@@ -1081,38 +2206,48 @@ export function registerSandboxPublicationShortcutsTests() {
       ).toHaveCount(0);
       await expect(
         panel.locator('[data-og7="sandbox-publication-approve"]')
-      ).toHaveCount(5);
+      ).toHaveCount(1);
       await all.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath('order-approval.png') });
-      await all.click();
-      const rows = page.locator('[data-og7="sandbox-approval-service"]');
-      await expect(rows).toHaveCount(5);
-      await expect(
-        rows.locator('p').filter({ hasText: 'Synthetic review' })
-      ).toHaveCount(total);
-      const confirm = page.locator('[data-og7="sandbox-approvals-confirm"]');
-      await expect(confirm).toContainText(String(total));
-      await expect(confirm).toBeInViewport();
-      await page.screenshot({ path: info.outputPath('approve-all.png') });
       expect(writes).toEqual([]);
-      await confirm.click();
-      const result = page.locator('[data-og7="sandbox-approvals-result"]');
+      await all.press('Enter');
+      const result = panel.locator('[data-og7="sandbox-approvals-result"]');
       if (conflict) {
         await expect(
           page.locator('[data-og7="sandbox-approvals-error"]')
         ).toBeVisible();
-        await expect(confirm).toHaveCount(0);
+        await expect(all).toBeDisabled();
         await page.locator('[data-og7="sandbox-approvals-refresh"]').click();
-        await expect(confirm).toContainText('4');
+        await expect(
+          panel.locator('[data-og7="sandbox-approvals-summary"]')
+        ).toContainText('4');
         await expect(result).toHaveCount(0);
         expect(decisions.sort()).toEqual(
           [ids[0], ids[2], ids[3], ids[4]].sort()
         );
       } else {
         await expect(result).toContainText('5');
-        await expect(confirm).toHaveCount(0);
+        await expect(all).toHaveCount(0);
+        await expect(
+          panel.locator('[data-og7="sandbox-publication-approve"]')
+        ).toHaveCount(0);
+        await expect(
+          panel.locator(
+            '[data-og7="sandbox-publication-shortcut"][data-state="approved"]'
+          )
+        ).toHaveCount(5);
         expect(decisions.sort()).toEqual([...ids].sort());
       }
+      await expect(
+        panel.locator('[data-og7="sandbox-approvals"]')
+      ).toBeFocused();
+      await expect(panel).toBeVisible();
+      await expect(
+        page.locator(
+          '[data-og7="publication-simulation-return"],[data-og7="sandbox-approvals-confirm"],[data-og7="confirm-action"]'
+        )
+      ).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath('approve-all.png') });
       expect(requestIds.size).toBe(decisions.length);
       expect(writes).toHaveLength(1);
       await expect(page).toHaveURL(url);
@@ -1478,7 +2613,7 @@ export function registerSandboxPublicationShortcutsTests() {
   }) => {
     const { writes } = await missingDraft(page, 'fr-CA', 1440, {
       facebook: true,
-      approvalShortcut: true
+      skipSponsorReview: true
     });
     const url = page.url();
     const footer = page.locator('[data-og7="simulation-publication-footer"]');
@@ -1502,7 +2637,7 @@ export function registerSandboxPublicationShortcutsTests() {
       }
     );
     await page.route(
-      '**/api/admin/sponsorships/preparation/service/decision',
+      '**/api/admin/sponsorships/preparation/service/decision?context=sandbox',
       (route) => {
         const body = route.request().postDataJSON();
         expect(body).toMatchObject({
@@ -1561,7 +2696,7 @@ export function registerSandboxPublicationShortcutsTests() {
     expect(
       writes
         .filter((write) => write.includes('/sponsorships/'))
-        .map((write) => write.split('/sponsorships/')[1])
+        .map((write) => write.split('/sponsorships/')[1].split('?')[0])
     ).toEqual(['publication-workshop/adopt', 'preparation/service/decision']);
   });
 
@@ -1786,6 +2921,7 @@ export function registerSandboxPublicationShortcutsTests() {
           const params = new URL(route.request().url()).searchParams;
           expect(params.get('sponsorshipId')).toBe(engineSponsorId);
           const index = siblings.indexOf(params.get('obligationId')!);
+          if (index < 0) return route.fallback();
           const receipt = serviceReceipt(index, engineSponsorId, siblings);
           return route.fulfill({
             json: { ...receipt, draft: { ...receipt.draft, status: 'draft' } }
@@ -1797,6 +2933,7 @@ export function registerSandboxPublicationShortcutsTests() {
         .last();
       if (width === 1440) await opener.click();
       else await opener.press('Enter');
+      await panel.locator('[data-og7="sandbox-service-details"]').click();
       const simulation = page.getByRole('dialog', {
         name: 'Turbine / Simulation',
         exact: true
@@ -1934,6 +3071,7 @@ export function registerSandboxPublicationShortcutsTests() {
       '[data-og7="simulation-publication-workspace"]'
     );
     await first.click();
+    await panel.locator('[data-og7="sandbox-service-details"]').click();
     await expect(
       workspace.locator('[data-og7="calendar-obligation"]')
     ).toHaveAttribute('data-og7-id', ids[0]);
@@ -1985,6 +3123,7 @@ export function registerSandboxPublicationShortcutsTests() {
       });
     });
     await first.click();
+    await panel.locator('[data-og7="sandbox-service-details"]').click();
     await expect(workspace.getByRole('alert')).toContainText(
       'Aucun envoi simulé'
     );
@@ -2039,6 +3178,7 @@ export function registerSandboxPublicationShortcutsTests() {
           await expect(card).toHaveAccessibleName(/Choisir un autre créneau/);
       }
       await card.click();
+      await panel.locator('[data-og7="sandbox-service-details"]').click();
       const workspace = page.locator(
         '[data-og7="simulation-publication-workspace"]'
       );
@@ -2225,7 +3365,11 @@ export function registerSandboxPublicationShortcutsTests() {
     state.proofUrls.set(ids[2], 'https://user@example.org/invalid');
     await refresh.click();
     await expect(status).toHaveText('Livrée');
-    await expect(timing.locator('time')).toHaveAttribute(
+    const deliveredAt = panel.locator(
+      '[data-og7="sandbox-service-review"] header time'
+    );
+    await expect(deliveredAt).toBeVisible();
+    await expect(deliveredAt).toHaveAttribute(
       'datetime',
       '2026-12-05T12:00:00Z'
     );
@@ -2322,6 +3466,65 @@ export function registerSandboxPublicationShortcutsTests() {
     await expect(cards.first().locator('time')).toHaveCount(0);
     expect(writes).toEqual([]);
   });
+
+  for (const { width, locale, reducedMotion } of [
+    { width: 1440, locale: 'fr-CA', reducedMotion: 'no-preference' },
+    { width: 390, locale: 'fr-CA', reducedMotion: 'reduce' },
+    { width: 1440, locale: 'en', reducedMotion: 'reduce' },
+    { width: 390, locale: 'en', reducedMotion: 'no-preference' }
+  ] as const) {
+    test(`Sandbox keeps service cards in place when calendar slots arrive in ${locale} at ${width}px`, async ({
+      page
+    }) => {
+      const machine: { processing: boolean; calendar: CalendarAiObservation } =
+        {
+          processing: true,
+          calendar: { available: true, partial: false, jobs: [] }
+        };
+      const { panel, writes } = await fixture(page, locale, width, machine);
+      await page.emulateMedia({ reducedMotion });
+      const approveAll = panel.locator(
+        '[data-og7="sandbox-publication-approve-all"]'
+      );
+      const card = panel
+        .locator('[data-og7="sandbox-publication-shortcut"]')
+        .first();
+      const slot = panel.locator('[data-og7="calendar-obligation"]').first();
+      await expect(slot).toHaveCount(0);
+      await card.focus();
+      await card.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' })
+      );
+      const position = async () => {
+        const top = await card.evaluate((el) => el.getBoundingClientRect().top);
+        const action = await approveAll.evaluate(
+          (el) => el.getBoundingClientRect().top
+        );
+        const origin = await panel.evaluate(
+          (el) => el.getBoundingClientRect().top
+        );
+        return { top, action, offset: top - origin };
+      };
+      const before = await position();
+      machine.processing = false;
+      machine.calendar = calendarSlots();
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange'))
+      );
+      await expect(slot).toBeVisible();
+      await expect(card).toBeFocused();
+      const after = await position();
+      expect(Math.abs(after.offset - before.offset)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.action - before.action)).toBeLessThanOrEqual(1);
+      await expect(slot).toHaveCSS(
+        'animation-name',
+        reducedMotion === 'reduce' ? 'none' : /slot-arrival/
+      );
+      await expect(slot).toHaveCSS('opacity', '1');
+      expect(writes).toEqual([]);
+    });
+  }
 
   test('Sandbox production line distinguishes active jobs, handed-off slots and expired signals', async ({
     page
@@ -2530,6 +3733,8 @@ export function registerSandboxPublicationShortcutsTests() {
           await expect(card).toHaveRole('button');
           if (index === 1) await card.press('Space');
           else await card.click();
+          await expect(card).toHaveAttribute('aria-pressed', 'true');
+          await panel.locator('[data-og7="sandbox-service-details"]').click();
           await expect.poll(() => state.examined).toBe(id);
           await expect(back).toBeVisible();
           await expect(page).toHaveURL(url);

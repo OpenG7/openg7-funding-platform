@@ -349,6 +349,45 @@ Website visibility has its own card and confirmed publish/hide actions in step 6
 Completion requires all promised benefits, including the currently visible website
 profile; see the [dossier contract](../admin-ux-lot-4.md#visibilitÃƒÂ©-web-et-contreparties-livrÃƒÂ©es).
 
+## Sandbox publication trials
+
+The API adds the notice and trial artwork only when
+`FUNDING_SANDBOX_PUBLICATION_ENABLED=true` on a dedicated trial instance.
+The switch defaults to `false` and covers all Facebook and LinkedIn feeds on
+that instance. Startup requires an explicit `FUNDING_PLATFORM_ENV` of
+`development` or `test`, `SOCIAL_PUBLICATION_MODE=live` and external HTTPS
+destinations. Enabling trials in production, isolated acceptance, mock mode
+or with a local protocol fixture fails configuration validation. The isolated
+admin Sandbox (`yarn 6`) keeps its mock receiver. The switch grants no account
+access, worker activation or publication authority.
+
+Before approval Funding appends one paragraph in the selected publication
+language. Set `FUNDING_SANDBOX_PUBLICATION_LOCALE` to `fr-CA` (default) or
+`en` for automatic proposals and new drafts. An editor can select a language
+for an individual delivery, then save and review the new version. The API
+keeps editorial copy and sponsor drafts separate from the generated paragraph.
+Planning, batch membership and repairs reserve the exact paragraph length
+within the 2,900 UTF-16 code unit limit. A rejection for excessive length
+applies only to that source, signature and budget. A language change follows
+the same reapproval rules as other edits. Preflight and the browser have no
+authority over provenance.
+
+Individual and collective text deliveries use the packaged OpenG7 dragon
+artwork in `apps/funding-api/assets/sandbox-publication.png`. The API checks
+the source fingerprint and uses the existing private JPEG preview. Its exact
+digest is part of the delivery snapshot. The trial artwork cannot stand in
+for a contracted portrait, composite or photo collection. Those formats keep
+their required approved photographs and the same Sandbox text notice.
+
+Apply [migration 085](database-migrations.md#première-application-locale)
+before the API. After a trial mode change, the saved preview still shows
+the historical image. Edit and save a new draft to review the updated text
+and image before authorizing it.
+The worker rechecks the saved final text, media and destination before sending
+and never appends a second notice. The normal reconciliation rules apply.
+Run `tests/integration/publication-visual-pipeline.integration.mjs` with
+disposable PostgreSQL and intercepted HTTP requests to verify both channels.
+
 ## Operating model
 
 The global worker switch also gates the private website card preparation added

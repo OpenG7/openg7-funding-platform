@@ -79,6 +79,10 @@ export interface PublicationWorkshopState {
   readonly history: readonly WorkshopProposal[];
   readonly canPrepare: boolean;
   readonly canAdopt: boolean;
+  /** A social passage can be saved independently of website visibility in the isolated simulator. */
+  readonly canSaveSandboxSocialDraft?: true;
+  /** Only for private adoption in the isolated simulation. */
+  readonly sandboxSponsorReviewSkipped?: true;
 }
 
 export interface PublicationWorkshopPrepareRequest {

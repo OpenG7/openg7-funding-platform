@@ -295,6 +295,7 @@ test('repeated passages share dossier work, preserve ordinals and do not borrow 
     ]
   );
   assert.deepEqual(result.items[0].content, {
+    draftId: 'draft-1',
     title: 'Synthetic exact draft',
     body: 'Private prepared body'
   });

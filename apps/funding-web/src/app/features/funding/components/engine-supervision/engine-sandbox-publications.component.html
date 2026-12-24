@@ -4,16 +4,6 @@
   [attr.aria-label]="t('title')"
   [attr.aria-busy]="tracking.loading()"
 >
-  @if (monitor()) {
-    <openg7-admin-publication-chain
-      [contributionId]="contributionId()"
-      [state]="tracking.workshop()"
-      [sandboxProvider]="sandboxProvider()"
-      [motors]="chainMotors()"
-      [showPreflightLink]="false"
-      (changed)="tracking.workshop.set($event)"
-    />
-  }
   @if (technicalFailure(); as failure) {
     <aside
       class="mechanical-diagnostics"
@@ -41,204 +31,352 @@
     </aside>
   }
   @if (monitor(); as monitor) {
-    @if (monitor.agreementState === 'ready') {
-      <div class="production-machine" [attr.data-active]="productionActive()">
-        @if (monitor.total > 1 && approvalItems().length) {
-          <div class="order-actions">
-            <strong>{{ t('approval.order') }} · {{ reference() }}</strong>
-            <button
-              #all
-              type="button"
-              class="admin-button admin-button--primary"
-              data-og7="sandbox-publication-approve-all"
-              [attr.data-og7-id]="contributionId()"
-              [attr.title]="t('approval.scope')"
-              (click)="requestApproval(all)"
-            >
-              <openg7-admin-icon name="check" />{{ t('approveAll') }}
-            </button>
-          </div>
-        }
-        <section class="publication-conveyor" [attr.aria-label]="t('conveyor')">
-          <div
-            class="conveyor-scroll"
-            tabindex="0"
-            role="region"
-            [attr.aria-label]="t('conveyorHelp')"
-            data-og7="sandbox-publication-conveyor"
+    @if (tracking.error()) {
+      <p role="alert" data-og7="sandbox-publications-unavailable">
+        {{ t('unavailable') }}
+      </p>
+    }
+    <openg7-admin-publication-chain
+      [contributionId]="contributionId()"
+      [state]="tracking.workshop()"
+      [sandboxProvider]="sandboxProvider()"
+      [motors]="chainMotors()"
+      [showPreflightLink]="false"
+      (changed)="tracking.workshop.set($event)"
+    >
+      @if (monitor.agreementState === 'ready') {
+        <div class="production-machine" [attr.data-active]="productionActive()">
+          @if (monitor.total > 1 && approvalItems().length) {
+            <div class="order-actions">
+              <strong>{{ t('approval.order') }} · {{ reference() }}</strong>
+              <button
+                type="button"
+                class="admin-button admin-button--primary"
+                data-og7="sandbox-publication-approve-all"
+                [attr.data-og7-id]="contributionId()"
+                [attr.title]="t('approval.scope')"
+                [disabled]="locked() || !!batch.error()"
+                (click)="batch.approveAll()"
+              >
+                <openg7-admin-icon name="check" />{{ t('approveAll') }}
+                @if (batch.readyTotal(); as count) {
+                  ({{ count }})
+                }
+              </button>
+            </div>
+          }
+          <openg7-engine-service-approvals
+            #batch
+            [trackingInterrupted]="suspended()"
+            [contributionId]="contributionId()"
+            [serviceSource]="approvalItems"
+            [activeId]="selectedId()"
+            (accessDenied)="denyAccess()"
+            (changed)="approvalsChanged.emit()"
+          />
+          <section
+            class="publication-conveyor"
+            [attr.aria-label]="t('conveyor')"
           >
             <div
-              class="publication-shortcuts"
-              [class.is-complete]="monitor.complete"
-              data-og7="sandbox-publication-cards"
+              class="conveyor-scroll"
+              tabindex="0"
+              role="region"
+              [attr.aria-label]="t('conveyorHelp')"
+              data-og7="sandbox-publication-conveyor"
             >
-              @for (card of cards(); track card.row.obligation.id) {
-                @let row = card.row;
-                <div class="service-card">
-                  <button
-                    #opener
-                    type="button"
-                    class="publication-shortcut"
-                    (click)="
-                      openRequested.emit({ target: card.target, opener })
-                    "
-                    [attr.data-og7-id]="row.obligation.id"
-                    data-og7="sandbox-publication-shortcut"
-                    [attr.data-state]="row.status"
-                    [attr.data-tone]="card.tone"
-                    [attr.data-moving]="
-                      productionActive() && row.status === 'preparing'
-                    "
-                    [attr.data-authorized]="card.authorized"
-                    [attr.aria-label]="
-                      label(row) + ' · ' + card.status + ' · ' + card.action
-                    "
-                    [attr.aria-describedby]="
-                      'publication-info-' + row.obligation.id
-                    "
-                  >
-                    <span class="service-heading">
-                      <span
-                        class="channel-icon"
-                        [attr.data-channel]="row.obligation.channel"
-                        aria-hidden="true"
-                      >
-                        @if (row.obligation.channel === 'facebook') {
-                          <span class="brand-facebook">f</span>
-                        } @else if (row.obligation.channel === 'linkedin') {
-                          <span class="brand-linkedin">in</span>
-                        } @else {
-                          <openg7-admin-icon name="globe" />
+              <div
+                class="publication-shortcuts"
+                [class.is-complete]="monitor.complete"
+                data-og7="sandbox-publication-cards"
+              >
+                @for (card of cards(); track card.row.obligation.id) {
+                  @let row = card.row;
+                  @let serviceReview = batch.previews().get(row.obligation.id);
+                  @let status =
+                    !card.timing && batch.readyIds().has(row.obligation.id)
+                      ? t('review.ready')
+                      : card.status;
+                  <div class="service-card">
+                    <button
+                      #opener
+                      type="button"
+                      class="publication-shortcut"
+                      [disabled]="locked()"
+                      [attr.aria-pressed]="row.obligation.id === selectedId()"
+                      (click)="select(row.obligation.id)"
+                      (keydown.arrowleft)="step(-1, $event)"
+                      (keydown.arrowright)="step(1, $event)"
+                      [attr.data-og7-id]="row.obligation.id"
+                      data-og7="sandbox-publication-shortcut"
+                      [attr.data-state]="row.status"
+                      [attr.data-tone]="card.tone"
+                      [attr.data-moving]="
+                        productionActive() && row.status === 'preparing'
+                      "
+                      [attr.data-authorized]="card.authorized"
+                      [attr.aria-label]="
+                        label(row) + ' · ' + status + ' · ' + card.action
+                      "
+                      [attr.aria-describedby]="
+                        'publication-info-' + row.obligation.id
+                      "
+                    >
+                      <span class="service-heading">
+                        <span
+                          class="channel-icon"
+                          [attr.data-channel]="row.obligation.channel"
+                          aria-hidden="true"
+                        >
+                          @if (row.obligation.channel === 'facebook') {
+                            <span class="brand-facebook">f</span>
+                          } @else if (row.obligation.channel === 'linkedin') {
+                            <span class="brand-linkedin">in</span>
+                          } @else {
+                            <openg7-admin-icon name="globe" />
+                          }
+                        </span>
+                        <span>
+                          <strong>{{ channel(row) }}</strong>
+                          <span class="service-format">{{ format(row) }}</span>
+                        </span>
+                        <openg7-status-light [tone]="card.tone" />
+                      </span>
+                      <span class="service-passage">
+                        {{
+                          row.obligation.target === 'openg20'
+                            ? 'OpenG20'
+                            : 'OpenG7'
+                        }}
+                        ·
+                        {{
+                          m('passage', {
+                            number: row.obligation.ordinal,
+                            count: row.occurrenceCount
+                          })
+                        }}
+                        @if (needsReference(row)) {
+                          · {{ t('reference', { id: row.obligation.id }) }}
                         }
                       </span>
-                      <span>
-                        <strong>{{ channel(row) }}</strong>
-                        <span class="service-format">{{ format(row) }}</span>
+                      <span
+                        class="service-status"
+                        data-og7="sandbox-publication-status"
+                        >{{ status }}</span
+                      >
+                      <span
+                        class="service-info"
+                        [id]="'publication-info-' + row.obligation.id"
+                      >
+                        @if (!monitor.complete && card.timing; as timing) {
+                          <span
+                            class="service-timing"
+                            data-og7="sandbox-publication-time"
+                          >
+                            <openg7-admin-icon name="calendar" />
+                            <span
+                              >{{ timing.label }}
+                              <time [attr.datetime]="timing.at">
+                                <span>{{ timing.date }}</span>
+                                <span>{{ timing.time }}</span>
+                              </time>
+                            </span>
+                          </span>
+                        }
+                        @if (
+                          reviewWarning(serviceReview, card.warning);
+                          as warning
+                        ) {
+                          <span
+                            class="service-warning"
+                            data-og7="sandbox-publication-warning"
+                          >
+                            <openg7-admin-icon name="warning" />
+                            <span>{{ warning }}</span>
+                          </span>
+                        }
+                        @if (
+                          serviceReview?.draft?.body?.slice(0, 220) ||
+                            card.preview;
+                          as preview
+                        ) {
+                          <span
+                            class="service-preview"
+                            data-og7="sandbox-publication-preview"
+                          >
+                            <span class="proposal-version">{{
+                              serviceReview?.draft
+                                ? t('draft')
+                                : card.previewSource
+                            }}</span>
+                            <span class="preview-text">{{ preview }}</span>
+                            @if (card.summary) {
+                              <span class="shortcut-info" role="tooltip">{{
+                                card.summary
+                              }}</span>
+                            }
+                          </span>
+                        }
                       </span>
-                      <openg7-status-light [tone]="card.tone" />
-                    </span>
-                    <span class="service-passage">
-                      {{
-                        row.obligation.target === 'openg20'
+                    </button>
+                    @if (card.publicUrl; as url) {
+                      <a
+                        class="public-link"
+                        data-og7="sandbox-publication-link"
+                        [href]="url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [attr.aria-label]="m('publicLink') + ' · ' + label(row)"
+                      >
+                        {{ m('publicLink') }}
+                        <openg7-admin-icon name="external" />
+                      </a>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+            @if (productionActive()) {
+              <div class="conveyor-track" aria-hidden="true">
+                <span class="conveyor-wheel"></span>
+                <span class="conveyor-direction"
+                  >&#187; &#187; &#187; &#187; &#187;</span
+                >
+                <span class="conveyor-wheel"></span>
+              </div>
+            }
+          </section>
+          @if (active(); as card) {
+            <section
+              class="selected-service"
+              data-og7="sandbox-service-review"
+              [attr.data-og7-id]="selectedId()"
+              [attr.aria-label]="label(card.row)"
+            >
+              <header class="review-header">
+                <div
+                  class="review-identity"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  <span
+                    class="channel-icon"
+                    [attr.data-channel]="card.row.obligation.channel"
+                    aria-hidden="true"
+                  >
+                    @switch (card.row.obligation.channel) {
+                      @case ('facebook') {
+                        <span class="brand-facebook">f</span>
+                      }
+                      @case ('linkedin') {
+                        <span class="brand-linkedin">in</span>
+                      }
+                      @default {
+                        <openg7-admin-icon name="globe" />
+                      }
+                    }
+                  </span>
+                  <div>
+                    <strong>{{ channel(card.row) }}</strong>
+                    @if (monitor.complete && card.timing; as timing) {
+                      <div class="service-passage">
+                        {{ timing.label }}
+                        <time [attr.datetime]="timing.at"
+                          >{{ timing.date }} · {{ timing.time }}</time
+                        >
+                      </div>
+                    }
+                    <span class="service-passage"
+                      >{{
+                        card.row.obligation.target === 'openg20'
                           ? 'OpenG20'
                           : 'OpenG7'
                       }}
                       ·
                       {{
                         m('passage', {
-                          number: row.obligation.ordinal,
-                          count: row.occurrenceCount
+                          number: card.row.obligation.ordinal,
+                          count: card.row.occurrenceCount
                         })
-                      }}
-                      @if (needsReference(row)) {
-                        · {{ t('reference', { id: row.obligation.id }) }}
-                      }
-                    </span>
-                    <span
-                      class="service-status"
-                      data-og7="sandbox-publication-status"
-                      >{{ card.status }}</span
+                      }}</span
                     >
-                    <span
-                      class="service-info"
-                      [id]="'publication-info-' + row.obligation.id"
-                    >
-                      @if (card.timing; as timing) {
-                        <span
-                          class="service-timing"
-                          data-og7="sandbox-publication-time"
-                        >
-                          <openg7-admin-icon name="calendar" />
-                          <span
-                            >{{ timing.label }}
-                            <time [attr.datetime]="timing.at">
-                              <span>{{ timing.date }}</span>
-                              <span>{{ timing.time }}</span>
-                            </time>
-                          </span>
-                        </span>
-                      }
-                      @if (card.warning) {
-                        <span
-                          class="service-warning"
-                          data-og7="sandbox-publication-warning"
-                        >
-                          <openg7-admin-icon name="warning" />
-                          <span>{{ card.warning }}</span>
-                        </span>
-                      }
-                      @if (card.preview; as preview) {
-                        <span
-                          class="service-preview"
-                          data-og7="sandbox-publication-preview"
-                        >
-                          <span class="proposal-version">{{
-                            card.previewSource
-                          }}</span>
-                          <span class="preview-text">{{ preview }}</span>
-                          @if (card.summary) {
-                            <span class="shortcut-info" role="tooltip">{{
-                              card.summary
-                            }}</span>
-                          }
-                        </span>
-                      }
-                    </span>
-                    <span class="service-action"
-                      >{{ card.action }} <openg7-admin-icon name="arrow"
-                    /></span>
-                  </button>
-                  @if (card.reviewable) {
-                    <div class="approval-shortcuts">
-                      <button
-                        #approve
-                        type="button"
-                        data-og7="sandbox-publication-approve"
-                        [attr.data-og7-id]="row.obligation.id"
-                        [attr.aria-label]="t('approve') + ' · ' + label(row)"
-                        (click)="requestApproval(approve, row.obligation.id)"
-                      >
-                        <openg7-admin-icon name="check" />{{ t('approve') }}
-                      </button>
-                    </div>
-                  }
-                  @if (card.publicUrl; as url) {
-                    <a
-                      class="public-link"
-                      data-og7="sandbox-publication-link"
-                      [href]="url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      [attr.aria-label]="m('publicLink') + ' · ' + label(row)"
-                    >
-                      {{ m('publicLink') }}
-                      <openg7-admin-icon name="external" />
-                    </a>
-                  }
+                  </div>
                 </div>
+                @if (cards().length > 1) {
+                  <div class="review-nav">
+                    <button
+                      type="button"
+                      class="admin-button previous"
+                      data-og7="sandbox-service-previous"
+                      [disabled]="locked()"
+                      [attr.aria-label]="t('review.previous')"
+                      (click)="step(-1)"
+                    >
+                      <openg7-admin-icon name="arrow" />
+                    </button>
+                    <span>{{
+                      t('review.position', {
+                        index: selectedIndex() + 1,
+                        total: cards().length
+                      })
+                    }}</span>
+                    <button
+                      type="button"
+                      class="admin-button"
+                      data-og7="sandbox-service-next"
+                      [disabled]="locked()"
+                      [attr.aria-label]="t('review.next')"
+                      (click)="step(1)"
+                    >
+                      <openg7-admin-icon name="arrow" />
+                    </button>
+                  </div>
+                }
+              </header>
+              @for (item of [card]; track item.row.obligation.id) {
+                <openg7-engine-service-review
+                  [row]="item.row"
+                  [action]="item.action"
+                  [warning]="reviewWarning(batch.preview(), item.warning)"
+                  [reviewable]="item.reviewable"
+                  [eligible]="batch.readyIds().has(selectedId())"
+                  [sessionBlock]="batch.sessionBlock()"
+                  [receipt]="batch.preview()"
+                  [checking]="batch.checking()"
+                  [failed]="batch.failed().has(selectedId())"
+                  [blocked]="suspended() || mediaBusy() || batch.busy()"
+                  [approvalError]="!!batch.error()"
+                  [media]="media"
+                  [photos]="item.photos"
+                  (approve)="batch.approveOne($event)"
+                  (accessDenied)="batch.denyAccess()"
+                  (details)="openDetails($event)"
+                  (library)="mediaFor($event)"
+                  (refresh)="reviewChanged()"
+                  (changed)="reviewChanged()"
+                />
               }
-            </div>
-          </div>
-          <div class="conveyor-track" aria-hidden="true">
-            <span class="conveyor-wheel"></span>
-            <span class="conveyor-direction"
-              >&#187; &#187; &#187; &#187; &#187;</span
-            >
-            <span class="conveyor-wheel"></span>
-          </div>
-        </section>
-      </div>
-      @if (monitor.adjusted) {
-        <p class="workspace-help">
-          {{ m('adjusted', { count: monitor.adjusted }) }}
-        </p>
+            </section>
+          }
+        </div>
+        @if (monitor.adjusted) {
+          <p class="workspace-help">
+            {{ m('adjusted', { count: monitor.adjusted }) }}
+          </p>
+        }
+        @if (tracking.queueError()) {
+          <p role="status">{{ m('queueUnavailable') }}</p>
+        }
+      } @else {
+        <p role="status">{{ m('state.' + monitor.state) }}</p>
       }
-      @if (tracking.queueError()) {
-        <p role="status">{{ m('queueUnavailable') }}</p>
-      }
-    } @else {
-      <p role="status">{{ m('state.' + monitor.state) }}</p>
-    }
+    </openg7-admin-publication-chain>
+  } @else if (tracking.error() === 'forbidden') {
+    <div data-og7="sandbox-approvals">
+      <p role="alert" data-og7="sandbox-approvals-error">
+        {{ t('approval.forbidden') }}
+      </p>
+    </div>
   } @else if (tracking.loading()) {
     <p role="status" class="admin-processing">{{ t('loading') }}</p>
   } @else {
@@ -278,6 +416,7 @@
       type="button"
       class="admin-button"
       data-og7="sandbox-publication-open"
+      [disabled]="locked()"
       (click)="
         openRequested.emit({
           target: {

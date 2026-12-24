@@ -50,6 +50,8 @@ export interface AdminCampaignItem {
   };
   readonly workflow: SponsorshipPublicationWorkflowObligation;
   readonly content: {
+    /** Exact social draft bound to this obligation, even for identical copy. */
+    readonly draftId?: string;
     readonly title: string;
     readonly body: string;
   } | null;

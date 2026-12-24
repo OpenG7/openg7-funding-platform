@@ -68,22 +68,7 @@ progress {
   font-size: 0.88rem;
   overflow-wrap: anywhere;
 }
-.approval-shortcuts button {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  min-height: 2.75rem;
-  padding: 0.35rem;
-  border: 1px solid #8ce6bf;
-  border-radius: 0.6rem;
-  background: #8ce6bf;
-  color: #072b25;
-  cursor: pointer;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
+
 .order-actions .admin-button {
   margin-inline-start: auto;
 }
@@ -92,15 +77,14 @@ progress {
     width: 100%;
   }
 }
-.approval-shortcuts button:hover {
-  filter: brightness(1.13);
-}
+
 .publication-shortcut {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.85rem;
+  gap: 0.38rem;
+  padding: 0.7rem;
   border: 1px solid #78e7f57a;
   border-radius: 0.9rem;
   background: linear-gradient(155deg, #143848, #09232f);
@@ -119,6 +103,21 @@ progress {
     border-color 150ms,
     box-shadow 150ms;
 }
+.publication-shortcut[aria-pressed='true'] {
+  border-color: #60ede9;
+  background: linear-gradient(125deg, #174455, #0b3945);
+  box-shadow: inset 0 0 0 2px #53e9e5;
+}
+.publication-shortcut[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  width: 1.25rem;
+  height: 0.62rem;
+  bottom: -0.6rem;
+  left: calc(50% - 0.625rem);
+  background: #53e9e5;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
 .publication-shortcut:hover,
 .publication-shortcut:focus-visible {
   border-color: #78e7f5;
@@ -126,7 +125,7 @@ progress {
 }
 .service-heading {
   display: grid;
-  min-height: 3.5rem;
+  min-height: 2.7rem;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.6rem;
@@ -233,6 +232,24 @@ progress {
 [data-tone='error'] .service-warning {
   color: #ffb5b0;
 }
+.service-info .service-preview,
+.service-info .service-warning,
+.publication-shortcut .service-passage {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.publication-shortcut:focus-visible .service-preview:has(.shortcut-info) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
 .preview-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -240,7 +257,6 @@ progress {
   overflow: hidden;
   color: #e0f2f8;
 }
-.service-action,
 .public-link {
   display: flex;
   justify-content: space-between;
@@ -249,13 +265,6 @@ progress {
   gap: 0.5rem;
   font-weight: 600;
   font-size: 0.8rem;
-}
-.service-action {
-  margin-top: auto;
-  padding-top: 0.7rem;
-  border-top: 1px solid #78e7f533;
-}
-.public-link {
   padding-inline: 0.85rem;
   min-height: 44px;
   border-radius: 0.6rem;
@@ -275,13 +284,68 @@ progress {
 .publication-shortcut:focus .shortcut-info {
   display: block;
 }
+.selected-service {
+  border: 1px solid #47cdd3;
+  border-radius: 0.95rem;
+  background: linear-gradient(135deg, #0b3040, #062431 65%, #0b3241);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.review-header,
+.review-identity,
+.review-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.review-header {
+  padding: 0.85rem 1.1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #78e7f543;
+}
+.review-identity {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.review-identity strong {
+  font-size: 1.05rem;
+  display: block;
+  line-height: 1.25;
+}
+.review-nav {
+  font-size: 0.85rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.review-nav .admin-button {
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  justify-content: center;
+}
+.previous openg7-admin-icon {
+  transform: rotate(180deg);
+}
+@container (max-width:30rem) {
+  .review-header {
+    padding: 0.8rem;
+  }
+  .review-nav {
+    justify-content: space-between;
+    flex: 1 1 100%;
+  }
+}
 .workspace-help {
   color: #b8d1dc;
   font-size: 0.8rem;
 }
 .is-complete .publication-shortcut {
-  padding-block: 0.65rem;
-  gap: 0.35rem;
+  padding-block: 0.45rem;
+  gap: 0.18rem;
+}
+.is-complete .service-heading {
+  min-height: 2rem;
 }
 .is-complete .channel-icon {
   width: 2rem;
@@ -314,7 +378,6 @@ progress {
     0 8px 24px #0004;
 }
 .publication-shortcut:focus-visible,
-.approval-shortcuts button:focus-visible,
 .public-link:focus-visible,
 .conveyor-scroll:focus-visible,
 .publication-workspace .admin-button:focus-visible {
@@ -322,7 +385,7 @@ progress {
   outline-offset: 2px;
 }
 .production-machine {
-  margin-top: 1rem;
+  margin-block: 1rem;
 }
 .publication-conveyor {
   position: relative;
@@ -412,6 +475,17 @@ progress {
   box-shadow: 0 0 8px #78e7f540;
   animation: authorization-impulse 0.8s ease-out 1;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .production-machine,
+  .service-timing {
+    animation: service-arrival 220ms ease-out;
+  }
+}
+@keyframes service-arrival {
+  from {
+    opacity: 0.35;
+  }
+}
 @keyframes authorization-impulse {
   50% {
     box-shadow: 0 0 18px #78e7f5aa;
@@ -431,6 +505,15 @@ progress {
   }
 }
 @container (max-width: 420px) {
+  .publication-workspace {
+    padding-inline: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .production-machine {
+    margin-inline: -0.42rem;
+  }
   .service-card {
     width: min(16rem, 78cqi);
     flex-basis: min(16rem, 78cqi);

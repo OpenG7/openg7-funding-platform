@@ -18,6 +18,7 @@ import { withPostgresTransaction } from './postgres-transaction.js';
 import { sponsorshipCommitmentProjectionSql } from './sponsorship-commitments/projection.js';
 import {
   loadServicePreparationFacts,
+  serviceDraftCandidates,
   servicePreparationScope
 } from './admin-service-preparation-scope.js';
 import { loadSponsorshipProgressFacts } from './sponsorship-progress.repository.js';
@@ -196,7 +197,13 @@ function contentFor(
               publication.obligationId === obligation.id
           ))
   );
-  return draft ? { title: draft.title, body: draft.body } : null;
+  return draft
+    ? {
+        ...(draft.kind === 'publication' && { draftId: draft.id }),
+        title: draft.title,
+        body: draft.body
+      }
+    : null;
 }
 
 /** One immutable database snapshot, with work cached per dossier rather than per passage.
@@ -370,13 +377,7 @@ export async function loadAdminCampaignsOnClient(
       )!;
       const receipt = await preparation(source);
       if (!ports.servicePreparationFacts) continue;
-      const matchingDraft = receipt.drafts.find(
-        (draft) =>
-          draft.channel === item.channel &&
-          draft.target === item.target &&
-          draft.title === item.content?.title &&
-          draft.body === item.content?.body
-      );
+      const [matchingDraft] = serviceDraftCandidates(receipt, item);
       const facts = await ports.servicePreparationFacts(
         db,
         item.contributionId,

@@ -57,6 +57,16 @@ li span b {
   display: block;
   color: white;
 }
+/* Reserve the taller of the two localized captions as Preflight finishes. */
+.preflight-caption {
+  display: grid;
+}
+.preflight-caption > span {
+  grid-area: 1 / 1;
+}
+.preflight-caption .inactive {
+  visibility: hidden;
+}
 openg7-engine-motor {
   --motor-height: auto;
   align-self: center;
@@ -351,7 +361,15 @@ summary:hover {
   outline: 3px solid #ffe187;
   outline-offset: 3px;
 }
+@keyframes slot-arrival {
+  from {
+    opacity: 0.35;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .chain:has(openg7-engine-motor) > :is(.heading, article) {
+    animation: slot-arrival 220ms ease-out;
+  }
   button,
   article,
   .segments i {

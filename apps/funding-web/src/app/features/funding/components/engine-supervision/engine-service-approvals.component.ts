@@ -6,14 +6,18 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
+  untracked,
   inject,
   input,
   output,
   signal,
   viewChild,
-  type OnInit
+  type OnInit,
+  type Signal
 } from '@angular/core';
 import type {
+  AdminCampaignItem,
   AdminPreflightWorkSession,
   AdminServiceApprovalBatch,
   AdminServicePreparationReceipt
@@ -25,18 +29,48 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
-import type { SandboxApprovalItem } from './engine-sandbox-publications.component.js';
+export type SandboxApprovalItem = Pick<
+  AdminCampaignItem,
+  'id' | 'channel' | 'target' | 'ordinal' | 'format' | 'content'
+> & {
+  sourceVersion?: string;
+  mediaReady: boolean;
+  mediaVersion?: string;
+  proposal: { id: string; title: string; body: string } | null;
+};
+
+function matchesProposal(
+  item: SandboxApprovalItem,
+  receipt: AdminServicePreparationReceipt
+) {
+  const proposal = receipt.sandboxProposal;
+  return (
+    !!proposal &&
+    !!item.proposal &&
+    !receipt.draft &&
+    !item.content &&
+    proposal.proposalId === item.proposal.id &&
+    proposal.title === item.proposal.title &&
+    proposal.body === item.proposal.body &&
+    !!proposal.disclosureText?.trim() &&
+    /^[a-f0-9]{64}$/.test(proposal.version)
+  );
+}
 
 interface Review {
   item: SandboxApprovalItem;
   receipt: AdminServicePreparationReceipt;
-  status:
-    'ready' | 'missing' | 'blocked' | 'decided' | 'confirmed' | 'unverified';
+  ready: boolean;
 }
 
 type ApprovalSelection = AdminServiceApprovalBatch['services'];
+export type SessionBlock = {
+  readonly reason: 'inactiveSession' | 'pendingDecision' | 'staleSession';
+  readonly id: string;
+  readonly revision: number;
+};
 
-/** Explicit review of a fixed set of private service versions in one sandbox order. */
+/** Approve existing drafts and exact social proposals in one private transaction. */
 @Component({
   selector: 'openg7-engine-service-approvals',
   standalone: true,
@@ -50,23 +84,151 @@ type ApprovalSelection = AdminServiceApprovalBatch['services'];
 export class EngineServiceApprovalsComponent implements OnInit {
   readonly contributionId = input.required<string>();
   readonly trackingInterrupted = input(false);
-  readonly services = input.required<readonly SandboxApprovalItem[]>();
-  readonly examine = output<string>();
+  // Read the current projection synchronously, including media errors that
+  // arrived between two network responses before the next render.
+  readonly serviceSource =
+    input.required<Signal<readonly SandboxApprovalItem[]>>();
+  private readonly services = computed(() => this.serviceSource()());
   readonly changed = output<void>();
+  readonly accessDenied = output<void>();
+  readonly activeId = input.required<string>();
+  readonly previews = signal<
+    ReadonlyMap<string, AdminServicePreparationReceipt>
+  >(new Map());
+  readonly failed = signal<ReadonlySet<string>>(new Set());
+  private readonly reload = signal(0);
+  private readonly previewSession = signal<AdminPreflightWorkSession | null>(
+    null
+  );
+  readonly preview = computed(() => this.previews().get(this.activeId()));
+  readonly checking = computed(
+    () =>
+      !this.preview() &&
+      !this.failed().has(this.activeId()) &&
+      this.services().some((item) => item.id === this.activeId())
+  );
+  readonly sessionBlock = computed(() => {
+    const receipt = this.preview();
+    return receipt ? this.blockFor(this.previewSession(), receipt) : null;
+  });
+  readonly readyIds = computed(() => {
+    const ids = new Set<string>();
+    for (const item of this.services()) {
+      const receipt = this.previews().get(item.id);
+      if (receipt && this.ready(item, receipt, this.previewSession()))
+        ids.add(item.id);
+    }
+    return ids;
+  });
+  readonly readyTotal = computed(() => {
+    const rows = this.services();
+    if (!rows.every((item) => this.previews().has(item.id))) return null;
+    return this.readyIds().size;
+  });
+  private ready(
+    item: SandboxApprovalItem,
+    receipt: AdminServicePreparationReceipt,
+    session: AdminPreflightWorkSession | null
+  ): boolean {
+    return (
+      item.mediaReady &&
+      !this.blockFor(session, receipt) &&
+      !receipt.decision &&
+      ((receipt.canApprove &&
+        receipt.canDecide &&
+        !!receipt.draft &&
+        !receipt.blockers.length) ||
+        (receipt.sandboxProposal?.canApprove === true &&
+          matchesProposal(item, receipt))) &&
+      (receipt.service.obligationState === 'pending' ||
+        (receipt.service.obligationState === 'blocked' &&
+          receipt.sandboxSponsorReviewSkipped === true))
+    );
+  }
+  // Ignore refreshes that only change monitoring timestamps. For large orders read on selection.
+  private readonly sources = computed(() => {
+    const items = this.services();
+    return JSON.stringify([
+      this.contributionId(),
+      this.reload(),
+      fundingAdminIdentityKey(this.admin),
+      items,
+      items.length > 8 ? this.activeId() : null
+    ]);
+  });
+  refreshPreview(): void {
+    this.reload.update((value) => value + 1);
+  }
+  private async readItem(item: SandboxApprovalItem, signal: AbortSignal) {
+    const receipt = await this.admin.preflightExamination.read(
+      this.contributionId(),
+      item.id,
+      signal,
+      'sandbox'
+    );
+    const { service, draft } = receipt;
+    if (
+      service.channel !== item.channel ||
+      service.target !== item.target ||
+      service.ordinal !== item.ordinal ||
+      (item.format && service.format !== item.format) ||
+      (draft &&
+        (draft.channel !== item.channel || draft.target !== item.target))
+    ) {
+      throw new Error('PREPARATION_RESPONSE_MISMATCH');
+    }
+    if (receipt.sandboxProposal && !matchesProposal(item, receipt))
+      return { ...receipt, sandboxProposal: undefined };
+    return receipt;
+  }
+  private async inspect(
+    items: readonly SandboxApprovalItem[],
+    signal: AbortSignal
+  ) {
+    if (!items.length || !this.current()) return;
+    try {
+      const session = await this.readSession(signal);
+      if (signal.aborted || !this.current()) return;
+      this.previewSession.set(session);
+    } catch (error) {
+      if (!signal.aborted && this.current() && !this.handleAccessDenied(error))
+        this.failed.set(new Set(items.map((item) => item.id)));
+      return;
+    }
+    for (let i = 0; i < items.length; i += 3) {
+      if (signal.aborted || !this.current()) return;
+      await Promise.all(
+        items.slice(i, i + 3).map(async (item) => {
+          try {
+            const receipt = await this.readItem(item, signal);
+            if (!signal.aborted && this.current())
+              this.previews.update((previous) =>
+                new Map(previous).set(item.id, receipt)
+              );
+          } catch (error) {
+            if (signal.aborted || !this.current()) return;
+            if (this.handleAccessDenied(error)) return;
+            this.failed.update((previous) => new Set(previous).add(item.id));
+          }
+        })
+      );
+    }
+  }
   private readonly admin = inject(FundingAdminService);
   private readonly i18n = inject(FundingI18nService);
   private readonly identity = fundingAdminIdentityKey(this.admin);
   private readonly controller = new AbortController();
-  private retry?: ApprovalSelection;
-  private reviewedSession: Pick<
-    AdminPreflightWorkSession,
-    'id' | 'revision'
-  > | null = null;
   private readonly injector = inject(Injector);
   private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
-  readonly rows = signal<readonly Review[]>([]);
-  readonly loading = signal(false);
-  readonly saving = signal(false);
+  readonly phase = signal<'loading' | 'saving' | null>(null);
+  readonly busy = computed(() => !!this.phase());
+  readonly confirmed = signal(0);
+  readonly sponsorReviewSkipped = signal(false);
+  readonly summary = signal<
+    'sponsorReview' | 'missing' | 'none' | 'summary' | null
+  >(null);
+  readonly readyCount = signal(0);
+  readonly total = signal(0);
   readonly error = signal<
     | 'readError'
     | 'interrupted'
@@ -76,26 +238,32 @@ export class EngineServiceApprovalsComponent implements OnInit {
     | 'forbidden'
     | null
   >(null);
-  readonly ready = computed(() =>
-    this.rows().filter((row) => row.status === 'ready')
-  );
-  readonly confirmed = computed(
-    () => this.rows().filter((row) => row.status === 'confirmed').length
-  );
-  readonly canConfirm = computed(
-    () =>
-      !this.trackingInterrupted() &&
-      !this.loading() &&
-      !this.saving() &&
-      !this.error() &&
-      this.ready().length > 0
-  );
 
   constructor() {
+    effect((onCleanup) => {
+      this.sources();
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      untracked(() => {
+        this.previews.set(new Map());
+        this.previewSession.set(null);
+        this.failed.set(new Set());
+        const items = this.services();
+        // An absent variant or desk excerpt is not a service diagnosis.
+        if (this.error() !== 'forbidden')
+          void this.inspect(
+            items.length > 8
+              ? items.filter((item) => item.id === this.activeId())
+              : items,
+            controller.signal
+          );
+      });
+    });
     inject(DestroyRef).onDestroy(() => this.controller.abort());
   }
   ngOnInit(): void {
-    void this.load();
+    if (this.admin.preflightExamination.pendingApproval(this.contributionId()))
+      this.error.set('interrupted');
   }
   t(key: string, params?: Record<string, number>): string {
     return this.i18n.t(
@@ -106,33 +274,39 @@ export class EngineServiceApprovalsComponent implements OnInit {
   private current(): boolean {
     return (
       !this.controller.signal.aborted &&
+      this.error() !== 'forbidden' &&
       this.admin.hasValidAdminSession() &&
       this.admin.identity()?.role !== 'reader' &&
       fundingAdminIdentityKey(this.admin) === this.identity
     );
   }
-  private async readSession() {
+  private async readSession(signal = this.controller.signal) {
     const { current } = await this.admin.preflightWorkSessions.read(
       undefined,
       undefined,
-      this.controller.signal
+      signal
     );
     return current;
   }
-  private checkpointAllows(
+  private blockFor(
     session: AdminPreflightWorkSession | null,
     receipt: AdminServicePreparationReceipt
-  ): boolean {
-    const item = session?.items.find(
+  ): SessionBlock | null {
+    if (!session) return null;
+    const { id, revision } = session;
+    if (session.status !== 'active')
+      return { id, revision, reason: 'inactiveSession' };
+    const item = session.items.find(
       (entry) =>
         entry.contributionId === receipt.contributionId &&
         entry.obligationId === receipt.service.id
     );
-    return (
-      !item ||
-      (!item.checkpoint.pendingDecision &&
-        item.observedVersion === receipt.version)
-    );
+    if (!item) return null;
+    if (item.checkpoint.pendingDecision)
+      return { id, revision, reason: 'pendingDecision' };
+    return item.obsolete || item.observedVersion !== receipt.version
+      ? { id, revision, reason: 'staleSession' }
+      : null;
   }
   private handleAccessDenied(error: unknown): boolean {
     if (
@@ -140,99 +314,195 @@ export class EngineServiceApprovalsComponent implements OnInit {
       (error.status !== 403 && error.status !== 401)
     )
       return false;
+    this.denyAccess();
+    return true;
+  }
+  denyAccess(): void {
+    if (
+      this.controller.signal.aborted ||
+      this.identity !== fundingAdminIdentityKey(this.admin)
+    )
+      return;
     const client = this.admin.preflightExamination;
     const pending = client.pendingApproval(this.contributionId());
     if (pending && fundingAdminIdentityKey(this.admin) === this.identity)
       client.forgetApproval(this.contributionId(), pending);
-    this.retry = undefined;
-    this.rows.set([]);
-    this.reviewedSession = null;
+    this.previews.set(new Map());
+    this.previewSession.set(null);
+    this.failed.set(new Set());
     this.error.set('forbidden');
-    return true;
+    this.accessDenied.emit();
   }
-  async load(): Promise<void> {
-    if (this.loading() || this.saving() || !this.current()) return;
-    this.loading.set(true);
-    this.retry = undefined;
-    this.rows.set([]);
+  approveOne(receipt: AdminServicePreparationReceipt): Promise<void> {
+    return this.run('approve', receipt);
+  }
+  approveAll(): Promise<void> {
+    return this.run('approve');
+  }
+  refresh(): Promise<void> {
+    return this.run('refresh');
+  }
+  private async run(
+    intent: 'approve' | 'refresh',
+    single?: AdminServicePreparationReceipt
+  ): Promise<void> {
+    if (
+      this.busy() ||
+      !this.current() ||
+      this.trackingInterrupted() ||
+      (intent === 'approve' && (this.error() || !this.services().length))
+    )
+      return;
+    const viewed = this.previews();
+    const pending = this.admin.preflightExamination.pendingApproval(
+      this.contributionId()
+    );
+    // A lost individual response is reconciled against its own selection.
+    // Other ready services must not cause its request id to be discarded.
+    const pendingIds =
+      intent === 'refresh' && pending
+        ? new Set(pending.map((item) => item.obligationId))
+        : null;
+    const items = single
+      ? this.services().filter((item) => item.id === single.service.id)
+      : pendingIds
+        ? this.services().filter((item) => pendingIds.has(item.id))
+        : this.services();
+    if (
+      single &&
+      (single.contributionId !== this.contributionId() ||
+        single.service.id !== this.activeId() ||
+        !items.length)
+    )
+      return;
+    this.phase.set('loading');
+    this.confirmed.set(0);
+    this.sponsorReviewSkipped.set(false);
+    this.summary.set(null);
+    this.total.set(pendingIds?.size ?? items.length);
     this.error.set(null);
     try {
       const current = await this.readSession();
       if (!this.current()) return;
-      this.reviewedSession = current && {
-        id: current.id,
-        revision: current.revision
-      };
-      if (current && current.status !== 'active') this.error.set('inactive');
-      const rows: Review[] = [];
-      // Keep reads bounded and never add cards arriving after the shortcut was clicked.
-      const items = this.services();
-      for (let i = 0; i < items.length; i += 4) {
-        const group = await Promise.all(
-          items.slice(i, i + 4).map(async (item): Promise<Review> => {
-            const receipt = await this.admin.preflightExamination.read(
-              this.contributionId(),
-              item.id,
-              this.controller.signal
-            );
-            const { service, draft } = receipt;
-            if (
-              service.channel !== item.channel ||
-              service.target !== item.target ||
-              service.ordinal !== item.ordinal ||
-              (item.format && service.format !== item.format) ||
-              (draft &&
-                (draft.channel !== item.channel ||
-                  draft.target !== item.target))
-            ) {
-              throw new Error('PREPARATION_RESPONSE_MISMATCH');
-            }
-            const ready =
-              receipt.canApprove &&
-              receipt.canDecide &&
-              draft &&
-              !receipt.blockers.length &&
-              service.obligationState === 'pending' &&
-              this.checkpointAllows(current, receipt);
-            return {
-              item,
-              receipt,
-              status: receipt.decision
-                ? 'decided'
-                : ready
-                  ? 'ready'
-                  : receipt.blockers.includes('service_draft_missing')
-                    ? 'missing'
-                    : 'blocked'
-            };
-          })
-        );
-        if (!this.current()) return;
-        rows.push(...group);
+      const paused = current && current.status !== 'active';
+      if (paused && !pending) return this.error.set('inactive');
+      const rows = await this.readRows(items, current);
+      if (!this.current()) return;
+      const retry = pending && (await this.reconcile(rows, pending));
+      if (
+        !this.current() ||
+        this.trackingInterrupted() ||
+        this.error() ||
+        this.confirmed()
+      )
+        return;
+      if (paused) return this.error.set('inactive');
+      if (
+        intent === 'approve' &&
+        !pending &&
+        rows.some(({ item, receipt }) => {
+          const displayed = single ?? viewed.get(item.id);
+          if (!displayed && item.proposal && receipt.draft) return true;
+          return (
+            displayed &&
+            (displayed.version !== receipt.version ||
+              displayed.sandboxProposal?.version !==
+                receipt.sandboxProposal?.version)
+          );
+        })
+      ) {
+        this.error.set('conflict');
+        return;
       }
-      await this.reconcile(rows);
-      if (this.current()) this.rows.set(rows);
+      const selected = rows.filter((row) => row.ready);
+      this.readyCount.set(selected.length);
+      if (!selected.length) {
+        const blockers = new Set(
+          rows.flatMap(({ receipt }) => receipt.blockers)
+        );
+        this.summary.set(
+          blockers.has('sponsor_review_required')
+            ? 'sponsorReview'
+            : blockers.has('service_draft_missing')
+              ? 'missing'
+              : 'none'
+        );
+        return;
+      }
+      // Refresh only reconciles. A changed selection needs another explicit click.
+      if (intent === 'refresh' || (pending && !retry)) {
+        this.summary.set('summary');
+        return;
+      }
+      if (
+        selected.some(
+          ({ item, receipt }) =>
+            item.content &&
+            (item.content.title !== receipt.draft?.title ||
+              item.content.body !== receipt.draft?.body)
+        )
+      ) {
+        this.error.set('conflict');
+        return;
+      }
+      await this.confirm(selected, current, retry);
     } catch (error) {
       if (!this.handleAccessDenied(error) && this.current())
         this.error.set('readError');
     } finally {
-      this.loading.set(false);
+      this.phase.set(null);
+      if (this.current()) {
+        this.refreshPreview();
+        this.changed.emit();
+        afterNextRender(
+          () => this.feedback()?.nativeElement.focus({ preventScroll: true }),
+          {
+            injector: this.injector
+          }
+        );
+      }
     }
   }
 
-  private async reconcile(rows: Review[]): Promise<void> {
+  private async readRows(
+    items: readonly SandboxApprovalItem[],
+    current: AdminPreflightWorkSession | null
+  ): Promise<Review[]> {
+    const rows: Review[] = [];
+    // Keep reads bounded and never add cards arriving after the shortcut was clicked.
+    for (let i = 0; i < items.length; i += 4) {
+      const group = await Promise.all(
+        items.slice(i, i + 4).map(async (item): Promise<Review> => {
+          const receipt = await this.readItem(item, this.controller.signal);
+          const ready = this.ready(item, receipt, current);
+          return { item, receipt, ready };
+        })
+      );
+      if (!this.current()) return [];
+      rows.push(...group);
+    }
+    return rows;
+  }
+
+  private async reconcile(
+    rows: readonly Review[],
+    pending: ApprovalSelection
+  ): Promise<ApprovalSelection | undefined> {
     const client = this.admin.preflightExamination;
     const id = this.contributionId();
-    const pending = client.pendingApproval(id);
-    if (!pending) return;
     const byId = new Map(rows.map((row) => [row.item.id, row]));
     let recorded = 0;
     let current = 0;
     for (const item of pending) {
-      // A confirmed card may have disappeared since the panel was closed.
+      // A refreshed card may no longer offer approval after a lost response.
       const receipt =
         byId.get(item.obligationId)?.receipt ??
-        (await client.read(id, item.obligationId, this.controller.signal));
+        (await client.read(
+          id,
+          item.obligationId,
+          this.controller.signal,
+          'sandbox'
+        ));
       if (!this.current()) return;
       if (
         receipt.history.some(
@@ -247,8 +517,11 @@ export class EngineServiceApprovalsComponent implements OnInit {
       if (
         receipt.decision?.requestId === item.requestId &&
         matchesDraft(receipt, receipt.decision)
-      )
+      ) {
         current++;
+        if (receipt.sandboxSponsorReviewSkipped)
+          this.sponsorReviewSkipped.set(true);
+      }
     }
     if ((recorded || current) && recorded !== pending.length) {
       this.error.set('interrupted');
@@ -256,32 +529,28 @@ export class EngineServiceApprovalsComponent implements OnInit {
     }
     if (
       !recorded &&
-      rows.filter((row) => row.status === 'ready').length === pending.length &&
+      rows.filter((row) => row.ready).length === pending.length &&
       pending.every((item) => {
         const row = byId.get(item.obligationId);
         return (
-          row?.status === 'ready' &&
-          row.receipt.version === item.expectedVersion
+          row?.ready &&
+          row.receipt.version === item.expectedVersion &&
+          row.receipt.sandboxProposal?.version === item.proposalVersion
         );
       })
     ) {
-      this.retry = pending;
-      return;
+      return pending;
     }
     client.forgetApproval(id, pending);
-    if (current === pending.length) {
-      for (const item of pending) {
-        const row = byId.get(item.obligationId);
-        if (row) row.status = 'confirmed';
-      }
-    }
+    if (current === pending.length) this.confirmed.set(current);
   }
 
-  async confirm(): Promise<void> {
-    if (!this.canConfirm() || !this.current()) return;
-    const selected = this.ready();
+  private async confirm(
+    selected: readonly Review[],
+    reviewedSession: AdminPreflightWorkSession | null,
+    retry?: ApprovalSelection
+  ): Promise<void> {
     let submitted: ApprovalSelection | undefined;
-    this.saving.set(true);
     try {
       const session = await this.readSession();
       if (!this.current() || this.trackingInterrupted()) return;
@@ -290,58 +559,97 @@ export class EngineServiceApprovalsComponent implements OnInit {
         return;
       }
       if (
-        session?.id !== this.reviewedSession?.id ||
-        session?.revision !== this.reviewedSession?.revision ||
-        selected.some(({ receipt }) => !this.checkpointAllows(session, receipt))
+        session?.id !== reviewedSession?.id ||
+        session?.revision !== reviewedSession?.revision ||
+        selected.some(({ receipt }) => this.blockFor(session, receipt))
       ) {
         this.error.set('sessionChanged');
         return;
       }
+      const latest = new Map(this.services().map((item) => [item.id, item]));
+      if (
+        selected.some(({ item, receipt }) => {
+          const live = latest.get(item.id);
+          return (
+            !live ||
+            !this.ready(live, receipt, session) ||
+            live.sourceVersion !== item.sourceVersion ||
+            live.mediaVersion !== item.mediaVersion ||
+            live.channel !== item.channel ||
+            live.format !== item.format ||
+            live.ordinal !== item.ordinal ||
+            live.target !== item.target ||
+            live.proposal?.id !== item.proposal?.id ||
+            live.content?.title !== item.content?.title ||
+            live.content?.body !== item.content?.body
+          );
+        })
+      ) {
+        this.error.set('conflict');
+        return;
+      }
       const services =
-        this.retry ??
+        retry ??
         selected.map(({ item, receipt }) => ({
           obligationId: item.id,
           expectedVersion: receipt.version,
+          ...(receipt.sandboxProposal && {
+            proposalVersion: receipt.sandboxProposal.version
+          }),
           requestId: crypto.randomUUID()
         }));
       submitted = services;
-      const { decisions } = await this.admin.preflightExamination.approveAll({
-        contributionId: this.contributionId(),
-        confirmed: true,
-        workSession: this.reviewedSession,
-        services
-      });
+      this.phase.set('saving');
+      const skipReview = selected.some(
+        ({ receipt }) => receipt.sandboxSponsorReviewSkipped
+      );
+      const { decisions } = await this.admin.preflightExamination.approveAll(
+        {
+          contributionId: this.contributionId(),
+          confirmed: true,
+          workSession: session && {
+            id: session.id,
+            revision: session.revision
+          },
+          services
+        },
+        skipReview || services.some((service) => service.proposalVersion)
+          ? 'sandbox'
+          : undefined
+      );
       if (!this.current()) return;
-      if (
-        !selected.every(({ receipt }) => {
-          const decision = decisions.find(
-            (entry) => entry.obligationId === receipt.service.id
-          );
-          return decision && matchesDraft(receipt, decision);
-        })
-      )
-        throw new Error('PREPARATION_DECISION_UNVERIFIED');
+      for (const { item, receipt } of selected) {
+        const decision = decisions.find(
+          (entry) => entry.obligationId === item.id
+        );
+        const proposal = receipt.sandboxProposal;
+        const saved = proposal
+          ? await this.readItem(item, this.controller.signal)
+          : receipt;
+        if (!this.current()) return;
+        if (
+          !decision ||
+          !matchesDraft(saved, decision) ||
+          (proposal &&
+            (saved.decision?.requestId !== decision.requestId ||
+              saved.draft?.title !== proposal.title ||
+              saved.draft.body !== proposal.body ||
+              saved.draft.disclosureText !== proposal.disclosureText))
+        )
+          throw new Error('PREPARATION_DECISION_UNVERIFIED');
+      }
       this.admin.preflightExamination.forgetApproval(
         this.contributionId(),
         services
       );
-      this.retry = undefined;
-      this.rows.update((rows) =>
-        rows.map((row) =>
-          row.status === 'ready' ? { ...row, status: 'confirmed' } : row
-        )
-      );
+      this.sponsorReviewSkipped.set(skipReview);
+      this.confirmed.set(services.length);
     } catch (error) {
       if (this.handleAccessDenied(error) || !this.current()) return;
       if (!submitted) {
         this.error.set('readError');
         return;
       }
-      this.rows.update((rows) =>
-        rows.map((row) =>
-          row.status === 'ready' ? { ...row, status: 'unverified' } : row
-        )
-      );
       if (error instanceof AdminDashboardRequestError && error.status === 409) {
         this.admin.preflightExamination.forgetApproval(
           this.contributionId(),
@@ -353,14 +661,6 @@ export class EngineServiceApprovalsComponent implements OnInit {
             : 'conflict'
         );
       } else this.error.set('interrupted');
-    } finally {
-      this.saving.set(false);
-      if (this.current()) {
-        this.changed.emit();
-        afterNextRender(() => this.feedback()?.nativeElement.focus(), {
-          injector: this.injector
-        });
-      }
     }
   }
 }

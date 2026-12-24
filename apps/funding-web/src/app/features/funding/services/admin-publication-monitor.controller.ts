@@ -38,7 +38,10 @@ export class AdminPublicationMonitorController {
       | 'getSponsorshipProgress'
       | 'getSavedAdminToken'
     >,
-    private readonly options: { readonly poll?: boolean } = {}
+    private readonly options: {
+      readonly poll?: boolean;
+      readonly context?: 'sandbox';
+    } = {}
   ) {}
 
   async load(
@@ -89,7 +92,11 @@ export class AdminPublicationMonitorController {
     ]);
     this.loading.set(true);
     const results = await Promise.allSettled([
-      this.admin.publicationWorkshop.read(contributionId, signal),
+      this.admin.publicationWorkshop.read(
+        contributionId,
+        signal,
+        this.options.context
+      ),
       this.admin.preflightDesk.read(
         { page: 1, pageSize: 50, stage: 'all', search: reference },
         signal

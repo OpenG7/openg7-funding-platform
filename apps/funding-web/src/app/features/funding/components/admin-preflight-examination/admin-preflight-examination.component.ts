@@ -768,7 +768,7 @@ export class AdminPreflightExaminationComponent {
     return preflightCheckState((key) => this.t(key), check);
   }
   blockerLabel(code: string): string {
-    return preflightBlockerLabel((key) => this.t(key), code);
+    return preflightBlockerLabel((key) => this.t(key), code, this.receipt());
   }
   ownerUrl(url: string | null | undefined): string | null {
     return this.embedded() ? null : preflightOwnerUrl(url);
@@ -809,7 +809,8 @@ export class AdminPreflightExaminationComponent {
       const receipt = await this.admin.preflightExamination.read(
         this.contributionId(),
         this.obligationId(),
-        request.signal
+        request.signal,
+        this.embedded() && this.sandboxProvider() ? 'sandbox' : undefined
       );
       if (!this.current(ticket, key)) return;
       const keepEditor = this.draftDirty();
@@ -1135,7 +1136,15 @@ export class AdminPreflightExaminationComponent {
       )
         return;
       this.decisionUncertain.set(true);
-      const result = await this.admin.preflightExamination.decide(intent);
+      const result = await this.admin.preflightExamination.decide(
+        intent,
+        this.embedded() &&
+          this.sandboxProvider() &&
+          receipt.sandboxSponsorReviewSkipped &&
+          intent.decision === 'approved'
+          ? 'sandbox'
+          : undefined
+      );
       if (
         this.disposed ||
         !this.sameSelection(key) ||
@@ -1375,15 +1384,7 @@ export class AdminPreflightExaminationComponent {
   private async ensureSession(
     receipt: AdminServicePreparationReceipt
   ): Promise<boolean> {
-    const session = this.work.current();
-    if (session && session.status !== 'active') return false;
-    if (!session) return this.work.start(receipt, this.filters());
-    if (this.work.item(receipt.contributionId, receipt.service.id)) return true;
-    return this.work.command('visit', {
-      contributionId: receipt.contributionId,
-      obligationId: receipt.service.id,
-      observedVersion: receipt.version
-    });
+    return this.work.ensureItem(receipt, this.filters());
   }
   private personalCheckpoint(): AdminPreflightWorkSessionCheckpoint {
     const reason = this.departureAccepted ? this.savedReason() : this.reason();

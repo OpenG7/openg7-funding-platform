@@ -6,17 +6,28 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
+  ElementRef,
+  viewChildren,
   output,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  matchesSandboxAi,
+  publicationFormatCapability,
+  type SponsorMediaWorkspace
+} from '@openg7/funding-core';
 import type {
-  AdminCampaignItem,
+  AdminServicePreparationReceipt,
   EngineRoomSnapshot,
   SandboxAiProvider,
   PreflightRuntimeStatus
 } from '@openg7/funding-core';
 
+import examEn from '../../../../../assets/i18n/admin-preflight-examination.en.json' with { type: 'json' };
+import examFr from '../../../../../assets/i18n/admin-preflight-examination.fr-CA.json' with { type: 'json' };
 import en from '../../../../../assets/i18n/admin-publication-monitor.en.json' with { type: 'json' };
 import fr from '../../../../../assets/i18n/admin-publication-monitor.fr-CA.json' with { type: 'json' };
 import { publicationWarningCodes } from '../../models/admin-publication-warning-presentation.js';
@@ -27,6 +38,7 @@ import {
 import { publicHttpsUrl } from '../../models/public-sponsors.utils.js';
 import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { AdminPublicationMonitorController } from '../../services/admin-publication-monitor.controller.js';
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -39,8 +51,14 @@ import {
   AdminStatusLightComponent,
   type AdminStatusLightTone
 } from '../admin-ui/admin-status-light.component.js';
+import { preflightBlockerLabel } from '../admin-preflight-examination/admin-preflight-examination.presentation.js';
+import { projectServiceMedia } from '../admin-preflight-examination/preflight-service-media.js';
+import { MediaReviewWorkspaceController } from '../media-review/media-review-workspace.controller.js';
 
+import { ServicePhotoChecks } from './engine-service-gallery.component.js';
+import { EngineServiceReviewComponent } from './engine-service-review.component.js';
 import { heartbeatState } from './engine-room-view.js';
+import { EngineServiceApprovalsComponent } from './engine-service-approvals.component.js';
 import {
   calendarMotorState,
   matchesCalendarProvider,
@@ -52,13 +70,6 @@ export interface SandboxPublicationTiming {
   at: string;
   date: string;
   time: string;
-}
-
-export interface SandboxApprovalItem extends Pick<
-  AdminCampaignItem,
-  'id' | 'channel' | 'target' | 'ordinal' | 'format'
-> {
-  readonly label: string;
 }
 
 export type SandboxPublicationTarget = { contributionId: string } & (
@@ -73,12 +84,6 @@ export type SandboxPublicationTarget = { contributionId: string } & (
       kind: 'examination';
       obligationId: string;
       focusConsent?: boolean;
-      approveOnOpen?: boolean;
-    }
-  | {
-      kind: 'approveAll';
-      obligationId: null;
-      services: readonly SandboxApprovalItem[];
     }
   | { kind: 'calendar'; obligationId: string }
   | {
@@ -94,14 +99,17 @@ export interface SandboxPublicationRequest {
   opener: HTMLElement;
 }
 
-/** Read-only sandbox organism: shortcuts to recorded services, not another publication editor. */
+/** Recorded services and private approvals for the current sandbox order. */
 @Component({
   selector: 'openg7-engine-sandbox-publications',
+  providers: [ServicePhotoChecks],
   standalone: true,
   imports: [
     RouterLink,
     AdminIconComponent,
     AdminStatusLightComponent,
+    EngineServiceApprovalsComponent,
+    EngineServiceReviewComponent,
     AdminPublicationChainComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,6 +121,32 @@ export interface SandboxPublicationRequest {
 })
 export class EngineSandboxPublicationsComponent {
   readonly openRequested = output<SandboxPublicationRequest>();
+  readonly approvalsChanged = output<void>();
+  readonly trackingInterrupted = input(false);
+  readonly suspended = computed(
+    () => this.trackingInterrupted() || !!this.tracking.error()
+  );
+  private readonly approvals = viewChild(EngineServiceApprovalsComponent);
+  readonly inventory = input<SponsorMediaWorkspace | null>(null);
+  readonly mediaBusy = input(false);
+  private readonly panel = viewChild(EngineServiceReviewComponent);
+  private readonly selectors =
+    viewChildren<ElementRef<HTMLButtonElement>>('opener');
+  readonly blocksExit = computed(
+    () =>
+      !!(
+        this.approvals()?.busy() ||
+        this.panel()?.locked() ||
+        this.media.busy() ||
+        (this.panel() && this.media.plan() && !this.media.uncertain())
+      )
+  );
+  readonly approvalBusy = computed(
+    () => this.blocksExit() || this.media.uncertain()
+  );
+  readonly locked = computed(
+    () => this.approvalBusy() || this.mediaBusy() || this.suspended()
+  );
   readonly sandboxProvider = input.required<SandboxAiProvider>();
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
@@ -122,16 +156,86 @@ export class EngineSandboxPublicationsComponent {
   readonly now = input(Date.now());
   readonly runtime = input<PreflightRuntimeStatus | null>(null);
   private readonly admin = inject(FundingAdminService);
+  private readonly checks = inject(ServicePhotoChecks);
   private readonly i18n = inject(FundingI18nService);
   readonly tracking = new AdminPublicationMonitorController(this.admin, {
-    poll: false
+    poll: false,
+    context: 'sandbox'
   });
   private context = '';
+  private deniedContext?: string;
+  denyAccess(): void {
+    this.deniedContext = this.context;
+    this.tracking.reset();
+    this.tracking.error.set('forbidden');
+    this.media.setScope('');
+    this.lastInventory = null;
+    this.checks.reset();
+    this.selection.set('');
+  }
+  readonly media = new MediaReviewWorkspaceController({
+    admin: this.admin,
+    permitted: () =>
+      this.admin.hasValidAdminSession() &&
+      this.admin.identity()?.role !== 'reader' &&
+      !this.mediaBusy() &&
+      !this.suspended() &&
+      !this.approvals()?.busy(),
+    changed: () => this.reviewChanged(),
+    unauthorized: () => this.admin.clearAdminSession()
+  });
+  readonly selection = linkedSignal(() => {
+    this.contributionId();
+    return '';
+  });
+  readonly selectedId = computed(() =>
+    this.monitor()?.rows.some((row) => row.obligation.id === this.selection())
+      ? this.selection()
+      : (this.monitor()?.rows[0]?.obligation.id ?? '')
+  );
+  readonly selectedIndex = computed(() =>
+    this.cards().findIndex(
+      (card) => card.row.obligation.id === this.selectedId()
+    )
+  );
+  readonly active = computed(() => this.cards()[this.selectedIndex()]);
+  select(id: string): void {
+    if (this.locked()) return;
+    this.selection.set(id);
+    const button = this.selectors().find(
+      (ref) => ref.nativeElement.dataset['og7Id'] === id
+    )?.nativeElement;
+    const rail = button?.closest<HTMLElement>('.conveyor-scroll');
+    if (button && rail) {
+      const box = button.getBoundingClientRect(),
+        bounds = rail.getBoundingClientRect();
+      if (box.left < bounds.left || box.right > bounds.right)
+        rail.scrollLeft +=
+          box.left - bounds.left - (bounds.width - box.width) / 2;
+    }
+  }
+  step(direction: number, event?: Event): void {
+    if (this.locked()) return;
+    const cards = this.cards();
+    const next =
+      (this.selectedIndex() + direction + cards.length) % cards.length;
+    if (!cards[next]) return;
+    this.select(cards[next].row.obligation.id);
+    if (event) {
+      event.preventDefault();
+      this.selectors()[next]?.nativeElement.focus({ preventScroll: true });
+    }
+  }
+  reviewChanged(): void {
+    this.approvals()?.refreshPreview();
+    this.approvalsChanged.emit();
+  }
   readonly monitor = computed(() => {
     const dossier = this.tracking.progress();
+    const error = this.tracking.error();
     return dossier &&
       dossier.contributionId === this.contributionId() &&
-      !this.tracking.error()
+      (!error || (error === 'unavailable' && this.panel()?.editing()))
       ? publicationMonitor(
           dossier,
           this.tracking.workshop(),
@@ -262,7 +366,10 @@ export class EngineSandboxPublicationsComponent {
       const language = this.i18n.currentLanguage();
       untracked(() =>
         this.i18n.mergeTranslations(language, {
-          admin: { publicationMonitor: language === 'en' ? en : fr }
+          admin: {
+            publicationMonitor: language === 'en' ? en : fr,
+            preflightExamination: language === 'en' ? examEn : examFr
+          }
         })
       );
     });
@@ -270,27 +377,134 @@ export class EngineSandboxPublicationsComponent {
       const id = this.contributionId();
       const reference = this.reference();
       this.refreshToken();
-      const identity = this.admin.identity();
-      const context = `${id}:${this.admin.sessionGeneration()}:${identity?.id}:${identity?.sessionId}:${identity?.role}`;
+      const context = `${id}:${fundingAdminIdentityKey(this.admin)}`;
       untracked(() => {
+        if (context === this.deniedContext) return;
+        this.deniedContext = undefined;
         if (this.context === context && this.tracking.loading()) return;
         this.context = context;
         void this.tracking.load(id, reference, context);
       });
     });
-    inject(DestroyRef).onDestroy(() => this.tracking.dispose());
+    effect(() => {
+      const id = this.contributionId(),
+        incoming = this.inventory(),
+        identity = fundingAdminIdentityKey(this.admin);
+      const needed = this.monitor()?.rows.some((row) => this.showsMedia(row));
+      untracked(() => {
+        const scope = JSON.stringify([identity, id]);
+        if (this.mediaSession !== scope) {
+          this.media.setScope('');
+          this.mediaSession = scope;
+          this.checks.reset();
+          this.lastInventory = null;
+        }
+        if (this.deniedContext) return;
+        this.media.setScope(id);
+        // A monitor tick must not restore the inventory preceding a local decision.
+        const fresh = incoming && incoming !== this.lastInventory;
+        if (needed && incoming) this.lastInventory = incoming;
+        if (
+          !needed ||
+          this.media.busy() ||
+          this.media.plan() ||
+          this.media.uncertain() ||
+          this.media.error()
+        )
+          return;
+        if (
+          fresh &&
+          incoming.contributionId === id &&
+          incoming.assets.every((asset) => asset.contributionId === id)
+        ) {
+          if (incoming.revision !== this.media.data()?.revision)
+            this.media.data.set(incoming);
+        } else if (!this.media.data() && !this.media.loading())
+          void this.media.load();
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.tracking.dispose();
+      this.media.dispose();
+    });
+  }
+  private mediaSession?: string;
+  private lastInventory: SponsorMediaWorkspace | null = null;
+  private showsMedia(row: PublicationMonitorRow) {
+    const { channel, format } = row.obligation;
+    return (
+      channel === 'website' ||
+      (!!format && publicationFormatCapability(channel, format).requiresImage)
+    );
+  }
+  private photos(row: PublicationMonitorRow) {
+    const workspace = this.media.data();
+    const { channel, target, id } = row.obligation;
+    if (!this.showsMedia(row)) return null;
+    if (!workspace || workspace.contributionId !== this.contributionId())
+      return undefined;
+    const projection = projectServiceMedia(
+      workspace,
+      this.contributionId(),
+      id,
+      channel,
+      target
+    );
+    return {
+      ...projection,
+      unverified: projection.previewAssets.some((asset) =>
+        this.checks.failed(asset)
+      ),
+      pending: projection.prepared.filter((item) => !item.eligible).length,
+      requiresAssignment: channel !== 'website' && !projection.usesPreparation
+    };
+  }
+  mediaFor(opener: HTMLElement): void {
+    this.openRequested.emit({
+      opener,
+      target: {
+        kind: 'control',
+        control: 'media',
+        contributionId: this.contributionId(),
+        obligationId: null,
+        fromWorkshop: false
+      }
+    });
+  }
+  openDetails(opener: HTMLElement): void {
+    const card = this.active();
+    if (card && !this.locked())
+      this.openRequested.emit({
+        opener: this.selectors()[this.selectedIndex()]?.nativeElement ?? opener,
+        target: card.target
+      });
   }
   readonly cards = computed(() =>
     (this.monitor()?.rows ?? []).map((row) => {
       const calendar = this.currentCalendar(row);
+      const photos = this.photos(row);
+      const reviewable = this.canRequestApproval(row);
       const draft = row.queueService?.content?.body?.trim();
       const preview = draft || row.variant?.body?.trim() || row.summary;
       return {
         row,
         ...this.shortcut(row, calendar),
-        reviewable: this.canRequestApproval(row),
+        photos,
+        reviewable,
         authorized: this.authorized(row),
-        status: this.status(row, calendar),
+        status:
+          reviewable && photos?.requiresAssignment
+            ? this.t('review.unassigned')
+            : reviewable && photos?.prepared.some((p) => p.stale)
+              ? this.t('review.outdated')
+              : photos?.pending && reviewable
+                ? this.t(
+                    photos.pending === 1
+                      ? 'review.onePending'
+                      : 'review.pending',
+                    { count: photos.pending }
+                  )
+                : this.status(row, calendar),
         tone: this.tone(row),
         timing: this.timing(row, calendar),
         warning: this.warning(row),
@@ -333,36 +547,39 @@ export class EngineSandboxPublicationsComponent {
   readonly approvalItems = computed(() =>
     this.cards()
       .filter((card) => card.reviewable)
-      .map(({ row }) => ({
+      .map(({ row, photos }) => ({
         id: row.obligation.id,
         channel: row.obligation.channel,
         target: row.obligation.target,
         format: row.obligation.format ?? null,
         ordinal: row.obligation.ordinal,
-        label: this.label(row)
+        content: row.queueService?.content ?? null,
+        proposal:
+          !row.queueService?.content &&
+          row.obligation.channel !== 'website' &&
+          row.proposal &&
+          row.variant &&
+          this.tracking.workshop()?.canSaveSandboxSocialDraft === true &&
+          matchesSandboxAi(this.sandboxProvider(), row.proposal.provenance)
+            ? {
+                id: row.proposal.id,
+                title: row.variant.title.trim(),
+                body: row.variant.body.trim()
+              }
+            : null,
+        sourceVersion: row.queueService?.preparation.version,
+        mediaVersion: JSON.stringify(
+          photos?.previewAssets.map(({ id, version }) => [id, version])
+        ),
+        mediaReady:
+          photos === null ||
+          (!!photos &&
+            !photos.pending &&
+            !photos.unverified &&
+            !photos.requiresAssignment &&
+            !this.media.error())
       }))
   );
-  requestApproval(opener: HTMLElement, id?: string): void {
-    const services = this.approvalItems();
-    if (
-      !services.length ||
-      (id && !services.some((service) => service.id === id))
-    )
-      return;
-    const contributionId = this.contributionId();
-    this.openRequested.emit({
-      opener,
-      target: id
-        ? {
-            kind: 'examination',
-            contributionId,
-            obligationId: id,
-            approveOnOpen: true
-          }
-        : { kind: 'approveAll', contributionId, obligationId: null, services }
-    });
-  }
-
   private currentCalendar(row: PublicationMonitorRow) {
     if (!row.calendar) return undefined;
     const { job, slot } = row.calendar;
@@ -449,6 +666,11 @@ export class EngineSandboxPublicationsComponent {
     calendar: PublicationMonitorRow['calendar']
   ): string {
     const reason = row.workflow?.reason;
+    if (
+      row.status === 'exception' &&
+      row.queueService?.preparation.serviceDecision?.decision === 'approved'
+    )
+      return this.m('state.approved');
     if (row.status === 'exception') return this.t('blocked');
     if (row.status === 'delivered') return this.m('state.delivered');
     if (row.status === 'simulated') return this.t('simulated');
@@ -571,6 +793,26 @@ export class EngineSandboxPublicationsComponent {
     if (row.status === 'unavailable') return 'unknown';
     if (row.status === 'disabled') return 'off';
     return 'attention';
+  }
+  reviewWarning(
+    receipt: AdminServicePreparationReceipt | undefined,
+    fallback: string | null
+  ): string | null {
+    if (!receipt) return fallback;
+    const blocker = receipt.blockers.find(
+      (code) => code !== 'service_draft_missing' || !receipt.sandboxProposal
+    );
+    if (blocker)
+      return preflightBlockerLabel(
+        (key) => this.i18n.t('admin.preflightExamination.' + key),
+        blocker,
+        receipt
+      );
+    return receipt.canApprove ||
+      receipt.sandboxProposal?.canApprove ||
+      receipt.decision
+      ? null
+      : fallback;
   }
   private warning(row: PublicationMonitorRow): string | null {
     if (row.status !== 'exception' && row.status !== 'partial') return null;

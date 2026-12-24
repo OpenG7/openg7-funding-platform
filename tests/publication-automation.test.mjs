@@ -134,18 +134,20 @@ test('429 is retryable, timeout/5xx/missing acknowledgement are uncertain', asyn
   });
 });
 test('Facebook sends one approved photo with caption and requires the post id', async (t) => {
+  const message = 'Une première ligne 🐉\nUne autre\r\n\n' + job.message;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.match(url, /\/20\/photos$/);
-    assert.equal(init.body.get('caption'), job.message);
-    assert.equal(init.body.get('alt_text_custom'), job.mediaAlt);
-    assert.ok(init.body.get('source') instanceof Blob);
+    const form = await new Request(url, init).formData();
+    assert.equal(form.get('caption'), message);
+    assert.equal(form.get('alt_text_custom'), job.mediaAlt);
+    assert.equal(await form.get('source').text(), 'fixture');
     return new Response(JSON.stringify({ id: 'photo', post_id: '20_2' }));
   });
   assert.equal(
     (
       await sendDelivery(
         feedConfig(job.feedId, env).config,
-        { ...job, mediaId: 'image' },
+        { ...job, mediaId: 'image', message },
         Buffer.from('fixture')
       )
     ).externalPostId,

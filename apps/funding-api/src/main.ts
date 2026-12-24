@@ -354,8 +354,13 @@ const publicationWorkshop = dbPool
 const contributionNotifications = loadApiRuntimeContributionNotificationConfig(
   process.env
 );
+const isolatedSandbox = sandboxFlowEnabled(process.env);
 const contributionActivity = dbPool
-  ? new ContributionActivityService(dbPool, contributionNotifications)
+  ? new ContributionActivityService(
+      dbPool,
+      contributionNotifications,
+      isolatedSandbox
+    )
   : null;
 const adminPilotage =
   dbPool && publicationAutomation
@@ -436,7 +441,7 @@ const publicHandlers = createPublicHttpHandlers({
 });
 
 const adminHandlers = createAdminHttpHandlers({
-  sandboxFlowEnabled: sandboxFlowEnabled(process.env),
+  sandboxFlowEnabled: isolatedSandbox,
   preflightConfig,
   dbPool,
   preflightInboxConfig,

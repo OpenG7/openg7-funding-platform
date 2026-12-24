@@ -62,6 +62,16 @@ ancienne image : [connecteur](../technical/preflight-connector.md#activation-dep
 
 ## Première application locale
 
+La migration [085](../../apps/funding-api/migrations/085_sandbox_publication_media.sql)
+étend la contrainte média de 053 au JPEG officiel des essais Sandbox pour les
+formats texte individuels et collectifs en mode `live`. Elle ne réécrit ni les
+livraisons existantes ni leurs preuves. Suspendre les écritures et les workers
+avant application après 084. Prévoir un verrou exclusif pendant la vérification
+des lignes existantes. Appliquer avant l’API et vérifier le scénario PostgreSQL
+de [diffusion Sandbox](publication-automation.md#sandbox-publication-trials)
+sur une copie jetable. En cas d’écart, garder les envois suspendus et corriger
+en avant. Aucune conversion automatique d’une ancienne autorisation.
+
 La migration [079](../../apps/funding-api/migrations/079_calendar_ai_reservations.sql),
 après 078, ajoute l’empreinte de planification et les reçus immuables des
 réservations Calendrier AI. Appliquer avant la nouvelle API et le relais, puis

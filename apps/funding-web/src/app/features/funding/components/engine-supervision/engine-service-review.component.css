@@ -1,0 +1,163 @@
+:host {
+  display: block;
+  min-width: 0;
+  color: #edf9ff;
+  container-type: inline-size;
+}
+.story,
+form,
+label {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.55rem;
+  align-items: start;
+  padding: clamp(0.85rem, 2.1cqi, 1.75rem);
+}
+.with-media {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.story {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: start;
+  justify-items: start;
+}
+.story h3 {
+  margin: 0;
+  font-size: clamp(1.16rem, 1.85cqi, 1.65rem);
+  line-height: 1.22;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+.eyebrow {
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: #79eee9;
+}
+.story p {
+  margin: 0;
+  white-space: pre-wrap;
+  max-width: 74ch;
+  font-size: 0.98rem;
+}
+.story .disclosure {
+  color: #c3d9e2;
+  font-size: 0.83rem;
+}
+form,
+label {
+  width: 100%;
+}
+label {
+  font-weight: 650;
+  font-size: 0.84rem;
+  gap: 0.3rem;
+}
+input,
+textarea {
+  border: 1px solid #5993a2;
+  border-radius: 0.5rem;
+  resize: vertical;
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #f2faff;
+  background: #061d29;
+  padding: 0.6rem;
+  box-sizing: border-box;
+}
+footer,
+.actions,
+.message,
+.approve {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+footer {
+  border-top: 1px solid #7bcad557;
+  justify-content: space-between;
+  padding: 1rem clamp(0.85rem, 2.1cqi, 1.75rem);
+}
+.message {
+  flex: 1 1 14rem;
+  flex-wrap: nowrap;
+  font-size: 0.87rem;
+  color: #ffdb89;
+  font-weight: 550;
+}
+.message.ready {
+  color: #a1efd4;
+}
+.actions {
+  justify-content: flex-end;
+}
+.approve {
+  justify-content: center;
+  border-radius: 0.6rem;
+  border: 1px solid #98ebcb;
+  background: #8ce6bf;
+  padding: 0.65rem 1rem;
+  min-height: 2.8rem;
+  color: #062d30;
+  font-weight: 750;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.approve:hover:enabled {
+  background: #a9f7d7;
+}
+.approve:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #ffd36a;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spread {
+    animation: review-appear 180ms ease-out;
+  }
+  .approve {
+    transition:
+      background-color 160ms,
+      opacity 160ms;
+  }
+}
+@keyframes review-appear {
+  from {
+    opacity: 0.08;
+  }
+}
+@container (max-width:43rem) {
+  .with-media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .actions button {
+    flex: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    padding-inline: 0.5rem;
+    justify-content: center;
+  }
+  .story .admin-button {
+    justify-self: start;
+  }
+}

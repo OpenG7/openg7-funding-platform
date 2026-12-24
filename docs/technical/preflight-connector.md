@@ -105,6 +105,21 @@ continu, ce créneau reste visible avec `expired: true`. Seule l’action
 **Autre créneau** reste disponible. **Tout approuver** exclut les dates
 expirées. Une relance qui arrive trop tard conserve le plan précédent.
 
+Deux préparations du même dossier peuvent se chevaucher. Avant de proposer
+des dates, le relais écarte les prestations déjà réservées pour le même tenant,
+le même dossier et la même version de l’engagement concerné. Après la réponse
+de Preflight, il relit les reçus sous verrou. Une réservation confirmée entre
+les deux lectures reste acquise. Les autres dates sont contrôlées avec cette
+réservation dans le calendrier. Le relais conserve le résultat complet et la
+provenance de chaque reçu.
+
+Pour un ancien `CALENDAR_SLOT_CONFLICT`, la lecture peut retrouver le plan
+précédent si son reçu atteste la confirmation du même créneau continu pendant
+le calcul, avec les mêmes engagements et réglages. Les dates restantes doivent
+encore passer les contrôles du calendrier. Le calcul redondant apparaît alors
+comme obsolète. La lecture ne modifie aucun reçu ni historique et ne sollicite
+aucun fournisseur. Une date échue demande toujours une relance explicite.
+
 Sur une mission en échec, Funding traduit les codes Preflight
 `provider_output_limit` et `provider_response_incomplete` en
 `CALENDAR_PROVIDER_OUTPUT_LIMIT` et `CALENDAR_PROVIDER_RESPONSE_INCOMPLETE`.

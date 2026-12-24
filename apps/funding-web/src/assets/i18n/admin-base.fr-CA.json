@@ -3273,6 +3273,9 @@
       "noImage": "Sans image",
       "save": "Enregistrer le brouillon",
       "contentReview": {
+        "publicationLocale": "Langue de publication",
+        "sandboxImage": "Le visuel OpenG7 Funding et la mention Sandbox sont ajoutés automatiquement. Vérifiez l’aperçu enregistré avant d’autoriser la diffusion.",
+        "trialChanged": "Le mode de diffusion Sandbox a changé. Ouvrez « Modifier », enregistrez le brouillon puis vérifiez le nouveau texte et le visuel avant d’approuver.",
         "readOnly": "Lecture seule : vous pouvez consulter cette publication, sans la modifier ni autoriser son envoi.",
         "savedVersion": "Version enregistrée :",
         "unsaved": "Modifications non enregistrées",

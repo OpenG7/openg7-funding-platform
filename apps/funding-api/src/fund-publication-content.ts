@@ -14,7 +14,7 @@ export interface SponsorDraftSourceRow {
   readonly sponsor_message: string | null;
 }
 
-const defaultDisclosureText =
+export const defaultDisclosureText =
   'Publication commanditee - Fonds des batisseurs OpenG7';
 
 export const createDefaultDraftText = (

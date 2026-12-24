@@ -236,6 +236,13 @@
     "prepared_media_stale": "Une affectation utilise une ancienne version du média ou de la prestation. Réexaminez-la dans la bibliothèque du dossier.",
     "prepared_media_unavailable": "Un média affecté n’a pas encore tous les droits, la revue ou la version nécessaires pour cette destination.",
     "service_draft_missing": "Aucun brouillon privé ne correspond à cette prestation précise.",
+    "website_stopped": "La préparation de la fiche Web est arrêtée. Vérifiez le moteur de publication dans la salle des moteurs.",
+    "website_pending": "La fiche Web privée n’est pas encore prête. Actualisez pour vérifier le nom et la présentation enregistrés dans Funding.",
+    "website_previous": "Terminez le passage Web précédent pour cette destination avant d’examiner celui-ci.",
+    "website_unavailable": "Aucune activité de contribution ne fournit la fiche Web. Vérifiez le paiement dans le dossier Funding.",
+    "website_ineligible": "La contribution ne permet pas de préparer la fiche Web. Vérifiez son admissibilité dans le dossier Funding.",
+    "website_draft_outdated": "La fiche Web a changé. Actualisez pour examiner la nouvelle version.",
+    "recognition_hidden": "La reconnaissance du commanditaire est masquée dans le dossier Funding.",
     "obligation_blocked": "La prestation promise est actuellement bloquée dans Funding.",
     "service_closed": "La prestation ou son brouillon n’est plus ouvert à une nouvelle décision de préparation."
   },

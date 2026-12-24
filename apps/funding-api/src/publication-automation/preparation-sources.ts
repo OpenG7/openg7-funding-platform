@@ -1,5 +1,5 @@
 import {
-  PUBLICATION_MESSAGE_MAX_CODE_UNITS,
+  type PublicationLocale,
   PUBLICATION_RECOGNITION_POLICY_VERSION,
   type PublicationRecognitionSource
 } from '../../../../packages/funding-core/src/index.js';
@@ -13,6 +13,7 @@ import { publicationSourceUncertainSql } from '../fund-publication-draft-retirem
 
 import { audit } from './context.js';
 import { digest } from './policy.js';
+import { editorialBudget, sandboxSignatures } from './sandbox-publication.js';
 import type { Db, Source } from './sources.js';
 
 // Routing cannot create a commercial promise. Only a recorded, open obligation qualifies.
@@ -39,6 +40,7 @@ export interface PreparationSource extends Source {
   calendar_batch_id?: string | null;
   name: string | null;
   source_fingerprint_material: string;
+  render_budget: number;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
   minimum_participants: number;
 }
@@ -65,8 +67,18 @@ export const recognitionSource = (
  * invalidates a prior negative result, even when its normalized rendering agrees.
  * Aliases are internal constants, never request input.
  */
-export const preparationFingerprintSql = (draft = 'd', contribution = 'c') =>
-  `jsonb_build_array('${PUBLICATION_RECOGNITION_POLICY_VERSION}',${PUBLICATION_MESSAGE_MAX_CODE_UNITS},${draft}.id::text,${draft}.contribution_id::text,${contribution}.sponsor_company_name,${draft}.title,${draft}.body,${draft}.disclosure_text,${draft}.feed_target,${draft}.channel)::text`;
+export const preparationFingerprintSql = (
+  locale?: PublicationLocale,
+  draft = 'd',
+  contribution = 'c'
+) => {
+  // Even unsigned renders get a distinct scope from legacy diagnostics
+  // which always recorded 2900, including for rejected trial copy.
+  const scope = digest(
+    JSON.stringify(locale ? [locale, sandboxSignatures[locale]] : [])
+  );
+  return `jsonb_build_array('${PUBLICATION_RECOGNITION_POLICY_VERSION}',${editorialBudget(locale)},'${scope}',${draft}.id::text,${draft}.contribution_id::text,${contribution}.sponsor_company_name,${draft}.title,${draft}.body,${draft}.disclosure_text,${draft}.feed_target,${draft}.channel)::text`;
+};
 
 export const preparationEligibilitySql = (
   draft = 'd',
@@ -101,16 +113,21 @@ export const preparationModerationSql = (draft = 'd', contribution = 'c') =>
   `${preparationModerationSubjectSql('sponsorship', `${contribution}.id`)}
    AND ${preparationModerationSubjectSql('publication_draft', `${draft}.id`)}`;
 
-export const currentBlockedSourceSql = (draft = 'd', contribution = 'c') =>
+export const currentBlockedSourceSql = (
+  locale?: PublicationLocale,
+  draft = 'd',
+  contribution = 'c'
+) =>
   `EXISTS (SELECT 1 FROM admin_audit_log diagnostic
     WHERE diagnostic.entity_type='sponsor_publication_draft'
       AND diagnostic.entity_id=${draft}.id::text
       AND diagnostic.action='publication_automation.source_render_blocked'
       AND diagnostic.metadata->>'reason' IN ('SOURCE_TEXT_TOO_LONG','SOURCE_CONTENT_MISSING')
-      AND diagnostic.metadata->>'fingerprint'=encode(digest(${preparationFingerprintSql(draft, contribution)},'sha256'),'hex'))`;
+      AND diagnostic.metadata->>'fingerprint'=encode(digest(${preparationFingerprintSql(locale, draft, contribution)},'sha256'),'hex'))`;
 
 /** Only new recruits share this scope; existing members keep their own guards. */
 export const preparationCandidateSql = (
+  locale?: PublicationLocale,
   draft = 'd',
   contribution = 'c',
   target = '$1',
@@ -120,18 +137,19 @@ export const preparationCandidateSql = (
    AND ${draft}.status IN ('draft','approved')
    AND ${preparationEligibilitySql(draft, contribution, target, channel)}
    AND ${preparationModerationSql(draft, contribution)}
-   AND NOT ${currentBlockedSourceSql(draft, contribution)}`;
+   AND NOT ${currentBlockedSourceSql(locale, draft, contribution)}`;
 
 export async function preparationCandidates(
   db: Db,
   target: string,
   channel: string,
-  limit: number
+  limit: number,
+  locale?: PublicationLocale
 ): Promise<PreparationSource[]> {
   if (limit <= 0) return [];
   return (
     await db.query<PreparationSource>(
-      `SELECT d.*,calendar_job.requires_confirmation AS calendar_required,calendar_job.basis_digest AS calendar_basis,calendar_slot.source_basis AS calendar_source_basis,calendar_slot.starts_at AS calendar_at,calendar_slot.batch_id AS calendar_batch_id,c.sponsor_company_name AS name,${preparationFingerprintSql()} AS source_fingerprint_material,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
+      `SELECT d.*,calendar_job.requires_confirmation AS calendar_required,calendar_job.basis_digest AS calendar_basis,calendar_slot.source_basis AS calendar_source_basis,calendar_slot.starts_at AS calendar_at,calendar_slot.batch_id AS calendar_batch_id,c.sponsor_company_name AS name,${preparationFingerprintSql(locale)} AS source_fingerprint_material,${editorialBudget(locale)} AS render_budget,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
        FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
        LEFT JOIN LATERAL(SELECT j.* FROM calendar_ai_jobs j WHERE j.contribution_id=d.contribution_id AND j.requires_confirmation
          ORDER BY j.created_at DESC,j.id LIMIT 1) calendar_job ON TRUE
@@ -139,7 +157,7 @@ export async function preparationCandidates(
          JOIN publication_slots s ON s.id=r.slot_id JOIN sponsor_publication_batches b ON b.id=r.batch_id AND b.slot_id=s.id
          WHERE r.obligation_id=d.obligation_id AND r.tenant_id=calendar_job.tenant_id AND s.status='open' AND b.status='open'
          ORDER BY r.created_at DESC LIMIT 1) calendar_slot ON TRUE
-       WHERE ${preparationCandidateSql()}
+       WHERE ${preparationCandidateSql(locale)}
        ORDER BY d.created_at,d.id LIMIT $3 FOR UPDATE OF d SKIP LOCKED`,
       [target, channel, limit]
     )
@@ -162,7 +180,7 @@ export async function recordBlockedSource(
     {
       fingerprint: digest(source.source_fingerprint_material),
       policyVersion: PUBLICATION_RECOGNITION_POLICY_VERSION,
-      budget: PUBLICATION_MESSAGE_MAX_CODE_UNITS,
+      budget: source.render_budget,
       renderedLength,
       reason
     },

@@ -382,7 +382,8 @@ export class AdminPublicationWorkshopComponent {
     try {
       const result = await this.admin.publicationWorkshop.read(
         this.contributionId,
-        AbortSignal.any([cancellation.signal, AbortSignal.timeout(15000)])
+        AbortSignal.any([cancellation.signal, AbortSignal.timeout(15000)]),
+        this.sandboxProvider() ? 'sandbox' : undefined
       );
       if (!this.current(generation) || serial !== this.serial) return;
       this.data.set(result);
@@ -462,12 +463,17 @@ export class AdminPublicationWorkshopComponent {
               expectedSourceVersion: payload.expectedSourceVersion,
               requestId
             })
-          : await this.admin.publicationWorkshop.adopt({
-              contributionId: payload.contributionId,
-              expectedSourceVersion: payload.expectedSourceVersion!,
-              proposalId: payload.proposalId!,
-              requestId
-            });
+          : await this.admin.publicationWorkshop.adopt(
+              {
+                contributionId: payload.contributionId,
+                expectedSourceVersion: payload.expectedSourceVersion!,
+                proposalId: payload.proposalId!,
+                requestId
+              },
+              this.sandboxProvider() && this.data()?.sandboxSponsorReviewSkipped
+                ? 'sandbox'
+                : undefined
+            );
       if (!this.current(generation)) return;
       this.command = null;
       if (this.refreshKey === refreshKey) this.data.set(result);

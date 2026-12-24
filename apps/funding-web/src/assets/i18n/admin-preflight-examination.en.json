@@ -232,6 +232,13 @@
     "prepared_media_stale": "An assignment uses an older media or service version. Review it in the dossier’s library.",
     "prepared_media_unavailable": "An assigned media item does not yet have the required rights, review or version for this destination.",
     "service_draft_missing": "No private draft matches this exact promised service.",
+    "website_stopped": "Website preparation is stopped. Check the publication worker in the engine room.",
+    "website_pending": "The private website profile is not ready yet. Refresh to check the name and description saved in Funding.",
+    "website_previous": "Complete the previous website occurrence for this destination before reviewing this one.",
+    "website_unavailable": "No contribution activity provides the website profile. Check the payment in the Funding dossier.",
+    "website_ineligible": "The contribution does not qualify for website preparation. Check eligibility in the Funding dossier.",
+    "website_draft_outdated": "The website profile has changed. Refresh to review the new version.",
+    "recognition_hidden": "Sponsor recognition is hidden in the Funding dossier.",
     "obligation_blocked": "This promised service is currently blocked in Funding.",
     "service_closed": "This service or its draft is no longer open for another preparation decision."
   },

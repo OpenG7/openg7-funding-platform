@@ -1,0 +1,191 @@
+@if (denied()) {
+  <p role="alert">{{ t('forbidden') }}</p>
+} @else {
+  <div
+    class="spread"
+    [class.with-media]="showGallery()"
+    (keydown.escape)="escape($event)"
+  >
+    <div class="story" data-og7="sandbox-service-content">
+      @if (editing(); as snapshot) {
+        @let original = snapshot.draft ?? snapshot.sandboxProposal;
+        <form
+          data-og7="sandbox-service-editor"
+          (submit)="save($event)"
+          (input)="clearValidation()"
+        >
+          <label
+            >{{ t('title')
+            }}<input
+              name="title"
+              [attr.maxlength]="limits.title"
+              required
+              [value]="original?.title"
+              [disabled]="saving()"
+          /></label>
+          <label
+            >{{ t('text')
+            }}<textarea
+              name="body"
+              [attr.maxlength]="limits.body"
+              required
+              rows="6"
+              [value]="original?.body"
+              [disabled]="saving()"
+            ></textarea>
+          </label>
+          <label
+            >{{ t('disclosure')
+            }}<textarea
+              name="disclosure"
+              [attr.maxlength]="limits.disclosure"
+              required
+              rows="2"
+              [value]="original?.disclosureText"
+              [disabled]="saving()"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button
+              type="button"
+              class="admin-button"
+              [disabled]="saving()"
+              (click)="cancel()"
+            >
+              {{ t('cancel') }}
+            </button>
+            <button
+              type="submit"
+              class="admin-button admin-button--primary"
+              [disabled]="
+                saving() ||
+                blocked() ||
+                notice() === 'uncertain' ||
+                notice() === 'changed'
+              "
+            >
+              {{ t(saving() ? 'saving' : 'save') }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <span class="eyebrow">{{
+          t(
+            !draft() && !row().queueService?.content && row().variant
+              ? 'proposal'
+              : row().obligation.channel === 'website'
+                ? 'web'
+                : 'text'
+          )
+        }}</span>
+        @if (content(); as copy) {
+          <h3>{{ copy.title }}</h3>
+          <p class="body">{{ copy.body }}</p>
+          @if (
+            draft()?.disclosureText ?? proposal()?.disclosureText;
+            as disclosure
+          ) {
+            <p class="disclosure">{{ disclosure }}</p>
+          }
+        } @else {
+          <p>{{ row().summary || t('empty') }}</p>
+        }
+        @if (canEdit()) {
+          <button
+            type="button"
+            data-og7="sandbox-service-edit"
+            class="admin-button"
+            [disabled]="blocked() || locked() || mediaLocked()"
+            (click)="edit()"
+          >
+            <openg7-admin-icon name="edit" />{{ t('edit') }}
+          </button>
+        }
+      }
+    </div>
+    @if (showGallery()) {
+      <openg7-engine-service-gallery
+        [media]="media()"
+        [photos]="photos()"
+        [obligationId]="row().obligation.id"
+        [blocked]="blocked() || locked()"
+        [reviewable]="reviewable()"
+        (library)="library.emit($event)"
+      />
+    }
+  </div>
+  <footer (keydown.escape)="escape($event)">
+    <div class="message" role="status" [class.ready]="canApprove()">
+      @if (hint(); as text) {
+        <openg7-admin-icon [name]="canApprove() ? 'check' : 'info'" /><span>{{
+          text
+        }}</span>
+      }
+    </div>
+    <div class="actions">
+      @if (confirmation()) {
+        <button type="button" class="admin-button" (click)="cancel()">
+          {{ t('cancel') }}
+        </button>
+      } @else {
+        @if (sessionBlock()?.reason === 'staleSession' && !editing()) {
+          <button
+            type="button"
+            class="admin-button"
+            data-og7="sandbox-service-revisit"
+            [disabled]="
+              locked() || blocked() || mediaLocked() || approvalError()
+            "
+            (click)="revisit()"
+          >
+            {{ t('revisit') }}
+          </button>
+        }
+        @if (
+          failed() ||
+          (reviewable() &&
+            !checking() &&
+            !receipt()?.decision &&
+            !proposal() &&
+            (!draft() ||
+              (row().obligation.channel === 'website' &&
+                !receipt()?.canApprove)))
+        ) {
+          <button
+            type="button"
+            class="admin-button"
+            data-og7="sandbox-service-retry"
+            [disabled]="locked() || blocked()"
+            (click)="refresh.emit()"
+          >
+            {{ t('retry') }}
+          </button>
+        }
+        <button
+          #opener
+          class="admin-button details"
+          type="button"
+          data-og7="sandbox-service-details"
+          [disabled]="locked() || blocked() || mediaLocked()"
+          (click)="details.emit(opener)"
+        >
+          {{ action() }} <openg7-admin-icon name="arrow" />
+        </button>
+      }
+      @if (reviewable() && !editing() && !receipt()?.decision) {
+        <button
+          type="button"
+          class="approve"
+          data-og7="sandbox-publication-approve"
+          [attr.data-og7-id]="row().obligation.id"
+          [disabled]="!canApprove()"
+          (click)="decide()"
+        >
+          <openg7-admin-icon name="check" />{{
+            t(confirmation() ? 'confirm' : 'approve')
+          }}
+        </button>
+      }
+    </div>
+  </footer>
+}
