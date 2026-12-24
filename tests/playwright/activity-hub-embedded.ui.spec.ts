@@ -70,7 +70,7 @@ async function fixtures(
         : {}
     })
   );
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({
       status: state.signedIn ? 200 : 401,
       json: state.signedIn ? dashboard : {}

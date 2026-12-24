@@ -114,11 +114,11 @@ function fixture(t) {
         calls.prepare.push({ token, input });
         return draft;
       },
-      getAssistantSummary: async (token) => {
+      getAssistantFinancialOverview: async (token) => {
         calls.summary.push(token);
         return summary;
       },
-      getAssistantContext: async (token) => {
+      getAssistantConversation: async (token) => {
         calls.context.push(token);
         return context;
       },
@@ -482,11 +482,11 @@ test('summary and conversation load only when opened, deduplicate pending reads,
   assert.deepEqual(calls.query, []);
   const pendingSummary = deferred();
   const pendingContext = deferred();
-  ports.admin.getAssistantSummary = (token) => {
+  ports.admin.getAssistantFinancialOverview = (token) => {
     calls.summary.push(token);
     return pendingSummary.promise;
   };
-  ports.admin.getAssistantContext = (token) => {
+  ports.admin.getAssistantConversation = (token) => {
     calls.context.push(token);
     return pendingContext.promise;
   };
@@ -580,11 +580,11 @@ for (const status of [401, 403]) {
         ports.admin.prepareAssistantDraft = fail;
         await c.prepare(c.selected());
       } else if (surface === 'summary') {
-        ports.admin.getAssistantSummary = fail;
+        ports.admin.getAssistantFinancialOverview = fail;
         c.summaryState.set('error');
         await c.loadSummary(true);
       } else if (surface === 'conversation') {
-        ports.admin.getAssistantContext = fail;
+        ports.admin.getAssistantConversation = fail;
         c.conversationState.set('error');
         await c.loadConversation(true);
       } else {
@@ -605,8 +605,8 @@ for (const status of [401, 403]) {
       await select(c);
       await c.loadConversation(true);
       const pending = [deferred(), deferred(), deferred()];
-      ports.admin.getAssistantSummary = () => pending[0].promise;
-      ports.admin.getAssistantContext = () => pending[1].promise;
+      ports.admin.getAssistantFinancialOverview = () => pending[0].promise;
+      ports.admin.getAssistantConversation = () => pending[1].promise;
       ports.admin.queryAssistant = () => pending[2].promise;
       c.conversationState.set('error');
       c.question.set('Synthetic private question');
@@ -640,8 +640,8 @@ for (const outcome of ['resolve', 'reject']) {
     ports.admin.getWorkQueue = (token, input) =>
       input.itemId ? pending[1].promise : pending[0].promise;
     ports.admin.prepareAssistantDraft = () => pending[2].promise;
-    ports.admin.getAssistantSummary = () => pending[3].promise;
-    ports.admin.getAssistantContext = () => pending[4].promise;
+    ports.admin.getAssistantFinancialOverview = () => pending[3].promise;
+    ports.admin.getAssistantConversation = () => pending[4].promise;
     ports.admin.queryAssistant = () => pending[5].promise;
     const preparing = c.prepare(c.selected());
     c.summaryState.set('error');
@@ -705,4 +705,17 @@ test('preparation landing skips the general queue while exact links and optional
     [{ itemId: 'synthetic-a', pageSize: 1 }]
   );
   assert.equal(controller.selected()?.id, 'synthetic-a');
+});
+
+test('changing the optional queue filters drops an in-flight result and keeps the new query idle', async (t) => {
+  const { controller, ports } = fixture(t);
+  const old = deferred();
+  ports.admin.getWorkQueue = () => old.promise;
+  controller.setOverview(query, null);
+  controller.setOverview({ ...query, page: 3 }, null, false);
+  old.resolve(queue());
+  await settle();
+  assert.equal(controller.data(), null);
+  assert.equal(controller.state(), 'idle');
+  assert.equal(controller.query().page, 3);
 });

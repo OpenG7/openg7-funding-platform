@@ -1888,6 +1888,9 @@ test('Preflight examination ignores a late receipt from a previously selected ob
   }, examinationUrl(1));
   await expect(hook(page, 'preview')).toContainText('SYNTHETIC FACEBOOK TITLE');
   await expect.poll(() => state.settledReads.length).toBe(2);
+  expect(
+    state.reads.filter((url) => url.pathname === '/api/admin/preflight/inbox')
+  ).toEqual([]);
   await expect(hook(page, 'preview')).toContainText('SYNTHETIC FACEBOOK TITLE');
   await expect(page.locator('body')).not.toContainText(webBody);
   expect(state.writes).toEqual([]);

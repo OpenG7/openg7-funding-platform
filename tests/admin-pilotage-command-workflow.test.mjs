@@ -448,3 +448,25 @@ test('workflow construction and idle recovery do not access browser storage or c
   assert.equal(f.calls.recoveries.length, 0);
   assert.equal(f.calls.acknowledgements.length, 0);
 });
+
+test('a late command result cannot change another visit or discard the first operator recovery marker', async () => {
+  const f = fixture();
+  const response = deferred();
+  f.ports.admin.pilotageCommand = () => response.promise;
+  const sending = f.workflow.send(draft);
+  f.page.actor = 'next-operator';
+  f.workflow.resetIdentity();
+  assert.equal(f.state.busy(), false);
+  assert.equal(f.state.unresolved(), '');
+  f.state.error.set('new-visit');
+  response.resolve(receipt());
+  await sending;
+  assert.equal(f.state.receipt(), null);
+  assert.equal(f.state.error(), 'new-visit');
+  assert.equal(f.page.confirmed, 0);
+  assert.equal(f.calls.refreshes, 0);
+  assert.equal(
+    f.storage.get('og7-pilot-receipt:synthetic-operator'),
+    requestId
+  );
+});

@@ -177,6 +177,11 @@ reste limitée aux comptes de l'issuer configuré.
 
 API et Web doivent être mis à jour ensemble : les anciens clients sans
 confirmation doivent actualiser la page. Aucune migration supplémentaire.
+Dans le menu Pilotage, une restauration OIDC qui change de compte, de session
+ou de rôle invalide les lectures en cours et efface la sélection et la file.
+Une réponse tardive de l’ancien contexte ne doit pas fermer la nouvelle session.
+Le reçu de commande en attente reste récupérable par le compte d’origine.
+
 Après un refus `401` pendant une revue ou un changement d'accès, le formulaire
 privé est fermé et la connexion explique que la session a expiré ou été révoquée.
 Les pages Contributions, Factures, File courriel et Dépenses appliquent aussi cette

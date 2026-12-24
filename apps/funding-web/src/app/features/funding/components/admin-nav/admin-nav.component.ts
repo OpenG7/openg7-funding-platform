@@ -15,6 +15,7 @@ import {
   RouterLink,
   RouterLinkActive
 } from '@angular/router';
+import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
@@ -202,6 +203,7 @@ interface AdminNavigationGroup {
   ]
 })
 export class AdminNavComponent implements OnInit {
+  readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
   readonly canOwn = computed(
@@ -226,6 +228,7 @@ export class AdminNavComponent implements OnInit {
   private readonly queueRefresh = inject(AdminWorkQueueRefreshService);
   private readonly destroy = inject(DestroyRef);
   ngOnInit(): void {
+    if (this.pilotageCounts() !== undefined) return;
     this.destroy.onDestroy(this.queueRefresh.connect());
     // The cockpit and queue page already load the same projection.
     const globalAssistant =
@@ -241,7 +244,9 @@ export class AdminNavComponent implements OnInit {
       void this.admin.refreshWorkQueue();
   }
   badge(key: string): number {
-    const counts = this.admin.workQueue()?.actionCounts;
+    const pilotage = this.pilotageCounts();
+    const counts =
+      pilotage === undefined ? this.admin.workQueue()?.actionCounts : pilotage;
     if (!counts) return 0;
     if (key === 'attention')
       return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
@@ -278,7 +283,7 @@ export class AdminNavComponent implements OnInit {
         {
           key: 'pilotage',
           url: '/admin/fundraiser/pilotage',
-          icon: 'dashboard'
+          icon: 'check'
         },
         { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
         { key: 'attention', url: '/admin/fundraiser/attention', icon: 'audit' },

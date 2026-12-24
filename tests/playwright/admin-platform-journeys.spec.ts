@@ -463,7 +463,7 @@ test('journey observations remain visible when the independent dashboard request
   page
 }) => {
   await fixtures(page);
-  await page.route('**/api/admin/dashboard', (route) =>
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 503, json: {} })
   );
   await page.goto('/admin/fundraiser');

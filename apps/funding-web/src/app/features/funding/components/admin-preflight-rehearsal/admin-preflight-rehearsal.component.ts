@@ -24,6 +24,7 @@ import type {
   PreflightRehearsalStepKey
 } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { PreflightRehearsalRequestError } from '../../services/funding-admin-preflight-rehearsal.client.js';
@@ -114,16 +115,16 @@ export class AdminPreflightRehearsalComponent implements OnInit {
   private disposed = false;
   private selectedId = '';
   private initialized = false;
-  private sessionGeneration = this.admin.sessionGeneration();
+  private sessionIdentity = fundingAdminIdentityKey(this.admin);
   private pollCount = 0;
   private returnedRunId = '';
 
   constructor() {
     effect(() => {
-      const generation = this.admin.sessionGeneration();
+      const generation = fundingAdminIdentityKey(this.admin);
       untracked(() => {
-        if (generation === this.sessionGeneration) return;
-        this.sessionGeneration = generation;
+        if (generation === this.sessionIdentity) return;
+        this.sessionIdentity = generation;
         this.invalidate();
         this.data.set(null);
         this.pendingStart.set(null);
@@ -298,7 +299,7 @@ export class AdminPreflightRehearsalComponent implements OnInit {
       this.paused.set(false);
     }
     const serial = this.requestSerial;
-    const session = this.admin.sessionGeneration();
+    const session = fundingAdminIdentityKey(this.admin);
     const controller = new AbortController();
     this.activeRequest = controller;
     this.busy.set(true);
@@ -389,13 +390,13 @@ export class AdminPreflightRehearsalComponent implements OnInit {
 
   private current(
     serial: number,
-    session: number,
+    session: string,
     controller: AbortController
   ): boolean {
     return (
       !this.disposed &&
       serial === this.requestSerial &&
-      session === this.admin.sessionGeneration() &&
+      session === fundingAdminIdentityKey(this.admin) &&
       !controller.signal.aborted
     );
   }

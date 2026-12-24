@@ -1208,7 +1208,7 @@ const explicitJsonRequests = [
   {
     name: 'dashboard',
     invoke: (service, token) => service.getDashboard(token),
-    path: '/admin/dashboard',
+    path: '/admin/dashboard?view=overview',
     method: 'GET'
   },
   ...['metrics', 'activity', 'systems'].map((block) => ({
@@ -1727,7 +1727,7 @@ test('root-token requests reuse a valid saved session and exchange expired sessi
             ttlSeconds: 60
           });
         }
-        assert.equal(url, baseUrl + '/admin/dashboard');
+        assert.equal(url, baseUrl + '/admin/dashboard?view=overview');
         assert.equal(
           options.headers.Authorization,
           `Bearer ${expired ? explicitToken : syntheticToken}`
@@ -1739,8 +1739,8 @@ test('root-token requests reuse a valid saved session and exchange expired sessi
       await service.getDashboard(' synthetic-root-token ');
       assert.deepEqual(paths, [
         ...(expired ? ['/admin/session'] : []),
-        '/admin/dashboard',
-        '/admin/dashboard'
+        '/admin/dashboard?view=overview',
+        '/admin/dashboard?view=overview'
       ]);
       assert.equal(service.sessionGeneration(), expired ? 2 : 0);
       assert.equal(window.sessionStorage.getItem('openg7-admin-token'), null);
@@ -3289,4 +3289,99 @@ test('operation refusals keep facade invalidation and prevent a pending queue fr
       assert.equal(fetchMock.mock.callCount(), 3);
     });
   }
+});
+
+test('restoring a different account, session or role detaches all previous pilotage and preflight reads', async (t) => {
+  for (const replacement of [
+    { id: 'another-actor' },
+    { sessionId: 'renewed-session' },
+    { role: 'reader' }
+  ]) {
+    await t.test(Object.keys(replacement)[0], async (t) => {
+      const { service, sessionStorage } = serviceFixture(t, cookieMarker);
+      const gate = Promise.withResolvers();
+      let identity = syntheticIdentity;
+      let reads = 0;
+      t.mock.method(globalThis, 'fetch', async (url) => {
+        if (url.endsWith('/admin/auth/current')) return Response.json(identity);
+        reads++;
+        await gate.promise;
+        return new Response(null, { status: 401 });
+      });
+      assert.equal(await service.restoreSession(), true);
+      const id = '10000000-0000-4000-8000-000000000001';
+      service.selectSponsorship(id);
+      service.workQueue.set(syntheticQueue);
+      assert.equal(await service.restoreSession(), true);
+      assert.equal(service.sessionGeneration(), 0);
+      assert.equal(service.getSelectedSponsorship(), id);
+      assert.equal(service.workQueue(), syntheticQueue);
+      const pending = Promise.allSettled([
+        service.pilotage(),
+        service.preflightInbox.read(1),
+        service.preflightDesk.read({ page: 1, pageSize: 20, stage: 'all' }),
+        service.preflightWorkSessions.read(),
+        service.preflightRehearsal.read(),
+        service.contributionActivity()
+      ]);
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(reads, 6);
+      identity = { ...identity, ...replacement };
+      assert.equal(await service.restoreSession(), true);
+      assert.equal(service.sessionGeneration(), 1);
+      assert.equal(service.workQueue(), null);
+      assert.equal(service.getSelectedSponsorship(), undefined);
+      assert.equal(sessionStorage.getItem(selectionKey), null);
+      gate.resolve();
+      for (const result of await pending)
+        assert.equal(result.status, 'rejected');
+      assert.deepEqual(service.identity(), identity);
+      assert.equal(service.sessionGeneration(), 1);
+      assert.equal(sessionStorage.getItem(sessionKey), cookieMarker);
+    });
+  }
+});
+
+test('a cookie response arriving after session cleanup cannot restore an identity', async (t) => {
+  const { service, sessionStorage } = serviceFixture(t, cookieMarker);
+  const gate = Promise.withResolvers();
+  t.mock.method(globalThis, 'fetch', () => gate.promise);
+  const restoring = service.restoreSession();
+  service.clearAdminSession();
+  gate.resolve(Response.json(syntheticIdentity));
+  assert.equal(await restoring, false);
+  assert.equal(service.identity(), null);
+  assert.equal(sessionStorage.getItem(sessionKey), null);
+});
+
+test('consultation POSTs do not invalidate operational reads and concurrent progress only shares the same revision', async (t) => {
+  const { service } = serviceFixture(t);
+  const gate = Promise.withResolvers();
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal('consultation' in options, false);
+    if (url.includes('/sponsorships/progress?')) {
+      reads++;
+      await gate.promise;
+    }
+    return Response.json({});
+  });
+  const id = '10000000-0000-4000-8000-000000000001';
+  const read = () => service.getSponsorshipProgress(syntheticToken, id);
+  const a = read();
+  const revision = service.dataRevision();
+  await service.queryAssistant(syntheticToken, queryRequest);
+  await service.prepareAssistantDraft(syntheticToken, prepareRequest);
+  await service.search(syntheticToken, remainingPayload);
+  await service.claimContributionToasts([id]);
+  assert.equal(service.dataRevision(), revision);
+  const b = read();
+  await service.pilotageCommand(pilotCommand);
+  assert.equal(service.dataRevision(), revision + 1);
+  const c = read();
+  gate.resolve();
+  await Promise.all([a, b, c]);
+  assert.equal(reads, 2);
+  await read();
+  assert.equal(reads, 3);
 });

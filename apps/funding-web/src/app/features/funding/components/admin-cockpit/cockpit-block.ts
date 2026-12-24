@@ -16,6 +16,7 @@ import type {
   AdminPlatformJourneys
 } from '@openg7/funding-core';
 
+import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import {
   AdminDashboardRequestError,
   FundingAdminService
@@ -65,6 +66,7 @@ export const createCockpitBlock = <K extends keyof Blocks>(
     )
       return;
     const request = ++generation;
+    const identity = fundingAdminIdentityKey(admin);
     pending = true;
     state.set('loading');
     const token = admin.getSavedAdminToken();
@@ -72,7 +74,12 @@ export const createCockpitBlock = <K extends keyof Blocks>(
       if (!token) throw new AdminDashboardRequestError(401);
       const requestStarted = journeyClock ? performance.now() : 0;
       const result = await admin.getCockpit(kind, token);
-      if (destroyed || request !== generation) return;
+      if (
+        destroyed ||
+        request !== generation ||
+        identity !== fundingAdminIdentityKey(admin)
+      )
+        return;
       if (!admin.getSavedAdminToken())
         throw new AdminDashboardRequestError(401);
       clock.set(
@@ -93,7 +100,12 @@ export const createCockpitBlock = <K extends keyof Blocks>(
         state.set('ready');
       }
     } catch (error) {
-      if (destroyed || request !== generation) return;
+      if (
+        destroyed ||
+        request !== generation ||
+        identity !== fundingAdminIdentityKey(admin)
+      )
+        return;
       if (error instanceof AdminDashboardRequestError && error.status === 401) {
         data.set(null);
         failed.set(false);
@@ -113,13 +125,26 @@ export const createCockpitBlock = <K extends keyof Blocks>(
         state.set('error');
       }
     } finally {
-      pending = false;
+      if (request === generation) pending = false;
     }
   };
+  let context = fundingAdminIdentityKey(admin);
   effect(() => {
     refresh();
-    if (!enabled()) {
+    const identity = fundingAdminIdentityKey(admin);
+    if (context !== identity) {
+      context = identity;
       generation++;
+      pending = false;
+      data.set(null);
+      failed.set(false);
+    }
+    if (
+      !enabled() ||
+      (browser && !untracked(() => admin.hasValidAdminSession()))
+    ) {
+      generation++;
+      pending = false;
       data.set(null);
       failed.set(false);
       state.set('loading');

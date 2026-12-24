@@ -8,7 +8,10 @@ import {
   type PublicationAutomationState
 } from '../../../packages/funding-core/src/index.js';
 
-import { loadAdminWorkQueue } from './admin-work-queue.service.js';
+import {
+  loadAdminWorkQueue,
+  workQueueActionCounts
+} from './admin-work-queue.service.js';
 import { listAdminExpenses } from './fund-admin.repository.js';
 import { pilotageVersion as hash } from './admin-pilotage-version.js';
 import { revealPrivateText } from './private-data-protection.js';
@@ -280,6 +283,11 @@ export async function loadAdminPilotageState(
   }
   return {
     generatedAt: new Date().toISOString(),
+    attentionActionCounts:
+      attentionResult.status === 'fulfilled' &&
+      !attentionResult.value.missingSources.length
+        ? workQueueActionCounts(attentionResult.value.items)
+        : null,
     coverage: missing.length ? 'partial' : 'complete',
     missingSources: missing,
     total: selected.length,

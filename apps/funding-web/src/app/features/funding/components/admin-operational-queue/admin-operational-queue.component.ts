@@ -15,6 +15,7 @@ import fr from '../../../../../assets/i18n/admin-operational-queue.fr-CA.json' w
 import en from '../../../../../assets/i18n/admin-operational-queue.en.json' with { type: 'json' };
 import frSchedule from '../../../../../assets/i18n/admin-publication-schedule.fr-CA.json' with { type: 'json' };
 import enSchedule from '../../../../../assets/i18n/admin-publication-schedule.en.json' with { type: 'json' };
+import { workItemLink } from '../../models/admin-work-queue-navigation.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
 /** Shared Funding organism; one canonical queue, no HTTP, decision or mutation. */
@@ -27,6 +28,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminOperationalQueueComponent {
+  readonly returnTo = input<string>();
   readonly queue = input<AdminWorkQueueResponse | null>(null);
   readonly loading = input(false);
   readonly stale = input(false);
@@ -82,11 +84,6 @@ export class AdminOperationalQueueComponent {
     return value === key ? this.t('reasonUnknown') : value;
   }
   link(item: AdminAttentionItem) {
-    const url = item.adminUrl ?? '/admin/fundraiser/attention';
-    return this.router.parseUrl(
-      /^\/admin\/fundraiser(?:[/?#]|$)/.test(url)
-        ? url
-        : '/admin/fundraiser/attention'
-    );
+    return workItemLink(this.router, item, this.returnTo());
   }
 }

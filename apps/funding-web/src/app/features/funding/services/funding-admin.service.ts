@@ -57,7 +57,7 @@ import type {
   AdminAuditLogResponse,
   AdminContributionsResponse,
   AdminContributionsExportRequest,
-  AdminDashboardResponse,
+  AdminDashboardOverview,
   AdminEmailQueueResponse,
   AdminEmailQueueRetryRequest,
   AdminEmailDeliveryReconcileRequest,
@@ -638,7 +638,7 @@ export class FundingAdminService {
     return this.workQueueClient.read(token, query);
   }
 
-  getDashboard(token: string): Promise<AdminDashboardResponse> {
+  getDashboard(token: string): Promise<AdminDashboardOverview> {
     return this.diagnosticsClient.getDashboard(token);
   }
 
@@ -656,6 +656,12 @@ export class FundingAdminService {
     return this.diagnosticsClient.getCockpit(block, token);
   }
 
+  getAssistantFinancialOverview(token: string) {
+    return this.assistantClient.getAssistantFinancialOverview(token);
+  }
+  getAssistantConversation(token: string) {
+    return this.assistantClient.getAssistantConversation(token);
+  }
   async getAssistantSummary(token: string): Promise<AdminAssistantSummary> {
     return this.assistantClient.getAssistantSummary(token);
   }

@@ -1,5 +1,6 @@
 import type {
   AdminAssistantContextResponse,
+  AdminAssistantFinancialOverview,
   AdminAssistantPrepareRequest,
   AdminAssistantPrepareResponse,
   AdminAssistantQueryRequest,
@@ -13,6 +14,24 @@ import { errorMessageFromResponse } from './funding-admin-response.js';
 /** Funding admin assistant consultation and draft preparation. Authentication belongs to the shared session. */
 export class FundingAdminAssistantClient {
   constructor(private readonly session: FundingAdminSession) {}
+
+  getAssistantFinancialOverview(
+    token: string
+  ): Promise<AdminAssistantFinancialOverview> {
+    return this.session.requestAdminData(
+      '/admin/assistant/summary?view=financial',
+      { auth: { token }, cache: 'no-store' }
+    );
+  }
+
+  getAssistantConversation(
+    token: string
+  ): Promise<Pick<AdminAssistantContextResponse, 'conversationMode'>> {
+    return this.session.requestAdminData(
+      '/admin/assistant/context?view=conversation',
+      { auth: { token }, cache: 'no-store' }
+    );
+  }
 
   async getAssistantSummary(token: string): Promise<AdminAssistantSummary> {
     const response = await this.session.requestAdminJson(
@@ -53,6 +72,7 @@ export class FundingAdminAssistantClient {
     return this.session.requestAdminData('/admin/assistant/query', {
       auth: { token },
       method: 'POST',
+      consultation: true,
       headers: { 'Content-Type': 'application/json' },
       body: payload
     });
@@ -65,6 +85,7 @@ export class FundingAdminAssistantClient {
     return this.session.requestAdminData('/admin/assistant/prepare', {
       auth: { token },
       method: 'POST',
+      consultation: true,
       headers: { 'Content-Type': 'application/json' },
       body: payload
     });

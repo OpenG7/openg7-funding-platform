@@ -144,7 +144,11 @@ export class AdminAssistantContextController {
   constructor(private readonly ports: AdminAssistantContextPorts) {}
 
   private current(generation: number): boolean {
-    return generation === this.generation && !this.ports.isDestroyed();
+    return (
+      generation === this.generation &&
+      !this.ports.isDestroyed() &&
+      this.informationScope === this.informationKey('')
+    );
   }
 
   async load(snapshot: AssistantContextSnapshot | null = null): Promise<void> {
@@ -477,6 +481,14 @@ export class AdminAssistantContextController {
     } finally {
       if (this.current(generation)) this.busy.set(false);
     }
+  }
+
+  resetIdentity(): void {
+    ++this.generation;
+    this.pendingInformation.clear();
+    this.clearPrivate();
+    this.busy.set(false);
+    this.state.set('forbidden');
   }
 
   private clearPrivate(): void {

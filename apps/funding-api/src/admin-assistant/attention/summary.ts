@@ -11,7 +11,7 @@ import type { AttentionDataset } from './contracts.js';
 import { DEFAULT_MAX_ATTENTION_ITEMS } from './shared.js';
 
 export const buildFinancialSummary = (
-  dataset: AttentionDataset
+  dataset: Pick<AttentionDataset, 'financialTotals' | 'sponsorshipsTruncated'>
 ): AdminAssistantFinancialSummary => {
   const { financialTotals, sponsorshipsTruncated } = dataset;
   if (!financialTotals) throw new Error('Financial summary unavailable.');

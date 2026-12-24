@@ -404,7 +404,14 @@ test('optional question and financial panels load on demand', async ({
   ).toHaveCount(0);
   await page.locator('[data-og7="assistant-summary"] summary').click();
   await expect(page.getByText('Données synthétiques.')).toBeVisible();
-  expect(calls.some((call) => call.path.endsWith('/summary'))).toBe(true);
+  expect(
+    calls
+      .filter(
+        (call) =>
+          call.path.endsWith('/summary') || call.path.endsWith('/context')
+      )
+      .map((call) => call.search)
+  ).toEqual(['?view=conversation', '?view=financial']);
   expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
 });
 

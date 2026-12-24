@@ -25,11 +25,9 @@ Sponsor-side locks remain enforced. Public media uses `Cache-Control: no-store`;
 downloaded copies cannot be revoked. See the
 [media recipe](../sponsorship-e2e-coverage.md#recette-navigateur--retrait-et-remplacement-de-médias-approuvés).
 
-Admin dashboard: `/admin/fundraiser`.
-
-`/admin/login`: production requires OIDC/MFA and revocable HttpOnly sessions.
-Local/test token mode exchanges `FUNDING_ADMIN_TOKEN` at `POST /api/admin/session`;
-other routes refuse the root secret. API authorization remains authoritative.
+`/admin/login` requires OIDC/MFA and revocable HttpOnly sessions in production.
+Only local/test `POST /api/admin/session` accepts `FUNDING_ADMIN_TOKEN`.
+The API enforces access.
 
 Session, sponsorship review/publication and draft/slot/batch mutations
 require JSON objects. `null`, arrays or primitives return `400` before provider,
@@ -44,13 +42,14 @@ OIDC owners manage roles/accounts/sessions; confirmed account changes revoke
 sessions and protect the last owner. Token mode has no named accounts.
 Alerts remain opt-in (`yarn operations:watch` or Compose).
 
-`yarn test:ui:admin` uses synthetic APIs without DB.
-`GET /api/admin/attention` serves `/admin/fundraiser/attention` with pagination,
-URL filters, exact record links and a [dossier count](admin-automatic-runs.md#pending-dossiers).
-`GET /api/admin/assistant/context` accepts
-optional `sponsorshipId`. [Information requests](assistant-information-receipts.md)
-require a reviewed preview, confirmation and UUID; exact receipts reconcile lost
-responses without resending.
+`GET /api/admin/attention` supports URL filters, paging, exact links and a
+[dossier count](admin-automatic-runs.md#pending-dossiers).
+`GET /api/admin/assistant/context` accepts optional `sponsorshipId` or
+`?view=conversation` for `conversationMode` alone. Audited
+`GET /api/admin/assistant/summary?view=financial` returns `generatedAt` and
+`financialSummary`. Both views reject extra parameters.
+[Information requests](assistant-information-receipts.md) require preview,
+confirmation and UUID. Recover lost responses by receipt.
 
 `GET /api/admin/sponsorships/progress?sponsorshipId=<uuid>`: dossier progress.
 [Commitments](sponsorship-commitments.md) define recorded offers and owner actions.
@@ -64,16 +63,16 @@ current timing version, reason and exact obligation confirmation. Duration
 closure also requires its start observation and confirmed continuity evidence.
 Commitment reads expose timing. Scope, schema, interruptions and retries:
 [timing contract](sponsorship-obligation-timing.md).
-Protected cockpit reads: `/api/admin/cockpit/{metrics,activity,systems,journeys}`.
-Amounts use integer minor units per currency; missing fees leave net unavailable.
-Checks expire and send no email or test files. Stripe's optional `connection`
-is independent of webhooks. Journeys include six dated chains and steps;
-[evidence and states](../operations/admin-setup.md#état-des-parcours).
+Protected `/api/admin/cockpit/{metrics,activity,systems,journeys}` reads use
+minor units per currency. Missing fees leave net unavailable. Checks expire
+and send nothing. Stripe `connection` is independent of webhooks.
+Six dated journeys have [evidence and states](../operations/admin-setup.md#état-des-parcours).
 `POST /api/admin/search` uses private JSON, grouped results and bounded pagination;
 terms stay out of URLs/storage. Exact IDs precede list limits;
 invoice/publication pages reload on target changes. Drawers protect private
 previews and require confirmations; Stripe inspection excludes raw webhooks.
-Dashboard `data_available=false` means no PostgreSQL.
+Dashboard `data_available=false` means no PostgreSQL. `/admin/fundraiser`
+uses `?view=overview` to omit `recent_contributions`.
 
 ```text
 GET /api/admin/dashboard
@@ -122,8 +121,8 @@ GET /api/admin/sponsorship-credit-notes/pdf?creditNoteId=<uuid>
 POST /api/admin/sponsorship-credit-notes/resend
 ```
 
-The dashboard summarizes funds, reviews, feed and Stripe errors. Contributions
-support type/payment/consent filters and search.
+The dashboard covers funds, reviews, feeds and Stripe errors. Filter or search
+contributions by type, payment and consent.
 See [expense creation receipts](expense-creation-receipts.md).
 Scalar totals for contributions, invoices/credit notes, expenses and the legacy
 dashboard reject mixed currencies: `409 ADMIN_FINANCIAL_CURRENCY_CONFLICT`, without

@@ -36,6 +36,17 @@ export interface PilotageCommandPorts {
 export class AdminPilotageCommandWorkflow {
   constructor(private readonly ports: PilotageCommandPorts) {}
 
+  private generation = 0;
+
+  /** Detach an old workspace without losing its durable recovery marker. */
+  resetIdentity(): void {
+    ++this.generation;
+    this.ports.state.busy.set(false);
+    this.ports.state.receipt.set(null);
+    this.ports.state.unresolved.set('');
+    this.ports.state.error.set('');
+  }
+
   receiptStorageKey(): string {
     return 'og7-pilot-receipt:' + this.ports.actorId();
   }
@@ -44,6 +55,7 @@ export class AdminPilotageCommandWorkflow {
     const { state } = this.ports;
     if (state.busy() || state.unresolved()) return;
     const requestId = this.ports.requestId();
+    const generation = this.generation;
     const storageKey = this.receiptStorageKey();
     state.busy.set(true);
     state.error.set('');
@@ -64,9 +76,11 @@ export class AdminPilotageCommandWorkflow {
           requestId,
           confirmation: command.targetId
         }),
-        storageKey
+        storageKey,
+        generation
       );
     } catch (error) {
+      if (generation !== this.generation) return;
       state.error.set(
         error instanceof Error ? error.message : 'RESULT_UNKNOWN'
       );
@@ -76,28 +90,35 @@ export class AdminPilotageCommandWorkflow {
         if (status === 401 || status === 403) this.ports.denyWrites();
       }
     } finally {
-      state.busy.set(false);
-      this.ports.settleCommand();
-      this.ports.resetInput();
+      if (generation === this.generation) {
+        state.busy.set(false);
+        this.ports.settleCommand();
+        this.ports.resetInput();
+      }
     }
   }
 
   async recover(): Promise<void> {
     const { state } = this.ports;
     if (!state.unresolved() || state.busy()) return;
+    const generation = this.generation;
     const storageKey = this.receiptStorageKey();
     state.busy.set(true);
     this.ports.resetInput();
     try {
       await this.receive(
         await this.ports.admin.pilotageReceipt(state.unresolved()),
-        storageKey
+        storageKey,
+        generation
       );
     } catch {
+      if (generation !== this.generation) return;
       state.error.set('RESULT_UNKNOWN');
     } finally {
-      state.busy.set(false);
-      this.ports.resetInput();
+      if (generation === this.generation) {
+        state.busy.set(false);
+        this.ports.resetInput();
+      }
     }
   }
 
@@ -110,6 +131,7 @@ export class AdminPilotageCommandWorkflow {
       reason.trim().length < 10
     )
       return;
+    const generation = this.generation;
     const storageKey = this.receiptStorageKey();
     state.busy.set(true);
     this.ports.resetInput();
@@ -119,24 +141,31 @@ export class AdminPilotageCommandWorkflow {
           state.unresolved(),
           reason
         ),
-        storageKey
+        storageKey,
+        generation
       );
+      if (generation !== this.generation) return;
       this.ports.closeIncident();
       state.error.set('');
     } catch (error) {
+      if (generation !== this.generation) return;
       state.error.set(
         error instanceof Error ? error.message : 'RESULT_UNKNOWN'
       );
     } finally {
-      state.busy.set(false);
-      this.ports.resetInput();
+      if (generation === this.generation) {
+        state.busy.set(false);
+        this.ports.resetInput();
+      }
     }
   }
 
   private async receive(
     receipt: PilotReceipt,
-    storageKey: string
+    storageKey: string,
+    generation: number
   ): Promise<void> {
+    if (generation !== this.generation) return;
     const { state } = this.ports;
     state.receipt.set(receipt);
     if (
@@ -147,6 +176,7 @@ export class AdminPilotageCommandWorkflow {
       this.clearUnresolved(storageKey, receipt.requestId);
       if (receipt.status === 'completed') this.ports.confirmed();
       await this.ports.refresh();
+      if (generation !== this.generation) return;
       if (receipt.status !== 'completed' && !receipt.reviewedAt)
         state.error.set(receipt.code ?? 'generic');
     }

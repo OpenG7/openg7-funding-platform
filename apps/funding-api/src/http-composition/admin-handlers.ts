@@ -10,7 +10,10 @@ import { createAdminSponsorshipAccessHttpHandler } from '../admin-sponsorship-ac
 import { createAdminSponsorshipRefundHttpHandler } from '../admin-sponsorship-refund.http.js';
 import { createAdminStripeBackfillHttpHandler } from '../admin-stripe-backfill.http.js';
 import { createAdminAssistantHttpHandler } from '../admin-assistant.http.js';
-import { buildAdminAssistantSummary } from '../admin-assistant/attention.service.js';
+import {
+  buildAdminAssistantFinancialOverview,
+  buildAdminAssistantSummary
+} from '../admin-assistant/attention.service.js';
 import { getAdminAssistantContext } from '../admin-assistant/context.service.js';
 import { runAdminAssistantQuery } from '../admin-assistant/orchestrator.js';
 import { prepareAdminAssistantDraft } from '../admin-assistant/preparation.service.js';
@@ -82,6 +85,7 @@ import {
   allowedSponsorFeedStatuses,
   allowedSponsorshipReviewStatuses,
   getAdminDashboard,
+  getAdminDashboardOverview,
   getAdminSponsorshipById,
   getSponsorshipRefundTarget,
   listAdminContributions,
@@ -338,6 +342,7 @@ export const createAdminHttpHandlers = (
     getCockpitJourneys: () => getCockpitJourneys(dbPool, new Date(), true),
     readCockpitSystems,
     getAdminDashboard: () => getAdminDashboard(dbPool),
+    getAdminDashboardOverview: () => getAdminDashboardOverview(dbPool),
     reportFailure: (message, error) => console.error(message, error)
   });
 
@@ -389,6 +394,10 @@ export const createAdminHttpHandlers = (
 
   const { handleAdminSponsorshipMediaRequest, handleSandboxFixture } =
     createAdminSponsorshipMediaComposition(context);
+  const conversationMode =
+    adminAssistantConfig.enabled && adminAssistantConfig.providerConfigured
+      ? adminAssistantConfig.provider
+      : 'disabled';
   const handleAdminAssistantRequest = createAdminAssistantHttpHandler({
     publicBaseOrigin,
     ensureAdminAuthorization,
@@ -397,14 +406,10 @@ export const createAdminHttpHandlers = (
     writeJson,
     isValidUuid,
     adminAssistantConfig,
+    conversationMode,
     getAdminAssistantContext: (sponsorshipId) =>
-      getAdminAssistantContext(
-        dbPool,
-        sponsorshipId,
-        adminAssistantConfig.enabled && adminAssistantConfig.providerConfigured
-          ? adminAssistantConfig.provider
-          : 'disabled'
-      ),
+      getAdminAssistantContext(dbPool, sponsorshipId, conversationMode),
+    getFinancialOverview: () => buildAdminAssistantFinancialOverview(dbPool),
     buildAdminAssistantSummary: () => buildAdminAssistantSummary(dbPool),
     runAdminAssistantQuery: (input) =>
       runAdminAssistantQuery({

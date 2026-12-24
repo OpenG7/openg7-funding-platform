@@ -1,4 +1,5 @@
 import type { AdminAttentionSeverity } from './admin-assistant.js';
+import type { AdminWorkQueueResponse } from './admin-work-queue.js';
 import type { AdminExpenseRecord } from './admin-expenses.js';
 import type {
   PublicationDelivery,
@@ -56,6 +57,9 @@ export interface PilotDecision {
   };
 }
 export interface PilotState {
+  /** Global required actions from the same read. Null means incomplete coverage. */
+  readonly attentionActionCounts?:
+    AdminWorkQueueResponse['actionCounts'] | null;
   generatedAt: string;
   coverage: 'complete' | 'partial';
   missingSources: string[];

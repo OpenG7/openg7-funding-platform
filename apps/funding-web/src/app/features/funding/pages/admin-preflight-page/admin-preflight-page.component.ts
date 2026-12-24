@@ -5,7 +5,6 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  OnInit,
   PLATFORM_ID,
   afterNextRender,
   computed,
@@ -66,7 +65,7 @@ import { publicationReturnId } from '../../components/admin-sponsors/publication
     './admin-preflight-page.component.css'
   ]
 })
-export class AdminPreflightPageComponent implements OnInit {
+export class AdminPreflightPageComponent {
   readonly work = inject(AdminPreflightWorkSessionCoordinator);
   private readonly examination = viewChild(AdminPreflightExaminationComponent);
   private workRouteKey = '';
@@ -148,7 +147,8 @@ export class AdminPreflightPageComponent implements OnInit {
   private requestId = 0;
   private disposed = false;
   private activeRequest?: AbortController;
-  private sessionGeneration = this.admin.sessionGeneration();
+  private inboxIdentity = this.work.identityKey();
+  private inboxActive = false;
 
   constructor() {
     registerAdminPreflightTranslations();
@@ -218,17 +218,23 @@ export class AdminPreflightPageComponent implements OnInit {
       );
     });
     effect(() => {
-      const generation = this.admin.sessionGeneration();
+      const identity = this.work.identityKey();
+      const visible = !this.workshopSelection() && !this.examinationSelection();
       untracked(() => {
-        if (generation === this.sessionGeneration) return;
-        this.sessionGeneration = generation;
+        if (
+          !this.browser ||
+          (identity === this.inboxIdentity && visible === this.inboxActive)
+        )
+          return;
+        this.inboxIdentity = identity;
+        this.inboxActive = visible;
         this.cancelRequest();
         this.response.set(null);
         this.closeProposal();
         this.inboxCheckedAt.set(null);
         this.consoleUrl.set(null);
         if (!this.admin.hasValidAdminSession()) this.signIn();
-        else void this.load(1);
+        else if (visible) void this.load(1);
       });
     });
     this.destroyRef.onDestroy(() => {
@@ -238,9 +244,6 @@ export class AdminPreflightPageComponent implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    if (this.browser) void this.load(1);
-  }
   selectPublicationPanel(panel: 'content' | 'controls'): void {
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -268,7 +271,7 @@ export class AdminPreflightPageComponent implements OnInit {
     if (!this.browser || !contributionId || !this.admin.hasValidAdminSession())
       return;
     const serial = ++this.workshopSerial;
-    const generation = this.admin.sessionGeneration();
+    const generation = this.work.identityKey();
     const context = this.publicationOwnerContext();
     if (!preserve) this.workshopDossier.set(null);
     this.workshopState.set('loading');
@@ -280,7 +283,7 @@ export class AdminPreflightPageComponent implements OnInit {
       if (
         this.disposed ||
         serial !== this.workshopSerial ||
-        generation !== this.admin.sessionGeneration() ||
+        generation !== this.work.identityKey() ||
         context !== this.publicationOwnerContext() ||
         contributionId !== this.workshopSelection()
       )
@@ -303,7 +306,7 @@ export class AdminPreflightPageComponent implements OnInit {
       if (
         this.disposed ||
         serial !== this.workshopSerial ||
-        generation !== this.admin.sessionGeneration() ||
+        generation !== this.work.identityKey() ||
         context !== this.publicationOwnerContext()
       )
         return;
@@ -325,8 +328,7 @@ export class AdminPreflightPageComponent implements OnInit {
     }
   }
   private publicationOwnerContext(): string {
-    const identity = this.admin.identity();
-    return `${this.workshopSelection() ?? ''}:${this.admin.sessionGeneration()}:${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
+    return (this.workshopSelection() ?? '') + ':' + this.work.identityKey();
   }
   canLeave(): boolean | Promise<boolean> {
     return this.examination()?.canLeave() ?? true;
@@ -365,7 +367,7 @@ export class AdminPreflightPageComponent implements OnInit {
     if (!this.browser || this.disposed) return;
     this.cancelRequest();
     const id = this.requestId;
-    const sessionGeneration = this.admin.sessionGeneration();
+    const sessionIdentity = this.work.identityKey();
     const request = new AbortController();
     this.activeRequest = request;
     this.response.set(null);
@@ -375,7 +377,7 @@ export class AdminPreflightPageComponent implements OnInit {
       if (
         id !== this.requestId ||
         this.disposed ||
-        sessionGeneration !== this.admin.sessionGeneration()
+        sessionIdentity !== this.work.identityKey()
       )
         return;
       this.response.set(result);
@@ -388,7 +390,7 @@ export class AdminPreflightPageComponent implements OnInit {
         this.disposed ||
         id !== this.requestId ||
         request.signal.aborted ||
-        sessionGeneration !== this.admin.sessionGeneration()
+        sessionIdentity !== this.work.identityKey()
       )
         return;
       if (error instanceof PreflightInboxRequestError && error.status === 401) {

@@ -8,6 +8,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 /** Owns authenticated work-queue reads and discards stale session responses. */
 export class FundingAdminWorkQueueClient {
@@ -41,18 +42,10 @@ export class FundingAdminWorkQueueClient {
   ): Promise<AdminWorkQueueResponse> {
     const generation = ++this.generation;
     const session = this.session();
-    const sessionGeneration = session.sessionGeneration();
-    const identity = session.identity();
-    const actor = `${identity?.id ?? 'token'}:${identity?.sessionId ?? 'token'}:${identity?.role ?? 'token'}`;
-    const current = () => {
-      const profile = session.identity();
-      return (
-        generation === this.generation &&
-        sessionGeneration === session.sessionGeneration() &&
-        actor ===
-          `${profile?.id ?? 'token'}:${profile?.sessionId ?? 'token'}:${profile?.role ?? 'token'}`
-      );
-    };
+    const identity = fundingAdminIdentityKey(session);
+    const current = () =>
+      generation === this.generation &&
+      identity === fundingAdminIdentityKey(session);
 
     try {
       const params = new URLSearchParams();

@@ -30,6 +30,7 @@ import {
   AdminDashboardRequestError,
   type FundingAdminSession
 } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import {
   errorDetailsFromResponse,
   errorMessageFromResponse
@@ -152,20 +153,47 @@ export class FundingAdminSponsorshipsClient {
     return response.json();
   }
 
+  private readonly progressReads = new Map<
+    string,
+    { token: string; pending: Promise<AdminSponsorshipProgressResponse> }
+  >();
+
   async getSponsorshipProgress(
     token: string,
     sponsorshipId?: string,
     signal?: AbortSignal
   ): Promise<AdminSponsorshipProgressResponse> {
     const params = new URLSearchParams(sponsorshipId ? { sponsorshipId } : {});
-    return this.session.requestAdminData(
-      `/admin/sponsorships/progress?${params}`,
-      {
-        auth: { token },
-        cache: 'no-store',
-        ...(signal ? { signal, abortBeforeFetch: true } : {})
-      }
-    );
+    const read = () =>
+      this.session.requestAdminData<AdminSponsorshipProgressResponse>(
+        `/admin/sponsorships/progress?${params}`,
+        {
+          auth: { token },
+          cache: 'no-store',
+          ...(signal ? { signal, abortBeforeFetch: true } : {})
+        }
+      );
+    // Only share concurrent, non-cancellable reads for the exact authenticated dossier.
+    if (
+      signal ||
+      !sponsorshipId ||
+      !token ||
+      token !== this.session.getSavedAdminToken()
+    )
+      return read();
+    const key = JSON.stringify([
+      fundingAdminIdentityKey(this.session),
+      this.session.dataRevision(),
+      sponsorshipId
+    ]);
+    const active = this.progressReads.get(key);
+    if (active?.token === token) return active.pending;
+    const pending = read().finally(() => {
+      if (this.progressReads.get(key)?.pending === pending)
+        this.progressReads.delete(key);
+    });
+    this.progressReads.set(key, { token, pending });
+    return pending;
   }
 
   async requestSponsorshipInformation(

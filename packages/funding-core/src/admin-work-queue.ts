@@ -4,6 +4,27 @@ import type {
   AdminAttentionSeverity
 } from './admin-assistant.js';
 
+export const WORK_QUEUE_TYPES: readonly AdminAttentionItemType[] = [
+  'sponsorship_needs_info',
+  'sponsorship_needs_review',
+  'sponsorship_media_review',
+  'sponsorship_needs_commitment',
+  'sponsorship_needs_fulfilment',
+  'sponsorship_refund_followup',
+  'sponsorship_credit_missing',
+  'sponsorship_timing_review',
+  'publication_reliability_incident',
+  'publication_needs_preparation',
+  'publication_late',
+  'email_delivery_failed',
+  'financial_data_warning',
+  'invoice_missing',
+  'stripe_event_failed',
+  'stripe_event_stalled',
+  'publication_ready',
+  'publication_slot_upcoming'
+];
+
 export const WORK_QUEUE_PRIORITIES: readonly AdminAttentionSeverity[] = [
   'urgent',
   'today',

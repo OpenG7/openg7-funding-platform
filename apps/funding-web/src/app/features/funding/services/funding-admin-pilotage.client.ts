@@ -9,6 +9,7 @@ import type {
 } from '@openg7/funding-core';
 
 import type { FundingAdminSession } from './funding-admin-session.js';
+import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 
 /** Funding admin pilotage, editorial proposals and command receipts. Authentication belongs to the shared session. */
 export class FundingAdminPilotageClient {
@@ -81,6 +82,7 @@ export class FundingAdminPilotageClient {
   }
 
   private async pilotageRequest<T>(path: string, command?: object): Promise<T> {
+    const identity = fundingAdminIdentityKey(this.session);
     const response = await this.session.requestAdminJson(
       `/admin/pilotage${path}`,
       {
@@ -96,7 +98,11 @@ export class FundingAdminPilotageClient {
       const data = (await response.json().catch(() => ({}))) as {
         code?: string;
       };
-      if (response.status === 401) this.clearAdminSession();
+      if (
+        response.status === 401 &&
+        identity === fundingAdminIdentityKey(this.session)
+      )
+        this.clearAdminSession();
       throw Object.assign(
         new Error(
           response.status === 401

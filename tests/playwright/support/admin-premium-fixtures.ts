@@ -52,7 +52,7 @@ export async function premiumFixtures(
     last_updated_at: cockpit.metrics.generatedAt
   };
   const gate = { next: null as Promise<void> | null };
-  await page.route('**/api/admin/dashboard', async (route) => {
+  await page.route('**/api/admin/dashboard?view=overview', async (route) => {
     await gate.next;
     return route.fulfill({ json: dashboard });
   });
