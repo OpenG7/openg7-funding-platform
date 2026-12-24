@@ -557,7 +557,7 @@ export class EngineSandboxPublicationsComponent {
     if (engine.connectorEnabled) return 'enabled';
     return engine.localPreparationEnabled ? 'standalone' : 'disabled';
   });
-  readonly productionActive = computed(() => {
+  private readonly missionRunning = computed(() => {
     const mission = this.tracking.workshop()?.mission;
     const engine = this.engineSnapshot()?.preflight;
     return (
@@ -570,10 +570,14 @@ export class EngineSandboxPublicationsComponent {
       this.runtime()?.state === 'running' &&
       !!mission &&
       !mission.errorCode &&
-      ['running', 'processing', 'in_progress'].includes(mission.status) &&
-      !!this.monitor()?.rows.some((row) => row.status === 'preparing')
+      ['running', 'processing', 'in_progress'].includes(mission.status)
     );
   });
+  readonly productionActive = computed(
+    () =>
+      this.missionRunning() &&
+      !!this.monitor()?.rows.some((row) => row.status === 'preparing')
+  );
   readonly motorState = computed(() => {
     if (this.mechanicalIssue()) return 'error';
     if (this.productionActive()) return 'running';
@@ -927,6 +931,54 @@ export class EngineSandboxPublicationsComponent {
       ].includes(row.status)
     );
   }
+  readonly waitingTextIds = computed(() => {
+    const batch = this.approvals();
+    const mission = this.tracking.workshop()?.mission;
+    if (
+      !batch ||
+      batch.error() ||
+      this.suspended() ||
+      this.preparationFailure() ||
+      mission?.status === 'waiting_input' ||
+      mission?.status === 'superseded' ||
+      !this.approvalItems().some(
+        (item) => item.channel === 'website' && batch.readyIds().has(item.id)
+      )
+    )
+      return new Set<string>();
+    return batch.awaitingTextIds();
+  });
+  readonly generatingIds = computed(() => {
+    const ids = new Set<string>();
+    if (
+      !this.missionRunning() ||
+      this.suspended() ||
+      this.tracking.workshop()?.mission?.delivery !== 'acknowledged'
+    )
+      return ids;
+    const batch = this.approvals();
+    for (const item of this.approvalItems()) {
+      if (
+        item.channel !== 'website' &&
+        !batch?.readyIds().has(item.id) &&
+        (this.preparingIds().has(item.id) || this.waitingTextIds().has(item.id))
+      )
+        ids.add(item.id);
+    }
+    return ids;
+  });
+  readonly preparingIds = computed(
+    () =>
+      new Set(
+        this.productionActive()
+          ? this.visibleCards()
+              .filter(
+                (card) => card.reviewable && card.row.status === 'preparing'
+              )
+              .map((card) => card.row.obligation.id)
+          : []
+      )
+  );
   readonly approvalItems = computed(() =>
     this.visibleCards()
       .filter((card) => card.reviewable)
