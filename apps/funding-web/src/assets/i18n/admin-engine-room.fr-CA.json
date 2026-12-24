@@ -133,6 +133,8 @@
       "slotExpired": "Créneau expiré",
       "chooseAnotherSlot": "Choisir un autre créneau",
       "websiteVisibility": "Visibilité sur le site",
+      "checkingWebsite": "Vérification de la fiche en cours…",
+      "websiteVisible": "Fiche visible dans l’annuaire du bac à sable.",
       "websiteReview": "Visibilité à autoriser",
       "displaying": "Affichage en cours",
       "draft": "Aperçu du brouillon",
@@ -167,6 +169,17 @@
         "disabled": "Connecteur et Atelier désactivés",
         "unknown": "État du raccordement non vérifié",
         "unavailable": "Raccordement indisponible"
+      },
+      "grouping": "En attente de regroupement",
+      "report": {
+        "title": "Bilan de la commande",
+        "incident": "Incident de diffusion",
+        "rate": "{{percent}} % de prestations livrées",
+        "mock": "Reçus de simulation exclus du taux de livraison réelle · {{count}}",
+        "confirmed": "Livraison confirmée",
+        "proof": "Preuve",
+        "receipt": "Reçu simulé",
+        "view": "Voir la prestation"
       }
     },
     "openPreparation": "Ouvrir la préparation",
@@ -179,14 +192,14 @@
       "title": {
         "review": "Vérifier la fiche",
         "adoption": "Revoir les textes proposés",
-        "authorization": "Autoriser une diffusion simulée",
+        "authorization": "Programmer une diffusion simulée",
         "calendar": "Confirmer les créneaux du Calendrier AI"
       },
       "help": {
         "review": "Examinez la fiche fictive, ses photos et son logo, puis confirmez leur approbation ensemble.",
         "adoption": "Comparez les textes préparés pour le site, Facebook et LinkedIn. Leur adoption reste privée.",
-        "authorization": "Vérifiez le texte, la destination et la date. Vous autorisez un seul envoi à la fois.",
-        "calendar": "Vérifiez les dates et les prestations. Confirmer une réservation ne donne aucune autorisation de diffusion."
+        "authorization": "En approuvant ce texte final, vous autorisez sa diffusion à la destination et à l’heure indiquées.",
+        "calendar": "Vérifiez les destinations et les horaires. « Tout approuver » autorise les diffusions simulées correspondantes."
       },
       "open": {
         "review": "Vérifier la fiche ici",
@@ -197,8 +210,8 @@
       "next": {
         "review": "Ensuite : le guide prépare les textes avec Preflight. Si les textes changent, une nouvelle vérification de la fiche sera demandée.",
         "adoption": "Ensuite : le Calendrier AI propose les créneaux à confirmer. Toute nouvelle revue requise par le contenu reste nécessaire.",
-        "authorization": "Ensuite : vérifiez l’autre envoi. Le guide attend les reçus pour annoncer la fin du parcours.",
-        "calendar": "Ensuite : autorisez séparément chaque contenu exact avant sa diffusion simulée."
+        "authorization": "Le guide suit chaque envoi autorisé et attend son reçu.",
+        "calendar": "Après validation des contenus, la turbine Publications prend le relais pour les créneaux approuvés ensemble."
       },
       "loading": "Chargement de cette étape…",
       "unavailable": "Cette étape n’a pas pu être relue. Actualisez avant de décider.",
@@ -217,11 +230,14 @@
       "mediaBlocked": "Certains médias ne peuvent pas être approuvés. Examinez leurs droits et leurs restrictions dans le dossier.",
       "sourceLimit": "Valider la fiche ne publie rien et ne rend pas les images publiques.",
       "simulated": "Envoi simulé",
-      "scheduled": "Date prévue :",
-      "confirm": "J’ai vérifié ce texte, cette destination et cette date pour cet envoi simulé.",
-      "approve": "Autoriser cet envoi simulé",
+      "scheduled": "Créneau réservé",
+      "individual": "Publication individuelle",
+      "pendingSponsors": "Une fiche de commanditaire reste à vérifier avant la programmation.",
+      "expired": "Ce créneau est passé. Choisissez un nouveau créneau dans le calendrier.",
+      "approve": "Approuver et programmer",
       "deliveryLimit": "Cette décision concerne uniquement l’envoi affiché. Aucun réseau social réel n’est contacté dans ce bac à sable.",
-      "authorizationFailed": "La décision n’a pas été confirmée. Relisez l’état avant de poursuivre."
+      "authorizationFailed": "La décision n’a pas été confirmée. Relisez l’état avant de poursuivre.",
+      "collective": "Publication collective · Commanditaires"
     },
     "fixture": {
       "toggle": "Préparer une fiche de démonstration",
@@ -327,22 +343,22 @@
       "confirmedDeliveries": "Diffusions simulées confirmées",
       "summary": "Parcours et reçus",
       "title": "Diffusion simulée",
-      "amount": "15 CAD",
+      "amount": "{{amount}} CAD",
       "facebook": "Facebook OpenG7",
       "linkedin": "LinkedIn OpenG7",
-      "scope": "Cette commandite texte prévoit un envoi individuel par réseau. Elle exclut les publications collectives et l’affichage sur le site.",
-      "requirements": "Pour lancer cet essai, utilisez le compte propriétaire dans le bac à sable Preflight (yarn 6) et créez une commandite de 15 CAD avec consentement public.",
+      "scope": "Le guide suit les prestations de cette commande. Les envois sociaux sont simulés. La fiche Web demande une décision distincte.",
+      "requirements": "Le guide nécessite une commandite texte confirmée, le consentement public et une session propriétaire dans le bac à sable Preflight (yarn 6).",
       "automation": "Préparation automatique",
       "slotsReady": "Créneaux déjà proposés",
-      "reuseSlots": "Cohere a déjà proposé les horaires de Facebook et LinkedIn. Le guide reprend le dossier sans relancer Cohere.",
-      "remainingDecisions": "Terminez les validations en attente, puis autorisez chaque envoi simulé.",
+      "reuseSlots": "Cohere a déjà proposé les créneaux de cette commande. Le guide reprend le dossier sans relancer Cohere.",
+      "remainingDecisions": "Terminez les validations en attente. « Tout approuver » autorise les diffusions simulées aux horaires proposés.",
       "confirmReuse": "J’autorise la poursuite de la simulation.",
       "reuseNotice": "Demander un autre créneau peut entraîner un nouvel appel facturable.",
       "continue": "Continuer la simulation",
       "prepareCohere": "Le guide complète la fiche fictive si nécessaire et réutilise les propositions disponibles. Preflight peut solliciter Cohere pour préparer les textes et les créneaux manquants.",
       "prepareMock": "Le guide remplit la fiche fictive, simule les propositions de l’IA, vérifie les destinations et active la préparation et la diffusion simulées.",
       "review": "Vos validations",
-      "decisions": "Vous vérifiez la fiche, adoptez les textes, confirmez les créneaux et autorisez chaque envoi.",
+      "decisions": "Vérifiez la fiche et les textes. Dans le calendrier, « Tout approuver » autorise les diffusions simulées aux horaires proposés.",
       "confirmCohere": "J’autorise ce scénario et, si nécessaire, de nouveaux appels à Cohere.",
       "cost": "Les nouveaux appels peuvent être facturés.",
       "confirm": "J’autorise le guide à exécuter ce scénario dans le bac à sable.",
@@ -359,10 +375,11 @@
         "payment": "Confirmation du paiement fictif",
         "profile": "Préparation de la fiche",
         "review": "Vérification du dossier",
-        "preflight": "Adoption des textes Preflight",
+        "preflight": "Validation des textes",
         "schedule": "Confirmation des créneaux",
         "authorization": "Autorisation des envois",
-        "delivery": "Diffusion simulée sur les deux réseaux"
+        "delivery": "Diffusions simulées confirmées",
+        "website": "Preuve de la présentation Web"
       },
       "phases": {
         "idle": "Le guide vérifie les informations du dossier.",
@@ -371,16 +388,19 @@
         "preparing": "Preflight prépare les textes. Aucune diffusion n’est autorisée à cette étape.",
         "adoption": "Comparez les versions pour le site, Facebook et LinkedIn avant de les adopter.",
         "calendar_waiting": "Le guide attend les propositions du Calendrier AI. Vous confirmerez ensuite les créneaux.",
-        "calendar": "Vérifiez les dates proposées. La réservation des créneaux et l’autorisation des envois sont deux étapes distinctes.",
+        "calendar": "« Tout approuver » autorise les diffusions simulées aux horaires proposés. Une réservation individuelle reste à autoriser séparément.",
         "scheduling": "Le moteur prépare les envois simulés aux horaires confirmés.",
-        "authorization": "Vérifiez le texte, la destination et l’heure de cet envoi. Chaque envoi nécessite votre autorisation.",
+        "authorization": "Vérifiez le texte final, la destination et le créneau, puis choisissez « Approuver et programmer » pour cet envoi.",
         "sending": "Le moteur attend les horaires prévus et les reçus de diffusion simulée.",
-        "complete": "Les deux envois individuels simulés sont confirmés. Ce résultat concerne uniquement cet essai.",
+        "complete": "Toutes les étapes de cet essai sont confirmées. Le bilan distingue les reçus simulés des preuves de livraison réelle.",
         "paused": "Pour reprendre, confirmez le scénario ci-dessus. Le guide vérifiera à nouveau le dossier.",
         "uncertain": "Le guide a suspendu les demandes. Vérifiez le reçu et le dossier avant de reprendre.",
-        "unavailable": "Vérifiez la connexion, les droits et la configuration du bac à sable. Les résultats précédents sont masqués."
+        "unavailable": "Vérifiez la connexion, les droits et la configuration du bac à sable. Les résultats précédents sont masqués.",
+        "grouping": "Une publication collective attend des commanditaires compatibles. Les autres envois autorisés suivent leur horaire.",
+        "website": "Vérifiez la visibilité de la fiche et la durée convenue. Le guide attend la preuve de la prestation Web."
       },
       "deliveryStates": {
+        "missingReceipt": "Reçu de simulation en attente",
         "draft": "À autoriser",
         "approved": "Autorisé",
         "publishing": "Envoi en cours",
@@ -406,8 +426,11 @@
         "complete": "Simulation terminée",
         "paused": "Guide en pause",
         "uncertain": "Résultat à vérifier",
-        "unavailable": "Suivi indisponible"
-      }
+        "unavailable": "Suivi indisponible",
+        "grouping": "En attente de regroupement",
+        "website": "Présentation Web à vérifier"
+      },
+      "seeService": "Voir la prestation"
     },
     "trackingTitle": "Simulation · traitement guidé",
     "lastObserved": "Dernier relevé :",

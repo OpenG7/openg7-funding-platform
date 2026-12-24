@@ -42,8 +42,9 @@
       [sandboxProvider]="sandboxProvider()"
       [motors]="chainMotors()"
       [showPreflightLink]="false"
-      (changed)="tracking.workshop.set($event)"
+      (changed)="tracking.workshop.set($event); approvalsChanged.emit()"
     >
+      <ng-content />
       @if (monitor.agreementState === 'ready') {
         <div class="production-machine" [attr.data-active]="productionActive()">
           @if (monitor.total > 1 && approvalItems().length) {
@@ -94,7 +95,11 @@
                   @let row = card.row;
                   @let serviceReview = batch.previews().get(row.obligation.id);
                   @let status =
-                    !card.timing && batch.readyIds().has(row.obligation.id)
+                    !card.grouping &&
+                    !card.receipt &&
+                    !card.visibleWebsite &&
+                    !card.timing &&
+                    batch.readyIds().has(row.obligation.id)
                       ? t('review.ready')
                       : card.status;
                   <div class="service-card">
@@ -344,7 +349,9 @@
                   [receipt]="batch.preview()"
                   [checking]="batch.checking()"
                   [failed]="batch.failed().has(selectedId())"
-                  [blocked]="suspended() || mediaBusy() || batch.busy()"
+                  [blocked]="
+                    suspended() || mediaBusy() || batch.busy() || websiteBusy()
+                  "
                   [approvalError]="!!batch.error()"
                   [media]="media"
                   [photos]="item.photos"
@@ -355,6 +362,61 @@
                   (refresh)="reviewChanged()"
                   (changed)="reviewChanged()"
                 />
+                @if (website(); as site) {
+                  <div
+                    class="website-visibility"
+                    [class.website-visible]="site.visible"
+                    data-og7="sandbox-website-visibility"
+                  >
+                    <div class="review-identity">
+                      <openg7-admin-icon
+                        [name]="site.visible ? 'check' : 'globe'"
+                      />
+                      <div>
+                        <strong>{{ t('websiteVisibility') }}</strong>
+                        <span
+                          role="status"
+                          aria-atomic="true"
+                          id="sandbox-website-status"
+                          >{{ websiteStatus() }}</span
+                        >
+                      </div>
+                    </div>
+                    @if (site.visible) {
+                      <a
+                        class="admin-button"
+                        routerLink="/commanditaires"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >{{ siteLabel('view') }}
+                        <openg7-admin-icon name="external"
+                      /></a>
+                    } @else if (websiteError() || !site.version) {
+                      <button
+                        type="button"
+                        class="admin-button"
+                        data-og7="sandbox-website-reload"
+                        [disabled]="locked() || tracking.loading()"
+                        (click)="refreshWebsite()"
+                      >
+                        {{ t('webSettings.refresh') }}
+                      </button>
+                    } @else if (websiteWritable()) {
+                      <button
+                        type="button"
+                        class="admin-button admin-button--primary"
+                        data-og7="sandbox-website-publish"
+                        aria-describedby="sandbox-website-status"
+                        [disabled]="!canPublishWebsite()"
+                        (click)="publishWebsite()"
+                      >
+                        {{
+                          websiteBusy() ? websiteStatus() : siteLabel('publish')
+                        }}
+                      </button>
+                    }
+                  </div>
+                }
               }
             </section>
           }
@@ -431,4 +493,87 @@
       {{ t('openWorkshop') }} <openg7-admin-icon name="arrow" />
     </button>
   </footer>
+  @if (report(); as summary) {
+    <details
+      class="order-report"
+      [open]="summary.final"
+      data-og7="sandbox-order-report"
+    >
+      <summary>
+        <span>{{ t('report.title') }} · {{ reference() }}</span>
+        <strong>{{ t('report.rate', { percent: summary.percent }) }}</strong>
+      </summary>
+      @if (summary.simulated) {
+        <p>{{ t('report.mock', { count: summary.simulated }) }}</p>
+      }
+      <ul>
+        @for (card of cards(); track card.row.obligation.id) {
+          <li [attr.data-og7-id]="card.row.obligation.id">
+            <div>
+              <strong>{{ channel(card.row) }}</strong>
+              <span
+                >{{ format(card.row) }} ·
+                {{
+                  m('passage', {
+                    number: card.row.obligation.ordinal,
+                    count: card.row.occurrenceCount
+                  })
+                }}</span
+              >
+            </div>
+            <div>
+              @if (card.row.evidence; as proof) {
+                <strong class="verified">{{ t('report.confirmed') }}</strong>
+                <span
+                  >{{ t('report.proof') }} <code>{{ proof.id }}</code></span
+                >
+              } @else if (card.incident) {
+                <strong class="incident">{{ t('report.incident') }}</strong>
+              } @else if (card.receipt) {
+                <strong>{{ t('simulated') }}</strong>
+                <span
+                  >{{ t('report.receipt') }}
+                  <code>{{ card.receipt }}</code></span
+                >
+              } @else {
+                <strong>{{ card.status }}</strong>
+              }
+              @if (card.timing; as timing) {
+                <time [attr.datetime]="timing.at"
+                  >{{ timing.label }} · {{ timing.date }} ·
+                  {{ timing.time }}</time
+                >
+              }
+            </div>
+            @if (card.publicUrl; as url) {
+              <a
+                [href]="url"
+                target="_blank"
+                rel="noopener noreferrer"
+                [attr.aria-label]="m('publicLink') + ' · ' + label(card.row)"
+                >{{ m('publicLink') }}</a
+              >
+            } @else if (card.visibleWebsite) {
+              <a
+                routerLink="/commanditaires"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ siteLabel('view') }}</a
+              >
+            } @else if (!card.row.evidence && !card.receipt) {
+              <button
+                type="button"
+                class="admin-button"
+                [disabled]="locked()"
+                [attr.aria-label]="t('report.view') + ' · ' + label(card.row)"
+                (click)="focusService(card.row.obligation.id)"
+              >
+                {{ t('report.view') }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </details>
+  }
 </section>

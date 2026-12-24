@@ -2,11 +2,16 @@ import {
   matchesSandboxAi,
   type CalendarAiObligationState,
   type EngineRoomSnapshot,
+  type PublicationDelivery,
   type PublicationWorkshopState,
   type SandboxAiProvider
 } from '@openg7/funding-core';
 
 import type { PublicationMonitorRow } from '../../models/admin-sponsorship-publication-monitor.js';
+import {
+  matchesSandboxCalendarVersion,
+  matchesSandboxDelivery
+} from '../../models/sandbox-order.js';
 import type { PublicationChainMotors } from '../admin-sponsors/admin-publication-chain.component.js';
 
 import { heartbeatState } from './engine-room-view.js';
@@ -47,8 +52,7 @@ export function calendarMotorState(
     if (
       !job ||
       job.contributionId !== workshop.contributionId ||
-      (job.sourceVersion != null &&
-        job.sourceVersion !== workshop.sourceVersion) ||
+      !matchesSandboxCalendarVersion(passage, workshop) ||
       passage.state === 'obsolete' ||
       !matchesCalendarProvider(provider, passage)
     )
@@ -78,13 +82,15 @@ export function calendarMotorState(
 export function publicationsMotorState(
   snapshot: EngineRoomSnapshot,
   rows: readonly PublicationMonitorRow[],
-  now: number
-): MotorState {
+  now: number,
+  deliveries: ReadonlyMap<string, PublicationDelivery> | null
+): PublicationChainMotors['publications'] {
   const { available, partial, workerEnabled } = snapshot.publications;
   if (!available || partial || workerEnabled === null) return 'unknown';
   if (!workerEnabled) return 'off';
   const social = rows.filter(
-    ({ obligation }) => obligation.channel !== 'website'
+    ({ obligation }) =>
+      obligation.channel !== 'website' && obligation.state !== 'adjusted'
   );
   if (!social.length) return 'unknown';
   if (
@@ -96,9 +102,7 @@ export function publicationsMotorState(
     return 'error';
   if (
     social.some(
-      ({ status, publication, workflow }) =>
-        status === 'collective_review' ||
-        publication?.status === 'pending_review' ||
+      ({ publication, workflow }) =>
         workflow?.state === 'uncertain' ||
         ['blocked', 'uncertain', 'rejected'].includes(
           publication?.deliveryStatus ?? ''
@@ -124,10 +128,56 @@ export function publicationsMotorState(
       )
   )
     return 'off';
-  if (social.some(({ status }) => status === 'publishing')) return 'running';
-  return social.some(
-    ({ status }) => status === 'delivered' || status === 'simulated'
-  )
+  // The guide can receive the delivery before the dossier refresh catches up.
+  // Match the exact passage, including the batch for repeated destinations.
+  const states = social.map(
+    ({ obligation, publication, calendar, status, workflow, evidence }) => {
+      if (evidence) return 'completed';
+      const candidate = deliveries?.get(obligation.id);
+      const job =
+        candidate &&
+        calendar &&
+        publication?.deliveryMode !== 'live' &&
+        (!publication?.deliveryId || publication.deliveryId === candidate.id) &&
+        matchesSandboxDelivery(candidate, obligation, calendar)
+          ? candidate
+          : null;
+      if (status === 'publishing' || job?.status === 'publishing')
+        return 'running';
+      if (job?.status === 'published' && job.externalPostId?.trim())
+        return 'completed';
+      if (status === 'simulated') return 'verified';
+      if (
+        workflow?.state === 'blocked' ||
+        publication?.feedPaused ||
+        publication?.workerEnabled === false
+      )
+        return 'attention';
+      if (
+        job?.status === 'approved' ||
+        (publication?.deliveryId &&
+          publication.deliveryMode === 'mock' &&
+          publication.deliveryStatus === 'approved' &&
+          publication.scheduledAt &&
+          !['cancelled', 'rejected'].includes(publication.status))
+      )
+        return 'scheduled';
+      if (job?.status === 'draft' || publication?.deliveryStatus === 'draft')
+        return 'awaitingApproval';
+      if (
+        status === 'collective_review' ||
+        publication?.status === 'pending_review'
+      )
+        return 'attention';
+      return 'unknown';
+    }
+  );
+  if (states.includes('running')) return 'running';
+  if (states.every((state) => state === 'completed')) return 'completed';
+  if (states.includes('scheduled')) return 'scheduled';
+  if (states.includes('awaitingApproval')) return 'awaitingApproval';
+  if (states.includes('attention')) return 'attention';
+  return states.includes('verified') || states.includes('completed')
     ? 'verified'
     : 'unknown';
 }

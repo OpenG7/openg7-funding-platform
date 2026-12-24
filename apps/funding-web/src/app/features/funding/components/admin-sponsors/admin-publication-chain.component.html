@@ -9,7 +9,7 @@
             <openg7-engine-motor
               [attr.data-og7]="'chain-' + stage.id + '-motor'"
               [symbol]="stage.symbol"
-              [state]="state"
+              [state]="motorAppearance(state)"
             />
           }
           <span>
@@ -28,7 +28,9 @@
                 t(
                   stage.id === 'preflight' && prepared()
                     ? 'prepared'
-                    : stage.caption
+                    : stage.id === 'publications' && sandboxDispatch()
+                      ? 'sandboxAuthority'
+                      : stage.caption
                 )
               }}
             }

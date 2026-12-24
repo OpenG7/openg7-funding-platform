@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import type {
   AdminPreflightWorkSession,
   AdminPreflightWorkSessionCheckpoint,
+  AdminSponsorshipProgress,
   CalendarAiObservation,
   CalendarAiProvenance,
   SponsorshipProgressPublication,
@@ -100,6 +101,7 @@ async function fixture(
     };
     controls?: boolean;
     consent?: boolean;
+    website?: AdminSponsorshipProgress['website'];
     role?: 'owner' | 'operator' | 'reader';
   } = {}
 ) {
@@ -191,6 +193,7 @@ async function fixture(
   const state = {
     version: 1,
     count: 5,
+    webDelivered: false,
     complete: false,
     denied: false,
     unavailable: false,
@@ -212,6 +215,8 @@ async function fixture(
     held: !machine.controls,
     summary: 'Synthetic initial summary'
   };
+  const fulfilled = (id: string) =>
+    state.complete || (state.webDelivered && id === ids[4]);
   const obligations = () =>
     ids.slice(0, state.count).map((id, index) => ({
       id,
@@ -221,12 +226,13 @@ async function fixture(
       channel: channels[index],
       target: 'openg7',
       ordinal: machine.laterPassage && index === 3 ? 2 : 1,
-      state: state.complete ? 'fulfilled' : 'pending',
+      state: fulfilled(id) ? 'fulfilled' : 'pending',
       version: 1,
       blockedReason: null,
+      minimumParticipants: formats[index] === 'collective_text' ? 2 : 1,
       format:
         machine.gallery && index === 2 ? 'image_collection' : formats[index],
-      fulfilmentEvidenceId: state.complete ? 'proof-' + id : null
+      fulfilmentEvidenceId: fulfilled(id) ? 'proof-' + id : null
     }));
   const progress = () => ({
     contributionId: engineSponsorId,
@@ -240,7 +246,7 @@ async function fixture(
       machine.controls || machine.skipSponsorReview
         ? 'pending_review'
         : 'approved',
-    website: {
+    website: machine.website ?? {
       visible: !state.held,
       held: state.held,
       version: state.held ? 'v2' : 'v1',
@@ -296,30 +302,33 @@ async function fixture(
         ordinal: o.ordinal,
         state: state.complete ? 'complete' : 'action_required',
         responsibility: state.complete ? 'none' : 'admin',
-        reason: 'publication_preparation_required',
+        reason:
+          o.channel === 'website' && machine.website
+            ? 'website_publication_required'
+            : 'publication_preparation_required',
         deliveryId: null,
         scheduledAt: null,
         ...state.workflow.get(o.id)
       }))
     },
-    qualifiedFulfilmentEvidenceIds: state.complete
-      ? obligations().map((o) => 'proof-' + o.id)
-      : [],
-    fulfilmentEvidence: state.complete
-      ? obligations().map((o) => ({
-          id: 'proof-' + o.id,
-          obligationId: o.id,
-          deliveryId: null,
-          channel: o.channel,
-          target: o.target,
-          provenance:
-            o.channel === 'website' ? 'website_verified' : 'provider_verified',
-          deliveredAt: '2026-12-05T12:00:00Z',
-          externalPostUrl: state.proofUrls.get(o.id) ?? null,
-          visibility: 'visible',
-          visibilityObservedAt: '2026-12-05T12:00:00Z'
-        }))
-      : [],
+    qualifiedFulfilmentEvidenceIds: obligations()
+      .filter((o) => fulfilled(o.id))
+      .map((o) => 'proof-' + o.id),
+    fulfilmentEvidence: obligations()
+      .filter((o) => fulfilled(o.id))
+      .map((o) => ({
+        id: 'proof-' + o.id,
+        obligationId: o.id,
+        deliveryId: null,
+        channel: o.channel,
+        target: o.target,
+        provenance:
+          o.channel === 'website' ? 'website_verified' : 'provider_verified',
+        deliveredAt: '2026-12-05T12:00:00Z',
+        externalPostUrl: state.proofUrls.get(o.id) ?? null,
+        visibility: 'visible',
+        visibilityObservedAt: '2026-12-05T12:00:00Z'
+      })),
     refund: {
       workflow: 'none',
       state: 'not_required',
@@ -934,6 +943,307 @@ async function missingDraft(
 }
 
 export function registerSandboxPublicationShortcutsTests() {
+  const privateSite = () => ({
+    visible: false,
+    held: true,
+    version: 'site-v2',
+    canPublish: true,
+    blockers: [] as string[]
+  });
+  for (const [locale, width] of [
+    ['fr-CA', 1440],
+    ['en', 390]
+  ] as const) {
+    test(`Turbine website publishes only the confirmed profile from the selected card · ${locale}`, async ({
+      page
+    }, info) => {
+      const website = privateSite();
+      const { panel, writes } = await fixture(page, locale, width, {
+        website,
+        proposalReview: { web: 'prepared', requests: new Map() }
+      });
+      const url = page.url();
+      const cards = panel.locator('[data-og7="sandbox-publication-shortcut"]');
+      const bar = panel.locator('[data-og7="sandbox-website-visibility"]');
+      const publish = bar.locator('[data-og7="sandbox-website-publish"]');
+      const confirm = page.locator('[data-og7="confirm-action"]');
+      await expect(bar).toHaveCount(0);
+      await cards.last().click();
+      await expect(publish).toHaveAccessibleName(
+        locale === 'en'
+          ? 'Publish profile on the website'
+          : 'Publier la fiche sur le site'
+      );
+      await expect(publish).toBeEnabled();
+      await expect(
+        panel.locator('[data-og7="sandbox-service-content"]')
+      ).toContainText(webBody);
+      await bar.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath('website-action.png') });
+      await publish.press('Enter');
+      await expect(confirm).toBeVisible();
+      await expect(
+        page.getByText('Synthetic publisher', { exact: true }).last()
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(publish).toBeFocused();
+      expect(writes).toEqual([]);
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => (release = resolve));
+      await page.route(
+        '**/api/admin/sponsorships/website-visibility',
+        async (route) => {
+          expect(route.request().postDataJSON()).toEqual({
+            contributionId: engineSponsorId,
+            expectedVersion: 'site-v2',
+            visible: true,
+            confirmed: true
+          });
+          await pending;
+          Object.assign(website, {
+            visible: true,
+            held: false,
+            version: 'site-v3'
+          });
+          await route.fulfill({ json: { updated: true } });
+        }
+      );
+      await publish.click();
+      expect(writes).toEqual([]);
+      await confirm.click();
+      await expect.poll(() => writes.length).toBe(1);
+      await expect(publish).toBeDisabled();
+      await expect(cards.first()).toBeDisabled();
+      await expect(
+        panel.locator('[data-og7="sandbox-publication-approve-all"]')
+      ).toBeDisabled();
+      release();
+      const visible = locale === 'en' ? 'Profile visible' : 'Fiche visible';
+      await expect(bar).toContainText(visible);
+      await expect(cards.last()).toContainText(visible);
+      await expect(publish).toHaveCount(0);
+      await expect(bar.getByRole('link')).toHaveAttribute(
+        'href',
+        '/commanditaires'
+      );
+      expect(page.url()).toBe(url);
+      expect(writes).toHaveLength(1);
+    });
+  }
+
+  for (const changed of [false, true]) {
+    test(`Turbine website confirmation during a background read · ${changed ? 'changed version' : 'same version'}`, async ({
+      page
+    }) => {
+      const website = privateSite();
+      const { panel, writes, state } = await fixture(page, 'fr-CA', 1440, {
+        website,
+        controls: true,
+        consent: true
+      });
+      const card = panel
+        .locator('[data-og7="sandbox-publication-shortcut"]')
+        .last();
+      await card.click();
+      const bar = panel.locator('[data-og7="sandbox-website-visibility"]');
+      const publish = bar.locator('[data-og7="sandbox-website-publish"]');
+      await publish.click();
+      const confirm = page.locator('[data-og7="confirm-action"]');
+      await expect(confirm).toBeVisible();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route(
+        '**/api/admin/sponsorships/progress?*',
+        async (route) => {
+          await gate;
+          if (changed) website.version = 'site-v3';
+          await route.fallback();
+        },
+        { times: 1 }
+      );
+      await page.route(
+        '**/api/admin/sponsorships/website-visibility',
+        async (route) => {
+          expect(route.request().postDataJSON().expectedVersion).toBe(
+            'site-v2'
+          );
+          Object.assign(website, {
+            visible: true,
+            held: false,
+            version: 'site-v4'
+          });
+          state.webDelivered = true;
+          state.workflow.set(ids[4], {
+            state: 'complete',
+            responsibility: 'none',
+            reason: 'publication_done'
+          });
+          await route.fulfill({
+            json: { outcome: 'updated', code: 'WEBSITE_VISIBILITY_UPDATED' }
+          });
+        }
+      );
+      try {
+        await expect(panel).toHaveAttribute('aria-busy', 'true', {
+          timeout: 10000
+        });
+        await confirm.click();
+        await expect(confirm).toHaveCount(0);
+        await expect(bar).toContainText('Vérification de la fiche');
+        expect(writes).toHaveLength(0);
+      } finally {
+        release();
+      }
+      if (changed) {
+        await expect(bar).toContainText('Le dossier a changé');
+        await expect(
+          bar.locator('[data-og7="sandbox-website-reload"]')
+        ).toBeVisible();
+        expect(writes).toHaveLength(0);
+      } else {
+        await expect(card).toContainText('Livrée');
+        await expect(panel.locator('progress')).toHaveAttribute('value', '1');
+        await expect(bar).toContainText(
+          'Fiche visible dans l’annuaire du bac à sable'
+        );
+        await expect(bar.getByRole('link')).toHaveAttribute(
+          'href',
+          '/commanditaires'
+        );
+        await expect(publish).toHaveCount(0);
+        expect(writes).toHaveLength(1);
+      }
+    });
+  }
+  test('Turbine website explains unmet consent and sponsor review without bypassing either', async ({
+    page
+  }) => {
+    const { panel, writes } = await fixture(page, 'fr-CA', 390, {
+      website: {
+        ...privateSite(),
+        canPublish: false,
+        blockers: ['consent', 'review']
+      },
+      consent: false,
+      skipSponsorReview: true
+    });
+    await panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .last()
+      .click();
+    const bar = panel.locator('[data-og7="sandbox-website-visibility"]');
+    await expect(bar).toContainText('Le consentement public est manquant.');
+    await expect(bar).toContainText('La revue du commanditaire est attendue.');
+    await expect(bar.getByRole('button')).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
+
+  test('Turbine website keeps readers in consultation mode', async ({
+    page
+  }) => {
+    const { panel, writes } = await fixture(page, 'en', 1440, {
+      controls: true,
+      role: 'reader',
+      website: privateSite(),
+      consent: true
+    });
+    await panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .last()
+      .click();
+    await expect(
+      panel.locator('[data-og7="sandbox-website-visibility"]')
+    ).toContainText('Your role only allows viewing this profile.');
+    await expect(
+      panel.locator('[data-og7="sandbox-website-publish"]')
+    ).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test('Turbine website keeps private approval separate and waits for confirmed visibility', async ({
+    page
+  }) => {
+    const website = privateSite();
+    const { panel, state, writes } = await fixture(page, 'fr-CA', 1440, {
+      website
+    });
+    state.drafts = ids.map(() => webBody);
+    state.approvedServices.add(ids[4]);
+    await page.locator('[data-og7="simulation-refresh"]').click();
+    const card = panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .last();
+    await card.click();
+    const review = panel.locator('[data-og7="sandbox-service-review"]');
+    await expect(review).toContainText('Prestation approuvée');
+    await expect(
+      review.locator('[data-og7="sandbox-publication-approve"]')
+    ).toHaveCount(0);
+    await expect(card).toContainText('Visibilité à autoriser');
+    await page.route('**/api/admin/sponsorships/website-visibility', (route) =>
+      route.fulfill({ json: { updated: true } })
+    );
+    await review.locator('[data-og7="sandbox-website-publish"]').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(
+      review.locator('[data-og7="sandbox-website-reload"]')
+    ).toBeVisible();
+    await expect(review).not.toContainText('Fiche visible');
+    expect(writes).toHaveLength(1);
+  });
+
+  test('Turbine website stops after a server permission denial', async ({
+    page
+  }) => {
+    const { panel, writes } = await fixture(page, 'en', 1440, {
+      website: privateSite()
+    });
+    await page.route('**/api/admin/sponsorships/website-visibility', (route) =>
+      route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } })
+    );
+    await panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .last()
+      .click();
+    await panel.locator('[data-og7="sandbox-website-publish"]').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(
+      panel.locator('[data-og7="sandbox-approvals-error"]')
+    ).toBeVisible();
+    await expect(
+      panel.locator('[data-og7="sandbox-publication-shortcut"]')
+    ).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+  });
+
+  test('Turbine website reconciles a conflict before allowing another confirmation', async ({
+    page
+  }) => {
+    const website = privateSite();
+    const { panel, writes } = await fixture(page, 'fr-CA', 1440, { website });
+    await page.route('**/api/admin/sponsorships/website-visibility', (route) =>
+      route.fulfill({
+        status: 409,
+        json: { code: 'WEBSITE_VISIBILITY_CONFLICT' }
+      })
+    );
+    await panel
+      .locator('[data-og7="sandbox-publication-shortcut"]')
+      .last()
+      .click();
+    const bar = panel.locator('[data-og7="sandbox-website-visibility"]');
+    await bar.getByRole('button').click();
+    await page.locator('[data-og7="confirm-action"]').click();
+    await expect(bar).toContainText('Le dossier a changé');
+    await expect(
+      bar.locator('[data-og7="sandbox-website-publish"]')
+    ).toHaveCount(0);
+    Object.assign(website, { visible: true, held: false, version: 'site-v3' });
+    await bar.locator('[data-og7="sandbox-website-reload"]').click();
+    await expect(bar).toContainText('Fiche visible');
+    expect(writes).toHaveLength(1);
+  });
+
   for (const batch of [false, true]) {
     test(`Turbine carousel keeps collective and individual Facebook text independent · ${batch ? 'batch' : 'single'}`, async ({
       page
@@ -3250,6 +3560,12 @@ export function registerSandboxPublicationShortcutsTests() {
     await refresh.click();
     await expect(timing).toContainText('Créneau confirmé');
     await expect(timing.locator('time')).toHaveAttribute('datetime', reserved);
+    await expect(status).toHaveText('En attente de regroupement');
+    const summary = panel.locator('[data-og7="sandbox-order-report"]');
+    await expect(summary).toContainText('0 % de prestations livrées');
+    await expect(summary.locator('li').first()).toContainText(
+      'En attente de regroupement'
+    );
     await expect(first).toHaveAttribute('data-authorized', 'false');
     const draft: SponsorshipProgressPublication = {
       id: 'draft',
@@ -3331,6 +3647,9 @@ export function registerSandboxPublicationShortcutsTests() {
     });
     await refresh.click();
     await expect(status).toHaveText('Programmée');
+    await expect(summary.locator('li').nth(2)).toContainText(
+      'Incident de diffusion'
+    );
     await expect(first).toHaveAttribute('data-authorized', 'true');
     const excerpt = first.locator('[data-og7="sandbox-publication-preview"]');
     await expect(excerpt).toContainText('Aperçu du brouillon');
@@ -3376,6 +3695,17 @@ export function registerSandboxPublicationShortcutsTests() {
     await expect(link).toHaveCount(1);
     await expect(link).toHaveAttribute('href', 'https://example.org/verified');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const report = panel.locator('[data-og7="sandbox-order-report"]');
+    await expect(report).toHaveAttribute('open', '');
+    await expect(report).toContainText('100 % de prestations livrées');
+    await expect(report.locator('li')).toHaveCount(5);
+    await expect(report.locator('code')).toHaveCount(5);
+    await expect(report.locator('a')).toHaveCount(1);
+    await expect(report.locator('a')).toHaveAttribute(
+      'href',
+      'https://example.org/verified'
+    );
+    await report.screenshot({ path: info.outputPath('order-report.png') });
     await first.focus();
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
@@ -3549,6 +3879,38 @@ export function registerSandboxPublicationShortcutsTests() {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(blades).toHaveCSS('animation-duration', '8s');
     const refresh = page.locator('[data-og7="simulation-refresh"]');
+    const publicationRotor = publications.locator('[data-og7="motor-rotor"]');
+    const delivery: SponsorshipProgressPublication = {
+      id: 'draft-simulation',
+      deliveryId: 'delivery-simulation',
+      obligationId: ids[1],
+      channel: 'facebook',
+      target: 'openg7',
+      status: 'draft',
+      deliveryMode: 'mock',
+      deliveryStatus: 'draft',
+      batchStatus: null,
+      slotStatus: null,
+      scheduledAt: '2030-03-11T16:00:00Z',
+      publishedAt: null
+    };
+    state.publications = [delivery];
+    await refresh.click();
+    await expect(publications).toHaveAttribute('data-state', 'attention');
+    await expect(publicationRotor).toHaveCSS('animation-name', 'none');
+    state.publications = [{ ...delivery, deliveryStatus: 'approved' }];
+    await refresh.click();
+    await expect(publications).toHaveAttribute('data-state', 'verified');
+    await expect(publicationRotor).toHaveCSS('animation-duration', '8s');
+    await expect(
+      panel.getByText('Envoi programmé', { exact: true })
+    ).toBeVisible();
+    state.publications = [
+      { ...delivery, deliveryStatus: 'approved', feedPaused: true }
+    ];
+    await refresh.click();
+    await expect(publications).toHaveAttribute('data-state', 'attention');
+    state.publications = [];
     const job = machine.calendar.jobs[0];
     machine.calendar = {
       ...machine.calendar,
@@ -3753,11 +4115,23 @@ export function registerSandboxPublicationShortcutsTests() {
           panel.locator('[data-og7="sandbox-publication-link"]')
         ).toHaveCount(0);
         await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+        const report = panel.locator('[data-og7="sandbox-order-report"]');
+        await expect(report.locator('summary')).toContainText(
+          locale === 'en' ? '0%' : '0 %'
+        );
+        await expect(report.locator('code,a')).toHaveCount(0);
         state.complete = true;
         await page.locator('[data-og7="simulation-refresh"]').click();
         await expect(panel.locator('progress')).toHaveAttribute('value', '5');
         await expect(cards).toHaveCount(5);
         await expect(cards.nth(0)).toHaveAttribute('data-state', 'delivered');
+        await expect(report.locator('li')).toHaveCount(5);
+        await expect(report.locator('code').first()).toHaveText(
+          'proof-' + ids[0]
+        );
+        expect(
+          await report.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
         await expect
           .poll(() =>
             cards.nth(0).evaluate((el) => el.getBoundingClientRect().height)

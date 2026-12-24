@@ -59,6 +59,7 @@ figcaption {
   white-space: pre-wrap;
   line-height: 1.6;
 }
+.delivery-header,
 .delivery-meta {
   display: flex;
   flex-wrap: wrap;
@@ -71,19 +72,34 @@ figcaption {
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
 }
-.confirmation {
+.delivery-review {
   display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  margin-block: 1rem;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+.delivery-review > div:first-child {
+  flex: 3 1 26rem;
+  min-width: 0;
+}
+.schedule {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.65rem;
+  background: var(--admin-panel);
+}
+.schedule time {
+  display: block;
+  color: #7ce6f6;
+  font-weight: 700;
+  margin-top: 0.3rem;
   line-height: 1.5;
 }
-input {
-  flex: 0 0 auto;
-  margin-top: 0.25rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: #ffcf66;
+.schedule .limit {
+  margin: 0;
 }
 .admin-button {
   max-width: 100%;

@@ -921,6 +921,7 @@ export function registerPublicationChainTests() {
           new Set(confirmations.map((request) => request.requestId)).size
         ).toBe(2);
         for (const request of confirmations) {
+          expect(request).not.toHaveProperty('authorizeSandboxDispatch');
           expect(request).toMatchObject({
             confirmed: true,
             jobId: job.id,

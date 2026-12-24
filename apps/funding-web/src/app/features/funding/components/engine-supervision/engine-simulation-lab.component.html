@@ -18,7 +18,11 @@
       t(sandbox.journey() ? 'console.identity' : 'configuration.title')
     }}</small>
   </div>
-  @if (flow.bound() && activeControl() !== 'review') {
+  @if (
+    flow.bound() &&
+    activeControl() !== 'review' &&
+    flow.decisionPhase() !== 'authorization'
+  ) {
     <openg7-engine-sandbox-decision (openRequested)="openPublication($event)" />
   }
   <div class="simulation-workspace">
@@ -74,7 +78,9 @@
                 ></progress>
               }
               @if (
-                flow.bound() && (flow.active() || flow.phase() === 'complete')
+                flow.bound() &&
+                flow.deliveryGoal &&
+                (flow.active() || flow.phase() === 'complete')
               ) {
                 <small
                   class="simulation-receipts"
@@ -356,7 +362,7 @@
                               !!fixture()?.busy() ||
                               !!fixture()?.commandPending()
                             "
-                            (changed)="sandbox.refreshJourney()"
+                            (changed)="refreshAfterDecision()"
                             (busyChange)="mediaApprovalBusy.set($event)"
                           />
                         }
@@ -374,8 +380,12 @@
                       >
                       @if (step.id === 'publication') {
                         <openg7-engine-sandbox-publications
+                          [waitingGroup]="
+                            flow.bound() ? flow.waitingGroup() : null
+                          "
+                          [receipts]="flow.bound() ? flow.byPassage() : null"
                           (openRequested)="openPublication($event)"
-                          (approvalsChanged)="sandbox.refreshJourney()"
+                          (approvalsChanged)="refreshAfterDecision()"
                           [inventory]="mediaInventory()"
                           [mediaBusy]="
                             mediaApprovalBusy() ||
@@ -391,7 +401,19 @@
                           [contributionId]="journey.contributionId"
                           [reference]="journey.reference"
                           [refreshToken]="journey"
-                        />
+                        >
+                          @if (
+                            flow.decisionPhase() === 'authorization' &&
+                            activeControl() !== 'review'
+                          ) {
+                            <openg7-engine-sandbox-decision
+                              [disabled]="
+                                !!publications()?.approvalBusy() ||
+                                mediaApprovalBusy()
+                              "
+                            />
+                          }
+                        </openg7-engine-sandbox-publications>
                       }
                     }
                   </li>
@@ -410,6 +432,12 @@
           @if (journey.contributionType === 'sponsorship_interest') {
             <openg7-engine-sandbox-flow
               (openDecision)="decision()?.focus()"
+              (openService)="publications()?.focusService($event)"
+              [observedDossier]="
+                publications()?.tracking?.error()
+                  ? null
+                  : (publications()?.tracking?.progress() ?? null)
+              "
               [observedWorkshop]="
                 publications()?.tracking?.error()
                   ? null
@@ -544,7 +572,7 @@
                 flow.humanBusy() ||
                 !!controlReview()?.busy()
               "
-              (changed)="controlReview()?.load(); sandbox.refreshJourney()"
+              (changed)="controlReview()?.load(); refreshAfterDecision()"
               (busyChange)="controlMediaBusy.set($event)"
             />
           }
@@ -591,8 +619,11 @@
         [workshop]="publications()?.tracking?.workshop() ?? null"
         [dossier]="publications()?.tracking?.progress() ?? null"
         [provider]="sandbox.preflightProvider()"
-        (changed)="publications()?.tracking?.workshop?.set($event)"
-        (deliveryChanged)="sandbox.refreshJourney()"
+        (changed)="
+          publications()?.tracking?.workshop?.set($event);
+          refreshAfterDecision()
+        "
+        (deliveryChanged)="refreshAfterDecision()"
         (siblingRequested)="openSibling($event)"
         (workshopRequested)="openWorkshop()"
         (controlRequested)="openControl($event)"

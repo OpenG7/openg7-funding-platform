@@ -44,10 +44,12 @@
     [attr.aria-label]="t('title.' + stage)"
     [attr.aria-busy]="loading() || busy()"
   >
-    <header>
-      <span class="eyebrow">{{ t('eyebrow') }}</span>
-      <h3>{{ t('title.' + stage) }}</h3>
-      <p>{{ t('help.' + stage) }}</p>
+    <header [class.delivery-header]="stage === 'authorization'">
+      <div>
+        <span class="eyebrow">{{ t('eyebrow') }}</span>
+        <h3>{{ t('title.' + stage) }}</h3>
+        <p>{{ t('help.' + stage) }}</p>
+      </div>
       @if (stage !== 'adoption' && !error() && !uncertain()) {
         <button
           class="admin-button"
@@ -75,7 +77,9 @@
         {{ t('refresh') }}
       </button>
     }
-    @if (!loading() && !error()) {
+    @if (
+      !loading() && !error() && (stage !== 'authorization' || !uncertain())
+    ) {
       @if (stage === 'review') {
         @if (record(); as record) {
           <article class="preview" data-og7="sandbox-source-preview">
@@ -158,7 +162,7 @@
           [contributionId]="flow.checkpoint()!.contributionId"
           [state]="flow.workshop()"
           [sandboxProvider]="flow.sandbox.preflightProvider()"
-          [publicationFormat]="'individual_text'"
+          [obligationIds]="flow.scheduledIds()"
           (changed)="flow.workshop.set($event); flow.advance()"
         />
       } @else if (stage === 'adoption') {
@@ -183,48 +187,77 @@
       } @else if (stage === 'authorization') {
         @if (scheduling.delivery.selected(); as job) {
           <article
-            class="preview"
+            class="preview delivery-review"
             data-og7="sandbox-delivery-preview"
             [attr.data-delivery-id]="job.id"
           >
-            <div class="delivery-meta">
-              <h4>
-                {{ job.feedId.endsWith(':facebook') ? 'Facebook' : 'LinkedIn' }}
-                · OpenG7
-              </h4>
-              <span>{{ t('simulated') }}</span>
+            <div>
+              <div class="delivery-meta">
+                <h4>
+                  {{
+                    job.feedId.endsWith(':facebook') ? 'Facebook' : 'LinkedIn'
+                  }}
+                  · OpenG7
+                </h4>
+                <span>{{ t('simulated') }}</span>
+              </div>
+              <p class="message">{{ job.message }}</p>
+              @if (
+                job.mediaId &&
+                scheduling.delivery.previewExact() &&
+                scheduling.delivery.previewUrl()
+              ) {
+                <figure>
+                  <img
+                    [src]="scheduling.delivery.previewUrl()"
+                    [alt]="job.mediaAlt || ''"
+                  />
+                </figure>
+              }
             </div>
-            <p>
-              {{ t('scheduled') }}
-              <time [attr.datetime]="job.scheduledAt">{{
-                date(job.scheduledAt)
-              }}</time>
-            </p>
-            <p class="message">{{ job.message }}</p>
+            <div class="schedule">
+              <div>
+                <strong>{{ t('scheduled') }}</strong>
+                <time [attr.datetime]="job.scheduledAt">{{
+                  date(job.scheduledAt)
+                }}</time>
+                <p>
+                  @if (job.publicationFormat === 'collective_text') {
+                    {{ t('collective') }} · {{ job.sponsors.length }}
+                  } @else {
+                    {{ t('individual') }}
+                  }
+                </p>
+              </div>
+              @if (expired(job)) {
+                <p role="alert">{{ t('expired') }}</p>
+              } @else if (
+                scheduling.delivery.missingPresentation() || scheduling.error()
+              ) {
+                <p role="alert">{{ t('authorizationFailed') }}</p>
+              } @else if (
+                job.mediaId &&
+                (!scheduling.delivery.previewExact() ||
+                  !scheduling.delivery.previewUrl())
+              ) {
+                <p role="status">{{ t('mediaUnavailable') }}</p>
+              } @else {
+                @if (scheduling.delivery.pendingSponsors().length) {
+                  <p>{{ t('pendingSponsors') }}</p>
+                }
+                <button
+                  class="admin-button admin-button--primary"
+                  type="button"
+                  data-og7="sandbox-delivery-approve"
+                  [disabled]="!canAct() || job.status !== 'draft'"
+                  (click)="approve(job)"
+                >
+                  {{ t(busy() ? 'processing' : 'approve') }}
+                </button>
+              }
+              <p class="limit">{{ t('deliveryLimit') }}</p>
+            </div>
           </article>
-          @if (scheduling.error()) {
-            <p role="alert">{{ t('authorizationFailed') }}</p>
-          }
-          <label class="confirmation"
-            ><input
-              type="checkbox"
-              data-og7="sandbox-delivery-accept"
-              [checked]="confirmed()"
-              [disabled]="!canAct()"
-              (change)="accept($event)"
-            />
-            {{ t('confirm') }}</label
-          >
-          <button
-            class="admin-button admin-button--primary"
-            type="button"
-            data-og7="sandbox-delivery-approve"
-            [disabled]="!canAct() || !confirmed()"
-            (click)="approve()"
-          >
-            {{ t('approve') }}
-          </button>
-          <p class="limit">{{ t('deliveryLimit') }}</p>
         }
       }
     }

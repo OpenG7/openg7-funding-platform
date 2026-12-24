@@ -59,6 +59,24 @@ aperçu. Le reçu indique le prérequis à régler pour ce passage. Le champ
 `dossier.websitePreparationState` précise l’état de la préparation Web sans
 modifier la version à approuver. **Actualiser** relit la fiche et la file.
 
+Le carrousel propose séparément **Publier la fiche sur le site** pour la
+prestation Web sélectionnée. Il lit l’admissibilité et les blocages dans
+`dossier.website`. La confirmation partagée avec le dossier vérifie de nouveau
+la sélection, la session et la version de visibilité avant d’envoyer la décision
+à `/api/admin/sponsorships/website-visibility`. Si une actualisation a démarré
+pendant la confirmation, la turbine termine cette lecture avant de vérifier
+la version. Un changement de version interrompt l’envoi et affiche le conflit.
+La turbine relit la fiche après l’envoi et affiche le lien vers l’annuaire
+dès que le serveur confirme la visibilité.
+En cas de conflit ou de réponse incertaine, **Actualiser** relit le dossier
+sans renvoyer la décision. La visibilité ne prouve pas la fin d’affichage
+convenue et ne déclenche aucun envoi social.
+
+Le bandeau des approbations compte les décisions de revue vérifiées pour
+la dernière action. Le compteur de livraison utilise les preuves qualifiées
+du dossier. Quatre approbations peuvent donc coexister avec une seule
+prestation livrée lorsque seule la fiche Web possède sa preuve.
+
 Dans l’examen détaillé, **Utiliser dans les brouillons Funding** conserve sa
 portée distincte et demande de confirmer le transfert de la proposition complète.
 L’atelier complet reste accessible dans ce panneau.
@@ -126,7 +144,7 @@ Si un autre passage est prioritaire, l’atelier propose de l’examiner sans
 transférer les textes. Les contrôles du dossier, des médias et du consentement
 restent dans le panneau. Les paramètres Web permettent de masquer la fiche
 après confirmation puis de modifier son résumé privé. Le retour prévient
-de la perte de modifications locales. Aucune action ici ne rend la fiche publique.
+de la perte de modifications locales. La mise en ligne reste dans le carrousel.
 Depuis le convoyeur, l’atelier permet d’examiner chaque brouillon adopté.
 **Retour aux moteurs** ou Échap ramène à la carte ou au bouton d’origine après
 vérification des modifications en cours.
@@ -143,8 +161,11 @@ une rotation rapide (2 s par tour, voyant vert). La rotation lente (8 s, cyan)
 indique une activité vérifiée. Preflight utilise le relevé de son service.
 Calendrier AI exige un signal récent du relais et un créneau proposé ou réservé
 pour une prestation du dossier, avec la provenance IA attendue. La confirmation
-du créneau reste une action séparée. Publications croise la présence du worker
-avec une diffusion en cours ou terminée du dossier, y compris en simulation.
+du créneau reste une action séparée. Publications affiche en ambre un envoi
+à autoriser. Après autorisation, un envoi simulé programmé entraîne la rotation
+lente si le worker est actif. La rotation rapide correspond à une diffusion
+en cours. Le bilan confirme les diffusions quand chaque prestation sociale
+dispose d’un reçu simulé ou d’une preuve de livraison qualifiée.
 Un signal du relais ou du worker de plus de 45 secondes ne suffit plus à la
 rotation. L’état est réévalué avec l’horloge de la salle. Les turbines restent
 immobiles en cas d’arrêt, de données insuffisantes (gris), de blocage demandant
@@ -197,12 +218,26 @@ Le pourcentage correspond à `completed / total` (y compris les étapes sans act
 requise); il ne représente ni une durée ni un indicateur de santé des moteurs.
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
 au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
-anciens résultats jusqu’à une lecture réussie. Préparation et autorisation restent
-dans le guide, avec leurs confirmations humaines. Pour la commandite guidée,
-la décision du moment est présentée en haut de Simulation : fiche, adoption
-Preflight, puis un seul envoi à autoriser. Le parcours détaillé est replié pendant
-ces décisions. Le lien principal reste dans la fenêtre; les écrans propriétaires
-complets restent accessibles depuis les commandes secondaires.
+anciens résultats jusqu’à une lecture réussie. Pour la commandite guidée,
+la personne examine la fiche et valide les textes. Dans Simulation, **Tout approuver**
+sur les créneaux proposés autorise les diffusions simulées correspondantes.
+Une réservation individuelle conserve sa décision d’envoi séparée. Le parcours
+détaillé est replié pendant ces décisions. Les écrans propriétaires complets
+restent accessibles depuis les commandes secondaires.
+
+Le guide compare le montant en cents confirmé par l’API à celui du paiement
+et du dossier. Il dérive les passages de l’engagement actif, hors ajustements.
+Une réservation relie une obligation à son lot, son format, sa destination et
+son horaire. Le guide vérifie aussi la participation de la commandite, le
+nombre de participants distincts et la version de l’envoi à autoriser.
+Un collectif peut attendre son regroupement pendant qu’un autre passage
+avance. La présentation Web a sa propre décision et sa propre preuve.
+
+Le [bilan de la commande](../operations/admin-sandbox.md#parcours-guidé-et-bilan-de-la-commande)
+compte les prestations dont le dossier confirme la preuve de livraison.
+Les références des envois simulés alimentent uniquement la progression du
+scénario. Un envoi sans reçu reste en attente. Aucune de ces lectures ne
+modifie l’engagement ni l’état de paiement.
 La commande de pause reste disponible pendant une erreur de relecture; les
 résultats du guide sont alors masqués et sa reprise reste désactivée.
 Une prochaine action humaine indiquée par le serveur porte un voyant ambre,

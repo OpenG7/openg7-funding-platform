@@ -366,9 +366,10 @@ test('weekly programme: preview, discard, stale plan, lost response, renewed app
           name: 'Vérifier le résultat',
           exact: true
         })
-      ).toBeVisible();
-      // Recovery is ready when the application has reread its completed receipt;
-      // unrelated assets must not gate that assertion through the load event.
+      ).toBeEnabled();
+      // The button appears while the POST is still in flight. Only reload once
+      // the server has committed and the browser has handled the lost response.
+      expect(persisted).toMatchObject({ status: 'completed' });
       await operator.reload({ waitUntil: 'domcontentloaded' });
       await expect(
         operator.locator('[data-og7="pilot-receipt"]')
