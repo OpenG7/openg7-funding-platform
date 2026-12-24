@@ -165,7 +165,15 @@ for (const { locale, width, lateStatus } of [
           })
           .click();
       const search = list.getByRole('searchbox');
-      await search.fill('Synthetic delayed');
+      const cancelled = page.waitForEvent('requestfailed', (request) => {
+        const url = new URL(request.url());
+        return (
+          url.pathname === '/api/admin/sponsorships' &&
+          url.searchParams.has('search') &&
+          !url.searchParams.has('reviewStatus')
+        );
+      });
+      await search.pressSequentially('Synthetic delayed');
       await seen;
       await list.locator('summary').click();
       await list.getByRole('combobox').first().selectOption('approved');
@@ -173,16 +181,14 @@ for (const { locale, width, lateStatus } of [
         `[data-og7="sponsor-row"][data-og7-id="${currentId}"]`
       );
       await expect(current).toBeVisible();
-      const late = page.waitForResponse((entry) => {
-        const url = new URL(entry.url());
-        return (
-          url.pathname === '/api/admin/sponsorships' &&
-          Boolean(url.searchParams.get('search')) &&
-          !url.searchParams.has('reviewStatus')
-        );
-      });
       releaseOld?.();
-      await (await late).finished();
+      expect((await cancelled).failure()?.errorText).toContain('ABORTED');
+      expect(
+        calls.filter(({ url }) => url.pathname === '/api/admin/sponsorships')
+      ).toHaveLength(3);
+      expect(
+        calls.filter(({ url }) => url.pathname === '/api/admin/attention')
+      ).toHaveLength(1);
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
@@ -307,16 +313,17 @@ test('leaving sponsors before a delayed list renders keeps focus on the destinat
     const dashboard = page
       .getByRole('navigation', { name: 'Navigation admin du fonds' })
       .getByRole('link', { name: 'Vue d’ensemble', exact: true });
+    const cancelled = page.waitForEvent(
+      'requestfailed',
+      (request) => new URL(request.url()).pathname === '/api/admin/sponsorships'
+    );
     await dashboard.click();
     await expect(page).toHaveURL('/admin/fundraiser');
     await expect(dashboard).toHaveAttribute('aria-current', 'page');
     await dashboard.focus();
     const before = await page.evaluate(() => scrollY);
-    const late = page.waitForResponse(
-      (entry) => new URL(entry.url()).pathname === '/api/admin/sponsorships'
-    );
     release();
-    await (await late).finished();
+    expect((await cancelled).failure()?.errorText).toContain('ABORTED');
     await page.evaluate(
       () =>
         new Promise<void>((resolve) =>
@@ -334,4 +341,56 @@ test('leaving sponsors before a delayed list renders keeps focus on the destinat
   } finally {
     release();
   }
+});
+
+test('a reused sponsor route reloads once per account and keeps the same session on a return link change', async ({
+  page
+}) => {
+  let actor = 'first';
+  let sessions = 0;
+  let badges = 0;
+  const reads: string[] = [];
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/admin/auth/current') {
+      sessions++;
+      return route.fulfill({
+        json: {
+          id: actor,
+          sessionId: 'session-' + actor,
+          role: 'reader',
+          displayName: 'Synthetic ' + actor,
+          expiresAt: '2099-01-01T00:00:00Z'
+        }
+      });
+    }
+    if (url.pathname === '/api/admin/attention') badges++;
+    if (url.pathname === '/api/admin/sponsorships') {
+      reads.push(actor);
+      const item = response(
+        record(actor === 'first' ? initialId : currentId, 'Company ' + actor)
+      );
+      return route.fulfill({ json: { ...item, sponsorships: undefined } });
+    }
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto('/admin/fundraiser/sponsors');
+  const list = page.locator('[data-og7="sponsors-list"]');
+  await expect(list).toContainText('Company first');
+  expect(sessions).toBe(1);
+  const navigate = async (value: string) =>
+    page.evaluate((value) => {
+      history.pushState({}, '', location.pathname + '?returnTo=' + value);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, value);
+  await navigate('one');
+  await expect.poll(() => sessions).toBe(2);
+  await expect(list).toContainText('Company first');
+  actor = 'second';
+  await navigate('two');
+  await expect(list).toContainText('Company second');
+  await expect(list).not.toContainText('Company first');
+  expect(sessions).toBe(3);
+  expect(reads).toEqual(['first', 'second']);
+  expect(badges).toBe(2);
 });

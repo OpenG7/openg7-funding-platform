@@ -56,9 +56,7 @@ export class AdminStripeBackfillComponent implements OnInit {
     viewChild<ElementRef<HTMLButtonElement>>('executeButton');
   private readonly heading =
     viewChild<ElementRef<HTMLHeadingElement>>('heading');
-  readonly canRun = computed(
-    () => !this.admin.identity() || this.admin.identity()?.role === 'owner'
-  );
+  readonly canRun = this.admin.canUseOwnerActions;
   readonly today = signal('');
   readonly from = signal('');
   readonly to = signal('');

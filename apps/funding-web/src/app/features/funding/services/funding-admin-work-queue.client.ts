@@ -14,6 +14,11 @@ import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 export class FundingAdminWorkQueueClient {
   readonly state = signal<AdminWorkQueueResponse | null>(null);
   private generation = 0;
+  private pendingRefresh?: {
+    key: string;
+    generation: number;
+    result: Promise<void>;
+  };
 
   constructor(private readonly session: () => FundingAdminSession) {}
 
@@ -27,13 +32,23 @@ export class FundingAdminWorkQueueClient {
   }
 
   async refresh(): Promise<void> {
-    const token = this.session().getSavedAdminToken();
+    const session = this.session();
+    const token = session.getSavedAdminToken();
     if (!token) return;
-    try {
-      await this.read(token, { pageSize: 1 });
-    } catch {
-      /* Count is unknown after a failed refresh. */
-    }
+    // Navigation and the session observer may request the same badges together.
+    const key = fundingAdminIdentityKey(session) + ':' + session.dataRevision();
+    if (
+      this.pendingRefresh?.key === key &&
+      this.pendingRefresh.generation === this.generation
+    )
+      return this.pendingRefresh.result;
+    const result = this.read(token, { pageSize: 1 }).then(
+      () => undefined,
+      () => undefined
+    );
+    this.pendingRefresh = { key, generation: this.generation, result };
+    await result;
+    if (this.pendingRefresh?.result === result) this.pendingRefresh = undefined;
   }
 
   async read(

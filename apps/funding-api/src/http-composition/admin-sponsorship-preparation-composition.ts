@@ -27,6 +27,7 @@ import { createAdminSponsorshipRecordsHttpHandler } from '../admin-sponsorship-r
 import {
   allowedSponsorFeedStatuses,
   allowedSponsorshipReviewStatuses,
+  listAdminPublicationCandidates,
   listAdminSponsorships
 } from '../fund-contributions.repository.js';
 import { requestSponsorshipInformation } from '../sponsorship-information.service.js';
@@ -127,6 +128,8 @@ export function createAdminSponsorshipPreparationComposition(
       isValidUuid,
       allowedSponsorshipReviewStatuses,
       allowedSponsorFeedStatuses,
+      listAdminPublicationCandidates: (query) =>
+        listAdminPublicationCandidates(dbPool, query),
       listAdminSponsorships: (query) => listAdminSponsorships(dbPool, query),
       getSponsorshipProgress: (id) => getSponsorshipProgress(dbPool, id),
       requestSponsorshipInformation: (input, actor) =>

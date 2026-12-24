@@ -459,7 +459,7 @@ function controllerFixture(t) {
   const controller = new AdminSponsorListController({
     admin: {
       getSavedAdminToken: () => 'synthetic-token',
-      saveAdminToken() {},
+      identityKey: () => 'synthetic-session',
       selectSponsorship() {},
       async refreshWorkQueue() {},
       async getSponsorships() {

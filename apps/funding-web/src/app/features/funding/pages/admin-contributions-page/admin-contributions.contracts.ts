@@ -7,10 +7,7 @@ export type ContributionsReadState = 'idle' | 'loading' | 'ready' | 'error';
 export type ContributionExportPhase = 'idle' | 'confirmation' | 'request';
 
 export interface AdminContributionsReadPorts {
-  readonly admin: Pick<
-    FundingAdminService,
-    'getContributions' | 'saveAdminToken'
-  >;
+  readonly admin: Pick<FundingAdminService, 'getContributions'>;
   token(): string;
   canExport(): boolean;
   accessRevision(): number;

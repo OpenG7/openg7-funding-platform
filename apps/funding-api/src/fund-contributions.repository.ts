@@ -40,6 +40,7 @@ export {
 export type { StripeEventRecordInput } from './stripe-event-records.repository.js';
 export {
   listAdminSponsorships,
+  listAdminPublicationCandidates,
   listSponsorshipsForAttention,
   getAdminSponsorshipById,
   getAdminSponsorshipLogoUrl,

@@ -192,7 +192,7 @@ Private APIs: [connector](preflight-connector.md), [workshop](publication-worksh
 
 ## Sponsorship review admin
 
-Review at `/admin/fundraiser/sponsors`. Private endpoints:
+Private routes for `/admin/fundraiser/sponsors`
 
 ```text
 GET /api/admin/sponsorships
@@ -206,7 +206,9 @@ POST /api/admin/sponsorships/refund
 POST /api/admin/sponsorships/publication
 ```
 
-See [documented consent](sponsorship-public-consent.md).
+GET with `view=list` omits the legacy `sponsorships` alias of `items`.
+`view=candidates` pages eligible IDs, companies, targets and channels for draft
+preparation. See [documented consent](sponsorship-public-consent.md).
 
 Local/test `token`: `Authorization: Bearer <sessionToken>` after login.
 Anonymous/root-secret requests are refused. OIDC requires cookies,
@@ -215,8 +217,7 @@ See [authentication rules](../operations/admin-identity-and-alerts.md).
 
 See [agreement assistance](preparation-assistance.md).
 
-The sponsorship publication endpoint prepares the public sponsor profile and
-records feed placement metadata:
+The publication endpoint prepares the public profile and records feed metadata.
 
 - public slug and short public summary
 - feed target: `openg7` or `openg20`
@@ -259,11 +260,9 @@ marks full refund only at the original amount. The form defaults to that amount;
 Stripe enforces the refundable remainder. See the
 [isolated refund recipe](../payment-trust-validation.md#recette-des-remboursements-et-avoirs)
 for the tested cases and limitations.
-The sponsor detail panel also includes an "Historique & audit" tab that merges
-the sponsorship timeline with recent `admin_audit_log` entries for that
-specific sponsorship, including the recorded admin actor. A dedicated
-"Remboursements" tab summarizes the current refund workflow, dated milestones,
-Stripe refund id, notes/errors, and refund-related admin audit entries.
+“Historique & audit” combines the dossier timeline with recent admin audit entries
+and actors. “Remboursements” shows refund status, dates, Stripe ID, notes,
+errors and audit entries.
 
 Compatibility endpoint `POST /api/admin/sponsorships/logo` accepts PNG/JPEG/WebP after MIME/signature
 validation, stores files outside the bundle in local or OVH private storage,

@@ -15,6 +15,7 @@ import type {
   SponsorshipReviewFilter
 } from '../models/admin-sponsors-ui.models.js';
 
+import { AdminDashboardRequestError } from './funding-admin-session.js';
 import type { FundingAdminService } from './funding-admin.service.js';
 
 export interface AdminSponsorDossierSection {
@@ -40,7 +41,7 @@ export interface AdminSponsorListPorts {
     FundingAdminService,
     | 'getSponsorships'
     | 'getSavedAdminToken'
-    | 'saveAdminToken'
+    | 'identityKey'
     | 'selectSponsorship'
     | 'refreshWorkQueue'
   >;
@@ -86,7 +87,9 @@ const dossierTabs: readonly SponsorDetailsTab[] = [
 
 /** Per-page listing and dossier lifetime; all server facts come from FundingAdminService. */
 export class AdminSponsorListController {
-  readonly adminToken = signal('');
+  private readonly session: string;
+  private read?: AbortController;
+  private searchTimer?: ReturnType<typeof setTimeout>;
   readonly sponsorships = signal<readonly AdminSponsorshipRecord[]>([]);
   readonly state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
   readonly actionState = signal<string | null>(null);
@@ -164,7 +167,6 @@ export class AdminSponsorListController {
       .reduce((total, item) => total + item.amount, 0)
   );
 
-  private loadGeneration = 0;
   private routeInitialized = false;
   private disposed = false;
   private revision = 0;
@@ -174,11 +176,24 @@ export class AdminSponsorListController {
   private pendingTabScroll: { id: number; position: [number, number] } | null =
     null;
 
-  constructor(private readonly ports: AdminSponsorListPorts) {}
+  constructor(private readonly ports: AdminSponsorListPorts) {
+    this.session = ports.admin.identityKey();
+  }
 
-  initialize(): void {
-    if (!this.disposed)
-      this.adminToken.set(this.ports.admin.getSavedAdminToken());
+  private current(): boolean {
+    return !this.disposed && this.session === this.ports.admin.identityKey();
+  }
+
+  private cancelRead(): void {
+    clearTimeout(this.searchTimer);
+    this.read?.abort();
+    this.read = undefined;
+  }
+
+  async reloadAfterMutation(preserveDrafts = false): Promise<void> {
+    if (!this.current()) return;
+    void this.ports.admin.refreshWorkQueue();
+    await this.loadSponsorships(preserveDrafts);
   }
 
   selectionRevision(): number {
@@ -186,7 +201,7 @@ export class AdminSponsorListController {
   }
 
   isCurrentSelection(id: string): boolean {
-    return !this.disposed && this.selectedSponsorshipId() === id;
+    return this.current() && this.selectedSponsorshipId() === id;
   }
 
   applyRouteSelection(id: string | null, tab: string | null): void {
@@ -215,12 +230,14 @@ export class AdminSponsorListController {
   }
 
   async loadSponsorships(preserveDrafts = false): Promise<void> {
-    if (this.disposed) return;
-    const generation = ++this.loadGeneration;
+    if (!this.current()) return;
+    this.cancelRead();
+    const read = new AbortController();
+    this.read = read;
     this.state.set('loading');
     try {
       const response = await this.ports.admin.getSponsorships(
-        this.adminToken(),
+        this.ports.admin.getSavedAdminToken(),
         {
           page: this.page(),
           pageSize: this.pageSize(),
@@ -230,10 +247,11 @@ export class AdminSponsorListController {
           paymentStatus: this.paymentFilter(),
           sort: 'priority',
           direction: 'desc'
-        }
+        },
+        read.signal
       );
-      if (generation !== this.loadGeneration || this.disposed) return;
-      const sponsorships = response.items ?? response.sponsorships;
+      if (read.signal.aborted || !this.current()) return;
+      const sponsorships = response.items ?? response.sponsorships ?? [];
       this.ports.reconcile(this.sponsorships(), sponsorships, preserveDrafts);
       this.versionConflict.set(false);
       this.sponsorships.set(sponsorships);
@@ -248,13 +266,23 @@ export class AdminSponsorListController {
       }
       if (this.selectedSponsorshipId())
         this.ports.admin.selectSponsorship(this.selectedSponsorshipId());
-      void this.ports.admin.refreshWorkQueue();
       this.state.set('ready');
-      this.saveToken();
       void this.ports.loadLogoPreviews(sponsorships);
       void this.ports.loadSponsorMedia(this.selectedSponsorshipId());
     } catch (error) {
-      if (generation !== this.loadGeneration || this.disposed) return;
+      if (read.signal.aborted || !this.current()) return;
+      if (
+        error instanceof AdminDashboardRequestError &&
+        (error.status === 401 || error.status === 403)
+      ) {
+        this.ports.closeDecisionPanels();
+        this.ports.reconcile(this.sponsorships(), [], false);
+        this.ports.admin.selectSponsorship(null);
+        this.setSelectedSponsorshipId(null);
+        this.pagination.set(defaultPagination);
+        void this.ports.loadLogoPreviews([]);
+        void this.ports.loadSponsorMedia(null);
+      }
       this.sponsorships.set([]);
       this.progress.set(null);
       this.ports.messageFromError(error, '');
@@ -263,9 +291,12 @@ export class AdminSponsorListController {
   }
 
   setSearchValue(value: string): void {
-    if (this.disposed) return;
+    if (!this.current() || value === this.search()) return;
+    this.cancelRead();
     this.search.set(value);
-    this.reloadFirstPage();
+    this.page.set(1);
+    this.state.set('loading');
+    this.searchTimer = setTimeout(() => void this.loadSponsorships(), 300);
   }
   setReviewFilterValue(value: string): void {
     if (this.disposed) return;
@@ -482,13 +513,10 @@ export class AdminSponsorListController {
     if (status === 'planned') return this.ports.t('admin.messages.planifie');
     return this.ports.t('admin.messages.non_planifie');
   }
-  saveToken(): void {
-    if (!this.disposed) this.ports.admin.saveAdminToken(this.adminToken());
-  }
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.loadGeneration += 1;
+    this.cancelRead();
     this.pendingTabScroll = null;
     this.pendingSection.set(null);
     this.clearSelectionPulseTimer();

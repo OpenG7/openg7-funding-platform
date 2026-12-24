@@ -1889,6 +1889,22 @@ test('work queue keeps the latest snapshot when an older request completes or fa
   }
 });
 
+test('simultaneous badge refreshes share a read only within the same identity and data revision', async (t) => {
+  const { service } = serviceFixture(t, cookieMarker);
+  service.identity.set(syntheticIdentity);
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json(syntheticQueue)
+  );
+  const first = service.refreshWorkQueue();
+  const duplicate = service.refreshWorkQueue();
+  service.identity.set({ ...syntheticIdentity, sessionId: 'another-session' });
+  await Promise.all([first, duplicate, service.refreshWorkQueue()]);
+  assert.equal(fetchMock.mock.callCount(), 2);
+  assert.deepEqual(service.workQueue(), syntheticQueue);
+  await service.refreshWorkQueue();
+  assert.equal(fetchMock.mock.callCount(), 3);
+});
+
 test('a current work queue refusal expires bearer and cookie sessions without replaying a refresh', async (t) => {
   for (const token of [syntheticToken, cookieMarker]) {
     for (const background of [false, true]) {
@@ -2500,22 +2516,26 @@ const remainingReadRequests = [
   [
     'getPublicationDrafts',
     '/publication-drafts?draftId=target%20%2F',
-    'Admin publication drafts could not be loaded.'
+    'Admin publication drafts could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getPublicationBatches',
     '/publication-batches?batchId=target%20%2F',
-    'Admin publication batches could not be loaded.'
+    'Admin publication batches could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getPublicationSlots',
     '/publication-slots?slotId=target%20%2F',
-    'Admin publication slots could not be loaded.'
+    'Admin publication slots could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getSocialPublicationJobs',
     '/social-publication-jobs',
-    'Admin social publication jobs could not be loaded.'
+    'Admin social publication jobs could not be loaded.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'getAuditLog',
@@ -2551,7 +2571,10 @@ const remainingReadRequests = [
   path: '/admin' + path,
   fallback,
   method: 'GET',
-  invoke: (service, token) => service[name](token, 'target /'),
+  invoke: (service, token) =>
+    name === 'getSocialPublicationJobs'
+      ? service[name](token)
+      : service[name](token, 'target /'),
   ...policy
 }));
 const remainingMutationRequests = [
@@ -2570,78 +2593,92 @@ const remainingMutationRequests = [
   [
     'createPublicationDraft',
     '/publication-drafts',
-    'Admin publication draft could not be created.'
+    'Admin publication draft could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'updatePublicationDraft',
     '/publication-drafts/update',
-    'Admin publication draft could not be updated.'
+    'Admin publication draft could not be updated.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'createPublicationBatch',
     '/publication-batches',
-    'Admin publication batch could not be created.'
+    'Admin publication batch could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'createPublicationSlot',
     '/publication-slots',
-    'Admin publication slot could not be created.'
+    'Admin publication slot could not be created.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'updatePublicationSlot',
     '/publication-slots/update',
-    'Admin publication slot could not be updated.'
+    'Admin publication slot could not be updated.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignBatchToPublicationSlot',
     '/publication-slots/assign-batch',
-    'Batch could not be assigned to the publication slot.'
+    'Batch could not be assigned to the publication slot.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignDraftToPublicationSlot',
     '/publication-slots/assign-draft',
-    'Draft could not be assigned to the publication slot.'
+    'Draft could not be assigned to the publication slot.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishPublicationSlot',
     '/publication-slots/publish',
-    'Publication slot could not be published.'
+    'Publication slot could not be published.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'cancelPublicationSlot',
     '/publication-slots/cancel',
-    'Publication slot could not be cancelled.'
+    'Publication slot could not be cancelled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'assignDraftToBatch',
     '/publication-batches/assign',
-    'Draft could not be assigned to the publication batch.'
+    'Draft could not be assigned to the publication batch.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'unassignDraftFromBatch',
     '/publication-batches/unassign',
-    'Draft could not be removed from the publication batch.'
+    'Draft could not be removed from the publication batch.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'schedulePublicationBatch',
     '/publication-batches/schedule',
-    'Publication batch could not be scheduled.'
+    'Publication batch could not be scheduled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishPublicationBatch',
     '/publication-batches/publish',
-    'Publication batch could not be published.'
+    'Publication batch could not be published.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'publishSocialPublicationBatch',
     '/publication-batches/publish-social',
     'Publication batch could not be sent to the social provider.',
-    { errorKind: 'message' }
+    { errorKind: 'status-message' }
   ],
   [
     'cancelPublicationBatch',
     '/publication-batches/cancel',
-    'Publication batch could not be cancelled.'
+    'Publication batch could not be cancelled.',
+    { errorKind: 'status-fixed' }
   ],
   [
     'reviewSponsorMedia',
@@ -2743,7 +2780,7 @@ const remainingRequests = [
   },
   {
     name: 'getSponsorships',
-    path: '/admin/sponsorships?page=2&pageSize=6&search=synthetic+%2F&reviewStatus=approved&feedStatus=planned&paymentStatus=paid&sort=company&direction=desc',
+    path: '/admin/sponsorships?page=2&pageSize=6&search=synthetic+%2F&reviewStatus=approved&feedStatus=planned&paymentStatus=paid&sort=company&direction=desc&view=list',
     method: 'GET',
     errorKind: 'status-message',
     fallback: 'Admin sponsorships could not be loaded.',
@@ -3139,8 +3176,8 @@ test('collection queries preserve omitted IDs and default sponsorship filters', 
     '/admin/assistant/context?',
     '/admin/contribution-activity?',
     '/admin/pilotage?',
-    '/admin/sponsorships',
-    '/admin/sponsorships?page=1&pageSize=6'
+    '/admin/sponsorships?view=list',
+    '/admin/sponsorships?page=1&pageSize=6&view=list'
   ]);
 });
 
@@ -3210,7 +3247,7 @@ test('sponsorship and publication requests share session expiry, cache invalidat
   await service.publicationMedia();
   assert.deepEqual(paths, [
     '/admin/session',
-    '/admin/sponsorships',
+    '/admin/sponsorships?view=list',
     '/admin/publication-automation',
     '/admin/publication-automation/media'
   ]);
