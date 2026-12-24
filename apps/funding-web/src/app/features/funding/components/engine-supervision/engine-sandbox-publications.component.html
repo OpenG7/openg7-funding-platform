@@ -59,6 +59,10 @@
       @if (monitor.agreementState === 'ready') {
         <div class="production-machine" [attr.data-active]="productionActive()">
           @if (monitor.total > 1 && approvalItems().length) {
+            @let totalServices = approvalItems().length;
+            @let readyCount = batch.readyIds().size;
+            @let preparing = preparingIds().size > 0;
+            @let waitingText = waitingTextIds().size > 0;
             <div class="order-actions">
               <strong
                 >{{
@@ -70,9 +74,42 @@
                 }}
                 · {{ reference() }}</strong
               >
+              @if (
+                readyCount < totalServices &&
+                (batch.checkingIds().size || preparing || waitingText)
+              ) {
+                <div
+                  class="review-progress"
+                  animate.leave="progress-out"
+                  role="status"
+                >
+                  <span>{{
+                    t(
+                      generatingIds().size
+                        ? 'review.generatingTexts'
+                        : preparing
+                          ? 'review.preparingServices'
+                          : waitingText
+                            ? 'review.awaitingTexts'
+                            : 'review.checkingServices'
+                    )
+                  }}</span>
+                  <span
+                    >{{ t('review.readyServices') }} · {{ readyCount }}/{{
+                      totalServices
+                    }}</span
+                  >
+                  <progress
+                    [attr.aria-label]="t('review.readyServices')"
+                    [value]="readyCount"
+                    [max]="totalServices"
+                  ></progress>
+                </div>
+              }
               <button
                 type="button"
                 class="admin-button admin-button--primary"
+                [class.all-ready]="readyCount === totalServices"
                 data-og7="sandbox-publication-approve-all"
                 [attr.data-og7-id]="contributionId()"
                 [attr.title]="
@@ -87,7 +124,9 @@
                   t(selectedLane() ? 'approval.approveVisible' : 'approveAll')
                 }}
                 @if (batch.readyTotal(); as count) {
-                  ({{ count }})
+                  @for (total of [count]; track total) {
+                    <span class="approval-count">({{ total }})</span>
+                  }
                 }
               </button>
             </div>
@@ -154,14 +193,35 @@
                     !confirming &&
                     chain.cardBatch()?.has(row.obligation.id);
                   @let serviceReview = batch.previews().get(row.obligation.id);
-                  @let status =
+                  @let showReview =
                     !card.grouping &&
                     !card.receipt &&
                     !card.visibleWebsite &&
-                    !card.timing &&
-                    batch.readyIds().has(row.obligation.id)
+                    !card.timing;
+                  @let readyForReview =
+                    showReview && batch.readyIds().has(row.obligation.id);
+                  @let generating = generatingIds().has(row.obligation.id);
+                  @let awaitingText = waitingTextIds().has(row.obligation.id);
+                  @let working =
+                    showReview &&
+                    !readyForReview &&
+                    (awaitingText ||
+                      preparingIds().has(row.obligation.id) ||
+                      batch.checkingIds().has(row.obligation.id));
+                  @let status =
+                    readyForReview
                       ? t('review.ready')
-                      : card.status;
+                      : working
+                        ? t(
+                            generating
+                              ? 'review.generatingText'
+                              : preparingIds().has(row.obligation.id)
+                                ? 'review.preparingServices'
+                                : awaitingText
+                                  ? 'review.awaitingText'
+                                  : 'review.checkingServices'
+                          )
+                        : card.status;
                   <div class="service-card">
                     <button
                       #opener
@@ -226,9 +286,20 @@
                       </span>
                       <span
                         class="service-status"
+                        [class.is-checking]="working"
+                        [class.awaiting-text]="
+                          working && (awaitingText || generating)
+                        "
+                        [class.is-review-ready]="readyForReview"
+                        [style.--review-delay.ms]="($index % 5) * 75"
                         data-og7="sandbox-publication-status"
-                        >{{ status }}</span
                       >
+                        @if (readyForReview) {
+                          <span class="review-label">{{ status }}</span>
+                        } @else {
+                          <span animate.leave="review-out">{{ status }}</span>
+                        }
+                      </span>
                       <span
                         class="service-info"
                         [id]="'publication-info-' + row.obligation.id"

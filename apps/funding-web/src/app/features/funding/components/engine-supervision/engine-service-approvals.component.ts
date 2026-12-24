@@ -97,6 +97,17 @@ export class EngineServiceApprovalsComponent implements OnInit {
     ReadonlyMap<string, AdminServicePreparationReceipt>
   >(new Map());
   readonly failed = signal<ReadonlySet<string>>(new Set());
+  private readonly inspecting = signal<readonly SandboxApprovalItem[]>([]);
+  readonly checkingIds = computed(
+    () =>
+      new Set(
+        this.inspecting()
+          .filter(
+            ({ id }) => !this.previews().has(id) && !this.failed().has(id)
+          )
+          .map(({ id }) => id)
+      )
+  );
   private readonly reload = signal(0);
   private readonly previewSession = signal<AdminPreflightWorkSession | null>(
     null
@@ -117,6 +128,26 @@ export class EngineServiceApprovalsComponent implements OnInit {
     for (const item of this.services()) {
       const receipt = this.previews().get(item.id);
       if (receipt && this.ready(item, receipt, this.previewSession()))
+        ids.add(item.id);
+    }
+    return ids;
+  });
+  // A completed read may still be waiting for the social draft.
+  readonly awaitingTextIds = computed(() => {
+    const ids = new Set<string>();
+    for (const item of this.services()) {
+      const receipt = this.previews().get(item.id);
+      if (
+        item.channel !== 'website' &&
+        item.mediaReady &&
+        receipt &&
+        !receipt.draft &&
+        !receipt.decision &&
+        !this.readyIds().has(item.id) &&
+        !this.blockFor(this.previewSession(), receipt) &&
+        receipt.blockers.length > 0 &&
+        receipt.blockers.every((code) => code === 'service_draft_missing')
+      )
         ids.add(item.id);
     }
     return ids;
@@ -187,6 +218,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
     signal: AbortSignal
   ) {
     if (!items.length || !this.current()) return;
+    this.inspecting.set(items);
     try {
       const session = await this.readSession(signal);
       if (signal.aborted || !this.current()) return;
@@ -246,6 +278,7 @@ export class EngineServiceApprovalsComponent implements OnInit {
       const controller = new AbortController();
       onCleanup(() => controller.abort());
       untracked(() => {
+        this.inspecting.set([]);
         this.previews.set(new Map());
         this.previewSession.set(null);
         this.failed.set(new Set());
@@ -257,7 +290,9 @@ export class EngineServiceApprovalsComponent implements OnInit {
               ? items.filter((item) => item.id === this.activeId())
               : items,
             controller.signal
-          );
+          ).finally(() => {
+            if (!controller.signal.aborted) this.inspecting.set([]);
+          });
       });
     });
     inject(DestroyRef).onDestroy(() => this.controller.abort());

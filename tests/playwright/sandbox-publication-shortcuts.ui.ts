@@ -1551,6 +1551,7 @@ export function registerSandboxPublicationShortcutsTests() {
       nextSession?: AdminPreflightWorkSession;
       sponsorReview?: boolean;
       skipSponsorReview?: boolean;
+      websiteOnly?: boolean;
       allReady?: boolean;
       partial?: boolean;
       dropped?: boolean;
@@ -1576,7 +1577,8 @@ export function registerSandboxPublicationShortcutsTests() {
         obligationState: state.skipSponsorReview ? 'blocked' : 'pending',
         workflow: { ...receipt.service.workflow, channel: channels[index] }
       };
-      const missing = index === 1 && !state.allReady;
+      const missing =
+        (state.websiteOnly ? index < 4 : index === 1) && !state.allReady;
       const ready = !state.sponsorReview && !missing && !approved.has(id);
       return {
         ...receipt,
@@ -1712,6 +1714,91 @@ export function registerSandboxPublicationShortcutsTests() {
       approved
     };
   }
+
+  test('Social cards keep moving after the first review while only the website is ready', async ({
+    page
+  }) => {
+    const { panel, state, showSavedDraft } = await readyApprovals(page, false, {
+      cohere: true
+    });
+    state.websiteOnly = true;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await panel.locator('[data-og7="sandbox-service-retry"]').click();
+    const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
+    const waiting = panel
+      .locator('[data-og7="sandbox-publication-status"]')
+      .filter({ hasText: 'En attente du texte' });
+    await expect(all).toContainText('(1)');
+    await expect(waiting).toHaveCount(4);
+    await expect(
+      panel.getByText('En attente des textes…', { exact: true })
+    ).toBeVisible();
+    await expect(waiting.first()).toHaveCSS('animation-name', /text-wait/);
+    await expect(waiting.first()).toHaveCSS(
+      'animation-iteration-count',
+      'infinite'
+    );
+    await expect(
+      panel.getByRole('progressbar', { name: 'Prestations prêtes' })
+    ).toHaveJSProperty('value', 1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(waiting.first()).toHaveCSS('animation-name', 'none');
+    state.allReady = true;
+    await showSavedDraft();
+    await expect(all).toContainText('(5)');
+    await expect(waiting).toHaveCount(0);
+  });
+
+  test('Review progress follows pending service reads on mobile', async ({
+    page
+  }) => {
+    const { panel, state } = await readyApprovals(page, false, {
+      width: 390,
+      cohere: true
+    });
+    state.allReady = true;
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reads = 0;
+    await page.route(
+      '**/api/admin/sponsorships/preparation/service?*',
+      async (route) => {
+        if (++reads > 1) await pending;
+        await route.fallback();
+      }
+    );
+    const progress = panel.getByRole('progressbar', {
+      name: 'Prestations prêtes'
+    });
+    const all = panel.locator('[data-og7="sandbox-publication-approve-all"]');
+    try {
+      await panel.locator('[data-og7="sandbox-service-retry"]').click();
+      await expect(progress).toHaveJSProperty('max', 5);
+      await expect(progress).toHaveJSProperty('value', 1);
+      await expect(
+        panel
+          .locator('[data-og7="sandbox-publication-status"]')
+          .filter({ hasText: 'Vérification en cours' })
+      ).toHaveCount(4);
+      expect(
+        await all.evaluate(
+          (button) => button.getBoundingClientRect().right <= window.innerWidth
+        )
+      ).toBe(true);
+    } finally {
+      release();
+    }
+    await expect(all).toContainText('(5)');
+    await expect(progress).toHaveCount(0);
+    await expect(
+      panel
+        .locator('[data-og7="sandbox-publication-status"]')
+        .filter({ hasText: 'Prête à approuver' })
+    ).toHaveCount(5);
+  });
 
   test('Cohere slot transmission uses the sandbox approval endpoint for existing drafts', async ({
     page
@@ -4772,7 +4859,24 @@ export function registerSandboxPublicationShortcutsTests() {
           '[data-og7="sandbox-publication-shortcut"][data-moving="true"]'
         )
       ).toHaveCount(scenario.moving ? 2 : 0);
-      await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+      await expect(panel.locator('footer progress')).toHaveAttribute(
+        'value',
+        '0'
+      );
+      const generating = panel.getByText('Génération du texte en cours…', {
+        exact: true
+      });
+      await expect(generating).toHaveCount(scenario.moving ? 1 : 0);
+      if (scenario.moving) {
+        await expect(
+          panel.getByRole('button', {
+            name: /Présentation Web.*En préparation…/
+          })
+        ).toBeVisible();
+      }
+      await expect(
+        panel.getByText('Génération des textes en cours…', { exact: true })
+      ).toHaveCount(scenario.moving ? 1 : 0);
       if (scenario.moving) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await expect
