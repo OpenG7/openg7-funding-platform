@@ -22,6 +22,71 @@ import {
   operationalQueueFixture
 } from './support/engine-room.js';
 
+async function observeOrder(page: Page, amountMinor: number, mixed: boolean) {
+  const progress = {
+    contributionId: engineSponsorId,
+    amountMinor,
+    currency: 'CAD',
+    publicConsent: true,
+    paymentStatus: 'paid',
+    publications: [],
+    reference: 'SYNTHETIC-FULL',
+    commitment: {
+      id: 'agreement',
+      contributionId: engineSponsorId,
+      state: 'active',
+      offer: { benefits: [] },
+      version: 1,
+      obligations: (mixed
+        ? ['facebook', 'linkedin', 'facebook', 'website']
+        : ['facebook', 'linkedin']
+      ).map((channel, index) => ({
+        id: [engineSponsorId, engineDeliveryId, 'facebook-group', 'website'][
+          index
+        ],
+        channel,
+        target: 'openg7',
+        format:
+          channel === 'website'
+            ? null
+            : mixed && index > 0
+              ? 'collective_text'
+              : 'individual_text',
+        minimumParticipants: mixed && index > 0 && index < 3 ? 2 : 1,
+        ordinal: 1,
+        state: 'pending',
+        benefitId:
+          channel === 'website'
+            ? 'website_mention'
+            : channel + (mixed && index > 0 ? '_batch' : '_individual'),
+        contributionId: engineSponsorId,
+        commitmentId: 'agreement'
+      }))
+    }
+  };
+  await page.route('**/api/admin/sponsorships/progress?*', (route) =>
+    route.fulfill({ json: { status: 'ok', dossier: progress } })
+  );
+  await page.route(
+    '**/api/admin/sponsorships/publication-workshop?*',
+    (route) =>
+      route.fulfill({
+        json: {
+          contributionId: engineSponsorId,
+          enabled: true,
+          sourceVersion: 1,
+          history: [],
+          proposal: null,
+          mission: null,
+          canPrepare: false,
+          canAdopt: false
+        }
+      })
+  );
+  await page.route('**/api/admin/preflight/desk?*', (route) =>
+    route.fulfill({ json: { orders: [] } })
+  );
+}
 const path = '/admin/fundraiser/engine-room';
 registerSandboxPublicationShortcutsTests();
 registerPublicationChainTests();
@@ -120,6 +185,8 @@ for (const locale of ['fr-CA', 'en'])
           }
         })
       );
+      if (scenario === 'publication-link')
+        await observeOrder(page, 1500, false);
       let failJourney = false;
       await page.route('**/api/admin/payment-journey*', (route) =>
         route.fulfill({
@@ -441,6 +508,7 @@ for (const locale of ['fr-CA', 'en'])
         await expect(open).toBeVisible();
         await expect(open).toHaveRole('button');
         await expect(open).not.toHaveAttribute('href');
+        await expect(open).toBeEnabled();
         await open.focus();
         await expect(open).toBeFocused();
         expect(commands).toBe(0);

@@ -1960,8 +1960,10 @@ export function registerSandboxPublicationShortcutsTests() {
   test('Engine workspace blocks a batch when a saved preview has changed', async ({
     page
   }) => {
-    const { panel, writes, showSavedDraft } = await readyApprovals(page);
-    await showSavedDraft('Earlier private text');
+    const { panel, writes, state, showSavedDraft } = await readyApprovals(page);
+    state.editedBody = 'Earlier private text';
+    await showSavedDraft();
+    state.editedBody = 'Newer private text';
     await panel.locator('[data-og7="sandbox-publication-approve-all"]').click();
     await expect(
       panel.locator('[data-og7="sandbox-approvals-error"]')
@@ -2919,6 +2921,7 @@ export function registerSandboxPublicationShortcutsTests() {
           const params = new URL(route.request().url()).searchParams;
           expect(params.get('sponsorshipId')).toBe(engineSponsorId);
           const index = siblings.indexOf(params.get('obligationId')!);
+          if (index < 0) return route.fallback();
           const receipt = serviceReceipt(index, engineSponsorId, siblings);
           return route.fulfill({
             json: { ...receipt, draft: { ...receipt.draft, status: 'draft' } }
