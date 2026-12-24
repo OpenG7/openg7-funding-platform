@@ -393,8 +393,10 @@ la destination et la date. Pour un collectif, vérifiez aussi le nombre de
 commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
 que les autres envois autorisés suivent leur horaire. **Individuelles** et
 **Regroupements** affichent séparément leur progression. Choisir une turbine
-filtre les cartes, les approbations groupées et les créneaux. **Toutes les
-prestations** rétablit la vue complète. Le guide conserve le décompte global,
+filtre les cartes, les approbations groupées et les créneaux. Après validation
+du texte et confirmation du créneau, la carte collective quitte la pile
+principale et reste accessible dans **Regroupements**. Si une validation
+manque à nouveau, la carte revient dans la pile. Le guide conserve le décompte global,
 suit les réservations déjà confirmées et présente les brouillons individuels
 en premier. Il attend tous les reçus et les preuves Web exigées avant de
 terminer le parcours. Le guide présente un

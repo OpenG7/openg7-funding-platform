@@ -297,7 +297,11 @@
                                   : 'review.checkingServices'
                           )
                         : card.status;
-                  <div class="service-card">
+                  <div
+                    class="service-card"
+                    [attr.data-lane]="selectedLane()"
+                    (animate.leave)="leaveCard($event, row.obligation.id)"
+                  >
                     <button
                       #opener
                       type="button"

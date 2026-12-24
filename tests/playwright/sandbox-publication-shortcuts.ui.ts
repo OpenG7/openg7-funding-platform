@@ -4080,6 +4080,94 @@ export function registerSandboxPublicationShortcutsTests() {
     expect(requests[1]).toBe(requests[0]);
   });
 
+  for (const reduced of [false, true]) {
+    test(
+      'Collective handoff after both approvals · ' +
+        (reduced ? 'reduced' : 'jump'),
+      async ({ page }) => {
+        const machine = { calendar: calendarSlots() };
+        const { panel, state } = await fixture(
+          page,
+          'fr-CA',
+          reduced ? 390 : 1440,
+          machine
+        );
+        await page.emulateMedia({
+          reducedMotion: reduced ? 'reduce' : 'no-preference'
+        });
+        const refresh = page.locator('[data-og7="simulation-refresh"]');
+        const cards = panel.locator(
+          '[data-og7="sandbox-publication-shortcut"]'
+        );
+        const collective = panel.locator(
+          '[data-og7="chain-filter-collective"]'
+        );
+        const job = machine.calendar.jobs[0];
+        const slot = job.slots[0];
+        state.drafts = ['Approved group copy'];
+        const approve = () => state.approvedServices.add(ids[0]);
+        const reserve = () => {
+          machine.calendar = {
+            ...machine.calendar,
+            jobs: [
+              {
+                ...job,
+                slots: [
+                  {
+                    ...slot,
+                    reservation: {
+                      slotId: slot.id,
+                      batchId: 'synthetic-batch',
+                      startsAt: slot.startsAt,
+                      confirmedAt: '2030-03-09T15:00:00Z'
+                    }
+                  }
+                ]
+              }
+            ]
+          };
+        };
+        if (reduced) reserve();
+        else approve();
+        await refresh.click();
+        await expect(cards.first()).toContainText(
+          reduced ? 'Créneau confirmé' : 'Créneau proposé'
+        );
+        await expect(cards).toHaveCount(5);
+        await page.evaluate(() => {
+          const animate = Element.prototype.animate;
+          Element.prototype.animate = function (...args) {
+            const animation = animate.apply(this, args);
+            if (animation.id === 'collective-handoff')
+              document.body.dataset['handoffs'] = String(
+                Number(document.body.dataset['handoffs'] ?? 0) + 1
+              );
+            return animation;
+          };
+        });
+        if (reduced) approve();
+        else reserve();
+        await refresh.click();
+        await expect(cards).toHaveCount(4);
+        await expect(cards.first()).toHaveAttribute('data-og7-id', ids[1]);
+        await refresh.click();
+        await collective.click();
+        await expect(cards).toHaveCount(2);
+        await expect(cards.first()).toHaveAttribute('data-og7-id', ids[0]);
+        await collective.click();
+        await expect(cards).toHaveCount(4);
+        expect(
+          await page.evaluate(() =>
+            Number(document.body.dataset['handoffs'] ?? 0)
+          )
+        ).toBe(reduced ? 0 : 1);
+        state.approvedServices.clear();
+        await refresh.click();
+        await expect(cards).toHaveCount(5);
+      }
+    );
+  }
+
   test('Sandbox publication shortcuts distinguish the proposed and reserved times from authorization and delivery', async ({
     page
   }, info) => {
