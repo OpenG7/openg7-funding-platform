@@ -1,6 +1,8 @@
 {
   "simulation": {
     "publications": {
+      "reviewDelivery": "Examiner l\u2019envoi",
+      "closeDelivery": "Fermer l\u2019aper\u00e7u",
       "backToWorkshop": "Retour à l’atelier",
       "paymentStatus": "État du paiement",
       "noAgreement": "Aucun accord vérifié pour cette commande.",
@@ -51,7 +53,7 @@
       "reference": "Prestation {{id}}",
       "examine": "Examiner la prestation",
       "approve": "Approuver",
-      "approveAll": "Approuver tout",
+      "approveAll": "Approuver les contenus",
       "review": {
         "previous": "Prestation précédente",
         "next": "Prestation suivante",
@@ -117,6 +119,12 @@
         "stale": "Une association a changé. Vérifiez la version du média."
       },
       "approval": {
+        "editorial": "Approbation éditoriale",
+        "broadcast": "Approbation de la diffusion",
+        "contentHint": "Vérifiez le contenu de chaque fiche.",
+        "singleSlot": "Confirmez l’horaire proposé sur la carte concernée.",
+        "completed": "Étape terminée",
+        "noSlots": "Aucun horaire à confirmer dans cette sélection.",
         "order": "Prestations de la commande",
         "scope": "Approuver les prestations prêtes, puis confirmer la publication de la fiche Web si elle est admissible. Aucun créneau réservé ni envoi social.",
         "loading": "Vérification des prestations…",
@@ -126,7 +134,7 @@
         "sandboxReviewSkipped": "Simulation uniquement. La revue du commanditaire reste en attente.",
         "none": "Aucune prestation prête. Examinez les prestations pour compléter leur préparation.",
         "saving": "Approbation en cours…",
-        "result": "Approbations confirmées pour cette commande · {{count}}",
+        "result": "Contenus approuvés · {{count}}",
         "partialResult": "Prestations approuvées · {{count}} sur {{total}}. Examinez les prestations restantes.",
         "inactive": "Reprenez votre session en ouvrant une prestation avant d’approuver.",
         "sessionChanged": "La session de travail a changé. Actualisez les prestations et vérifiez les décisions restantes.",
@@ -178,7 +186,11 @@
         "unavailable": "Communication Preflight indisponible",
         "unconfigured": "Raccordement Preflight désactivé",
         "stopped": "Services Preflight arrêtés",
-        "serviceError": "Une erreur de traitement est à vérifier"
+        "leaseExpired": "Le délai de traitement Preflight a expiré. Vérifiez l’état de la préparation.",
+        "preparationError": "La préparation Preflight signale une erreur. Vérifiez la mission en cours.",
+        "deliveryFailed": "La livraison a échoué. Vérifiez le détail de la prestation concernée.",
+        "uncertain": "Résultat incertain. Vérifiez l’état de la prestation avant toute nouvelle tentative.",
+        "serviceError": "Une prestation signale une erreur. Consultez la carte marquée en rouge."
       },
       "connector": {
         "enabled": "Connecteur activé · Accès distant non vérifié ici",
@@ -396,6 +408,7 @@
         "preflight": "Validation des textes",
         "schedule": "Confirmation des créneaux",
         "authorization": "Autorisation des envois",
+        "publicationTime": "En attente de l’heure de publication",
         "delivery": "Diffusions simulées confirmées",
         "website": "Preuve de la présentation Web",
         "individualDelivery": "Diffusions individuelles",

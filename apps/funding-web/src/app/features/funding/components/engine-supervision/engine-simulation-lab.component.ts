@@ -204,7 +204,7 @@ export class EngineSimulationLabComponent {
       this.flow.decisionPhase() === 'authorization' &&
       this.decision()?.delivery()?.id === target.deliveryId
     ) {
-      this.decision()?.focus();
+      this.publications()?.reviewDelivery();
       return;
     }
     this.origin = { opener, body, scrollTop: body.scrollTop };
@@ -560,7 +560,29 @@ export class EngineSimulationLabComponent {
       // Only the guide's own clock and explicit actions may drive its commands.
       visibility();
       const timer = setInterval(() => {
-        if (visible()) void this.flow.advance();
+        const panel = this.publications();
+        if (!visible() || panel?.blocksExit()) return;
+        // While awaiting reservations, keep observing without
+        // locking the cards. A confirmed decision advances the guide directly.
+        if (
+          this.flow.active() &&
+          this.flow.bound() &&
+          this.flow.phase() === 'calendar' &&
+          panel?.slotProposals().size &&
+          panel.monitor()?.rows.every(({ obligation, calendar }) => {
+            const known = this.flow.slots().get(obligation.id);
+            return (
+              (calendar?.state === 'reserved') ===
+                (known?.state === 'reserved') &&
+              (known?.state !== 'reserved' ||
+                known.slot?.id === calendar?.slot?.id)
+            );
+          })
+        ) {
+          void this.sandbox.refreshJourney();
+          return;
+        }
+        void this.flow.advance();
       }, 5000);
       this.document.addEventListener('visibilitychange', visibility);
       destroy.onDestroy(() => {

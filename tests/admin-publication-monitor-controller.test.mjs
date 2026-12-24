@@ -490,3 +490,37 @@ test('the sponsorship progress client forwards optional cancellation to the auth
   assert.equal(calls[1].options.signal, undefined);
   assert.equal(calls[1].options.abortBeforeFetch, undefined);
 });
+
+test('a delayed monitor read cannot undo a confirmed calendar reservation', async (t) => {
+  const f = fixture(t, { poll: false, context: 'sandbox' });
+  await f.load();
+  const delayed = deferred();
+  f.handlers.desk = () => delayed.promise;
+  const refreshing = f.load();
+  const confirmed = workshop(undefined, {
+    calendarAi: { jobs: [{ slots: [{ reservation: { id: 'confirmed' } }] }] }
+  });
+  f.controller.workshop.set(confirmed);
+  delayed.resolve(queue([]));
+  await refreshing;
+  assert.equal(f.controller.workshop(), confirmed);
+  assert.equal(f.controller.services().length, 1);
+  assert.equal(f.controller.loading(), false);
+  f.handlers.desk = async () => queue([]);
+  await f.load();
+  assert.equal(f.controller.services().length, 0);
+  assert.notEqual(f.controller.workshop(), confirmed);
+});
+
+test('a concurrent calendar response never masks denied monitor access', async (t) => {
+  const f = fixture(t);
+  await f.load();
+  const delayed = deferred();
+  f.handlers.desk = () => delayed.promise;
+  const refreshing = f.load();
+  f.controller.workshop.set(workshop());
+  delayed.reject(failure(403));
+  await refreshing;
+  assert.equal(f.controller.workshop(), null);
+  assert.equal(f.controller.error(), 'forbidden');
+});

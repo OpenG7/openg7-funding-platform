@@ -92,6 +92,73 @@ progress {
   cursor: default;
   opacity: 0.65;
 }
+.approval-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  list-style: none;
+}
+.approval-steps > li {
+  position: relative;
+  padding: 0.8rem;
+  border-radius: 1rem;
+  border: 1px solid #427180;
+  background: #092635;
+  overflow-wrap: anywhere;
+}
+.approval-steps > li + li::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 1.25rem;
+  height: 2px;
+  background: #6ccbd8;
+}
+.approval-steps h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1rem;
+  margin: 0 0 0.6rem;
+}
+.step-check {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: #4ade80;
+}
+.approval-steps h3 span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #184854;
+}
+.approval-steps .actionable {
+  border-color: #52dbe4;
+  background: linear-gradient(115deg, #104450, #092635);
+}
+.actionable h3 span {
+  color: #082231;
+  background: #73ebee;
+  box-shadow: 0 0 1rem #36dceb44;
+}
+@container (max-width: 48rem) {
+  .approval-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .approval-steps > li + li::before {
+    top: auto;
+    bottom: 100%;
+    right: auto;
+    left: 1.8rem;
+    width: 2px;
+    height: 1.25rem;
+  }
+}
 .order-actions {
   display: flex;
   flex-wrap: wrap;
@@ -823,6 +890,9 @@ progress {
 
 .review-progress {
   display: flex;
+  flex-basis: 100%;
+  min-height: 3rem;
+  align-content: center;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.2rem 0.65rem;
@@ -867,9 +937,6 @@ progress {
   .order-actions .all-ready {
     animation: approvals-ready 850ms ease-out;
   }
-  .review-progress.progress-out {
-    animation: progress-fade 240ms ease-out forwards;
-  }
 }
 @keyframes checking-light {
   from {
@@ -884,9 +951,9 @@ progress {
     box-shadow: 0 0 16px #efbb59aa;
   }
 }
-@keyframes progress-fade {
-  to {
-    opacity: 0;
+@container (max-width: 36rem) {
+  .review-progress {
+    min-height: 4rem;
   }
 }
 

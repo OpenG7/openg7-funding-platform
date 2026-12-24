@@ -59,7 +59,12 @@ figcaption {
   white-space: pre-wrap;
   line-height: 1.6;
 }
-.delivery-header,
+.decision[data-stage='authorization'] {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
 .delivery-meta {
   display: flex;
   flex-wrap: wrap;

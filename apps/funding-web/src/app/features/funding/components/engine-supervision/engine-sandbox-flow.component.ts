@@ -233,6 +233,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                 @let timing = deliverySteps.has(currentStep() ?? '');
                 @for (step of flow.steps(); track step.id; let index = $index) {
                   @let current = step.id === currentStep();
+                  @let awaitingTime = current && waitingForPublicationTime();
                   <li
                     [attr.data-state]="step.done ? 'complete' : 'pending'"
                     [attr.aria-current]="current ? 'step' : null"
@@ -244,9 +245,14 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                         {{ index + 1 }}
                       }
                     </span>
-                    <strong>{{ t('steps.' + step.id) }}</strong>
+                    <strong>{{
+                      t('steps.' + (awaitingTime ? 'publicationTime' : step.id))
+                    }}</strong>
                     <small>
-                      @if (timing && !step.done && deliverySteps.has(step.id)) {
+                      @if (
+                        awaitingTime ||
+                        (timing && !step.done && deliverySteps.has(step.id))
+                      ) {
                         <span
                           class="delivery-time"
                           data-og7="sandbox-delivery-time"
@@ -285,9 +291,13 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
                           </svg>
                         </span>
                       }
-                      {{
-                        t(step.done ? 'done' : current ? 'current' : 'waiting')
-                      }}
+                      @if (!awaitingTime) {
+                        {{
+                          t(
+                            step.done ? 'done' : current ? 'current' : 'waiting'
+                          )
+                        }}
+                      }
                     </small>
                   </li>
                 }
@@ -382,6 +392,28 @@ export class EngineSandboxFlowComponent {
   readonly currentStep = computed(() =>
     this.flow.active() ? this.flow.steps().find((step) => !step.done)?.id : null
   );
+  readonly waitingForPublicationTime = computed(() => {
+    if (
+      this.currentStep() !== 'authorization' ||
+      !['scheduling', 'sending'].includes(this.flow.phase())
+    )
+      return false;
+    const jobs = this.flow.byPassage();
+    const waiting = this.flow.waitingGroup();
+    const slots = this.flow.slots();
+    const now = Date.now();
+    return this.flow.social().every(({ id }) => {
+      const job = jobs.get(id);
+      if (job)
+        return ['approved', 'publishing', 'published'].includes(job.status);
+      if (waiting.has(id)) return true;
+      const reservation = slots.get(id)?.slot?.reservation;
+      return (
+        reservation?.sandboxDispatchRecorded === true &&
+        Date.parse(reservation.startsAt) > now
+      );
+    });
+  });
   readonly deliverySteps = new Set([
     'individualDelivery',
     'collectiveDelivery'

@@ -14,7 +14,7 @@
           <openg7-admin-icon name="warning" />
           {{ t('machine.' + failure) }}
         </strong>
-        @if (failure === 'stopped' || failure === 'serviceError') {
+        @if (failure === 'stopped') {
           <span data-og7="sandbox-preflight-connector">
             {{ t('connector.' + connectorState()) }}
           </span>
@@ -45,7 +45,8 @@
       [sandboxProvider]="sandboxProvider()"
       [motors]="chainMotors()"
       [lanes]="lanes()"
-      [laneLocked]="locked()"
+      [laneLocked]="navigationLocked()"
+      [flowBusy]="flowBusy()"
       [selectedLane]="selectedLane()"
       [obligationIds]="laneObligations()"
       (laneSelected)="laneFilter.set($event)"
@@ -55,118 +56,192 @@
         !chain.cardBatch() && approvalsChanged.emit()
       "
     >
-      <ng-content />
       @if (monitor.agreementState === 'ready') {
         <div class="production-machine" [attr.data-active]="productionActive()">
-          @if (monitor.total > 1 && approvalItems().length) {
-            @let totalServices = approvalItems().length;
-            @let readyCount = batch.readyIds().size;
-            @let preparing = preparingIds().size > 0;
-            @let waitingText = waitingTextIds().size > 0;
-            <div class="order-actions">
-              <strong
-                >{{
-                  t(
-                    selectedLane()
-                      ? 'approval.' + selectedLane()
-                      : 'approval.order'
-                  )
+          <ol class="approval-steps">
+            <li
+              data-og7="sandbox-editorial-step"
+              [class.actionable]="approvalItems().length > 0"
+            >
+              <h3>
+                <span>1</span><openg7-admin-icon name="edit" />{{
+                  t('approval.editorial')
                 }}
-                · {{ reference() }}</strong
-              >
-              @if (
-                readyCount < totalServices &&
-                (batch.checkingIds().size || preparing || waitingText)
-              ) {
-                <div
-                  class="review-progress"
-                  animate.leave="progress-out"
-                  role="status"
-                >
-                  <span>{{
-                    t(
-                      generatingIds().size
-                        ? 'review.generatingTexts'
-                        : preparing
-                          ? 'review.preparingServices'
-                          : waitingText
-                            ? 'review.awaitingTexts'
-                            : 'review.checkingServices'
-                    )
-                  }}</span>
-                  <span
-                    >{{ t('review.readyServices') }} · {{ readyCount }}/{{
-                      totalServices
-                    }}</span
+                @if (editorialComplete()) {
+                  <strong
+                    class="step-check"
+                    role="img"
+                    [attr.aria-label]="t('approval.completed')"
+                    data-og7="sandbox-step-complete"
                   >
-                  <progress
-                    [attr.aria-label]="t('review.readyServices')"
-                    [value]="readyCount"
-                    [max]="totalServices"
-                  ></progress>
+                    <openg7-admin-icon name="check" />
+                  </strong>
+                }
+              </h3>
+              @if (monitor.total > 1 && approvalItems().length) {
+                @let totalServices = approvalItems().length;
+                @let readyCount = batch.readyIds().size;
+                @let preparing = preparingIds().size > 0;
+                @let waitingText = waitingTextIds().size > 0;
+                <div class="order-actions">
+                  <strong
+                    >{{
+                      t(
+                        selectedLane()
+                          ? 'approval.' + selectedLane()
+                          : 'approval.order'
+                      )
+                    }}
+                    · {{ reference() }}</strong
+                  >
+                  @if (
+                    readyCount < totalServices &&
+                    (batch.checkingIds().size || preparing || waitingText)
+                  ) {
+                    <div class="review-progress" role="status">
+                      <span>{{
+                        t(
+                          generatingIds().size
+                            ? 'review.generatingTexts'
+                            : preparing
+                              ? 'review.preparingServices'
+                              : waitingText
+                                ? 'review.awaitingTexts'
+                                : 'review.checkingServices'
+                        )
+                      }}</span>
+                      <span
+                        >{{ t('review.readyServices') }} · {{ readyCount }}/{{
+                          totalServices
+                        }}</span
+                      >
+                      <progress
+                        [attr.aria-label]="t('review.readyServices')"
+                        [value]="readyCount"
+                        [max]="totalServices"
+                      ></progress>
+                    </div>
+                  } @else {
+                    <div class="review-progress" role="status">
+                      <span
+                        >{{ t('review.readyServices') }} · {{ readyCount }}/{{
+                          totalServices
+                        }}</span
+                      >
+                    </div>
+                  }
+                  <button
+                    type="button"
+                    class="admin-button admin-button--primary"
+                    [class.all-ready]="readyCount === totalServices"
+                    data-og7="sandbox-publication-approve-all"
+                    [attr.data-og7-id]="contributionId()"
+                    [attr.title]="
+                      t(
+                        selectedLane()
+                          ? 'approval.filteredScope'
+                          : 'approval.scope'
+                      )
+                    "
+                    [disabled]="locked() || !!batch.error()"
+                    (click)="batch.approveAll()"
+                  >
+                    <openg7-admin-icon name="check" />{{
+                      t(
+                        selectedLane()
+                          ? 'approval.approveVisible'
+                          : 'approveAll'
+                      )
+                    }}
+                    @if (batch.readyTotal(); as count) {
+                      @for (total of [count]; track total) {
+                        <span class="approval-count">({{ total }})</span>
+                      }
+                    }
+                  </button>
                 </div>
               }
-              <button
-                type="button"
-                class="admin-button admin-button--primary"
-                [class.all-ready]="readyCount === totalServices"
-                data-og7="sandbox-publication-approve-all"
-                [attr.data-og7-id]="contributionId()"
-                [attr.title]="
-                  t(
-                    selectedLane() ? 'approval.filteredScope' : 'approval.scope'
-                  )
-                "
-                [disabled]="locked() || !!batch.error()"
-                (click)="batch.approveAll()"
-              >
-                <openg7-admin-icon name="check" />{{
-                  t(selectedLane() ? 'approval.approveVisible' : 'approveAll')
+              <openg7-engine-service-approvals
+                #batch
+                [cohereCalendar]="sandboxProvider() === 'cohere'"
+                [trackingInterrupted]="suspended()"
+                [contributionId]="contributionId()"
+                [serviceSource]="approvalItems"
+                [activeId]="selectedId()"
+                (accessDenied)="denyAccess()"
+                (changed)="onApprovalsChanged($event.approvedWebsiteId)"
+              />
+              @if (
+                !(monitor.total > 1 && approvalItems().length) &&
+                !batch.confirmed() &&
+                !batch.error() &&
+                !batch.phase() &&
+                !batch.summary()
+              ) {
+                <small>{{ t('approval.contentHint') }}</small>
+              }
+            </li>
+            <li
+              data-og7="sandbox-schedule-step"
+              [class.actionable]="!monitor.complete && slotProposals().size > 0"
+            >
+              <h3>
+                <span>2</span><openg7-admin-icon name="calendar" />{{
+                  t('approval.broadcast')
                 }}
-                @if (batch.readyTotal(); as count) {
-                  @for (total of [count]; track total) {
-                    <span class="approval-count">({{ total }})</span>
-                  }
+                @if (scheduleComplete()) {
+                  <strong
+                    class="step-check"
+                    role="img"
+                    [attr.aria-label]="t('approval.completed')"
+                    data-og7="sandbox-step-complete"
+                  >
+                    <openg7-admin-icon name="check" />
+                  </strong>
                 }
-              </button>
-            </div>
-          }
-          <openg7-engine-service-approvals
-            #batch
-            [cohereCalendar]="sandboxProvider() === 'cohere'"
-            [trackingInterrupted]="suspended()"
-            [contributionId]="contributionId()"
-            [serviceSource]="approvalItems"
-            [activeId]="selectedId()"
-            (accessDenied)="denyAccess()"
-            (changed)="onApprovalsChanged($event.approvedWebsiteId)"
-          />
-          @if (
-            !monitor.complete && (slotProposals().size > 1 || chain.cardBatch())
-          ) {
-            <div class="slot-actions">
-              <button
-                type="button"
-                class="admin-button admin-button--primary"
-                data-og7="sandbox-slot-approve-all"
-                [disabled]="locked() || chain.batchDisabled()"
-                (click)="approveSlots()"
-              >
-                @if (chain.cardBatch()) {
-                  <span class="transmission-rotor" aria-hidden="true"></span>
-                  {{ chain.t('confirmingSlots') }}
-                } @else {
-                  <openg7-admin-icon name="check" />
-                  {{
-                    chain.t(
-                      selectedLane() ? 'approveVisibleSlots' : 'approveAllSlots'
-                    )
-                  }}
-                  ({{ slotProposals().size }})
-                }
-              </button>
-            </div>
-          }
+              </h3>
+              @if (
+                !monitor.complete &&
+                (slotProposals().size > 1 || chain.cardBatch())
+              ) {
+                <div class="slot-actions">
+                  <button
+                    type="button"
+                    class="admin-button admin-button--primary"
+                    data-og7="sandbox-slot-approve-all"
+                    [disabled]="locked() || chain.batchDisabled()"
+                    (click)="approveSlots()"
+                  >
+                    @if (chain.cardBatch()) {
+                      <span
+                        class="transmission-rotor"
+                        aria-hidden="true"
+                      ></span>
+                      {{ chain.t('confirmingSlots') }}
+                    } @else {
+                      <openg7-admin-icon name="check" />
+                      {{
+                        chain.t(
+                          selectedLane()
+                            ? 'approveVisibleSlots'
+                            : 'approveAllSlots'
+                        )
+                      }}
+                      ({{ slotProposals().size }})
+                    }
+                  </button>
+                </div>
+              } @else {
+                <small>{{
+                  t(
+                    !monitor.complete && slotProposals().size === 1
+                      ? 'approval.singleSlot'
+                      : 'approval.noSlots'
+                  )
+                }}</small>
+              }
+            </li>
+          </ol>
           <section
             class="publication-conveyor"
             [attr.aria-label]="t('conveyor')"
@@ -227,7 +302,7 @@
                       #opener
                       type="button"
                       class="publication-shortcut"
-                      [disabled]="locked()"
+                      [disabled]="navigationLocked()"
                       [attr.aria-pressed]="row.obligation.id === selectedId()"
                       (click)="select(row.obligation.id)"
                       (keydown.arrowleft)="step(-1, $event)"
@@ -422,7 +497,20 @@
                         }
                       </span>
                     </button>
-                    @if (!monitor.complete && proposal) {
+                    @if (pendingId() === row.obligation.id) {
+                      <button
+                        type="button"
+                        class="slot-approval"
+                        data-og7="sandbox-delivery-review"
+                        [disabled]="navigationLocked()"
+                        [attr.aria-expanded]="expanded()"
+                        (click)="
+                          expanded() ? expanded.set(false) : reviewDelivery()
+                        "
+                      >
+                        {{ t(expanded() ? 'closeDelivery' : 'reviewDelivery') }}
+                      </button>
+                    } @else if (!monitor.complete && proposal) {
                       <button
                         type="button"
                         class="slot-approval"
@@ -473,6 +561,9 @@
               </div>
             }
           </section>
+          <div [hidden]="!expanded() || selectedId() !== pendingId()">
+            <ng-content />
+          </div>
           @if (active(); as card) {
             <section
               class="selected-service"
@@ -535,7 +626,7 @@
                       type="button"
                       class="admin-button previous"
                       data-og7="sandbox-service-previous"
-                      [disabled]="locked()"
+                      [disabled]="navigationLocked()"
                       [attr.aria-label]="t('review.previous')"
                       (click)="step(-1)"
                     >
@@ -551,7 +642,7 @@
                       type="button"
                       class="admin-button"
                       data-og7="sandbox-service-next"
-                      [disabled]="locked()"
+                      [disabled]="navigationLocked()"
                       [attr.aria-label]="t('review.next')"
                       (click)="step(1)"
                     >
@@ -572,8 +663,13 @@
                   [checking]="batch.checking()"
                   [failed]="batch.failed().has(selectedId())"
                   [blocked]="
-                    suspended() || mediaBusy() || batch.busy() || websiteBusy()
+                    suspended() ||
+                    mediaBusy() ||
+                    flowBusy() ||
+                    batch.busy() ||
+                    websiteBusy()
                   "
+                  [detailsBlocked]="navigationLocked()"
                   [approvalError]="!!batch.error()"
                   [media]="media"
                   [photos]="item.photos"
@@ -700,7 +796,7 @@
       type="button"
       class="admin-button"
       data-og7="sandbox-publication-open"
-      [disabled]="locked()"
+      [disabled]="navigationLocked()"
       (click)="
         openRequested.emit({
           target: {
@@ -786,7 +882,7 @@
               <button
                 type="button"
                 class="admin-button"
-                [disabled]="locked()"
+                [disabled]="navigationLocked()"
                 [attr.aria-label]="t('report.view') + ' · ' + label(card.row)"
                 (click)="focusService(card.row.obligation.id)"
               >

@@ -127,6 +127,10 @@ export class AdminPublicationChainComponent {
   > | null>(null);
   readonly selectedLane = input<PublicationLane | null>(null);
   readonly laneLocked = input(false);
+  readonly flowBusy = input(false);
+  private readonly reservationLocked = computed(
+    () => this.laneLocked() || this.flowBusy()
+  );
   readonly laneSelected = output<PublicationLane | null>();
   motorAppearance(state: PublicationChainMotors['publications']): MotorState {
     if (state === 'idle') return 'unknown';
@@ -577,7 +581,9 @@ export class AdminPublicationChainComponent {
     if (
       !selected.length ||
       (reserveOnly &&
-        (!this.serviceCards() || selected.length < 2 || this.laneLocked())) ||
+        (!this.serviceCards() ||
+          selected.length < 2 ||
+          this.reservationLocked())) ||
       !selected.every((item): item is Proposal => this.actionable(item)) ||
       this.batchAction() ||
       (batch && (intent === 'replan' || this.batchDisabled())) ||
@@ -594,7 +600,7 @@ export class AdminPublicationChainComponent {
     const accepted = await this.reviewSchedule(intent, selected, authorize);
     if (!accepted || !current() || this.batchAction()) return;
     if (reserveOnly) {
-      if (this.laneLocked() || !this.serviceCards()) return;
+      if (this.reservationLocked() || !this.serviceCards()) return;
       this.cardBatch.set(new Set(selected.map((item) => item.obligationId)));
     }
     this.batchChanged.set(false);

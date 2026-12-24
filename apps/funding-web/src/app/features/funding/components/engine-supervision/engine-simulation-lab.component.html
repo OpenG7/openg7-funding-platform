@@ -400,11 +400,8 @@
                           (openRequested)="openPublication($event)"
                           (approvalsChanged)="refreshAfterDecision()"
                           [inventory]="mediaInventory()"
-                          [mediaBusy]="
-                            mediaApprovalBusy() ||
-                            flow.busy() ||
-                            flow.humanBusy()
-                          "
+                          [mediaBusy]="mediaApprovalBusy() || flow.humanBusy()"
+                          [flowBusy]="flow.busy()"
                           [trackingInterrupted]="sandbox.trackingInterrupted()"
                           [sandboxProvider]="sandbox.preflightProvider()"
                           class="publication-step-workspace"

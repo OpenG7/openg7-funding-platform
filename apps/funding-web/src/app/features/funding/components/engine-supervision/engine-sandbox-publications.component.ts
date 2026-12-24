@@ -5,6 +5,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  contentChild,
   effect,
   inject,
   input,
@@ -69,6 +70,7 @@ import { preflightBlockerLabel } from '../admin-preflight-examination/admin-pref
 import { projectServiceMedia } from '../admin-preflight-examination/preflight-service-media.js';
 import { MediaReviewWorkspaceController } from '../media-review/media-review-workspace.controller.js';
 
+import { EngineSandboxDecisionComponent } from './engine-sandbox-decision.component.js';
 import { ServicePhotoChecks } from './engine-service-gallery.component.js';
 import { EngineServiceReviewComponent } from './engine-service-review.component.js';
 import { heartbeatState } from './engine-room-view.js';
@@ -149,6 +151,7 @@ export class EngineSandboxPublicationsComponent {
     null
   );
   readonly mediaBusy = input(false);
+  readonly flowBusy = input(false);
   private readonly panel = viewChild(EngineServiceReviewComponent);
   private readonly selectors =
     viewChildren<ElementRef<HTMLButtonElement>>('opener');
@@ -167,9 +170,10 @@ export class EngineSandboxPublicationsComponent {
   readonly approvalBusy = computed(
     () => this.blocksExit() || this.media.uncertain()
   );
-  readonly locked = computed(
+  readonly navigationLocked = computed(
     () => this.approvalBusy() || this.mediaBusy() || this.suspended()
   );
+  readonly locked = computed(() => this.navigationLocked() || this.flowBusy());
   readonly sandboxProvider = input.required<SandboxAiProvider>();
   readonly contributionId = input.required<string>();
   readonly reference = input.required<string>();
@@ -205,6 +209,7 @@ export class EngineSandboxPublicationsComponent {
       this.admin.identity()?.role !== 'reader' &&
       !this.websiteBusy() &&
       !this.mediaBusy() &&
+      !this.flowBusy() &&
       !this.suspended() &&
       !this.approvals()?.busy(),
     changed: () => this.reviewChanged(),
@@ -228,6 +233,39 @@ export class EngineSandboxPublicationsComponent {
     return lane
       ? this.cards().filter((card) => card.lane === lane)
       : this.cards();
+  });
+  readonly editorialComplete = computed(() => {
+    const cards = this.visibleCards();
+    return (
+      cards.length > 0 &&
+      cards.every(
+        ({ row }) =>
+          row.queueService?.preparation.serviceDecision?.decision ===
+            'approved' ||
+          [
+            'approved',
+            'scheduled',
+            'publishing',
+            'delivered',
+            'simulated'
+          ].includes(row.status)
+      )
+    );
+  });
+  readonly scheduleComplete = computed(() => {
+    const cards = this.visibleCards().filter(
+      ({ row }) => row.obligation.channel !== 'website'
+    );
+    return (
+      cards.length > 0 &&
+      cards.every(
+        ({ row, timing }) =>
+          timing?.slotState === 'confirmed' ||
+          ['scheduled', 'publishing', 'delivered', 'simulated'].includes(
+            row.status
+          )
+      )
+    );
   });
   readonly slotProposals = computed(() => {
     const chain = this.chain();
@@ -256,6 +294,24 @@ export class EngineSandboxPublicationsComponent {
       (card) => card.row.obligation.id === this.selectedId()
     )
   );
+  private readonly decision = contentChild(EngineSandboxDecisionComponent);
+  readonly pendingId = computed(() => {
+    const job = this.decision()?.delivery();
+    if (!job) return null;
+    return (
+      [...(this.receipts() ?? [])].find(
+        ([, item]) => item.id === job.id
+      )?.[0] ?? null
+    );
+  });
+  private readonly reviewKey = computed(() => {
+    const job = this.decision()?.delivery();
+    return JSON.stringify([this.selectedId(), job?.id, job?.version]);
+  });
+  readonly expanded = linkedSignal({
+    source: this.reviewKey,
+    computation: () => false
+  });
   readonly active = computed(() => this.visibleCards()[this.selectedIndex()]);
   private monitorRead?: Promise<void>;
   private readonly websitePhase = signal<'checking' | 'saving' | null>(null);
@@ -430,7 +486,7 @@ export class EngineSandboxPublicationsComponent {
     if (!this.tracking.error()) this.websiteError.set('');
   }
   select(id: string): void {
-    if (this.locked()) return;
+    if (this.navigationLocked()) return;
     this.selection.set(id);
     const button = this.selectors().find(
       (ref) => ref.nativeElement.dataset['og7Id'] === id
@@ -477,9 +533,21 @@ export class EngineSandboxPublicationsComponent {
       { injector: this.injector }
     );
   }
+  reviewDelivery(): void {
+    const id = this.pendingId();
+    if (!id || this.navigationLocked()) return;
+    this.focusService(id);
+    this.expanded.set(true);
+    afterNextRender(
+      () => {
+        if (this.expanded()) this.decision()?.focus();
+      },
+      { injector: this.injector }
+    );
+  }
   focusService(id: string): void {
     if (
-      this.locked() ||
+      this.navigationLocked() ||
       !this.cards().some((card) => card.row.obligation.id === id)
     )
       return;
@@ -499,7 +567,7 @@ export class EngineSandboxPublicationsComponent {
     this.selectors()[this.selectedIndex()]?.nativeElement.focus();
   }
   step(direction: number, event?: Event): void {
-    if (this.locked()) return;
+    if (this.navigationLocked()) return;
     const cards = this.visibleCards();
     const next =
       (this.selectedIndex() + direction + cards.length) % cards.length;
@@ -657,13 +725,26 @@ export class EngineSandboxPublicationsComponent {
     );
   });
   readonly technicalFailure = computed(() => {
-    return (
-      this.mechanicalIssue() ??
-      (this.preparationFailure() ||
-      this.monitor()?.rows.some((row) => this.tone(row) === 'error')
-        ? 'serviceError'
-        : null)
-    );
+    const issue = this.mechanicalIssue();
+    if (issue) return issue;
+    const mission = this.tracking.workshop()?.mission;
+    const rows = this.monitor()?.rows ?? [];
+    if (
+      (this.preparationFailure() && mission?.delivery === 'uncertain') ||
+      rows.some((row) => row.workflow?.state === 'uncertain')
+    )
+      return 'uncertain';
+    if (this.preparationFailure()) {
+      if (mission?.delivery === 'failed') return 'deliveryFailed';
+      return mission?.errorCode === 'PREFLIGHT_LEASE_EXPIRED'
+        ? 'leaseExpired'
+        : 'preparationError';
+    }
+    if (rows.some((row) => row.publication?.deliveryStatus === 'failed'))
+      return 'deliveryFailed';
+    return rows.some((row) => this.tone(row) === 'error')
+      ? 'serviceError'
+      : null;
   });
 
   constructor() {
@@ -783,7 +864,7 @@ export class EngineSandboxPublicationsComponent {
   }
   openDetails(opener: HTMLElement): void {
     const card = this.active();
-    if (card && !this.locked())
+    if (card && !this.navigationLocked())
       this.openRequested.emit({
         opener: this.selectors()[this.selectedIndex()]?.nativeElement ?? opener,
         target: card.target
