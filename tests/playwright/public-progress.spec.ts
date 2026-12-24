@@ -253,6 +253,8 @@ test('the home ambition remains readable when public data is unavailable', async
       writes.push(route.request().method());
     await route.fulfill({ status: 503, json: {} });
   });
+  // The support button moves focus before its smooth scroll finishes.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/fonds-des-batisseurs');
   await expect(hook(page, 'home-collective-vision')).toBeVisible();
   await hook(page, 'home-vision-support').click();

@@ -4357,9 +4357,21 @@ export function registerSandboxPublicationShortcutsTests() {
         .first();
       const slot = panel.locator('[data-og7="calendar-obligation"]').first();
       await expect(slot).toHaveCount(0);
+      // Preparation owns a separate progress row. Let it leave before
+      // measuring the effect of the calendar on the cards.
+      const progress = panel.getByRole('progressbar', {
+        name: /Prestations prêtes|Services ready/
+      });
+      await expect(progress).toBeVisible();
+      machine.processing = false;
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange'))
+      );
+      await expect(progress).toHaveCount(0);
+      await expect(slot).toHaveCount(0);
       await card.focus();
       await card.evaluate((element) =>
-        element.scrollIntoView({ block: 'center' })
+        element.scrollIntoView({ block: 'center', behavior: 'instant' })
       );
       const position = async () => {
         const top = await card.evaluate((el) => el.getBoundingClientRect().top);
@@ -4372,7 +4384,6 @@ export function registerSandboxPublicationShortcutsTests() {
         return { top, action, offset: top - origin };
       };
       const before = await position();
-      machine.processing = false;
       machine.calendar = calendarSlots();
       await page.evaluate(() =>
         document.dispatchEvent(new Event('visibilitychange'))
