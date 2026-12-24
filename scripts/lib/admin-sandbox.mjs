@@ -373,6 +373,8 @@ export function sandboxBuildDefinition({ root, project, preflightRoot }) {
         }
       : {})
   };
+  for (const image of Object.values(target))
+    image.labels = { [sandboxLabel + '.project']: project };
   return { group: { default: { targets: Object.keys(target) } }, target };
 }
 
@@ -457,9 +459,20 @@ export function assertSandboxCleanupLabels(project, labels) {
     throw new Error('Refusing cleanup of resources outside this sandbox.');
 }
 
-/** Inspect every container and network before the single project-scoped mutation. */
-export async function cleanupSandboxResources({ project, readDocker, run }) {
+/** Only disposable browser runs own single-use tags. Interactive runs reuse them. */
+export async function cleanupSandboxResources({
+  project,
+  readDocker,
+  run,
+  disposableTags = []
+}) {
   assertSandboxCleanupLabels(project, []);
+  if (
+    disposableTags.some(
+      (tag) => !tag.startsWith(project + '-') || !/^[a-z0-9-]+$/.test(tag)
+    )
+  )
+    throw new Error('Invalid disposable sandbox tag.');
   for (const kind of ['container', 'network']) {
     const list = kind === 'container' ? ['ps', '--all'] : ['network', 'ls'];
     const ids = readDocker([
@@ -504,6 +517,44 @@ export async function cleanupSandboxResources({ project, readDocker, run }) {
         'Sandbox cleanup left resources; its session must be retained for recovery.'
       );
   }
+  const ownership = 'label=' + sandboxLabel + '.project=' + project;
+  for (const tag of disposableTags) {
+    const reference = tag + ':latest';
+    const id = readDocker([
+      'image',
+      'ls',
+      '--no-trunc',
+      '--quiet',
+      '--filter',
+      ownership,
+      reference
+    ]).trim();
+    if (!id) continue; // Partial build or already removed.
+    if (!/^sha256:[a-f0-9]{64}$/.test(id))
+      throw new Error('Invalid sandbox image ID.');
+    if (
+      readDocker([
+        'ps',
+        '--all',
+        '--quiet',
+        '--filter',
+        'ancestor=' + id
+      ]).trim()
+    )
+      continue;
+    if (
+      readDocker([
+        'image',
+        'inspect',
+        '--format',
+        '{{.Id}}',
+        reference
+      ]).trim() !== id
+    )
+      throw new Error('Sandbox tag changed during cleanup.');
+    await run('docker', ['image', 'rm', '--no-prune', reference]);
+  }
+  await run('docker', ['image', 'prune', '-f', '--filter', ownership]);
 }
 
 /** Interactive lifetime: no browser runner or financial fixture seed is invoked. */

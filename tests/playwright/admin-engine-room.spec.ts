@@ -119,6 +119,7 @@ for (const locale of ['fr-CA', 'en'])
         ]
       : [
           'observe',
+          ...(locale === 'fr-CA' ? ['mixed'] : []),
           'cohere',
           'adoption',
           'media',
@@ -495,7 +496,9 @@ for (const locale of ['fr-CA', 'en'])
           json: { ...approvalRequest, status: 'completed', code: 'APPROVED' }
         });
       });
+      let individualPublished = false;
       if (mixed) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         const slots = progress.commitment.obligations
           .filter((o) => o.channel !== 'website')
           .map((o, index) => {
@@ -572,8 +575,10 @@ for (const locale of ['fr-CA', 'en'])
                   batchId: slots[0].reservation.batchId,
                   scheduledAt: slots[0].startsAt,
                   publicationFormat: 'individual_text',
-                  status: 'published',
-                  externalPostId: 'mock-individual',
+                  status: individualPublished ? 'published' : 'approved',
+                  externalPostId: individualPublished
+                    ? 'mock-individual'
+                    : null,
                   sponsors: [{ id: engineSponsorId }]
                 }
               ]
@@ -1014,11 +1019,58 @@ for (const locale of ['fr-CA', 'en'])
       const guide = full.locator('[data-og7="sandbox-guide"]');
       const openDecision = guide.locator('[data-og7="sandbox-guide-open"]');
       if (mixed) {
-        await expect(status).toHaveAttribute('data-state', 'grouping');
+        await expect(status).toHaveAttribute('data-state', 'sending');
         const steps = guide.locator('[data-og7="sandbox-flow-steps"] li');
+        const timers = guide.locator('[data-og7="sandbox-delivery-time"]');
+        const running = () =>
+          timers.evaluateAll((elements) =>
+            elements.map((el) =>
+              el
+                .getAnimations({ subtree: true })
+                .some((animation) => animation.playState === 'running')
+            )
+          );
+        await expect(steps.nth(6)).toHaveAttribute('aria-current', 'step');
+        await expect(steps.nth(7)).toContainText('En attente');
+        await expect(timers).toHaveCount(2);
+        await expect(timers.first()).toHaveAttribute('aria-hidden', 'true');
+        await expect.poll(running).toEqual([true, true]);
+        expect(
+          await guide.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        ).toBe(true);
+        await guide.locator('[data-og7="sandbox-flow-steps"]').screenshot({
+          path: info.outputPath('delivery-time.png')
+        });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(running).toEqual([false, false]);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        individualPublished = true;
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
+        await expect(status).toHaveAttribute('data-state', 'grouping');
+        await expect(steps.nth(7)).toHaveAttribute('aria-current', 'step');
+        await expect(timers).toHaveAttribute(
+          'data-og7-id',
+          'collectiveDelivery'
+        );
+        await expect.poll(running).toEqual([true]);
         await expect(steps.nth(4)).toHaveAttribute('data-state', 'complete');
         await expect(steps.nth(5)).toHaveAttribute('data-state', 'complete');
-        await expect(steps.nth(6)).toHaveAttribute('data-state', 'pending');
+        await expect(steps.nth(6)).toHaveAttribute('data-state', 'complete');
+        await expect(steps.nth(7)).toHaveAttribute('data-state', 'pending');
+        await expect(
+          lab.locator('[data-og7="simulation-receipts-individual"]')
+        ).toContainText('1 / 1');
+        await expect(
+          lab.locator('[data-og7="simulation-receipts-collective"]')
+        ).toContainText('0 / 2');
+        await expect(
+          lab.locator('[data-og7="chain-individual-count"]')
+        ).toContainText('1 / 1');
+        await expect(
+          lab.locator('[data-og7="chain-collective-count"]')
+        ).toContainText('0 / 2');
         await expect(
           lab.locator('[data-og7="simulation-scenario-evidence"]')
         ).toContainText('1 / 3');
@@ -1036,10 +1088,17 @@ for (const locale of ['fr-CA', 'en'])
           await report.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
         ).toBe(true);
         await report.screenshot({ path: info.outputPath('mixed-report.png') });
+        await lab.locator('[data-og7="chain-filter-individual"]').click();
+        await expect(
+          lab.locator('[data-og7="sandbox-publication-shortcut"]')
+        ).toHaveCount(1);
         await guide.locator('[data-og7="sandbox-guide-service"]').click();
         await expect(
           lab.locator('[data-og7="sandbox-publication-shortcut"]').nth(1)
         ).toBeFocused();
+        await guide.locator('[data-og7="sandbox-flow-pause"]').click();
+        await expect(status).toHaveAttribute('data-state', 'paused');
+        await expect(timers).toHaveCount(0);
         expect(commands).toBe(0);
         return;
       }

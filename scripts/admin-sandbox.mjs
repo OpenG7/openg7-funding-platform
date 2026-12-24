@@ -433,11 +433,8 @@ async function main({
     );
     portLease = await reserveWorkspacePorts(profile.ports, reassignPorts);
     const { ports } = portLease;
-    await writeFile(
-      bakeFile,
-      JSON.stringify(sandboxBuildDefinition({ root, project, preflightRoot })),
-      { mode: 0o600 }
-    );
+    const bake = sandboxBuildDefinition({ root, project, preflightRoot });
+    await writeFile(bakeFile, JSON.stringify(bake), { mode: 0o600 });
     Object.assign(
       env,
       sandboxEnvironment({
@@ -511,7 +508,14 @@ async function main({
           }
         },
         removeResources: async () => {
-          await cleanupSandboxResources({ project, readDocker, run });
+          await cleanupSandboxResources({
+            project,
+            readDocker,
+            run,
+            disposableTags: verify
+              ? Object.values(bake.target).flatMap((target) => target.tags)
+              : []
+          });
           removed = true;
         }
       });

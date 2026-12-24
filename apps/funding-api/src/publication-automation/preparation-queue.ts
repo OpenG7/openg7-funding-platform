@@ -15,6 +15,7 @@ import {
   isValidPublicationMessage,
   missingPublicationRecognitionSources,
   publicationFormatCapability,
+  publicationLane,
   selectPublicationRecognitionSources
 } from '../../../../packages/funding-core/src/index.js';
 
@@ -216,7 +217,14 @@ export async function preparationQueue(
   const opportunityPlanner =
     planner ?? (await createPreparationOpportunityPlanner(db, feeds, now));
   const offset = filter.queueOffset ?? 0;
+  const lanes = {
+    sponsorshipId: filter.sponsorshipId ?? null,
+    individual: 0,
+    collective: 0,
+    waitingForGroup: 0
+  };
   const result: PublicationPreparationQueue = {
+    lanes,
     entries: [],
     summary: { retained: 0, deferred: 0, needsCorrection: 0 },
     total: 0,
@@ -283,6 +291,15 @@ export async function preparationQueue(
           recognitionSource(row)
         )
       };
+      const lane = publicationLane(entry.publicationFormat);
+      if (!entry.deliveryId && lane) {
+        lanes[lane]++;
+        if (
+          lane === 'collective' &&
+          entry.nextOpportunity?.reason === 'GROUP_PARTICIPANTS_REQUIRED'
+        )
+          lanes.waitingForGroup++;
+      }
       if (entry.status === 'needs_correction') result.summary.needsCorrection++;
       else result.summary[entry.status]++;
       if (

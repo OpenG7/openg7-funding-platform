@@ -89,6 +89,19 @@
                 >
                   {{ t('fullFlow.confirmedDeliveries') }} ·
                   {{ flow.confirmedDeliveries() }} / {{ flow.deliveryGoal }}
+                  @for (progress of flow.deliveryLanes(); track progress.lane) {
+                    <span
+                      [attr.data-og7]="'simulation-receipts-' + progress.lane"
+                    >
+                      {{ t('fullFlow.steps.' + progress.lane + 'Delivery') }} ·
+                      {{ progress.confirmed }} / {{ progress.total }}
+                      @if (progress.waiting) {
+                        · {{ t('publications.grouping') }} ({{
+                          progress.waiting
+                        }})
+                      }
+                    </span>
+                  }
                 </small>
               }
             </section>

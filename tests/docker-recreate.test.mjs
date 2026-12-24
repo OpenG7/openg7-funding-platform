@@ -86,6 +86,76 @@ const fixture = (t, changes = {}) => {
   return root;
 };
 
+test('rebuild shortcuts prune only on the pinned local engine after a successful rebuild', (t) => {
+  const root = fixture(t);
+  rmSync(join(root, '.env'));
+  copyFileSync(
+    'scripts/docker-rebuild-prepared.mjs',
+    join(root, 'scripts/docker-rebuild-prepared.mjs')
+  );
+  writeFileSync(
+    join(root, 'scripts/prepare-preflight-repair.mjs'),
+    "export const preparePreflightRepair = () => ({ revision: 'synthetic' });"
+  );
+  const rebuild = (
+    args,
+    failure = false,
+    socket = 'unix:///var/run/docker.sock'
+  ) => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `
+      import child from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      child.spawnSync = (command, args, options) => {
+        if (args.includes('config')) return {status:0, stdout:JSON.stringify({name:'synthetic'})};
+        if (args[0] === 'context') return {status:0, stdout:JSON.stringify([{Endpoints:{docker:{Host:${JSON.stringify(socket)}}}}])};
+        console.log('CALL', options.env.DOCKER_HOST, args.join(' '));
+        return {status:${failure ? 1 : 0}};
+      };
+      syncBuiltinESMExports();
+      process.argv = [process.execPath,'scripts/docker-rebuild-prepared.mjs',...${JSON.stringify(args)}];
+      await import('./scripts/docker-rebuild-prepared.mjs');
+    `
+      ],
+      {
+        cwd: root,
+        env: {
+          ...hostEnv,
+          FUNDING_PLATFORM_ENV: 'development',
+          COMPOSE_PROJECT_NAME: 'synthetic'
+        },
+        encoding: 'utf8'
+      }
+    );
+    assert.equal(result.status, failure ? 1 : 0, result.stderr);
+    return result.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('CALL'));
+  };
+  const prefix = 'CALL unix:///var/run/docker.sock ';
+  const prune =
+    prefix +
+    'image prune -f --filter label=com.docker.compose.project=synthetic --filter label=com.docker.compose.service=';
+  assert.deepEqual(rebuild([]), [
+    prefix + 'scripts/docker-recreate.mjs --build --prune-images'
+  ]);
+  assert.deepEqual(rebuild(['--web-only']), [
+    prefix + 'compose up -d --build --force-recreate --no-deps web',
+    prune + 'web'
+  ]);
+  assert.deepEqual(rebuild(['--web-only', '--dry-run']), []);
+  assert.equal(
+    rebuild(['--web-only'], false, 'ssh://remote.example.test').length,
+    1
+  );
+  for (const args of [[], ['--web-only']])
+    assert.equal(rebuild(args, true).length, 1);
+});
+
 // Compose configuration probes run normally against the synthetic .env. Only
 // calls to docker-ready are simulated; unexpected commands cannot mutate Docker.
 const cli = (root, args = [], { failure = false, env = {} } = {}) => {
@@ -349,7 +419,7 @@ test(
     );
     writeFileSync(
       join(root, 'custom/compose.yml'),
-      'services:\n  api:\n    image: fixture-api\n  web:\n    image: fixture-web\n  metric:\n    image: fixture-metric\n    profiles: [metrics]\n'
+      'name: custom-review\nservices:\n  api:\n    image: fixture-api\n  web:\n    image: fixture-web\n  metric:\n    image: fixture-metric\n    profiles: [metrics]\n'
     );
     const env = { COMPOSE_PROFILES: 'metrics' };
     const result = cli(root, [], { env });
@@ -370,6 +440,23 @@ test(
     assert.equal(model.services.api.image, 'fixture-api');
     assert.equal(model.services.web.image, 'fixture-web');
     assert.ok(model.services.metric);
+    const cleanup = cli(root, ['--build', '--prune-images'], {
+      env: { ...env, DOCKER_HOST: 'unix:///var/run/docker.sock' }
+    });
+    assert.equal(cleanup.status, 0, cleanup.stderr);
+    assert.equal(cleanup.calls.length, 4);
+    assert.equal(model.name, 'custom-review');
+    for (const [index, service] of ['web', 'api'].entries()) {
+      assert.deepEqual(cleanup.calls[index + 2].args.slice(3), [
+        'image',
+        'prune',
+        '-f',
+        '--filter',
+        'label=com.docker.compose.project=custom-review',
+        '--filter',
+        'label=com.docker.compose.service=' + service
+      ]);
+    }
   }
 );
 

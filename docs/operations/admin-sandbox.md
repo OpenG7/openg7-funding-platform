@@ -114,8 +114,14 @@ L’accès de construction hors du dépôt est accordé seulement au checkout Pr
 explicitement choisi et validé; aucun accès global n’est accordé à Bake.
 Il construit seulement les images nécessaires à la session, puis affiche le délai
 jusqu’à disponibilité. Un premier lancement ou un cache supprimé reste plus long.
-Les caches de construction peuvent être libérés par le nettoyage habituel de Docker;
-la sandbox n’exécute aucune purge globale.
+Après vérification de l’arrêt, le lanceur supprime les anciennes images sans tag
+et inutilisées portant le label Bake `org.openg7.admin-sandbox.project` de cette
+sandbox. `yarn 6` conserve les tags réutilisables. Pour `yarn test:e2e:sandbox`
+(`--verify`), le lanceur retire aussi les tags jetables de son graphe Bake.
+Il vérifie le label de projet et l’identifiant de chaque image et ignore celles
+qui restent liées à un conteneur, même arrêté. Un changement d’identifiant
+interrompt le nettoyage. Les images antérieures sans ce label, les volumes
+persistants et le cache partagé de Docker sont conservés.
 
 Un deuxième `yarn 6` vérifie les services et l’accès à l’API OIDC, affiche
 l’adresse de la sandbox déjà active puis rend la main. Le premier terminal en
@@ -355,7 +361,13 @@ de diffusion augmente le nombre de publications simulées confirmées.
 Pour une réservation individuelle ou sans accord applicable, vérifiez le texte, le format,
 la destination et la date. Pour un collectif, vérifiez aussi le nombre de
 commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
-que les autres envois autorisés suivent leur horaire. Le guide présente un
+que les autres envois autorisés suivent leur horaire. **Individuelles** et
+**Regroupements** affichent séparément leur progression. Choisir une turbine
+filtre les cartes, les approbations groupées et les créneaux. **Toutes les
+prestations** rétablit la vue complète. Le guide conserve le décompte global,
+suit les réservations déjà confirmées et présente les brouillons individuels
+en premier. Il attend tous les reçus et les preuves Web exigées avant de
+terminer le parcours. Le guide présente un
 envoi à la fois sous les turbines. **Approuver et programmer** confirme le texte final, la
 destination et le créneau affichés pour ce seul envoi simulé. La modération
 vérifie la version du contenu et le moteur vérifie la version de l’envoi.

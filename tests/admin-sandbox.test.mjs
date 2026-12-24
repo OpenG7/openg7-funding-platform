@@ -215,11 +215,15 @@ test('the Bake graph has only explicit checkout inputs and project-owned image t
       assert.deepEqual(target.tags, [
         project + '-' + (name === 'preflight-api' ? 'preflight' : name)
       ]);
+      assert.deepEqual(target.labels, {
+        'org.openg7.admin-sandbox.project': project
+      });
       assert.deepEqual(
         Object.keys(target).sort(),
         [
           'context',
           'dockerfile',
+          'labels',
           'tags',
           ...(['api', 'web'].includes(name) ? ['target'] : [])
         ].sort()
@@ -828,7 +832,7 @@ test('teardown rejects any container or network without both exact project and s
   assert.throws(() => assertSandboxCleanupLabels('production', [owned]));
 });
 
-test('sandbox cleanup inspects both resource kinds before its single scoped teardown', async () => {
+test('sandbox cleanup verifies teardown before pruning only its own dangling images', async () => {
   const events = [];
   let removed = false;
   const owned = {
@@ -855,8 +859,17 @@ test('sandbox cleanup inspects both resource kinds before its single scoped tear
   });
   assert.deepEqual(
     events.map((event) => event[0]),
-    ['read', 'read', 'read', 'read', 'mutate', 'read', 'read']
+    ['read', 'read', 'read', 'read', 'mutate', 'read', 'read', 'mutate']
   );
+  assert.deepEqual(events[7], [
+    'mutate',
+    'docker',
+    'image',
+    'prune',
+    '-f',
+    '--filter',
+    'label=org.openg7.admin-sandbox.project=' + project
+  ]);
   assert.equal(events[0].at(-1), `label=com.docker.compose.project=${project}`);
   assert.equal(events[2].at(-1), `label=com.docker.compose.project=${project}`);
   assert.deepEqual(events[4], [
@@ -866,6 +879,70 @@ test('sandbox cleanup inspects both resource kinds before its single scoped tear
     'down',
     '--remove-orphans'
   ]);
+});
+
+test('disposable sandbox removes only its unused verified Bake tags after teardown', async () => {
+  const calls = [];
+  const graph = sandboxBuildDefinition({
+    ...options(),
+    preflightRoot: join(root, 'preflight')
+  });
+  const disposableTags = Object.values(graph.target).flatMap(
+    (target) => target.tags
+  );
+  const id = 'sha256:' + 'a'.repeat(64);
+  const used = 'sha256:' + 'b'.repeat(64);
+  const ownership = 'label=org.openg7.admin-sandbox.project=' + project;
+  await cleanupSandboxResources({
+    project,
+    disposableTags,
+    readDocker: (args) => {
+      if (args[0] === 'ps')
+        return args.at(-1) === 'ancestor=' + used ? 'other-container' : '';
+      if (args[0] === 'network') return '';
+      assert.equal(calls[0][0], 'compose');
+      if (args[1] === 'inspect') return id;
+      assert.deepEqual(args.slice(0, -1), [
+        'image',
+        'ls',
+        '--no-trunc',
+        '--quiet',
+        '--filter',
+        ownership
+      ]);
+      if (args.at(-1) === project + '-web:latest') return used;
+      if (args.at(-1) === project + '-stripe-stub:latest') return '';
+      return id;
+    },
+    run: async (_command, args) => calls.push(args)
+  });
+  assert.deepEqual(calls, [
+    ['compose', 'down', '--remove-orphans'],
+    ['image', 'rm', '--no-prune', project + '-api:latest'],
+    ['image', 'rm', '--no-prune', project + '-preflight:latest'],
+    ['image', 'prune', '-f', '--filter', ownership]
+  ]);
+});
+
+test('sandbox refuses a foreign tag or an image replaced during teardown', async () => {
+  const calls = [];
+  const cleanup = (tag) =>
+    cleanupSandboxResources({
+      project,
+      disposableTags: [tag],
+      readDocker: (args) =>
+        args[0] === 'image'
+          ? 'sha256:' + (args[1] === 'ls' ? 'a' : 'b').repeat(64)
+          : '',
+      run: async (_command, args) => calls.push(args)
+    });
+  await assert.rejects(
+    cleanup('foreign-api'),
+    /Invalid disposable sandbox tag/
+  );
+  assert.deepEqual(calls, []);
+  await assert.rejects(cleanup(project + '-api'), /tag changed/);
+  assert.deepEqual(calls, [['compose', 'down', '--remove-orphans']]);
 });
 
 test('a successful Compose exit cannot hide resources left by an interrupted startup', async () => {

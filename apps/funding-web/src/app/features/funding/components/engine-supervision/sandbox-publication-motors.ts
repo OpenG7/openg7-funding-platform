@@ -15,7 +15,7 @@ import {
 import type { PublicationChainMotors } from '../admin-sponsors/admin-publication-chain.component.js';
 
 import { heartbeatState } from './engine-room-view.js';
-import { engineSupervision } from './engine-supervision.js';
+import { publicationWorkerStop } from './engine-supervision.js';
 
 type MotorState = PublicationChainMotors['calendar'];
 
@@ -87,7 +87,12 @@ export function publicationsMotorState(
   waiting: ReadonlySet<string> = new Set()
 ): PublicationChainMotors['publications'] {
   const { available, partial, workerEnabled } = snapshot.publications;
-  if (!available || partial || workerEnabled === null) return 'unknown';
+  if (
+    !available ||
+    (snapshot.publications.deliveriesPartial ?? partial) ||
+    workerEnabled === null
+  )
+    return 'unknown';
   if (!workerEnabled) return 'off';
   const social = rows.filter(
     ({ obligation }) =>
@@ -112,23 +117,8 @@ export function publicationsMotorState(
   )
     return 'attention';
 
-  const { workerActivity: worker } = engineSupervision(
-    snapshot,
-    'publications',
-    null,
-    now
-  );
-  if (worker?.presence !== 'recent') return 'unknown';
-  if (worker.lastErrorAt && !worker.recovered) return 'error';
-  if (
-    worker.lastPausedAt &&
-    Date.parse(worker.lastPausedAt) >=
-      Math.max(
-        Date.parse(worker.lastCycleStartedAt ?? '') || 0,
-        Date.parse(worker.lastCycleCompletedAt ?? '') || 0
-      )
-  )
-    return 'off';
+  const stop = publicationWorkerStop(snapshot, now);
+  if (stop) return stop;
   // The guide can receive the delivery before the dossier refresh catches up.
   // Match the exact passage, including the batch for repeated destinations.
   const states = social.map(

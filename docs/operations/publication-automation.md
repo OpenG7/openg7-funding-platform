@@ -435,10 +435,15 @@ budget is 2,900 UTF-16 code units. Existing eligible members are preserved; an i
 existing batch receives no additional members. An individually impossible source
 is left for correction while following sources advance. A source that fits alone
 but not in the current batch moves to the next recurrence, together with later
-valid sources in their existing `created_at, id` order. New payments do not pass
-those deferred sources. Selection never truncates or rejects a source block.
+valid sources in their existing `created_at, id` order within each lane. New payments do not pass
+those deferred sources in the same lane. Selection never truncates or rejects a source block.
 
-One preparation examines at most 400 new candidates. Valid deferred candidates
+One preparation evaluates at most 400 new candidates. When the initial read
+fills that window, a second locking read can fetch up to 200 additional rows
+from the underrepresented lane. The oldest candidates in each lane receive
+up to 200 places each. Unused places go to the other lane. This selection
+uses the recorded publication format and preserves existing reservations,
+account limits and authorization checks. Valid deferred candidates
 remain available to subsequent recurrences in that pass. Individual rendering
 failures are recorded transactionally in append-only audit as
 `publication_automation.source_render_blocked`, entity `sponsor_publication_draft`.

@@ -1,6 +1,7 @@
 import {
   calendarAiObligationState,
   matchesSandboxAi,
+  publicationLane,
   type AdminSponsorshipProgress,
   type CalendarAiObligationState,
   type PublicationAutomationState,
@@ -39,7 +40,12 @@ export function sandboxOrder(dossier: AdminSponsorshipProgress | null) {
       ({ obligation, evidence }) =>
         obligation.channel !== 'website' && !evidence
     )
-    .map(({ obligation }) => obligation);
+    .map(({ obligation }) => obligation)
+    .sort(
+      (a, b) =>
+        Number(publicationLane(a.format) === 'collective') -
+        Number(publicationLane(b.format) === 'collective')
+    );
   return {
     social,
     website,

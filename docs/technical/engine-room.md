@@ -281,8 +281,13 @@ configuration de fournisseur IA n’est renvoyée.
 
 La scène industrielle CSS/SVG représente une chaîne : prestation, Preflight,
 préparation et contrôles qualité, Calendrier AI, créneaux proposés, conditions
-administratives, réservation confirmée et contenu autorisé, Publications, résultat
-de diffusion. Les trois turbines réutilisent les mêmes illustrations. Les dossiers
+administratives, réservation confirmée et contenu autorisé, deux turbines de
+diffusion en parallèle, résultat. **Individuelles** et **Regroupements** partagent
+le moteur de diffusion et ses contrôles. Leur inspection distingue les sources
+en préparation, les envois et les résultats simulés ou réels. Les sources en
+regroupement sont incluses dans les sources en préparation. Ces compteurs
+couvrent toutes les pages de la file. Si la liste des envois est partielle,
+ses compteurs sont masqués. Les dossiers
 du convoyeur statique désignent des types d’entrées et de sorties, sans suivi
 individuel ni note chiffrée inventée. Les destinations restent rattachées à Funding.
 Le poste administratif explique deux conditions distinctes, sans imposer leur

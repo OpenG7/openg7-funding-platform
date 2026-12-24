@@ -390,7 +390,9 @@
         "schedule": "Time slot confirmation",
         "authorization": "Delivery authorization",
         "delivery": "Confirmed simulated deliveries",
-        "website": "Website placement evidence"
+        "website": "Website placement evidence",
+        "individualDelivery": "Individual posts",
+        "collectiveDelivery": "Group posts"
       },
       "phases": {
         "idle": "The guide is checking the record.",
@@ -1186,6 +1188,34 @@
     "secondary": "Test bench and reading guide",
     "readingTitle": "Observe before intervening",
     "readingHelp": "Select a turbine, destination or validation station to inspect its observations and available workspaces.",
-    "supervision": "Detailed supervision · measurements, queue and rules"
+    "supervision": "Detailed supervision · measurements, queue and rules",
+    "individual": "Individual posts",
+    "collective": "Groups",
+    "individualMission": "Approved individual posts.",
+    "collectiveMission": "Group posts for compatible sponsors.",
+    "inGroup": "waiting",
+    "states": {
+      "unknown": "Activity unverified",
+      "off": "Worker stopped",
+      "error": "Worker error",
+      "incidents": "Action required",
+      "sending": "Sending",
+      "approval": "Approval needed",
+      "scheduled": "Scheduled",
+      "waiting": "Grouping",
+      "preparing": "In preparation",
+      "idle": "No active deliveries"
+    },
+    "counts": {
+      "preparing": "Sources in preparation",
+      "waiting": "Of which waiting for a group",
+      "approval": "Awaiting approval",
+      "scheduled": "Scheduled deliveries",
+      "sending": "Sending",
+      "incidents": "Deliveries to review",
+      "simulated": "Simulated posts",
+      "published": "Live posts"
+    },
+    "countHelp": "Several sources can form one post. Both turbines share a delivery worker. Simulations do not count as proof of delivery."
   }
 }

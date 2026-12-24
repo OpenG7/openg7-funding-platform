@@ -1,3 +1,4 @@
+import { publicationLane, type PublicationLane } from '@openg7/funding-core';
 import type {
   AdminFlowCounters,
   EngineRoomSnapshot,
@@ -6,6 +7,93 @@ import type {
 } from '@openg7/funding-core';
 
 import { engineFeedHealth } from '../../components/engine-supervision/engine-room-view.js';
+import { publicationWorkerStop } from '../../components/engine-supervision/engine-supervision.js';
+
+export function publicationLaneViews(
+  snapshot: EngineRoomSnapshot | null,
+  now: number,
+  stale: boolean
+) {
+  const publications = snapshot?.publications;
+  const available = !!publications?.available && !stale;
+  const partial =
+    publications?.deliveriesPartial ?? publications?.partial ?? false;
+  const stop =
+    snapshot && available ? publicationWorkerStop(snapshot, now) : 'unknown';
+  const unconfigured =
+    available &&
+    publications.feeds.length > 0 &&
+    publications.feeds.every(
+      (feed) => feed.mode === 'disabled' || !feed.configured
+    );
+  const laneView = (lane: PublicationLane) => {
+    const collective = lane === 'collective';
+    const deliveries =
+      available && !partial
+        ? publications.deliveries.filter(
+            (job) =>
+              job.kind === 'sponsorship' &&
+              job.status !== 'cancelled' &&
+              publicationLane(job.publicationFormat) === lane
+          )
+        : [];
+    const preparation = available ? publications.preparation : undefined;
+    const waiting = collective ? preparation?.waitingForGroup : undefined;
+    const sources = { preparing: preparation?.[lane], waiting };
+    const counts = {
+      approval: deliveries.filter((job) => job.status === 'draft').length,
+      scheduled: deliveries.filter((job) => job.status === 'approved').length,
+      sending: deliveries.filter((job) => job.status === 'publishing').length,
+      incidents: deliveries.filter((job) =>
+        ['blocked', 'uncertain', 'rejected'].includes(job.status)
+      ).length,
+      simulated: deliveries.filter(
+        (job) => job.status === 'published' && job.mode === 'mock'
+      ).length,
+      published: deliveries.filter(
+        (job) => job.status === 'published' && job.mode === 'live'
+      ).length
+    };
+    function currentPhase() {
+      if (!available) return 'unknown';
+      if (counts.incidents) return 'incidents';
+      if (unconfigured) return 'configuration';
+      if (stop === 'off' || stop === 'error') return stop;
+      if (counts.sending) return stop ?? 'sending';
+      if (counts.approval) return 'approval';
+      if (counts.scheduled) return 'scheduled';
+      if (waiting) return 'waiting';
+      if (sources.preparing) return 'preparing';
+      return stop ?? (preparation && !partial ? 'idle' : 'unknown');
+    }
+    const phase = currentPhase();
+    const tone =
+      phase === 'configuration' ||
+      phase === 'incidents' ||
+      phase === 'waiting' ||
+      phase === 'approval'
+        ? ('attention' as const)
+        : phase === 'sending'
+          ? ('running' as const)
+          : phase === 'off' || phase === 'error'
+            ? phase
+            : ('unknown' as const);
+    return {
+      lane,
+      id: collective ? ('groups' as const) : ('publications' as const),
+      symbol: collective ? 'GR' : 'G7',
+      phase,
+      tone,
+      available,
+      partial,
+      counts: Object.entries(
+        partial ? sources : { ...sources, ...counts }
+      ).filter(([, value]) => value !== undefined),
+      waiting
+    };
+  };
+  return [laneView('individual'), laneView('collective')];
+}
 
 export type EngineRoomMotorState =
   'off' | 'unknown' | 'attention' | 'error' | 'verified';

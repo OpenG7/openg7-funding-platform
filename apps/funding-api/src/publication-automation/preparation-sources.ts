@@ -1,5 +1,8 @@
 import {
   type PublicationLocale,
+  publicationLane,
+  publicationLaneFormats,
+  type PublicationLane,
   PUBLICATION_RECOGNITION_POLICY_VERSION,
   type PublicationRecognitionSource
 } from '../../../../packages/funding-core/src/index.js';
@@ -147,9 +150,14 @@ export async function preparationCandidates(
   locale?: PublicationLocale
 ): Promise<PreparationSource[]> {
   if (limit <= 0) return [];
-  return (
-    await db.query<PreparationSource>(
-      `SELECT d.*,calendar_job.requires_confirmation AS calendar_required,calendar_job.basis_digest AS calendar_basis,calendar_slot.source_basis AS calendar_source_basis,calendar_slot.starts_at AS calendar_at,calendar_slot.batch_id AS calendar_batch_id,c.sponsor_company_name AS name,${preparationFingerprintSql(locale)} AS source_fingerprint_material,${editorialBudget(locale)} AS render_budget,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
+  const read = async (
+    size: number,
+    lane?: PublicationLane,
+    seen: string[] = []
+  ) =>
+    (
+      await db.query<PreparationSource>(
+        `SELECT d.*,calendar_job.requires_confirmation AS calendar_required,calendar_job.basis_digest AS calendar_basis,calendar_slot.source_basis AS calendar_source_basis,calendar_slot.starts_at AS calendar_at,calendar_slot.batch_id AS calendar_batch_id,c.sponsor_company_name AS name,${preparationFingerprintSql(locale)} AS source_fingerprint_material,${editorialBudget(locale)} AS render_budget,${preparationFormatSql()} AS publication_format,${preparationMinimumParticipantsSql()} AS minimum_participants
        FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
        LEFT JOIN LATERAL(SELECT j.* FROM calendar_ai_jobs j WHERE j.contribution_id=d.contribution_id AND j.requires_confirmation
          ORDER BY j.created_at DESC,j.id LIMIT 1) calendar_job ON TRUE
@@ -158,10 +166,38 @@ export async function preparationCandidates(
          WHERE r.obligation_id=d.obligation_id AND r.tenant_id=calendar_job.tenant_id AND s.status='open' AND b.status='open'
          ORDER BY r.created_at DESC LIMIT 1) calendar_slot ON TRUE
        WHERE ${preparationCandidateSql(locale)}
+         ${lane ? 'AND ' + preparationFormatSql() + '=ANY($4::text[]) AND d.id<>ALL($5::uuid[])' : ''}
        ORDER BY d.created_at,d.id LIMIT $3 FOR UPDATE OF d SKIP LOCKED`,
-      [target, channel, limit]
-    )
-  ).rows;
+        lane
+          ? [target, channel, size, publicationLaneFormats[lane], seen]
+          : [target, channel, size]
+      )
+    ).rows;
+  // Preserve FIFO until the scan fills. Give either lane up to half the
+  // window, leaving unused capacity to the other lane. Never move reservations.
+  const first = await read(limit);
+  if (first.length < limit) return first;
+  const individual = first.filter(
+    (row) => publicationLane(row.publication_format) === 'individual'
+  ).length;
+  const minority = individual < limit / 2 ? 'individual' : 'collective';
+  const minorityCount = Math.min(individual, limit - individual);
+  const missing = Math.floor(limit / 2) - minorityCount;
+  if (!missing) return first;
+  const extra = await read(
+    missing,
+    minority,
+    first.map((row) => row.id)
+  );
+  if (!extra.length) return first;
+  let remaining = limit - extra.length - minorityCount;
+  const retained = first.filter((row) => {
+    if (publicationLane(row.publication_format) === minority) return true;
+    if (!remaining) return false;
+    remaining--;
+    return true;
+  });
+  return retained.concat(extra);
 }
 
 /** Transactional, append-only diagnosis. Never records collective or date limits. */
