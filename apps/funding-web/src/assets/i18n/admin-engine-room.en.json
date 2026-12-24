@@ -1,6 +1,8 @@
 {
   "simulation": {
     "publications": {
+      "reviewDelivery": "Review delivery",
+      "closeDelivery": "Close preview",
       "backToWorkshop": "Back to workshop",
       "paymentStatus": "Payment status",
       "noAgreement": "No verified agreement for this order.",
@@ -51,7 +53,7 @@
       "reference": "Service {{id}}",
       "examine": "Review service",
       "approve": "Approve",
-      "approveAll": "Approve all",
+      "approveAll": "Approve content",
       "review": {
         "previous": "Previous service",
         "next": "Next service",
@@ -117,6 +119,12 @@
         "stale": "An assignment has changed. Check the media version."
       },
       "approval": {
+        "editorial": "Editorial approval",
+        "broadcast": "Broadcast approval",
+        "contentHint": "Review the content of each card.",
+        "singleSlot": "Confirm the proposed time on the corresponding card.",
+        "completed": "Step completed",
+        "noSlots": "No times to confirm in this selection.",
         "order": "Services in this order",
         "scope": "Approve ready services, then confirm publication of the website profile if eligible. No time slots are reserved and no social posts are sent.",
         "loading": "Checking services…",
@@ -126,7 +134,7 @@
         "sandboxReviewSkipped": "Simulation only. The sponsor review is still pending.",
         "none": "No services are ready. Review the services to complete their preparation.",
         "saving": "Approving…",
-        "result": "Confirmed approvals for this order · {{count}}",
+        "result": "Content items approved · {{count}}",
         "partialResult": "{{count}} of {{total}} services approved. Review the remaining services.",
         "inactive": "Open a service and resume your work session before approving.",
         "sessionChanged": "The work session has changed. Refresh the services and review the remaining decisions.",
@@ -178,7 +186,11 @@
         "unavailable": "Preflight communication unavailable",
         "unconfigured": "Preflight integration disabled",
         "stopped": "Preflight services stopped",
-        "serviceError": "A processing error needs investigation"
+        "leaseExpired": "The Preflight processing lease expired. Check the preparation status.",
+        "preparationError": "Preflight reported a preparation error. Check the current mission.",
+        "deliveryFailed": "Delivery failed. Check the affected service details.",
+        "uncertain": "Outcome uncertain. Check the service status before retrying.",
+        "serviceError": "A service reported an error. Review the card marked in red."
       },
       "connector": {
         "enabled": "Connector enabled · Remote access not verified here",
@@ -396,6 +408,7 @@
         "preflight": "Text approval",
         "schedule": "Time slot confirmation",
         "authorization": "Delivery authorization",
+        "publicationTime": "Waiting for the scheduled publication time",
         "delivery": "Confirmed simulated deliveries",
         "website": "Website placement evidence",
         "individualDelivery": "Individual posts",

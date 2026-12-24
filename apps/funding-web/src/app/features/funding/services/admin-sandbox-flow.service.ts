@@ -297,12 +297,8 @@ export class AdminSandboxFlowService {
                 return ['approved', 'publishing', 'published'].includes(
                   job.status
                 );
-              // A collective may not have a delivery until another sponsor joins.
-              return (
-                this.waitingGroup().has(id) &&
-                this.slots().get(id)?.slot?.reservation
-                  ?.sandboxDispatchRecorded === true
-              );
+              // Grouping belongs to collective delivery until a job exists.
+              return this.waitingGroup().has(id);
             })
           },
           ...this.deliveryLanes().map(({ lane, total, confirmed }) => ({

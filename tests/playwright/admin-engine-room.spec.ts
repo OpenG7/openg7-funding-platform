@@ -98,6 +98,7 @@ for (const locale of ['fr-CA', 'en'])
       ? [
           'observe',
           'mixed',
+          'delivery-review',
           'cohere',
           'adoption',
           'approve',
@@ -119,7 +120,11 @@ for (const locale of ['fr-CA', 'en'])
         ]
       : [
           'observe',
-          ...(locale === 'fr-CA' ? ['mixed'] : []),
+          ...(locale === 'fr-CA'
+            ? ['mixed']
+            : width === 1440
+              ? ['delivery-review']
+              : []),
           'cohere',
           'adoption',
           'media',
@@ -138,7 +143,8 @@ for (const locale of ['fr-CA', 'en'])
     }, info) => {
       const { writes } = await engineRoomFixture(page, 'cookie');
       const cohere = scenario === 'cohere' || scenario === 'adoption';
-      const mixed = scenario === 'mixed';
+      const reviewDelivery = scenario === 'delivery-review';
+      const mixed = scenario === 'mixed' || reviewDelivery;
       const amountMinor = mixed ? 1000 : 1500;
       const inlineReview = scenario.startsWith('inline-');
       let reviewApproved = false;
@@ -496,7 +502,34 @@ for (const locale of ['fr-CA', 'en'])
           json: { ...approvalRequest, status: 'completed', code: 'APPROVED' }
         });
       });
+      if (reviewDelivery) {
+        await page.route(
+          '**/api/admin/publication-automation/media*',
+          (route) => route.fulfill({ json: [] })
+        );
+        if (locale === 'en')
+          await page.route(
+            '**/api/admin/publication-automation/media*',
+            (route) => route.fulfill({ status: 503, json: {} }),
+            { times: 1 }
+          );
+        await page.route('**/api/admin/moderation/content?*', (route) =>
+          route.fulfill({
+            json: {
+              subject: { type: 'publication_delivery', id: 'simulation' },
+              snapshot: {
+                mode: 'mock',
+                feedId: 'openg7:facebook',
+                accountId: 'mock',
+                message: 'Final preview'
+              },
+              contributionIds: [engineSponsorId]
+            }
+          })
+        );
+      }
       let individualPublished = false;
+      let awaitingSlot = scenario === 'mixed';
       if (mixed) {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const slots = progress.commitment.obligations
@@ -512,7 +545,9 @@ for (const locale of ['fr-CA', 'en'])
               timezone: 'America/Toronto',
               reservation: {
                 provenance: { simulated: true, provider: 'mock' },
-                sandboxDispatchRecorded: true,
+                ...(o.format === 'collective_text'
+                  ? {}
+                  : { sandboxDispatchRecorded: true }),
                 startsAt,
                 batchId: 'batch-' + index,
                 slotId: 'reserved-' + index,
@@ -566,22 +601,35 @@ for (const locale of ['fr-CA', 'en'])
                 autoPrepare: true,
                 connection: 'ready'
               })),
-              deliveries: [
-                {
-                  id: 'simulation',
-                  mode: 'mock',
-                  kind: 'sponsorship',
-                  feedId: slots[0].feedId,
-                  batchId: slots[0].reservation.batchId,
-                  scheduledAt: slots[0].startsAt,
-                  publicationFormat: 'individual_text',
-                  status: individualPublished ? 'published' : 'approved',
-                  externalPostId: individualPublished
-                    ? 'mock-individual'
-                    : null,
-                  sponsors: [{ id: engineSponsorId }]
-                }
-              ]
+              deliveries: awaitingSlot
+                ? []
+                : [
+                    {
+                      id: 'simulation',
+                      mode: 'mock',
+                      kind: 'sponsorship',
+                      feedId: slots[0].feedId,
+                      batchId: slots[0].reservation.batchId,
+                      scheduledAt: slots[0].startsAt,
+                      publicationFormat: 'individual_text',
+                      ...(reviewDelivery
+                        ? {
+                            accountId: 'mock',
+                            message: 'Final preview',
+                            version: 1
+                          }
+                        : {}),
+                      status: reviewDelivery
+                        ? 'draft'
+                        : individualPublished
+                          ? 'published'
+                          : 'approved',
+                      externalPostId: individualPublished
+                        ? 'mock-individual'
+                        : null,
+                      sponsors: [{ id: engineSponsorId }]
+                    }
+                  ]
             }
           })
         );
@@ -1063,7 +1111,46 @@ for (const locale of ['fr-CA', 'en'])
       const status = full.locator('[data-og7="sandbox-flow-state"]');
       const guide = full.locator('[data-og7="sandbox-guide"]');
       const openDecision = guide.locator('[data-og7="sandbox-guide-open"]');
+      if (reviewDelivery) {
+        await expect(status).toHaveAttribute('data-state', 'authorization');
+        await expect(
+          guide.locator('[data-og7="sandbox-flow-steps"] li').nth(5)
+        ).toContainText(
+          locale === 'en' ? 'Delivery authorization' : 'Autorisation des envois'
+        );
+        const button = page.locator('[data-og7="sandbox-delivery-review"]');
+        const preview = page.locator('[data-og7="sandbox-delivery-preview"]');
+        await expect(button).toBeVisible();
+        await expect(preview).toBeHidden();
+        await button.press('Enter');
+        await expect(preview).toBeVisible();
+        await expect(preview).toContainText('Final preview');
+        const retry = preview.locator('[data-og7="sandbox-decision-refresh"]');
+        if (locale === 'en') {
+          await expect(retry).toBeVisible();
+          await retry.press('Enter');
+        }
+        await expect(retry).toBeHidden();
+        await expect(
+          page.locator('[data-og7="sandbox-delivery-approve"]')
+        ).toBeVisible();
+        await button.press('Enter');
+        await expect(preview).toBeHidden();
+        await expect(status).toHaveAttribute('data-state', 'authorization');
+        return;
+      }
       if (mixed) {
+        const scheduling = guide
+          .locator('[data-og7="sandbox-flow-steps"] li')
+          .nth(5);
+        await expect(scheduling).toContainText(
+          'En attente de l’heure de publication'
+        );
+        await expect(scheduling).toHaveAttribute('aria-current', 'step');
+        awaitingSlot = false;
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange'))
+        );
         await expect(status).toHaveAttribute('data-state', 'sending');
         const steps = guide.locator('[data-og7="sandbox-flow-steps"] li');
         const timers = guide.locator('[data-og7="sandbox-delivery-time"]');

@@ -44,24 +44,26 @@
     [attr.aria-label]="t('title.' + stage)"
     [attr.aria-busy]="loading() || busy()"
   >
-    <header [class.delivery-header]="stage === 'authorization'">
-      <div>
-        <span class="eyebrow">{{ t('eyebrow') }}</span>
-        <h3>{{ t('title.' + stage) }}</h3>
-        <p>{{ t('help.' + stage) }}</p>
-      </div>
-      @if (stage !== 'adoption' && !error() && !uncertain()) {
-        <button
-          class="admin-button"
-          type="button"
-          data-og7="sandbox-decision-refresh"
-          [disabled]="loading() || busy()"
-          (click)="load()"
-        >
-          {{ t('refresh') }}
-        </button>
-      }
-    </header>
+    @if (stage !== 'authorization') {
+      <header>
+        <div>
+          <span class="eyebrow">{{ t('eyebrow') }}</span>
+          <h3>{{ t('title.' + stage) }}</h3>
+          <p>{{ t('help.' + stage) }}</p>
+        </div>
+        @if (stage !== 'adoption' && !error() && !uncertain()) {
+          <button
+            class="admin-button"
+            type="button"
+            data-og7="sandbox-decision-refresh"
+            [disabled]="loading() || busy()"
+            (click)="load()"
+          >
+            {{ t('refresh') }}
+          </button>
+        }
+      </header>
+    }
     @if (loading()) {
       <p role="status">{{ t('loading') }}</p>
     }
@@ -235,6 +237,15 @@
                 scheduling.delivery.missingPresentation() || scheduling.error()
               ) {
                 <p role="alert">{{ t('authorizationFailed') }}</p>
+                <button
+                  class="admin-button"
+                  type="button"
+                  data-og7="sandbox-decision-refresh"
+                  [disabled]="busy()"
+                  (click)="load()"
+                >
+                  {{ t('refresh') }}
+                </button>
               } @else if (
                 job.mediaId &&
                 (!scheduling.delivery.previewExact() ||
@@ -255,12 +266,13 @@
                   {{ t(busy() ? 'processing' : 'approve') }}
                 </button>
               }
-              <p class="limit">{{ t('deliveryLimit') }}</p>
             </div>
           </article>
         }
       }
     }
-    <p class="next">{{ t('next.' + stage) }}</p>
+    @if (stage !== 'authorization') {
+      <p class="next">{{ t('next.' + stage) }}</p>
+    }
   </section>
 }

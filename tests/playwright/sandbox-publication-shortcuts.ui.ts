@@ -83,6 +83,7 @@ async function fixture(
     runtimeAge?: number;
     snapshotAge?: number;
     missionStatus?: string;
+    missionDelivery?: 'uncertain' | 'failed';
     missionError?: string;
     calendar?: CalendarAiObservation;
     signalAge?: number;
@@ -480,7 +481,7 @@ async function fixture(
             ? {
                 id: 'synthetic-mission',
                 status: machine.missionStatus ?? 'running',
-                delivery: 'acknowledged',
+                delivery: machine.missionDelivery ?? 'acknowledged',
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
                 errorCode: machine.missionError ?? null
@@ -1119,7 +1120,10 @@ export function registerSandboxPublicationShortcutsTests() {
         expect(writes).toHaveLength(0);
       } else {
         await expect(card).toContainText('Livrée');
-        await expect(panel.locator('progress')).toHaveAttribute('value', '1');
+        await expect(panel.locator('footer progress')).toHaveAttribute(
+          'value',
+          '1'
+        );
         await expect(bar).toContainText(
           'Fiche visible dans l’annuaire du bac à sable'
         );
@@ -1434,9 +1438,7 @@ export function registerSandboxPublicationShortcutsTests() {
           await get('approvals-refresh').click();
         }
         await expect(get('approvals-result')).toContainText(
-          mode === 'batch'
-            ? '2 of 5'
-            : 'Approbations confirmées pour cette commande · 1'
+          mode === 'batch' ? '2 of 5' : 'Contenus approuvés · 1'
         );
         expect([...review.requests.keys()].sort()).toEqual(
           mode === 'batch' ? [ids[0], ids[2]] : [ids[0]]
@@ -2750,6 +2752,10 @@ export function registerSandboxPublicationShortcutsTests() {
         panel.locator('[data-og7="sandbox-publication-approve"]')
       ).toHaveCount(1);
       await all.scrollIntoViewIfNeeded();
+      const editorialCheck = panel.locator(
+        '[data-og7="sandbox-editorial-step"] [data-og7="sandbox-step-complete"]'
+      );
+      await expect(editorialCheck).toHaveCount(0);
       await page.screenshot({ path: info.outputPath('order-approval.png') });
       expect(writes).toEqual([]);
       await all.press('Enter');
@@ -2789,6 +2795,7 @@ export function registerSandboxPublicationShortcutsTests() {
           '[data-og7="publication-simulation-return"],[data-og7="sandbox-approvals-confirm"],[data-og7="confirm-action"]'
         )
       ).toHaveCount(0);
+      await expect(editorialCheck).toHaveCount(conflict ? 0 : 1);
       await page.screenshot({ path: info.outputPath('approve-all.png') });
       expect(requestIds.size).toBe(decisions.length);
       expect(writes).toHaveLength(1);
@@ -3896,7 +3903,19 @@ export function registerSandboxPublicationShortcutsTests() {
         mode === 'filtered' ? 390 : 1440,
         machine
       );
-      const group = panel.locator('[data-og7="sandbox-slot-approve-all"]');
+      const editorial = panel.locator('[data-og7="sandbox-editorial-step"]');
+      const schedule = panel.locator('[data-og7="sandbox-schedule-step"]');
+      const scheduleCheck = schedule.locator(
+        '[data-og7="sandbox-step-complete"]'
+      );
+      await expect(scheduleCheck).toHaveCount(0);
+      await expect(editorial.getByRole('heading')).toContainText(
+        'Approbation éditoriale'
+      );
+      await expect(schedule.getByRole('heading')).toContainText(
+        'Approbation de la diffusion'
+      );
+      const group = schedule.locator('[data-og7="sandbox-slot-approve-all"]');
       const times = panel.locator('[data-og7="sandbox-publication-time"]');
       const confirm = page.locator('[data-og7="confirm-action"]');
       const expected = mode === 'filtered' ? [ids[1], ids[3]] : ids.slice(0, 4);
@@ -3977,7 +3996,7 @@ export function registerSandboxPublicationShortcutsTests() {
         const rotor = times.first().locator('[aria-hidden="true"]').first();
         await expect(rotor).toHaveCSS('animation-name', 'none');
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await expect(rotor).toHaveCSS('animation-name', 'transmission');
+        await expect(rotor).toHaveCSS('animation-name', /(?:^|_)transmission$/);
       } finally {
         release();
       }
@@ -3992,7 +4011,11 @@ export function registerSandboxPublicationShortcutsTests() {
       await expect(times.filter({ hasText: 'Créneau confirmé' })).toHaveCount(
         expected.length
       );
-      await expect(times.first()).toHaveCSS('animation-name', 'slot-confirmed');
+      await expect(times.first()).toHaveCSS(
+        'animation-name',
+        /(?:^|_)slot-confirmed$/
+      );
+      await expect(scheduleCheck).toBeVisible();
       expect(requests).toEqual(expected);
     });
   }
@@ -4189,7 +4212,10 @@ export function registerSandboxPublicationShortcutsTests() {
     await expect(
       cards.nth(2).locator('[data-og7="sandbox-publication-warning"]')
     ).toContainText('Le résultat reste inconnu');
-    await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+    await expect(panel.locator('footer progress')).toHaveAttribute(
+      'value',
+      '0'
+    );
     await panel
       .locator('[data-og7="sandbox-publication-cards"]')
       .screenshot({ path: info.outputPath('tracking.png') });
@@ -4449,7 +4475,7 @@ export function registerSandboxPublicationShortcutsTests() {
             await page.emulateMedia({ reducedMotion: 'no-preference' });
             await expect(rotor.first()).toHaveCSS(
               'animation-name',
-              'transmission'
+              /(?:^|_)transmission$/
             );
             await page.emulateMedia({ reducedMotion: 'reduce' });
             await expect(rotor.first()).toHaveCSS('animation-name', 'none');
@@ -4604,7 +4630,7 @@ export function registerSandboxPublicationShortcutsTests() {
         const motors = panel.locator(
           '[data-og7="publication-chain"] openg7-engine-motor svg'
         );
-        await expect(motors).toHaveCount(3);
+        await expect(motors).toHaveCount(4);
         for (const motor of await motors.all()) {
           const box = (await motor.boundingBox())!;
           expect(box.width).toBeGreaterThan(width === 1440 ? 200 : 56);
@@ -4640,7 +4666,10 @@ export function registerSandboxPublicationShortcutsTests() {
         await expect(summary).toContainText(
           locale === 'en' ? '5 actions needed' : '5 interventions nécessaires'
         );
-        await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+        await expect(panel.locator('footer progress')).toHaveAttribute(
+          'value',
+          '0'
+        );
         await expect(cards.nth(0)).toHaveAttribute('data-state', 'proposal');
         await expect(cards.nth(1)).toHaveAttribute('data-state', 'waiting');
         await expect(cards.nth(0)).toContainText(
@@ -4729,7 +4758,10 @@ export function registerSandboxPublicationShortcutsTests() {
         await expect(
           panel.locator('[data-og7="sandbox-publication-link"]')
         ).toHaveCount(0);
-        await expect(panel.locator('progress')).toHaveAttribute('value', '0');
+        await expect(panel.locator('footer progress')).toHaveAttribute(
+          'value',
+          '0'
+        );
         const report = panel.locator('[data-og7="sandbox-order-report"]');
         await expect(report.locator('summary')).toContainText(
           locale === 'en' ? '0%' : '0 %'
@@ -4737,7 +4769,10 @@ export function registerSandboxPublicationShortcutsTests() {
         await expect(report.locator('code,a')).toHaveCount(0);
         state.complete = true;
         await page.locator('[data-og7="simulation-refresh"]').click();
-        await expect(panel.locator('progress')).toHaveAttribute('value', '5');
+        await expect(panel.locator('footer progress')).toHaveAttribute(
+          'value',
+          '5'
+        );
         await expect(cards).toHaveCount(5);
         await expect(cards.nth(0)).toHaveAttribute('data-state', 'delivered');
         await expect(report.locator('li')).toHaveCount(5);
@@ -4832,6 +4867,17 @@ export function registerSandboxPublicationShortcutsTests() {
       moving: false
     },
     {
+      name: 'uncertain delivery requires verification before retry',
+      machine: {
+        processing: true,
+        missionStatus: 'failed',
+        missionDelivery: 'uncertain' as const
+      },
+      expected: 'error',
+      error: true,
+      moving: false
+    },
+    {
       name: 'failed preparation exposes a technical diagnostic',
       machine: {
         processing: true,
@@ -4862,6 +4908,16 @@ export function registerSandboxPublicationShortcutsTests() {
       if (scenario.error) {
         await expect(diagnostics.getByRole('status')).toBeVisible();
         await expect(open).toBeVisible();
+        if (scenario.machine.missionDelivery === 'uncertain')
+          await expect(diagnostics).toContainText('Résultat incertain');
+        if (scenario.machine.missionError === 'PREFLIGHT_LEASE_EXPIRED') {
+          await expect(diagnostics).toContainText(
+            'Le délai de traitement Preflight a expiré'
+          );
+          await expect(
+            diagnostics.locator('[data-og7="sandbox-preflight-connector"]')
+          ).toHaveCount(0);
+        }
       } else {
         await expect(diagnostics).toHaveCount(0);
       }

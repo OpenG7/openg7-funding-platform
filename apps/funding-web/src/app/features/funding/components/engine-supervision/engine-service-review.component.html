@@ -166,7 +166,7 @@
           class="admin-button details"
           type="button"
           data-og7="sandbox-service-details"
-          [disabled]="locked() || blocked() || mediaLocked()"
+          [disabled]="locked() || detailsBlocked() || mediaLocked()"
           (click)="details.emit(opener)"
         >
           {{ action() }} <openg7-admin-icon name="arrow" />

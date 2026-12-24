@@ -47,6 +47,7 @@ export class EngineServiceReviewComponent {
   readonly photos = input<ServicePhotos | null>();
   readonly media = input.required<MediaReviewWorkspaceController>();
   readonly blocked = input(false);
+  readonly detailsBlocked = input.required<boolean>();
   readonly failed = input(false);
   readonly checking = input(false);
   readonly approvalError = input(false);
