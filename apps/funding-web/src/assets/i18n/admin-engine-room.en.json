@@ -565,6 +565,7 @@
       "startTitle": "Open a sandbox",
       "actions": "Simulation controls",
       "openDossier": "Open the record",
+      "followDispatch": "Follow turbines",
       "refresh": "Refresh",
       "new": "New simulation",
       "supplier": "Simulated provider access",

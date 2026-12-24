@@ -141,7 +141,7 @@ for (const locale of ['fr-CA', 'en'])
     test(`Full sandbox flow waits for human review and remains keyboard accessible in ${locale} at ${width} (${scenario})`, async ({
       page
     }, info) => {
-      const { writes } = await engineRoomFixture(page, 'cookie');
+      const { writes, options } = await engineRoomFixture(page, 'cookie');
       const cohere = scenario === 'cohere' || scenario === 'adoption';
       const reviewDelivery = scenario === 'delivery-review';
       const mixed = scenario === 'mixed' || reviewDelivery;
@@ -1189,6 +1189,78 @@ for (const locale of ['fr-CA', 'en'])
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await expect.poll(running).toEqual([false]);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
+        if (width === 1440) {
+          const publications = options.snapshot.publications;
+          const now = new Date().toISOString();
+          const draft = publications.deliveries[0];
+          const job = {
+            ...draft,
+            id: 'simulation',
+            publicationFormat: 'individual_text' as const,
+            status: 'approved' as const
+          };
+          const observe = (
+            status: 'approved' | 'publishing',
+            enabled = true
+          ) => {
+            options.snapshot = {
+              ...options.snapshot,
+              observedAt: now,
+              publications: {
+                ...publications,
+                workerEnabled: enabled,
+                workerActivity: {
+                  available: true,
+                  lastSeenAt: now,
+                  lastCycleStartedAt: now,
+                  lastCycleCompletedAt: now,
+                  lastPausedAt: null,
+                  lastErrorAt: null,
+                  lastErrorCode: null
+                },
+                feeds: publications.feeds.map((feed) => ({
+                  ...feed,
+                  paused: false,
+                  connection: 'ready' as const
+                })),
+                preparation: {
+                  individual: 0,
+                  collective: 2,
+                  waitingForGroup: 2
+                },
+                deliveries: [
+                  { ...job, id: 'other', status: 'draft' },
+                  { ...job, status }
+                ]
+              }
+            };
+          };
+          observe('approved');
+          const before = writes.length;
+          await page.locator('[data-og7="sandbox-follow-dispatch"]').click();
+          await expect(lab).toBeHidden();
+          const individual = page.locator('[data-og7="engine-publications"]');
+          const motor = individual.locator('openg7-engine-motor');
+          await expect(individual).toBeFocused();
+          await expect(individual).toContainText('Envoi programmé');
+          await expect(motor).toHaveAttribute('data-state', 'verified');
+          await expect(
+            page.locator('[data-og7="engine-groups"] openg7-engine-motor')
+          ).toHaveAttribute('data-state', 'attention');
+          observe('publishing');
+          // No click or visibility event should be needed for a new worker cycle.
+          await expect(motor).toHaveAttribute('data-state', 'running', {
+            timeout: 15000
+          });
+          observe('approved', false);
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event('visibilitychange'))
+          );
+          await expect(motor).toHaveAttribute('data-state', 'off');
+          expect(writes).toHaveLength(before);
+          expect(commands).toBe(0);
+          return;
+        }
         individualPublished = true;
         await page.evaluate(() =>
           document.dispatchEvent(new Event('visibilitychange'))

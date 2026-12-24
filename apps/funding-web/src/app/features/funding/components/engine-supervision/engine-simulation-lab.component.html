@@ -727,6 +727,20 @@
       <nav class="simulation-actions" [attr.aria-label]="t('console.actions')">
         @if (!sandbox.trackingFailed()) {
           @let phase = flow.decisionPhase();
+          @if (flow.active() && flow.bound() && flow.phase() === 'sending') {
+            <button
+              type="button"
+              class="admin-button simulation-primary"
+              data-og7="sandbox-follow-dispatch"
+              [disabled]="
+                sandbox.busy() || sandbox.preparing() || workspaceBusy()
+              "
+              (click)="followDispatch.emit()"
+            >
+              <openg7-admin-icon name="send" />
+              {{ t('console.followDispatch') }}
+            </button>
+          }
           @if (phase === 'authorization') {
             <button
               type="button"
@@ -755,7 +769,7 @@
           <button
             type="button"
             class="admin-button"
-            [class.simulation-primary]="!phase"
+            [class.simulation-primary]="!phase && flow.phase() !== 'sending'"
             data-og7="simulation-open-dossier"
             (click)="sandbox.openDossier()"
           >

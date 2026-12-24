@@ -60,6 +60,7 @@ import { EnginePreflightDiagnosticsComponent } from '../../components/engine-sup
 import { EnginePreflightRuntimeComponent } from '../../components/engine-supervision/engine-preflight-runtime.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
+import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
 import { EngineSimulationLabComponent } from '../../components/engine-supervision/engine-simulation-lab.component.js';
 
 import {
@@ -203,6 +204,9 @@ export class AdminEngineRoomPageComponent {
     });
   }
   readonly sandbox = inject(AdminSandboxService);
+  private readonly guide = inject(AdminSandboxFlowService);
+  private readonly dispatchMotor =
+    viewChild<ElementRef<HTMLButtonElement>>('dispatchMotor');
   readonly simulationOpen = signal(false);
   readonly simulationLab = viewChild(EngineSimulationLabComponent);
   readonly modalConnectorOpened = signal(false);
@@ -450,6 +454,18 @@ export class AdminEngineRoomPageComponent {
       this.configuration.set(null);
     }
   }
+  followDispatch(): void {
+    this.closeSimulation();
+    afterNextRender(
+      () => {
+        if (this.simulationOpen()) return;
+        const motor = this.dispatchMotor()?.nativeElement;
+        motor?.focus({ preventScroll: true });
+        motor?.scrollIntoView({ block: 'center', inline: 'nearest' });
+      },
+      { injector: this.injector }
+    );
+  }
   closeSimulation(): void {
     const lab = this.simulationLab();
     if (lab?.target()) void lab.returnToEngines();
@@ -556,6 +572,7 @@ export class AdminEngineRoomPageComponent {
       : new Intl.NumberFormat(this.i18n.currentLanguage()).format(value);
   }
   readonly loading = signal(false);
+  private observingDispatch = false;
   readonly failed = signal(false);
   readonly clock = signal(Date.now());
   readonly stale = computed(() => {
@@ -682,6 +699,40 @@ export class AdminEngineRoomPageComponent {
   };
   constructor() {
     registerAdminEngineRoomTranslations();
+    // The server runs approved deliveries. Closing the lab only transfers observation.
+    effect((cleanup) => {
+      if (
+        !this.browser ||
+        this.simulationOpen() ||
+        !this.guide.active() ||
+        !this.guide.bound() ||
+        !this.guide.eligible() ||
+        !['sending', 'scheduling', 'grouping'].includes(this.guide.phase())
+      )
+        return;
+      const refresh = () => {
+        if (
+          this.document.visibilityState === 'hidden' ||
+          this.loading() ||
+          this.observingDispatch ||
+          this.configuration() ||
+          this.preflightConfiguration() ||
+          !this.admin.hasValidAdminSession()
+        )
+          return;
+        this.observingDispatch = true;
+        void this.load(true, true).finally(
+          () => (this.observingDispatch = false)
+        );
+      };
+      untracked(refresh);
+      const timer = setInterval(refresh, 10000);
+      this.document.addEventListener('visibilitychange', refresh);
+      cleanup(() => {
+        clearInterval(timer);
+        this.document.removeEventListener('visibilitychange', refresh);
+      });
+    });
     afterNextRender(() => {
       if (this.params().get('simulation') === '1')
         this.simulationOpen.set(true);
@@ -746,13 +797,13 @@ export class AdminEngineRoomPageComponent {
       if (timer) clearInterval(timer);
     });
   }
-  async load(preserveSnapshot = false): Promise<void> {
+  async load(preserveSnapshot = false, background = false): Promise<void> {
     if (this.destroyed) return;
-    void this.runtimeControl()?.refresh();
+    if (!background) void this.runtimeControl()?.refresh();
     // Re-reading observations is not a new selection or observed machine activity.
-    this.motorSelection.set({ id: '', revision: 0 });
+    if (!background) this.motorSelection.set({ id: '', revision: 0 });
     const request = ++this.request;
-    this.loading.set(true);
+    if (!background) this.loading.set(true);
     this.failed.set(false);
     if (!preserveSnapshot) this.data.set(null);
     try {

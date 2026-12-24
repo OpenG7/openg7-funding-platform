@@ -565,6 +565,7 @@
       "startTitle": "Ouvrir un bac à sable",
       "actions": "Commandes de la simulation",
       "openDossier": "Ouvrir le dossier",
+      "followDispatch": "Suivre les turbines",
       "refresh": "Actualiser",
       "new": "Nouvelle simulation",
       "supplier": "Accès au fournisseur simulé",

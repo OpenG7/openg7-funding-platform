@@ -233,6 +233,7 @@
                   type="button"
                   class="assembly-machine"
                   [attr.data-og7]="'engine-' + lane.id"
+                  #dispatchMotor
                   [attr.aria-pressed]="
                     inspection() === lane.id && !selectedFeed()
                   "
@@ -250,7 +251,7 @@
                   }}</span>
                   <openg7-engine-motor
                     [symbol]="lane.symbol"
-                    [state]="lane.tone"
+                    [state]="lane.motor"
                     [selectionRevision]="
                       motorSelection().id === lane.id
                         ? motorSelection().revision
@@ -258,7 +259,9 @@
                     "
                   />
                   <span class="machine-state"
-                    ><openg7-status-light [tone]="lane.tone" />
+                    ><openg7-status-light
+                      [tone]="lane.motor === 'verified' ? 'ready' : lane.tone"
+                    />
                     {{
                       stale()
                         ? t('staleState')
@@ -1014,6 +1017,7 @@
     </span>
     @if (simulationOpen()) {
       <openg7-engine-simulation-lab
+        (followDispatch)="followDispatch()"
         [engineSnapshot]="stale() ? null : data()"
         [now]="clock()"
         [runtime]="observedPreflightRuntime()"

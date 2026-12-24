@@ -185,7 +185,14 @@ lente si le worker est actif. La rotation rapide correspond à une diffusion
 en cours. Le bilan confirme les diffusions quand chaque prestation sociale
 dispose d’un reçu simulé ou d’une preuve de livraison qualifiée.
 Un signal du relais ou du worker de plus de 45 secondes ne suffit plus à la
-rotation. L’état est réévalué avec l’horloge de la salle. Les turbines restent
+rotation. L’état est réévalué avec l’horloge de la salle.
+Pendant les diffusions individuelles, **Suivre les turbines** ferme Simulation
+et place le focus sur Individuelles. Après fermeture, si le guide actif est en
+préparation, en diffusion ou en regroupement, la salle visible relit son état
+toutes les dix secondes, sans exécuter de commande du guide. La salle conserve
+son périmètre de consultation. Un envoi programmé passe devant les brouillons
+dans le libellé de la turbine. Le détail conserve les compteurs de chaque état.
+Les turbines restent
 immobiles en cas d’arrêt, de données insuffisantes (gris), de blocage demandant
 une intervention (ambre) ou d’erreur technique (rouge). Le diagnostic distingue
 un raccordement désactivé, une indisponibilité et un arrêt du service.

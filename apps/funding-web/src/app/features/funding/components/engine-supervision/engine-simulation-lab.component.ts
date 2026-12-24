@@ -15,6 +15,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild
 } from '@angular/core';
@@ -86,6 +87,7 @@ export class EngineSimulationLabComponent {
   readonly syncState = signal<SandboxSync>('connecting');
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);
+  readonly followDispatch = output<void>();
   private readonly i18n = inject(FundingI18nService);
   private readonly document = inject(DOCUMENT);
   private readonly admin = inject(FundingAdminService);
