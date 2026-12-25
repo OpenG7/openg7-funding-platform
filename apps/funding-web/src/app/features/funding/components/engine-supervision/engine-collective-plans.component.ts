@@ -97,15 +97,11 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
         .agenda article {
           grid-template-columns:
             8rem minmax(9rem, 1fr) minmax(10rem, 1.4fr)
-            minmax(8rem, 1fr) minmax(9rem, 1fr);
+            minmax(8rem, 1fr);
         }
         .agenda article details {
           grid-column: 2/-1;
           grid-row: 2;
-        }
-        .agenda article button {
-          grid-column: 5;
-          grid-row: 1;
         }
       }
       header {
@@ -197,6 +193,15 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
       @let agenda = lane() === 'individual';
       @if (agenda) {
         <strong>{{ t('agenda') }}</strong>
+        <p>
+          {{
+            t(
+              sandbox.preflightProvider() === 'cohere'
+                ? 'cohereInfo'
+                : 'mockInfo'
+            )
+          }}
+        </p>
       }
       <div class="cards" [class.agenda]="agenda">
         @for (card of visible(); track card.entry.draftId) {
@@ -225,7 +230,14 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
                 {{ card.destination.account }}</strong
               >
             </header>
-            <h4>{{ card.entry.name }}</h4>
+            <h4>
+              {{ card.entry.name }}
+              @if (agenda && card.cohere) {
+                <br /><small data-og7="cohere-slot">{{
+                  t('cohereSlot')
+                }}</small>
+              }
+            </h4>
             <span class="badge">{{ t(card.state) }}</span>
             @if (!agenda && card.date) {
               <p>{{ card.date }} (Toronto)</p>
@@ -242,7 +254,9 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
                 <p class="copy">{{ text }}</p>
               </details>
             }
-            @if (card.plan >= 0 || card.entry.simulation?.obligationId) {
+            @if (
+              !agenda && (card.plan >= 0 || card.entry.simulation?.obligationId)
+            ) {
               <button
                 type="button"
                 class="admin-button"
@@ -392,7 +406,7 @@ export class EngineCollectivePlansComponent {
     'scheduled',
     'ready',
     'approval',
-    'reviewNeeded'
+    'blocked'
   ];
   private removed = new Set<string>();
   ngOnInit() {
@@ -447,7 +461,7 @@ export class EngineCollectivePlansComponent {
         const state =
           entry.status === 'needs_correction' ||
           entry.deliveryStatus === 'blocked'
-            ? 'reviewNeeded'
+            ? 'blocked'
             : expired
               ? 'expired'
               : entry.deliveryStatus === 'draft'
@@ -461,6 +475,10 @@ export class EngineCollectivePlansComponent {
           entry,
           waiting,
           state,
+          cohere:
+            entry.simulation?.cohereSlot === true &&
+            !!at &&
+            Date.parse(at) === Date.parse(entry.simulation.reservedAt!),
           ...timing(at),
           destination: calendarDestination(entry.feedId),
           plan: this.plans().findIndex((p) =>
@@ -483,6 +501,7 @@ export class EngineCollectivePlansComponent {
         },
         waiting: false,
         state: 'ready',
+        cohere: false,
         ...timing(job.scheduledAt),
         destination: calendarDestination(job.feedId),
         plan: -1

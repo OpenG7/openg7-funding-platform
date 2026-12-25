@@ -43,6 +43,7 @@ export const PREPARATION_QUEUE_PAGE_SIZE = 200;
 
 interface QueueRow extends Source {
   reserved_at: Date | null;
+  cohere_slot: boolean | null;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
   minimum_participants: number;
   name: string;
@@ -252,9 +253,7 @@ export async function preparationQueue(
         SELECT d.id,d.contribution_id,d.obligation_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
            ${preparationFormatSql()} AS publication_format,
            ${preparationMinimumParticipantsSql()} AS minimum_participants,
-           (SELECT slot.starts_at FROM calendar_ai_reservations reservation JOIN publication_slots slot ON slot.id=reservation.slot_id
-            WHERE reservation.obligation_id=d.obligation_id AND reservation.contribution_id=d.contribution_id AND slot.status<>'cancelled'
-            ORDER BY reservation.created_at DESC LIMIT 1) AS reserved_at,
+           calendar.reserved_at,calendar.cohere_slot,
            COALESCE(c.sponsor_company_name,'') AS name,d.created_at,d.created_at::text AS created_at_key,d.scheduled_at,d.batch_id,d.slot_id,d.status,
            delivery.id AS delivery_id,delivery.status AS delivery_status,delivery.message AS delivery_message,
            b.capacity AS batch_capacity,${batchSourcesSql('d.batch_id')} AS batch_sources,
@@ -266,6 +265,13 @@ export async function preparationQueue(
            EXISTS(SELECT 1 FROM admin_audit_log prepared WHERE prepared.action='publication_automation.prepare' AND prepared.entity_id=d.feed_target||':'||d.channel AND prepared.created_at>=greatest(d.updated_at,c.updated_at,feed.updated_at)) AS prepared_current
          FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
          JOIN publication_feeds feed ON feed.id=d.feed_target||':'||d.channel
+         LEFT JOIN LATERAL (
+           SELECT slot.starts_at AS reserved_at,
+             reservation.provenance @> '{"provider":"cohere","simulated":false}'::jsonb AS cohere_slot
+           FROM calendar_ai_reservations reservation JOIN publication_slots slot ON slot.id=reservation.slot_id
+           WHERE reservation.obligation_id=d.obligation_id AND reservation.contribution_id=d.contribution_id AND slot.status<>'cancelled'
+           ORDER BY reservation.created_at DESC LIMIT 1
+         ) calendar ON TRUE
          LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id
          LEFT JOIN publication_deliveries delivery ON delivery.batch_id=d.batch_id AND delivery.status<>'cancelled'
          WHERE ${preparationEligibilitySql('d', 'c', 'd.feed_target', 'd.channel')}
@@ -320,6 +326,7 @@ export async function preparationQueue(
             ? {
                 ...entry,
                 simulation: {
+                  ...(row.cohere_slot && { cohereSlot: true as const }),
                   reservedAt: row.reserved_at?.toISOString() ?? null,
                   obligationId: row.obligation_id,
                   ...(row.moderation_allowed &&

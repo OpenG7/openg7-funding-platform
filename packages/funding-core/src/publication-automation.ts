@@ -225,6 +225,7 @@ export interface PublicationPreparationEntry {
   readonly simulation?: {
     readonly text?: string;
     readonly reservedAt: string | null;
+    readonly cohereSlot?: true;
     readonly obligationId?: string;
   };
   readonly minimumParticipants?: number;

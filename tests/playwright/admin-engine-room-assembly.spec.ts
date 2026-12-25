@@ -106,6 +106,11 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
               {
                 ...entries[0],
                 draftId: 'expired',
+                simulation: {
+                  obligationId: 'expired-individual',
+                  reservedAt: '2030-05-09T18:00:00Z',
+                  cohereSlot: true
+                },
                 scheduledAt: '2030-05-09T18:00:00Z',
                 publicationFormat: 'individual_text'
               },
@@ -177,6 +182,9 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
   );
   await expect(cards.nth(1)).toContainText('Créneau expiré');
   await expect(cards.last()).toContainText('Individual partner');
+  await expect(cards.locator('button')).toHaveCount(0);
+  await expect(cards.locator('[data-og7="cohere-slot"]')).toHaveCount(1);
+  await expect(cards.nth(1)).toContainText('Créneau choisi par Cohere');
   await expect(
     page.getByRole('heading', { name: 'Sans horaire' })
   ).toBeVisible();

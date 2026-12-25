@@ -387,7 +387,11 @@ les cartes de la file simulée. Les filtres comptent les cartes de la page
 courante. La première page inclut aussi les envois autorisés retournés par
 le serveur, à raison d’une carte par envoi. **Actualiser** relit la file.
 Un créneau expiré peut aussi figurer parmi les attentes de partenaires.
-**Examiner les créneaux** ouvre le calendrier de la prestation ou du lot.
+L’horaire **Individuelles** est en lecture seule. Le nom de Cohere sur une
+ligne provient du reçu de réservation correspondant à l’heure affichée.
+Ouvrir l’horaire ne lance aucune inférence et ne renouvelle aucun créneau.
+Dans **Regroupements**, **Examiner les créneaux** ouvre le calendrier de la
+prestation ou du lot.
 
 Ouvrez **Regroupements → Optimiser la file** avec
 un compte propriétaire, sans filtre de dossier. La lecture propose des lots
