@@ -11,6 +11,7 @@ type Dependencies = Pick<
   ReturnType<typeof createHttpTransport>,
   'writeResponseHeaders' | 'writeJson'
 > & {
+  wakeDispatch?: () => void;
   pool?: Pool | null;
   routeMatches: HttpDispatcherContext['matcher']['routeMatches'];
   ensureAdminAccess(request: ApiRequest, response: ApiResponse): boolean;
@@ -19,6 +20,7 @@ type Dependencies = Pick<
 /** One disposable sandbox per API process. Never send identifiers or business data. */
 export function createSandboxEvents({
   pool,
+  wakeDispatch,
   routeMatches,
   ensureAdminAccess,
   writeResponseHeaders,
@@ -26,15 +28,20 @@ export function createSandboxEvents({
 }: Dependencies) {
   const subscribers = new Set<ApiResponse>();
   let pending: NodeJS.Timeout | undefined;
-  function invalidate() {
+  const topics = new Set<string>();
+  function invalidate(topic = 'changed') {
+    if (!subscribers.size) return;
+    topics.add(topic);
     if (pending || !subscribers.size) return;
     pending = setTimeout(() => {
       pending = undefined;
+      const frame = topics.has('changed') ? 'changed' : [...topics].join(',');
+      topics.clear();
       for (const stream of subscribers) {
         if (
           !stream.destroyed &&
           !stream.writableEnded &&
-          !stream.write('data: changed\n\n')
+          !stream.write(`data: ${frame}\n\n`)
         )
           stream.end();
       }
@@ -50,6 +57,7 @@ export function createSandboxEvents({
       if (released) return;
       released = true;
       listening = undefined;
+      if (wakeDispatch) setTimeout(startListener, 5000).unref();
       client?.release(true);
       for (const stream of subscribers) stream.end();
     };
@@ -58,7 +66,14 @@ export function createSandboxEvents({
       client.once('error', disconnect);
       client.once('end', disconnect);
       client.on('notification', (event) => {
-        if (event.channel === 'og7_sandbox_change') invalidate();
+        if (event.channel !== 'og7_sandbox_change') return;
+        const topic = event.payload ?? '';
+        if (topic === 'dispatch') return wakeDispatch?.();
+        invalidate(
+          ['worker', 'calendar', 'publication', 'journey'].includes(topic)
+            ? topic
+            : 'changed'
+        );
       });
       await client.query('LISTEN og7_sandbox_change');
     } catch {
@@ -66,6 +81,12 @@ export function createSandboxEvents({
       throw new Error('Sandbox events unavailable');
     }
   }
+  function startListener() {
+    if (!pool || listening) return;
+    listening = subscribe(pool);
+    void listening.then(wakeDispatch, () => {});
+  }
+  if (wakeDispatch) startListener();
   return (request: ApiRequest, response: ApiResponse): boolean => {
     if (
       !routeMatches(

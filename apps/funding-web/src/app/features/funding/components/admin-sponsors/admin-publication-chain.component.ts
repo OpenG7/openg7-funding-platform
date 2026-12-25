@@ -120,6 +120,13 @@ export class AdminPublicationChainComponent {
     return !provider || matchesSandboxAi(provider, job);
   }
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
+  readonly liveCalendar = input(false);
+  private calendarDirty = false;
+  calendarChanged() {
+    if (!this.liveCalendar() || this.busy()) return;
+    if (this.reading()) this.calendarDirty = true;
+    else if (this.polling() || this.error()) void this.refresh();
+  }
   readonly autoRead = input(false);
   readonly motors = input<PublicationChainMotors | null>(null);
   readonly lanes = input<Record<
@@ -373,6 +380,7 @@ export class AdminPublicationChainComponent {
       const auto = this.autoRead();
       untracked(() => {
         ++this.serial;
+        this.calendarDirty = false;
         clearTimeout(this.timer);
         this.polling.set(false);
         this.reading.set(false);
@@ -395,6 +403,7 @@ export class AdminPublicationChainComponent {
     });
   }
   async refresh(): Promise<void> {
+    this.calendarDirty = false;
     const serial = ++this.serial,
       id = this.contributionId(),
       session = this.admin.sessionGeneration();
@@ -420,7 +429,10 @@ export class AdminPublicationChainComponent {
         )
       ) {
         this.polling.set(true);
-        this.timer = setTimeout(() => void this.refresh(), 5000);
+        this.timer = setTimeout(
+          () => void this.refresh(),
+          this.liveCalendar() ? 25000 : 5000
+        );
       } else if (this.watchingReplan) this.watchingReplan = false;
     } catch {
       if (serial === this.serial) {
@@ -428,11 +440,17 @@ export class AdminPublicationChainComponent {
         this.error.set(true);
         if (this.watchingReplan && Date.now() - this.started < 120000) {
           this.polling.set(true);
-          this.timer = setTimeout(() => void this.refresh(), 5000);
+          this.timer = setTimeout(
+            () => void this.refresh(),
+            this.liveCalendar() ? 25000 : 5000
+          );
         }
       }
     } finally {
-      if (serial === this.serial) this.reading.set(false);
+      if (serial === this.serial) {
+        this.reading.set(false);
+        if (this.calendarDirty) void this.refresh();
+      }
     }
   }
   t(key: string, params?: Record<string, unknown>): string {

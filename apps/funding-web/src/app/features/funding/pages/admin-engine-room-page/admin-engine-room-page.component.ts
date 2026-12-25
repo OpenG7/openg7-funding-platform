@@ -61,7 +61,7 @@ import { EnginePreflightDiagnosticsComponent } from '../../components/engine-sup
 import { EnginePreflightRuntimeComponent } from '../../components/engine-supervision/engine-preflight-runtime.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
-import { watchSandbox } from '../../services/sandbox-events.js';
+import { observeSandbox } from '../../services/sandbox-events.js';
 import { EngineSimulationLabComponent } from '../../components/engine-supervision/engine-simulation-lab.component.js';
 
 import {
@@ -656,7 +656,6 @@ export class AdminEngineRoomPageComponent {
     }
     this.observingDispatch = true;
     this.dispatchDirty = false;
-    this.queueView()?.invalidate();
     void this.load(true, true).finally(() => {
       this.observingDispatch = false;
       if (this.dispatchDirty) this.refreshDispatch();
@@ -813,11 +812,14 @@ export class AdminEngineRoomPageComponent {
         disconnect?.();
         disconnect = undefined;
         if (this.document.visibilityState === 'hidden') return;
-        disconnect = watchSandbox(
-          (signal) => this.admin.openSandboxEvents(signal),
-          this.refreshDispatch,
-          () => {}
-        );
+        disconnect = observeSandbox(this.admin, {
+          topics: ['worker', 'calendar', 'publication', 'journey'],
+          read: (topics) => {
+            if (!topics || topics.some((topic) => topic !== 'worker'))
+              this.queueView()?.invalidate();
+            this.refreshDispatch();
+          }
+        });
       };
       untracked(sync);
       this.document.addEventListener('visibilitychange', sync);

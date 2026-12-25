@@ -304,13 +304,17 @@ les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
 Dans la sandbox avec Preflight, **En direct** indique que le flux authentifié
 `GET /api/admin/sandbox-events` est ouvert. Nginx relaie ce chemin SSE à Traefik
 sur le réseau interne, sans port publié supplémentaire. Le navigateur relit son
-dossier avec ses droits habituels après le signal générique `changed`. Le flux
+dossier avec ses droits habituels après un signal ciblé. Un onglet partage son flux entre
+les vues de la même session. Les thèmes `calendar`, `publication`, `journey` et
+`worker` peuvent arriver ensemble, séparés par des virgules. Le signal historique
+`changed` demande une relecture générale. Le flux
 ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
 
 Après les migrations applicatives, le lanceur installe les déclencheurs de
 [suivi des dossiers](../../tests/sandbox/001_stream.sql),
 [de l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql) et
-[du moteur Funding](../../tests/sandbox/003_worker_stream.sql)
+[du moteur Funding](../../tests/sandbox/003_worker_stream.sql), puis la
+[classification des signaux](../../tests/sandbox/004_topics.sql)
 uniquement dans PostgreSQL `acceptance`. PostgreSQL signale les écritures
 validées des tables suivies, y compris celles des workers et du connecteur
 Preflight. Les panneaux de médias et de publication sont relus même si le
@@ -318,6 +322,14 @@ résumé du paiement reste identique.
 Les onglets partagent une connexion `LISTEN` par processus API.
 Les notifications et les réponses HTTP d’écriture réussies sont regroupées
 sur 100 ms. Le flux accepte 32 connexions simultanées par processus.
+
+Même sans navigateur, le signal interne `dispatch` réveille le moteur après
+validation en base des réservations, des réglages du moteur ou des brouillons
+et autorisations simulés. Le moteur programme le prochain créneau ou essai
+autorisé et conserve la réconciliation de 30 secondes. Les contrôles de pause,
+de droits et de livraison restent ceux du worker. Le raccourci Calendrier AI
+relit les demandes en cours dans le panneau et garde le résultat visible
+jusqu’à sa fermeture. Un signal de présence seul ne relit ni la file ni le dossier.
 
 Chaque ouverture (`ready`) relit le dossier. Le renouvellement (`renew`) après
 20 secondes vérifie les droits et rattrape les changements manqués. En cas de

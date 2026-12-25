@@ -204,7 +204,12 @@ export class EngineCollectivePlansComponent {
     afterNextRender(() => void this.read());
   }
   invalidate() {
-    if (this.lifetime.destroyed || this.transmitting()) return;
+    if (this.lifetime.destroyed) return;
+    if (this.transmitting()) {
+      // Preserve the selected card until closeCalendar reloads the queue.
+      this.chain()?.calendarChanged();
+      return;
+    }
     if (this.loading()) {
       this.dirty = true;
       return;

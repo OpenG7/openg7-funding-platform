@@ -612,7 +612,8 @@ async function main({
           const migrations = [
             '001_stream.sql',
             '002_workshop_stream.sql',
-            '003_worker_stream.sql'
+            '003_worker_stream.sql',
+            '004_topics.sql'
           ];
           const sql = (
             await Promise.all(

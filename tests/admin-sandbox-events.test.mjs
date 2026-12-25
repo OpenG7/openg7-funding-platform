@@ -5,7 +5,11 @@ import { EventEmitter, once } from 'node:events';
 import { createSandboxEvents } from '../dist/apps/funding-api/src/sandbox-events.js';
 import { createHttpTransport } from '../dist/apps/funding-api/src/http-transport.js';
 import { createRouteMatcher } from '../dist/apps/funding-api/src/http-routing.js';
-import { watchSandbox } from '../dist/apps/funding-web/src/app/features/funding/services/sandbox-events.js';
+import { sandboxDispatchClock } from '../dist/apps/funding-api/src/sandbox-dispatch-clock.js';
+import {
+  observeSandbox,
+  watchSandbox
+} from '../dist/apps/funding-web/src/app/features/funding/services/sandbox-events.js';
 
 test(
   'isolated sandbox authorizes streams, coalesces writes and never sends business data',
@@ -81,6 +85,16 @@ test(
     for (const connection of [reader, peer]) {
       assert.equal((await connection.read()).value, 'data: changed\n\n');
     }
+    for (const payload of ['calendar', 'calendar', 'worker', 'dispatch'])
+      clients[0].emit('notification', {
+        channel: 'og7_sandbox_change',
+        payload
+      });
+    for (const connection of [reader, peer])
+      assert.equal(
+        (await connection.read()).value,
+        'data: calendar,worker\n\n'
+      );
     clients[0].emit('error', new Error('offline'));
     clients[0].emit('end');
     assert.deepEqual(released, [true]);
@@ -130,3 +144,101 @@ test(
     assert.equal(opens, 2);
   }
 );
+
+test('subscribers share one session stream and ignore unrelated topics', async (t) => {
+  let generation = 1,
+    opens = 0,
+    controller,
+    signal;
+  const client = {
+    sessionGeneration: () => generation,
+    openSandboxEvents: async (s) => {
+      opens++;
+      signal = s;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            controller = c;
+          }
+        }),
+        { headers: { 'content-type': 'text/event-stream' } }
+      );
+    }
+  };
+  const reads = [];
+  const subscribe = (topic) =>
+    observeSandbox(client, { topics: [topic], read: () => reads.push(topic) });
+  const one = subscribe('worker'),
+    two = subscribe('calendar');
+  t.after(one);
+  t.after(two);
+  const send = async (frames) => {
+    controller.enqueue(new TextEncoder().encode(frames));
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  await send('data: ready\n\ndata: work');
+  await send('er\n\ndata: journey\n\n');
+  assert.deepEqual(reads, ['worker', 'calendar', 'worker']);
+  assert.equal(opens, 1);
+  one();
+  assert.equal(signal.aborted, false);
+  generation++;
+  await send('data: calendar\n\n');
+  assert.equal(reads.length, 3);
+  two();
+  assert.equal(signal.aborted, true);
+});
+
+test('mock dispatch wakes without a browser, coalesces hints and catches deadlines', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1000 });
+  let cycles = 0;
+  const gate = Promise.withResolvers();
+  const clock = sandboxDispatchClock(
+    {
+      query: async (_, [start]) => ({
+        rows: [{ due: start.getTime() < 2000 ? new Date(2000) : null }]
+      })
+    },
+    {
+      tick: async () => {
+        if (++cycles === 1) await gate.promise;
+      }
+    }
+  );
+  const flush = async (ms) => {
+    t.mock.timers.tick(ms);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  clock.wake();
+  clock.wake();
+  await flush(100);
+  assert.equal(cycles, 1);
+  clock.wake();
+  clock.wake();
+  await flush(200);
+  assert.equal(cycles, 1);
+  gate.resolve();
+  await flush(0);
+  await flush(100);
+  assert.equal(cycles, 2);
+  await flush(599);
+  assert.equal(cycles, 2);
+  await flush(1);
+  assert.equal(cycles, 3);
+  await flush(30000);
+  assert.equal(cycles, 3);
+});
+
+test('LISTEN remains active without SSE viewers and filters worker feedback', async () => {
+  const client = Object.assign(new EventEmitter(), { query: async () => {} });
+  let wakes = 0;
+  createSandboxEvents({
+    pool: { connect: async () => client },
+    wakeDispatch: () => wakes++
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(wakes, 1);
+  for (const payload of ['worker', 'journey', 'publication', 'dispatch'])
+    client.emit('notification', { channel: 'og7_sandbox_change', payload });
+  assert.equal(wakes, 2);
+});

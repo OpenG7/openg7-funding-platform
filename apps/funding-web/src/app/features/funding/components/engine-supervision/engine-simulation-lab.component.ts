@@ -30,7 +30,7 @@ import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import {
-  watchSandbox,
+  observeSandbox,
   type SandboxSync
 } from '../../services/sandbox-events.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
@@ -557,11 +557,11 @@ export class EngineSimulationLabComponent {
           this.admin.sessionGeneration();
           cleanup(
             untracked(() =>
-              watchSandbox(
-                (signal) => this.admin.openSandboxEvents(signal),
-                () => void this.sandbox.refreshJourney(),
-                (state) => this.syncState.set(state)
-              )
+              observeSandbox(this.admin, {
+                topics: ['calendar', 'publication', 'journey'],
+                read: () => void this.sandbox.refreshJourney(),
+                status: (state) => this.syncState.set(state)
+              })
             )
           );
         },
