@@ -30,192 +30,202 @@ for (const width of [390, 1440]) {
     }
   });
 }
-test('Regroupements opens only matching Calendar AI obligations without submitting a decision', async ({
-  page
-}) => {
-  const { writes } = await engineRoomFixture(page, 'cookie');
-  await page.route('**/api/admin/auth/current', (route) =>
-    route.fulfill({
-      json: {
-        id: 'synthetic-owner',
-        sessionId: 'synthetic-session',
-        displayName: 'Synthetic owner',
-        role: 'owner',
-        expiresAt: '2099-01-01T00:00:00Z'
-      }
-    })
-  );
-  await page.route('**/openg7-sandbox.json', (route) =>
-    route.fulfill({
-      json: {
-        version: 1,
-        enabled: true,
-        stripeBasePath: '/__sandbox/stripe',
-        preflight: true,
-        preflightProvider: 'mock'
-      }
-    })
-  );
-  const feedId = 'openg7:facebook';
-  const publicationFormat = 'collective_text';
-  const entries = [1, 2].map((i) => ({
-    draftId: 'draft-' + i,
-    sponsorshipId: 'synthetic-' + i,
-    name: 'Partner ' + i,
-    feedId,
-    publicationFormat
-  }));
-  const members = entries.map((entry) => ({
-    draftId: entry.draftId,
-    obligationId: entry.sponsorshipId + '-collective'
-  }));
-  await page.route(
-    '**/api/admin/publication-automation?queueOffset=0',
-    (route) =>
+for (const viewport of [390, 1440])
+  test(`Read-only supervision and schedules at ${viewport}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: viewport, height: 950 });
+    const { writes } = await engineRoomFixture(page, 'cookie');
+    await page.route('**/api/admin/auth/current', (route) =>
       route.fulfill({
         json: {
-          feeds: [{ id: feedId, mode: 'mock' }],
-          deliveries: [
-            {
-              id: 'ready',
-              kind: 'sponsorship',
-              mode: 'mock',
-              status: 'approved',
-              feedId,
-              publicationFormat: 'individual_text',
-              sponsors: [{ name: 'Scheduled partner' }],
-              scheduledAt: '2030-05-11T12:00:00Z',
-              message: 'Prepared'
-            }
-          ],
-          queue: {
-            scope: 'global',
-            offset: 0,
-            limit: 200,
-            total: 4,
-            evaluatedAt: '2030-05-10T00:00:00Z',
-            hasMore: false,
-            entries: [
-              ...entries.map((entry) => ({
-                ...entry,
-                simulation: {
-                  reservedAt: '2030-05-09T00:00:00Z',
-                  text: 'Approved copy'
-                }
-              })),
-              {
-                ...entries[0],
-                draftId: 'expired',
-                simulation: {
-                  obligationId: 'expired-individual',
-                  reservedAt: '2030-05-09T18:00:00Z',
-                  cohereSlot: true
-                },
-                scheduledAt: '2030-05-09T18:00:00Z',
-                publicationFormat: 'individual_text'
-              },
-              {
-                ...entries[0],
-                draftId: 'single',
-                name: 'Individual partner',
-                feedId: 'openg7:linkedin',
-                publicationFormat: 'individual_text'
-              }
-            ],
-            collectivePlans: [{ feedId, publicationFormat, members }]
-          }
+          id: 'synthetic-owner',
+          sessionId: 'synthetic-session',
+          displayName: 'Synthetic owner',
+          role: 'owner',
+          expiresAt: '2099-01-01T00:00:00Z'
         }
       })
-  );
-  await page.route(
-    '**/api/admin/sponsorships/publication-workshop?*',
-    (route) => {
-      const contributionId = new URL(route.request().url()).searchParams.get(
-        'contributionId'
-      );
-      const slots = ['collective', 'individual'].map((kind) => ({
-        id: 'slot-' + kind,
-        obligationId: contributionId + '-' + kind,
-        feedId,
-        publicationFormat: kind + '_text',
-        timezone: 'America/Toronto',
-        startsAt: '2030-05-10T20:00:00Z',
-        reason: 'Synthetic'
-      }));
-      return route.fulfill({
+    );
+    await page.route('**/openg7-sandbox.json', (route) =>
+      route.fulfill({
         json: {
-          contributionId,
+          version: 1,
           enabled: true,
-          canPrepare: true,
-          canAdopt: false,
-          sourceVersion: 1,
-          history: [],
-          proposal: null,
-          calendarAi: {
-            available: true,
-            partial: false,
-            jobs: [
-              {
-                id: contributionId,
-                contributionId,
-                provider: 'mock',
-                simulated: true,
-                requiresConfirmation: true,
-                state: 'review_ready',
-                planDigest: 'a'.repeat(64),
-                slots
-              }
-            ]
-          }
+          stripeBasePath: '/__sandbox/stripe',
+          preflight: true,
+          preflightProvider: 'mock'
         }
-      });
-    }
-  );
-  await page.goto(path);
-  const cards = page.locator('[data-og7="queue-card"]');
-  await page.locator('[data-og7="engine-publications"]').click();
-  await expect(cards).toHaveCount(3);
-  await expect(cards.first()).toContainText('Scheduled partner');
-  await expect(cards.first().locator('time')).toHaveAttribute(
-    'datetime',
-    '2030-05-11T12:00:00Z'
-  );
-  await expect(cards.nth(1)).toContainText('Créneau expiré');
-  await expect(cards.last()).toContainText('Individual partner');
-  await expect(cards.locator('button')).toHaveCount(0);
-  await expect(cards.locator('[data-og7="cohere-slot"]')).toHaveCount(1);
-  await expect(cards.nth(1)).toContainText('Créneau choisi par Cohere');
-  await expect(
-    page.getByRole('heading', { name: 'Sans horaire' })
-  ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Envoi autorisé (1)', exact: true })
-    .click();
-  await expect(cards).toHaveCount(1);
-  await expect(cards).toContainText('Scheduled partner');
-  await page.keyboard.press('Escape');
-  await page.locator('[data-og7="engine-groups"]').click();
-  await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toContainText('Créneau expiré');
-  await cards.first().locator('summary').click();
-  await expect(cards.first().locator('.copy')).toBeVisible();
-  await page.getByRole('button', { name: 'LinkedIn (0)', exact: true }).click();
-  await expect(cards).toHaveCount(0);
-  await page.getByRole('button', { name: 'Facebook (2)', exact: true }).click();
-  await expect(cards).toHaveCount(2);
-  await page.locator('[data-og7="optimize-collectives"]').click();
-  const partners = page.locator('[data-og7="collective-partner"]');
-  await expect(partners).toHaveCount(2);
-  await expect(
-    partners.locator('[data-og7="calendar-obligation"]')
-  ).toHaveCount(2);
-  await partners.first().locator('[data-og7="calendar-confirm"]').click();
-  await expect(
-    page.locator('[data-og7="confirmation-destination"]')
-  ).toContainText('Regroupements');
-  await page.keyboard.press('Escape');
-  expect(writes).toEqual([]);
-});
+      })
+    );
+    await page.route('https://media.example.test/post.svg', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="240"><rect width="600" height="240" fill="#088"/></svg>'
+      })
+    );
+    const feedId = 'openg7:facebook';
+    const publicationFormat = 'collective_text';
+    const entries = [1, 2].map((i) => ({
+      draftId: 'draft-' + i,
+      sponsorshipId: 'synthetic-' + i,
+      name: 'Partner ' + i,
+      feedId,
+      publicationFormat
+    }));
+    const members = entries.map((entry) => ({
+      draftId: entry.draftId,
+      obligationId: entry.sponsorshipId + '-collective'
+    }));
+    await page.route(
+      '**/api/admin/publication-automation?queueOffset=0',
+      (route) =>
+        route.fulfill({
+          json: {
+            feeds: [{ id: feedId, mode: 'mock' }],
+            deliveries: [
+              {
+                id: 'ready',
+                kind: 'sponsorship',
+                mode: 'mock',
+                status: 'approved',
+                feedId,
+                publicationFormat: 'individual_text',
+                sponsors: [{ name: 'Scheduled partner' }],
+                scheduledAt: '2030-05-11T12:00:00Z',
+                message: 'Prepared',
+                mediaUrl: 'https://media.example.test/post.svg',
+                mediaAlt: 'Media test'
+              },
+              {
+                id: 'history',
+                kind: 'sponsorship',
+                mode: 'mock',
+                status: 'published',
+                feedId,
+                publicationFormat: 'individual_text',
+                sponsors: [{ id: 'old', name: 'Past partner' }],
+                message: 'Old post',
+                publishedAt: '2030-05-01T10:00:00Z'
+              }
+            ],
+            queue: {
+              scope: 'global',
+              offset: 0,
+              limit: 200,
+              total: 4,
+              evaluatedAt: '2030-05-10T00:00:00Z',
+              hasMore: false,
+              entries: [
+                ...entries.map((entry) => ({
+                  ...entry,
+                  simulation: {
+                    reservedAt: '2030-05-09T00:00:00Z',
+                    text: 'Approved copy'
+                  }
+                })),
+                {
+                  ...entries[0],
+                  draftId: 'expired',
+                  simulation: {
+                    obligationId: 'expired-individual',
+                    reservedAt: '2030-05-09T18:00:00Z',
+                    cohereSlot: true
+                  },
+                  scheduledAt: '2030-05-09T18:00:00Z',
+                  publicationFormat: 'individual_text'
+                },
+                {
+                  ...entries[0],
+                  draftId: 'single',
+                  name: 'Individual partner',
+                  feedId: 'openg7:linkedin',
+                  publicationFormat: 'individual_text'
+                }
+              ],
+              collectivePlans: [{ feedId, publicationFormat, members }]
+            }
+          }
+        })
+    );
+    await page.goto(path);
+    const cards = page.locator('[data-og7="queue-card"]');
+    await page.locator('[data-og7="engine-publications"]').click();
+    const preview = page.locator('[data-og7="publication-preview"]');
+    const schedule = page.locator('[data-og7="schedule-tab"]');
+    await expect(preview).toBeVisible();
+    await expect(
+      preview.getByRole('img', { name: 'Media test' })
+    ).toBeVisible();
+    await page
+      .locator(inspectorSelector)
+      .getByRole('button', { name: 'Historique', exact: true })
+      .click();
+    await expect(preview).toContainText('Old post');
+    await expect(
+      page.locator(inspectorSelector + ' .steps li.done')
+    ).toHaveCount(4);
+    await page
+      .locator(inspectorSelector)
+      .getByRole('button', { name: 'File active', exact: true })
+      .click();
+    await schedule.click();
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText('Scheduled partner');
+    await expect(cards.first().locator('time')).toHaveAttribute(
+      'datetime',
+      '2030-05-11T12:00:00Z'
+    );
+    await expect(cards.nth(1)).toContainText('Créneau expiré');
+    await expect(cards.last()).toContainText('Individual partner');
+    await expect(cards.locator('button')).toHaveCount(0);
+    await expect(cards.locator('[data-og7="cohere-slot"]')).toHaveCount(1);
+    await expect(cards.nth(1)).toContainText('Créneau choisi par Cohere');
+    await expect(
+      page.getByRole('heading', { name: 'Sans horaire' })
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Programmée (1)', exact: true })
+      .click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Scheduled partner');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-og7="engine-groups"]').click();
+    await expect(preview).toContainText('Partner 1');
+    await expect(preview).toContainText('Approved copy');
+    await expect(preview).toContainText('2 partenaires');
+    await page.screenshot({ path: test.info().outputPath('supervision.png') });
+    await page
+      .getByRole('button', { name: 'Publication suivante', exact: true })
+      .click();
+    await expect(preview.locator('h3')).toHaveText('Partner 2');
+    await page
+      .locator(inspectorSelector)
+      .getByRole('button', { name: 'Actualiser', exact: true })
+      .click();
+    await expect(preview.locator('h3')).toHaveText('Partner 2');
+    await expect
+      .poll(() =>
+        page
+          .locator(inspectorSelector)
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      )
+      .toBe(true);
+    await schedule.click();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText('Créneau expiré');
+    await cards.first().locator('summary').click();
+    await expect(cards.first().locator('.copy')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'LinkedIn (0)', exact: true })
+      .click();
+    await expect(cards).toHaveCount(0);
+    await page
+      .getByRole('button', { name: 'Facebook (2)', exact: true })
+      .click();
+    await expect(cards).toHaveCount(2);
+    expect(writes).toEqual([]);
+  });
 
 for (const language of ['fr-CA', 'en']) {
   for (const width of [390, 768, 1024, 1440, 1920]) {

@@ -382,34 +382,25 @@ programmation habituelle. Un collectif exige un accord pour chacun de ses membre
 Une modification manuelle du rendu ou un changement de créneau nécessite une
 nouvelle décision. Les anciennes réservations ne sont pas converties.
 
-Dans la salle des moteurs, **Individuelles** et **Regroupements** affichent
-les cartes de la file simulée. Les filtres comptent les cartes de la page
-courante. La première page inclut aussi les envois autorisés retournés par
-le serveur, à raison d’une carte par envoi. **Actualiser** relit la file.
-Un créneau expiré peut aussi figurer parmi les attentes de partenaires.
-L’horaire **Individuelles** est en lecture seule. Le nom de Cohere sur une
-ligne provient du reçu de réservation correspondant à l’heure affichée.
-Ouvrir l’horaire ne lance aucune inférence et ne renouvelle aucun créneau.
-Dans **Regroupements**, **Examiner les créneaux** ouvre le calendrier de la
-prestation ou du lot.
+Dans la salle des moteurs, ouvrez **Individuelles** ou **Regroupements**
+avec un compte propriétaire, sans filtre de dossier et en simulation.
+**Supervision** présente la publication sélectionnée, les partenaires, le
+média disponible et les étapes observées. Les partenaires proposés sur la
+page courante ne constituent pas encore un lot réservé. **Horaires** trie
+les prestations de la page et conserve les filtres par réseau et par état.
+La première page inclut les envois autorisés, en cours ou incertains.
 
-Ouvrez **Regroupements → Optimiser la file** avec
-un compte propriétaire, sans filtre de dossier. La lecture propose des lots
-de partenaires distincts par destination et format selon la capacité et la
-longueur des textes. Les suggestions portent sur la page courante de la file
-simulée. Elles ne réservent aucune place et ne déclenchent aucune inférence.
+**Historique** affiche les publications simulées déjà diffusées dans le
+relevé disponible. La mention **En direct** est réservée à une turbine
+observée en fonctionnement sur un relevé récent.
 
-1. Choisissez un lot et examinez les prestations dans Calendrier AI.
-2. Conservez les réservations valides. Si nécessaire, relancez la proposition
-   expirée du premier partenaire, puis confirmez son horaire.
-3. Relancez les propositions expirées ou incompatibles des autres dossiers.
-   Une relance explicite peut être facturée avec Cohere. Le flux continu
-   privilégie les places libres dans les lots compatibles déjà ouverts.
-4. Vérifiez que les comptes, les formats et les horaires concordent avant
-   **Approuver et programmer**. Si le lot est plein, actualisez la file.
-   Une réservation active sur un autre créneau n’est pas déplacée.
-5. Vérifiez la préparation automatique et les reçus. Une autorisation manquante
-   ou inapplicable nécessite une décision sur le rendu final dans **À valider**.
+La file visible est relue toutes les 30 secondes. **Actualiser** demande une
+nouvelle lecture. Les deux vues restent en lecture seule. Aucun appel
+d’inférence ni changement de réservation ne résulte de leur ouverture.
+Les propositions expirées nécessitent toujours une replanification dans
+Calendrier AI et une nouvelle confirmation. Une relance avec Cohere peut
+être facturée. Une réservation active sur un autre créneau n’est pas déplacée.
+Une autorisation manquante ou inapplicable nécessite une décision sur le rendu final dans **À valider**.
 
 Une révision de la fiche conserve les créneaux dont l’API confirme encore
 la validité pour chaque prestation. Le champ facultatif `sandboxDispatchRecorded`

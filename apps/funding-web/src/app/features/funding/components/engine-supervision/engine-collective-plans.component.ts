@@ -1,4 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -6,11 +8,9 @@ import {
   inject,
   input,
   signal,
-  viewChild,
-  type ElementRef,
-  type AnimationCallbackEvent,
-  viewChildren
+  type AnimationCallbackEvent
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   publicationLane,
   type PublicationLane,
@@ -22,358 +22,18 @@ import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
-import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { calendarDestination } from '../admin-sponsors/publication-calendar-cards.js';
 
-/** Queue reads suggest partners. Each dossier retains its own Calendar AI decisions. */
 @Component({
   selector: 'openg7-engine-collective-plans',
   standalone: true,
-  imports: [AdminPublicationChainComponent, AdminIconComponent],
+  imports: [RouterLink, AdminIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrls: ['../admin-ui/admin-controls.css'],
-  styles: [
-    `
-      :host {
-        display: grid;
-        min-width: 0;
-        gap: 0.75rem;
-      }
-
-      .cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-        gap: 0.75rem;
-        max-height: 46dvh;
-        overflow: auto;
-        padding: 0.6rem 0.25rem;
-      }
-      .cards article {
-        background: var(--admin-surface, #103747);
-        display: grid;
-        align-content: start;
-        gap: 0.6rem;
-        border-bottom: 3px solid var(--admin-accent);
-      }
-
-      .cards.agenda {
-        grid-template-columns: minmax(0, 1fr);
-        container-type: inline-size;
-        align-content: start;
-      }
-      .agenda h3 {
-        margin: 0.25rem 0;
-        font-size: 1rem;
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-      }
-      .agenda h3::after {
-        content: '';
-        flex: 1;
-        border-top: 1px solid var(--admin-border);
-      }
-      .agenda time {
-        font-size: 1.15rem;
-        font-weight: 700;
-        font-variant-numeric: tabular-nums;
-        color: var(--admin-accent);
-      }
-      .agenda article {
-        border-bottom: 1px solid var(--admin-border);
-        border-inline-start: 3px solid var(--admin-accent);
-        align-items: center;
-      }
-      .agenda h4 {
-        margin: 0;
-      }
-      .agenda .past {
-        border-inline-start-color: var(--room-amber);
-      }
-      .agenda .past time {
-        color: var(--room-amber);
-      }
-      @container (min-width:52rem) {
-        .agenda article {
-          grid-template-columns:
-            8rem minmax(9rem, 1fr) minmax(10rem, 1.4fr)
-            minmax(8rem, 1fr);
-        }
-        .agenda article details {
-          grid-column: 2/-1;
-          grid-row: 2;
-        }
-      }
-      header {
-        display: flex;
-        align-items: center;
-        gap: 0.55rem;
-      }
-      openg7-admin-icon {
-        background: #0876ae;
-        color: white;
-        border-radius: 0.55rem;
-        padding: 0.45rem;
-        display: flex;
-      }
-      .badge {
-        justify-self: start;
-        border: 1px solid currentColor;
-        border-radius: 1rem;
-        padding: 0.2rem 0.55rem;
-        font-size: 0.85rem;
-      }
-      summary {
-        cursor: pointer;
-      }
-      .copy {
-        white-space: pre-wrap;
-      }
-      [aria-pressed='true'],
-      .selected {
-        outline: 2px solid var(--admin-accent);
-        outline-offset: -2px;
-      }
-      footer {
-        position: sticky;
-        bottom: 0;
-        z-index: 2;
-        padding: 0.75rem;
-        background: var(--admin-surface, #103747);
-        border-top: 1px solid var(--admin-border);
-      }
-      .actions {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-        align-items: center;
-      }
-      article {
-        padding: 0.8rem;
-        border: 1px solid var(--admin-border);
-        border-radius: 0.8rem;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      p {
-        margin: 0;
-      }
-      h4 {
-        margin: 0 0 0.6rem;
-        color: var(--admin-accent);
-      }
-      button {
-        max-width: 100%;
-        white-space: normal;
-      }
-    `
-  ],
-  template: `
-    @if (loading()) {
-      <span role="status">{{ t('reading') }}</span>
-    }
-    @if (failed()) {
-      <p role="alert">{{ t('failed') }}</p>
-    }
-    @if (queue(); as page) {
-      <div class="actions">
-        @for (f of filters; track f) {
-          @if (f !== 'waiting' || lane() === 'collective') {
-            <button
-              class="admin-button"
-              type="button"
-              [attr.aria-pressed]="filter() === f"
-              (click)="filter.set(f)"
-            >
-              {{ t(f) }} ({{ count(f) }})
-            </button>
-          }
-        }
-      </div>
-      @let agenda = lane() === 'individual';
-      @if (agenda) {
-        <strong>{{ t('agenda') }}</strong>
-        <p>
-          {{
-            t(
-              sandbox.preflightProvider() === 'cohere'
-                ? 'cohereInfo'
-                : 'mockInfo'
-            )
-          }}
-        </p>
-      }
-      <div class="cards" [class.agenda]="agenda">
-        @for (card of visible(); track card.entry.draftId) {
-          @if (agenda && (!$index || visible()[$index - 1].day !== card.day)) {
-            <h3>{{ card.day }}</h3>
-          }
-          <article
-            [class.past]="card.past"
-            data-og7="queue-card"
-            [class.selected]="selected() === card.entry.draftId"
-            (animate.leave)="leave($event, card.entry.draftId)"
-          >
-            @if (agenda) {
-              @if (card.at) {
-                <time [attr.datetime]="card.at">{{ card.hour }}</time>
-              } @else {
-                <span>—</span>
-              }
-            }
-            <header>
-              <openg7-admin-icon
-                [name]="card.destination.icon"
-                [filled]="true"
-              /><strong
-                >{{ card.destination.platform }} ·
-                {{ card.destination.account }}</strong
-              >
-            </header>
-            <h4>
-              {{ card.entry.name }}
-              @if (agenda && card.cohere) {
-                <br /><small data-og7="cohere-slot">{{
-                  t('cohereSlot')
-                }}</small>
-              }
-            </h4>
-            <span class="badge">{{ t(card.state) }}</span>
-            @if (!agenda && card.date) {
-              <p>{{ card.date }} (Toronto)</p>
-            }
-            @if (card.plan >= 0) {
-              <p>
-                {{ t('batch') }} {{ card.plan + 1 }} ·
-                {{ plans()[card.plan].members.length }} {{ t('members') }}
-              </p>
-            }
-            @if (card.entry.simulation?.text; as text) {
-              <details>
-                <summary>{{ t('copy') }}</summary>
-                <p class="copy">{{ text }}</p>
-              </details>
-            }
-            @if (
-              !agenda && (card.plan >= 0 || card.entry.simulation?.obligationId)
-            ) {
-              <button
-                type="button"
-                class="admin-button"
-                [disabled]="locked()"
-                (click)="open(card.entry.draftId, card.plan)"
-              >
-                {{ t('inspect') }}
-              </button>
-            }
-          </article>
-        } @empty {
-          <p role="status">{{ t('none') }}</p>
-        }
-      </div>
-      @if (page.offset || page.hasMore) {
-        <div class="actions">
-          <button
-            type="button"
-            class="admin-button"
-            [disabled]="locked() || !page.offset"
-            (click)="read(page.offset - page.limit)"
-          >
-            {{ t('previous') }}
-          </button>
-          <span
-            >{{ page.offset + 1 }}–{{ page.offset + page.entries.length }} /
-            {{ page.total }}</span
-          >
-          <button
-            type="button"
-            class="admin-button"
-            [disabled]="locked() || !page.hasMore"
-            (click)="read(page.offset + page.limit)"
-          >
-            {{ t('next') }}
-          </button>
-        </div>
-      }
-      @if (single(); as item) {
-        <article #review tabindex="-1">
-          <h4>{{ item.name }}</h4>
-          <openg7-admin-publication-chain
-            [contributionId]="item.sponsorshipId"
-            [obligationId]="item.simulation!.obligationId!"
-            [publicationFormat]="item.publicationFormat!"
-            [sandboxProvider]="sandbox.preflightProvider()"
-            [showOverview]="false"
-            [autoRead]="true"
-            [showPreflightLink]="false"
-          />
-        </article>
-      }
-      @if (optimizing()) {
-        <p #review tabindex="-1">{{ t('explanation') }}</p>
-        @if (plans().length) {
-          <label
-            >{{ t('choose') }}
-            <select
-              #choice
-              [disabled]="locked()"
-              [value]="index()"
-              (change)="index.set(+choice.value)"
-              data-og7="collective-plan"
-            >
-              @for (plan of plans(); track $index) {
-                <option [value]="$index">
-                  {{ plan.destination.account }} ·
-                  {{ plan.destination.platform }} · {{ t('batch') }}
-                  {{ $index + 1 }} ({{ plan.members.length }})
-                </option>
-              }
-            </select>
-          </label>
-          @if (plans()[index()]; as plan) {
-            <p>{{ t('review') }}</p>
-            @for (member of plan.members; track member.draftId) {
-              <article data-og7="collective-partner">
-                <h4>{{ member.name }}</h4>
-                <openg7-admin-publication-chain
-                  [contributionId]="member.sponsorshipId"
-                  [obligationId]="member.obligationId"
-                  [publicationFormat]="plan.publicationFormat"
-                  [sandboxProvider]="sandbox.preflightProvider()"
-                  [showOverview]="false"
-                  [autoRead]="true"
-                  [showPreflightLink]="false"
-                />
-              </article>
-            }
-          }
-        } @else {
-          <p role="status">{{ t('empty') }}</p>
-        }
-      }
-    }
-    <footer class="actions">
-      <button
-        type="button"
-        class="admin-button"
-        [disabled]="locked()"
-        (click)="read(queue()?.offset ?? 0)"
-      >
-        {{ t('refresh') }}
-      </button>
-      @if (lane() === 'collective') {
-        <button
-          type="button"
-          class="admin-button"
-          data-og7="optimize-collectives"
-          [disabled]="locked() || !queue()"
-          (click)="open('', 0)"
-        >
-          {{ t('optimize') }}
-        </button>
-      }
-    </footer>
-  `
+  templateUrl: './engine-collective-plans.component.html',
+  styleUrls: [
+    '../admin-ui/admin-controls.css',
+    './engine-collective-plans.component.css'
+  ]
 })
 export class EngineCollectivePlansComponent {
   private readonly admin = inject(FundingAdminService);
@@ -381,21 +41,68 @@ export class EngineCollectivePlansComponent {
   private readonly lifetime = inject(DestroyRef);
   readonly sandbox = inject(AdminSandboxService);
   readonly queue = signal<PublicationPreparationQueue | null>(null);
-  readonly index = signal(0);
   readonly failed = signal(false);
   readonly loading = signal(false);
-  private readonly chains = viewChildren(AdminPublicationChainComponent);
-  readonly locked = computed(
-    () =>
-      this.loading() ||
-      this.chains().some((chain) => !!chain.pending() || !!chain.batchAction())
-  );
   readonly lane = input.required<PublicationLane>();
   readonly selected = signal('');
-  readonly optimizing = signal(false);
-  readonly single = computed(() =>
-    this.queue()?.entries.find((x) => x.draftId === this.selected())
+
+  readonly history = signal(false);
+  readonly hasReceipts = computed(() =>
+    this.deliveries().some(
+      (job) =>
+        job.status === 'published' &&
+        publicationLane(job.publicationFormat) === this.lane()
+    )
   );
+  readonly schedule = input(false);
+  readonly capacities = signal(new Map<string, number>());
+  readonly index = computed(() =>
+    Math.max(
+      0,
+      this.cards().findIndex((c) => c.entry.draftId === this.selected())
+    )
+  );
+  readonly current = computed(() => this.cards()[this.index()]);
+  readonly windowCards = computed(() => {
+    const cards = this.cards();
+    const start = Math.max(0, Math.min(this.index() - 1, cards.length - 3));
+    return cards.slice(start, start + 3);
+  });
+  step(delta: number) {
+    const item = this.cards()[this.index() + delta];
+    if (item) this.selected.set(item.entry.draftId);
+  }
+  readonly milestones = computed(() => {
+    const card = this.current();
+    if (!card) return [];
+    const job = card.delivery;
+    const sent = job?.status === 'published';
+    const authorized =
+      sent || job?.status === 'approved' || job?.status === 'publishing';
+    return [
+      ['editorial', !!card.entry.simulation?.text || authorized],
+      ['calendar', authorized || (!!card.at && !card.past && card.reserved)],
+      ...(this.lane() === 'collective'
+        ? [['grouping', !!job?.batchId && job.sponsors.length >= 2] as const]
+        : []),
+      ['dispatch', sent],
+      ['receipt', sent && !!job?.publishedAt]
+    ].map(([key, done]) => ({ key: String(key), done: !!done }));
+  });
+  readonly imageFailed = signal('');
+  readonly image = computed(() => {
+    const card = this.current(),
+      src = card?.delivery?.mediaUrl;
+    if (!src || this.imageFailed() === src) return null;
+    try {
+      const url = new URL(src);
+      return url.protocol === 'https:' && !url.username && !url.password
+        ? src
+        : null;
+    } catch {
+      return null;
+    }
+  });
   readonly filter = signal('all');
   readonly filters = [
     'all',
@@ -406,11 +113,31 @@ export class EngineCollectivePlansComponent {
     'scheduled',
     'ready',
     'approval',
+    'sending',
     'blocked'
   ];
   private removed = new Set<string>();
-  ngOnInit() {
-    void this.read();
+  private readonly document = inject(DOCUMENT);
+  readonly observed = computed(() => {
+    const at = this.queue()?.evaluatedAt;
+    if (!at || !Number.isFinite(Date.parse(at))) return '';
+    return new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      timeZone: 'America/Toronto',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short'
+    }).format(new Date(at));
+  });
+  constructor() {
+    afterNextRender(() => {
+      void this.read();
+      const timer = setInterval(() => {
+        if (this.document.visibilityState === 'visible' && !this.failed())
+          void this.read(this.queue()?.offset ?? 0);
+      }, 30000);
+      this.lifetime.onDestroy(() => clearInterval(timer));
+    });
   }
   readonly deliveries = signal<PublicationDelivery[]>([]);
   readonly cards = computed(() => {
@@ -473,6 +200,14 @@ export class EngineCollectivePlansComponent {
                     : 'pending';
         return {
           entry,
+          delivery,
+          reserved:
+            !!at &&
+            Date.parse(at) === Date.parse(entry.simulation?.reservedAt ?? ''),
+          feedId: entry.feedId,
+          people: delivery?.sponsors?.length
+            ? delivery.sponsors
+            : [{ id: entry.sponsorshipId, name: entry.name }],
           waiting,
           state,
           cohere:
@@ -486,11 +221,15 @@ export class EngineCollectivePlansComponent {
           )
         };
       });
-    if (!page || page.offset) return drafts;
+    if (!page) return [];
+    const receipts = this.history() && !this.schedule();
+    if (page.offset && !receipts) return drafts;
     const approved = this.deliveries()
       .filter(
         (job) =>
-          job.status === 'approved' &&
+          (receipts
+            ? job.status === 'published'
+            : ['approved', 'publishing', 'uncertain'].includes(job.status)) &&
           publicationLane(job.publicationFormat) === this.lane()
       )
       .map((job) => ({
@@ -500,13 +239,36 @@ export class EngineCollectivePlansComponent {
           simulation: { text: job.message, obligationId: undefined }
         },
         waiting: false,
-        state: 'ready',
+        state:
+          job.status === 'published'
+            ? 'published'
+            : job.status === 'publishing'
+              ? 'sending'
+              : job.status === 'uncertain'
+                ? 'blocked'
+                : 'ready',
+        delivery: job,
+        reserved: false,
+        feedId: job.feedId,
+        people: job.sponsors,
         cohere: false,
-        ...timing(job.scheduledAt),
+        ...timing(job.publishedAt ?? job.scheduledAt),
         destination: calendarDestination(job.feedId),
         plan: -1
       }));
-    return [...drafts, ...approved];
+    if (receipts) return approved.sort((a, b) => b.instant - a.instant);
+    if (this.schedule()) return [...drafts, ...approved];
+    const seen = new Set<string>();
+    return [
+      ...approved,
+      ...drafts.filter((card) => {
+        const id = card.delivery?.id;
+        if (!id) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      })
+    ];
   });
   matches(f: string, card: ReturnType<typeof this.cards>[number]) {
     return (
@@ -521,7 +283,7 @@ export class EngineCollectivePlansComponent {
   }
   readonly visible = computed(() => {
     const rows = this.cards().filter((c) => this.matches(this.filter(), c));
-    if (this.lane() !== 'individual') return rows;
+
     return rows.sort(
       (a, b) =>
         Number(!a.at) - Number(!b.at) ||
@@ -529,13 +291,6 @@ export class EngineCollectivePlansComponent {
         (a.past ? b.instant - a.instant : a.instant - b.instant)
     );
   });
-  open(id: string, plan: number) {
-    this.index.set(Math.max(0, plan));
-    this.selected.set(plan < 0 ? id : '');
-    this.optimizing.set(plan >= 0);
-    setTimeout(() => this.review()?.nativeElement.focus());
-  }
-  readonly review = viewChild<ElementRef<HTMLElement>>('review');
   leave(event: AnimationCallbackEvent, id: string) {
     if (
       !this.removed.delete(id) ||
@@ -588,7 +343,7 @@ export class EngineCollectivePlansComponent {
   }
   async read(offset = 0) {
     if (
-      this.locked() ||
+      this.loading() ||
       !this.sandbox.available() ||
       this.admin.identity()?.role !== 'owner'
     )
@@ -597,9 +352,6 @@ export class EngineCollectivePlansComponent {
     this.loading.set(true);
     this.failed.set(false);
     this.removed.clear();
-    this.optimizing.set(false);
-    this.selected.set('');
-    this.index.set(0);
     try {
       const state = await this.admin.publicationAutomation(undefined, {
         queueOffset: offset
@@ -626,7 +378,11 @@ export class EngineCollectivePlansComponent {
       const active = new Set([
         ...state.queue.entries.map((entry) => entry.draftId),
         ...deliveries
-          .filter((job) => job.status === 'approved')
+          .filter((job) =>
+            this.history() && !this.schedule()
+              ? job.status === 'published'
+              : ['approved', 'publishing', 'uncertain'].includes(job.status)
+          )
           .map((job) => 'delivery-' + job.id)
       ]);
       this.removed = new Set(
@@ -638,6 +394,11 @@ export class EngineCollectivePlansComponent {
               .filter((c) => !active.has(c.entry.draftId))
               .map((c) => c.entry.draftId)
           : []
+      );
+      const previous = this.selected() || this.current()?.entry.draftId;
+      this.selected.set(previous && active.has(previous) ? previous : '');
+      this.capacities.set(
+        new Map(state.feeds.map((feed) => [feed.id, feed.capacity]))
       );
       this.deliveries.set(deliveries);
       this.queue.set(state.queue);

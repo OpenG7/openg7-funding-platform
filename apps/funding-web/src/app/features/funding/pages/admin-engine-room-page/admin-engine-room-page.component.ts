@@ -122,6 +122,12 @@ export class AdminEngineRoomPageComponent {
   readonly dispatchLanes = computed(() =>
     publicationLaneViews(this.data(), this.clock(), this.stale())
   );
+  readonly scheduleView = signal(false);
+  readonly previewLane = computed(() =>
+    this.canOptimize() && this.inspectedLane()?.available
+      ? this.inspectedLane()
+      : null
+  );
   readonly inspectedLane = computed(() =>
     this.selectedFeedId()
       ? null
@@ -192,6 +198,7 @@ export class AdminEngineRoomPageComponent {
     )
       return;
     event?.preventDefault();
+    this.scheduleView.set(false);
     this.inspection.set(null);
     this.motorSelection.set({ id: '', revision: 0 });
     if (this.inspectionOpener?.isConnected)
