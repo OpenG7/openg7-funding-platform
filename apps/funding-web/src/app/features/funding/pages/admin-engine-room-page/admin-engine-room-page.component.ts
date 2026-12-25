@@ -123,6 +123,51 @@ export class AdminEngineRoomPageComponent {
     publicationLaneViews(this.data(), this.clock(), this.stale())
   );
   readonly scheduleView = signal(false);
+  readonly technical = computed(
+    () => !!this.previewLane() && this.inspectorView() === 'diagnostic'
+  );
+  showMonitor(view: 'monitor' | 'schedule' | 'diagnostic') {
+    this.scheduleView.set(view === 'schedule');
+    this.inspectorView.set(view === 'diagnostic' ? 'diagnostic' : 'overview');
+  }
+  readonly monitorIncident = computed(() => {
+    const snapshot = this.data();
+    if (!this.previewLane() || !snapshot || this.stale()) return null;
+    const worker = this.supervision()?.issues.find(
+      (issue) =>
+        issue.id === 'workerCycleError' ||
+        issue.id === 'workerSignalStale' ||
+        issue.id === 'workerSignalMissing' ||
+        issue.id === 'workerActivityUnavailable'
+    );
+    if (worker) return this.ct('issues.' + worker.id + '.title');
+    const action = this.supervision()?.issues.find(
+      (issue) => issue.id === 'destination'
+    )?.action;
+    const feed =
+      action?.kind === 'select'
+        ? snapshot.publications.feeds.find((feed) => feed.id === action.feedId)
+        : null;
+    return feed
+      ? this.feedName(feed) +
+          ' · ' +
+          this.ct(
+            'assembly.optimizer.' + (feed.paused ? 'paused' : 'connection')
+          )
+      : null;
+  });
+  readonly workerSummary = computed(() => {
+    const activity = this.supervision()?.workerActivity;
+    const state =
+      this.data()?.publications.workerEnabled === false
+        ? 'stopped'
+        : activity?.presence === 'recent'
+          ? 'recent'
+          : activity?.presence === 'stale'
+            ? 'stale'
+            : 'unknown';
+    return this.ct('assembly.optimizer.worker.' + state);
+  });
   readonly previewLane = computed(() =>
     this.canOptimize() && this.inspectedLane()?.available
       ? this.inspectedLane()
@@ -175,6 +220,10 @@ export class AdminEngineRoomPageComponent {
   selectStage(stage: 'calendar' | 'validation' | 'groups'): void {
     this.focusInspection();
     this.inspection.set(stage);
+    if (stage === 'groups') {
+      this.selected.set('publications');
+      this.inspectorView.set('overview');
+    }
     this.motorSelection.update((prev) => ({
       id: stage,
       revision: prev.revision + 1
@@ -505,12 +554,14 @@ export class AdminEngineRoomPageComponent {
     const snapshot = this.data();
     return snapshot &&
       (this.inspection() === 'preflight' ||
-        this.inspection() === 'publications')
+        this.inspection() === 'publications' ||
+        this.inspection() === 'groups')
       ? engineSupervision(
           snapshot,
           this.selected(),
           this.selectedFeedId(),
-          this.clock()
+          this.clock(),
+          !!this.previewLane()
         )
       : null;
   });
@@ -704,6 +755,14 @@ export class AdminEngineRoomPageComponent {
   readonly t = (key: string) => this.i18n.t('admin.engineRoom.' + key);
   readonly pt = (key: string) =>
     this.i18n.t('admin.pilotage.publicationHealth.' + key);
+  readonly cycleTime = (value: string) =>
+    new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone: 'America/Toronto',
+      timeZoneName: 'short'
+    }).format(new Date(value));
   readonly date = (value: string | null): string => {
     if (!value || !Number.isFinite(Date.parse(value)))
       return this.t('notObserved');

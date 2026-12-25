@@ -252,6 +252,7 @@
   }
 }
 <footer>
+  <ng-content />
   @if (!schedule() && current(); as card) {
     <strong>{{ card.cohere ? t('cohereSlot') : t(card.state) }}</strong>
     @if (card.people.length === 1 && card.people[0].id) {

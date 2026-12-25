@@ -35,7 +35,31 @@ for (const viewport of [390, 1440])
     page
   }) => {
     await page.setViewportSize({ width: viewport, height: 950 });
-    const { writes } = await engineRoomFixture(page, 'cookie');
+    const { writes, options } = await engineRoomFixture(page, 'cookie');
+    const now = new Date().toISOString();
+    const publications = options.snapshot.publications;
+    options.snapshot = {
+      ...options.snapshot,
+      publications: {
+        ...publications,
+        workerActivity: {
+          available: true,
+          lastSeenAt: now,
+          lastCycleStartedAt: now,
+          lastCycleCompletedAt: now,
+          lastPausedAt: null,
+          lastErrorAt: null,
+          lastErrorCode: null
+        },
+        feeds: publications.feeds.map((feed, i) => ({
+          ...feed,
+          mode:
+            viewport === 390 && i === 0
+              ? ('disabled' as const)
+              : ('mock' as const)
+        }))
+      }
+    };
     await page.route('**/api/admin/auth/current', (route) =>
       route.fulfill({
         json: {
@@ -154,6 +178,27 @@ for (const viewport of [390, 1440])
     const preview = page.locator('[data-og7="publication-preview"]');
     const schedule = page.locator('[data-og7="schedule-tab"]');
     await expect(preview).toBeVisible();
+    const activity = page.locator('[data-og7="engine-worker-activity"]');
+    const diagnostics = page.locator('[data-og7="engine-diagnostic-tab"]');
+    const monitor = page.locator('[data-og7="monitor-tab"]');
+    const alert = page.locator('[data-og7="monitor-incident"]');
+    await expect(activity).toBeHidden();
+    await expect(
+      page.locator('[data-og7="monitor-cycle"] time')
+    ).toHaveAttribute('datetime', now);
+    if (viewport === 390) {
+      await expect(alert).toHaveCount(0);
+      await diagnostics.click();
+    } else {
+      await expect(alert).toContainText('En pause');
+      await alert.locator('button').click();
+    }
+    await expect(activity).toBeVisible();
+    await expect(preview).toBeHidden();
+    await expect(page.locator('[data-og7="engine-diagnostics"]')).toBeVisible();
+    await monitor.click();
+    await expect(activity).toBeHidden();
+    await expect(preview).toBeVisible();
     await expect(
       preview.getByRole('img', { name: 'Media test' })
     ).toBeVisible();
@@ -198,6 +243,11 @@ for (const viewport of [390, 1440])
     await page
       .getByRole('button', { name: 'Publication suivante', exact: true })
       .click();
+    await expect(preview.locator('h3')).toHaveText('Partner 2');
+    await diagnostics.click();
+    await expect(activity).toBeVisible();
+    await monitor.click();
+    await expect(activity).toBeHidden();
     await expect(preview.locator('h3')).toHaveText('Partner 2');
     await page
       .locator(inspectorSelector)

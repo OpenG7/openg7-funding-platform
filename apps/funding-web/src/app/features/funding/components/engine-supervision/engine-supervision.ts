@@ -141,7 +141,8 @@ export function engineSupervision(
   snapshot: EngineRoomSnapshot,
   engine: 'publications' | 'preflight',
   feedId: PublicationFeedId | null,
-  now: number
+  now: number,
+  activeDestinationsOnly = false
 ): EngineSupervision {
   const issues: EngineDiagnosticIssue[] = [];
   const observations: EngineObservation[] = [];
@@ -427,10 +428,11 @@ export function engineSupervision(
     add(execution);
     const dependency = publications.feeds.find(
       (item) =>
-        item.mode === 'disabled' ||
-        !item.configured ||
-        item.connection !== 'ready' ||
-        item.paused
+        (!activeDestinationsOnly || item.mode !== 'disabled') &&
+        (item.mode === 'disabled' ||
+          !item.configured ||
+          item.connection !== 'ready' ||
+          item.paused)
     );
     if (dependency)
       issues.push({

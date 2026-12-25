@@ -1046,3 +1046,56 @@ summary {
     display: none;
   }
 }
+
+.monitor-cycle {
+  margin-right: auto;
+  font-size: 0.88rem;
+  color: #d3f4f6;
+}
+.monitor-cycle small {
+  display: block;
+  color: var(--room-muted);
+  font-size: 0.8rem;
+}
+.monitor-incident {
+  background: #302d22;
+  color: #ffdf97;
+  border: 1px solid #99773b;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.monitor-incident button {
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  min-height: 2.75rem;
+}
+@media (max-width: 62rem) {
+  .monitor-tabs {
+    width: 100%;
+    order: 3;
+  }
+  .monitor-tabs button {
+    flex: 1;
+    padding: 0.4rem 0.2rem;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 32rem) {
+  .monitor-tabs openg7-admin-icon {
+    display: none;
+  }
+  .monitor-tabs button {
+    font-size: 0.78rem;
+  }
+  .monitor-cycle {
+    width: 100%;
+  }
+}

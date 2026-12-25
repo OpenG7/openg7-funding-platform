@@ -1189,6 +1189,16 @@
   },
   "assembly": {
     "optimizer": {
+      "paused": "Paused",
+      "connection": "Connection not verified",
+      "seeDiagnostic": "View diagnostics",
+      "lastCycle": "Last cycle",
+      "worker": {
+        "recent": "Funding · Recent signal",
+        "stale": "Funding · Stale signal",
+        "unknown": "Funding · Activity unknown",
+        "stopped": "Funding · Disabled"
+      },
       "running": "Live",
       "history": "History",
       "queue": "Active queue",

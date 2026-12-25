@@ -390,6 +390,12 @@ page courante ne constituent pas encore un lot réservé. **Horaires** trie
 les prestations de la page et conserve les filtres par réseau et par état.
 La première page inclut les envois autorisés, en cours ou incertains.
 
+**Diagnostic** rassemble les dépendances, les relevés du moteur Funding et
+les actions de correction. Dans **Supervision** et **Horaires**, le pied du
+panneau indique la présence du processus et le dernier cycle terminé, commun
+aux deux turbines. Une destination désactivée ne déclenche pas le bandeau
+d’incident.
+
 **Historique** affiche les publications simulées déjà diffusées dans le
 relevé disponible. La mention **En direct** est réservée à une turbine
 observée en fonctionnement sur un relevé récent.
