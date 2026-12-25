@@ -1189,6 +1189,8 @@
   },
   "assembly": {
     "optimizer": {
+      "replan": "Replanifier",
+      "close": "Fermer Calendrier AI",
       "paused": "En pause",
       "connection": "Connexion non vérifiée",
       "seeDiagnostic": "Voir le diagnostic",

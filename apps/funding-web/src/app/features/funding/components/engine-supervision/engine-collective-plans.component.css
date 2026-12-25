@@ -376,3 +376,80 @@ summary {
     position: static;
   }
 }
+
+.facts > div:has(.expired-slot) {
+  flex-wrap: wrap;
+}
+.expired-slot {
+  color: #30110e;
+  background: #ffa18b;
+  border-radius: 2rem;
+  padding: 0.18rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.calendar-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  color: var(--cyan);
+  border: 2px solid currentColor;
+  box-shadow: inset 0 0 12px #00eded29;
+  background: #043343;
+  padding: 0.4rem;
+  line-height: 1.4;
+}
+.calendar-link strong {
+  color: #f2fbff;
+  white-space: nowrap;
+}
+.calendar-link openg7-engine-motor {
+  width: 3.6rem;
+  --motor-width: 3.6rem;
+  --motor-height: 3rem;
+}
+.calendar-link span {
+  border-left: 2px solid var(--gold);
+  padding-left: 0.55rem;
+  text-align: left;
+}
+@container (min-width:58rem) {
+  .facts:has(.calendar-link) {
+    grid-template-columns: 1fr 0.75fr 1.55fr auto;
+  }
+  .facts:has(.calendar-link) > div:has(.expired-slot) {
+    flex-wrap: nowrap;
+  }
+  .facts:has(.calendar-link) > div:nth-child(4) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+
+.facts:has(.calendar-link) {
+  scroll-margin-block: 11rem 12rem;
+}
+@container (min-width:58rem) {
+  .facts:has(.calendar-link) {
+    grid-template-columns: 1.15fr 0.8fr 1.88fr auto;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+  }
+  .facts:has(.calendar-link) > div {
+    gap: 0.6rem;
+    padding-inline: 0.3rem;
+  }
+  .facts:has(.calendar-link) > div + div {
+    border-left: 1px solid var(--edge);
+    padding-left: 0.9rem;
+  }
+  .facts:has(.calendar-link) strong {
+    font-size: 0.96rem;
+  }
+  .expired-slot {
+    white-space: nowrap;
+    font-size: 0.75rem;
+    padding: 0.22rem 0.48rem;
+  }
+}

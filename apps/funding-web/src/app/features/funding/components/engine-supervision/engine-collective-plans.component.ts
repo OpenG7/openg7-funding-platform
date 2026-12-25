@@ -14,6 +14,7 @@ import { RouterLink } from '@angular/router';
 import {
   publicationLane,
   type PublicationLane,
+  type SponsorshipPublicationFormat,
   type PublicationDelivery,
   type PublicationPreparationQueue
 } from '@openg7/funding-core';
@@ -21,13 +22,22 @@ import {
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
+import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
+import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { calendarDestination } from '../admin-sponsors/publication-calendar-cards.js';
 
 @Component({
   selector: 'openg7-engine-collective-plans',
   standalone: true,
-  imports: [RouterLink, AdminIconComponent],
+  imports: [
+    RouterLink,
+    AdminIconComponent,
+    AdminDrawerComponent,
+    EngineMotorComponent,
+    AdminPublicationChainComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './engine-collective-plans.component.html',
   styleUrls: [
@@ -54,6 +64,40 @@ export class EngineCollectivePlansComponent {
         publicationLane(job.publicationFormat) === this.lane()
     )
   );
+  readonly calendarTarget = signal<{
+    sponsorshipId: string;
+    obligationId: string;
+    format: SponsorshipPublicationFormat;
+    name: string;
+  } | null>(null);
+  readonly shortcut = computed(() => {
+    const card = this.current();
+    if (
+      !card?.past ||
+      card.delivery ||
+      this.history() ||
+      this.schedule() ||
+      !('sponsorshipId' in card.entry)
+    )
+      return null;
+    const entry = card.entry;
+    const obligationId = entry.simulation?.obligationId;
+    return obligationId &&
+      entry.sponsorshipId &&
+      entry.publicationFormat &&
+      !entry.deliveryId
+      ? {
+          obligationId,
+          sponsorshipId: entry.sponsorshipId,
+          format: entry.publicationFormat,
+          name: entry.name
+        }
+      : null;
+  });
+  closeCalendar() {
+    this.calendarTarget.set(null);
+    void this.read(this.queue()?.offset ?? 0);
+  }
   readonly schedule = input(false);
   readonly capacities = signal(new Map<string, number>());
   readonly index = computed(() =>
@@ -133,7 +177,11 @@ export class EngineCollectivePlansComponent {
     afterNextRender(() => {
       void this.read();
       const timer = setInterval(() => {
-        if (this.document.visibilityState === 'visible' && !this.failed())
+        if (
+          !this.calendarTarget() &&
+          this.document.visibilityState === 'visible' &&
+          !this.failed()
+        )
           void this.read(this.queue()?.offset ?? 0);
       }, 30000);
       this.lifetime.onDestroy(() => clearInterval(timer));
@@ -145,6 +193,10 @@ export class EngineCollectivePlansComponent {
     const dateFormat = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
       dateStyle: 'medium',
       timeStyle: 'short',
+      timeZone: 'America/Toronto'
+    });
+    const shortDay = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      dateStyle: 'medium',
       timeZone: 'America/Toronto'
     });
     const dayFormat = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
@@ -164,6 +216,7 @@ export class EngineCollectivePlansComponent {
       return {
         at: valid ? at : null,
         past,
+        shortDay: valid ? shortDay.format(instant) : null,
         instant: valid ? instant : 0,
         day: valid ? dayFormat.format(instant) : this.t('unscheduled'),
         hour: valid ? hourFormat.format(instant) : '',

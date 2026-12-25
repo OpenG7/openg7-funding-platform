@@ -172,6 +172,56 @@ for (const viewport of [390, 1440])
           }
         })
     );
+    const calendarReads: string[] = [];
+    await page.route(
+      '**/api/admin/sponsorships/publication-workshop?*',
+      (route) => {
+        const contributionId = new URL(route.request().url()).searchParams.get(
+          'contributionId'
+        );
+        calendarReads.push(contributionId ?? '');
+        const slots = ['expired-individual', 'other-individual'].map(
+          (obligationId) => ({
+            id: 'slot-' + obligationId,
+            obligationId,
+            feedId,
+            publicationFormat: 'individual_text',
+            timezone: 'America/Toronto',
+            startsAt: '2020-05-09T18:00:00Z',
+            expired: true,
+            canReplan: true,
+            reason: 'Synthetic'
+          })
+        );
+        return route.fulfill({
+          json: {
+            contributionId,
+            enabled: true,
+            canPrepare: true,
+            canAdopt: false,
+            sourceVersion: 1,
+            history: [],
+            proposal: null,
+            calendarAi: {
+              available: true,
+              partial: false,
+              jobs: [
+                {
+                  id: contributionId,
+                  contributionId,
+                  provider: 'mock',
+                  simulated: true,
+                  requiresConfirmation: true,
+                  state: 'review_ready',
+                  planDigest: 'a'.repeat(64),
+                  slots
+                }
+              ]
+            }
+          }
+        });
+      }
+    );
     await page.goto(path);
     const cards = page.locator('[data-og7="queue-card"]');
     await page.locator('[data-og7="engine-publications"]').click();
@@ -214,6 +264,36 @@ for (const viewport of [390, 1440])
       .locator(inspectorSelector)
       .getByRole('button', { name: 'File active', exact: true })
       .click();
+    const shortcut = page.locator('[data-og7="queue-replan"]');
+    await expect(shortcut).toHaveCount(0);
+    await page
+      .getByRole('button', { name: 'Publication suivante', exact: true })
+      .click();
+    await expect(shortcut).toContainText('Replanifier');
+    await expect(page.locator(inspectorSelector + ' .facts')).toContainText(
+      'Créneau expiré'
+    );
+    expect(calendarReads).toEqual([]);
+    const facts = page.locator(inspectorSelector + ' .facts');
+    await expect
+      .poll(() => facts.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+      .toBe(true);
+    await facts.evaluate((el) =>
+      el.scrollIntoView({ block: 'center', behavior: 'instant' })
+    );
+    await facts.screenshot({ path: test.info().outputPath('shortcut.png') });
+    await shortcut.click();
+    const calendar = page.locator('[data-og7="admin-drawer"]:visible');
+    await expect(
+      calendar.locator('[data-og7="calendar-obligation"]')
+    ).toHaveCount(1);
+    await expect(
+      calendar.locator('[data-og7="calendar-replan"]')
+    ).toBeVisible();
+    expect(calendarReads).toEqual(['synthetic-1']);
+    await page.keyboard.press('Escape');
+    await expect(calendar).toHaveCount(0);
+    await expect(shortcut).toBeVisible();
     await schedule.click();
     await expect(cards).toHaveCount(3);
     await expect(cards.first()).toContainText('Scheduled partner');

@@ -185,8 +185,15 @@
         <div>
           <openg7-admin-icon name="calendar" /><span
             >{{ t('time')
-            }}<strong>{{ active.hour || t('unscheduled') }}</strong></span
+            }}<strong>{{
+              active.at
+                ? active.shortDay + ' · ' + active.hour
+                : t('unscheduled')
+            }}</strong></span
           >
+          @if (shortcut()) {
+            <span class="expired-slot">{{ t('expired') }}</span>
+          }
         </div>
         @if (lane() === 'collective') {
           <div>
@@ -204,6 +211,23 @@
               </strong></span
             >
           </div>
+        }
+        @if (shortcut(); as target) {
+          <button
+            type="button"
+            class="calendar-link"
+            data-og7="queue-replan"
+            [disabled]="loading()"
+            (click)="calendarTarget.set(target)"
+          >
+            <openg7-engine-motor symbol="AI" state="unknown" />
+            <span
+              ><strong
+                ><openg7-admin-icon name="calendar" />
+                {{ t('calendar') }}</strong
+              >{{ t('replan') }} →</span
+            >
+          </button>
         }
       </div>
       <ol class="steps">
@@ -283,3 +307,26 @@
     <openg7-admin-icon name="refresh" />{{ t('refresh') }}
   </button>
 </footer>
+
+@if (calendarTarget(); as target) {
+  <openg7-admin-drawer
+    [opened]="true"
+    [title]="t('calendar') + ' · ' + target.name"
+    [closeLabel]="t('close')"
+    [wide]="true"
+    appearance="industrial"
+    [busy]="!!chain.batchAction() || chain.busy()"
+    (closed)="closeCalendar()"
+  >
+    <openg7-admin-publication-chain
+      #chain
+      [contributionId]="target.sponsorshipId"
+      [obligationId]="target.obligationId"
+      [publicationFormat]="target.format"
+      [sandboxProvider]="sandbox.preflightProvider()"
+      [showOverview]="false"
+      [autoRead]="true"
+      [showPreflightLink]="false"
+    />
+  </openg7-admin-drawer>
+}

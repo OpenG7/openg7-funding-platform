@@ -1189,6 +1189,8 @@
   },
   "assembly": {
     "optimizer": {
+      "replan": "Reschedule",
+      "close": "Close AI Calendar",
       "paused": "Paused",
       "connection": "Connection not verified",
       "seeDiagnostic": "View diagnostics",
