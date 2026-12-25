@@ -8,13 +8,14 @@ import {
   inject,
   input,
   signal,
+  viewChild,
+  linkedSignal,
   type AnimationCallbackEvent
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   publicationLane,
   type PublicationLane,
-  type SponsorshipPublicationFormat,
   type PublicationDelivery,
   type PublicationPreparationQueue
 } from '@openg7/funding-core';
@@ -22,7 +23,6 @@ import {
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
-import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
 import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
@@ -34,7 +34,7 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
   imports: [
     RouterLink,
     AdminIconComponent,
-    AdminDrawerComponent,
+
     EngineMotorComponent,
     AdminPublicationChainComponent
   ],
@@ -64,12 +64,41 @@ export class EngineCollectivePlansComponent {
         publicationLane(job.publicationFormat) === this.lane()
     )
   );
-  readonly calendarTarget = signal<{
-    sponsorshipId: string;
-    obligationId: string;
-    format: SponsorshipPublicationFormat;
-    name: string;
-  } | null>(null);
+  readonly chain = viewChild(AdminPublicationChainComponent);
+  private readonly targetId = computed(() => this.shortcut()?.obligationId);
+  readonly transmitting = linkedSignal(() => {
+    this.targetId();
+    return false;
+  });
+  readonly revision = signal(0);
+  readonly phase = computed(() => {
+    if (!this.transmitting()) return 'idle';
+    const chain = this.chain();
+    if (!chain || chain.busy() || chain.reading()) return 'transmit';
+    if (chain.error()) return 'lost';
+    if (chain.pending()) return 'uncertain';
+    if (!chain.model()) return 'transmit';
+    const card = chain.rows()[0];
+    if (!card || card.error) return 'unavailable';
+    if (
+      card.state === 'replanning' ||
+      card.state === 'held' ||
+      ['queued', 'processing', 'waiting'].includes(card.job?.state ?? '')
+    )
+      return chain.polling() ? 'waitingReply' : 'uncertain';
+    return 'received';
+  });
+  readonly spinning = computed(() =>
+    ['transmit', 'waitingReply'].includes(this.phase())
+  );
+  toggleCalendar() {
+    if (this.transmitting()) {
+      this.closeCalendar();
+      return;
+    }
+    this.revision.update((value) => value + 1);
+    this.transmitting.set(true);
+  }
   readonly shortcut = computed(() => {
     const card = this.current();
     if (
@@ -89,13 +118,12 @@ export class EngineCollectivePlansComponent {
       ? {
           obligationId,
           sponsorshipId: entry.sponsorshipId,
-          format: entry.publicationFormat,
-          name: entry.name
+          format: entry.publicationFormat
         }
       : null;
   });
   closeCalendar() {
-    this.calendarTarget.set(null);
+    this.transmitting.set(false);
     void this.read(this.queue()?.offset ?? 0);
   }
   readonly schedule = input(false);
@@ -178,7 +206,7 @@ export class EngineCollectivePlansComponent {
       void this.read();
       const timer = setInterval(() => {
         if (
-          !this.calendarTarget() &&
+          !this.transmitting() &&
           this.document.visibilityState === 'visible' &&
           !this.failed()
         )

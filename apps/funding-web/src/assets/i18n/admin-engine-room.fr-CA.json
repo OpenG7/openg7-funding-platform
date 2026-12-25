@@ -1189,6 +1189,13 @@
   },
   "assembly": {
     "optimizer": {
+      "hideResult": "Replier",
+      "transmit": "Transmission à Calendrier AI…",
+      "waitingReply": "En attente de Calendrier AI…",
+      "received": "Réponse reçue de Calendrier AI",
+      "lost": "Communication interrompue. Actualisez pour vérifier la réponse.",
+      "uncertain": "Résultat incertain. Vérifiez la demande.",
+      "unavailable": "Aucun créneau correspondant reçu.",
       "replan": "Replanifier",
       "close": "Fermer Calendrier AI",
       "paused": "En pause",

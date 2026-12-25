@@ -1189,6 +1189,13 @@
   },
   "assembly": {
     "optimizer": {
+      "hideResult": "Collapse",
+      "transmit": "Contacting AI Calendar…",
+      "waitingReply": "Waiting for AI Calendar…",
+      "received": "AI Calendar response received",
+      "lost": "Connection failed. Refresh to check the response.",
+      "uncertain": "Result unconfirmed. Check the request status.",
+      "unavailable": "No matching slot returned.",
       "replan": "Reschedule",
       "close": "Close AI Calendar",
       "paused": "Paused",

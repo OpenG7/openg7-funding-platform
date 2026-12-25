@@ -172,14 +172,21 @@ for (const viewport of [390, 1440])
           }
         })
     );
+    let answer!: () => void;
+    const waitForAnswer = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     const calendarReads: string[] = [];
     await page.route(
       '**/api/admin/sponsorships/publication-workshop?*',
-      (route) => {
+      async (route) => {
+        await waitForAnswer;
         const contributionId = new URL(route.request().url()).searchParams.get(
           'contributionId'
         );
         calendarReads.push(contributionId ?? '');
+        if (calendarReads.length > 1)
+          return route.fulfill({ status: 503, json: { error: 'unavailable' } });
         const slots = ['expired-individual', 'other-individual'].map(
           (obligationId) => ({
             id: 'slot-' + obligationId,
@@ -283,7 +290,21 @@ for (const viewport of [390, 1440])
     );
     await facts.screenshot({ path: test.info().outputPath('shortcut.png') });
     await shortcut.click();
-    const calendar = page.locator('[data-og7="admin-drawer"]:visible');
+    const calendar = page.locator('[data-og7="calendar-exchange"]');
+    await expect(calendar).toHaveAttribute('data-phase', 'transmit');
+    await expect(shortcut.locator('openg7-engine-motor')).toHaveAttribute(
+      'data-state',
+      'running'
+    );
+    await expect(page.locator('[data-og7="admin-drawer"]:visible')).toHaveCount(
+      0
+    );
+    answer();
+    await expect(calendar).toHaveAttribute('data-phase', 'received');
+    await expect(shortcut.locator('openg7-engine-motor')).not.toHaveAttribute(
+      'data-state',
+      'running'
+    );
     await expect(
       calendar.locator('[data-og7="calendar-obligation"]')
     ).toHaveCount(1);
@@ -291,9 +312,17 @@ for (const viewport of [390, 1440])
       calendar.locator('[data-og7="calendar-replan"]')
     ).toBeVisible();
     expect(calendarReads).toEqual(['synthetic-1']);
-    await page.keyboard.press('Escape');
+    await shortcut.click();
     await expect(calendar).toHaveCount(0);
     await expect(shortcut).toBeVisible();
+    await shortcut.click();
+    await expect(calendar).toHaveAttribute('data-phase', 'lost');
+    await expect(shortcut.locator('openg7-engine-motor')).toHaveAttribute(
+      'data-state',
+      'error'
+    );
+    await shortcut.click();
+    await expect(calendar).toHaveCount(0);
     await schedule.click();
     await expect(cards).toHaveCount(3);
     await expect(cards.first()).toContainText('Scheduled partner');

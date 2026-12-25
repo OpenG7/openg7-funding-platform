@@ -404,8 +404,10 @@ La file visible est relue toutes les 30 secondes. **Actualiser** demande une
 nouvelle lecture. Les deux vues restent en lecture seule. Aucun appel
 d’inférence ni changement de réservation ne résulte de leur ouverture.
 Pour un créneau expiré lié à une prestation sans envoi, le raccourci
-**Calendrier AI → Replanifier** ouvre le calendrier du dossier, filtré sur
-cette prestation. Fermer le calendrier actualise la file.
+**Calendrier AI → Replanifier** affiche la réponse sous le bandeau,
+sans ouvrir de panneau. La turbine tourne pendant la transmission et
+l’attente. Le résultat concerne seulement la prestation sélectionnée.
+Replier le résultat actualise la file.
 Les propositions expirées nécessitent toujours une replanification dans
 Calendrier AI et une nouvelle confirmation. Une relance avec Cohere peut
 être facturée. Une réservation active sur un autre créneau n’est pas déplacée.

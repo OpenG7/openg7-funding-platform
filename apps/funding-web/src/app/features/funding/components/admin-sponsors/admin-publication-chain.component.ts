@@ -175,6 +175,8 @@ export class AdminPublicationChainComponent {
   );
   readonly batchChanged = signal(false);
   readonly error = signal(false);
+  readonly reading = signal(false);
+  readonly polling = signal(false);
   readonly pending = computed(
     () =>
       [...this.operations().values()].find((op) => op.phase !== 'failed')
@@ -372,6 +374,8 @@ export class AdminPublicationChainComponent {
       untracked(() => {
         ++this.serial;
         clearTimeout(this.timer);
+        this.polling.set(false);
+        this.reading.set(false);
         this.local.set(null);
         this.operations.set(new Map());
         this.batchAction.set(null);
@@ -395,6 +399,8 @@ export class AdminPublicationChainComponent {
       id = this.contributionId(),
       session = this.admin.sessionGeneration();
     clearTimeout(this.timer);
+    this.polling.set(false);
+    this.reading.set(true);
     try {
       const state = await this.admin.publicationWorkshop.read(id);
       if (
@@ -412,16 +418,21 @@ export class AdminPublicationChainComponent {
         state.calendarAi?.jobs.some((j) =>
           ['queued', 'processing', 'waiting'].includes(j.state)
         )
-      )
+      ) {
+        this.polling.set(true);
         this.timer = setTimeout(() => void this.refresh(), 5000);
-      else if (this.watchingReplan) this.watchingReplan = false;
+      } else if (this.watchingReplan) this.watchingReplan = false;
     } catch {
       if (serial === this.serial) {
         if (!this.watchingReplan) this.local.set(null);
         this.error.set(true);
-        if (this.watchingReplan && Date.now() - this.started < 120000)
+        if (this.watchingReplan && Date.now() - this.started < 120000) {
+          this.polling.set(true);
           this.timer = setTimeout(() => void this.refresh(), 5000);
+        }
       }
+    } finally {
+      if (serial === this.serial) this.reading.set(false);
     }
   }
   t(key: string, params?: Record<string, unknown>): string {
@@ -670,6 +681,7 @@ export class AdminPublicationChainComponent {
   // Writes return full dossier snapshots. Serialize them so older results cannot undo newer ones.
   private enqueue(action: CalendarAction) {
     const session = this.admin.sessionGeneration();
+    this.reading.set(false);
     this.updateOperation(action, 'sending');
     // The triggering button may disappear after confirmation. Keep keyboard focus in the card.
     afterNextRender(

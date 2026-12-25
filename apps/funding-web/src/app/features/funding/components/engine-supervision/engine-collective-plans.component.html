@@ -217,19 +217,54 @@
             type="button"
             class="calendar-link"
             data-og7="queue-replan"
-            [disabled]="loading()"
-            (click)="calendarTarget.set(target)"
+            [disabled]="
+              loading() || !!chain()?.busy() || !!chain()?.batchAction()
+            "
+            [attr.aria-expanded]="transmitting()"
+            (click)="toggleCalendar()"
           >
-            <openg7-engine-motor symbol="AI" state="unknown" />
+            <openg7-engine-motor
+              symbol="AI"
+              [selectionRevision]="revision()"
+              [state]="
+                spinning()
+                  ? 'running'
+                  : phase() === 'lost'
+                    ? 'error'
+                    : 'unknown'
+              "
+            />
             <span
               ><strong
                 ><openg7-admin-icon name="calendar" />
                 {{ t('calendar') }}</strong
-              >{{ t('replan') }} →</span
+              >{{ t(transmitting() ? 'hideResult' : 'replan') }}
+              {{ transmitting() ? '↑' : '→' }}</span
             >
           </button>
         }
       </div>
+      @if (transmitting() && shortcut(); as target) {
+        <div
+          class="exchange"
+          data-og7="calendar-exchange"
+          [attr.data-phase]="phase()"
+        >
+          <div role="status" class="transfer">
+            <span aria-hidden="true" class="stream"></span>{{ t(phase()) }}
+          </div>
+          <openg7-admin-publication-chain
+            #chain
+            [contributionId]="target.sponsorshipId"
+            [obligationId]="target.obligationId"
+            [publicationFormat]="target.format"
+            [sandboxProvider]="sandbox.preflightProvider()"
+            [showOverview]="false"
+            [autoRead]="true"
+            [showPreflightLink]="false"
+          />
+        </div>
+      }
       <ol class="steps">
         @for (step of milestones(); track step.key) {
           <li
@@ -307,26 +342,3 @@
     <openg7-admin-icon name="refresh" />{{ t('refresh') }}
   </button>
 </footer>
-
-@if (calendarTarget(); as target) {
-  <openg7-admin-drawer
-    [opened]="true"
-    [title]="t('calendar') + ' · ' + target.name"
-    [closeLabel]="t('close')"
-    [wide]="true"
-    appearance="industrial"
-    [busy]="!!chain.batchAction() || chain.busy()"
-    (closed)="closeCalendar()"
-  >
-    <openg7-admin-publication-chain
-      #chain
-      [contributionId]="target.sponsorshipId"
-      [obligationId]="target.obligationId"
-      [publicationFormat]="target.format"
-      [sandboxProvider]="sandbox.preflightProvider()"
-      [showOverview]="false"
-      [autoRead]="true"
-      [showPreflightLink]="false"
-    />
-  </openg7-admin-drawer>
-}

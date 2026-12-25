@@ -453,3 +453,107 @@ summary {
     padding: 0.22rem 0.48rem;
   }
 }
+
+.exchange {
+  min-width: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.transfer {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--cyan);
+  font-weight: 650;
+  flex-wrap: wrap;
+}
+.stream {
+  position: relative;
+  height: 0.32rem;
+  flex: 1 1 6rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #195161;
+}
+.stream::before,
+.stream::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--cyan));
+  animation: calendar-send 1.1s linear infinite;
+}
+.stream::after {
+  animation-delay: -0.55s;
+}
+.exchange[data-phase='waitingReply'] .stream::before,
+.exchange[data-phase='waitingReply'] .stream::after {
+  animation-direction: reverse;
+}
+.exchange[data-phase='received'] .transfer {
+  color: var(--green);
+}
+.exchange[data-phase='received'] .stream::before {
+  width: 100%;
+  background: var(--green);
+  animation: calendar-return 0.55s ease-out both;
+  transform-origin: right;
+}
+.exchange[data-phase='received'] .stream::after {
+  display: none;
+}
+.exchange[data-phase='received'] openg7-admin-publication-chain {
+  animation: calendar-reveal 0.35s ease-out both;
+}
+.exchange:is(
+    [data-phase='lost'],
+    [data-phase='uncertain'],
+    [data-phase='unavailable']
+  )
+  .transfer {
+  color: var(--gold);
+}
+.exchange:is(
+    [data-phase='lost'],
+    [data-phase='uncertain'],
+    [data-phase='unavailable']
+  )
+  .stream {
+  display: none;
+}
+@keyframes calendar-send {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@keyframes calendar-return {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes calendar-reveal {
+  from {
+    transform: translateY(-5px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exchange .stream::before,
+  .exchange .stream::after,
+  .exchange[data-phase='received'] .stream::before,
+  .exchange[data-phase='received'] openg7-admin-publication-chain {
+    animation: none;
+  }
+}
