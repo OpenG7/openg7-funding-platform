@@ -61,7 +61,7 @@ import { EnginePreflightDiagnosticsComponent } from '../../components/engine-sup
 import { EnginePreflightRuntimeComponent } from '../../components/engine-supervision/engine-preflight-runtime.component.js';
 import { registerAdminEngineRoomTranslations } from '../../services/admin-engine-room-translations.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
-import { AdminSandboxFlowService } from '../../services/admin-sandbox-flow.service.js';
+import { watchSandbox } from '../../services/sandbox-events.js';
 import { EngineSimulationLabComponent } from '../../components/engine-supervision/engine-simulation-lab.component.js';
 
 import {
@@ -268,7 +268,7 @@ export class AdminEngineRoomPageComponent {
       !this.contextual() &&
       this.admin.identity()?.role === 'owner'
   );
-  private readonly guide = inject(AdminSandboxFlowService);
+  private readonly queueView = viewChild(EngineCollectivePlansComponent);
   private readonly dispatchMotor =
     viewChild<ElementRef<HTMLButtonElement>>('dispatchMotor');
   readonly simulationOpen = signal(false);
@@ -638,7 +638,30 @@ export class AdminEngineRoomPageComponent {
       : new Intl.NumberFormat(this.i18n.currentLanguage()).format(value);
   }
   readonly loading = signal(false);
+  private dispatchDirty = false;
   private observingDispatch = false;
+  private refreshDispatch = () => {
+    if (
+      this.destroyed ||
+      this.document.visibilityState === 'hidden' ||
+      this.simulationOpen() ||
+      this.configuration() ||
+      this.preflightConfiguration() ||
+      !this.admin.hasValidAdminSession()
+    )
+      return;
+    if (this.loading() || this.observingDispatch) {
+      this.dispatchDirty = true;
+      return;
+    }
+    this.observingDispatch = true;
+    this.dispatchDirty = false;
+    this.queueView()?.invalidate();
+    void this.load(true, true).finally(() => {
+      this.observingDispatch = false;
+      if (this.dispatchDirty) this.refreshDispatch();
+    });
+  };
   readonly failed = signal(false);
   readonly clock = signal(Date.now());
   readonly stale = computed(() => {
@@ -773,38 +796,35 @@ export class AdminEngineRoomPageComponent {
   };
   constructor() {
     registerAdminEngineRoomTranslations();
-    // The server runs approved deliveries. Closing the lab only transfers observation.
+    // The simulation lab owns its own stream while open. Reconcile on every handoff.
     effect((cleanup) => {
       if (
         !this.browser ||
+        !this.sandbox.available() ||
         this.simulationOpen() ||
-        !this.guide.active() ||
-        !this.guide.bound() ||
-        !this.guide.eligible() ||
-        !['sending', 'scheduling', 'grouping'].includes(this.guide.phase())
+        this.configuration() ||
+        this.preflightConfiguration()
       )
         return;
-      const refresh = () => {
-        if (
-          this.document.visibilityState === 'hidden' ||
-          this.loading() ||
-          this.observingDispatch ||
-          this.configuration() ||
-          this.preflightConfiguration() ||
-          !this.admin.hasValidAdminSession()
-        )
-          return;
-        this.observingDispatch = true;
-        void this.load(true, true).finally(
-          () => (this.observingDispatch = false)
+      this.admin.sessionGeneration();
+      if (!this.admin.hasValidAdminSession()) return;
+      let disconnect: (() => void) | undefined;
+      const sync = () => {
+        disconnect?.();
+        disconnect = undefined;
+        if (this.document.visibilityState === 'hidden') return;
+        disconnect = watchSandbox(
+          (signal) => this.admin.openSandboxEvents(signal),
+          this.refreshDispatch,
+          () => {}
         );
       };
-      untracked(refresh);
-      const timer = setInterval(refresh, 10000);
-      this.document.addEventListener('visibilitychange', refresh);
+      untracked(sync);
+      this.document.addEventListener('visibilitychange', sync);
       cleanup(() => {
-        clearInterval(timer);
-        this.document.removeEventListener('visibilitychange', refresh);
+        this.dispatchDirty = false;
+        disconnect?.();
+        this.document.removeEventListener('visibilitychange', sync);
       });
     });
     afterNextRender(() => {
@@ -900,7 +920,10 @@ export class AdminEngineRoomPageComponent {
       if (error instanceof AdminDashboardRequestError && error.status === 401)
         this.admin.clearAdminSession();
     } finally {
-      if (!this.destroyed && request === this.request) this.loading.set(false);
+      if (!this.destroyed && request === this.request) {
+        this.loading.set(false);
+        if (!background && this.dispatchDirty) this.refreshDispatch();
+      }
     }
   }
 }

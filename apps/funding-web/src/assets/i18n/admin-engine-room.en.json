@@ -1289,6 +1289,7 @@
     "states": {
       "unknown": "Activity unverified",
       "off": "Worker stopped",
+      "starting": "Enabled · Waiting for next cycle",
       "error": "Worker error",
       "incidents": "Action required",
       "sending": "Sending",

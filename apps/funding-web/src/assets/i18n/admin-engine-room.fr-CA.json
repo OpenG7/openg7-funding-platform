@@ -1289,6 +1289,7 @@
     "states": {
       "unknown": "Activité non vérifiée",
       "off": "Moteur arrêté",
+      "starting": "Activé · En attente du prochain cycle",
       "error": "Erreur du moteur",
       "incidents": "Intervention requise",
       "sending": "Envoi en cours",

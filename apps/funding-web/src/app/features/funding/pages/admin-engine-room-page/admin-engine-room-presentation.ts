@@ -58,6 +58,8 @@ export function publicationLaneViews(
       if (!available) return 'unknown';
       if (counts.incidents) return 'incidents';
       if (unconfigured) return 'configuration';
+      if (stop === 'off' && publications?.workerEnabled === true)
+        return 'starting';
       if (stop === 'off' || stop === 'error') return stop;
       if (counts.sending) return stop ?? 'sending';
       if (counts.scheduled) return 'scheduled';
@@ -83,6 +85,7 @@ export function publicationLaneViews(
           )
       );
     const tone =
+      phase === 'starting' ||
       phase === 'configuration' ||
       phase === 'incidents' ||
       phase === 'waiting' ||

@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -189,7 +188,7 @@ export class EngineCollectivePlansComponent {
     'blocked'
   ];
   private removed = new Set<string>();
-  private readonly document = inject(DOCUMENT);
+  private dirty = false;
   readonly observed = computed(() => {
     const at = this.queue()?.evaluatedAt;
     if (!at || !Number.isFinite(Date.parse(at))) return '';
@@ -202,18 +201,15 @@ export class EngineCollectivePlansComponent {
     }).format(new Date(at));
   });
   constructor() {
-    afterNextRender(() => {
-      void this.read();
-      const timer = setInterval(() => {
-        if (
-          !this.transmitting() &&
-          this.document.visibilityState === 'visible' &&
-          !this.failed()
-        )
-          void this.read(this.queue()?.offset ?? 0);
-      }, 30000);
-      this.lifetime.onDestroy(() => clearInterval(timer));
-    });
+    afterNextRender(() => void this.read());
+  }
+  invalidate() {
+    if (this.lifetime.destroyed || this.transmitting()) return;
+    if (this.loading()) {
+      this.dirty = true;
+      return;
+    }
+    void this.read(this.queue()?.offset ?? 0);
   }
   readonly deliveries = signal<PublicationDelivery[]>([]);
   readonly cards = computed(() => {
@@ -488,6 +484,10 @@ export class EngineCollectivePlansComponent {
       this.failed.set(true);
     } finally {
       this.loading.set(false);
+      if (this.dirty) {
+        this.dirty = false;
+        this.invalidate();
+      }
     }
   }
 }

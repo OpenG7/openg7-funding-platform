@@ -308,8 +308,9 @@ dossier avec ses droits habituels après le signal générique `changed`. Le flu
 ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
 
 Après les migrations applicatives, le lanceur installe les déclencheurs de
-[suivi des dossiers](../../tests/sandbox/001_stream.sql) et de
-[l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql)
+[suivi des dossiers](../../tests/sandbox/001_stream.sql),
+[de l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql) et
+[du moteur Funding](../../tests/sandbox/003_worker_stream.sql)
 uniquement dans PostgreSQL `acceptance`. PostgreSQL signale les écritures
 validées des tables suivies, y compris celles des workers et du connecteur
 Preflight. Les panneaux de médias et de publication sont relus même si le
@@ -400,7 +401,9 @@ d’incident.
 relevé disponible. La mention **En direct** est réservée à une turbine
 observée en fonctionnement sur un relevé récent.
 
-La file visible est relue toutes les 30 secondes. **Actualiser** demande une
+La salle des moteurs et la file ouverte suivent le flux de la sandbox sans
+dépendre du guide. À la fermeture du simulateur, la connexion relit le relevé
+puis chaque signal déclenche une lecture. Le cycle du serveur reste inchangé. **Actualiser** demande une
 nouvelle lecture. Les deux vues restent en lecture seule. Aucun appel
 d’inférence ni changement de réservation ne résulte de leur ouverture.
 Pour un créneau expiré lié à une prestation sans envoi, le raccourci

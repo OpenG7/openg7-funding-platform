@@ -36,6 +36,35 @@ for (const viewport of [390, 1440])
   }) => {
     await page.setViewportSize({ width: viewport, height: 950 });
     const { writes, options } = await engineRoomFixture(page, 'cookie');
+    await page.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (input, options) => {
+        if (!String(input).endsWith('/admin/sandbox-events'))
+          return original(input, options);
+        const stream = new ReadableStream({
+          start(controller) {
+            const send = (event: string) =>
+              controller.enqueue(
+                new TextEncoder().encode('data: ' + event + '\n\n')
+              );
+            const changed = () => send('changed');
+            window.addEventListener('test-worker-change', changed);
+            options?.signal?.addEventListener(
+              'abort',
+              () => {
+                window.removeEventListener('test-worker-change', changed);
+                controller.close();
+              },
+              { once: true }
+            );
+            send('ready');
+          }
+        });
+        return new Response(stream, {
+          headers: { 'Content-Type': 'text/event-stream' }
+        });
+      };
+    });
     const now = new Date().toISOString();
     const publications = options.snapshot.publications;
     options.snapshot = {
@@ -235,6 +264,34 @@ for (const viewport of [390, 1440])
     const preview = page.locator('[data-og7="publication-preview"]');
     const schedule = page.locator('[data-og7="schedule-tab"]');
     await expect(preview).toBeVisible();
+    const fire = () =>
+      page.evaluate(() =>
+        window.dispatchEvent(new Event('test-worker-change'))
+      );
+    const motor = page.locator('[data-og7="engine-publications"]');
+    const enabled = options.snapshot.publications;
+    options.snapshot = {
+      ...options.snapshot,
+      publications: { ...enabled, workerEnabled: false }
+    };
+    await fire();
+    await expect(motor).toContainText('Moteur arrêté', { timeout: 3000 });
+    options.snapshot = {
+      ...options.snapshot,
+      publications: {
+        ...enabled,
+        workerActivity: { ...enabled.workerActivity!, lastPausedAt: now }
+      }
+    };
+    await fire();
+    await expect(motor).toContainText('En attente du prochain cycle', {
+      timeout: 3000
+    });
+    options.snapshot = { ...options.snapshot, publications: enabled };
+    await fire();
+    await expect(motor).not.toContainText('En attente du prochain cycle', {
+      timeout: 3000
+    });
     const activity = page.locator('[data-og7="engine-worker-activity"]');
     const diagnostics = page.locator('[data-og7="engine-diagnostic-tab"]');
     const monitor = page.locator('[data-og7="monitor-tab"]');
