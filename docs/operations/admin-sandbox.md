@@ -305,8 +305,8 @@ Dans la sandbox avec Preflight, **En direct** indique que le flux authentifié
 `GET /api/admin/sandbox-events` est ouvert. Nginx relaie ce chemin SSE à Traefik
 sur le réseau interne, sans port publié supplémentaire. Le navigateur relit son
 dossier avec ses droits habituels après un signal ciblé. Un onglet partage son flux entre
-les vues de la même session. Les thèmes `calendar`, `publication`, `journey` et
-`worker` peuvent arriver ensemble, séparés par des virgules. Le signal historique
+les vues de la même session. Les thèmes `calendar`, `publication`, `journey`,
+`contribution`, `backup` et `worker` peuvent arriver ensemble, séparés par des virgules. Le signal historique
 `changed` demande une relecture générale. Le flux
 ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
 
@@ -330,6 +330,27 @@ autorisé et conserve la réconciliation de 30 secondes. Les contrôles de pause
 de droits et de livraison restent ceux du worker. Le raccourci Calendrier AI
 relit les demandes en cours dans le panneau et garde le résultat visible
 jusqu’à sa fermeture. Un signal de présence seul ne relit ni la file ni le dossier.
+
+Les [déclencheurs de supervision](../../tests/sandbox/005_supervision.sql)
+alimentent aussi les notifications de contribution, le dossier suivi, les
+parcours, la file de travail et les sauvegardes. Seul le propriétaire reçoit
+`backup`. Le marquage des notifications présentées reste arbitré par le serveur
+entre onglets et ne provoque pas de nouvelle lecture en boucle.
+
+La réponse publique `GET /api/public/fund-transparency` annonce le flux par
+`X-OpenG7-Fund-Events: 1` uniquement dans cette sandbox. L’accueil et la
+transparence ouvrent alors `GET /api/public/fund-events`. Ce flux séparé diffuse
+seulement `changed` à la connexion et lorsque la projection publique varie,
+hors horodatages techniques. Il accepte 64 connexions par processus. Les
+lectures de secours persistent et la fermeture de la page libère le flux.
+Une écriture privée ne doit jamais y révéler un dossier ou son identifiant.
+
+Pour une répétition locale activée, le GET administratif d’une mission accepte
+`Accept: text/event-stream`. L’API observe Preflight toutes les deux secondes,
+avec huit observations au plus par connexion, huit flux simultanés et une
+durée maximale de vingt secondes avant réauthentification. Le navigateur
+conserve la limite de 60 observations et revient au GET JSON en cas de coupure.
+Seules les commandes POST explicites peuvent lancer ou reprendre une mission.
 
 Chaque ouverture (`ready`) relit le dossier. Le renouvellement (`renew`) après
 20 secondes vérifie les droits et rattrape les changements manqués. En cas de

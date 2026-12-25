@@ -555,6 +555,7 @@ export class EngineSimulationLabComponent {
         (cleanup) => {
           if (!visible() || !this.sandbox.available() || !id()) return;
           this.admin.sessionGeneration();
+          this.admin.identity();
           cleanup(
             untracked(() =>
               observeSandbox(this.admin, {

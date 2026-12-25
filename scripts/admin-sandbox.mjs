@@ -613,7 +613,8 @@ async function main({
             '001_stream.sql',
             '002_workshop_stream.sql',
             '003_worker_stream.sql',
-            '004_topics.sql'
+            '004_topics.sql',
+            '005_supervision.sql'
           ];
           const sql = (
             await Promise.all(

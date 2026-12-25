@@ -3,6 +3,7 @@ import {
   DestroyRef,
   Injectable,
   PLATFORM_ID,
+  signal,
   effect,
   inject,
   untracked
@@ -11,6 +12,7 @@ import { Router } from '@angular/router';
 
 import { fundingAdminIdentityKey } from './funding-admin-identity-key.js';
 import { FundingAdminService } from './funding-admin.service.js';
+import { adminLiveRead } from './admin-live-read.js';
 
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -24,6 +26,16 @@ export class AdminWorkQueueRefreshService {
   private readonly clients = new Map<symbol, (() => Promise<void>) | null>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private busy = false;
+  private readonly connected = signal(false);
+  private dirty = false;
+  private readonly live = adminLiveRead(
+    ['contribution', 'journey', 'publication', 'calendar'],
+    () => {
+      if (this.busy) this.dirty = true;
+      else void this.poll(true);
+    },
+    this.connected
+  );
   private lastStarted: number | null = null;
   private session = this.contextKey();
   private readonly wake = () => {
@@ -72,6 +84,7 @@ export class AdminWorkQueueRefreshService {
     const key = Symbol();
     this.clients.set(key, refresh ?? null);
     if (this.clients.size === 1) {
+      this.connected.set(true);
       this.document.addEventListener('visibilitychange', this.wake);
       this.document.defaultView?.addEventListener('focus', this.wake);
       this.schedule();
@@ -93,10 +106,13 @@ export class AdminWorkQueueRefreshService {
       this.admin.hasValidAdminSession() &&
       this.document.visibilityState !== 'hidden'
     )
-      this.timer = setTimeout(() => void this.poll(), REFRESH_INTERVAL_MS);
+      this.timer = setTimeout(
+        () => void this.poll(this.dirty),
+        this.dirty ? 100 : this.live() ? 90000 : REFRESH_INTERVAL_MS
+      );
   }
 
-  private async poll(): Promise<void> {
+  private async poll(event = false): Promise<void> {
     if (
       !this.clients.size ||
       this.document.visibilityState === 'hidden' ||
@@ -104,11 +120,16 @@ export class AdminWorkQueueRefreshService {
       !this.admin.hasValidAdminSession()
     )
       return;
-    if (this.lastStarted !== null && Date.now() - this.lastStarted < 1000) {
+    if (
+      !event &&
+      this.lastStarted !== null &&
+      Date.now() - this.lastStarted < 1000
+    ) {
       this.schedule();
       return;
     }
     this.stopTimer();
+    this.dirty = false;
     this.lastStarted = Date.now();
     this.busy = true;
     try {
@@ -132,6 +153,7 @@ export class AdminWorkQueueRefreshService {
   }
 
   private stop(): void {
+    this.connected.set(false);
     this.stopTimer();
     this.document.removeEventListener('visibilitychange', this.wake);
     this.document.defaultView?.removeEventListener('focus', this.wake);

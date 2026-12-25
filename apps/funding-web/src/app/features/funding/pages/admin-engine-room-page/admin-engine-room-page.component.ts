@@ -806,6 +806,7 @@ export class AdminEngineRoomPageComponent {
       )
         return;
       this.admin.sessionGeneration();
+      this.admin.identity();
       if (!this.admin.hasValidAdminSession()) return;
       let disconnect: (() => void) | undefined;
       const sync = () => {

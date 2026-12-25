@@ -90,6 +90,8 @@ import { createRequestValidationHelpers } from './business-helpers/request-valid
 import { createSponsorshipFollowupHelpers } from './business-helpers/sponsorship-followup.js';
 import { createPublicHttpHandlers } from './http-composition/public-handlers.js';
 import { createAdminHttpHandlers } from './http-composition/admin-handlers.js';
+import { getPublicTransparencySummary } from './fund-transparency.repository.js';
+import { publicProjectionEvents } from './public-projection-events.js';
 import { sandboxDispatchClock } from './sandbox-dispatch-clock.js';
 import { createSandboxEvents } from './sandbox-events.js';
 import { sandboxFlowEnabled } from './sandbox-flow-config.js';
@@ -510,6 +512,15 @@ const handleRequest = createHttpDispatcher({
     ? {
         sandboxEvents: createSandboxEvents({
           wakeDispatch: dispatchClock?.wake,
+          canSeeBackup: (request) =>
+            !adminIdentity || adminIdentity.identity(request)?.role === 'owner',
+          projection: dbPool
+            ? publicProjectionEvents(
+                routeMatches,
+                { writeJson, writeResponseHeaders },
+                () => getPublicTransparencySummary(dbPool)
+              )
+            : undefined,
           pool: dbPool,
           routeMatches,
           ensureAdminAccess,

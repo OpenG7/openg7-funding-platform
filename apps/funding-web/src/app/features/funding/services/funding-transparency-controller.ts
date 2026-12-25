@@ -15,6 +15,7 @@ import {
   transparencyExport
 } from '../models/funding-transparency.utils.js';
 
+import { observePublicFunding } from './public-funding-events.js';
 import type { FundTransparencyService } from './fund-transparency.service.js';
 import type { FundingI18nService } from './funding-i18n.service.js';
 
@@ -24,7 +25,9 @@ export interface TransparencyViewQueryParams {
 }
 
 export interface FundingTransparencyPorts {
-  transparency: Pick<FundTransparencyService, 'getPublicTransparency'>;
+  transparency: Pick<FundTransparencyService, 'getPublicTransparency'> & {
+    readonly supportsFundEvents?: boolean;
+  };
   config: Pick<FundingProjectConfig, 'currency' | 'monthlyGoal'>;
   i18n: Pick<FundingI18nService, 't'>;
   isBrowser: () => boolean;
@@ -149,7 +152,7 @@ export class FundingTransparencyController {
     abort: AbortController;
     timeout: ReturnType<typeof setTimeout>;
   } | null = null;
-  private interval: ReturnType<typeof setInterval> | null = null;
+  private stopEvents?: () => void;
   private copyGeneration = 0;
   private readonly downloads = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -158,10 +161,12 @@ export class FundingTransparencyController {
   start(): void {
     if (this.disposed || this.started || !this.ports.isBrowser()) return;
     this.started = true;
-    void this.refresh();
-    this.interval = setInterval(() => {
-      if (!document.hidden) void this.refresh();
-    }, 60_000);
+    this.stopEvents = observePublicFunding(
+      () => this.ports.transparency.supportsFundEvents === true,
+      () => this.refresh(),
+      60000,
+      this.refresh()
+    );
   }
 
   async refresh(): Promise<void> {
@@ -365,8 +370,8 @@ export class FundingTransparencyController {
     if (this.disposed) return;
     this.disposed = true;
     this.copyGeneration++;
-    if (this.interval !== null) clearInterval(this.interval);
-    this.interval = null;
+    this.stopEvents?.();
+    this.stopEvents = undefined;
     if (this.activeRequest) {
       clearTimeout(this.activeRequest.timeout);
       this.activeRequest.abort.abort();

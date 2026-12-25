@@ -11,6 +11,12 @@ type Dependencies = Pick<
   ReturnType<typeof createHttpTransport>,
   'writeResponseHeaders' | 'writeJson'
 > & {
+  projection?: {
+    changed(): void;
+    disconnect(): void;
+    handle(request: ApiRequest, response: ApiResponse): boolean;
+  };
+  canSeeBackup?: (request: ApiRequest) => boolean;
   wakeDispatch?: () => void;
   pool?: Pool | null;
   routeMatches: HttpDispatcherContext['matcher']['routeMatches'];
@@ -21,11 +27,14 @@ type Dependencies = Pick<
 export function createSandboxEvents({
   pool,
   wakeDispatch,
+  projection,
+  canSeeBackup,
   routeMatches,
   ensureAdminAccess,
   writeResponseHeaders,
   writeJson
 }: Dependencies) {
+  const owners = new WeakSet<ApiResponse>();
   const subscribers = new Set<ApiResponse>();
   let pending: NodeJS.Timeout | undefined;
   const topics = new Set<string>();
@@ -35,9 +44,13 @@ export function createSandboxEvents({
     if (pending || !subscribers.size) return;
     pending = setTimeout(() => {
       pending = undefined;
-      const frame = topics.has('changed') ? 'changed' : [...topics].join(',');
+      const batch = topics.has('changed') ? ['changed'] : [...topics];
       topics.clear();
       for (const stream of subscribers) {
+        const frame = batch
+          .filter((topic) => topic !== 'backup' || owners.has(stream))
+          .join(',');
+        if (!frame) continue;
         if (
           !stream.destroyed &&
           !stream.writableEnded &&
@@ -58,6 +71,7 @@ export function createSandboxEvents({
       released = true;
       listening = undefined;
       if (wakeDispatch) setTimeout(startListener, 5000).unref();
+      projection?.disconnect();
       client?.release(true);
       for (const stream of subscribers) stream.end();
     };
@@ -68,9 +82,18 @@ export function createSandboxEvents({
       client.on('notification', (event) => {
         if (event.channel !== 'og7_sandbox_change') return;
         const topic = event.payload ?? '';
+        if (topic === 'projection') return projection?.changed();
+        if (topic === 'contribution') projection?.changed();
         if (topic === 'dispatch') return wakeDispatch?.();
         invalidate(
-          ['worker', 'calendar', 'publication', 'journey'].includes(topic)
+          [
+            'worker',
+            'calendar',
+            'publication',
+            'journey',
+            'contribution',
+            'backup'
+          ].includes(topic)
             ? topic
             : 'changed'
         );
@@ -88,6 +111,17 @@ export function createSandboxEvents({
   }
   if (wakeDispatch) startListener();
   return (request: ApiRequest, response: ApiResponse): boolean => {
+    if (projection?.handle(request, response)) return true;
+    if (
+      projection &&
+      request.method === 'GET' &&
+      routeMatches(
+        request.url,
+        '/public/fund-transparency',
+        '/api/public/fund-transparency'
+      )
+    )
+      response.setHeader('X-OpenG7-Fund-Events', '1');
     if (
       !routeMatches(
         request.url,
@@ -97,6 +131,15 @@ export function createSandboxEvents({
     ) {
       if (
         subscribers.size &&
+        !routeMatches(
+          request.url,
+          '/admin/contribution-activity/present',
+          '/api/admin/contribution-activity/present',
+          '/admin/backups',
+          '/api/admin/backups',
+          '/admin/search',
+          '/api/admin/search'
+        ) &&
         // Planning the review is a read of the current media, not an approval.
         !routeMatches(
           request.url,
@@ -141,6 +184,7 @@ export function createSandboxEvents({
         'X-Accel-Buffering': 'no'
       }
     );
+    if (canSeeBackup?.(request)) owners.add(response);
     subscribers.add(response);
     // Bound session lifetime and force a new authorized snapshot even for worker changes.
     const expiry = setTimeout(() => {

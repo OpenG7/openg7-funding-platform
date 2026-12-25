@@ -21,6 +21,9 @@ export class FundTransparencyService {
     return this.publicClient.getPublicBuilders(page, pageSize, signal);
   }
 
+  get supportsFundEvents() {
+    return this.publicClient.supportsFundEvents;
+  }
   async getPublicTransparency(
     signal?: AbortSignal
   ): Promise<FundTransparencyPublicResponse> {

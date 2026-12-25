@@ -166,6 +166,7 @@ async function fixture(t, { enabled = true, listed = [run(2), run(1)] } = {}) {
   });
   const address = `http://127.0.0.1:${server.address().port}`;
   return {
+    address,
     calls,
     state,
     async request(
@@ -510,3 +511,38 @@ test('real HTTP errors retain private no-store and expose safe codes without pro
   assert.equal(conflict.status, 409);
   assert.equal(conflict.body.code, 'PREFLIGHT_REHEARSAL_IDEMPOTENCY_CONFLICT');
 });
+
+test(
+  'rehearsal SSE authenticates a read-only observer and never submits a mission',
+  { timeout: 10000 },
+  async (t) => {
+    const { address, calls } = await fixture(t);
+    const url = address + base + '/' + id(1);
+    const headers = { Accept: 'text/event-stream' };
+    const denied = await fetch(url, { headers });
+    assert.equal(denied.status, 401);
+    assert.equal(calls.length, 0);
+    const response = await fetch(url, {
+      headers: { ...headers, cookie: 'synthetic-session=reader' }
+    });
+    assert.match(response.headers.get('content-type'), /^text\/event-stream/);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader();
+    let frame = '';
+    while (!frame.includes('\n\n')) {
+      const { value, done } = await reader.read();
+      assert.equal(done, false);
+      frame += value;
+    }
+    await reader.cancel();
+    const event = JSON.parse(frame.slice(6));
+    assert.equal(event.run.id, id(1));
+    assert.equal(event.canLaunch, false);
+    assert.deepEqual(
+      calls.map((c) => c.method),
+      ['observe', 'list']
+    );
+  }
+);

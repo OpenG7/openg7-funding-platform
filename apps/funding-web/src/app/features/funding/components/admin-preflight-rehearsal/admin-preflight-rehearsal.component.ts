@@ -308,59 +308,70 @@ export class AdminPreflightRehearsalComponent implements OnInit {
     try {
       const response = await action(controller.signal);
       if (!this.current(serial, session, controller)) return;
-      this.data.set(response);
-      this.state.set(response.enabled ? 'ready' : 'disabled');
-      if (response.run) {
-        this.pendingStart.set(null);
-        if (response.run.id !== this.selectedId) {
-          this.selectedId = response.run.id;
-          void this.router.navigate([], {
-            relativeTo: this.route,
-            queryParams: { rehearsalId: response.run.id },
-            queryParamsHandling: 'merge',
-            replaceUrl: true
-          });
-        }
-        if (response.run.receivedAt && response.run.id !== this.returnedRunId) {
-          this.returnedRunId = response.run.id;
-          this.proposalReturned.emit();
-        }
-      }
-      this.follow(response.run);
+      this.accept(response);
+      if (this.canFollow(response.run))
+        void this.stream(response.run.id, serial, session, controller);
     } catch (error) {
       if (!this.current(serial, session, controller)) return;
-      if (
-        error instanceof PreflightRehearsalRequestError &&
-        error.status === 401
-      ) {
-        this.signIn();
-        return;
-      }
-      const status =
-        error instanceof PreflightRehearsalRequestError ? error.status : 0;
-      if (status === 403) {
-        this.data.set(null);
-        this.pendingStart.set(null);
-      }
-      this.state.set(status === 403 ? 'forbidden' : 'unavailable');
-      this.error.set(
-        status === 403
-          ? 'forbidden'
-          : status === 404
-            ? 'notFound'
-            : status === 409
-              ? 'conflict'
-              : command
-                ? 'commandUnavailable'
-                : 'observationUnavailable'
-      );
-      this.paused.set(false);
+      this.handleReadError(error, command);
     } finally {
       if (this.current(serial, session, controller)) this.busy.set(false);
     }
   }
 
-  private follow(run: PreflightRehearsalRun | null): void {
+  private accept(response: PreflightRehearsalResponse) {
+    this.data.set(response);
+    this.state.set(response.enabled ? 'ready' : 'disabled');
+    if (response.run) {
+      this.pendingStart.set(null);
+      if (response.run.id !== this.selectedId) {
+        this.selectedId = response.run.id;
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { rehearsalId: response.run.id },
+          queryParamsHandling: 'merge',
+          replaceUrl: true
+        });
+      }
+      if (response.run.receivedAt && response.run.id !== this.returnedRunId) {
+        this.returnedRunId = response.run.id;
+        this.proposalReturned.emit();
+      }
+    }
+  }
+
+  private handleReadError(error: unknown, command: boolean) {
+    if (
+      error instanceof PreflightRehearsalRequestError &&
+      error.status === 401
+    ) {
+      this.signIn();
+      return;
+    }
+    const status =
+      error instanceof PreflightRehearsalRequestError ? error.status : 0;
+    if (status === 403) {
+      this.data.set(null);
+      this.pendingStart.set(null);
+    }
+    this.state.set(status === 403 ? 'forbidden' : 'unavailable');
+    this.error.set(
+      status === 403
+        ? 'forbidden'
+        : status === 404
+          ? 'notFound'
+          : status === 409
+            ? 'conflict'
+            : command
+              ? 'commandUnavailable'
+              : 'observationUnavailable'
+    );
+    this.paused.set(false);
+  }
+
+  private canFollow(
+    run: PreflightRehearsalRun | null
+  ): run is PreflightRehearsalRun {
     if (
       !run ||
       run.terminal ||
@@ -375,12 +386,43 @@ export class AdminPreflightRehearsalComponent implements OnInit {
         'completed'
       ].includes(run.missionStatus ?? '')
     )
-      return;
+      return false;
     if (this.pollCount >= pollingLimit) {
       this.paused.set(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  private async stream(
+    id: string,
+    serial: number,
+    session: string,
+    controller: AbortController
+  ) {
     this.following.set(true);
+    try {
+      while (this.current(serial, session, controller)) {
+        let received = 0;
+        for await (const response of this.admin.preflightRehearsal.follow(
+          id,
+          controller.signal
+        )) {
+          if (!this.current(serial, session, controller)) return;
+          this.pollCount++;
+          received++;
+          this.accept(response);
+          if (!this.canFollow(response.run)) {
+            this.following.set(false);
+            return;
+          }
+        }
+        if (!received) break;
+      }
+    } catch {
+      /* Resume with a bounded, authenticated read. */
+    }
+    if (!this.current(serial, session, controller)) return;
     this.timer = setTimeout(() => {
       this.timer = undefined;
       this.pollCount++;

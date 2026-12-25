@@ -45,6 +45,53 @@ export class FundingAdminPreflightRehearsalClient {
     return this.request(`/${encodeURIComponent(id)}/resume`, {}, signal);
   }
 
+  async *follow(id: string, signal: AbortSignal) {
+    const generation = fundingAdminIdentityKey(this.session);
+    const response = await this.session.requestAdmin(
+      '/admin/preflight/rehearsals/' + encodeURIComponent(id),
+      {
+        auth: 'saved',
+        method: 'GET',
+        cache: 'no-store',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+        headers: { Accept: 'text/event-stream' }
+      }
+    );
+    if (
+      !response.ok ||
+      !response.body ||
+      !response.headers.get('content-type')?.startsWith('text/event-stream')
+    )
+      return;
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader();
+    let buffer = '';
+    try {
+      while (!signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        buffer += value;
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop()!;
+        if (buffer.length > 2000000) return;
+        for (const frame of frames) {
+          if (
+            signal.aborted ||
+            generation !== fundingAdminIdentityKey(this.session)
+          )
+            return;
+          if (!frame.startsWith('data: ')) continue;
+          const snapshot = this.validate(JSON.parse(frame.slice(6)));
+          if (snapshot.run?.id !== id) return;
+          yield snapshot;
+        }
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
+
   private async request(
     suffix: string,
     body?: object,
@@ -88,7 +135,11 @@ export class FundingAdminPreflightRehearsalClient {
           : undefined;
       throw new PreflightRehearsalRequestError(response.status, code);
     }
-    const value = (await response.json()) as PreflightRehearsalResponse | null;
+    return this.validate(await response.json());
+  }
+  private validate(
+    value: PreflightRehearsalResponse | null
+  ): PreflightRehearsalResponse {
     if (
       !value ||
       typeof value.enabled !== 'boolean' ||

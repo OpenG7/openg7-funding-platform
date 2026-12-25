@@ -15,6 +15,7 @@ import {
   monthlyGoalProgress
 } from '../models/funding-home.utils.js';
 
+import { observePublicFunding } from './public-funding-events.js';
 import type { CheckoutStatusMonitor } from './checkout-status-monitor.service.js';
 import {
   CheckoutReconciliationRequiredError,
@@ -34,7 +35,9 @@ export interface FundingHomePorts {
     | 'requiresCheckoutVerification'
   > &
     Partial<Pick<FundingService, 'restoreCheckoutVerification'>>;
-  transparency: Pick<FundTransparencyService, 'getPublicTransparency'>;
+  transparency: Pick<FundTransparencyService, 'getPublicTransparency'> & {
+    readonly supportsFundEvents?: boolean;
+  };
   checkout: Pick<CheckoutStatusMonitor, 'start' | 'cancel' | 'dismiss'>;
   config: Pick<
     FundingProjectConfig,
@@ -120,7 +123,7 @@ export class FundingHomeController {
   private started = false;
   private configGeneration = 0;
   private availabilityGeneration = 0;
-  private interval: ReturnType<typeof setInterval> | null = null;
+  private stopEvents?: () => void;
   private activeRequest: {
     abort: AbortController;
     timeout: ReturnType<typeof setTimeout>;
@@ -166,11 +169,14 @@ export class FundingHomeController {
         this.pendingSponsorFollowupToken.set(token);
       }
     }
-    void this.loadPublicTransparency();
+    const initial = this.loadPublicTransparency();
     void this.loadPublicFundingConfig();
-    this.interval = setInterval(() => {
-      void this.loadPublicTransparency({ silent: true });
-    }, 30_000);
+    this.stopEvents = observePublicFunding(
+      () => this.ports.transparency.supportsFundEvents === true,
+      () => this.loadPublicTransparency({ silent: true }),
+      30000,
+      initial
+    );
   }
 
   async loadPublicFundingConfig(): Promise<void> {
@@ -332,8 +338,8 @@ export class FundingHomeController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.interval !== null) clearInterval(this.interval);
-    this.interval = null;
+    this.stopEvents?.();
+    this.stopEvents = undefined;
     if (this.activeRequest) {
       clearTimeout(this.activeRequest.timeout);
       this.activeRequest.abort.abort();

@@ -25,6 +25,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { AdminAutomaticPreparationDirective } from '../admin-automatic/admin-automatic-preparation.directive.js';
+import { adminLiveRead } from '../../services/admin-live-read.js';
 
 import { createAdminBackupsBrowser } from './admin-backups-browser.js';
 import { AdminBackupsController } from './admin-backups-controller.js';
@@ -131,6 +132,11 @@ export class AdminBackupsComponent implements OnChanges {
   );
 
   constructor() {
+    const live = adminLiveRead(
+      ['backup'],
+      () => void this.refresh(),
+      () => !this.accessDenied()
+    );
     effect(() => this.controller.reconcileSession());
     this.destroy.onDestroy(() => this.controller.dispose());
     afterNextRender(() => {
@@ -138,7 +144,8 @@ export class AdminBackupsComponent implements OnChanges {
       const timer = this.zone.runOutsideAngular(() =>
         setInterval(() => {
           this.controller.tick();
-          if (!document.hidden && !this.accessDenied()) void this.refresh();
+          if (!live() && !document.hidden && !this.accessDenied())
+            void this.refresh();
         }, 15000)
       );
       this.destroy.onDestroy(() => clearInterval(timer));
