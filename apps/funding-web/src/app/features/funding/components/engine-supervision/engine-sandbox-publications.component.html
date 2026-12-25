@@ -393,7 +393,12 @@
                             })
                           }}</span>
                         }
-                        @if (!monitor.complete && card.timing; as timing) {
+                        @if (
+                          (!monitor.complete ||
+                            selectedLane() === 'individual') &&
+                            card.timing;
+                          as timing
+                        ) {
                           <span
                             class="service-timing"
                             data-og7="sandbox-publication-time"

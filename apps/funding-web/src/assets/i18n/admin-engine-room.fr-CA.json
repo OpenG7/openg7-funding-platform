@@ -1189,6 +1189,8 @@
   },
   "assembly": {
     "optimizer": {
+      "agenda": "Horaire des diffusions individuelles · Heure de Toronto",
+      "unscheduled": "Sans horaire",
       "ready": "Envoi autorisé",
       "optimize": "Optimiser la file",
       "all": "Toutes",

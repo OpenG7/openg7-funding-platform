@@ -231,8 +231,14 @@ export class EngineSandboxPublicationsComponent {
   });
   readonly visibleCards = computed(() => {
     const lane = this.selectedLane();
-    return this.cards().filter((card) =>
+    const cards = this.cards().filter((card) =>
       lane ? card.lane === lane : !card.handedOff
+    );
+    if (lane !== 'individual') return cards;
+    return cards.sort(
+      (a, b) =>
+        (a.timing ? Date.parse(a.timing.at) : Infinity) -
+        (b.timing ? Date.parse(b.timing.at) : Infinity)
     );
   });
   async leaveCard(event: AnimationCallbackEvent, id: string): Promise<void> {

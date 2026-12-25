@@ -1189,6 +1189,8 @@
   },
   "assembly": {
     "optimizer": {
+      "agenda": "Individual schedule · Toronto time",
+      "unscheduled": "No time scheduled",
       "ready": "Authorized for dispatch",
       "optimize": "Optimize queue",
       "all": "All",

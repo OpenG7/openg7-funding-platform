@@ -92,7 +92,7 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
             scope: 'global',
             offset: 0,
             limit: 200,
-            total: 3,
+            total: 4,
             evaluatedAt: '2030-05-10T00:00:00Z',
             hasMore: false,
             entries: [
@@ -103,6 +103,12 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
                   text: 'Approved copy'
                 }
               })),
+              {
+                ...entries[0],
+                draftId: 'expired',
+                scheduledAt: '2030-05-09T18:00:00Z',
+                publicationFormat: 'individual_text'
+              },
               {
                 ...entries[0],
                 draftId: 'single',
@@ -163,8 +169,17 @@ test('Regroupements opens only matching Calendar AI obligations without submitti
   await page.goto(path);
   const cards = page.locator('[data-og7="queue-card"]');
   await page.locator('[data-og7="engine-publications"]').click();
-  await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toContainText('Individual partner');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.first()).toContainText('Scheduled partner');
+  await expect(cards.first().locator('time')).toHaveAttribute(
+    'datetime',
+    '2030-05-11T12:00:00Z'
+  );
+  await expect(cards.nth(1)).toContainText('Créneau expiré');
+  await expect(cards.last()).toContainText('Individual partner');
+  await expect(
+    page.getByRole('heading', { name: 'Sans horaire' })
+  ).toBeVisible();
   await page
     .getByRole('button', { name: 'Envoi autorisé (1)', exact: true })
     .click();

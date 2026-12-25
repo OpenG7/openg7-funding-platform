@@ -55,6 +55,59 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
         gap: 0.6rem;
         border-bottom: 3px solid var(--admin-accent);
       }
+
+      .cards.agenda {
+        grid-template-columns: minmax(0, 1fr);
+        container-type: inline-size;
+        align-content: start;
+      }
+      .agenda h3 {
+        margin: 0.25rem 0;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .agenda h3::after {
+        content: '';
+        flex: 1;
+        border-top: 1px solid var(--admin-border);
+      }
+      .agenda time {
+        font-size: 1.15rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--admin-accent);
+      }
+      .agenda article {
+        border-bottom: 1px solid var(--admin-border);
+        border-inline-start: 3px solid var(--admin-accent);
+        align-items: center;
+      }
+      .agenda h4 {
+        margin: 0;
+      }
+      .agenda .past {
+        border-inline-start-color: var(--room-amber);
+      }
+      .agenda .past time {
+        color: var(--room-amber);
+      }
+      @container (min-width:52rem) {
+        .agenda article {
+          grid-template-columns:
+            8rem minmax(9rem, 1fr) minmax(10rem, 1.4fr)
+            minmax(8rem, 1fr) minmax(9rem, 1fr);
+        }
+        .agenda article details {
+          grid-column: 2/-1;
+          grid-row: 2;
+        }
+        .agenda article button {
+          grid-column: 5;
+          grid-row: 1;
+        }
+      }
       header {
         display: flex;
         align-items: center;
@@ -141,13 +194,28 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
           }
         }
       </div>
-      <div class="cards">
+      @let agenda = lane() === 'individual';
+      @if (agenda) {
+        <strong>{{ t('agenda') }}</strong>
+      }
+      <div class="cards" [class.agenda]="agenda">
         @for (card of visible(); track card.entry.draftId) {
+          @if (agenda && (!$index || visible()[$index - 1].day !== card.day)) {
+            <h3>{{ card.day }}</h3>
+          }
           <article
+            [class.past]="card.past"
             data-og7="queue-card"
             [class.selected]="selected() === card.entry.draftId"
             (animate.leave)="leave($event, card.entry.draftId)"
           >
+            @if (agenda) {
+              @if (card.at) {
+                <time [attr.datetime]="card.at">{{ card.hour }}</time>
+              } @else {
+                <span>—</span>
+              }
+            }
             <header>
               <openg7-admin-icon
                 [name]="card.destination.icon"
@@ -159,7 +227,7 @@ import { calendarDestination } from '../admin-sponsors/publication-calendar-card
             </header>
             <h4>{{ card.entry.name }}</h4>
             <span class="badge">{{ t(card.state) }}</span>
-            @if (card.date) {
+            @if (!agenda && card.date) {
               <p>{{ card.date }} (Toronto)</p>
             }
             @if (card.plan >= 0) {
@@ -330,7 +398,7 @@ export class EngineCollectivePlansComponent {
   ngOnInit() {
     void this.read();
   }
-  readonly ready = signal<PublicationDelivery[]>([]);
+  readonly deliveries = signal<PublicationDelivery[]>([]);
   readonly cards = computed(() => {
     const page = this.queue();
     const dateFormat = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
@@ -338,12 +406,41 @@ export class EngineCollectivePlansComponent {
       timeStyle: 'short',
       timeZone: 'America/Toronto'
     });
+    const dayFormat = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      dateStyle: 'full',
+      timeZone: 'America/Toronto'
+    });
+    const hourFormat = new Intl.DateTimeFormat(this.i18n.currentLanguage(), {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+      timeZone: 'America/Toronto'
+    });
+    const timing = (at?: string | null) => {
+      const instant = at ? Date.parse(at) : NaN;
+      const valid = Number.isFinite(instant);
+      const past = valid && instant <= Date.parse(page!.evaluatedAt);
+      return {
+        at: valid ? at : null,
+        past,
+        instant: valid ? instant : 0,
+        day: valid ? dayFormat.format(instant) : this.t('unscheduled'),
+        hour: valid ? hourFormat.format(instant) : '',
+        date: valid ? dateFormat.format(instant) : null
+      };
+    };
     const drafts = (page?.entries ?? [])
       .filter(
         (entry) => publicationLane(entry.publicationFormat) === this.lane()
       )
       .map((entry) => {
-        const at = entry.scheduledAt ?? entry.simulation?.reservedAt;
+        const delivery = this.deliveries().find(
+          (job) => job.id === entry.deliveryId
+        );
+        const at =
+          delivery?.scheduledAt ??
+          entry.scheduledAt ??
+          entry.simulation?.reservedAt;
         const expired = !!at && Date.parse(at) <= Date.parse(page!.evaluatedAt);
         const waiting =
           entry.nextOpportunity?.reason === 'GROUP_PARTICIPANTS_REQUIRED';
@@ -364,7 +461,7 @@ export class EngineCollectivePlansComponent {
           entry,
           waiting,
           state,
-          date: at ? dateFormat.format(new Date(at)) : null,
+          ...timing(at),
           destination: calendarDestination(entry.feedId),
           plan: this.plans().findIndex((p) =>
             p.members.some((m) => m.draftId === entry.draftId)
@@ -372,8 +469,12 @@ export class EngineCollectivePlansComponent {
         };
       });
     if (!page || page.offset) return drafts;
-    const approved = this.ready()
-      .filter((job) => publicationLane(job.publicationFormat) === this.lane())
+    const approved = this.deliveries()
+      .filter(
+        (job) =>
+          job.status === 'approved' &&
+          publicationLane(job.publicationFormat) === this.lane()
+      )
       .map((job) => ({
         entry: {
           draftId: 'delivery-' + job.id,
@@ -382,7 +483,7 @@ export class EngineCollectivePlansComponent {
         },
         waiting: false,
         state: 'ready',
-        date: dateFormat.format(new Date(job.scheduledAt)),
+        ...timing(job.scheduledAt),
         destination: calendarDestination(job.feedId),
         plan: -1
       }));
@@ -399,9 +500,16 @@ export class EngineCollectivePlansComponent {
   count(f: string) {
     return this.cards().filter((c) => this.matches(f, c)).length;
   }
-  readonly visible = computed(() =>
-    this.cards().filter((c) => this.matches(this.filter(), c))
-  );
+  readonly visible = computed(() => {
+    const rows = this.cards().filter((c) => this.matches(this.filter(), c));
+    if (this.lane() !== 'individual') return rows;
+    return rows.sort(
+      (a, b) =>
+        Number(!a.at) - Number(!b.at) ||
+        Number(a.past) - Number(b.past) ||
+        (a.past ? b.instant - a.instant : a.instant - b.instant)
+    );
+  });
   open(id: string, plan: number) {
     this.index.set(Math.max(0, plan));
     this.selected.set(plan < 0 ? id : '');
@@ -493,15 +601,14 @@ export class EngineCollectivePlansComponent {
         this.failed.set(true);
         return;
       }
-      const ready = (state.deliveries ?? []).filter(
-        (job) =>
-          job.kind === 'sponsorship' &&
-          job.mode === 'mock' &&
-          job.status === 'approved'
+      const deliveries = (state.deliveries ?? []).filter(
+        (job) => job.kind === 'sponsorship' && job.mode === 'mock'
       );
       const active = new Set([
         ...state.queue.entries.map((entry) => entry.draftId),
-        ...ready.map((job) => 'delivery-' + job.id)
+        ...deliveries
+          .filter((job) => job.status === 'approved')
+          .map((job) => 'delivery-' + job.id)
       ]);
       this.removed = new Set(
         this.queue()?.offset === offset &&
@@ -513,7 +620,7 @@ export class EngineCollectivePlansComponent {
               .map((c) => c.entry.draftId)
           : []
       );
-      this.ready.set(ready);
+      this.deliveries.set(deliveries);
       this.queue.set(state.queue);
     } catch {
       this.queue.set(null);
