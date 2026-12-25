@@ -6,6 +6,30 @@ import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
 const path = '/admin/fundraiser/engine-room';
 const inspectorSelector = '[data-og7="engine-detail"]';
 
+for (const width of [390, 1440]) {
+  test(`turbine panels share Calendar AI geometry at ${width}`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await engineRoomFixture(page);
+    await page.goto(path + '?engine=calendar');
+    const panel = page.locator(inspectorSelector);
+    const choice = panel.locator('[data-og7="engine-inspection-choice"]');
+    await expect(choice).toBeVisible();
+    const frame = await panel.boundingBox();
+    expect(frame?.width).toBeGreaterThan(width === 390 ? 330 : 1100);
+    for (const lane of ['groups', 'publications', 'validation', 'calendar']) {
+      await choice.selectOption(lane);
+      await expect(choice).toHaveValue(lane);
+      await expect.poll(() => panel.boundingBox()).toEqual(frame);
+      await expect
+        .poll(() =>
+          panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+        )
+        .toBe(true);
+    }
+  });
+}
 test('Regroupements opens only matching Calendar AI obligations without submitting a decision', async ({
   page
 }) => {

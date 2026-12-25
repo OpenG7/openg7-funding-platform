@@ -541,7 +541,7 @@ summary {
   z-index: 90;
   inset-block: 5rem 1rem;
   inset-inline-end: 1rem;
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(78rem, calc(100vw - 2rem));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 1rem;
@@ -552,17 +552,12 @@ summary {
   box-shadow: 0 15px 60px #0009;
 }
 @media (min-width: 48rem) {
-  .engine-detail:has(> openg7-admin-publication-chain) {
-    width: min(78rem, calc(100vw - 2rem));
-  }
-  .engine-detail:has(> openg7-admin-publication-chain) .inspection-choice {
+  .engine-detail .inspection-choice {
     display: flex;
     align-items: center;
     margin-bottom: 0;
   }
-  .engine-detail:has(> openg7-admin-publication-chain)
-    .inspection-choice
-    select {
+  .engine-detail .inspection-choice select {
     width: min(24rem, 60%);
   }
 }
