@@ -590,8 +590,9 @@ Le lanceur vérifie les labels du projet, retire uniquement ses conteneurs et r�
 puis vérifie leur disparition avant de libérer la session.
 Les volumes Docker du projet conservent les bases Funding et Preflight et les
 médias. Relancer `yarn 6` pour reprendre la simulation à la même adresse.
-**`yarn 6 --reset` efface les données de simulation de ce projet**, puis repart
-sur des bases vides. Réserver cette commande aux essais à recommencer.
+**`yarn 6:reset` efface les bases Funding et Preflight et les médias de la
+sandbox locale**, puis la relance à neuf. Ce raccourci appelle `yarn 6 --reset`
+sans créer de sauvegarde. Réserver cette commande aux essais à recommencer.
 
 Le suivi local est enregistré sous `.local/admin-sandbox/sessions/`, sans
 identifiants d'accès. Le fichier local sous `.local/admin-sandbox/` contient les

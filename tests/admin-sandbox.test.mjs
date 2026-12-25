@@ -379,6 +379,7 @@ test('yarn 6 selects Cohere for interactive work and isolates verification, clea
   const manifest = JSON.parse(
     await readFile(join(root, 'package.json'), 'utf8')
   );
+  assert.equal(manifest.scripts['6:reset'], 'yarn 6 --reset');
   const command = manifest.scripts['6'].split(' ');
   assert.deepEqual(command.slice(0, 7), [
     'node',
