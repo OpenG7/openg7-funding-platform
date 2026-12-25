@@ -65,7 +65,13 @@ function parseCommand(
           'requestId',
           'confirmed',
           ...(action === 'calendar' && body.authorizeSandboxDispatch === true
-            ? ['authorizeSandboxDispatch']
+            ? [
+                'authorizeSandboxDispatch',
+                ...(body.sandboxCollective === 'solo' ||
+                body.sandboxCollective === 'solo24h'
+                  ? ['sandboxCollective']
+                  : [])
+              ]
             : [])
         ]
       : [

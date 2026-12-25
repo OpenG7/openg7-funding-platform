@@ -19,6 +19,7 @@ import {
   type CalendarSourceBasis
 } from '../preflight/calendar-basis.js';
 
+import { soloAuthorized } from './sandbox-collective.js';
 import { canonicalPublicationAccount } from './account-reservations.js';
 import {
   lockPreparationAccount,
@@ -322,6 +323,18 @@ export async function prepare(
           (candidate.calendar_at?.toISOString() === date &&
             candidate.calendar_batch_id === batch.id)
       );
+      const lone =
+        dateCandidates.length === 1 && !memberFacts.length
+          ? dateCandidates[0]
+          : undefined;
+      if (
+        feed.mode === 'mock' &&
+        lone?.publication_format === 'collective_text' &&
+        lone.minimum_participants === 2 &&
+        lone.calendar_batch_id === batch.id &&
+        (await soloAuthorized(db, batch.id, lone.obligation_id, feed.id))
+      )
+        participantMinima.set(lone.id, 1);
       const requiredParticipants = (
         retained: readonly { id: string }[],
         multiImage: boolean

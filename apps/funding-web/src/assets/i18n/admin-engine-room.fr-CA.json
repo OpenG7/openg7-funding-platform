@@ -210,7 +210,7 @@
         "receipt": "Reçu simulé",
         "view": "Voir la prestation"
       },
-      "groupMinimum": "Minimum requis · {{count}} commanditaires"
+      "groupMinimum": "Objectif · {{count}} commanditaires"
     },
     "openPreparation": "Ouvrir la préparation",
     "dossier": {
@@ -1189,6 +1189,12 @@
   },
   "assembly": {
     "optimizer": {
+      "objective": "{{count}} commanditaire(s) · objectif de 2",
+      "soloStep": "Diffusion solo",
+      "soloAllowed": "Diffusion solo autorisée à l’échéance",
+      "rolloverPending": "Report autorisé sous 24 h",
+      "rolloverClosed": "Nouvel horaire à autoriser",
+
       "hideResult": "Replier",
       "transmit": "Transmission à Calendrier AI…",
       "waitingReply": "En attente de Calendrier AI…",

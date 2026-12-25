@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type {
   CalendarAiConfirmRequest,
   PublicationFeed
@@ -52,7 +54,14 @@ export async function confirmCalendarReservation(
   tenantId: string,
   input: CalendarAiConfirmRequest,
   actor: string,
-  feeds: Feeds
+  feeds: Feeds,
+  renewal?: {
+    previous: string;
+    originalDate: string;
+    digest: string;
+    until: string;
+    provider: string | null;
+  }
 ): Promise<void> {
   const requestHash = workshopDigest(input);
   const replay = async (db: Pick<PoolClient, 'query'>): Promise<boolean> => {
@@ -179,6 +188,38 @@ export async function confirmCalendarReservation(
       ).rows[0];
       requireWorkshop(promise, 'CALENDAR_SOURCE_OBSOLETE');
       const format = promise.publication_format ?? 'collective_text';
+      if (input.sandboxCollective) {
+        requireWorkshop(
+          input.authorizeSandboxDispatch === true &&
+            format === 'collective_text' &&
+            source.destinations.some(
+              (d) =>
+                d.obligationId === input.obligationId &&
+                'minimumParticipants' in d &&
+                d.minimumParticipants === 2
+            ),
+          'CALENDAR_SOURCE_OBSOLETE'
+        );
+      }
+      if (renewal) {
+        requireWorkshop(
+          input.sandboxCollective === 'solo' &&
+            predecessor?.request_id === renewal.previous &&
+            Date.parse(option.startsAt) <= Date.parse(renewal.until) &&
+            (calendarProvenance(job).provider ?? null) === renewal.provider &&
+            [false, true].some(
+              (before) =>
+                sandboxDispatchDigest(
+                  source,
+                  input.obligationId,
+                  feed,
+                  renewal.originalDate,
+                  before
+                ) === renewal.digest
+            ),
+          'CALENDAR_SOURCE_OBSOLETE'
+        );
+      }
       const capability = publicationFormatCapability(
         channel as 'facebook' | 'linkedin',
         format
@@ -370,7 +411,19 @@ export async function confirmCalendarReservation(
           slotId,
           batchId,
           actor,
-          JSON.stringify(calendarProvenance(job)),
+          JSON.stringify({
+            ...calendarProvenance(job),
+            ...(input.sandboxCollective && {
+              solo: true,
+              ...(input.sandboxCollective === 'solo24h' && {
+                soloUntil: new Date(
+                  Date.parse(option.startsAt) + 86400000
+                ).toISOString(),
+                soloReplanId: randomUUID(),
+                soloConfirmId: randomUUID()
+              })
+            })
+          }),
           predecessor?.request_id ?? null,
           dispatch
         ]
@@ -390,6 +443,8 @@ export async function confirmCalendarReservation(
           JSON.stringify({
             requestId: input.requestId,
             sandboxDispatch: !!dispatch,
+            sandboxCollective: input.sandboxCollective,
+            automaticReplacement: !!renewal,
             replacesRequestId: predecessor?.request_id ?? null,
             obligationId: input.obligationId,
             slotId,

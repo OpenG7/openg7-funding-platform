@@ -224,6 +224,10 @@ export interface PublicationPreparationEntry {
   /** Private simulation preview. A previous reservation does not authorize a new slot. */
   readonly simulation?: {
     readonly text?: string;
+    readonly collective?: {
+      readonly participants: number;
+      readonly rolloverUntil: string | null;
+    };
     readonly reservedAt: string | null;
     readonly cohereSlot?: true;
     readonly obligationId?: string;

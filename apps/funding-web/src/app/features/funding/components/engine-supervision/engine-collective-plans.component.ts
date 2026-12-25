@@ -154,7 +154,14 @@ export class EngineCollectivePlansComponent {
       ['editorial', !!card.entry.simulation?.text || authorized],
       ['calendar', authorized || (!!card.at && !card.past && card.reserved)],
       ...(this.lane() === 'collective'
-        ? [['grouping', !!job?.batchId && job.sponsors.length >= 2] as const]
+        ? [
+            [
+              authorized && job?.sponsors.length === 1
+                ? 'soloStep'
+                : 'grouping',
+              !!job?.batchId && (authorized || job.sponsors.length >= 2)
+            ] as const
+          ]
         : []),
       ['dispatch', sent],
       ['receipt', sent && !!job?.publishedAt]
@@ -318,7 +325,11 @@ export class EngineCollectivePlansComponent {
         entry: {
           draftId: 'delivery-' + job.id,
           name: job.sponsors.map((sponsor) => sponsor.name).join(', '),
-          simulation: { text: job.message, obligationId: undefined }
+          simulation: {
+            text: job.message,
+            obligationId: undefined,
+            collective: undefined
+          }
         },
         waiting: false,
         state:
@@ -420,8 +431,11 @@ export class EngineCollectivePlansComponent {
         : [];
     });
   });
-  t(key: string) {
-    return this.i18n.t('admin.engineRoom.cockpit.assembly.optimizer.' + key);
+  t(key: string, params?: Record<string, unknown>) {
+    return this.i18n.t(
+      'admin.engineRoom.cockpit.assembly.optimizer.' + key,
+      params
+    );
   }
   async read(offset = 0) {
     if (

@@ -323,6 +323,19 @@ Les onglets partagent une connexion `LISTEN` par processus API.
 Les notifications et les réponses HTTP d’écriture réussies sont regroupées
 sur 100 ms. Le flux accepte 32 connexions simultanées par processus.
 
+Pour un nouveau texte collectif simulé, le propriétaire peut décocher la
+diffusion solo ou le report avant de confirmer les créneaux. L’objectif reste
+deux commanditaires. La turbine ferme le groupe quinze secondes avant l’heure
+prévue pour vérifier les autorisations. Elle conserve le texte approuvé du
+seul commanditaire si personne ne rejoint la réservation. La diffusion garde
+son horaire et son format collectif. La carte indique le nombre de participants.
+
+En cas d’expiration sans envoi créé, le report autorisé demande à Calendrier AI
+un seul remplacement dans les 24 heures suivant l’heure initiale, sous réserve
+des échéances de la prestation. Une modification du contenu, du compte ou du
+fournisseur empêche la nouvelle confirmation automatique. Une ancienne
+réservation sans cette délégation demande une nouvelle décision du propriétaire.
+
 Même sans navigateur, le signal interne `dispatch` réveille le moteur après
 validation en base des réservations, des réglages du moteur ou des brouillons
 et autorisations simulés. Le moteur programme le prochain créneau ou essai

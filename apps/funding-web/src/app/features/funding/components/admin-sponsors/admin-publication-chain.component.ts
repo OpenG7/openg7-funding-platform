@@ -112,6 +112,13 @@ export class AdminPublicationChainComponent {
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly hasCollectiveProposal = computed(() =>
+    this.proposals().some(
+      (item) => item.slot.publicationFormat === 'collective_text'
+    )
+  );
+  readonly solo = signal(true);
+  readonly rollover = signal(true);
   readonly sandboxDispatch = computed(
     () => !!this.sandboxProvider() && this.admin.identity()?.role === 'owner'
   );
@@ -546,7 +553,8 @@ export class AdminPublicationChainComponent {
   private reviewSchedule(
     intent: CalendarIntent,
     selected: readonly Proposal[],
-    authorize: boolean
+    authorize: boolean,
+    fallback?: 'solo' | 'solo24h'
   ) {
     const entries = selected.map((item) => {
       const { slot } = item;
@@ -573,7 +581,8 @@ export class AdminPublicationChainComponent {
         return this.confirmation.confirm(this.t('dispatchMessage'), {
           title: this.t('dispatchTitle', { count }),
           acceptLabel: this.t('dispatchAccept'),
-          notice: this.t('dispatchNotice'),
+          notice:
+            this.t('dispatchNotice') + (fallback ? ' ' + this.t(fallback) : ''),
           entries
         });
       return this.confirmation.confirm(
@@ -630,7 +639,20 @@ export class AdminPublicationChainComponent {
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
     const authorize = intent === 'confirm' && this.sandboxDispatch();
-    const accepted = await this.reviewSchedule(intent, selected, authorize);
+    const fallback =
+      authorize &&
+      this.solo() &&
+      selected.some((item) => item.slot.publicationFormat === 'collective_text')
+        ? this.rollover()
+          ? ('solo24h' as const)
+          : ('solo' as const)
+        : undefined;
+    const accepted = await this.reviewSchedule(
+      intent,
+      selected,
+      authorize,
+      fallback
+    );
     if (
       !accepted ||
       !current() ||
@@ -669,6 +691,9 @@ export class AdminPublicationChainComponent {
             optionId: slot.id,
             planDigest: job.planDigest,
             ...(authorize ? { authorizeSandboxDispatch: true as const } : {}),
+            ...(fallback && slot.publicationFormat === 'collective_text'
+              ? { sandboxCollective: fallback }
+              : {}),
             requestId: crypto.randomUUID(),
             confirmed: true
           }

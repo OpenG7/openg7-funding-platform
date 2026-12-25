@@ -1,0 +1,21 @@
+export const environment = () => ({
+  FUNDING_SANDBOX_FLOW_ENABLED: 'true',
+  NODE_ENV: 'test',
+  OPENG7_E2E_ISOLATED: '1',
+  COMPOSE_PROJECT_NAME: 'og7-acceptance-aabb-ccdd',
+  DATABASE_URL: 'postgres://acceptance:synthetic@postgres:5432/acceptance',
+  STRIPE_API_HOST: 'stripe-stub',
+  STRIPE_API_PORT: '4242',
+  STRIPE_API_PROTOCOL: 'http',
+  STRIPE_SECRET_KEY: 'sk_test_synthetic',
+  STRIPE_SIMULATED_CHECKOUT_ENABLED: 'true',
+  SOCIAL_PUBLICATION_MODE: 'mock',
+  SOCIAL_PUBLICATION_MOCK_URL: 'http://stripe-stub:4242/__test__/social',
+  SMTP_HOST: 'stripe-stub',
+  SMTP_PORT: '1025',
+  FUNDING_CONTRIBUTION_SMS_MODE: 'mock',
+  FUNDING_CONTRIBUTION_SMS_MOCK_URL: 'http://stripe-stub:4242/__test__/sms',
+  PREFLIGHT_URL: 'http://127.0.0.1:3400',
+  PREFLIGHT_TOKEN_URL: 'http://127.0.0.1:3401/token',
+  PREFLIGHT_WORKSHOP_ENABLED: 'true'
+});

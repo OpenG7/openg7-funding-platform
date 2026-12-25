@@ -9,6 +9,7 @@ import type {
 import { publicationFormatCapability } from '../../../../packages/funding-core/src/index.js';
 import { loadSponsorshipCommitment } from '../sponsorship-commitments.repository.js';
 import { lockModerationDependencies } from '../moderation/repository.js';
+import { soloAuthorized } from '../publication-automation/sandbox-collective.js';
 import { assert } from '../publication-automation/policy.js';
 import type { Source } from '../publication-automation/sources.js';
 
@@ -76,7 +77,12 @@ async function currentObligations(db: Db, row: ObligationDelivery) {
       'FORMAT_COMMITMENT_MISMATCH'
     );
     assert(
-      ids.length >= (obligation.minimumParticipants ?? 1),
+      ids.length >= (obligation.minimumParticipants ?? 1) ||
+        (ids.length === 1 &&
+          obligation.minimumParticipants === 2 &&
+          obligation.format === 'collective_text' &&
+          bound === obligation.id &&
+          (await soloAuthorized(db, row.batch_id, bound, row.feed_id))),
       'COLLECTIVE_REQUIRES_MULTIPLE_SPONSORS'
     );
     selected.push({

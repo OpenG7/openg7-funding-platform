@@ -210,7 +210,7 @@
         "receipt": "Simulated receipt",
         "view": "View service"
       },
-      "groupMinimum": "At least {{count}} sponsors required"
+      "groupMinimum": "Target · {{count}} sponsors"
     },
     "openPreparation": "Open content preparation",
     "dossier": {
@@ -1189,6 +1189,12 @@
   },
   "assembly": {
     "optimizer": {
+      "objective": "{{count}} sponsor(s) · target of 2",
+      "soloStep": "Solo delivery",
+      "soloAllowed": "Solo delivery authorized at the scheduled time",
+      "rolloverPending": "Rescheduling allowed within 24 hours",
+      "rolloverClosed": "New time requires approval",
+
       "hideResult": "Collapse",
       "transmit": "Contacting AI Calendar…",
       "waitingReply": "Waiting for AI Calendar…",

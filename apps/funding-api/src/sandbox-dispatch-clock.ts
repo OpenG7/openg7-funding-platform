@@ -1,12 +1,19 @@
 import type { Pool } from 'pg';
 
+import {
+  assemblyLeadSeconds,
+  pendingSoloSql,
+  prepareClosingGroups
+} from './publication-automation/sandbox-collective.js';
+
 /** Hints only. All claims and authorization remain in the normal worker. */
 export function sandboxDispatchClock(
   pool: Pool,
   worker: {
     tick(): Promise<void>;
     heartbeat(): Promise<void>;
-  }
+  },
+  reconcile?: () => Promise<void>
 ) {
   let timer: NodeJS.Timeout | undefined;
   let running = false;
@@ -32,14 +39,26 @@ export function sandboxDispatchClock(
     pending = false;
     const start = new Date();
     try {
+      if (reconcile)
+        await prepareClosingGroups(pool).catch(() =>
+          console.warn('Collective preparation delayed.')
+        );
       await worker.tick();
+      if (reconcile)
+        await reconcile().catch(() =>
+          console.warn('Collective recovery delayed.')
+        );
       // Include deadlines crossed during this cycle. Never spin on blocked overdue rows.
       const result = await pool.query<{ due: Date | null }>(
         `
-        SELECT min(greatest(scheduled_at,next_attempt_at)) AS due
+        SELECT min(deadline) AS due FROM (
+        SELECT greatest(scheduled_at,next_attempt_at) AS deadline
         FROM publication_deliveries
         WHERE mode='mock' AND status='approved'
-          AND greatest(scheduled_at,next_attempt_at)>$1`,
+          AND greatest(scheduled_at,next_attempt_at)>$1
+        UNION ALL SELECT s.starts_at - interval '${assemblyLeadSeconds} seconds' ${pendingSoloSql}
+          AND s.starts_at - interval '${assemblyLeadSeconds} seconds'>$1
+        UNION ALL SELECT s.starts_at ${pendingSoloSql} AND s.starts_at>$1) deadlines`,
         [start]
       );
       const due = result.rows[0]?.due;

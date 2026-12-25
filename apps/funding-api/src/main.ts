@@ -92,6 +92,7 @@ import { createPublicHttpHandlers } from './http-composition/public-handlers.js'
 import { createAdminHttpHandlers } from './http-composition/admin-handlers.js';
 import { getPublicTransparencySummary } from './fund-transparency.repository.js';
 import { publicProjectionEvents } from './public-projection-events.js';
+import { recoverCollectives } from './preflight/sandbox-collective-recovery.js';
 import { sandboxDispatchClock } from './sandbox-dispatch-clock.js';
 import { createSandboxEvents } from './sandbox-events.js';
 import { sandboxFlowEnabled } from './sandbox-flow-config.js';
@@ -383,7 +384,16 @@ const adminPilotage =
     : null;
 const dispatchClock =
   isolatedSandbox && !isProduction && dbPool && publicationAutomation
-    ? sandboxDispatchClock(dbPool, publicationAutomation)
+    ? sandboxDispatchClock(dbPool, publicationAutomation, async () => {
+        if (
+          dbPool &&
+          preflightConfig.enabled &&
+          (await publicationAutomation.workerEnabled())
+        )
+          await recoverCollectives(dbPool, preflightConfig, (db) =>
+            publicationAutomation.feeds(db)
+          );
+      })
     : undefined;
 const backgroundWorkers = createApiBackgroundWorkers({
   hasDatabase,

@@ -91,6 +91,9 @@ export class PublicationAutomationService {
     };
     this.worker = new PublicationDeliveryWorker(this.context);
   }
+  async workerEnabled(): Promise<boolean> {
+    return (await this.workerSettings()).enabled;
+  }
   private async workerSettings(
     db: Db = this.pool,
     lock: '' | 'FOR SHARE' | 'FOR UPDATE' = ''

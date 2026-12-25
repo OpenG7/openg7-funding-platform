@@ -51,6 +51,23 @@
             }
           </div>
           <span class="badge">{{ t(card.state) }}</span>
+          @if (card.entry.simulation?.collective; as group) {
+            <small data-og7="collective-objective">{{
+              t('objective', { count: group.participants })
+            }}</small>
+            @if (group.participants === 1) {
+              <small>{{
+                t(
+                  card.past
+                    ? group.rolloverUntil &&
+                      group.rolloverUntil > (queue()?.evaluatedAt ?? '')
+                      ? 'rolloverPending'
+                      : 'rolloverClosed'
+                    : 'soloAllowed'
+                )
+              }}</small>
+            }
+          }
           @if (card.entry.simulation?.text; as text) {
             <details>
               <summary>{{ t('copy') }}</summary>
@@ -99,8 +116,25 @@
                 >{{ card.destination.account }} ·
                 {{ card.destination.platform }}</strong
               >
-              <small>{{ card.date || t('unscheduled') }}</small
-              ><span class="badge">{{ t(card.state) }}</span></span
+              <small>{{ card.date || t('unscheduled') }}</small>
+              @if (card.entry.simulation?.collective; as group) {
+                <small data-og7="collective-objective">{{
+                  t('objective', { count: group.participants })
+                }}</small>
+                @if (group.participants === 1) {
+                  <small>{{
+                    t(
+                      card.past
+                        ? group.rolloverUntil &&
+                          group.rolloverUntil > page.evaluatedAt
+                          ? 'rolloverPending'
+                          : 'rolloverClosed'
+                        : 'soloAllowed'
+                    )
+                  }}</small>
+                }
+              }
+              <span class="badge">{{ t(card.state) }}</span></span
             >
           </button>
         }
@@ -198,12 +232,20 @@
         @if (lane() === 'collective') {
           <div>
             <openg7-admin-icon name="sponsors" /><span
-              >{{ t(active.plan >= 0 ? 'suggested' : 'partners')
+              >{{
+                t(
+                  active.entry.simulation?.collective
+                    ? 'partners'
+                    : active.plan >= 0
+                      ? 'suggested'
+                      : 'partners'
+                )
               }}<strong
                 >{{
-                  active.plan >= 0
-                    ? plans()[active.plan].members.length
-                    : active.people.length
+                  active.entry.simulation?.collective?.participants ??
+                    (active.plan >= 0
+                      ? plans()[active.plan].members.length
+                      : active.people.length)
                 }}
                 @if (capacities().get(active.feedId); as capacity) {
                   {{ t('of') }} {{ capacity }}

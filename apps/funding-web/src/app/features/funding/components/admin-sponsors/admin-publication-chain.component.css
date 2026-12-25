@@ -125,6 +125,31 @@ button {
   padding-bottom: var(--gap);
   border-bottom: 1px solid #3c7685;
 }
+.collective-policy {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.75rem 0;
+  border: 1px solid #39798a;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  min-width: 0;
+}
+.collective-policy legend {
+  color: #85e9f7;
+  font-weight: 700;
+}
+.collective-policy label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+}
+.collective-policy input {
+  accent-color: #70f5ae;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
 .heading > div {
   flex: 1 1 14rem;
   min-width: 0;

@@ -44,6 +44,9 @@ export const PREPARATION_QUEUE_PAGE_SIZE = 200;
 interface QueueRow extends Source {
   reserved_at: Date | null;
   cohere_slot: boolean | null;
+  solo_authorized?: boolean;
+  solo_until?: Date | null;
+  reserved_count?: number;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
   minimum_participants: number;
   name: string;
@@ -118,7 +121,9 @@ function queueEntry(
       !row.batch_all_eligible ||
       row.batch_sources.length > (row.batch_capacity ?? 0) ||
       new Set(row.batch_sources.map((source) => source.contributionId)).size <
-        (row.minimum_participants ?? 1) ||
+        (row.solo_authorized && row.reserved_count === 1
+          ? 1
+          : (row.minimum_participants ?? 1)) ||
       missingPublicationRecognitionSources(
         row.delivery_message!,
         row.batch_sources
@@ -253,7 +258,7 @@ export async function preparationQueue(
         SELECT d.id,d.contribution_id,d.obligation_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
            ${preparationFormatSql()} AS publication_format,
            ${preparationMinimumParticipantsSql()} AS minimum_participants,
-           calendar.reserved_at,calendar.cohere_slot,
+           calendar.reserved_at,calendar.cohere_slot,calendar.solo_authorized,calendar.solo_until,calendar.reserved_count,
            COALESCE(c.sponsor_company_name,'') AS name,d.created_at,d.created_at::text AS created_at_key,d.scheduled_at,d.batch_id,d.slot_id,d.status,
            delivery.id AS delivery_id,delivery.status AS delivery_status,delivery.message AS delivery_message,
            b.capacity AS batch_capacity,${batchSourcesSql('d.batch_id')} AS batch_sources,
@@ -267,6 +272,11 @@ export async function preparationQueue(
          JOIN publication_feeds feed ON feed.id=d.feed_target||':'||d.channel
          LEFT JOIN LATERAL (
            SELECT slot.starts_at AS reserved_at,
+             reservation.sandbox_dispatch_digest IS NOT NULL AND reservation.provenance @> '{"solo":true}'::jsonb AS solo_authorized,
+             (reservation.provenance->>'soloUntil')::timestamptz AS solo_until,
+             (SELECT count(DISTINCT other.contribution_id)::int FROM calendar_ai_reservations other
+               WHERE other.batch_id=reservation.batch_id AND NOT EXISTS(SELECT 1 FROM calendar_ai_reservations newer
+                 WHERE newer.replaces_request_id=other.request_id)) AS reserved_count,
              reservation.provenance @> '{"provider":"cohere","simulated":false}'::jsonb AS cohere_slot
            FROM calendar_ai_reservations reservation JOIN publication_slots slot ON slot.id=reservation.slot_id
            WHERE reservation.obligation_id=d.obligation_id AND reservation.contribution_id=d.contribution_id AND slot.status<>'cancelled'
@@ -326,6 +336,12 @@ export async function preparationQueue(
             ? {
                 ...entry,
                 simulation: {
+                  ...(row.solo_authorized && {
+                    collective: {
+                      participants: row.reserved_count ?? 1,
+                      rolloverUntil: row.solo_until?.toISOString() ?? null
+                    }
+                  }),
                   ...(row.cohere_slot && { cohereSlot: true as const }),
                   reservedAt: row.reserved_at?.toISOString() ?? null,
                   obligationId: row.obligation_id,
