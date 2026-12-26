@@ -72,3 +72,22 @@ avec les références, dates de paiement disponibles et montants individuels des
 autres dossiers du groupe actif. Aucun cumul de devises. Les pièces comptables
 restent dans leurs parcours existants. L’expiration du lien ferme les vues
 privées supplémentaires. Le navigateur ne persiste aucune liste d’organisations.
+
+## Anciens dossiers et reprise de la pile
+
+Sur `feat/sponsor-organization-link`, ouvrir « Rattacher une ancienne commandite »,
+vérifier la référence et le groupe cible puis confirmer. Seuls les dossiers
+non rattachés de la même adresse vérifiée sont proposés. On peut annuler avant
+confirmation. Le dossier source conserve sa fiche et ses droits. Aucune
+recopie de données ni migration de masse. Une boîte ayant changé d’adresse
+nécessite un examen séparé de la propriété. La délégation à plusieurs personnes
+et le détachement en libre-service restent hors de cette première version.
+
+Pour reprendre dans une copie propre, exécuter `git fetch origin`, puis
+`git switch feat/sponsor-organization-link`. Les cinq branches s’empilent dans
+l’ordre des sections ci-dessus. Avant livraison, vérifier la configuration de
+la file courriel et du domaine public, les droits du rôle SQL et la migration 087.
+Pour la recette, utiliser SMTP capturé et des adresses fictives. Après la
+compilation Angular de production, exécuter `yarn exec playwright test --config tests/playwright-followup-ui.config.mjs`.
+La preuve navigateur intercepte l’API. Compléter avec la recette PostgreSQL
+décrite plus haut, qui teste la file de courriel, les accès et les droits.

@@ -28,6 +28,8 @@ BEGIN
     OR EXISTS(SELECT 1 FROM sponsor_media_workspace_commands WHERE contribution_id=ANY(contribution_ids))
     OR EXISTS(SELECT 1 FROM sponsor_media_batch_plans WHERE contribution_id=ANY(contribution_ids))
     OR EXISTS(SELECT 1 FROM sponsor_media_analysis_runs WHERE contribution_id=ANY(contribution_ids))
+    OR EXISTS(SELECT 1 FROM sponsor_organization_access WHERE contribution_id=ANY(contribution_ids))
+    OR EXISTS(SELECT 1 FROM sponsor_organization_contributions WHERE contribution_id=ANY(contribution_ids))
     OR EXISTS(SELECT 1 FROM sponsor_media_analysis_requests WHERE contribution_id=ANY(contribution_ids)) THEN
     RAISE EXCEPTION 'Acceptance fixtures now preserve commercial and image-use history; start a fresh disposable acceptance stack instead of reseeding these records';
   END IF;

@@ -46,15 +46,25 @@ export class SponsorshipOrganizationComponent {
   readonly current = computed(() =>
     this.workspace()?.dossiers.find((d) => d.id === this.workspace()?.currentId)
   );
-  readonly choices = computed(() => {
-    const current = this.current();
-    return (this.workspace()?.dossiers ?? []).filter(
-      (d) =>
-        d.details &&
-        (!current?.organizationId ||
-          d.organizationId === current.organizationId)
-    );
-  });
+  readonly choices = computed(() =>
+    (this.workspace()?.dossiers ?? []).filter((d) =>
+      this.linked()
+        ? d.organizationId === this.linked() &&
+          (!!d.details || d.id !== this.current()?.id)
+        : !!d.details
+    )
+  );
+  readonly unlinked = computed(
+    () =>
+      this.workspace()?.dossiers.filter(
+        (d) => !d.organizationId && (d.reference || d.details)
+      ) ?? []
+  );
+  readonly groupName = computed(
+    () =>
+      this.choices().find((d) => d.details)?.details?.companyName ??
+      this.current()?.reference
+  );
   readonly linked = computed(() => this.current()?.organizationId);
   readonly history = computed(
     () =>

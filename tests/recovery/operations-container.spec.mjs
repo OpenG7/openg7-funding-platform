@@ -100,10 +100,14 @@ test('operations overlay delivers signed incidents without HTTP API, survives re
     await eventually(async () =>
       expect((await (await get('/state')).json()).events).toHaveLength(1)
     );
-    const alert = (
-      await source.pool.query('SELECT id,delivered_at FROM operations_alerts')
-    ).rows[0];
-    expect(alert.delivered_at).toBeTruthy();
+    // Receiver acceptance precedes the worker's database acknowledgement.
+    const alert = await eventually(async () => {
+      const result = await source.pool.query(
+        "SELECT id,delivered_at FROM operations_alerts WHERE incident_key='stripe:evt_worker_fixture'"
+      );
+      expect(result.rows[0]?.delivered_at).toBeTruthy();
+      return result.rows[0];
+    });
     expect((await (await get('/state')).json()).valid).toBe(true);
     await compose(['restart', 'operations']);
     address = await compose(['port', 'operations', '9011']);

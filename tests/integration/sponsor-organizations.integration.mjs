@@ -139,6 +139,19 @@ test(
       ).rowCount,
       2
     );
+    const historical = await seed(pool, payer, 'Ancien dossier');
+    await assert.rejects(link(historical.id), { status: 409 });
+    const added = await organizationWorkspace(pool, {
+      action: 'link',
+      token,
+      sourceId: historical.id,
+      confirmed: true,
+      expectedOrganizationId: first.dossiers[0].organizationId
+    });
+    assert.equal(
+      added.dossiers.find((item) => item.id === historical.id).organizationId,
+      first.dossiers[0].organizationId
+    );
     const second = await seed(pool, payer, 'Other organization');
     await organizationWorkspace(pool, {
       action: 'link',

@@ -82,6 +82,9 @@
     "prev": "Précédentes",
     "next": "Suivantes",
     "close": "Fermer",
-    "history": "Autres commandites de cette organisation"
+    "history": "Autres commandites de cette organisation",
+    "older": "Rattacher une ancienne commandite",
+    "attach": "Choisir ce dossier",
+    "attachConfirm": "Rattacher « {{source}} » à « {{name}} » ? Ce lien permanent ne modifiera ni le paiement ni les publications."
   }
 }

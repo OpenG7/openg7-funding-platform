@@ -82,6 +82,9 @@
     "prev": "Previous",
     "next": "Next",
     "close": "Close",
-    "history": "Other sponsorships for this organization"
+    "history": "Other sponsorships for this organization",
+    "older": "Link a past sponsorship",
+    "attach": "Choose this sponsorship",
+    "attachConfirm": "Link “{{source}}” to “{{name}}”? This permanent link will not change payment or publications."
   }
 }
