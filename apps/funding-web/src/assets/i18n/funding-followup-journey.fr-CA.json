@@ -55,5 +55,23 @@
   "askCorrection": "Demander une correction",
   "saveAlt": "Enregistrer la description",
   "organized": "Image mise à jour. La publication exige une autorisation distincte.",
-  "organizationConflict": "Modification refusée. Vérifiez l’état de l’image et le logo existant."
+  "organizationConflict": "Modification refusée. Vérifiez l’état de l’image et le logo existant.",
+  "returning": {
+    "title": "Déjà commanditaire ? Retrouver mon organisation",
+    "linked": "Mon organisation et mes commandites",
+    "explain": "Recevez un lien privé à l’adresse de paiement pour retrouver vos commandites. Vous choisissez les dossiers à rattacher.",
+    "request": "Recevoir mon lien privé",
+    "sent": "Consultez votre courriel de paiement. Le lien est valable 20 minutes. Si vous avez déjà reçu un lien, utilisez le plus récent.",
+    "loading": "Un instant…",
+    "error": "Accès indisponible ou expiré. Rouvrez votre suivi et demandez un nouveau lien.",
+    "empty": "Aucune fiche à reprendre pour cette adresse. Présentez votre organisation dans la section ci-dessous.",
+    "choose": "Choisissez la fiche de votre organisation. Pour une autre organisation, remplissez les champs ci-dessous.",
+    "select": "Utiliser cette organisation",
+    "create": "Conserver cette fiche",
+    "confirm": "Rattacher cette commandite à « {{name}} » ? Ce lien est permanent. Aucun renseignement ne sera publié.",
+    "link": "Confirmer le rattachement",
+    "cancel": "Annuler",
+    "ready": "Le préremplissage ajoute seulement les renseignements manquants au brouillon privé de cette commandite. Vérifiez-les avant de soumettre.",
+    "fill": "Préremplir les champs vides"
+  }
 }

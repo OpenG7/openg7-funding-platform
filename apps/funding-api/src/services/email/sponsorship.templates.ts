@@ -274,12 +274,20 @@ export const renderSponsorshipAccessEmail = (
   input: SponsorshipAccessEmailInput
 ): RenderedEmail => {
   const english = input.locale === 'en';
-  const subject = english
-    ? 'Your OpenG7 sponsorship access link'
-    : 'Votre lien de suivi de commandite OpenG7';
-  const intro = english
-    ? 'Use this private link to resume your sponsorship. Your saved information and draft are preserved.'
-    : 'Utilisez ce lien privé pour reprendre votre commandite. Vos informations et votre brouillon sauvegardés sont conservés.';
+  const subject = input.organization
+    ? english
+      ? 'Access your OpenG7 organizations'
+      : 'Retrouver mes organisations OpenG7'
+    : english
+      ? 'Your OpenG7 sponsorship access link'
+      : 'Votre lien de suivi de commandite OpenG7';
+  const intro = input.organization
+    ? english
+      ? 'This private link gives access for 20 minutes to eligible sponsorships paid with this email address. You choose which ones to link.'
+      : 'Ce lien privé donne accès pendant 20 minutes aux commandites admissibles associées à cette adresse de paiement. Vous choisissez les dossiers à rattacher.'
+    : english
+      ? 'Use this private link to resume your sponsorship. Your saved information and draft are preserved.'
+      : 'Utilisez ce lien privé pour reprendre votre commandite. Vos informations et votre brouillon sauvegardés sont conservés.';
   const ignore = english
     ? 'If you did not request this email, you can ignore it. Do not share this link.'
     : 'Si vous n’avez pas demandé ce courriel, vous pouvez l’ignorer. Ne partagez pas ce lien.';

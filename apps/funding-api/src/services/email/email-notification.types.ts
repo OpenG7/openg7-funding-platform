@@ -134,6 +134,7 @@ export interface RenderedEmail {
 }
 
 export interface SponsorshipAccessEmailInput {
+  organization?: boolean;
   to: string;
   url: string;
   reference: string | null;

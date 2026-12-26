@@ -55,5 +55,23 @@
   "askCorrection": "Request a correction",
   "saveAlt": "Save description",
   "organized": "Image updated. Publication requires separate approval.",
-  "organizationConflict": "Change declined. Check the image status and existing logo."
+  "organizationConflict": "Change declined. Check the image status and existing logo.",
+  "returning": {
+    "title": "Sponsored before? Find my organization",
+    "linked": "My organization and sponsorships",
+    "explain": "Receive a private link at your payment email address to find your sponsorships. You choose which ones to link.",
+    "request": "Email my private link",
+    "sent": "Check your payment email. The link is valid for 20 minutes. If you already received one, use the latest link.",
+    "loading": "One moment…",
+    "error": "Access is unavailable or expired. Reopen your sponsorship and request a new link.",
+    "empty": "No saved profile for this email. Introduce your organization below.",
+    "choose": "Choose your organization’s profile. For another organization, fill in the fields below.",
+    "select": "Use this organization",
+    "create": "Save this profile",
+    "confirm": "Link this sponsorship to “{{name}}”? This link is permanent. Nothing will be published.",
+    "link": "Confirm link",
+    "cancel": "Cancel",
+    "ready": "Prefill adds only missing information to this sponsorship’s private draft. Review it before submitting.",
+    "fill": "Fill empty fields"
+  }
 }
