@@ -57,6 +57,16 @@ for (const locale of [
       await expect(type).toHaveAttribute('aria-pressed', 'true');
       const amount = form.locator('#custom-contribution');
       await amount.fill(contribution === 'sponsorship' ? '50' : '25');
+      // Finish amount normalization and the offer refresh before clicking consent.
+      await amount.blur();
+      if (contribution === 'sponsorship') {
+        await expect(
+          form.locator('[data-og7="sponsorship-offer-status"]')
+        ).toHaveAttribute('aria-busy', 'false');
+        await expect(
+          form.locator('[data-og7="offer-acceptance"]')
+        ).toBeVisible();
+      }
       await form.getByRole('checkbox', { name: locale.displayName }).check();
       const name = form.locator('#public-display-name');
       await name.fill('Synthetic public contributor');
