@@ -190,3 +190,18 @@ button.proof {
   padding-block: 1rem;
   border-top: 1px solid var(--card-border);
 }
+
+.linked-history div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border-color);
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.linked-history time {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+}

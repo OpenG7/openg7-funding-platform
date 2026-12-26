@@ -111,6 +111,7 @@
       </section>
       <div class="followup-workspace">
         <openg7-sponsorship-followup-form
+          #privateForm
           [followup]="current"
           [token]="token()"
           [refreshKey]="mediaRefresh()"
@@ -160,7 +161,10 @@
             </button>
           </div>
         </openg7-sponsorship-followup-form>
-        <openg7-sponsorship-followup-status [followup]="current" />
+        <openg7-sponsorship-followup-status
+          [history]="privateForm.profile()?.history() ?? []"
+          [followup]="current"
+        />
       </div>
       <p class="privacy">
         <svg viewBox="0 0 24 24" aria-hidden="true">

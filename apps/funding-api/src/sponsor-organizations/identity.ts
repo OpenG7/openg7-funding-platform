@@ -21,6 +21,7 @@ interface Access {
   id: string;
   email: string;
   messageId: string;
+  expiresAt: Date;
 }
 export async function verifiedAccess(
   db: PoolClient,
@@ -29,7 +30,7 @@ export async function verifiedAccess(
   requireOrganization(isValidFollowupToken(token));
   const access = (
     await db.query<Access>(
-      `SELECT c.id,e.recipient_email AS email,e.id AS "messageId"
+      `SELECT c.id,t.expires_at AS "expiresAt",e.recipient_email AS email,e.id AS "messageId"
  FROM sponsorship_access_tokens t JOIN sponsor_organization_access v ON v.email_message_id=t.email_message_id AND v.contribution_id=t.contribution_id
  JOIN email_messages e ON e.id=v.email_message_id
  JOIN fund_contributions c ON c.id=v.contribution_id
@@ -48,7 +49,7 @@ async function dossiers(db: PoolClient, access: Access) {
   const rows = (
     await db.query<SponsorOrganizationDossier>(
       `SELECT c.id,l.organization_id AS "organizationId", c.public_reference AS reference,
- coalesce(c.paid_at,c.created_at) AS "paidAt",c.amount_cents AS "amountMinor",c.currency,
+ c.paid_at AS "paidAt",c.amount_cents AS "amountMinor",c.currency,
  CASE WHEN c.sponsor_details_submitted_at IS NOT NULL AND nullif(btrim(c.sponsor_company_name),'') IS NOT NULL
  THEN json_build_object('companyName',c.sponsor_company_name,'contactName',coalesce(c.sponsor_contact_name,''),
  'contactEmail',coalesce(c.sponsor_contact_email,''),'websiteUrl',coalesce(c.sponsor_website_url,''),'message',coalesce(c.sponsor_message,'')) END AS details
@@ -130,6 +131,10 @@ export function organizationWorkspace(
       );
       await link(db, access, command.sourceId, command.expectedOrganizationId);
     }
-    return { currentId: access.id, dossiers: await dossiers(db, access) };
+    return {
+      expiresAt: access.expiresAt.toISOString(),
+      currentId: access.id,
+      dossiers: await dossiers(db, access)
+    };
   });
 }

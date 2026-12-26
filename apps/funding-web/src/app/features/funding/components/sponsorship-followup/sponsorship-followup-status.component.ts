@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   publicSponsorshipObligations,
+  type SponsorOrganizationDossier,
   type SponsorshipFollowupResponse
 } from '@openg7/funding-core';
 
@@ -34,6 +35,18 @@ import { SponsorshipOfferSummaryComponent } from '../sponsorship-offer-summary/s
   ]
 })
 export class SponsorshipFollowupStatusComponent {
+  readonly history = input<readonly SponsorOrganizationDossier[]>([]);
+  historyAmount(item: SponsorOrganizationDossier) {
+    const formatter = new Intl.NumberFormat(this.i18n.currentLanguage(), {
+      style: 'currency',
+      currencyDisplay: 'code',
+      currency: item.currency
+    });
+    return formatter.format(
+      item.amountMinor /
+        10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2)
+    );
+  }
   readonly evidenceUrl = publicHttpsUrl;
   evidenceAnchor(id: string): string {
     return 'sponsorship-evidence-' + id;
