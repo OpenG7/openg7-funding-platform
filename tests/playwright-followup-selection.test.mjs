@@ -10,6 +10,7 @@ test('follow-up fixtures run once in isolation while persisted journeys remain i
     'sponsorship-moderation-followup.spec.ts',
     'sponsor-media-upload-feedback.spec.ts',
     'sponsor-media-usage.ui.ts',
+    'sponsor-organizations.ui.ts',
     'sponsorship-offer.ui.ts'
   ]);
   const followup = discover('tests/playwright-followup-ui.config.mjs');
