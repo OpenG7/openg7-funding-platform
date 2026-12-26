@@ -52,6 +52,7 @@ export async function confirmAcceptanceMediaUsage(
       page.locator('[data-og7="followup-media-consent"]')
     ).toHaveAttribute('aria-busy', 'false');
   };
+  await card.locator('[data-og7="media-description-editor"] > summary').click();
   await card
     .locator('[data-og7="media-description"] input')
     .fill(metadata.description);

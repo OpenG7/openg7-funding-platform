@@ -225,8 +225,11 @@ export class MediaReviewAnalysis {
     );
     if (draft) {
       this.c.edit(asset, {
-        altText: draft.altText ?? this.c.draft(asset).altText,
-        classification: draft.classification
+        altText: this.c.draft(asset).altText || draft.altText || '',
+        classification:
+          draft.classification === 'unknown'
+            ? this.c.draft(asset).classification
+            : draft.classification
       });
     }
   }

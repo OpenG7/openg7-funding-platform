@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { withCohereQueue } from '../../dist/apps/funding-api/src/sponsor-media-analysis/cohere-queue.js';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 import { getSponsorMediaUsageTerms } from '../../dist/packages/funding-core/src/index.js';
@@ -456,6 +461,77 @@ test(
           (await getSponsorMediaStorageRecord(pool, legacy.id)).usageAcceptance,
           undefined
         );
+      }
+    );
+    await t.test(
+      'authorized private image gets one suggestion across restarts without modifying its metadata',
+      async (t) => {
+        const bytes = await sharp({
+          create: { width: 32, height: 32, channels: 3, background: '#114411' }
+        })
+          .webp()
+          .toBuffer();
+        const request = await input();
+        request.checksumSha256 = createHash('sha256')
+          .update(bytes)
+          .digest('hex');
+        request.processedSizeBytes = bytes.length;
+        const created = await createSponsorMediaAsset(pool, request);
+        const root = await mkdtemp(join(tmpdir(), 'og7-alt-'));
+        t.after(() => rm(root, { recursive: true, force: true }));
+        const env = {
+          FUNDING_MEDIA_COHERE_KEY_FILE: join(root, 'key'),
+          FUNDING_MEDIA_COHERE_GRANTS_FILE: join(root, 'grants')
+        };
+        await writeFile(env.FUNDING_MEDIA_COHERE_KEY_FILE, 'synthetic');
+        const grant = {
+          cohereAltText: true,
+          locale: 'fr-CA',
+          contributionId: request.contributionId,
+          authorizationId: randomUUID(),
+          from: new Date(Date.now() - 60000).toISOString(),
+          until: new Date(Date.now() + 60000).toISOString()
+        };
+        let calls = 0;
+        t.mock.method(globalThis, 'fetch', async (url, options) => {
+          calls++;
+          assert.equal(url, 'https://api.cohere.com/v2/chat');
+          assert.ok(!options.body.includes(request.contributionId));
+          return Response.json({
+            finish_reason: 'COMPLETE',
+            message: { content: [{ type: 'text', text: 'Carré vert.' }] }
+          });
+        });
+        const tick = () =>
+          withCohereQueue(
+            { tick: async () => {} },
+            pool,
+            { readPrivateObject: async () => bytes },
+            env
+          ).tick();
+        await writeFile(env.FUNDING_MEDIA_COHERE_GRANTS_FILE, '[]');
+        await tick();
+        assert.equal(calls, 0);
+        await writeFile(
+          env.FUNDING_MEDIA_COHERE_GRANTS_FILE,
+          JSON.stringify([grant])
+        );
+        await tick();
+        await tick();
+        assert.equal(calls, 1);
+        const runs = (
+          await pool.query(
+            'SELECT state,error_code,snapshot FROM sponsor_media_analysis_runs r LEFT JOIN sponsor_media_analysis_suggestions s ON s.run_id=r.id WHERE asset_id=$1',
+            [request.id]
+          )
+        ).rows;
+        assert.equal(runs[0]?.state, 'succeeded', JSON.stringify(runs));
+        assert.equal(runs[0].snapshot.altText, 'Carré vert.');
+        const after = await getSponsorMediaStorageRecord(pool, request.id);
+        assert.equal(after.altText, null);
+        assert.equal(after.version, created.asset.version);
+        assert.equal(after.reviewStatus, 'pending_review');
+        assert.equal(after.publicUrl, null);
       }
     );
   }

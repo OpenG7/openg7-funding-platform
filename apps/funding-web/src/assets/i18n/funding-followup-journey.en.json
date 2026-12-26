@@ -51,6 +51,7 @@
   "private": "Images stay private until review. Uploading never authorizes publication.",
   "logo": "Use as my logo",
   "alt": "Alternative text",
+  "editAlt": "Edit description",
   "askCorrection": "Request a correction",
   "saveAlt": "Save description",
   "organized": "Image updated. Publication requires separate approval.",

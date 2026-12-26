@@ -18,7 +18,7 @@ import {
   type MediaAnalysisRow
 } from './shared.js';
 
-/** Injection port only. Production composition supplies no vision provider or network adapter. */
+/** The local adapter remains the default for manual analysis. */
 export interface SponsorMediaAnalysisAdapter {
   readonly version: string;
   readonly capabilities: SponsorMediaAnalysisCapabilities;
@@ -124,7 +124,12 @@ export async function analyzeSponsorMediaBytes(
 export async function tickSponsorMediaAnalysis(
   pool: Pool,
   storage: Pick<SponsorMediaStorage, 'readPrivateObject'>,
-  adapter: SponsorMediaAnalysisAdapter = localTechnicalMediaAdapter
+  adapter:
+    | SponsorMediaAnalysisAdapter
+    | {
+        version: string;
+        forRun(run: MediaAnalysisRow): SponsorMediaAnalysisAdapter;
+      } = localTechnicalMediaAdapter
 ): Promise<void> {
   const token = randomUUID();
   const claimed = await withPostgresTransaction(pool, async (db) => {
@@ -186,7 +191,7 @@ export async function tickSponsorMediaAnalysis(
         return analyzeSponsorMediaBytes(
           bytes,
           claimed.run.checksum,
-          adapter,
+          'forRun' in adapter ? adapter.forRun(claimed.run) : adapter,
           controller.signal
         );
       })(),

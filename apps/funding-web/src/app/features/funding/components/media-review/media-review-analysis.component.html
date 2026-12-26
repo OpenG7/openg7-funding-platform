@@ -2,7 +2,8 @@
 <p>
   {{
     view().t(
-      analysis().capabilities() === 'configured'
+      analysis().run()?.suggestion?.capabilities?.vision === 'configured' ||
+        analysis().capabilities() === 'configured'
         ? 'analysis.assisted'
         : 'analysis.technicalOnly'
     )
@@ -24,6 +25,13 @@
       {{ analysisRun.suggestion.technical.width }} ×
       {{ analysisRun.suggestion.technical.height }} px
     </p>
+    @if (analysisRun.suggestion.altText && !analysisRun.stale) {
+      <p data-og7="media-analysis-alt">
+        {{ view().t('altText') }} ·
+        {{ analysisRun.adapterVersion.startsWith('cohere_') ? 'Cohere' : '' }} —
+        {{ analysisRun.suggestion.altText }}
+      </p>
+    }
     @for (signal of analysisRun.suggestion.signals; track signal) {
       <p>{{ view().t('analysis.signals.' + signal) }}</p>
     }

@@ -331,30 +331,35 @@
                       {{ 'funding.followup.journey.logo' | translate }}
                     </button>
                   }
-                  @for (version of [asset.version]; track version) {
-                    <label data-og7="media-description"
-                      >{{ 'funding.followup.journey.alt' | translate
-                      }}<input
-                        #description
-                        type="text"
-                        maxlength="300"
-                        [disabled]="busy()"
-                        [ngModel]="asset.altText || ''"
-                    /></label>
-                    <button
-                      type="button"
-                      class="secondary-button"
-                      [disabled]="
-                        busy() ||
-                        description.value.trim() === (asset.altText || '')
-                      "
-                      (click)="
-                        usageController.organize(asset, description.value)
-                      "
-                    >
-                      {{ 'funding.followup.journey.saveAlt' | translate }}
-                    </button>
-                  }
+                  <details data-og7="media-description-editor">
+                    <summary>
+                      {{ 'funding.followup.journey.editAlt' | translate }}
+                    </summary>
+                    @for (version of [asset.version]; track version) {
+                      <label data-og7="media-description"
+                        >{{ 'funding.followup.journey.alt' | translate
+                        }}<input
+                          #description
+                          type="text"
+                          maxlength="300"
+                          [disabled]="busy()"
+                          [ngModel]="asset.altText || ''"
+                      /></label>
+                      <button
+                        type="button"
+                        class="secondary-button"
+                        [disabled]="
+                          busy() ||
+                          description.value.trim() === (asset.altText || '')
+                        "
+                        (click)="
+                          usageController.organize(asset, description.value)
+                        "
+                      >
+                        {{ 'funding.followup.journey.saveAlt' | translate }}
+                      </button>
+                    }
+                  </details>
                 }
                 <details class="media-correction">
                   <summary>
