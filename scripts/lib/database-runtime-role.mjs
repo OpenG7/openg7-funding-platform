@@ -87,6 +87,7 @@ BEGIN
         'sponsor_media_workspace_commands','sponsor_media_batch_plans',
         'sponsor_media_terms_acceptances','sponsorship_website_refresh_commands',
         'sponsor_media_analysis_suggestions','sponsor_media_analysis_reviews',
+        'sponsor_organizations','sponsor_organization_members','sponsor_organization_contributions','sponsor_organization_access',
         'sponsor_media_analysis_requests','sponsorship_information_request_receipts',
         'expense_creation_receipts','admin_sponsorship_consent_records',
         'preflight_connector_commands','preflight_workshop_proposals','preflight_workshop_requests','preflight_workshop_adoptions','calendar_ai_reservations') THEN

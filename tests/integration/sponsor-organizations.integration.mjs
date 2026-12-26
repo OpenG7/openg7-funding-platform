@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import test from 'node:test';
+import { startDisposablePostgres } from './support/disposable-postgres.mjs';
+import { organizationWorkspace } from '../../dist/apps/funding-api/src/sponsor-organizations/identity.js';
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+const payer = 'owner@example.invalid';
+async function seed(pool, email = payer, company = null) {
+  const id = randomUUID(),
+    token = randomUUID();
+  await pool.query(
+    `INSERT INTO fund_contributions(id,contribution_type,amount_cents,currency,status,paid_at,email_private,sponsor_review_status,sponsor_company_name,sponsor_details_submitted_at,sponsorship_followup_token_hash,sponsorship_followup_token_created_at)
+ VALUES($1,'sponsorship_interest',50000,'cad','paid',NOW(),$2,'pending_review',$3,CASE WHEN $3::text IS NULL THEN NULL ELSE NOW() END,$4,NOW())`,
+    [id, email, company, hash(token)]
+  );
+  return { id, token };
+}
+async function verified(pool, id) {
+  const token = randomUUID(),
+    message = randomUUID();
+  await pool.query(
+    "INSERT INTO email_messages(id,template_key,recipient_email,from_email,subject,text_body,html_body,status) VALUES($1,'sponsorship_access_recovery',$2,'test@example.invalid','test','test','test','sent')",
+    [message, payer]
+  );
+  await pool.query(
+    "INSERT INTO sponsorship_access_tokens(token_hash,contribution_id,expires_at,email_message_id) VALUES($1,$2,now()+interval '20 minutes',$3)",
+    [hash(token), id, message]
+  );
+  await pool.query(
+    'INSERT INTO sponsor_organization_access(contribution_id,email_message_id) VALUES($1,$2)',
+    [id, message]
+  );
+  return token;
+}
+test(
+  'private organization membership is explicit, isolated and replayable',
+  { timeout: 120000 },
+  async (t) => {
+    const { pool, stop } = await startDisposablePostgres();
+    t.after(stop);
+    const current = await seed(pool),
+      prior = await seed(pool, payer, 'Atelier'),
+      other = await seed(pool, 'other@example.invalid', 'Confidential');
+    const read = (token) =>
+      organizationWorkspace(pool, { action: 'read', token });
+    await assert.rejects(read(current.token), { status: 403 });
+    const token = await verified(pool, current.id);
+    const initial = await read(token);
+    assert.equal(initial.dossiers.length, 2);
+    assert.ok(initial.dossiers.every((d) => d.organizationId === null));
+    const link = (sourceId, confirmed = true) =>
+      organizationWorkspace(pool, {
+        action: 'link',
+        expectedOrganizationId: null,
+        token,
+        sourceId,
+        confirmed
+      });
+    await assert.rejects(link(other.id), { status: 403 });
+    await assert.rejects(link(prior.id, false), { status: 400 });
+    const [first, replay] = await Promise.all([link(prior.id), link(prior.id)]);
+    assert.deepEqual(first, replay);
+    assert.ok(
+      first.dossiers.every(
+        (d) =>
+          d.organizationId &&
+          d.organizationId === first.dossiers[0].organizationId
+      )
+    );
+    assert.equal(first.dossiers.find((d) => d.id === current.id).details, null);
+    assert.equal(
+      first.dossiers.find((d) => d.id === prior.id).details.companyName,
+      'Atelier'
+    );
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT * FROM admin_audit_log WHERE action='sponsorship.organization_linked'"
+        )
+      ).rowCount,
+      2
+    );
+    const second = await seed(pool, payer, 'Other organization');
+    await organizationWorkspace(pool, {
+      action: 'link',
+      expectedOrganizationId: null,
+      sourceId: second.id,
+      token: await verified(pool, second.id),
+      confirmed: true
+    });
+    await assert.rejects(link(second.id), { status: 409 });
+    await pool.query(
+      "UPDATE fund_contributions SET email_private='changed@example.invalid' WHERE id=$1",
+      [prior.id]
+    );
+    assert.ok(!(await read(token)).dossiers.some((d) => d.id === prior.id));
+    await pool.query(
+      "UPDATE sponsorship_access_tokens SET created_at=now()-interval '1 day',expires_at=now()-interval '1 second' WHERE token_hash=$1",
+      [hash(token)]
+    );
+    await assert.rejects(read(token), { status: 403 });
+  }
+);

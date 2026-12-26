@@ -6,6 +6,14 @@ Les migrations déjà appliquées restent immuables.
 
 ## Schéma disponible
 
+La migration [087](../../apps/funding-api/migrations/087_sponsor_organizations.sql)
+crée quatre tables privées sans peuplement ni modification des contributions.
+Appliquer avant l’API et renouveler les grants du rôle applicatif (lecture et
+insertion uniquement). Les clés étrangères prennent des verrous brefs sur
+les tables référencées. Vérifier les quatre tables, les contraintes d’unicité
+et la recette PostgreSQL jetable. Un retour aux images précédentes conserve
+les liens et désactive le parcours sans supprimer les historiques.
+
 La migration [086](../../apps/funding-api/migrations/086_calendar_sandbox_dispatch.sql)
 ajoute une empreinte facultative aux réservations du calendrier. Appliquer avant
 la nouvelle API. Les anciens reçus restent sans autorisation de diffusion simulée.
