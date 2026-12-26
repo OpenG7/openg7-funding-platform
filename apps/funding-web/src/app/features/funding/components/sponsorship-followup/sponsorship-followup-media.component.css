@@ -118,7 +118,16 @@
 .compact > svg {
   display: none;
 }
+.dropzone.compact > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
 .compact h4 {
+  flex: 0 1 auto;
+  white-space: normal;
+  text-align: center;
   background: #e8efdf;
   color: #244330;
   padding: 0.3rem 0.8rem;
@@ -126,12 +135,14 @@
   font-size: 0.94rem;
 }
 .privacy-line {
+  flex: 1 1 15rem;
   display: flex;
   align-items: center;
   gap: 0.3rem;
   font-size: 0.93rem;
 }
 .compact .privacy-line svg {
+  flex-shrink: 0;
   background: none;
   color: #92691e;
   stroke: currentColor;
@@ -139,6 +150,9 @@
   height: 1.75rem;
 }
 .compact .media-upload-control {
+  flex: 0 1 auto;
+  justify-content: center;
+  white-space: normal;
   margin-left: auto;
   color: #13452e;
   background: #fffdf9;
