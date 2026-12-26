@@ -84,7 +84,10 @@ async function link(
     requireOrganization(target.organizationId === source.organizationId, 409);
     return;
   }
-  requireOrganization(source.details, 409);
+  requireOrganization(
+    source.details || (target.organizationId && source.reference),
+    409
+  );
   let organizationId = target.organizationId ?? source.organizationId;
   requireOrganization(organizationId === expected, 409);
   if (!organizationId) {

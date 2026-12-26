@@ -18,7 +18,7 @@
         @for (item of choices(); track item.id) {
           <div class="record">
             <div>
-              <strong>{{ item.details?.companyName }}</strong
+              <strong>{{ item.details?.companyName || item.reference }}</strong
               ><small>{{ item.reference }}</small>
             </div>
             @if (!linked()) {
@@ -61,6 +61,48 @@
             </div>
           }
         }
+      }
+      @if (linked() && unlinked().length) {
+        <details data-og7="attach-prior">
+          <summary>{{ key + 'older' | translate }}</summary>
+          <div class="body">
+            @for (old of unlinked(); track old.id) {
+              <div class="record">
+                <div>
+                  <strong>{{ old.details?.companyName }}</strong
+                  ><small>{{ old.reference }}</small>
+                </div>
+                <button class="quiet" type="button" (click)="chosen.set(old)">
+                  {{ key + 'attach' | translate }}
+                </button>
+              </div>
+              @if (chosen() === old) {
+                <div class="confirm">
+                  <p>
+                    {{
+                      key + 'attachConfirm'
+                        | translate
+                          : {
+                              source: old.reference || old.details?.companyName,
+                              name: groupName()
+                            }
+                    }}
+                  </p>
+                  <button type="button" (click)="load(old)">
+                    {{ key + 'link' | translate }}
+                  </button>
+                  <button
+                    type="button"
+                    class="quiet"
+                    (click)="chosen.set(null)"
+                  >
+                    {{ key + 'cancel' | translate }}
+                  </button>
+                </div>
+              }
+            }
+          </div>
+        </details>
       }
     } @else {
       @if (state() === 'error') {
