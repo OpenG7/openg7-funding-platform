@@ -191,20 +191,26 @@ export function registerOrganizationTests() {
         const history = page.locator('[data-og7="organization-history"]');
         await expect(history).toContainText('CMD-LOCAL-001');
         const older = root.locator('[data-og7="attach-prior"]');
+        const choose = older.getByRole('button', {
+          name: english ? 'Choose this sponsorship' : 'Choisir ce dossier',
+          exact: true
+        });
+        const confirm = older.getByRole('button', {
+          name: english ? 'Confirm link' : 'Confirmer le rattachement',
+          exact: true
+        });
         await older.locator('summary').press('Enter');
         await expect(older).toHaveJSProperty('open', true);
-        await older.getByRole('button').click();
+        await choose.click();
+        await expect(confirm).toBeVisible();
         await older
           .getByRole('button', { name: english ? 'Cancel' : 'Annuler' })
           .click();
+        await expect(confirm).toBeHidden();
         expect(links()).toBe(1);
         await expect(history).not.toContainText('CMD-OLDER');
-        await older.getByRole('button').click();
-        await older
-          .getByRole('button', {
-            name: english ? 'Confirm link' : 'Confirmer le rattachement'
-          })
-          .click();
+        await choose.click();
+        await confirm.click();
         await expect(history).toContainText('CMD-OLDER');
         expect(links()).toBe(2);
         expect(
