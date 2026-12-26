@@ -36,6 +36,14 @@
               </button>
             }
           </div>
+          @if (linked() && item.id !== current()?.id) {
+            <openg7-sponsor-library
+              [source]="item.id"
+              [token]="token()"
+              [available]="canImport()"
+              (select)="librarySelection.emit($event)"
+            />
+          }
           @if (chosen() === item) {
             <div class="confirm">
               <p>

@@ -144,7 +144,8 @@ export class SponsorshipFollowupMediaController {
     files: readonly File[],
     usage: SponsorMediaUsageRights,
     termsAcceptance: SponsorMediaTermsAcceptance,
-    concurrency = 1
+    concurrency = 1,
+    descriptions?: ReadonlyMap<File, string>
   ): Promise<void> {
     if (this.disposed) return;
     const scope = this.scope();
@@ -227,7 +228,7 @@ export class SponsorshipFollowupMediaController {
               token: scope.token,
               kind,
               file,
-              altText: this.altText(),
+              altText: descriptions?.get(file) ?? this.altText(),
               usage: structuredClone(capturedUsage),
               termsAcceptance: structuredClone(capturedAcceptance),
               requestId: globalThis.crypto.randomUUID()

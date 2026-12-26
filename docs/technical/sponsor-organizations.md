@@ -46,3 +46,21 @@ Les actions `read` et `link` ne modifient ni le brouillon ni la fiche soumise.
 Après confirmation, le commanditaire choisit de compléter les champs vides.
 Le suivi sauvegarde alors son brouillon selon les mêmes règles qu’une saisie
 manuelle. Les autres détenteurs d’un accès au dossier peuvent lire ce brouillon.
+
+## Médiathèque par référence
+
+La branche `feat/sponsor-organization-media` ajoute `images` et `content`.
+La bibliothèque lit les médias privés des dossiers déjà rattachés à la même
+organisation. Elle vérifie le propriétaire, le statut et les usages effectifs
+à chaque lecture. Les fichiers de l’équipe, retirés, refusés, avec crédit ou
+restriction et ceux sans usage technique Web OpenG7 confirmé sont exclus.
+La suppression d’une source la retire de la liste. Le serveur ne communique
+ni clés de stockage ni URL publiques.
+
+Les sélections se font par page de six. Une deuxième lecture versionnée
+prépare les WebP privés dans le navigateur. La copie ne commence qu’après
+acceptation explicite des conditions du dossier cible. Elle passe par le même
+contrôle de format, quota, contenu et validation que tout nouvel envoi.
+Les descriptions existantes accompagnent les fichiers. Un ancien logo reste
+une photo à désigner dans le nouveau dossier. Une copie acceptée possède ses
+propres droits et ne partage pas les objets de stockage de la source.

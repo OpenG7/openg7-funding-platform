@@ -42,6 +42,21 @@ export function registerOrganizationTests() {
           async (route) => {
             const body = route.request().postDataJSON();
             expect(body.token).toBe('org_' + token);
+            if (body.action === 'images')
+              return json(route, [
+                {
+                  id: 'photo',
+                  filename: 'atelier.jpg',
+                  kind: 'supporting_image',
+                  altText: 'Atelier',
+                  version: 'v1'
+                }
+              ]);
+            if (body.action === 'content')
+              return route.fulfill({
+                contentType: 'image/webp',
+                body: Buffer.from('synthetic')
+              });
             if (body.action === 'link') {
               expect(body.confirmed).toBe(true);
               links++;
@@ -113,6 +128,26 @@ export function registerOrganizationTests() {
           .toBe('Atelier retrouvé');
         expect(calls.posts()).toBe(0);
         expect(links).toBe(1);
+        await root
+          .getByRole('button', {
+            name: english ? 'Find my images' : 'Retrouver mes images'
+          })
+          .click();
+        await root.getByRole('checkbox').check();
+        await root
+          .getByRole('button', {
+            name: english ? /Continue to My media/ : /Continuer vers Mes médias/
+          })
+          .click();
+        const selection = page.locator('[data-og7="media-upload-selection"]');
+        await expect(selection).toBeVisible();
+        await expect(selection).toContainText('atelier.webp');
+        await expect(
+          selection.locator('[data-og7="media-usage-confirmation"]')
+        ).not.toBeChecked();
+        await expect(
+          selection.locator('[data-og7="media-upload-send"]')
+        ).toBeDisabled();
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1

@@ -1,0 +1,62 @@
+@if (state() === 'closed' || state() === 'error') {
+  @if (state() === 'error') {
+    <p role="alert">{{ key + 'unavailable' | translate }}</p>
+  }
+  <button class="quiet" type="button" (click)="show()">
+    {{ key + 'images' | translate }}
+  </button>
+} @else if (state() === 'loading') {
+  <p role="status">{{ key + 'loading' | translate }}</p>
+} @else {
+  <p>{{ key + (items().length ? 'rights' : 'none') | translate }}</p>
+  <div class="photos">
+    @for (entry of previews(); track entry.item.id) {
+      <label
+        ><img
+          [src]="entry.url"
+          [alt]="entry.item.altText || entry.item.filename"
+        />
+        <input
+          type="checkbox"
+          [checked]="checked().includes(entry.item)"
+          (change)="toggle(entry.item)"
+        />
+        {{ entry.item.kind === 'logo' ? 'Logo · ' : ''
+        }}{{ entry.item.filename }}</label
+      >
+    }
+  </div>
+  <div class="controls">
+    @if (offset()) {
+      <button
+        class="quiet"
+        type="button"
+        [disabled]="checked().length"
+        (click)="show(offset() - 6)"
+      >
+        {{ key + 'prev' | translate }}
+      </button>
+    }
+    @if (offset() + 6 < items().length) {
+      <button
+        class="quiet"
+        type="button"
+        [disabled]="checked().length"
+        (click)="show(offset() + 6)"
+      >
+        {{ key + 'next' | translate }}
+      </button>
+    }
+    @if (checked().length) {
+      <button type="button" [disabled]="!available()" (click)="prepare()">
+        {{ key + 'prepare' | translate: { count: checked().length } }}
+      </button>
+      @if (!available()) {
+        <p role="status">{{ key + 'finish' | translate }}</p>
+      }
+    }
+    <button class="quiet" type="button" (click)="clear(); state.set('closed')">
+      {{ key + 'close' | translate }}
+    </button>
+  </div>
+}

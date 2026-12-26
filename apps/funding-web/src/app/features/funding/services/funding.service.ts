@@ -207,6 +207,19 @@ export class FundingService {
     return this.publicClient.getSponsorshipBatchAvailability();
   }
 
+  listOrganizationImages(
+    token: string,
+    sourceId: string
+  ): Promise<import('@openg7/funding-core').SponsorLibraryImage[]> {
+    return this.followupClient.listOrganizationImages(token, sourceId);
+  }
+  async organizationImage(
+    token: string,
+    sourceId: string,
+    item: import('@openg7/funding-core').SponsorLibraryImage
+  ): Promise<Blob> {
+    return this.followupClient.organizationImage(token, sourceId, item);
+  }
   requestOrganizationAccess(
     token: string,
     locale: 'fr-CA' | 'en'

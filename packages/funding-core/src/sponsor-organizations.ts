@@ -27,3 +27,11 @@ export type SponsorOrganizationCommand =
       readonly expectedOrganizationId: string | null;
       readonly confirmed: true;
     };
+
+export interface SponsorLibraryImage {
+  readonly id: string;
+  readonly altText: string | null;
+  readonly kind: 'supporting_image' | 'logo';
+  readonly filename: string;
+  readonly version: string;
+}

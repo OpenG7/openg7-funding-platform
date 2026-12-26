@@ -9,6 +9,8 @@
     @for (activeToken of [token()]; track activeToken) {
       <openg7-sponsorship-organization
         [token]="activeToken"
+        [canImport]="!media()?.disabled() && !media()?.selectedUpload()"
+        (librarySelection)="prepareImages($event)"
         [canFill]="
           !readOnly() && !busy() && !draftBlocked() && !correctionAllowed()
         "
@@ -293,6 +295,7 @@
     </p>
   </form>
   <details
+    #mediaPanel
     class="space-card followup-media-section"
     data-og7="followup-media-section"
     [open]="mediaConsentRequested()"

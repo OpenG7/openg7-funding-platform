@@ -72,6 +72,15 @@
     "link": "Confirm link",
     "cancel": "Cancel",
     "ready": "Prefill adds only missing information to this sponsorship’s private draft. Review it before submitting.",
-    "fill": "Fill empty fields"
+    "fill": "Fill empty fields",
+    "images": "Find my images",
+    "none": "No eligible images for this sponsorship.",
+    "rights": "Select your images. Each copy stays private and needs new consent. You can designate a logo afterwards.",
+    "prepare": "Continue to My media ({{count}})",
+    "finish": "Finish your selection or check your capacity in My media.",
+    "unavailable": "Image unavailable. Check your access and try again.",
+    "prev": "Previous",
+    "next": "Next",
+    "close": "Close"
   }
 }

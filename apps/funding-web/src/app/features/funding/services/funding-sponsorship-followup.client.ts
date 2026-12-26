@@ -60,6 +60,43 @@ export class FundingSponsorshipFollowupClient {
     return response.json() as Promise<T>;
   }
 
+  listOrganizationImages(
+    token: string,
+    sourceId: string
+  ): Promise<import('@openg7/funding-core').SponsorLibraryImage[]> {
+    return this.moderationMutation('/sponsorship-followup/organization', {
+      token,
+      action: 'images',
+      sourceId
+    });
+  }
+  async organizationImage(
+    token: string,
+    sourceId: string,
+    item: import('@openg7/funding-core').SponsorLibraryImage
+  ): Promise<Blob> {
+    const response = await fetch(
+      this.apiBaseUrl + '/sponsorship-followup/organization',
+      {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          sourceId,
+          action: 'content',
+          assetId: item.id,
+          version: item.version
+        })
+      }
+    );
+    if (
+      !response.ok ||
+      response.headers.get('content-type')?.split(';')[0] !== 'image/webp'
+    )
+      throw new SponsorshipFollowupError(response.status);
+    return response.blob();
+  }
   requestOrganizationAccess(
     token: string,
     locale: 'fr-CA' | 'en'

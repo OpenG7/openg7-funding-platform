@@ -164,6 +164,9 @@ export const createPublicHttpHandlers = ({
   );
 
   const handleOrganization = createOrganizationHandler({
+    storage: sponsorMediaStorage,
+    maxBytes: sponsorMediaMaxBytes,
+    writeBinary,
     pool: dbPool,
     origin: publicBaseOrigin,
     ttlDays: sponsorshipFollowupTokenTtlDays,
