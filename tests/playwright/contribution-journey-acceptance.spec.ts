@@ -228,7 +228,7 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
     })
       .png()
       .toBuffer();
-    await company.getByLabel('Parcourir mes fichiers').setInputFiles({
+    await company.locator('[data-og7="followup-upload-images"]').setInputFiles({
       name: 'atelier-demo.png',
       mimeType: 'image/png',
       buffer: image

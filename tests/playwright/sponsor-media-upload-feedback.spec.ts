@@ -98,7 +98,9 @@ test('@mobile keeps a failed photo preview visible until it is removed', async (
   );
   await openFollowupPanel(page, 'media-section');
 
-  const photoInput = page.getByLabel('Parcourir mes fichiers');
+  const photoInput = page.getByLabel(
+    /^(Parcourir mes fichiers|Ajouter des images)$/
+  );
   await expect(photoInput).toBeEnabled();
   await photoInput.setInputFiles({
     name: 'presentation.png',
@@ -240,7 +242,9 @@ test('selected files and consent survive refresh when upload permission becomes 
     '/fonds-des-batisseurs/suivi-commandite?token=e2e-media-permission-fixture-local-only-000001'
   );
   await openFollowupPanel(page, 'media-section');
-  const input = page.getByLabel('Parcourir mes fichiers');
+  const input = page.getByLabel(
+    /^(Parcourir mes fichiers|Ajouter des images)$/
+  );
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'presentation.png',
@@ -302,7 +306,9 @@ test('selected logo and consent survive refresh when the existing logo becomes a
     '/fonds-des-batisseurs/suivi-commandite?token=e2e-logo-approval-fixture-local-only-0000001'
   );
   await openFollowupPanel(page, 'media-section');
-  const input = page.getByLabel('Parcourir mes fichiers');
+  const input = page.getByLabel(
+    /^(Parcourir mes fichiers|Ajouter des images)$/
+  );
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'replacement-logo.png',
@@ -346,7 +352,9 @@ for (const english of [false, true])
       );
       await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Browse my files' : 'Parcourir mes fichiers'
+        english
+          ? /^(Browse my files|Add images)$/
+          : /^(Parcourir mes fichiers|Ajouter des images)$/
       );
       await expect(input).toBeEnabled();
       await input.setInputFiles([
@@ -394,7 +402,9 @@ test('uploaded attempt requires explicit deletion confirmation and sends the sav
   const token = 'e2e-delete-media-fixture-local-only-0000000001';
   await page.goto('/fonds-des-batisseurs/suivi-commandite?token=' + token);
   await openFollowupPanel(page, 'media-section');
-  const input = page.getByLabel('Parcourir mes fichiers');
+  const input = page.getByLabel(
+    /^(Parcourir mes fichiers|Ajouter des images)$/
+  );
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'presentation.png',

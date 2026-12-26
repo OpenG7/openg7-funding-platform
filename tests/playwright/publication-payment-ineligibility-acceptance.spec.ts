@@ -243,7 +243,7 @@ test('scheduled sponsorships stop after refund or dispute while eligible control
               r.request().method() === 'POST'
           );
           await page
-            .getByLabel('Parcourir mes fichiers')
+            .locator('[data-og7="followup-upload-images"]')
             .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
           await confirmAcceptanceMediaUsage(page, {
             description: 'Présentation synthétique de ' + name,

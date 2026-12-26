@@ -185,7 +185,11 @@ for (const english of [false, true]) {
     await page.locator('[data-og7="followup-correction"]').click();
     await expect(firstField).toBeFocused();
     await expect(
-      page.getByLabel(english ? 'Browse my files' : 'Parcourir mes fichiers')
+      page.getByLabel(
+        english
+          ? /^(Browse my files|Add images)$/
+          : /^(Parcourir mes fichiers|Ajouter des images)$/
+      )
     ).toBeDisabled();
     await expect(
       page.locator('[data-og7="followup-media-unavailable"]')

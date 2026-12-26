@@ -293,7 +293,7 @@ for (const change of ['replace-logo', 'delete-photo'] as const) {
             r.request().method() === 'POST'
         );
         await company
-          .getByLabel('Parcourir mes fichiers')
+          .locator('[data-og7="followup-upload-images"]')
           .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
         await confirmAcceptanceMediaUsage(company, {
           description: 'Présentation synthétique',
@@ -608,11 +608,13 @@ for (const change of ['replace-logo', 'delete-photo'] as const) {
         })
           .png()
           .toBuffer();
-        await company.getByLabel('Parcourir mes fichiers').setInputFiles({
-          name: 'replacement.png',
-          mimeType: 'image/png',
-          buffer: replacement
-        });
+        await company
+          .locator('[data-og7="followup-upload-images"]')
+          .setInputFiles({
+            name: 'replacement.png',
+            mimeType: 'image/png',
+            buffer: replacement
+          });
         await confirmAcceptanceMediaUsage(company, {
           description: 'Nouveau logo synthétique',
           filename: 'replacement.png',

@@ -509,7 +509,9 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
       })
         .png()
         .toBuffer();
-      const photoUpload = company.getByLabel('Parcourir mes fichiers');
+      const photoUpload = company.locator(
+        '[data-og7="followup-upload-images"]'
+      );
       await expect(photoUpload).toBeEnabled();
       const uploaded = company.waitForResponse(
         (response) =>

@@ -324,7 +324,7 @@ export async function sponsorshipPublicationJourney(
             r.request().method() === 'POST'
         );
         await company
-          .getByLabel('Parcourir mes fichiers')
+          .locator('[data-og7="followup-upload-images"]')
           .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
         await confirmAcceptanceMediaUsage(company, {
           description: `Présentation de ${companyName}, image de démonstration.`,

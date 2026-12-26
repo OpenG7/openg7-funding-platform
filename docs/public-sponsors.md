@@ -74,6 +74,13 @@ Une requête expire après 15 secondes et peut être réessayée. La navigation 
 
 ## Médias et validation
 
+Dans **Mes médias**, sélectionner une carte ouvre les détails à droite ou en
+plein écran sur mobile. Échap revient à la carte. Le lien de suivi des
+autorisations place le focus sur la galerie, où chaque image peut être
+examinée séparément. Le retrait des autorisations se trouve dans le volet
+« Autorisations de l’image ». La suppression du fichier est une action
+distincte, soumise à confirmation pour les images admissibles.
+
 Le suivi privé accepte par défaut **cent photos de présentation et un logo
 séparé**. La limite retournée par l’API s’applique aux photos actives du dossier,
 y compris lors d’envois simultanés. Le formulaire affiche leur compteur et refuse
@@ -83,7 +90,7 @@ un nouvel ajout. Un fichier refusé reste identifié par son nom et son erreur.
 
 Les droits, la revue et la sélection d'exposition Web sont distincts. L'acceptation
 administrative d'une nouvelle photo ne l'ajoute pas automatiquement au site.
-**Ajouter une image** reste accessible dans un suivi approuvé, sans resoumettre
+**Ajouter des images** reste accessible dans un suivi approuvé, sans resoumettre
 le texte. Un dépôt privé ne remet plus le dossier entier en revue et ne libère
 aucun maintien privé. Les limites, les droits et la validité de l’accès demeurent
 applicables ; un dossier refusé n’acquiert aucun droit média par sa correction

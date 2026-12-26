@@ -448,11 +448,13 @@ for (const amount of [5, 10, 15]) {
                 r.url().includes('/sponsorship-followup/media') &&
                 r.request().method() === 'POST'
             );
-            await company.getByLabel('Parcourir mes fichiers').setInputFiles({
-              name: filename!,
-              mimeType: 'image/png',
-              buffer
-            });
+            await company
+              .locator('[data-og7="followup-upload-images"]')
+              .setInputFiles({
+                name: filename!,
+                mimeType: 'image/png',
+                buffer
+              });
             await confirmAcceptanceMediaUsage(company, {
               description: `Image de démonstration de ${name}.`,
               filename: filename!,

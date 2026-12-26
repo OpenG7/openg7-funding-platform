@@ -170,7 +170,9 @@ for (const english of [false, true]) {
       { exact: false }
     );
     const photos = page.getByLabel(
-      english ? 'Browse my files' : 'Parcourir mes fichiers'
+      english
+        ? /^(Browse my files|Add images)$/
+        : /^(Parcourir mes fichiers|Ajouter des images)$/
     );
     await expect(companyInput).toBeDisabled();
     await expect(photos).toBeEnabled();
@@ -292,8 +294,9 @@ for (const english of [false, true]) {
     await openFollowupPanel(page, 'organization');
     await openFollowupPanel(page, 'media-section');
     const logoInput = page.getByLabel(
-      english ? 'Browse my files' : 'Parcourir mes fichiers',
-      { exact: true }
+      english
+        ? /^(Browse my files|Add images)$/
+        : /^(Parcourir mes fichiers|Ajouter des images)$/
     );
     await expect(logoInput).toBeEnabled();
     const companyInput = page.getByLabel(
@@ -1453,7 +1456,7 @@ test('a rejected sponsorship keeps details and uploads disabled', async ({
   ).toBeVisible();
   await expect(company(page)).toBeDisabled();
   await expect(
-    page.getByLabel('Parcourir mes fichiers', { exact: true })
+    page.getByLabel(/^(Parcourir mes fichiers|Ajouter des images)$/)
   ).toBeDisabled();
   await expect(save(page)).toBeDisabled();
 });
@@ -1554,7 +1557,9 @@ test('media uses server limits, preserves uploads after refresh failure and conf
   });
   await visit(page);
   await openFollowupPanel(page, 'media-section');
-  const input = page.getByLabel('Parcourir mes fichiers', { exact: true });
+  const input = page.getByLabel(
+    /^(Parcourir mes fichiers|Ajouter des images)$/
+  );
   await expect(input).toBeEnabled();
   await input.setInputFiles([
     { name: 'invalid.gif', mimeType: 'image/gif', buffer: png },
@@ -1586,15 +1591,12 @@ test('media uses server limits, preserves uploads after refresh failure and conf
   await expect(
     page.getByRole('img', { name: 'Atelier', exact: true })
   ).toBeVisible();
+  await page.locator('[data-og7="followup-media"]').click();
   page.once('dialog', (dialog) => dialog.dismiss());
-  await page
-    .getByRole('button', { name: 'Retirer Photo de présentation' })
-    .click();
+  await page.getByRole('button', { name: 'Supprimer le fichier' }).click();
   expect(deletes).toBe(0);
   page.once('dialog', (dialog) => dialog.accept());
-  await page
-    .getByRole('button', { name: 'Retirer Photo de présentation' })
-    .click();
+  await page.getByRole('button', { name: 'Supprimer le fichier' }).click();
   await expect(page.locator('[data-og7="followup-media"]')).toHaveCount(0);
   await expect(input).toBeEnabled();
   await expect(page.locator('[data-og7="followup-photo-count"]')).toContainText(
@@ -1650,8 +1652,9 @@ for (const english of [false, true]) {
     await visit(page, english);
     await openFollowupPanel(page, 'media-section');
     const input = page.getByLabel(
-      english ? 'Browse my files' : 'Parcourir mes fichiers',
-      { exact: true }
+      english
+        ? /^(Browse my files|Add images)$/
+        : /^(Parcourir mes fichiers|Ajouter des images)$/
     );
     await expect(input).toBeEnabled();
     const files = [1, 2, 3, 4].map((number) => ({

@@ -108,7 +108,10 @@ async function privateMedia(
         preference: state.preference,
         limits: {
           maxUploadBytes,
-          maxSupportingImages: 3,
+          maxSupportingImages: Math.max(
+            3,
+            initialAssets.filter((a) => a.kind === 'supporting_image').length
+          ),
           acceptedMimeTypes: ['image/png']
         }
       });
@@ -174,6 +177,48 @@ async function privateMedia(
   return state;
 }
 export function registerPrivateMediaUsageTests(): void {
+  test('a long gallery keeps its place and separates unsaved corrections', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 820 });
+    const state = await privateMedia(
+      page,
+      Array.from({ length: 24 }, (_, index) => ({
+        ...asset(),
+        id: id.slice(0, -2) + String(index).padStart(2, '0'),
+        originalFilename: 'photo-' + index + '.png'
+      }))
+    );
+    await visit(page, false);
+    await openFollowupPanel(page, 'media-section');
+    const grid = page.locator('[data-og7="media-gallery-grid"]');
+    const cards = grid.locator('[data-og7="followup-media"]');
+    const panel = page.locator('[data-og7="media-item-details"]');
+    const selected = cards.nth(12);
+    await selected.scrollIntoViewIfNeeded();
+    const offset = await grid.evaluate((el) => el.scrollTop);
+    expect(offset).toBeGreaterThan(0);
+    await selected.press('Enter');
+    const correction = panel.locator('[data-og7="media-correction"] textarea');
+    const summary = panel
+      .locator('details')
+      .filter({ has: page.locator('[data-og7="media-correction"]') })
+      .locator('summary');
+    await summary.press('Enter');
+    await correction.fill('Correction for the twelfth image');
+    await cards.nth(13).press('Enter');
+    await summary.press('Enter');
+    await expect(correction).toHaveValue('');
+    await selected.press('Enter');
+    await summary.press('Enter');
+    await expect(correction).toHaveValue('Correction for the twelfth image');
+    await panel.locator('[data-og7="close-image"]').click();
+    await expect(selected).toBeFocused();
+    expect(
+      Math.abs((await grid.evaluate((el) => el.scrollTop)) - offset)
+    ).toBeLessThan(2);
+    expect(state.commands).toEqual([]);
+  });
   for (const english of [false, true]) {
     const suffix = english ? 'EN mobile @mobile' : 'FR desktop';
     const viewport = (page: Page) =>
@@ -378,7 +423,7 @@ export function registerPrivateMediaUsageTests(): void {
       const gallery = section.locator('[data-og7="media-gallery"]');
       const cards = gallery.locator('[data-og7="followup-media"]');
       await expect(cards).toHaveCount(4);
-      await expect(gallery.getByRole('heading')).toContainText('4');
+      await expect(section.locator('#media-gallery-title')).toContainText('4');
       await expect(
         section.locator('[data-og7="media-gallery-empty"]')
       ).toHaveCount(0);
@@ -402,12 +447,9 @@ export function registerPrivateMediaUsageTests(): void {
         english ? 'Needs replacement' : 'À remplacer'
       );
       await expect(
-        section.getByLabel(
-          english ? 'Browse my files' : 'Parcourir mes fichiers',
-          {
-            exact: true
-          }
-        )
+        section.getByLabel(english ? 'Add images' : 'Ajouter des images', {
+          exact: true
+        })
       ).toBeDisabled();
       await expect(
         cards.nth(0).getByRole('img', { name: logo.altText! })
@@ -433,26 +475,43 @@ export function registerPrivateMediaUsageTests(): void {
       await section.screenshot({
         path: test.info().outputPath('media-gallery.png')
       });
-      const details = cards.nth(1).locator('[data-og7="media-item-details"]');
-      await expect(details).toHaveJSProperty('open', false);
-      await details.locator(':scope > summary').focus();
-      await page.keyboard.press('Enter');
-      await expect(details).toHaveJSProperty('open', true);
+      const details = gallery.locator('[data-og7="media-item-details"]');
+      await expect(details).toBeHidden();
+      await expect(cards.nth(1).locator('button,details')).toHaveCount(0);
+      await cards.nth(1).press('Enter');
+      await expect(details).toBeVisible();
+      await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true');
       await expect(
         details.locator('[data-og7="media-preference-propose"]')
       ).toBeEnabled();
-      const actions = details.locator('.photo-actions button');
-      await expect(actions).toHaveCount(2);
-      const [withdraw, prefer] = await actions.evaluateAll((items) =>
-        items.map((item) => item.getBoundingClientRect().top)
+      await expect(
+        details.locator('[data-og7="media-designate-logo"]')
+      ).toHaveCount(0);
+      await expect(
+        details.locator('[data-og7="media-usage-withdraw"]')
+      ).toBeHidden();
+      await expect(cards.nth(1).locator('img')).toHaveCSS(
+        'object-fit',
+        'contain'
       );
-      if (!english) expect(withdraw).toEqual(prefer);
-      const gridBox = (await gallery
-        .locator('[data-og7="media-gallery-grid"]')
-        .boundingBox())!;
-      const expandedBox = (await cards.nth(1).boundingBox())!;
-      expect(Math.abs(expandedBox.x - gridBox.x)).toBeLessThan(1);
-      expect(Math.abs(expandedBox.width - gridBox.width)).toBeLessThan(1);
+      expect((await cards.nth(1).boundingBox())!.height).toBeCloseTo(
+        tiles[1].height,
+        0
+      );
+      if (english) expect((await details.boundingBox())!.width).toBe(390);
+      else {
+        const grid = gallery.locator('[data-og7="media-gallery-grid"]');
+        expect((await details.boundingBox())!.x).toBeGreaterThan(
+          (await grid.boundingBox())!.x + (await grid.boundingBox())!.width
+        );
+        await cards.nth(2).click();
+        await expect(details).toContainText(approvedPhoto.originalFilename);
+        await expect(details.locator('[data-og7="delete-image"]')).toHaveCount(
+          0
+        );
+        await cards.nth(1).click();
+      }
+      await page.screenshot({ path: test.info().outputPath('inspector.png') });
       const correction = details.locator('[data-og7="media-correction"]');
       await expect(correction).toBeHidden();
       await details.locator('.media-correction > summary').press('Enter');
@@ -516,10 +575,12 @@ export function registerPrivateMediaUsageTests(): void {
       await expect(section).not.toBeFocused();
       releaseMedia();
       await expect(section).toBeFocused();
-      for (const actions of await section
-        .locator('[data-og7="media-item-details"]')
-        .all())
-        await expect(actions).toHaveJSProperty('open', true);
+      await expect(
+        section.locator('[data-og7="media-item-details"]')
+      ).toBeHidden();
+      await expect(section.locator('[data-og7="followup-media"]')).toHaveCount(
+        2
+      );
       const disclosures = section.locator('[data-og7="followup-media-rights"]');
       await expect(disclosures).toHaveCount(0);
       await expect(
@@ -586,8 +647,8 @@ export function registerPrivateMediaUsageTests(): void {
       const media = page.locator(
         `[data-og7="followup-media"][data-og7-id="${id}"]`
       );
-      const details = media.locator('[data-og7="media-item-details"]');
-      const summary = details.locator(':scope > summary');
+      const details = page.locator('[data-og7="media-item-details"]');
+      const summary = media;
       await expect(details).toHaveJSProperty('open', false);
       await summary.focus();
       await page.keyboard.press('Enter');
@@ -602,11 +663,14 @@ export function registerPrivateMediaUsageTests(): void {
       await expect(
         details.locator('[data-og7="media-preference-propose"]')
       ).toBeEnabled();
+      await details
+        .locator('[data-og7="image-permissions"] summary')
+        .press('Enter');
       await expect(
         details.locator('[data-og7="media-usage-withdraw"]')
       ).toBeEnabled();
-      await summary.focus();
-      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(media).toBeFocused();
       await expect(details).toHaveJSProperty('open', false);
       await summary.press('Enter');
       await expect(details).toHaveJSProperty('open', true);
@@ -631,8 +695,9 @@ export function registerPrivateMediaUsageTests(): void {
       await visit(page, english);
       await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Browse my files' : 'Parcourir mes fichiers',
-        { exact: true }
+        english
+          ? /^(Browse my files|Add images)$/
+          : /^(Parcourir mes fichiers|Ajouter des images)$/
       );
       await expect(input).toBeEnabled();
       await input.setInputFiles({
@@ -738,9 +803,11 @@ export function registerPrivateMediaUsageTests(): void {
       await visit(page, english);
       await openFollowupPanel(page, 'media-section');
       await openAcceptanceMediaActions(page);
+      await page.keyboard.press('Escape');
       const input = page.getByLabel(
-        english ? 'Browse my files' : 'Parcourir mes fichiers',
-        { exact: true }
+        english
+          ? /^(Browse my files|Add images)$/
+          : /^(Parcourir mes fichiers|Ajouter des images)$/
       );
       await expect(input).toBeEnabled();
       await input.setInputFiles({
@@ -786,8 +853,9 @@ export function registerPrivateMediaUsageTests(): void {
       await visit(page, english);
       await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Browse my files' : 'Parcourir mes fichiers',
-        { exact: true }
+        english
+          ? /^(Browse my files|Add images)$/
+          : /^(Parcourir mes fichiers|Ajouter des images)$/
       );
       await expect(input).toBeEnabled();
       await input.setInputFiles({
@@ -826,6 +894,9 @@ export function registerPrivateMediaUsageTests(): void {
       await openFollowupPanel(page, 'media-section');
       const withdraw = page.locator('[data-og7="media-usage-withdraw"]');
       await openAcceptanceMediaActions(page);
+      await page
+        .locator('[data-og7="image-permissions"] summary')
+        .press('Enter');
       page.once('dialog', (dialog) => dialog.dismiss());
       await withdraw.click();
       expect(state.commands).toHaveLength(0);
@@ -851,7 +922,7 @@ export function registerPrivateMediaUsageTests(): void {
       expect(state.commands[1]).toEqual(original);
       await expect(
         page.locator('[data-og7="media-preference-propose"]')
-      ).toBeDisabled();
+      ).toHaveCount(0);
       expect(state.assets[0].reviewStatus).toBe('pending_review');
     });
     test(`image usage owned preference stays under review and a missing photo never substitutes another ${suffix}`, async ({
@@ -890,6 +961,9 @@ export function registerPrivateMediaUsageTests(): void {
       await visit(page, english);
       await openFollowupPanel(page, 'media-section');
       await openAcceptanceMediaActions(page);
+      await page
+        .locator('[data-og7="image-permissions"] summary')
+        .press('Enter');
       state.conflict = true;
       page.once('dialog', (dialog) => dialog.accept());
       await page.locator('[data-og7="media-usage-withdraw"]').click();
@@ -910,7 +984,7 @@ export function registerPrivateMediaUsageTests(): void {
       await page.locator('[data-og7="media-usage-withdraw"]').click();
       await expect(
         page.locator('[data-og7="media-preference-propose"]')
-      ).toBeDisabled();
+      ).toHaveCount(0);
       expect(state.commands).toHaveLength(2);
       expect(state.commands[1]).toMatchObject({
         expectedVersion: 'v2',

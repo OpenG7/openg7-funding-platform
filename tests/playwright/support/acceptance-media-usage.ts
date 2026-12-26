@@ -12,15 +12,14 @@ import {
 import { acceptanceComposeArgs } from './acceptance-database.js';
 import { expect } from './test.js';
 
-/** Saved media actions stay compact until the sponsor opens their disclosure. */
+/** Saved media actions stay compact until the sponsor opens the image panel. */
 export async function openAcceptanceMediaActions(
   page: Page,
   media: Locator = page.locator('[data-og7="followup-media"]').first()
 ): Promise<void> {
-  const details = media.locator('[data-og7="media-item-details"]');
-  await expect(details).toBeVisible();
-  if (!(await details.evaluate((element: HTMLDetailsElement) => element.open)))
-    await details.locator(':scope > summary').click();
+  if ((await media.getAttribute('aria-pressed')) !== 'true')
+    await media.click();
+  await expect(page.locator('[data-og7="media-item-details"]')).toBeVisible();
 }
 
 /** Upload consent accepts the public journey's existing initial website scope. */
@@ -52,18 +51,22 @@ export async function confirmAcceptanceMediaUsage(
       page.locator('[data-og7="followup-media-consent"]')
     ).toHaveAttribute('aria-busy', 'false');
   };
-  await card.locator('[data-og7="media-description-editor"] > summary').click();
-  await card
+  const panel = page.locator('[data-og7="media-item-details"]');
+  await panel
+    .locator('[data-og7="media-description-editor"] > summary')
+    .click();
+  await panel
     .locator('[data-og7="media-description"] input')
     .fill(metadata.description);
-  await save(card.getByRole('button', { name: 'Enregistrer la description' }));
+  await save(panel.getByRole('button', { name: 'Enregistrer la description' }));
   if (metadata.logo) {
     await openAcceptanceMediaActions(page, card);
-    await save(card.locator('[data-og7="media-designate-logo"]'));
-    await expect(card.locator('[data-og7="media-designate-logo"]')).toHaveCount(
-      0
-    );
+    await save(panel.locator('[data-og7="media-designate-logo"]'));
+    await expect(
+      panel.locator('[data-og7="media-designate-logo"]')
+    ).toHaveCount(0);
   }
+  await page.keyboard.press('Escape');
 }
 
 /**

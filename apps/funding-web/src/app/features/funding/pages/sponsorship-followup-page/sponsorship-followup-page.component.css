@@ -155,7 +155,7 @@ button.refresh {
 }
 @media (min-width: 981px) {
   .followup-workspace:has(.followup-media-section[open]) {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 980px) {
