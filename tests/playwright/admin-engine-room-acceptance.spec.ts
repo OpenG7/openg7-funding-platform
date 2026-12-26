@@ -59,6 +59,8 @@ test('engine room reads real owner observations without mutating publication set
   );
   await page.locator('[data-og7="engine-room-refresh"]').click();
   expect((await refresh).status()).toBe(200);
+  await page.locator('[data-og7="engine-inspector-close"]').click();
+  await expect(page.locator('[data-og7="engine-detail"]')).toBeHidden();
   const feedId = before.feeds[0].id;
   await page
     .locator(`[data-og7="engine-feed"][data-og7-id="${feedId}"]`)

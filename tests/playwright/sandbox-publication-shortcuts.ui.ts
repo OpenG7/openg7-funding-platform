@@ -4435,7 +4435,7 @@ export function registerSandboxPublicationShortcutsTests() {
       .first();
     const motor = panel.locator('[data-og7="chain-calendar-motor"]');
     await expect(card).toContainText('Confirmed slot');
-    await expect(card).toContainText('At least 2 sponsors required');
+    await expect(card).toContainText('Target · 2 sponsors');
     await expect(
       panel.locator('[data-og7="chain-groups-motor"]')
     ).toHaveAttribute('data-state', 'attention');
