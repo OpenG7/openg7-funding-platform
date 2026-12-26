@@ -1742,27 +1742,36 @@ for (const locale of ['fr-CA', 'en']) {
       );
       await page.addInitScript(() => {
         const original = window.fetch;
-        let opened = false;
+        // Session changes can replace the stream before the retained order is opened.
+        let disconnected = false;
         window.fetch = async (input, options) => {
-          if (!opened && String(input).endsWith('/admin/sandbox-events')) {
-            opened = true;
+          if (
+            !disconnected &&
+            String(input).endsWith('/admin/sandbox-events')
+          ) {
             const stream = new ReadableStream({
               start(controller) {
                 const emit = (value: string) =>
                   controller.enqueue(
                     new TextEncoder().encode('data: ' + value + '\n\n')
                   );
+                const change = () => emit('changed');
+                const disconnect = () => {
+                  disconnected = true;
+                  closeStream();
+                };
+                const closeStream = () => {
+                  window.removeEventListener('fixture-change', change);
+                  window.removeEventListener('fixture-disconnect', disconnect);
+                  options?.signal?.removeEventListener('abort', closeStream);
+                  controller.close();
+                };
+                window.addEventListener('fixture-change', change);
+                window.addEventListener('fixture-disconnect', disconnect);
+                options?.signal?.addEventListener('abort', closeStream, {
+                  once: true
+                });
                 emit('ready');
-                window.addEventListener(
-                  'fixture-change',
-                  () => emit('changed'),
-                  { once: true }
-                );
-                window.addEventListener(
-                  'fixture-disconnect',
-                  () => controller.close(),
-                  { once: true }
-                );
               }
             });
             return new Response(stream, {
