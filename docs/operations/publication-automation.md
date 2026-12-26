@@ -557,6 +557,31 @@ up the individual service. Group size is rechecked before final authorization,
 dispatch and fulfilment. Existing offers without a minimum retain their earlier
 behaviour. Preparation never authorizes the resulting publication.
 
+In the isolated mock sandbox only, the owner may explicitly authorize a
+single-sponsor fallback when confirming a new collective text slot. The target
+remains two. Assembly closes 15 seconds before the scheduled send so normal
+approval checks can still run against a future time. The approved sponsor block
+stays intact, retains the original obligation and is never sent early.
+The optional one-time replacement delegates one Calendar AI replan within
+24 hours of the original time, bounded by the service deadline. It requires
+an unchanged source, account and provider and an eligible continuous slot.
+Existing reservations, manually edited deliveries, image collections and live
+posts receive no additional rights. A mock receipt never settles a real obligation.
+
+For mock destinations, the private preparation queue may include
+`collectivePlans` for the current page. Each suggestion identifies its feed,
+format and members by draft and obligation ID. Older responses can omit the
+field. Suggestions consider distinct sponsors, participant minimums, feed
+capacity and the complete recognition text budget. They confer no reservation,
+approval or delivery status. Refresh the page to recalculate them.
+
+Continuous Calendar AI proposals prefer compatible assisted batches with room
+over opening a new slot. Concurrent proposals at the exact same time can join
+the same eligible collective batch. Confirmation rechecks the tenant, format,
+capacity, distinct membership and account calendar under lock. An expired time
+still requires a replan and a fresh decision. No provider receives the list of
+candidate partners from this projection.
+
 ## Configuration and activation
 
 Migration [076](../../apps/funding-api/migrations/076_publication_worker_activity.sql)

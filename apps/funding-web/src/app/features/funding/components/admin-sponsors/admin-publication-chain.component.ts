@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import {
   calendarAiObligationState,
   matchesSandboxAi,
+  publicationLane,
   type SandboxAiProvider,
   type CalendarAiConfirmRequest,
   type CalendarAiReplanRequest,
@@ -111,6 +112,13 @@ export class AdminPublicationChainComponent {
   readonly calendar = input<CalendarAiObservation | null>(null);
   readonly allowConfirmation = input(true);
   readonly sandboxProvider = input<SandboxAiProvider | null>(null);
+  readonly hasCollectiveProposal = computed(() =>
+    this.proposals().some(
+      (item) => item.slot.publicationFormat === 'collective_text'
+    )
+  );
+  readonly solo = signal(true);
+  readonly rollover = signal(true);
   readonly sandboxDispatch = computed(
     () => !!this.sandboxProvider() && this.admin.identity()?.role === 'owner'
   );
@@ -119,6 +127,13 @@ export class AdminPublicationChainComponent {
     return !provider || matchesSandboxAi(provider, job);
   }
   readonly publicationFormat = input<SponsorshipPublicationFormat | null>(null);
+  readonly liveCalendar = input(false);
+  private calendarDirty = false;
+  calendarChanged() {
+    if (!this.liveCalendar() || this.busy()) return;
+    if (this.reading()) this.calendarDirty = true;
+    else if (this.polling() || this.error()) void this.refresh();
+  }
   readonly autoRead = input(false);
   readonly motors = input<PublicationChainMotors | null>(null);
   readonly lanes = input<Record<
@@ -174,6 +189,8 @@ export class AdminPublicationChainComponent {
   );
   readonly batchChanged = signal(false);
   readonly error = signal(false);
+  readonly reading = signal(false);
+  readonly polling = signal(false);
   readonly pending = computed(
     () =>
       [...this.operations().values()].find((op) => op.phase !== 'failed')
@@ -370,7 +387,10 @@ export class AdminPublicationChainComponent {
       const auto = this.autoRead();
       untracked(() => {
         ++this.serial;
+        this.calendarDirty = false;
         clearTimeout(this.timer);
+        this.polling.set(false);
+        this.reading.set(false);
         this.local.set(null);
         this.operations.set(new Map());
         this.batchAction.set(null);
@@ -390,10 +410,13 @@ export class AdminPublicationChainComponent {
     });
   }
   async refresh(): Promise<void> {
+    this.calendarDirty = false;
     const serial = ++this.serial,
       id = this.contributionId(),
       session = this.admin.sessionGeneration();
     clearTimeout(this.timer);
+    this.polling.set(false);
+    this.reading.set(true);
     try {
       const state = await this.admin.publicationWorkshop.read(id);
       if (
@@ -411,15 +434,29 @@ export class AdminPublicationChainComponent {
         state.calendarAi?.jobs.some((j) =>
           ['queued', 'processing', 'waiting'].includes(j.state)
         )
-      )
-        this.timer = setTimeout(() => void this.refresh(), 5000);
-      else if (this.watchingReplan) this.watchingReplan = false;
+      ) {
+        this.polling.set(true);
+        this.timer = setTimeout(
+          () => void this.refresh(),
+          this.liveCalendar() ? 25000 : 5000
+        );
+      } else if (this.watchingReplan) this.watchingReplan = false;
     } catch {
       if (serial === this.serial) {
         if (!this.watchingReplan) this.local.set(null);
         this.error.set(true);
-        if (this.watchingReplan && Date.now() - this.started < 120000)
-          this.timer = setTimeout(() => void this.refresh(), 5000);
+        if (this.watchingReplan && Date.now() - this.started < 120000) {
+          this.polling.set(true);
+          this.timer = setTimeout(
+            () => void this.refresh(),
+            this.liveCalendar() ? 25000 : 5000
+          );
+        }
+      }
+    } finally {
+      if (serial === this.serial) {
+        this.reading.set(false);
+        if (this.calendarDirty) void this.refresh();
       }
     }
   }
@@ -516,17 +553,22 @@ export class AdminPublicationChainComponent {
   private reviewSchedule(
     intent: CalendarIntent,
     selected: readonly Proposal[],
-    authorize: boolean
+    authorize: boolean,
+    fallback?: 'solo' | 'solo24h'
   ) {
     const entries = selected.map((item) => {
       const { slot } = item;
       const { icon, platform, account } = calendarDestination(slot.feedId);
       const at = slot.reservation?.startsAt ?? slot.startsAt;
+      const lane = publicationLane(slot.publicationFormat);
       return {
         icon,
         name: platform,
         account,
         reference: this.reference(item),
+        destinationLabel: lane
+          ? this.t('destinationTurbine', { name: this.t(lane) })
+          : undefined,
         at,
         timezone: slot.timezone,
         date: this.part(at, slot.timezone, 'date'),
@@ -539,7 +581,8 @@ export class AdminPublicationChainComponent {
         return this.confirmation.confirm(this.t('dispatchMessage'), {
           title: this.t('dispatchTitle', { count }),
           acceptLabel: this.t('dispatchAccept'),
-          notice: this.t('dispatchNotice'),
+          notice:
+            this.t('dispatchNotice') + (fallback ? ' ' + this.t(fallback) : ''),
           entries
         });
       return this.confirmation.confirm(
@@ -568,19 +611,18 @@ export class AdminPublicationChainComponent {
   }
 
   async requestAction(
-    action: CalendarIntent | 'reserveAll',
+    action: CalendarIntent | 'confirmCards',
     selected: readonly CalendarCard[]
   ): Promise<void> {
-    // The service-card shortcut only reserves times. Sandbox dispatch has its
-    // own explicit confirmation in the calendar.
-    const reserveOnly = action === 'reserveAll';
-    const intent = reserveOnly ? 'confirm' : action;
+    // Card batches share one progress indicator and one final refresh.
+    const cardSelection = action === 'confirmCards';
+    const intent = cardSelection ? 'confirm' : action;
     const replanAll = intent === 'replanAll';
     const kind = replanAll ? 'replan' : intent;
     const batch = replanAll || selected.length > 1;
     if (
       !selected.length ||
-      (reserveOnly &&
+      (cardSelection &&
         (!this.serviceCards() ||
           selected.length < 2 ||
           this.reservationLocked())) ||
@@ -596,10 +638,29 @@ export class AdminPublicationChainComponent {
       !this.lifecycle.destroyed &&
       session === this.admin.sessionGeneration() &&
       contributionId === this.contributionId();
-    const authorize = action === 'confirm' && batch && this.sandboxDispatch();
-    const accepted = await this.reviewSchedule(intent, selected, authorize);
-    if (!accepted || !current() || this.batchAction()) return;
-    if (reserveOnly) {
+    const authorize = intent === 'confirm' && this.sandboxDispatch();
+    const fallback =
+      authorize &&
+      this.solo() &&
+      selected.some((item) => item.slot.publicationFormat === 'collective_text')
+        ? this.rollover()
+          ? ('solo24h' as const)
+          : ('solo' as const)
+        : undefined;
+    const accepted = await this.reviewSchedule(
+      intent,
+      selected,
+      authorize,
+      fallback
+    );
+    if (
+      !accepted ||
+      !current() ||
+      this.batchAction() ||
+      (authorize && !this.sandboxDispatch())
+    )
+      return;
+    if (cardSelection) {
       if (this.reservationLocked() || !this.serviceCards()) return;
       this.cardBatch.set(new Set(selected.map((item) => item.obligationId)));
     }
@@ -630,6 +691,9 @@ export class AdminPublicationChainComponent {
             optionId: slot.id,
             planDigest: job.planDigest,
             ...(authorize ? { authorizeSandboxDispatch: true as const } : {}),
+            ...(fallback && slot.publicationFormat === 'collective_text'
+              ? { sandboxCollective: fallback }
+              : {}),
             requestId: crypto.randomUUID(),
             confirmed: true
           }
@@ -660,6 +724,7 @@ export class AdminPublicationChainComponent {
   // Writes return full dossier snapshots. Serialize them so older results cannot undo newer ones.
   private enqueue(action: CalendarAction) {
     const session = this.admin.sessionGeneration();
+    this.reading.set(false);
     this.updateOperation(action, 'sending');
     // The triggering button may disappear after confirmation. Keep keyboard focus in the card.
     afterNextRender(

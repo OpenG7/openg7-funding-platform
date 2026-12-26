@@ -541,7 +541,7 @@ summary {
   z-index: 90;
   inset-block: 5rem 1rem;
   inset-inline-end: 1rem;
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(78rem, calc(100vw - 2rem));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 1rem;
@@ -552,17 +552,12 @@ summary {
   box-shadow: 0 15px 60px #0009;
 }
 @media (min-width: 48rem) {
-  .engine-detail:has(> openg7-admin-publication-chain) {
-    width: min(78rem, calc(100vw - 2rem));
-  }
-  .engine-detail:has(> openg7-admin-publication-chain) .inspection-choice {
+  .engine-detail .inspection-choice {
     display: flex;
     align-items: center;
     margin-bottom: 0;
   }
-  .engine-detail:has(> openg7-admin-publication-chain)
-    .inspection-choice
-    select {
+  .engine-detail .inspection-choice select {
     width: min(24rem, 60%);
   }
 }
@@ -909,5 +904,198 @@ summary {
   }
   .simulation-header-badge openg7-engine-motor {
     display: none;
+  }
+}
+
+.engine-detail.monitor-panel {
+  width: min(94rem, 75vw);
+  border: 2px solid #5cf6f3;
+  background: linear-gradient(115deg, #063441, #011c26 70%);
+  padding-inline: 1.2rem;
+}
+.monitor-panel [hidden] {
+  display: none;
+}
+.monitor-panel .inspection-toolbar {
+  background: #04232c;
+  align-items: center;
+  z-index: 4;
+  flex-wrap: wrap;
+}
+.monitor-panel h2 {
+  margin: 0 auto 0 0;
+  line-height: 1.2;
+  border-left: 2px solid #ffd05f;
+  padding-left: 1rem;
+  font-size: clamp(1.4rem, 2vw, 2rem);
+}
+.monitor-panel h2 small {
+  font-size: 1rem;
+  font-weight: 400;
+  display: block;
+  margin-top: 0.3rem;
+}
+.monitor-panel .inspection-toolbar openg7-engine-motor {
+  width: 7rem;
+  --motor-width: 7rem;
+  --motor-height: 5.5rem;
+}
+.monitor-tabs {
+  display: flex;
+  border: 1px solid #427a89;
+  border-radius: 0.8rem;
+}
+.monitor-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-width: 0;
+  width: auto;
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+  color: white;
+  min-height: 2.75rem;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.monitor-tabs button[aria-pressed='true'] {
+  border: 2px solid #5cf6f3;
+  box-shadow: inset 0 0 14px #00eaea42;
+  background: #073c48;
+  border-radius: 0.7rem;
+}
+@media (max-width: 72rem) {
+  .engine-detail.monitor-panel {
+    width: calc(100vw - 2rem);
+  }
+}
+@media (max-width: 52rem) {
+  .monitor-panel .inspection-toolbar openg7-engine-motor {
+    display: none;
+  }
+  .monitor-tabs {
+    order: 3;
+    width: 100%;
+  }
+  .monitor-tabs button {
+    flex: 1;
+    padding: 0.4rem;
+    font-size: 0.85rem;
+  }
+  .engine-detail.monitor-panel {
+    padding-inline: 0.7rem;
+  }
+  .monitor-panel h2 {
+    font-size: 1.15rem;
+    padding-left: 0.45rem;
+  }
+  .monitor-panel h2 small {
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-width: 72.01rem) and (min-height: 35rem) {
+  .dispatch-lanes.monitor-motors {
+    position: fixed;
+    z-index: 89;
+    inset-inline-start: 0;
+    width: calc(25vw - 1rem);
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    background: #021e28;
+    padding: 0.65rem;
+    border-radius: 1rem;
+    box-shadow: 0 0 16px #0008;
+    max-height: 75vh;
+    overflow: auto;
+  }
+  .monitor-motors .assembly-machine {
+    padding: 0.85rem 0.35rem;
+  }
+  .monitor-motors .assembly-machine[aria-pressed='true'] {
+    border: 2px solid #5cf6f3;
+    box-shadow: inset 0 0 20px #00eded36;
+  }
+  .monitor-motors .assembly-machine[aria-pressed='true'] openg7-engine-motor {
+    filter: drop-shadow(0 0 0.55rem #f9bf5280);
+  }
+  .monitor-motors .assembly-machine > strong {
+    font-size: clamp(0.86rem, 1.05vw, 1.15rem);
+  }
+}
+
+.live-indicator {
+  border-radius: 2rem;
+  padding: 0.4rem 1rem;
+  color: #83ffb6;
+  border: 1px solid currentColor;
+  font-weight: 650;
+}
+.live-indicator::before {
+  content: '';
+  display: inline-block;
+  background: currentColor;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  margin-right: 0.55rem;
+}
+@media (max-width: 82rem) {
+  .live-indicator {
+    display: none;
+  }
+}
+
+.monitor-cycle {
+  margin-right: auto;
+  font-size: 0.88rem;
+  color: #d3f4f6;
+}
+.monitor-cycle small {
+  display: block;
+  color: var(--room-muted);
+  font-size: 0.8rem;
+}
+.monitor-incident {
+  background: #302d22;
+  color: #ffdf97;
+  border: 1px solid #99773b;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.monitor-incident button {
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  min-height: 2.75rem;
+}
+@media (max-width: 62rem) {
+  .monitor-tabs {
+    width: 100%;
+    order: 3;
+  }
+  .monitor-tabs button {
+    flex: 1;
+    padding: 0.4rem 0.2rem;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 32rem) {
+  .monitor-tabs openg7-admin-icon {
+    display: none;
+  }
+  .monitor-tabs button {
+    font-size: 0.78rem;
+  }
+  .monitor-cycle {
+    width: 100%;
   }
 }

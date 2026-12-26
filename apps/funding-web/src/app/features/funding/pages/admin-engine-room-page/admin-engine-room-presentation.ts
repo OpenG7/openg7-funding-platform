@@ -58,16 +58,34 @@ export function publicationLaneViews(
       if (!available) return 'unknown';
       if (counts.incidents) return 'incidents';
       if (unconfigured) return 'configuration';
+      if (stop === 'off' && publications?.workerEnabled === true)
+        return 'starting';
       if (stop === 'off' || stop === 'error') return stop;
       if (counts.sending) return stop ?? 'sending';
-      if (counts.approval) return 'approval';
       if (counts.scheduled) return 'scheduled';
+      if (counts.approval) return 'approval';
       if (waiting) return 'waiting';
       if (sources.preparing) return 'preparing';
       return stop ?? (preparation && !partial ? 'idle' : 'unknown');
     }
     const phase = currentPhase();
+    const rotating =
+      phase === 'scheduled' &&
+      stop === null &&
+      deliveries.some(
+        (job) =>
+          job.status === 'approved' &&
+          publications?.feeds.some(
+            (feed) =>
+              feed.id === job.feedId &&
+              feed.configured &&
+              !feed.paused &&
+              feed.mode === job.mode &&
+              feed.connection === 'ready'
+          )
+      );
     const tone =
+      phase === 'starting' ||
       phase === 'configuration' ||
       phase === 'incidents' ||
       phase === 'waiting' ||
@@ -84,6 +102,7 @@ export function publicationLaneViews(
       symbol: collective ? 'GR' : 'G7',
       phase,
       tone,
+      motor: rotating ? ('verified' as const) : tone,
       available,
       partial,
       counts: Object.entries(

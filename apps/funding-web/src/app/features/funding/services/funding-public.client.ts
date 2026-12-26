@@ -173,6 +173,7 @@ export class FundingPublicClient {
     );
   }
 
+  supportsFundEvents = false;
   async getPublicTransparency(
     signal?: AbortSignal
   ): Promise<FundTransparencyPublicResponse> {
@@ -311,6 +312,9 @@ export class FundingPublicClient {
       throw new Error(fallback);
     }
 
+    if (path === '/public/fund-transparency')
+      this.supportsFundEvents =
+        response.headers?.get?.('X-OpenG7-Fund-Events') === '1';
     return (await response.json()) as T;
   }
 }

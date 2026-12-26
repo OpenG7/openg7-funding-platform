@@ -325,7 +325,7 @@ test('10 CAD guide tracks three exact social passages and the website, independe
   f.state.deliveries = [jobs[0]];
   await flow.start();
   assert.equal(flow.deliveryGoal, 3);
-  assert.equal(flow.steps().length, 9);
+  assert.equal(flow.steps().length, 8);
   assert.equal(flow.phase(), 'authorization');
   assert.equal(flow.waitingGroup().size, 2);
   assert.equal(flow.deliveries()[0].id, jobs[0].id);
@@ -334,7 +334,7 @@ test('10 CAD guide tracks three exact social passages and the website, independe
   assert.equal(flow.phase(), 'sending');
   assert.deepEqual(flow.steps().slice(6, 8), [
     { id: 'individualDelivery', done: false },
-    { id: 'collectiveDelivery', done: false }
+    { id: 'website', done: false }
   ]);
   Object.assign(jobs[0], {
     status: 'published',
@@ -345,7 +345,7 @@ test('10 CAD guide tracks three exact social passages and the website, independe
   assert.equal(flow.confirmedDeliveries(), 1);
   assert.deepEqual(flow.steps().slice(6, 8), [
     { id: 'individualDelivery', done: true },
-    { id: 'collectiveDelivery', done: false }
+    { id: 'website', done: false }
   ]);
   f.state.deliveries = [...jobs].reverse();
   await flow.advance();

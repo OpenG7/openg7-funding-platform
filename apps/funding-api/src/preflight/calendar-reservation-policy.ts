@@ -12,6 +12,7 @@ export const emptyCalendarRecurrenceSql = (
 export const sharedCalendarSlotSql = (
   format: string,
   contribution: string,
+  tenant: string,
   slot = 's'
 ) => `(${slot}.status='open' AND EXISTS (
   SELECT 1 FROM sponsor_publication_batches shared_batch WHERE shared_batch.slot_id=${slot}.id AND shared_batch.status='open'
@@ -19,6 +20,7 @@ export const sharedCalendarSlotSql = (
       AND other_slot.starts_at=${slot}.starts_at AND other_slot.id<>${slot}.id AND other_slot.status<>'cancelled')
     AND shared_batch.publication_format=${format} AND shared_batch.publication_format IN ('collective_text','collective_composite','image_collection')
     AND EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=${slot}.id)
+    AND NOT EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=${slot}.id AND r.tenant_id<>${tenant})
     AND NOT EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=${slot}.id AND r.contribution_id=${contribution}::uuid)
     AND NOT EXISTS(SELECT 1 FROM sponsor_publication_drafts d WHERE d.batch_id=shared_batch.id AND d.contribution_id=${contribution}::uuid)
     AND NOT EXISTS(SELECT 1 FROM publication_deliveries delivery WHERE delivery.batch_id=shared_batch.id AND delivery.status<>'cancelled'

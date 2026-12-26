@@ -2,7 +2,7 @@ http:
   routers:
     sandbox-events:
       entryPoints: [stream]
-      rule: Path(`/api/admin/sandbox-events`)
+      rule: Path(`/api/admin/sandbox-events`) || Path(`/api/public/fund-events`) || PathPrefix(`/api/admin/preflight/rehearsals/`)
       service: sandbox-api
   services:
     sandbox-api:

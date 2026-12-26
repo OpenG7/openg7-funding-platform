@@ -263,3 +263,34 @@ test('preparation presence requires amber validation and absence does not prove 
     'unknown'
   );
 });
+
+test('lane diagnostics skip disabled destinations and target the active incident', () => {
+  const data = snapshot();
+  const disabled = {
+    ...data.publications.feeds[0],
+    mode: 'disabled',
+    configured: false
+  };
+  data.publications.feeds = [disabled];
+  const monitor = () =>
+    engineSupervision(data, 'publications', null, now, true);
+  assert.equal(
+    monitor().issues.some((issue) => issue.id === 'destination'),
+    false
+  );
+  data.publications.feeds.push({
+    ...disabled,
+    id: 'openg7:linkedin',
+    configured: true,
+    mode: 'mock',
+    paused: true
+  });
+  assert.deepEqual(monitor().issues[0].action, {
+    kind: 'select',
+    feedId: 'openg7:linkedin'
+  });
+  assert.equal(
+    project(data, 'publications', null).issues[0].action.feedId,
+    'openg7:facebook'
+  );
+});

@@ -227,12 +227,16 @@
               ><span>{{ ct('assembly.authorized') }}</span
               ><span class="handoff-arrow" aria-hidden="true">&#8250;</span>
             </li>
-            <li class="assembly-stage dispatch-lanes">
+            <li
+              class="assembly-stage dispatch-lanes"
+              [class.monitor-motors]="!!previewLane()"
+            >
               @for (lane of dispatchLanes(); track lane.id) {
                 <button
                   type="button"
                   class="assembly-machine"
                   [attr.data-og7]="'engine-' + lane.id"
+                  #dispatchMotor
                   [attr.aria-pressed]="
                     inspection() === lane.id && !selectedFeed()
                   "
@@ -250,7 +254,7 @@
                   }}</span>
                   <openg7-engine-motor
                     [symbol]="lane.symbol"
-                    [state]="lane.tone"
+                    [state]="lane.motor"
                     [selectionRevision]="
                       motorSelection().id === lane.id
                         ? motorSelection().revision
@@ -258,7 +262,9 @@
                     "
                   />
                   <span class="machine-state"
-                    ><openg7-status-light [tone]="lane.tone" />
+                    ><openg7-status-light
+                      [tone]="lane.motor === 'verified' ? 'ready' : lane.tone"
+                    />
                     {{
                       stale()
                         ? t('staleState')
@@ -377,12 +383,63 @@
         <aside
           id="room-inspector"
           class="engine-detail"
+          [class.monitor-panel]="!!previewLane()"
           data-og7="engine-detail"
           [hidden]="!inspection()"
           [attr.aria-label]="t('inspector')"
         >
           <header class="inspection-toolbar">
-            <h2 #inspectionHeading tabindex="-1">{{ assemblyTitle() }}</h2>
+            @if (previewLane(); as lane) {
+              <openg7-engine-motor
+                [symbol]="lane.symbol"
+                [state]="lane.motor"
+              />
+            }
+            <h2 #inspectionHeading tabindex="-1">
+              {{ assemblyTitle() }}
+              @if (previewLane(); as lane) {
+                <small>{{
+                  ct('assembly.optimizer.' + lane.lane + 'Title')
+                }}</small>
+              }
+            </h2>
+            @if (previewLane()) {
+              @if (!stale() && previewLane()?.motor === 'running') {
+                <span class="live-indicator">{{
+                  ct('assembly.optimizer.running')
+                }}</span>
+              }
+              <div class="monitor-tabs">
+                <button
+                  type="button"
+                  data-og7="monitor-tab"
+                  [attr.aria-pressed]="!scheduleView() && !technical()"
+                  (click)="showMonitor('monitor')"
+                >
+                  <openg7-admin-icon name="dashboard" />{{
+                    ct('assembly.optimizer.monitor')
+                  }}
+                </button>
+                <button
+                  type="button"
+                  data-og7="schedule-tab"
+                  [attr.aria-pressed]="scheduleView()"
+                  (click)="showMonitor('schedule')"
+                >
+                  <openg7-admin-icon name="calendar" />{{
+                    ct('assembly.optimizer.schedule')
+                  }}
+                </button>
+                <button
+                  type="button"
+                  data-og7="engine-diagnostic-tab"
+                  [attr.aria-pressed]="technical()"
+                  (click)="showMonitor('diagnostic')"
+                >
+                  <openg7-admin-icon name="settings" />{{ t('diagnosticTab') }}
+                </button>
+              </div>
+            }
             <button
               type="button"
               data-og7="engine-inspector-close"
@@ -392,7 +449,7 @@
               &times;
             </button>
           </header>
-          <label class="inspection-choice"
+          <label class="inspection-choice" [hidden]="!!previewLane()"
             >{{ t('chooseEngine') }}
             <select
               [value]="inspectionKey()"
@@ -443,18 +500,57 @@
               [attr.data-og7]="'engine-' + lane.id + '-details'"
             >
               @if (lane.available) {
-                <dl class="lane-stats">
-                  @for (stat of lane.counts; track stat[0]) {
-                    <div>
-                      <dt>{{ ct('assembly.counts.' + stat[0]) }}</dt>
-                      <dd>{{ stat[1] }}</dd>
+                @if (!previewLane() || technical()) {
+                  <dl class="lane-stats">
+                    @for (stat of lane.counts; track stat[0]) {
+                      <div>
+                        <dt>{{ ct('assembly.counts.' + stat[0]) }}</dt>
+                        <dd>{{ stat[1] }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  @if (lane.partial) {
+                    <p>{{ t('partialShort') }}</p>
+                  }
+                  <p>{{ ct('assembly.countHelp') }}</p>
+                }
+                @if (canOptimize()) {
+                  @if (!technical() && monitorIncident(); as incident) {
+                    <div class="monitor-incident" data-og7="monitor-incident">
+                      <span
+                        ><openg7-admin-icon name="warning" />
+                        {{ incident }}</span
+                      ><button
+                        type="button"
+                        (click)="showMonitor('diagnostic')"
+                      >
+                        {{ ct('assembly.optimizer.seeDiagnostic') }}
+                      </button>
                     </div>
                   }
-                </dl>
-                @if (lane.partial) {
-                  <p>{{ t('partialShort') }}</p>
+                  @for (active of [lane.lane]; track active) {
+                    <openg7-engine-collective-plans
+                      [lane]="active"
+                      [schedule]="scheduleView()"
+                      [hidden]="technical()"
+                    >
+                      <span class="monitor-cycle" data-og7="monitor-cycle"
+                        >{{ workerSummary() }}
+                        @if (
+                          supervision()?.workerActivity?.lastCycleCompletedAt;
+                          as cycle
+                        ) {
+                          <small
+                            >{{ ct('assembly.optimizer.lastCycle') }} ·
+                            <time [attr.datetime]="cycle">{{
+                              cycleTime(cycle)
+                            }}</time></small
+                          >
+                        }
+                      </span>
+                    </openg7-engine-collective-plans>
+                  }
                 }
-                <p>{{ ct('assembly.countHelp') }}</p>
               } @else {
                 <p>
                   {{
@@ -463,6 +559,7 @@
                 </p>
               }
               <a
+                [hidden]="!!previewLane() && !technical()"
                 routerLink="/admin/fundraiser/publications/automation"
                 [queryParams]="scope()"
                 >{{ t('openPublicationWorkspace') }}</a
@@ -492,11 +589,14 @@
           }
           <div
             [hidden]="
-              inspection() !== 'preflight' && inspection() !== 'publications'
+              previewLane()
+                ? !technical()
+                : inspection() !== 'preflight' &&
+                  inspection() !== 'publications'
             "
           >
             @if (supervision(); as observations) {
-              @if (!observations.issues.length) {
+              @if (!previewLane() && !observations.issues.length) {
                 <div
                   class="inspector-switch"
                   role="group"
@@ -525,6 +625,7 @@
               @if (observations.issues.length) {
                 <openg7-engine-next-action-console
                   [embedded]="true"
+                  [externalTabs]="!!previewLane()"
                   [model]="observations"
                   [context]="inspectionTitle()"
                   [selectionRevision]="motorSelection().revision"
@@ -1014,6 +1115,7 @@
     </span>
     @if (simulationOpen()) {
       <openg7-engine-simulation-lab
+        (followDispatch)="followDispatch()"
         [engineSnapshot]="stale() ? null : data()"
         [now]="clock()"
         [runtime]="observedPreflightRuntime()"

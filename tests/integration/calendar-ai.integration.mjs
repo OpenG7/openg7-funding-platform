@@ -1025,6 +1025,54 @@ async function freezeCalendar(t, pool) {
 }
 
 calendarTest(
+  'collective partners can confirm concurrent proposals into one batch up to capacity',
+  async ({ t, pool, fixture, tickJob }) => {
+    await freezeCalendar(t, pool);
+    await pool.query(
+      "UPDATE publication_feeds SET capacity=2 WHERE id='openg7:facebook'"
+    );
+    const planner = mockPlanner(pool);
+    const confirm = (input) =>
+      confirmCalendarReservation(pool, config.tenantId, input, actor, (db) =>
+        planner.feeds(db)
+      );
+    const proposals = [];
+    for (let i = 0; i < 3; i++) {
+      const partner = await fixture();
+      await tickJob(partner.job.id);
+      await adoptForReview(pool, partner);
+      const view = await observation(pool, partner.id);
+      assert.equal(view.state, 'review_ready', view.errorCode);
+      proposals.push(requestFor(view));
+    }
+    assert.equal(new Set(proposals.map((p) => p.optionId)).size, 1);
+    await Promise.all(proposals.slice(0, 2).map(confirm));
+    await confirm(proposals[0]);
+    await assert.rejects(confirm(proposals[2]), {
+      code: 'CALENDAR_SLOT_CONFLICT'
+    });
+    const { rows } = await pool.query(
+      'SELECT batch_id FROM calendar_ai_reservations'
+    );
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].batch_id, rows[1].batch_id);
+    assert.equal(
+      (await pool.query('SELECT 1 FROM publication_deliveries')).rowCount,
+      0
+    );
+    await planner.prepare(facebook, actor);
+    await planner.prepare(facebook, actor);
+    const prepared = await pool.query(
+      `SELECT p.status,count(distinct d.contribution_id)::int AS partners
+      FROM publication_deliveries p JOIN sponsor_publication_drafts d ON d.batch_id=p.batch_id
+      WHERE p.batch_id=$1 GROUP BY p.id,p.status`,
+      [rows[0].batch_id]
+    );
+    assert.deepEqual(prepared.rows, [{ status: 'draft', partners: 2 }]);
+  }
+);
+
+calendarTest(
   'microsecond dispatch, expired auto-draft, linked renewal and replay after another channel replans',
   async ({ t, pool, fixture, tickJob }) => {
     const partner = await fixture(false, ['website', 'facebook', 'linkedin']);

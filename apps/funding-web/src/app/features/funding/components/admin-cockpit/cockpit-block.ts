@@ -16,6 +16,7 @@ import type {
   AdminPlatformJourneys
 } from '@openg7/funding-core';
 
+import { adminLiveRead } from '../../services/admin-live-read.js';
 import {
   AdminDashboardRequestError,
   FundingAdminService
@@ -33,6 +34,7 @@ type Blocks = {
 };
 
 /** Local state per block. A failed source does not hide the other cockpit blocks. */
+
 export const createCockpitBlock = <K extends keyof Blocks>(
   kind: K,
   refresh: Signal<number>,
@@ -157,9 +159,19 @@ export const createCockpitBlock = <K extends keyof Blocks>(
   const autoLoad = () => {
     if (document.visibilityState !== 'hidden') void load();
   };
+  const live =
+    kind === 'journeys'
+      ? adminLiveRead(
+          ['contribution', 'journey', 'publication', 'calendar'],
+          autoLoad,
+          enabled
+        )
+      : undefined;
   const autoTimer =
     browser && options.autoRefreshMs
-      ? setInterval(autoLoad, options.autoRefreshMs)
+      ? setInterval(() => {
+          if (!live?.()) autoLoad();
+        }, options.autoRefreshMs)
       : undefined;
   if (autoTimer) document.addEventListener('visibilitychange', autoLoad);
   destroy.onDestroy(() => {

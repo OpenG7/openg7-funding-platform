@@ -185,7 +185,14 @@ lente si le worker est actif. La rotation rapide correspond à une diffusion
 en cours. Le bilan confirme les diffusions quand chaque prestation sociale
 dispose d’un reçu simulé ou d’une preuve de livraison qualifiée.
 Un signal du relais ou du worker de plus de 45 secondes ne suffit plus à la
-rotation. L’état est réévalué avec l’horloge de la salle. Les turbines restent
+rotation. L’état est réévalué avec l’horloge de la salle.
+Pendant les diffusions individuelles, **Suivre les turbines** ferme Simulation
+et place le focus sur Individuelles. Après fermeture, si le guide actif est en
+préparation, en diffusion ou en regroupement, la salle visible relit son état
+toutes les dix secondes, sans exécuter de commande du guide. La salle conserve
+son périmètre de consultation. Un envoi programmé passe devant les brouillons
+dans le libellé de la turbine. Le détail conserve les compteurs de chaque état.
+Les turbines restent
 immobiles en cas d’arrêt, de données insuffisantes (gris), de blocage demandant
 une intervention (ambre) ou d’erreur technique (rouge). Le diagnostic distingue
 un raccordement désactivé, une indisponibilité et un arrêt du service.
@@ -237,9 +244,9 @@ requise); il ne représente ni une durée ni un indicateur de santé des moteurs
 La fenêtre relit les faits toutes les cinq secondes lorsqu’elle est visible et
 au retour sur l’onglet, sans rejouer le paiement. Un échec de lecture masque les
 anciens résultats jusqu’à une lecture réussie. Pour la commandite guidée,
-la personne examine la fiche et valide les textes. Dans Simulation, **Tout approuver**
-sur les créneaux proposés autorise les diffusions simulées correspondantes.
-Une réservation individuelle conserve sa décision d’envoi séparée. Le parcours
+la personne examine la fiche et valide les textes. Dans Simulation, **Approuver et programmer**
+autorise la diffusion simulée pour chaque créneau sélectionné, seul ou en lot.
+Un accord absent ou devenu inapplicable exige une nouvelle décision. Le parcours
 détaillé est replié pendant ces décisions. Les écrans propriétaires complets
 restent accessibles depuis les commandes secondaires.
 
@@ -248,8 +255,10 @@ et du dossier. Il dérive les passages de l’engagement actif, hors ajustements
 Une réservation relie une obligation à son lot, son format, sa destination et
 son horaire. Le guide vérifie aussi la participation de la commandite, le
 nombre de participants distincts et la version de l’envoi à autoriser.
-Un collectif peut attendre son regroupement pendant qu’un autre passage
-avance. La présentation Web a sa propre décision et sa propre preuve.
+Dans « Parcours et reçus », seules les diffusions individuelles ont une étape
+de livraison. La turbine Regroupements suit les collectifs séparément. Leurs
+reçus restent comptabilisés dans le bilan global du scénario. La présentation
+Web a sa propre décision et sa propre preuve.
 
 Le [bilan de la commande](../operations/admin-sandbox.md#parcours-guidé-et-bilan-de-la-commande)
 compte les prestations dont le dossier confirme la preuve de livraison.

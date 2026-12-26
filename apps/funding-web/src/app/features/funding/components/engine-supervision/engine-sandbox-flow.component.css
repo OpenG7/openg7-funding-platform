@@ -388,25 +388,9 @@
   transform-origin: center;
   animation: clock-sweep 4s linear infinite;
 }
-.hourglass {
-  transform-origin: center;
-  animation: glass-turn 8s ease-in-out infinite;
-}
-.sand-top,
-.sand-bottom {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: sand-drain 8s linear infinite;
-}
-.sand-bottom {
-  animation-name: sand-fill;
-}
 @media (prefers-reduced-motion: reduce) {
   .guide-steps [aria-current] .delivery-time::before,
-  .clock-hand,
-  .hourglass,
-  .sand-top,
-  .sand-bottom {
+  .clock-hand {
     animation: none;
   }
 }
@@ -421,33 +405,6 @@
   }
   to {
     background-position: 185% 0;
-  }
-}
-@keyframes glass-turn {
-  0%,
-  86% {
-    transform: rotate(0);
-  }
-  100% {
-    transform: rotate(0.5turn);
-  }
-}
-@keyframes sand-drain {
-  0% {
-    transform: scale(1);
-  }
-  86%,
-  100% {
-    transform: scale(0);
-  }
-}
-@keyframes sand-fill {
-  0% {
-    transform: scale(0);
-  }
-  86%,
-  100% {
-    transform: scale(1);
   }
 }
 .guide-receipt {

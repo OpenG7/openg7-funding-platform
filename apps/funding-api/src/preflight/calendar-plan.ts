@@ -158,10 +158,24 @@ export async function validateSelectedSlots(
         calendars.get(option.feedId) ??
         (await continuousCalendar(db, feed!, new Date()));
       calendars.set(option.feedId, calendar);
-      requireCalendar(
-        continuousTimeAvailable(calendar, option.startsAt),
-        'CALENDAR_SLOT_CONFLICT'
+      if (continuousTimeAvailable(calendar, option.startsAt)) continue;
+      // A concurrent confirmation may have opened the same collective lot.
+      const route = current.destinations.find(
+        (d) => d.obligationId === selection.itemId
+      )!;
+      const compatible = await db.query(
+        `SELECT s.id FROM publication_slots s WHERE s.starts_at=$1::timestamptz
+         AND s.feed_target=$2 AND s.channel=$3 AND ${sharedCalendarSlotSql('$4', '$5', '$6')}`,
+        [
+          option.startsAt,
+          route.target,
+          route.destination,
+          route.publicationFormat ?? 'collective_text',
+          job.contribution_id,
+          job.tenant_id
+        ]
       );
+      requireCalendar(compatible.rowCount, 'CALENDAR_SLOT_CONFLICT');
     } else if (option.id.startsWith('fixed-')) {
       const same = await db.query(
         `SELECT s.id FROM sponsor_publication_drafts d LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id JOIN publication_slots s ON s.id=COALESCE(d.slot_id,b.slot_id) WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.status<>'cancelled' AND d.obligation_id=$3::uuid`,
@@ -173,14 +187,15 @@ export async function validateSelectedSlots(
         (d) => d.obligationId === selection.itemId
       )!;
       const shared = await db.query(
-        `SELECT s.id FROM publication_slots s WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.feed_target=$3 AND s.channel=$4 AND ${sharedCalendarSlotSql('$5', '$6')}`,
+        `SELECT s.id FROM publication_slots s WHERE s.id=$1::uuid AND s.starts_at=$2::timestamptz AND s.feed_target=$3 AND s.channel=$4 AND ${sharedCalendarSlotSql('$5', '$6', '$7')}`,
         [
           option.id.slice(7),
           option.startsAt,
           destination.target,
           destination.destination,
           destination.publicationFormat ?? 'collective_text',
-          job.contribution_id
+          job.contribution_id,
+          job.tenant_id
         ]
       );
       requireCalendar(shared.rowCount, 'CALENDAR_SLOT_CONFLICT');

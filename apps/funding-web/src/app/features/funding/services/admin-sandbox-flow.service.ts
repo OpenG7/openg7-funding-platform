@@ -301,10 +301,12 @@ export class AdminSandboxFlowService {
               return this.waitingGroup().has(id);
             })
           },
-          ...this.deliveryLanes().map(({ lane, total, confirmed }) => ({
-            id: lane + 'Delivery',
-            done: confirmed === total
-          }))
+          ...this.deliveryLanes()
+            .filter(({ lane }) => lane === 'individual')
+            .map(({ total, confirmed }) => ({
+              id: 'individualDelivery',
+              done: confirmed === total
+            }))
         ]
       : []),
     ...(this.order()?.website.length

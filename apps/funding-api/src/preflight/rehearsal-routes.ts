@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
@@ -36,6 +37,7 @@ interface Dependencies {
 
 /** Authenticated local recipe. Only an explicit POST may submit or resume a synthetic mission. */
 export function createPreflightRehearsalHttpHandler(deps: Dependencies) {
+  let streams = 0;
   const service = deps.config.enabled
     ? (deps.service ?? new PreflightRehearsalService(deps.config))
     : null;
@@ -126,6 +128,65 @@ export function createPreflightRehearsalHttpHandler(deps: Dependencies) {
           });
           return true;
         }
+      }
+      if (
+        method === 'GET' &&
+        id &&
+        request.headers.accept === 'text/event-stream'
+      ) {
+        if (streams >= 8) {
+          write(503, { code: 'STREAM_LIMIT' });
+          return true;
+        }
+        const actor = deps.getAdminAuditActor(request);
+        streams++;
+        const abort = new AbortController();
+        response.once('close', () => abort.abort());
+        const expiry = setTimeout(() => {
+          abort.abort();
+          response.end();
+        }, 20000);
+        try {
+          response.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'private, no-store, no-transform',
+            'X-Accel-Buffering': 'no'
+          });
+          response.flushHeaders();
+          for (let index = 0; index < 8 && !abort.signal.aborted; index++) {
+            await delay(2000, undefined, { signal: abort.signal });
+            const run = await service.observe(id, actor);
+            if (abort.signal.aborted) break;
+            const snapshot = await wrapper(run);
+            if (
+              abort.signal.aborted ||
+              !response.write('data: ' + JSON.stringify(snapshot) + '\n\n')
+            )
+              break;
+            if (
+              !run ||
+              run.terminal ||
+              run.error ||
+              run.delivery !== 'acknowledged' ||
+              [
+                'review_ready',
+                'waiting_input',
+                'failed',
+                'cancelled',
+                'superseded',
+                'completed'
+              ].includes(run.missionStatus ?? '')
+            )
+              break;
+          }
+        } catch {
+          // A cut stream falls back to the ordinary authenticated GET.
+        } finally {
+          clearTimeout(expiry);
+          streams--;
+          if (!response.writableEnded) response.end();
+        }
+        return true;
       }
       let run: PreflightRehearsalRun | null = null;
       if (method === 'GET') {

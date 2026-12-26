@@ -15,6 +15,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   viewChild
 } from '@angular/core';
@@ -29,7 +30,7 @@ import type { SandboxControl } from '../../models/sandbox-workshop.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import {
-  watchSandbox,
+  observeSandbox,
   type SandboxSync
 } from '../../services/sandbox-events.js';
 import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
@@ -86,6 +87,7 @@ export class EngineSimulationLabComponent {
   readonly syncState = signal<SandboxSync>('connecting');
   readonly sandbox = inject(AdminSandboxService);
   readonly flow = inject(AdminSandboxFlowService);
+  readonly followDispatch = output<void>();
   private readonly i18n = inject(FundingI18nService);
   private readonly document = inject(DOCUMENT);
   private readonly admin = inject(FundingAdminService);
@@ -186,6 +188,14 @@ export class EngineSimulationLabComponent {
     body: HTMLElement;
     scrollTop: number;
   };
+
+  openDecision(): void {
+    if (this.flow.decisionPhase() === 'authorization') {
+      this.publications()?.reviewDelivery();
+      return;
+    }
+    this.decision()?.focus();
+  }
 
   openPublication({ target, opener }: SandboxPublicationRequest): void {
     const body = opener.closest<HTMLElement>(
@@ -545,13 +555,14 @@ export class EngineSimulationLabComponent {
         (cleanup) => {
           if (!visible() || !this.sandbox.available() || !id()) return;
           this.admin.sessionGeneration();
+          this.admin.identity();
           cleanup(
             untracked(() =>
-              watchSandbox(
-                (signal) => this.admin.openSandboxEvents(signal),
-                () => void this.sandbox.refreshJourney(),
-                (state) => this.syncState.set(state)
-              )
+              observeSandbox(this.admin, {
+                topics: ['calendar', 'publication', 'journey'],
+                read: () => void this.sandbox.refreshJourney(),
+                status: (state) => this.syncState.set(state)
+              })
             )
           );
         },

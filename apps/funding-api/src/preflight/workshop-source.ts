@@ -229,6 +229,15 @@ export function buildWorkshopMission(
     snapshot.publicConsent && snapshot.displayName
       ? [
           { key: 'publicName', value: snapshot.displayName },
+          ...(snapshot.destinations.some((d) => d.format === 'collective')
+            ? [
+                {
+                  key: 'recognitionScope',
+                  value:
+                    'Un seul commanditaire par bloc de reconnaissance. Le texte au singulier peut être publié seul ou regroupé.'
+                }
+              ]
+            : []),
           ...(snapshot.summary
             ? [{ key: 'publicPresentation', value: snapshot.summary }]
             : [])

@@ -3749,9 +3749,15 @@ export function registerSandboxPublicationShortcutsTests() {
     });
   }
 
-  for (const width of [390, 1440])
+  for (const { width, controls } of [
+    { width: 390, controls: true },
+    { width: 1440, controls: true },
+    { width: 1440, controls: false }
+  ])
     test(
-      'Sandbox slot approval on a service card at ' + width,
+      'Sandbox slot approval on a service card at ' +
+        width +
+        (controls ? ' owner' : ' token'),
       async ({ page }) => {
         const base = calendarSlots().jobs[0];
         const job = {
@@ -3768,7 +3774,13 @@ export function registerSandboxPublicationShortcutsTests() {
             }
           ]
         };
-        const machine: { calendar: CalendarAiObservation } = {
+        const machine: {
+          calendar: CalendarAiObservation;
+          controls: boolean;
+          consent: boolean;
+        } = {
+          controls,
+          consent: true,
           calendar: { available: true, partial: false, jobs: [job] }
         };
         const { panel } = await fixture(page, 'fr-CA', width, machine);
@@ -3795,7 +3807,8 @@ export function registerSandboxPublicationShortcutsTests() {
               planDigest: job.planDigest,
               confirmed: true
             });
-            expect(request).not.toHaveProperty('authorizeSandboxDispatch');
+            if (controls) expect(request.authorizeSandboxDispatch).toBe(true);
+            else expect(request).not.toHaveProperty('authorizeSandboxDispatch');
             const slot = job.slots.find(
               (s) => s.obligationId === request.obligationId
             )!;
@@ -3848,7 +3861,9 @@ export function registerSandboxPublicationShortcutsTests() {
           /Approuver le créneau.*LinkedIn/
         );
         await linkedin.press('Enter');
-        await expect(confirm).toHaveText('Réserver');
+        await expect(confirm).toHaveText(
+          controls ? 'Approuver et programmer' : 'Réserver'
+        );
         await expect(page.locator('openg7-admin-confirmation')).toContainText(
           'LinkedIn'
         );
@@ -3879,7 +3894,7 @@ export function registerSandboxPublicationShortcutsTests() {
     );
 
   for (const mode of ['all', 'filtered', 'uncertain'] as const) {
-    test('Sandbox slot batch · ' + mode, async ({ page }) => {
+    test('Sandbox slot batch · ' + mode, async ({ page }, info) => {
       const base = calendarSlots().jobs[0];
       const job = {
         ...base,
@@ -3889,12 +3904,20 @@ export function registerSandboxPublicationShortcutsTests() {
           ...base.slots[0],
           obligationId,
           id: 'option-' + i,
+          publicationFormat:
+            i % 2 ? ('individual_text' as const) : ('collective_text' as const),
           feedId:
             i < 2 ? ('openg7:facebook' as const) : ('openg7:linkedin' as const),
           startsAt: i % 2 ? '2030-03-10T22:06:00Z' : '2030-03-10T22:00:00Z'
         }))
       };
-      const machine: { calendar: CalendarAiObservation } = {
+      const machine: {
+        calendar: CalendarAiObservation;
+        controls: boolean;
+        consent: boolean;
+      } = {
+        controls: true,
+        consent: true,
         calendar: { available: true, partial: false, jobs: [job] }
       };
       const { panel } = await fixture(
@@ -3928,7 +3951,7 @@ export function registerSandboxPublicationShortcutsTests() {
         '**/publication-workshop/calendar/confirm',
         async (route) => {
           const request = route.request().postDataJSON();
-          expect(request).not.toHaveProperty('authorizeSandboxDispatch');
+          expect(request.authorizeSandboxDispatch).toBe(true);
           expect(request.optionId).toBe(
             'option-' + ids.indexOf(request.obligationId)
           );
@@ -3978,7 +4001,25 @@ export function registerSandboxPublicationShortcutsTests() {
         );
       }
       await group.click();
-      await expect(confirm).toHaveText('Réserver');
+      await expect(confirm).toHaveText('Approuver et programmer');
+      const summaryList = page.locator('[data-og7="confirmation-schedule"]');
+      await expect(
+        summaryList.locator('[data-og7="confirmation-destination"]')
+      ).toHaveText(
+        expected.map((id) =>
+          ids.indexOf(id) % 2
+            ? 'Turbine · Individuelles'
+            : 'Turbine · Regroupements'
+        )
+      );
+      expect(
+        await summaryList.evaluate(
+          (list) => list.scrollWidth <= list.clientWidth + 1
+        )
+      ).toBe(true);
+      await summaryList.screenshot({
+        path: info.outputPath('destinations.png')
+      });
       await page.keyboard.press('Escape');
       expect(requests).toEqual([]);
       await group.click();
@@ -4058,6 +4099,94 @@ export function registerSandboxPublicationShortcutsTests() {
     await expect.poll(() => requests.length).toBe(2);
     expect(requests[1]).toBe(requests[0]);
   });
+
+  for (const reduced of [false, true]) {
+    test(
+      'Collective handoff after both approvals · ' +
+        (reduced ? 'reduced' : 'jump'),
+      async ({ page }) => {
+        const machine = { calendar: calendarSlots() };
+        const { panel, state } = await fixture(
+          page,
+          'fr-CA',
+          reduced ? 390 : 1440,
+          machine
+        );
+        await page.emulateMedia({
+          reducedMotion: reduced ? 'reduce' : 'no-preference'
+        });
+        const refresh = page.locator('[data-og7="simulation-refresh"]');
+        const cards = panel.locator(
+          '[data-og7="sandbox-publication-shortcut"]'
+        );
+        const collective = panel.locator(
+          '[data-og7="chain-filter-collective"]'
+        );
+        const job = machine.calendar.jobs[0];
+        const slot = job.slots[0];
+        state.drafts = ['Approved group copy'];
+        const approve = () => state.approvedServices.add(ids[0]);
+        const reserve = () => {
+          machine.calendar = {
+            ...machine.calendar,
+            jobs: [
+              {
+                ...job,
+                slots: [
+                  {
+                    ...slot,
+                    reservation: {
+                      slotId: slot.id,
+                      batchId: 'synthetic-batch',
+                      startsAt: slot.startsAt,
+                      confirmedAt: '2030-03-09T15:00:00Z'
+                    }
+                  }
+                ]
+              }
+            ]
+          };
+        };
+        if (reduced) reserve();
+        else approve();
+        await refresh.click();
+        await expect(cards.first()).toContainText(
+          reduced ? 'Créneau confirmé' : 'Créneau proposé'
+        );
+        await expect(cards).toHaveCount(5);
+        await page.evaluate(() => {
+          const animate = Element.prototype.animate;
+          Element.prototype.animate = function (...args) {
+            const animation = animate.apply(this, args);
+            if (animation.id === 'collective-handoff')
+              document.body.dataset['handoffs'] = String(
+                Number(document.body.dataset['handoffs'] ?? 0) + 1
+              );
+            return animation;
+          };
+        });
+        if (reduced) approve();
+        else reserve();
+        await refresh.click();
+        await expect(cards).toHaveCount(4);
+        await expect(cards.first()).toHaveAttribute('data-og7-id', ids[1]);
+        await refresh.click();
+        await collective.click();
+        await expect(cards).toHaveCount(2);
+        await expect(cards.first()).toHaveAttribute('data-og7-id', ids[0]);
+        await collective.click();
+        await expect(cards).toHaveCount(4);
+        expect(
+          await page.evaluate(() =>
+            Number(document.body.dataset['handoffs'] ?? 0)
+          )
+        ).toBe(reduced ? 0 : 1);
+        state.approvedServices.clear();
+        await refresh.click();
+        await expect(cards).toHaveCount(5);
+      }
+    );
+  }
 
   test('Sandbox publication shortcuts distinguish the proposed and reserved times from authorization and delivery', async ({
     page
@@ -4306,7 +4435,7 @@ export function registerSandboxPublicationShortcutsTests() {
       .first();
     const motor = panel.locator('[data-og7="chain-calendar-motor"]');
     await expect(card).toContainText('Confirmed slot');
-    await expect(card).toContainText('At least 2 sponsors required');
+    await expect(card).toContainText('Target · 2 sponsors');
     await expect(
       panel.locator('[data-og7="chain-groups-motor"]')
     ).toHaveAttribute('data-state', 'attention');

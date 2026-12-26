@@ -1,4 +1,5 @@
 import {
+  type AnimationCallbackEvent,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -230,27 +231,63 @@ export class EngineSandboxPublicationsComponent {
   });
   readonly visibleCards = computed(() => {
     const lane = this.selectedLane();
-    return lane
-      ? this.cards().filter((card) => card.lane === lane)
-      : this.cards();
+    const cards = this.cards().filter((card) =>
+      lane ? card.lane === lane : !card.handedOff
+    );
+    if (lane !== 'individual') return cards;
+    return cards.sort(
+      (a, b) =>
+        (a.timing ? Date.parse(a.timing.at) : Infinity) -
+        (b.timing ? Date.parse(b.timing.at) : Infinity)
+    );
   });
+  async leaveCard(event: AnimationCallbackEvent, id: string): Promise<void> {
+    const element = event.target as HTMLElement;
+    try {
+      if (
+        this.selectedLane() ||
+        element.dataset['lane'] ||
+        !this.cards().some(
+          (card) => card.row.obligation.id === id && card.handedOff
+        )
+      )
+        return;
+      if (element.contains(element.ownerDocument.activeElement))
+        this.selectors()[this.selectedIndex()]?.nativeElement.focus();
+      element.inert = true;
+      if (
+        element.ownerDocument.defaultView?.matchMedia(
+          '(prefers-reduced-motion: reduce)'
+        ).matches
+      )
+        return;
+      await element
+        .animate(
+          [
+            { transform: 'none', opacity: 1 },
+            { transform: 'translateY(4px) scale(.97)', offset: 0.18 },
+            {
+              transform: 'translateY(-8px) scale(1.02)',
+              opacity: 1,
+              offset: 0.48
+            },
+            { transform: 'translateY(-30px) scale(.8)', opacity: 0 }
+          ],
+          {
+            duration: 480,
+            easing: 'ease-in-out',
+            fill: 'forwards',
+            id: 'collective-handoff'
+          }
+        )
+        .finished.catch(() => undefined);
+    } finally {
+      event.animationComplete();
+    }
+  }
   readonly editorialComplete = computed(() => {
     const cards = this.visibleCards();
-    return (
-      cards.length > 0 &&
-      cards.every(
-        ({ row }) =>
-          row.queueService?.preparation.serviceDecision?.decision ===
-            'approved' ||
-          [
-            'approved',
-            'scheduled',
-            'publishing',
-            'delivered',
-            'simulated'
-          ].includes(row.status)
-      )
-    );
+    return cards.length > 0 && cards.every((card) => card.editorialApproved);
   });
   readonly scheduleComplete = computed(() => {
     const cards = this.visibleCards().filter(
@@ -519,7 +556,7 @@ export class EngineSandboxPublicationsComponent {
     )?.nativeElement;
     if (id) this.select(id);
     const previous = this.tracking.workshop();
-    await chain.requestAction(id ? 'confirm' : 'reserveAll', selected);
+    await chain.requestAction(id ? 'confirm' : 'confirmCards', selected);
     if (this.lifetime.signal.aborted) return;
     if (!id && this.chain() === chain && this.tracking.workshop() !== previous)
       this.approvalsChanged.emit();
@@ -552,7 +589,13 @@ export class EngineSandboxPublicationsComponent {
     )
       return;
     if (!this.visibleCards().some((card) => card.row.obligation.id === id)) {
-      this.laneFilter.set(null);
+      this.laneFilter.set(
+        this.cards().some(
+          (card) => card.row.obligation.id === id && card.handedOff
+        )
+          ? 'collective'
+          : null
+      );
       this.selection.set(id);
       afterNextRender(
         () => {
@@ -895,6 +938,16 @@ export class EngineSandboxPublicationsComponent {
         row.obligation.state === 'adjusted'
           ? null
           : publicationLane(row.obligation.format);
+      const editorialApproved =
+        row.queueService?.preparation.serviceDecision?.decision ===
+          'approved' ||
+        [
+          'approved',
+          'scheduled',
+          'publishing',
+          'delivered',
+          'simulated'
+        ].includes(row.status);
       const grouping =
         lane === 'collective' &&
         row.obligation.state === 'pending' &&
@@ -912,6 +965,17 @@ export class EngineSandboxPublicationsComponent {
         reviewable,
         visibleWebsite,
         lane,
+        editorialApproved,
+        handedOff:
+          lane === 'collective' &&
+          editorialApproved &&
+          calendar?.state === 'reserved' &&
+          row.status !== 'exception' &&
+          row.status !== 'obsolete' &&
+          row.status !== 'partial' &&
+          !reviewable &&
+          this.monitor()?.agreementState === 'ready' &&
+          !this.suspended(),
         grouping,
         incident:
           row.status === 'exception' &&

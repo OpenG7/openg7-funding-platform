@@ -1,4 +1,8 @@
 import test from 'node:test';
+import { environment } from '../support/sandbox-environment.mjs';
+import { recoverCollectives } from '../../dist/apps/funding-api/src/preflight/sandbox-collective-recovery.js';
+import { prepareClosingGroups } from '../../dist/apps/funding-api/src/publication-automation/sandbox-collective.js';
+
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
@@ -182,7 +186,7 @@ test(
       );
       await approveFixtureSubject(pool, { type: 'sponsorship', id: f.id });
     }
-    async function confirm(f, slot = f.plan.slots[0]) {
+    async function confirm(f, slot = f.plan.slots[0], policy = {}) {
       return confirmCalendarReservation(
         pool,
         config.tenantId,
@@ -192,6 +196,7 @@ test(
           obligationId: slot.obligationId,
           optionId: slot.id,
           planDigest: f.plan.planDigest,
+          ...policy,
           requestId: randomUUID(),
           confirmed: true
         },
@@ -457,6 +462,155 @@ test(
         assert.equal(
           (await pool.query('SELECT * FROM calendar_ai_reservations')).rowCount,
           8
+        );
+      }
+    );
+    await reset();
+    await t.test(
+      'an expired opt-in requests one calendar replacement and never renews twice',
+      async (t) => {
+        const partner = await fixture({ min: 2 });
+        await adopt(partner);
+        await pool.query(
+          "UPDATE fund_contributions SET stripe_session_id='cs_test_stub_expired' WHERE id=$1",
+          [partner.id]
+        );
+        const slot = partner.plan.slots[0];
+        await confirm(partner, slot, {
+          authorizeSandboxDispatch: true,
+          sandboxCollective: 'solo24h'
+        });
+        t.mock.timers.enable({
+          apis: ['Date'],
+          now: Date.parse(slot.startsAt) + 1000
+        });
+        const feeds = async (db) =>
+          (await service.feeds(db)).map((feed) => ({
+            ...feed,
+            paused: false,
+            autoPrepare: true,
+            connection: 'ready'
+          }));
+        const recover = () => recoverCollectives(pool, config, feeds);
+        await recover();
+        assert.equal(
+          (
+            await pool.query('SELECT state FROM calendar_ai_jobs WHERE id=$1', [
+              partner.plan.id
+            ])
+          ).rows[0].state,
+          'queued'
+        );
+        for (let i = 0; i < 5; i++) await relay.tick();
+        await recover();
+        const receipts = (
+          await pool.query(
+            'SELECT * FROM calendar_ai_reservations ORDER BY created_at'
+          )
+        ).rows;
+        assert.equal(receipts.length, 2);
+        assert.equal(receipts[1].replaces_request_id, receipts[0].request_id);
+        assert.equal(receipts[1].provenance.solo, true);
+        assert.equal(receipts[1].provenance.soloUntil, undefined);
+        t.mock.timers.tick(86400000);
+        await recover();
+        assert.equal(
+          (await pool.query('SELECT * FROM calendar_ai_reservations')).rowCount,
+          2
+        );
+      }
+    );
+    await reset();
+    await t.test(
+      'a new authorized collective stays open until final assembly and retains its exact obligation',
+      async (t) => {
+        const old = process.env;
+        process.env = { ...old, ...environment() };
+        t.after(() => {
+          process.env = old;
+        });
+        const worker = new PublicationAutomationService(
+          pool,
+          {},
+          environment()
+        );
+        const sent = [];
+        t.mock.method(globalThis, 'fetch', async (url, init) => {
+          assert.ok(
+            String(url).startsWith('http://stripe-stub:4242/__test__/social/')
+          );
+          if (init?.method === 'POST') {
+            const { deliveryId } = JSON.parse(init.body);
+            sent.push(deliveryId);
+            return Response.json({ id: 'mock-' + deliveryId });
+          }
+          return Response.json({
+            id: decodeURIComponent(String(url).split('/').at(-1))
+          });
+        });
+        await pool.query('UPDATE publication_worker_settings SET enabled=TRUE');
+        await pool.query(
+          "UPDATE publication_feeds SET paused=FALSE,auto_prepare=TRUE WHERE id='openg7:facebook'"
+        );
+        await worker.command(
+          { action: 'check', feedId: 'openg7:facebook' },
+          'synthetic-reviewer'
+        );
+        const a = await fixture({ min: 2 });
+        await adopt(a);
+        await pool.query(
+          "UPDATE fund_contributions SET stripe_session_id='cs_test_stub_solo' WHERE id=$1",
+          [a.id]
+        );
+        const slot = a.plan.slots[0];
+        await confirm(a, slot, {
+          authorizeSandboxDispatch: true,
+          sandboxCollective: 'solo24h'
+        });
+        await prepareClosingGroups(pool);
+        await service.prepare('openg7:facebook', 'synthetic-reviewer');
+        assert.equal(
+          (await pool.query('SELECT id FROM publication_deliveries')).rowCount,
+          0
+        );
+        t.mock.timers.enable({
+          apis: ['Date'],
+          now: Date.parse(slot.startsAt) - 10000
+        });
+        await service.prepare('openg7:facebook', 'synthetic-reviewer');
+        const jobs = (await pool.query('SELECT * FROM publication_deliveries'))
+          .rows;
+        assert.equal(jobs.length, 1);
+        assert.equal(jobs[0].publication_format, 'collective_text');
+        assert.equal(jobs[0].status, 'draft');
+        await worker.tick();
+        const approved = (
+          await pool.query('SELECT * FROM publication_deliveries WHERE id=$1', [
+            jobs[0].id
+          ])
+        ).rows[0];
+        assert.equal(
+          approved.status,
+          'approved',
+          approved.error_code ?? 'Expected an approved simulation'
+        );
+        assert.deepEqual(sent, []);
+        const obligations = approved.obligation_snapshot;
+        assert.equal(obligations.length, 1);
+        assert.equal(obligations[0].id, slot.obligationId);
+        assert.equal(obligations[0].minimumParticipants, 2);
+        t.mock.timers.tick(10001);
+        await worker.tick();
+        await worker.tick();
+        assert.deepEqual(sent, [jobs[0].id]);
+        assert.equal(
+          (
+            await pool.query(
+              'SELECT status FROM publication_deliveries WHERE id=$1',
+              [jobs[0].id]
+            )
+          ).rows[0].status,
+          'published'
         );
       }
     );

@@ -65,7 +65,7 @@ import type {
               t('issues.' + issue.id + '.title')
             }}</small>
           }
-          @if (!collapsed()) {
+          @if (!collapsed() && !externalTabs()) {
             <div
               class="inspector-switch"
               role="group"
@@ -261,6 +261,7 @@ import type {
   }
 })
 export class EngineNextActionConsoleComponent {
+  readonly externalTabs = input(false);
   readonly embedded = input(false);
   readonly model = input.required<EngineSupervision>();
   readonly context = input.required<string>();

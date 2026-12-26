@@ -297,7 +297,11 @@
                                   : 'review.checkingServices'
                           )
                         : card.status;
-                  <div class="service-card">
+                  <div
+                    class="service-card"
+                    [attr.data-lane]="selectedLane()"
+                    (animate.leave)="leaveCard($event, row.obligation.id)"
+                  >
                     <button
                       #opener
                       type="button"
@@ -389,7 +393,12 @@
                             })
                           }}</span>
                         }
-                        @if (!monitor.complete && card.timing; as timing) {
+                        @if (
+                          (!monitor.complete ||
+                            selectedLane() === 'individual') &&
+                            card.timing;
+                          as timing
+                        ) {
                           <span
                             class="service-timing"
                             data-og7="sandbox-publication-time"

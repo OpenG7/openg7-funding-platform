@@ -221,6 +221,17 @@ export type PublicationPreparationReason =
   | 'MODERATION_REVIEW_REQUIRED'
   | 'AWAITING_APPROVAL';
 export interface PublicationPreparationEntry {
+  /** Private simulation preview. A previous reservation does not authorize a new slot. */
+  readonly simulation?: {
+    readonly text?: string;
+    readonly collective?: {
+      readonly participants: number;
+      readonly rolloverUntil: string | null;
+    };
+    readonly reservedAt: string | null;
+    readonly cohereSlot?: true;
+    readonly obligationId?: string;
+  };
   readonly minimumParticipants?: number;
   draftId: string;
   sponsorshipId: string;
@@ -298,6 +309,15 @@ export interface PublicationPreparationCounts {
   readonly waitingForGroup: number;
 }
 export interface PublicationPreparationQueue {
+  /** Read-only suggestions for the current mock queue page. No slot is held. */
+  readonly collectivePlans?: readonly {
+    readonly feedId: PublicationFeedId;
+    readonly publicationFormat: SponsorshipPublicationFormat;
+    readonly members: readonly {
+      readonly draftId: string;
+      readonly obligationId: string;
+    }[];
+  }[];
   /** Sources without a delivery, counted across all pages of the exact scope. */
   readonly lanes?: PublicationPreparationCounts & {
     readonly sponsorshipId: string | null;

@@ -9,8 +9,9 @@ import {
 import type { ContributionActivityItem } from '@openg7/funding-core';
 
 import { FundingAdminService } from './funding-admin.service.js';
+import { adminLiveRead } from './admin-live-read.js';
 
-/** Session-scoped polling survives page changes; the server arbitrates toast claims across tabs. */
+/** Session-scoped tracking survives page changes; the server arbitrates toast claims across tabs. */
 @Injectable({ providedIn: 'root' })
 export class ContributionActivityService {
   private readonly admin = inject(FundingAdminService);
@@ -32,6 +33,16 @@ export class ContributionActivityService {
   readonly hasMore = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private clients = 0;
+  private readonly connected = signal(false);
+  private dirty = false;
+  private readonly live = adminLiveRead(
+    ['contribution', 'journey'],
+    () => {
+      if (this.busy) this.dirty = true;
+      else void this.poll();
+    },
+    this.connected
+  );
   private session = '';
   private generation = 0;
   private busy = false;
@@ -48,10 +59,12 @@ export class ContributionActivityService {
   connect(): () => void {
     if (typeof window === 'undefined') return () => {};
     this.clients++;
+    this.connected.set(true);
     if (this.clients === 1) void this.poll();
     return () => {
       this.clients--;
       if (!this.clients) {
+        this.connected.set(false);
         clearTimeout(this.timer);
         this.timer = undefined;
       }
@@ -124,6 +137,8 @@ export class ContributionActivityService {
       this.schedule();
       return;
     }
+    clearTimeout(this.timer);
+    this.dirty = false;
     this.busy = true;
     const generation = this.generation;
     try {
@@ -203,7 +218,11 @@ export class ContributionActivityService {
     if (this.clients)
       this.timer = setTimeout(
         () => void this.poll(),
-        Math.min(30000, 2500 * 2 ** Math.min(this.failures, 4))
+        this.dirty
+          ? 100
+          : this.live() && !this.failures
+            ? 30000
+            : Math.min(30000, 2500 * 2 ** Math.min(this.failures, 4))
       );
   }
 }

@@ -105,6 +105,15 @@ const source = (consent = true) => ({
 const mission = (consent = true) =>
   buildWorkshopMission(config, source(consent), 4, randomUUID(), randomUUID());
 
+test('a collective proposal describes a single independently reviewable sponsor block', () => {
+  const context = mission().input.editorialContext;
+  assert.equal(context.destinations[0].format, 'collective');
+  assert.match(
+    context.sourceFacts.find((f) => f.key === 'recognitionScope').value,
+    /singulier/
+  );
+});
+
 test('workshop wire input excludes contact data, unconsented identity, financial amounts and manual drafts', () => {
   const snapshot = {
     ...source(false),

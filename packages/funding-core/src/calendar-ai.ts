@@ -78,6 +78,8 @@ export interface CalendarAiJobView extends CalendarAiProvenance {
 /** Reservation only unless the isolated sandbox owner explicitly approved the proposed schedule. */
 export interface CalendarAiConfirmRequest {
   readonly authorizeSandboxDispatch?: true;
+  /** Only for mock collective text. One optional replacement within 24 hours. */
+  readonly sandboxCollective?: 'solo' | 'solo24h';
   readonly contributionId: string;
   readonly jobId: string;
   readonly obligationId: string;
@@ -90,7 +92,7 @@ export interface CalendarAiConfirmRequest {
 /** Requests a fresh private proposal for one obligation. It never moves a reservation. */
 export type CalendarAiReplanRequest = Omit<
   CalendarAiConfirmRequest,
-  'authorizeSandboxDispatch'
+  'authorizeSandboxDispatch' | 'sandboxCollective'
 >;
 
 export interface CalendarAiObligationState {

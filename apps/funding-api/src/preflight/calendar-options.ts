@@ -155,7 +155,7 @@ export async function prepareCalendarRequest(
         `SELECT s.id,s.starts_at,s.timezone FROM publication_slots s WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at>NOW() AND s.starts_at<NOW()+INTERVAL '29 days'
        AND ($5::timestamptz IS NULL OR s.starts_at <= $5)
        AND s.starts_at IS DISTINCT FROM $6::timestamptz
-       AND ${sharedCalendarSlotSql('$3', '$4')} ORDER BY s.starts_at,s.id LIMIT $7`,
+       AND ${sharedCalendarSlotSql('$3', '$4', '$8')} ORDER BY s.starts_at,s.id LIMIT $7`,
         [
           destination.target,
           destination.destination,
@@ -166,7 +166,8 @@ export async function prepareCalendarRequest(
           job.contribution_id,
           deadline ?? null,
           excluded,
-          MAX_OPTIONS_PER_OBLIGATION
+          MAX_OPTIONS_PER_OBLIGATION,
+          job.tenant_id
         ]
       )
     ).rows;
@@ -273,6 +274,7 @@ export async function prepareCalendarRequest(
       const sharedOptions = options.filter(
         (o) =>
           o.id.startsWith('shared-') &&
+          Date.parse(o.startsAt) <= calendar.end &&
           Date.parse(o.startsAt) >=
             Math.max(
               Date.parse(calendar.cadence.notBefore),
@@ -287,9 +289,9 @@ export async function prepareCalendarRequest(
               calendar.cadence.intervalMinutes * 60000
           )
       );
-      options = [...sharedOptions, ...near].sort(
-        (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)
-      );
+      // A continuous plan selects its first option. Fill compatible open lots
+      // before offering another empty passage on the same destination.
+      options = [...sharedOptions, ...near];
     }
     options = options
       .filter(

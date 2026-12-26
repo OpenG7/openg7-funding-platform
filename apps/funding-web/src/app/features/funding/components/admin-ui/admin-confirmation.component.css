@@ -143,6 +143,16 @@ li + li {
 .reference {
   grid-area: ref;
 }
+.entry:has(.destination) {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.55fr) auto;
+  grid-template-areas: 'icon name ref time' 'icon account destination time';
+}
+.destination {
+  grid-area: destination;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--admin-accent);
+}
 time {
   grid-area: time;
   font-variant-numeric: tabular-nums;
@@ -160,6 +170,11 @@ time {
   .entry {
     grid-template-columns: auto minmax(min(5.5rem, 40%), 1fr) minmax(0, auto);
     grid-template-areas: 'icon name time' 'icon account ref';
+  }
+  .entry:has(.destination) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'icon name time' 'icon account ref' 'destination destination destination';
+    row-gap: 0.15rem;
   }
   .reference,
   time {

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type {
   CalendarAiConfirmRequest,
   PublicationFeed
@@ -52,7 +54,14 @@ export async function confirmCalendarReservation(
   tenantId: string,
   input: CalendarAiConfirmRequest,
   actor: string,
-  feeds: Feeds
+  feeds: Feeds,
+  renewal?: {
+    previous: string;
+    originalDate: string;
+    digest: string;
+    until: string;
+    provider: string | null;
+  }
 ): Promise<void> {
   const requestHash = workshopDigest(input);
   const replay = async (db: Pick<PoolClient, 'query'>): Promise<boolean> => {
@@ -179,6 +188,38 @@ export async function confirmCalendarReservation(
       ).rows[0];
       requireWorkshop(promise, 'CALENDAR_SOURCE_OBSOLETE');
       const format = promise.publication_format ?? 'collective_text';
+      if (input.sandboxCollective) {
+        requireWorkshop(
+          input.authorizeSandboxDispatch === true &&
+            format === 'collective_text' &&
+            source.destinations.some(
+              (d) =>
+                d.obligationId === input.obligationId &&
+                'minimumParticipants' in d &&
+                d.minimumParticipants === 2
+            ),
+          'CALENDAR_SOURCE_OBSOLETE'
+        );
+      }
+      if (renewal) {
+        requireWorkshop(
+          input.sandboxCollective === 'solo' &&
+            predecessor?.request_id === renewal.previous &&
+            Date.parse(option.startsAt) <= Date.parse(renewal.until) &&
+            (calendarProvenance(job).provider ?? null) === renewal.provider &&
+            [false, true].some(
+              (before) =>
+                sandboxDispatchDigest(
+                  source,
+                  input.obligationId,
+                  feed,
+                  renewal.originalDate,
+                  before
+                ) === renewal.digest
+            ),
+          'CALENDAR_SOURCE_OBSOLETE'
+        );
+      }
       const capability = publicationFormatCapability(
         channel as 'facebook' | 'linkedin',
         format
@@ -226,12 +267,22 @@ export async function confirmCalendarReservation(
             slot_id: string;
             batch_id: string;
             capacity: number;
+            has_reservation: boolean;
             publication_format: SponsorshipPublicationFormat | null;
           }>(
-            `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
+            `SELECT s.id AS slot_id,b.id AS batch_id,s.capacity,b.publication_format,
+            EXISTS(SELECT 1 FROM calendar_ai_reservations r WHERE r.slot_id=s.id) AS has_reservation
+          FROM publication_slots s JOIN sponsor_publication_batches b ON b.slot_id=s.id
           WHERE s.feed_target=$1 AND s.channel=$2 AND s.starts_at=$3::timestamptz AND s.status='open' AND b.status='open'
-          AND (${sharedCalendarSlotSql('$4', '$5')} OR ${emptyCalendarRecurrenceSql()})`,
-            [target, channel, option.startsAt, format, input.contributionId]
+          AND (${sharedCalendarSlotSql('$4', '$5', '$6')} OR ${emptyCalendarRecurrenceSql()})`,
+            [
+              target,
+              channel,
+              option.startsAt,
+              format,
+              input.contributionId,
+              tenantId
+            ]
           )
         ).rows[0];
         if (option.id.startsWith('shared-'))
@@ -239,7 +290,9 @@ export async function confirmCalendarReservation(
             own?.slot_id === option.id.slice(7),
             'CALENDAR_SLOT_CONFLICT'
           );
-        if (option.id.startsWith('flow-')) {
+        // A partner may have reserved this exact option after the proposal.
+        // The locked query above already checked membership and capacity.
+        if (option.id.startsWith('flow-') && !own?.has_reservation) {
           const calendar = await continuousCalendar(db, feed, new Date());
           requireWorkshop(
             continuousTimeAvailable(calendar, option.startsAt),
@@ -358,7 +411,19 @@ export async function confirmCalendarReservation(
           slotId,
           batchId,
           actor,
-          JSON.stringify(calendarProvenance(job)),
+          JSON.stringify({
+            ...calendarProvenance(job),
+            ...(input.sandboxCollective && {
+              solo: true,
+              ...(input.sandboxCollective === 'solo24h' && {
+                soloUntil: new Date(
+                  Date.parse(option.startsAt) + 86400000
+                ).toISOString(),
+                soloReplanId: randomUUID(),
+                soloConfirmId: randomUUID()
+              })
+            })
+          }),
           predecessor?.request_id ?? null,
           dispatch
         ]
@@ -378,6 +443,8 @@ export async function confirmCalendarReservation(
           JSON.stringify({
             requestId: input.requestId,
             sandboxDispatch: !!dispatch,
+            sandboxCollective: input.sandboxCollective,
+            automaticReplacement: !!renewal,
             replacesRequestId: predecessor?.request_id ?? null,
             obligationId: input.obligationId,
             slotId,

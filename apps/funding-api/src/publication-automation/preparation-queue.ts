@@ -20,6 +20,10 @@ import {
 } from '../../../../packages/funding-core/src/index.js';
 
 import { recurrenceTimes } from './policy.js';
+import {
+  collectivePlans,
+  type CollectiveCandidate
+} from './collective-plans.js';
 import { deliveryLocale, editorialBudget } from './sandbox-publication.js';
 import {
   createPreparationOpportunityPlanner,
@@ -38,6 +42,11 @@ import type { Db, Source } from './sources.js';
 export const PREPARATION_QUEUE_PAGE_SIZE = 200;
 
 interface QueueRow extends Source {
+  reserved_at: Date | null;
+  cohere_slot: boolean | null;
+  solo_authorized?: boolean;
+  solo_until?: Date | null;
+  reserved_count?: number;
   publication_format: import('@openg7/funding-core').SponsorshipPublicationFormat;
   minimum_participants: number;
   name: string;
@@ -112,7 +121,9 @@ function queueEntry(
       !row.batch_all_eligible ||
       row.batch_sources.length > (row.batch_capacity ?? 0) ||
       new Set(row.batch_sources.map((source) => source.contributionId)).size <
-        (row.minimum_participants ?? 1) ||
+        (row.solo_authorized && row.reserved_count === 1
+          ? 1
+          : (row.minimum_participants ?? 1)) ||
       missingPublicationRecognitionSources(
         row.delivery_message!,
         row.batch_sources
@@ -217,6 +228,7 @@ export async function preparationQueue(
   const opportunityPlanner =
     planner ?? (await createPreparationOpportunityPlanner(db, feeds, now));
   const offset = filter.queueOffset ?? 0;
+  const candidates: CollectiveCandidate[] = [];
   const lanes = {
     sponsorshipId: filter.sponsorshipId ?? null,
     individual: 0,
@@ -243,9 +255,10 @@ export async function preparationQueue(
   const cursorName = `publication_queue_${randomUUID().replaceAll('-', '')}`;
   await db.query(
     `DECLARE ${cursorName} NO SCROLL CURSOR FOR
-        SELECT d.id,d.contribution_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
+        SELECT d.id,d.contribution_id,d.obligation_id,d.title,d.body,d.disclosure_text,d.feed_target,d.channel,
            ${preparationFormatSql()} AS publication_format,
            ${preparationMinimumParticipantsSql()} AS minimum_participants,
+           calendar.reserved_at,calendar.cohere_slot,calendar.solo_authorized,calendar.solo_until,calendar.reserved_count,
            COALESCE(c.sponsor_company_name,'') AS name,d.created_at,d.created_at::text AS created_at_key,d.scheduled_at,d.batch_id,d.slot_id,d.status,
            delivery.id AS delivery_id,delivery.status AS delivery_status,delivery.message AS delivery_message,
            b.capacity AS batch_capacity,${batchSourcesSql('d.batch_id')} AS batch_sources,
@@ -257,6 +270,18 @@ export async function preparationQueue(
            EXISTS(SELECT 1 FROM admin_audit_log prepared WHERE prepared.action='publication_automation.prepare' AND prepared.entity_id=d.feed_target||':'||d.channel AND prepared.created_at>=greatest(d.updated_at,c.updated_at,feed.updated_at)) AS prepared_current
          FROM sponsor_publication_drafts d JOIN fund_contributions c ON c.id=d.contribution_id
          JOIN publication_feeds feed ON feed.id=d.feed_target||':'||d.channel
+         LEFT JOIN LATERAL (
+           SELECT slot.starts_at AS reserved_at,
+             reservation.sandbox_dispatch_digest IS NOT NULL AND reservation.provenance @> '{"solo":true}'::jsonb AS solo_authorized,
+             (reservation.provenance->>'soloUntil')::timestamptz AS solo_until,
+             (SELECT count(DISTINCT other.contribution_id)::int FROM calendar_ai_reservations other
+               WHERE other.batch_id=reservation.batch_id AND NOT EXISTS(SELECT 1 FROM calendar_ai_reservations newer
+                 WHERE newer.replaces_request_id=other.request_id)) AS reserved_count,
+             reservation.provenance @> '{"provider":"cohere","simulated":false}'::jsonb AS cohere_slot
+           FROM calendar_ai_reservations reservation JOIN publication_slots slot ON slot.id=reservation.slot_id
+           WHERE reservation.obligation_id=d.obligation_id AND reservation.contribution_id=d.contribution_id AND slot.status<>'cancelled'
+           ORDER BY reservation.created_at DESC LIMIT 1
+         ) calendar ON TRUE
          LEFT JOIN sponsor_publication_batches b ON b.id=d.batch_id
          LEFT JOIN publication_deliveries delivery ON delivery.batch_id=d.batch_id AND delivery.status<>'cancelled'
          WHERE ${preparationEligibilitySql('d', 'c', 'd.feed_target', 'd.channel')}
@@ -305,8 +330,53 @@ export async function preparationQueue(
       if (
         result.total >= offset &&
         result.entries.length < PREPARATION_QUEUE_PAGE_SIZE
-      )
-        result.entries.push(entry);
+      ) {
+        result.entries.push(
+          feed?.mode === 'mock'
+            ? {
+                ...entry,
+                simulation: {
+                  ...(row.solo_authorized && {
+                    collective: {
+                      participants: row.reserved_count ?? 1,
+                      rolloverUntil: row.solo_until?.toISOString() ?? null
+                    }
+                  }),
+                  ...(row.cohere_slot && { cohereSlot: true as const }),
+                  reservedAt: row.reserved_at?.toISOString() ?? null,
+                  obligationId: row.obligation_id,
+                  ...(row.moderation_allowed &&
+                  ['approved', 'scheduled'].includes(row.status)
+                    ? {
+                        text: [row.title, row.body, row.disclosure_text]
+                          .filter(Boolean)
+                          .join('\n\n')
+                      }
+                    : {})
+                }
+              }
+            : entry
+        );
+        if (
+          feed?.mode === 'mock' &&
+          lane === 'collective' &&
+          row.obligation_id &&
+          !entry.batchId &&
+          !entry.deliveryId &&
+          !row.slot_id &&
+          entry.nextOpportunity?.reason === 'GROUP_PARTICIPANTS_REQUIRED'
+        ) {
+          candidates.push({
+            feedId: entry.feedId,
+            publicationFormat: row.publication_format,
+            source: recognitionSource(row),
+            obligationId: row.obligation_id,
+            capacity: feed.capacity,
+            minimum: Math.max(2, row.minimum_participants ?? 2),
+            budget: entry.budget
+          });
+        }
+      }
       result.total++;
     }
     if (rows.length < PREPARATION_QUEUE_PAGE_SIZE) break;
@@ -315,5 +385,7 @@ export async function preparationQueue(
   // a CLOSE in that aborted transaction, which would conceal the original error.
   await db.query(`CLOSE ${cursorName}`);
   result.hasMore = offset + result.entries.length < result.total;
-  return result;
+  return candidates.length
+    ? { ...result, collectivePlans: collectivePlans(candidates) }
+    : result;
 }

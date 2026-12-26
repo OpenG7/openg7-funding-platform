@@ -9,6 +9,7 @@ import {
 import { Router, UrlTree } from '@angular/router';
 import type { AdminPaymentJourney } from '@openg7/funding-core';
 
+import { adminLiveRead } from '../../services/admin-live-read.js';
 import { AdminGuidanceService } from '../../services/admin-guidance.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminDashboardRequestError } from '../../services/funding-admin-session.js';
@@ -68,6 +69,18 @@ export class AdminPaymentJourneyService {
   private previous: { contributionId: string; signature: string } | null = null;
 
   constructor() {
+    adminLiveRead(
+      ['journey', 'contribution', 'publication', 'calendar'],
+      () => {
+        if (this.state() !== 'loading') void this.refresh(true);
+      },
+      () =>
+        !!this.contributionId() &&
+        this.guidance.available() &&
+        this.guidance.enabled() &&
+        this.guidance.mode() === 'payment' &&
+        !this.paused()
+    );
     effect(() => {
       const requested = this.guidance.available()
         ? this.guidance.requestedPayment()
@@ -107,7 +120,7 @@ export class AdminPaymentJourneyService {
     });
   }
 
-  async refresh(): Promise<AdminPaymentJourney | null> {
+  async refresh(background = false): Promise<AdminPaymentJourney | null> {
     const id = this.contributionId();
     if (!id || this.paused() || !this.guidance.available()) return null;
     const request = ++this.request;
@@ -122,9 +135,11 @@ export class AdminPaymentJourneyService {
       this.guidance.mode() === 'payment' &&
       this.contributionId() === id &&
       !this.paused();
-    this.state.set('loading');
-    this.data.set(null);
-    this.changed.set(false);
+    if (!background) {
+      this.state.set('loading');
+      this.data.set(null);
+      this.changed.set(false);
+    }
     try {
       const response = await this.admin.getPaymentJourney(id);
       if (!current()) return null;
@@ -162,6 +177,7 @@ export class AdminPaymentJourneyService {
         return null;
       }
       this.previous = null;
+      this.data.set(null);
       this.state.set(status === 403 ? 'forbidden' : 'error');
       if (status === 401) {
         this.admin.clearAdminSession();

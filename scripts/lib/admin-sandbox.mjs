@@ -418,7 +418,13 @@ export function sandboxNginxConfiguration(
     throw new Error('Missing sandbox proxy insertion point.');
   const events =
     oidc && stream
-      ? `  location = /api/admin/sandbox-events {
+      ? [
+          '= /api/admin/sandbox-events',
+          '= /api/public/fund-events',
+          '^~ /api/admin/preflight/rehearsals/'
+        ]
+          .map(
+            (path) => `  location ${path} {
     access_log off;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -428,6 +434,8 @@ export function sandboxNginxConfiguration(
   }
 
 `
+          )
+          .join('')
       : '';
   const proxy = `  location = /openg7-sandbox.json {
     default_type application/json;

@@ -90,6 +90,10 @@ import { createRequestValidationHelpers } from './business-helpers/request-valid
 import { createSponsorshipFollowupHelpers } from './business-helpers/sponsorship-followup.js';
 import { createPublicHttpHandlers } from './http-composition/public-handlers.js';
 import { createAdminHttpHandlers } from './http-composition/admin-handlers.js';
+import { getPublicTransparencySummary } from './fund-transparency.repository.js';
+import { publicProjectionEvents } from './public-projection-events.js';
+import { recoverCollectives } from './preflight/sandbox-collective-recovery.js';
+import { sandboxDispatchClock } from './sandbox-dispatch-clock.js';
 import { createSandboxEvents } from './sandbox-events.js';
 import { sandboxFlowEnabled } from './sandbox-flow-config.js';
 import { createHttpDispatcher } from './http-composition/dispatcher.js';
@@ -378,6 +382,19 @@ const adminPilotage =
         new SponsorMediaWorkspaceService(dbPool, sponsorMediaStorage)
       )
     : null;
+const dispatchClock =
+  isolatedSandbox && !isProduction && dbPool && publicationAutomation
+    ? sandboxDispatchClock(dbPool, publicationAutomation, async () => {
+        if (
+          dbPool &&
+          preflightConfig.enabled &&
+          (await publicationAutomation.workerEnabled())
+        )
+          await recoverCollectives(dbPool, preflightConfig, (db) =>
+            publicationAutomation.feeds(db)
+          );
+      })
+    : undefined;
 const backgroundWorkers = createApiBackgroundWorkers({
   hasDatabase,
   dbPool,
@@ -390,7 +407,7 @@ const backgroundWorkers = createApiBackgroundWorkers({
   queueDueSponsorshipReviewReminder,
   buildSponsorshipReviewReminderAdminUrl,
   contributionActivity,
-  publicationAutomation,
+  publicationAutomation: dispatchClock ?? publicationAutomation,
   publicationWorkshop:
     preflightWorkshopConfig.enabled &&
     !preflightWorkshopConfig.editorialConnector
@@ -504,6 +521,16 @@ const handleRequest = createHttpDispatcher({
   ...(isolatedSandbox && !isProduction
     ? {
         sandboxEvents: createSandboxEvents({
+          wakeDispatch: dispatchClock?.wake,
+          canSeeBackup: (request) =>
+            !adminIdentity || adminIdentity.identity(request)?.role === 'owner',
+          projection: dbPool
+            ? publicProjectionEvents(
+                routeMatches,
+                { writeJson, writeResponseHeaders },
+                () => getPublicTransparencySummary(dbPool)
+              )
+            : undefined,
           pool: dbPool,
           routeMatches,
           ensureAdminAccess,

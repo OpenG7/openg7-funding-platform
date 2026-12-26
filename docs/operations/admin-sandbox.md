@@ -304,12 +304,17 @@ les paiements et leurs dossiers, puis le scénario guidé décrit ci-dessous.
 Dans la sandbox avec Preflight, **En direct** indique que le flux authentifié
 `GET /api/admin/sandbox-events` est ouvert. Nginx relaie ce chemin SSE à Traefik
 sur le réseau interne, sans port publié supplémentaire. Le navigateur relit son
-dossier avec ses droits habituels après le signal générique `changed`. Le flux
+dossier avec ses droits habituels après un signal ciblé. Un onglet partage son flux entre
+les vues de la même session. Les thèmes `calendar`, `publication`, `journey`,
+`contribution`, `backup` et `worker` peuvent arriver ensemble, séparés par des virgules. Le signal historique
+`changed` demande une relecture générale. Le flux
 ne transporte aucune donnée du dossier et ne pilote aucune commande du guide.
 
 Après les migrations applicatives, le lanceur installe les déclencheurs de
-[suivi des dossiers](../../tests/sandbox/001_stream.sql) et de
-[l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql)
+[suivi des dossiers](../../tests/sandbox/001_stream.sql),
+[de l’atelier et du calendrier](../../tests/sandbox/002_workshop_stream.sql) et
+[du moteur Funding](../../tests/sandbox/003_worker_stream.sql), puis la
+[classification des signaux](../../tests/sandbox/004_topics.sql)
 uniquement dans PostgreSQL `acceptance`. PostgreSQL signale les écritures
 validées des tables suivies, y compris celles des workers et du connecteur
 Preflight. Les panneaux de médias et de publication sont relus même si le
@@ -317,6 +322,48 @@ résumé du paiement reste identique.
 Les onglets partagent une connexion `LISTEN` par processus API.
 Les notifications et les réponses HTTP d’écriture réussies sont regroupées
 sur 100 ms. Le flux accepte 32 connexions simultanées par processus.
+
+Pour un nouveau texte collectif simulé, le propriétaire peut décocher la
+diffusion solo ou le report avant de confirmer les créneaux. L’objectif reste
+deux commanditaires. La turbine ferme le groupe quinze secondes avant l’heure
+prévue pour vérifier les autorisations. Elle conserve le texte approuvé du
+seul commanditaire si personne ne rejoint la réservation. La diffusion garde
+son horaire et son format collectif. La carte indique le nombre de participants.
+
+En cas d’expiration sans envoi créé, le report autorisé demande à Calendrier AI
+un seul remplacement dans les 24 heures suivant l’heure initiale, sous réserve
+des échéances de la prestation. Une modification du contenu, du compte ou du
+fournisseur empêche la nouvelle confirmation automatique. Une ancienne
+réservation sans cette délégation demande une nouvelle décision du propriétaire.
+
+Même sans navigateur, le signal interne `dispatch` réveille le moteur après
+validation en base des réservations, des réglages du moteur ou des brouillons
+et autorisations simulés. Le moteur programme le prochain créneau ou essai
+autorisé et conserve la réconciliation de 30 secondes. Les contrôles de pause,
+de droits et de livraison restent ceux du worker. Le raccourci Calendrier AI
+relit les demandes en cours dans le panneau et garde le résultat visible
+jusqu’à sa fermeture. Un signal de présence seul ne relit ni la file ni le dossier.
+
+Les [déclencheurs de supervision](../../tests/sandbox/005_supervision.sql)
+alimentent aussi les notifications de contribution, le dossier suivi, les
+parcours, la file de travail et les sauvegardes. Seul le propriétaire reçoit
+`backup`. Le marquage des notifications présentées reste arbitré par le serveur
+entre onglets et ne provoque pas de nouvelle lecture en boucle.
+
+La réponse publique `GET /api/public/fund-transparency` annonce le flux par
+`X-OpenG7-Fund-Events: 1` uniquement dans cette sandbox. L’accueil et la
+transparence ouvrent alors `GET /api/public/fund-events`. Ce flux séparé diffuse
+seulement `changed` à la connexion et lorsque la projection publique varie,
+hors horodatages techniques. Il accepte 64 connexions par processus. Les
+lectures de secours persistent et la fermeture de la page libère le flux.
+Une écriture privée ne doit jamais y révéler un dossier ou son identifiant.
+
+Pour une répétition locale activée, le GET administratif d’une mission accepte
+`Accept: text/event-stream`. L’API observe Preflight toutes les deux secondes,
+avec huit observations au plus par connexion, huit flux simultanés et une
+durée maximale de vingt secondes avant réauthentification. Le navigateur
+conserve la limite de 60 observations et revient au GET JSON en cas de coupure.
+Seules les commandes POST explicites peuvent lancer ou reprendre une mission.
 
 Chaque ouverture (`ready`) relit le dossier. Le renouvellement (`renew`) après
 20 secondes vérifie les droits et rattrape les changements manqués. En cas de
@@ -358,12 +405,11 @@ nouvelle revue du contenu. L’adoption seule ne programme aucun envoi.
 
 Le Calendrier AI propose les créneaux individuels et collectifs. Choisissez
 **Approuver le créneau** sur la carte Facebook ou LinkedIn, vérifiez le compte
-et l’heure, puis **Réserver**. Cette action ne programme aucun envoi.
+et l’heure, puis **Approuver et programmer** pour autoriser la diffusion simulée.
 Pour réserver plusieurs horaires, utilisez **Approuver tous les créneaux**
 au-dessus des cartes. Avec un filtre, **Approuver les créneaux visibles**
 se limite aux propositions affichées. Vérifiez le récapitulatif, puis choisissez
-**Réserver**. Chaque carte indique la progression et conserve son horaire confirmé.
-L’autorisation de diffusion reste séparée.
+**Approuver et programmer**. Chaque carte indique la progression et conserve son horaire confirmé.
 **Voir les options du calendrier** donne accès à **Autre créneau** et, pour
 plusieurs propositions, à **Tout approuver**. Le guide vérifie les destinations
 simulées concernées, permet leur préparation automatique et active le worker
@@ -383,19 +429,54 @@ programmation habituelle. Un collectif exige un accord pour chacun de ses membre
 Une modification manuelle du rendu ou un changement de créneau nécessite une
 nouvelle décision. Les anciennes réservations ne sont pas converties.
 
+Dans la salle des moteurs, ouvrez **Individuelles** ou **Regroupements**
+avec un compte propriétaire, sans filtre de dossier et en simulation.
+**Supervision** présente la publication sélectionnée, les partenaires, le
+média disponible et les étapes observées. Les partenaires proposés sur la
+page courante ne constituent pas encore un lot réservé. **Horaires** trie
+les prestations de la page et conserve les filtres par réseau et par état.
+La première page inclut les envois autorisés, en cours ou incertains.
+
+**Diagnostic** rassemble les dépendances, les relevés du moteur Funding et
+les actions de correction. Dans **Supervision** et **Horaires**, le pied du
+panneau indique la présence du processus et le dernier cycle terminé, commun
+aux deux turbines. Une destination désactivée ne déclenche pas le bandeau
+d’incident.
+
+**Historique** affiche les publications simulées déjà diffusées dans le
+relevé disponible. La mention **En direct** est réservée à une turbine
+observée en fonctionnement sur un relevé récent.
+
+La salle des moteurs et la file ouverte suivent le flux de la sandbox sans
+dépendre du guide. À la fermeture du simulateur, la connexion relit le relevé
+puis chaque signal déclenche une lecture. Le cycle du serveur reste inchangé. **Actualiser** demande une
+nouvelle lecture. Les deux vues restent en lecture seule. Aucun appel
+d’inférence ni changement de réservation ne résulte de leur ouverture.
+Pour un créneau expiré lié à une prestation sans envoi, le raccourci
+**Calendrier AI → Replanifier** affiche la réponse sous le bandeau,
+sans ouvrir de panneau. La turbine tourne pendant la transmission et
+l’attente. Le résultat concerne seulement la prestation sélectionnée.
+Replier le résultat actualise la file.
+Les propositions expirées nécessitent toujours une replanification dans
+Calendrier AI et une nouvelle confirmation. Une relance avec Cohere peut
+être facturée. Une réservation active sur un autre créneau n’est pas déplacée.
+Une autorisation manquante ou inapplicable nécessite une décision sur le rendu final dans **À valider**.
+
 Une révision de la fiche conserve les créneaux dont l’API confirme encore
 la validité pour chaque prestation. Le champ facultatif `sandboxDispatchRecorded`
 du reçu indique l’accord donné sur le créneau. Le guide le comptabilise pendant
 le regroupement, puis suit l’état de l’envoi dès sa création. Seul un reçu
 de diffusion augmente le nombre de publications simulées confirmées.
 
-Pour une réservation individuelle ou sans accord applicable, vérifiez le texte, le format,
+Pour une réservation sans accord applicable, vérifiez le texte, le format,
 la destination et la date. Pour un collectif, vérifiez aussi le nombre de
 commanditaires. Un lot en attente de regroupement peut rester ouvert pendant
 que les autres envois autorisés suivent leur horaire. **Individuelles** et
 **Regroupements** affichent séparément leur progression. Choisir une turbine
-filtre les cartes, les approbations groupées et les créneaux. **Toutes les
-prestations** rétablit la vue complète. Le guide conserve le décompte global,
+filtre les cartes, les approbations groupées et les créneaux. Après validation
+du texte et confirmation du créneau, la carte collective quitte la pile
+principale et reste accessible dans **Regroupements**. Si une validation
+manque à nouveau, la carte revient dans la pile. Le guide conserve le décompte global,
 suit les réservations déjà confirmées et présente les brouillons individuels
 en premier. Il attend tous les reçus et les preuves Web exigées avant de
 terminer le parcours. Le guide présente un
@@ -558,8 +639,9 @@ Le lanceur vérifie les labels du projet, retire uniquement ses conteneurs et r�
 puis vérifie leur disparition avant de libérer la session.
 Les volumes Docker du projet conservent les bases Funding et Preflight et les
 médias. Relancer `yarn 6` pour reprendre la simulation à la même adresse.
-**`yarn 6 --reset` efface les données de simulation de ce projet**, puis repart
-sur des bases vides. Réserver cette commande aux essais à recommencer.
+**`yarn 6:reset` efface les bases Funding et Preflight et les médias de la
+sandbox locale**, puis la relance à neuf. Ce raccourci appelle `yarn 6 --reset`
+sans créer de sauvegarde. Réserver cette commande aux essais à recommencer.
 
 Le suivi local est enregistré sous `.local/admin-sandbox/sessions/`, sans
 identifiants d'accès. Le fichier local sous `.local/admin-sandbox/` contient les

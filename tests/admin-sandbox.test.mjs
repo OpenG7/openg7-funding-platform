@@ -379,6 +379,7 @@ test('yarn 6 selects Cohere for interactive work and isolates verification, clea
   const manifest = JSON.parse(
     await readFile(join(root, 'package.json'), 'utf8')
   );
+  assert.equal(manifest.scripts['6:reset'], 'yarn 6 --reset');
   const command = manifest.scripts['6'].split(' ');
   assert.deepEqual(command.slice(0, 7), [
     'node',
@@ -752,6 +753,8 @@ test('sandbox nginx preserves production routes while adding no-store same-origi
   assert.ok(!configured.includes('sandbox-stream'));
   const live = sandboxNginxConfiguration(source, { oidc: true, stream: true });
   assert.ok(live.includes('location = /api/admin/sandbox-events {'));
+  assert.ok(live.includes('location = /api/public/fund-events {'));
+  assert.ok(live.includes('location ^~ /api/admin/preflight/rehearsals/ {'));
   assert.ok(live.includes('proxy_buffering off;'));
   assert.ok(live.includes('proxy_pass http://sandbox-stream:8080;'));
   assert.ok(configured.includes('location = /openg7-sandbox.json {'));

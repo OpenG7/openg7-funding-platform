@@ -1,0 +1,387 @@
+@if (failed()) {
+  <p role="alert">{{ t('failed') }}</p>
+}
+@if (loading() && !queue()) {
+  <p role="status">{{ t('reading') }}</p>
+}
+@if (queue(); as page) {
+  @if (schedule()) {
+    <div class="actions">
+      @for (f of filters; track f) {
+        @if (f !== 'waiting' || lane() === 'collective') {
+          <button
+            type="button"
+            class="admin-button"
+            [attr.aria-pressed]="filter() === f"
+            (click)="filter.set(f)"
+          >
+            {{ t(f) }} ({{ count(f) }})
+          </button>
+        }
+      }
+    </div>
+    <strong>{{ t('agenda') }}</strong>
+    <div class="agenda">
+      @for (card of visible(); track card.entry.draftId) {
+        @if (!$index || visible()[$index - 1].day !== card.day) {
+          <h3>{{ card.day }}</h3>
+        }
+        <article
+          data-og7="queue-card"
+          (animate.leave)="leave($event, card.entry.draftId)"
+          [class.past]="card.past"
+        >
+          @if (card.at) {
+            <time [attr.datetime]="card.at">{{ card.hour }}</time>
+          } @else {
+            <span>—</span>
+          }
+          <strong
+            ><openg7-admin-icon
+              [name]="card.destination.icon"
+              [filled]="true"
+            />
+            {{ card.destination.platform }} ·
+            {{ card.destination.account }}</strong
+          >
+          <div>
+            {{ card.entry.name }}
+            @if (card.cohere) {
+              <br /><small data-og7="cohere-slot">{{ t('cohereSlot') }}</small>
+            }
+          </div>
+          <span class="badge">{{ t(card.state) }}</span>
+          @if (card.entry.simulation?.collective; as group) {
+            <small data-og7="collective-objective">{{
+              t('objective', { count: group.participants })
+            }}</small>
+            @if (group.participants === 1) {
+              <small>{{
+                t(
+                  card.past
+                    ? group.rolloverUntil &&
+                      group.rolloverUntil > (queue()?.evaluatedAt ?? '')
+                      ? 'rolloverPending'
+                      : 'rolloverClosed'
+                    : 'soloAllowed'
+                )
+              }}</small>
+            }
+          }
+          @if (card.entry.simulation?.text; as text) {
+            <details>
+              <summary>{{ t('copy') }}</summary>
+              <p class="copy">{{ text }}</p>
+            </details>
+          }
+        </article>
+      } @empty {
+        <p role="status">{{ t('none') }}</p>
+      }
+    </div>
+  } @else {
+    @if (hasReceipts() || history()) {
+      <div class="actions">
+        <button
+          type="button"
+          [attr.aria-pressed]="!history()"
+          (click)="history.set(false)"
+        >
+          {{ t('queue') }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="history()"
+          (click)="history.set(true)"
+        >
+          {{ t('history') }}
+        </button>
+      </div>
+    }
+    @if (current(); as active) {
+      <div class="belt" [class.pair]="cards().length === 2">
+        @for (card of windowCards(); track card.entry.draftId) {
+          <button
+            type="button"
+            class="ticket"
+            data-og7="queue-preview"
+            [attr.aria-pressed]="card === active"
+            (click)="selected.set(card.entry.draftId)"
+            [attr.data-state]="card.state"
+            (animate.leave)="leave($event, card.entry.draftId)"
+          >
+            <openg7-admin-icon [name]="card.destination.icon" [filled]="true" />
+            <span
+              ><strong
+                >{{ card.destination.account }} ·
+                {{ card.destination.platform }}</strong
+              >
+              <small>{{ card.date || t('unscheduled') }}</small>
+              @if (card.entry.simulation?.collective; as group) {
+                <small data-og7="collective-objective">{{
+                  t('objective', { count: group.participants })
+                }}</small>
+                @if (group.participants === 1) {
+                  <small>{{
+                    t(
+                      card.past
+                        ? group.rolloverUntil &&
+                          group.rolloverUntil > page.evaluatedAt
+                          ? 'rolloverPending'
+                          : 'rolloverClosed'
+                        : 'soloAllowed'
+                    )
+                  }}</small>
+                }
+              }
+              <span class="badge">{{ t(card.state) }}</span></span
+            >
+          </button>
+        }
+      </div>
+      <div class="pager">
+        <small>{{ t('observed') }} · {{ observed() }}</small>
+        <button
+          type="button"
+          [attr.aria-label]="t('back')"
+          [disabled]="!index()"
+          (click)="step(-1)"
+        >
+          ←
+        </button>
+        <strong aria-live="polite"
+          >{{ index() + 1 }} {{ t('of') }} {{ cards().length }}</strong
+        >
+        <button
+          type="button"
+          [attr.aria-label]="t('forward')"
+          [disabled]="index() + 1 >= cards().length"
+          (click)="step(1)"
+        >
+          →
+        </button>
+      </div>
+      <section class="preview" data-og7="publication-preview">
+        <div>
+          <span class="sandbox">{{ t('sandbox') }}</span>
+          <h3>{{ active.entry.name || active.destination.account }}</h3>
+          <p class="copy">
+            {{
+              active.delivery?.message ||
+                active.entry.simulation?.text ||
+                t('noCopy')
+            }}
+          </p>
+          @if (active.plan >= 0) {
+            <p class="suggestion">
+              <strong>{{ t('suggestion') }}</strong> ·
+              {{ plans()[active.plan].members.length }} {{ t('members') }}
+            </p>
+            @for (
+              member of plans()[active.plan].members;
+              track member.draftId
+            ) {
+              <a
+                routerLink="/admin/fundraiser/sponsors"
+                [queryParams]="{ sponsorshipId: member.sponsorshipId }"
+                >{{ member.name }}</a
+              >
+            }
+          }
+        </div>
+        @if (image(); as url) {
+          <img
+            [src]="url"
+            referrerpolicy="no-referrer"
+            [alt]="active.delivery?.mediaAlt || active.entry.name"
+            (error)="imageFailed.set(url)"
+          />
+        }
+      </section>
+      <div class="facts">
+        <div>
+          <openg7-admin-icon
+            [name]="active.destination.icon"
+            [filled]="true"
+          /><span
+            >{{ t('destination')
+            }}<strong
+              >{{ active.destination.platform }} ·
+              {{ active.destination.account }}</strong
+            ></span
+          >
+        </div>
+        <div>
+          <openg7-admin-icon name="grid" /><span
+            >{{ t('format') }}<strong>{{ t(lane()) }}</strong></span
+          >
+        </div>
+        <div>
+          <openg7-admin-icon name="calendar" /><span
+            >{{ t('time')
+            }}<strong>{{
+              active.at
+                ? active.shortDay + ' · ' + active.hour
+                : t('unscheduled')
+            }}</strong></span
+          >
+          @if (shortcut()) {
+            <span class="expired-slot">{{ t('expired') }}</span>
+          }
+        </div>
+        @if (lane() === 'collective') {
+          <div>
+            <openg7-admin-icon name="sponsors" /><span
+              >{{
+                t(
+                  active.entry.simulation?.collective
+                    ? 'partners'
+                    : active.plan >= 0
+                      ? 'suggested'
+                      : 'partners'
+                )
+              }}<strong
+                >{{
+                  active.entry.simulation?.collective?.participants ??
+                    (active.plan >= 0
+                      ? plans()[active.plan].members.length
+                      : active.people.length)
+                }}
+                @if (capacities().get(active.feedId); as capacity) {
+                  {{ t('of') }} {{ capacity }}
+                }
+              </strong></span
+            >
+          </div>
+        }
+        @if (shortcut(); as target) {
+          <button
+            type="button"
+            class="calendar-link"
+            data-og7="queue-replan"
+            [disabled]="
+              loading() || !!chain()?.busy() || !!chain()?.batchAction()
+            "
+            [attr.aria-expanded]="transmitting()"
+            (click)="toggleCalendar()"
+          >
+            <openg7-engine-motor
+              symbol="AI"
+              [selectionRevision]="revision()"
+              [state]="
+                spinning()
+                  ? 'running'
+                  : phase() === 'lost'
+                    ? 'error'
+                    : 'unknown'
+              "
+            />
+            <span
+              ><strong
+                ><openg7-admin-icon name="calendar" />
+                {{ t('calendar') }}</strong
+              >{{ t(transmitting() ? 'hideResult' : 'replan') }}
+              {{ transmitting() ? '↑' : '→' }}</span
+            >
+          </button>
+        }
+      </div>
+      @if (transmitting() && shortcut(); as target) {
+        <div
+          class="exchange"
+          data-og7="calendar-exchange"
+          [attr.data-phase]="phase()"
+        >
+          <div role="status" class="transfer">
+            <span aria-hidden="true" class="stream"></span>{{ t(phase()) }}
+          </div>
+          <openg7-admin-publication-chain
+            #chain
+            [contributionId]="target.sponsorshipId"
+            [obligationId]="target.obligationId"
+            [publicationFormat]="target.format"
+            [sandboxProvider]="sandbox.preflightProvider()"
+            [showOverview]="false"
+            [autoRead]="true"
+            [liveCalendar]="true"
+            [showPreflightLink]="false"
+          />
+        </div>
+      }
+      <ol class="steps">
+        @for (step of milestones(); track step.key) {
+          <li
+            [class.done]="step.done"
+            [attr.aria-current]="
+              !step.done && ($first || milestones()[$index - 1].done)
+                ? 'step'
+                : null
+            "
+          >
+            <span>{{ step.done ? '✓' : '○' }}</span
+            >{{ t(step.key) }}
+            @if (step.key === 'dispatch' && active.hour && !active.past) {
+              <small>{{ active.hour }}</small>
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p role="status">{{ t('none') }}</p>
+    }
+  }
+  @if ((schedule() || !history()) && (page.offset || page.hasMore)) {
+    <div class="actions">
+      <button
+        type="button"
+        [disabled]="loading() || !page.offset"
+        (click)="read(page.offset - page.limit)"
+      >
+        {{ t('previous') }}
+      </button>
+      <span
+        >{{ page.offset + 1 }}–{{ page.offset + page.entries.length }} /
+        {{ page.total }}</span
+      >
+      <button
+        type="button"
+        [disabled]="loading() || !page.hasMore"
+        (click)="read(page.offset + page.limit)"
+      >
+        {{ t('next') }}
+      </button>
+    </div>
+  }
+}
+<footer>
+  <ng-content />
+  @if (!schedule() && current(); as card) {
+    <strong>{{ card.cohere ? t('cohereSlot') : t(card.state) }}</strong>
+    @if (card.people.length === 1 && card.people[0].id) {
+      <a
+        routerLink="/admin/fundraiser/sponsors"
+        [queryParams]="{ sponsorshipId: card.people[0].id }"
+        ><openg7-admin-icon name="external" />{{ t('dossier') }}</a
+      >
+    } @else if (card.people.length > 1) {
+      <details>
+        <summary>{{ t('dossier') }}</summary>
+        @for (person of card.people; track person.id) {
+          <a
+            routerLink="/admin/fundraiser/sponsors"
+            [queryParams]="{ sponsorshipId: person.id }"
+            >{{ person.name }}</a
+          >
+        }
+      </details>
+    }
+  }
+  <button
+    type="button"
+    class="refresh"
+    [disabled]="loading()"
+    (click)="read(queue()?.offset ?? 0)"
+  >
+    <openg7-admin-icon name="refresh" />{{ t('refresh') }}
+  </button>
+</footer>

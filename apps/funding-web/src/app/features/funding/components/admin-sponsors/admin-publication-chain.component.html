@@ -72,6 +72,33 @@
       }
     </ol>
   }
+  @if (sandboxDispatch() && hasCollectiveProposal()) {
+    <fieldset
+      class="collective-policy"
+      [disabled]="!!batchAction() || !!pending()"
+      data-og7="collective-policy"
+    >
+      <legend>{{ t('collectivePolicy') }}</legend>
+      <label
+        ><input
+          type="checkbox"
+          [checked]="solo()"
+          (change)="solo.set(!solo())"
+        />
+        {{ t('solo') }}</label
+      >
+      @if (solo()) {
+        <label
+          ><input
+            type="checkbox"
+            [checked]="rollover()"
+            (change)="rollover.set(!rollover())"
+          />
+          {{ t('rollover') }}</label
+        >
+      }
+    </fieldset>
+  }
   <ng-content />
   @if (offerDetails()) {
     <button
@@ -356,7 +383,10 @@
       {{ t(op.action.kind === 'replan' ? 'replanReconcile' : 'reconcile') }}
     </button>
   }
-  @if (detailRows().length || (showOverview() && !serviceCards())) {
+  @if (
+    !sandboxDispatch() &&
+    (detailRows().length || (showOverview() && !serviceCards()))
+  ) {
     <p class="separate">{{ t('separate') }}</p>
   }
   @if (showOverview() && !sandboxProvider()) {

@@ -13,6 +13,7 @@ import {
 } from '../../../../packages/funding-core/src/index.js';
 import { publicationDraftNeedsApprovedDossierSql } from '../fund-publication-draft-obligations.persistence.js';
 
+import { soloAuthorized } from './sandbox-collective.js';
 import { assert } from './policy.js';
 import { editorialBudget } from './sandbox-publication.js';
 import {
@@ -216,7 +217,11 @@ export async function sources(
   );
   assert(
     new Set(all.map((source) => source.contribution_id)).size >=
-      minimumParticipants,
+      minimumParticipants ||
+      (minimumParticipants === 2 &&
+        format === 'collective_text' &&
+        all.length === 1 &&
+        (await soloAuthorized(db, batchId, all[0].obligation_id, feedId))),
     capability.multiImage
       ? 'COLLECTION_REQUIRES_MULTIPLE_SPONSORS'
       : 'COLLECTIVE_REQUIRES_MULTIPLE_SPONSORS'
