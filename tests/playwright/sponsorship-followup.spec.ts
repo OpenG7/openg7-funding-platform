@@ -363,9 +363,14 @@ test('refresh waits for an in-flight media read then loads current media limits'
     ).toHaveAttribute('aria-busy', 'true');
     // The older media response arrives after the newer dossier response.
     releaseInitialRead();
+    await expect.poll(() => reads).toBe(2);
     await expect(
-      page.locator('[data-og7="followup-photo-count"]')
-    ).toContainText('0 / 1');
+      page.locator('[data-og7="followup-media-consent"]')
+    ).toHaveAttribute('aria-busy', 'false');
+    // A substring assertion also matches the initial "0 / 100" limit.
+    await expect(page.locator('[data-og7="followup-photo-count"]')).toHaveText(
+      '0 / 1 photos enregistrées (logo séparé).'
+    );
     expect(reads).toBe(2);
     expect(calls.posts()).toBe(0);
   } finally {
