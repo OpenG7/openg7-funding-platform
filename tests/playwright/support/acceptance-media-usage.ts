@@ -24,7 +24,10 @@ export async function openAcceptanceMediaActions(
 }
 
 /** Upload consent accepts the public journey's existing initial website scope. */
-export async function confirmAcceptanceMediaUsage(page: Page): Promise<void> {
+export async function confirmAcceptanceMediaUsage(
+  page: Page,
+  metadata?: { filename: string; description: string; logo: boolean }
+): Promise<void> {
   const selection = page.locator('[data-og7="media-upload-selection"]');
   const confirmation = selection.locator(
     '[data-og7="media-usage-confirmation"]'
@@ -33,6 +36,33 @@ export async function confirmAcceptanceMediaUsage(page: Page): Promise<void> {
   await confirmation.check();
   await expect(confirmation).toBeChecked();
   await selection.locator('[data-og7="media-upload-send"]').click();
+  if (!metadata) return;
+  const card = page
+    .locator('[data-og7="followup-media"]')
+    .filter({ hasText: metadata.filename });
+  await openAcceptanceMediaActions(page, card);
+  const save = async (button: Locator) => {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/media/organize') && r.request().method() === 'POST'
+    );
+    await button.click();
+    expect((await response).ok()).toBe(true);
+    await expect(
+      page.locator('[data-og7="followup-media-consent"]')
+    ).toHaveAttribute('aria-busy', 'false');
+  };
+  await card
+    .locator('[data-og7="media-description"] input')
+    .fill(metadata.description);
+  await save(card.getByRole('button', { name: 'Enregistrer la description' }));
+  if (metadata.logo) {
+    await openAcceptanceMediaActions(page, card);
+    await save(card.locator('[data-og7="media-designate-logo"]'));
+    await expect(card.locator('[data-og7="media-designate-logo"]')).toHaveCount(
+      0
+    );
+  }
 }
 
 /**

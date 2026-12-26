@@ -17,7 +17,10 @@ import type {
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { completeModeration } from './support/moderation.js';
 import { completePublicationModeration } from './support/acceptance-moderation.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
@@ -219,6 +222,7 @@ for (const review of ['pending', 'reapproved'] as const) {
       await company
         .getByRole('button', { name: 'Confirmer le paiement simulé' })
         .click();
+      await openFollowupPanel(company, 'organization');
       await expect(company.locator('#followup-companyName')).toBeVisible();
       const sponsor = async () => {
         const result = await get<AdminSponsorshipsResponse>(
@@ -243,6 +247,7 @@ for (const review of ['pending', 'reapproved'] as const) {
         .fill('Contact synthétique');
       await company.locator('#followup-contactEmail').fill(email);
       await openFollowupPresentation(company);
+      await openFollowupPanel(company, 'media-section');
       await company
         .locator('#followup-websiteUrl')
         .fill('https://simulation.example.test');
@@ -251,25 +256,23 @@ for (const review of ['pending', 'reapproved'] as const) {
       })
         .png()
         .toBuffer();
-      for (const [label, filename] of [
-        ['Ajouter le logo', 'logo.png'],
-        ['Ajouter des photos', 'photo.png']
+      for (const [kind, filename] of [
+        ['logo', 'logo.png'],
+        ['photo', 'photo.png']
       ]) {
-        await company
-          .getByRole('textbox', {
-            name: 'Description des images à téléverser',
-            exact: true
-          })
-          .fill('Présentation synthétique');
         const uploaded = company.waitForResponse(
           (r) =>
             r.url().includes('/sponsorship-followup/media') &&
             r.request().method() === 'POST'
         );
         await company
-          .getByLabel(label!)
+          .getByLabel('Parcourir mes fichiers')
           .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
-        await confirmAcceptanceMediaUsage(company);
+        await confirmAcceptanceMediaUsage(company, {
+          description: 'Présentation synthétique',
+          filename: filename!,
+          logo: kind === 'logo'
+        });
         expect((await uploaded).ok()).toBe(true);
         await expect(
           company.locator('[data-og7="media-upload-attempt"]')
@@ -333,6 +336,7 @@ for (const review of ['pending', 'reapproved'] as const) {
 
       await test.step('Autosave and reload keep the submitted profile and its authorization intact', async () => {
         await company.reload();
+        await openFollowupPanel(company, 'organization');
         await expect(company.locator('#followup-companyName')).toBeDisabled();
         await company
           .getByRole('button', { name: 'Modifier mes informations' })

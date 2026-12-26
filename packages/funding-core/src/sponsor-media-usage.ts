@@ -195,3 +195,13 @@ export interface AdminSponsorMediaPreferenceDecisionRequest {
   readonly sponsorExplanation: string;
   readonly confirmation: string;
 }
+
+export interface SponsorMediaOrganizationRequest {
+  readonly token: string;
+  readonly requestId: string;
+  readonly assetId: string;
+  readonly expectedVersion: string;
+  readonly confirmed: true;
+  readonly change: 'logo' | 'description';
+  readonly altText?: string;
+}

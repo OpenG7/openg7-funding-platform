@@ -12,7 +12,8 @@ import {
   input,
   output,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -89,6 +90,7 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
   );
   readonly save = output<SponsorshipDetailsDraft>();
   readonly draftChanged = output<SponsorshipDraftValues>();
+  readonly reviewRequested = output<void>();
   readonly discardDraft = output<void>();
   readonly i18n = inject(FundingI18nService);
   private readonly formBuilder = inject(FormBuilder);
@@ -103,6 +105,22 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
   readonly editing = signal(false);
   readonly submitted = signal(false);
   readonly mediaBusy = signal(false);
+  readonly organizationExpanded = signal(false);
+  readonly media = viewChild(SponsorshipFollowupMediaComponent);
+  readonly rejectedMedia = computed(() =>
+    this.media()
+      ?.assets()
+      .some((asset) => asset.reviewStatus === 'rejected')
+  );
+  readonly thumbnails = computed(() => {
+    const media = this.media();
+    if (!media || media.loadError()) return [];
+    return media
+      .assets()
+      .map((asset) => media.previews()[asset.id])
+      .filter(Boolean)
+      .slice(0, 3);
+  });
   readonly presentationExpanded = signal(false);
   readonly coordinateFields = [
     'companyName',
@@ -210,7 +228,10 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
               emitEvent: false
             });
             this.editing.set(true);
-            this.presentationExpanded.set(this.hasPresentationDetails());
+            if (!this.mediaConsentRequested())
+              this.organizationExpanded.set(true);
+            if (!this.mediaConsentRequested() && this.hasPresentationDetails())
+              this.presentationExpanded.set(true);
             this.revision.update((value) => value + 1);
           } else this.editing.set(false);
         } else if (
@@ -232,7 +253,10 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
     this.editing.set(true);
     if (isPlatformBrowser(this.platformId)) {
       const timer = setTimeout(() => {
-        if (!this.destroyRef.destroyed) this.focusFirstField();
+        if (!this.destroyRef.destroyed)
+          this.focusField(
+            this.organizationExpanded() ? 'companyName' : 'websiteUrl'
+          );
       });
       this.destroyRef.onDestroy(() => clearTimeout(timer));
     }
@@ -295,14 +319,9 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
     let details = input?.closest('details') ?? null;
     while (details) {
       details.open = true;
-      this.presentationExpanded.set(true);
       details = details.parentElement?.closest('details') ?? null;
     }
     input?.focus();
-  }
-
-  togglePresentation(event: Event): void {
-    this.presentationExpanded.set((event.target as HTMLDetailsElement).open);
   }
 
   private reset(value: SponsorshipDetailsDraft): void {
@@ -317,7 +336,6 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
       { emitEvent: false }
     );
     this.submitted.set(false);
-    this.presentationExpanded.set(this.hasPresentationDetails());
     this.revision.update((value) => value + 1);
     this.scheduleAutofillSync();
   }
@@ -358,12 +376,6 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
     }
     if (Object.keys(values).length > 0) {
       this.sponsorshipForm.patchValue(values);
-      if (
-        [...this.presentationFields, 'logoUrl' as const].some(
-          (field) => field in values
-        )
-      )
-        this.presentationExpanded.set(true);
     }
   }
 }

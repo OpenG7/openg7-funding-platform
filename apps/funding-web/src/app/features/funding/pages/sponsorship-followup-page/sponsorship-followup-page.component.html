@@ -1,24 +1,33 @@
 <main class="followup-shell">
-  <openg7-funding-header />
+  <openg7-funding-header [sponsorship]="true" />
   <header class="followup-hero">
     <div class="container">
-      <span class="eyebrow">{{ 'funding.followup.eyebrow' | translate }}</span>
-      <h1>
-        {{
-          (loadError() === 'access'
-            ? 'funding.followup.accessHeading'
-            : 'funding.followup.title'
-          ) | translate
-        }}
-      </h1>
-      <p>
-        {{
-          (loadError() === 'access'
-            ? 'funding.followup.accessIntro'
-            : 'funding.followup.intro'
-          ) | translate
-        }}
-      </p>
+      @if (followup()?.paymentStatus === 'paid') {
+        <h1>{{ 'funding.followup.journey.thanks' | translate }}</h1>
+        <p>{{ 'funding.followup.journey.tagline' | translate }}</p>
+        <span class="recorded"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m5 12 5 5 9-10" /></svg
+          >{{ 'funding.followup.journey.recorded' | translate }}</span
+        >
+      } @else {
+        <h1>
+          {{
+            (loadError() === 'access'
+              ? 'funding.followup.accessHeading'
+              : 'funding.followup.title'
+            ) | translate
+          }}
+        </h1>
+        <p>
+          {{
+            (loadError() === 'access'
+              ? 'funding.followup.accessIntro'
+              : 'funding.followup.intro'
+            ) | translate
+          }}
+        </p>
+      }
     </div>
   </header>
   <section
@@ -63,15 +72,15 @@
     </div>
     <ng-container *ngIf="followup() as current">
       <section
-        class="next-step state-card"
+        class="next-step"
         aria-labelledby="followup-next-step-title"
         data-og7="followup-next-step"
       >
         <div>
           <h2 id="followup-next-step-title">
-            {{ 'funding.followup.nextStep.title' | translate }}
+            {{ 'funding.followup.journey.space' | translate }}
           </h2>
-          <p>{{ nextStepMessage() | translate }}</p>
+          <p role="status">{{ nextStepMessage() | translate }}</p>
         </div>
         <div class="toolbar">
           <button
@@ -84,7 +93,7 @@
             {{ 'funding.followup.completeDetails' | translate }}
           </button>
           <button
-            class="secondary-button"
+            class="refresh"
             type="button"
             [disabled]="busy()"
             (click)="load()"
@@ -112,6 +121,7 @@
           [restoredDraft]="drafts.restored()"
           [savedDetails]="savedDetails()"
           [saveState]="saveState()"
+          (reviewRequested)="focusReview()"
           (save)="submit($event)"
           (draftChanged)="saveState.set('idle'); drafts.changed($event)"
           (discardDraft)="drafts.discard()"
@@ -152,6 +162,12 @@
         </openg7-sponsorship-followup-form>
         <openg7-sponsorship-followup-status [followup]="current" />
       </div>
+      <p class="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" /></svg
+        >{{ 'funding.followup.form.privacy' | translate }}
+      </p>
       <div
         #reviewSection
         id="followup-review"

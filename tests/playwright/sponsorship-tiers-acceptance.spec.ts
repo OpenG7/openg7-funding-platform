@@ -21,7 +21,10 @@ import type {
 } from '@openg7/funding-core';
 
 import { openContributionActivity } from './support/contribution-activity.js';
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import {
   acceptanceModerationDecision,
   approveAcceptanceSubject,
@@ -374,6 +377,7 @@ for (const amount of [5, 10, 15]) {
           await company
             .getByRole('button', { name: 'Confirmer le paiement simulé' })
             .click();
+          await openFollowupPanel(company, 'organization');
           await expect(company.locator('#followup-companyName')).toBeVisible();
           contributionId = (await sponsor()).id;
           expect(await sponsor()).toMatchObject({
@@ -419,6 +423,7 @@ for (const amount of [5, 10, 15]) {
             .fill('Contact de recette');
           await company.locator('#followup-contactEmail').fill(email);
           await openFollowupPresentation(company);
+          await openFollowupPanel(company, 'media-section');
           await company
             .locator('#followup-websiteUrl')
             .fill('https://simulation.example.test');
@@ -434,27 +439,25 @@ for (const amount of [5, 10, 15]) {
           })
             .png()
             .toBuffer();
-          for (const [label, filename] of [
-            ['Ajouter le logo', 'logo.png'],
-            ['Ajouter des photos', 'photo.png']
+          for (const [kind, filename] of [
+            ['logo', 'logo.png'],
+            ['photo', 'photo.png']
           ]) {
-            await company
-              .getByRole('textbox', {
-                name: 'Description des images à téléverser',
-                exact: true
-              })
-              .fill(`Image de démonstration de ${name}.`);
             const uploaded = company.waitForResponse(
               (r) =>
                 r.url().includes('/sponsorship-followup/media') &&
                 r.request().method() === 'POST'
             );
-            await company.getByLabel(label!).setInputFiles({
+            await company.getByLabel('Parcourir mes fichiers').setInputFiles({
               name: filename!,
               mimeType: 'image/png',
               buffer
             });
-            await confirmAcceptanceMediaUsage(company);
+            await confirmAcceptanceMediaUsage(company, {
+              description: `Image de démonstration de ${name}.`,
+              filename: filename!,
+              logo: kind === 'logo'
+            });
             expect((await uploaded).ok()).toBe(true);
             await expect(
               company.locator('[data-og7="media-upload-attempt"]')

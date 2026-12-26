@@ -115,9 +115,9 @@ export async function mock(
 }
 export async function visit(page: Page, english = false) {
   await page.goto((english ? '/en' : '') + path + '?token=' + token);
-  await expect(
-    page.getByRole('heading', {
-      name: english ? 'Your sponsorship follow-up' : 'Suivi de votre commandite'
-    })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    english
+      ? /Your sponsorship follow-up|Thank you for building with us/
+      : /Suivi de votre commandite|Merci de bâtir avec nous/
+  );
 }

@@ -46,7 +46,10 @@ import { registerSponsorshipFollowupJourneyTranslations } from './sponsorship-fo
   providers: [SponsorshipDraftService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sponsorship-followup-page.component.html',
-  styleUrls: ['../../components/sponsorship-followup/sponsorship-followup.css']
+  styleUrls: [
+    '../../components/sponsorship-followup/sponsorship-followup.css',
+    './sponsorship-followup-page.component.css'
+  ]
 })
 export class SponsorshipFollowupPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -121,8 +124,8 @@ export class SponsorshipFollowupPageComponent implements OnInit {
   focusForm(): void {
     this.form?.focusFirstField();
   }
-  focusReview(event: Event): void {
-    event.preventDefault();
+  focusReview(event?: Event): void {
+    event?.preventDefault();
     const section = this.reviewSection?.nativeElement;
     section?.focus({ preventScroll: true });
     section?.scrollIntoView({ block: 'start' });

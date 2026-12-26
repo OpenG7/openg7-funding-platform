@@ -210,6 +210,8 @@ export const createRequestRateLimit = (
         '/api/sponsorship-followup/media',
         '/sponsorship-followup/media/upload-receipt',
         '/api/sponsorship-followup/media/upload-receipt',
+        '/sponsorship-followup/media/organize',
+        '/api/sponsorship-followup/media/organize',
         '/sponsorship-followup/media/delete',
         '/api/sponsorship-followup/media/delete',
         '/sponsorship-followup/media/usage',

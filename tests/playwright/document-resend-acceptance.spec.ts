@@ -8,6 +8,7 @@ import type {
   FundTransparencyPublicResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
 import {
   buildPaymentIntentSucceededEvent,
@@ -78,6 +79,7 @@ test('confirmed invoice and credit-note resends recover from SMTP failure and lo
     await page
       .getByRole('button', { name: 'Confirmer le paiement simulé' })
       .click();
+    await openFollowupPanel(page, 'organization');
     await expect(page.locator('#followup-companyName')).toBeVisible();
     const sponsor = async () =>
       (

@@ -17,7 +17,9 @@ import type { FundingService } from './funding.service.js';
 interface Ports {
   readonly service: Pick<
     FundingService,
-    'updateSponsorshipMediaUsage' | 'requestSponsorshipMediaPreference'
+    | 'organizeSponsorshipMedia'
+    | 'updateSponsorshipMediaUsage'
+    | 'requestSponsorshipMediaPreference'
   >;
   readonly token: () => string;
   readonly assets: () => readonly SponsorMediaAsset[];
@@ -28,6 +30,11 @@ interface Ports {
   readonly confirmWithdrawal: () => boolean;
 }
 type Pending =
+  | {
+      readonly token: string;
+      readonly kind: 'organize';
+      readonly payload: import('@openg7/funding-core').SponsorMediaOrganizationRequest;
+    }
   | {
       readonly token: string;
       readonly kind: 'usage';
@@ -94,6 +101,24 @@ export class SponsorshipMediaUsageController {
         restrictions: null
       }),
       state: 'withdrawn'
+    });
+  }
+  async organize(asset: SponsorMediaAsset, altText?: string): Promise<void> {
+    if (!this.ports.isBrowser() || !this.currentAsset(asset)) return;
+    const token = this.ports.token();
+    await this.submit({
+      kind: 'organize',
+      token,
+      payload: {
+        token,
+        assetId: asset.id,
+        expectedVersion: asset.version,
+        confirmed: true,
+        requestId: globalThis.crypto.randomUUID(),
+        ...(altText === undefined
+          ? { change: 'logo' }
+          : { change: 'description', altText })
+      }
     });
   }
   async propose(asset: SponsorMediaAsset | null): Promise<void> {
@@ -175,13 +200,15 @@ export class SponsorshipMediaUsageController {
     this.notice.set('');
     try {
       const result =
-        pending.kind === 'usage'
-          ? await this.ports.service.updateSponsorshipMediaUsage(
-              pending.payload
-            )
-          : await this.ports.service.requestSponsorshipMediaPreference(
-              pending.payload
-            );
+        pending.kind === 'organize'
+          ? await this.ports.service.organizeSponsorshipMedia(pending.payload)
+          : pending.kind === 'usage'
+            ? await this.ports.service.updateSponsorshipMediaUsage(
+                pending.payload
+              )
+            : await this.ports.service.requestSponsorshipMediaPreference(
+                pending.payload
+              );
       if (
         generation !== this.generation ||
         this.disposed ||
@@ -190,7 +217,13 @@ export class SponsorshipMediaUsageController {
         return;
       if (!result.updated) throw new Error('Image mutation is not confirmed.');
       this.pending.set(null);
-      this.notice.set(pending.kind === 'usage' ? 'saved' : 'preferenceSent');
+      this.notice.set(
+        pending.kind === 'organize'
+          ? 'organized'
+          : pending.kind === 'usage'
+            ? 'saved'
+            : 'preferenceSent'
+      );
       if (pending.kind === 'preference') this.correction.set('');
       await this.ports.refresh();
     } catch (error) {
@@ -200,9 +233,13 @@ export class SponsorshipMediaUsageController {
         pending.token === this.ports.token()
       ) {
         const rejection =
-          error instanceof SponsorshipFollowupError
-            ? sponsorMediaMutationRejection(error.status, error.code)
-            : null;
+          pending.kind === 'organize' &&
+          error instanceof SponsorshipFollowupError &&
+          [400, 403, 404, 409].includes(error.status)
+            ? 'organizationConflict'
+            : error instanceof SponsorshipFollowupError
+              ? sponsorMediaMutationRejection(error.status, error.code)
+              : null;
         if (rejection) {
           this.pending.set(null);
           this.notice.set(rejection);

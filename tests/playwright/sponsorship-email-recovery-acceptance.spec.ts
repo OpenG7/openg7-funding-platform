@@ -13,7 +13,10 @@ import type {
   SponsorshipDraftSnapshot
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
 import {
   acceptanceSql,
@@ -161,6 +164,7 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
       await company.page
         .getByRole('button', { name: 'Confirmer le paiement simulé' })
         .click();
+      await openFollowupPanel(company.page, 'organization');
       await expect(company.page.locator('#followup-companyName')).toBeVisible();
       await company.page.locator('#followup-companyName').fill(companyName);
       await company.page.locator('#followup-contactEmail').fill(contactEmail);

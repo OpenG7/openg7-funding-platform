@@ -1,235 +1,348 @@
 <section
   *ngIf="followup() as current"
-  class="state-card dossier-summary"
+  class="dossier-summary"
   aria-labelledby="followup-summary-title"
   data-og7="followup-summary"
 >
-  <h2 id="followup-summary-title">
-    {{ 'funding.followup.status.title' | translate }}
-  </h2>
-  <dl class="followup-status-panel">
-    <div>
-      <dt>{{ 'funding.followup.status.reference' | translate }}</dt>
-      <dd class="reference-code">
-        {{
-          current.publicReference ||
-            ('funding.followup.status.assigning' | translate)
-        }}
-      </dd>
-    </div>
-    <div>
-      <dt>{{ 'funding.followup.status.amount' | translate }}</dt>
-      <dd>{{ amount() }}</dd>
-    </div>
-    <div>
-      <dt>{{ 'funding.followup.status.reviewedAt' | translate }}</dt>
-      <dd>{{ reviewedAt() }}</dd>
-    </div>
-  </dl>
-  <ol
-    class="review-path"
-    [attr.aria-label]="'funding.followup.steps.title' | translate"
-  >
-    <li [class.done]="current.paymentStatus === 'paid'">
-      <span class="step-label">{{
-        'funding.followup.status.payment' | translate
-      }}</span>
-      <h3>
-        {{ 'funding.followup.payment.' + paymentKey() + '.label' | translate }}
-      </h3>
-      <p>
-        {{ 'funding.followup.payment.' + paymentKey() + '.copy' | translate }}
-      </p>
-    </li>
-    <li
-      [class.done]="current.detailsSubmitted"
-      [attr.aria-current]="
-        current.paymentStatus === 'paid' &&
-        current.reviewStatus === 'pending_review' &&
-        !current.detailsSubmitted
-          ? 'step'
-          : null
-      "
+  <div class="state-card services">
+    <h2 id="followup-summary-title">
+      {{ 'funding.followup.journey.services' | translate }}
+    </h2>
+    <ol
+      class="milestones"
+      [attr.aria-label]="'funding.followup.steps.title' | translate"
     >
-      <h3>{{ 'funding.followup.steps.details' | translate }}</h3>
-      <p>
-        {{
-          (current.detailsSubmitted
-            ? 'funding.followup.steps.received'
-            : 'funding.followup.steps.required'
-          ) | translate
-        }}
-      </p>
-    </li>
-    <li
-      [class.done]="current.reviewStatus === 'approved'"
-      [attr.aria-current]="
-        current.detailsSubmitted && current.reviewStatus === 'pending_review'
-          ? 'step'
-          : null
-      "
-    >
-      <h3>
-        {{
-          'funding.followup.review.' + current.reviewStatus + '.title'
-            | translate
-        }}
-      </h3>
-      <p>
-        {{
-          'funding.followup.review.' + current.reviewStatus + '.copy'
-            | translate
-        }}
-      </p>
-    </li>
-    <li data-og7="followup-publication">
-      <h3>{{ 'funding.followup.steps.publication' | translate }}</h3>
-      <p>{{ 'funding.followup.steps.publicationUnknown' | translate }}</p>
-    </li>
-  </ol>
-  @if (current.commitment; as commitment) {
-    <section
-      class="sponsorship-terms"
-      data-og7="followup-commitment"
-      aria-labelledby="followup-commitment-title"
-    >
-      <h3 id="followup-commitment-title">
-        {{ 'funding.offer.savedTitle' | translate }}
-      </h3>
-      @if (commitment.state === 'needs_confirmation' || !commitment.offer) {
-        <p role="status">{{ 'funding.offer.needsConfirmation' | translate }}</p>
-      } @else {
-        <details
-          class="sponsorship-terms-details"
-          data-og7="followup-offer-terms"
-        >
-          <summary>
-            <svg
-              class="terms-chevron"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="m9 5 7 7-7 7" />
-            </svg>
-            <span>{{ 'funding.offer.viewTerms' | translate }}</span>
-          </summary>
-          <header
-            class="sponsorship-terms-header"
-            data-og7="sponsorship-terms-count"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5" />
-            </svg>
-            <span class="benefits-count">
-              {{
-                (commitment.offer.benefits.length === 1
-                  ? 'funding.offer.includedBenefit'
-                  : 'funding.offer.includedBenefits'
-                ) | translate: { count: commitment.offer.benefits.length }
-              }}
-            </span>
-          </header>
-          @if (commitment.provenance === 'qualified_historical') {
-            <p>{{ 'funding.offer.qualifiedHistorical' | translate }}</p>
-          }
-          <openg7-sponsorship-offer-summary
-            [offer]="commitment.offer"
-            [compact]="true"
-          />
-          <aside
-            class="sponsorship-terms-notice"
-            data-og7="sponsorship-terms-notice"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v6M12 7v1" />
-            </svg>
-            <div>
-              <strong>{{
-                'funding.offer.manualValidationTitle' | translate
-              }}</strong>
-              <p>{{ 'funding.offer.manualValidationNotice' | translate }}</p>
-            </div>
-          </aside>
-        </details>
-      }
-    </section>
-  } @else {
-    <details
-      class="sponsorship-benefits-recap"
-      *ngIf="current.sponsorshipBenefits.length"
-    >
-      <summary>{{ 'funding.followup.benefits.title' | translate }}</summary>
-      <ul>
-        <li *ngFor="let benefit of current.sponsorshipBenefits">
-          {{ 'funding.followup.benefits.' + benefit | translate }}
-        </li>
-      </ul>
-      <p>{{ 'funding.followup.benefits.manual' | translate }}</p>
-    </details>
-  }
-  @if (current.fulfilmentEvidence?.length) {
-    <section
-      data-og7="followup-fulfilment-evidence"
-      aria-labelledby="followup-fulfilment-evidence-title"
-    >
-      <h3 id="followup-fulfilment-evidence-title">
-        {{ 'funding.offer.evidenceTitle' | translate }}
-      </h3>
-      <p>{{ 'funding.offer.evidenceSeparate' | translate }}</p>
-      <ul role="list">
-        @for (evidence of current.fulfilmentEvidence; track evidence.id) {
-          <li
-            [attr.data-og7-id]="evidence.id"
-            [id]="evidenceAnchor(evidence.id)"
-            tabindex="-1"
-          >
-            <strong
-              >{{ 'funding.offer.channels.' + evidence.channel | translate }} ·
-              {{ evidence.target.toUpperCase() }}</strong
-            >
-            <p>
-              {{
-                'funding.offer.evidenceProvenance.' + evidence.provenance
-                  | translate
-              }}
-              ·
-              <time [attr.datetime]="evidence.deliveredAt">{{
-                dateLabel(evidence.deliveredAt)
-              }}</time>
-            </p>
-            <p>
-              {{
-                'funding.offer.evidenceVisibility.' + evidence.visibility
-                  | translate
-              }}
-              @if (evidence.visibilityObservedAt) {
-                ·
-                <time [attr.datetime]="evidence.visibilityObservedAt">{{
-                  dateLabel(evidence.visibilityObservedAt)
-                }}</time>
+      <li [class.done]="current.paymentStatus === 'paid'">
+        <span class="marker" aria-hidden="true"></span>
+        <strong>{{
+          'funding.followup.journey.contribution' | translate
+        }}</strong>
+        <h3>
+          {{
+            'funding.followup.payment.' + paymentKey() + '.label' | translate
+          }}
+        </h3>
+      </li>
+      <li
+        [class.done]="current.reviewStatus === 'approved'"
+        [class.active]="
+          current.reviewStatus === 'pending_review' &&
+          current.paymentStatus === 'paid'
+        "
+        [attr.aria-current]="
+          current.paymentStatus === 'paid' &&
+          current.reviewStatus === 'pending_review'
+            ? 'step'
+            : null
+        "
+      >
+        <span class="marker" aria-hidden="true"></span>
+        <strong>{{
+          'funding.followup.journey.preparation' | translate
+        }}</strong>
+        <h3>
+          {{
+            (current.reviewStatus === 'pending_review' &&
+            !current.detailsSubmitted
+              ? 'funding.followup.steps.required'
+              : 'funding.followup.review.' + current.reviewStatus + '.title'
+            ) | translate
+          }}
+        </h3>
+      </li>
+      <li
+        [class.done]="progress().complete"
+        [class.active]="progress().done && !progress().complete"
+      >
+        <span class="marker" aria-hidden="true"></span>
+        <strong>{{ 'funding.followup.journey.delivery' | translate }}</strong>
+        @if (progress().total) {
+          <span>{{
+            'funding.followup.journey.counted' | translate: progress()
+          }}</span>
+        }
+      </li>
+    </ol>
+    @if (benefits().length) {
+      <ul class="benefit-list" data-og7="followup-benefit-progress" role="list">
+        @for (item of benefits(); track item.id) {
+          <li [attr.data-og7-id]="item.id">
+            @switch (item.channel) {
+              @case ('website') {
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="13" rx="2" />
+                  <path d="M1 20h22" />
+                </svg>
               }
-            </p>
-            @if (evidenceUrl(evidence.externalPostUrl); as url) {
-              <a [href]="url" target="_blank" rel="noopener noreferrer">{{
-                'funding.offer.openPublication' | translate
-              }}</a>
+              @case ('facebook') {
+                <span class="network facebook" aria-hidden="true">f</span>
+              }
+              @case ('linkedin') {
+                <span class="network" aria-hidden="true">in</span>
+              }
             }
+            <span
+              >{{
+                'funding.followup.journey.channels.' + item.channel | translate
+              }}
+              <small
+                >· {{ item.target.toUpperCase() }}
+                @if (item.ordinal > 1) {
+                  · #{{ item.ordinal }}
+                }
+              </small>
+              @if (item.reason) {
+                <small class="reason">{{
+                  'funding.offer.obligationBlocking.' + item.reason | translate
+                }}</small>
+              }
+              @if (item.evidenceId; as evidenceId) {
+                <button
+                  type="button"
+                  class="proof"
+                  data-og7="followup-open-proof"
+                  (click)="focusEvidence(publications, evidenceId)"
+                >
+                  {{
+                    'funding.offer.viewPassageEvidence'
+                      | translate: { ordinal: item.ordinal }
+                  }}
+                </button>
+              }
+            </span>
+            <span class="benefit-state" [attr.data-state]="item.status">{{
+              'funding.followup.journey.states.' + item.status | translate
+            }}</span>
           </li>
         }
       </ul>
-    </section>
-  }
+    } @else if (!current.commitment || current.commitment.state === 'active') {
+      <p>{{ 'funding.followup.journey.noTracking' | translate }}</p>
+    }
+    @if (current.commitment; as commitment) {
+      <section
+        class="sponsorship-terms"
+        data-og7="followup-commitment"
+        aria-labelledby="followup-commitment-title"
+      >
+        <h3 id="followup-commitment-title">
+          {{ 'funding.offer.savedTitle' | translate }}
+        </h3>
+        @if (commitment.state === 'needs_confirmation' || !commitment.offer) {
+          <p role="status">
+            {{ 'funding.offer.needsConfirmation' | translate }}
+          </p>
+        } @else {
+          <details
+            class="sponsorship-terms-details"
+            data-og7="followup-offer-terms"
+          >
+            <summary>
+              <svg
+                class="terms-chevron"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+              <span>{{ 'funding.offer.viewTerms' | translate }}</span>
+            </summary>
+            <header
+              class="sponsorship-terms-header"
+              data-og7="sponsorship-terms-count"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5" />
+              </svg>
+              <span class="benefits-count">
+                {{
+                  (commitment.offer.benefits.length === 1
+                    ? 'funding.offer.includedBenefit'
+                    : 'funding.offer.includedBenefits'
+                  ) | translate: { count: commitment.offer.benefits.length }
+                }}
+              </span>
+            </header>
+            @if (commitment.provenance === 'qualified_historical') {
+              <p>{{ 'funding.offer.qualifiedHistorical' | translate }}</p>
+            }
+            <openg7-sponsorship-offer-summary
+              [offer]="commitment.offer"
+              [compact]="true"
+            />
+            <aside
+              class="sponsorship-terms-notice"
+              data-og7="sponsorship-terms-notice"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v6M12 7v1" />
+              </svg>
+              <div>
+                <strong>{{
+                  'funding.offer.manualValidationTitle' | translate
+                }}</strong>
+                <p>{{ 'funding.offer.manualValidationNotice' | translate }}</p>
+              </div>
+            </aside>
+          </details>
+        }
+      </section>
+    } @else {
+      <details
+        class="sponsorship-benefits-recap"
+        *ngIf="current.sponsorshipBenefits.length"
+      >
+        <summary>{{ 'funding.followup.benefits.title' | translate }}</summary>
+        <ul>
+          <li *ngFor="let benefit of current.sponsorshipBenefits">
+            {{ 'funding.followup.benefits.' + benefit | translate }}
+          </li>
+        </ul>
+        <p>{{ 'funding.followup.benefits.manual' | translate }}</p>
+      </details>
+    }
+  </div>
+  <div class="records">
+    <details
+      class="space-card"
+      #publications
+      data-og7="followup-publication"
+      [open]="!!current.fulfilmentEvidence?.length"
+    >
+      <summary class="card-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M5 5h12v15H5a2 2 0 0 1-2-2V8h2m12 2h4v8a2 2 0 0 1-2 2h-2M8 9h6m-6 4h6m-6 4h3"
+          /></svg
+        ><strong>{{
+          'funding.followup.journey.publications' | translate
+        }}</strong>
+      </summary>
+      @if (current.fulfilmentEvidence?.length) {
+        <section
+          data-og7="followup-fulfilment-evidence"
+          aria-labelledby="followup-fulfilment-evidence-title"
+        >
+          <h3 id="followup-fulfilment-evidence-title">
+            {{ 'funding.offer.evidenceTitle' | translate }}
+          </h3>
+          <p>{{ 'funding.offer.evidenceSeparate' | translate }}</p>
+          <ul role="list">
+            @for (evidence of current.fulfilmentEvidence; track evidence.id) {
+              <li
+                [attr.data-og7-id]="evidence.id"
+                [id]="evidenceAnchor(evidence.id)"
+                tabindex="-1"
+              >
+                <strong
+                  >{{
+                    'funding.offer.channels.' + evidence.channel | translate
+                  }}
+                  · {{ evidence.target.toUpperCase() }}</strong
+                >
+                <p>
+                  {{
+                    'funding.offer.evidenceProvenance.' + evidence.provenance
+                      | translate
+                  }}
+                  ·
+                  <time [attr.datetime]="evidence.deliveredAt">{{
+                    dateLabel(evidence.deliveredAt)
+                  }}</time>
+                </p>
+                <p>
+                  {{
+                    'funding.offer.evidenceVisibility.' + evidence.visibility
+                      | translate
+                  }}
+                  @if (evidence.visibilityObservedAt) {
+                    ·
+                    <time [attr.datetime]="evidence.visibilityObservedAt">{{
+                      dateLabel(evidence.visibilityObservedAt)
+                    }}</time>
+                  }
+                </p>
+                @if (evidenceUrl(evidence.externalPostUrl); as url) {
+                  <a [href]="url" target="_blank" rel="noopener noreferrer">{{
+                    'funding.offer.openPublication' | translate
+                  }}</a>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      } @else {
+        <p>{{ 'funding.followup.journey.noEvidence' | translate }}</p>
+        <p>{{ 'funding.followup.steps.publicationUnknown' | translate }}</p>
+      }
+    </details>
+    <details class="space-card" data-og7="followup-contributions">
+      <summary class="card-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6" />
+        </svg>
+        <span
+          ><strong>{{
+            'funding.followup.journey.contributions' | translate
+          }}</strong>
+          <span
+            >{{ amount() }} ·
+            <span class="reference-code">{{
+              current.publicReference ||
+                ('funding.followup.status.assigning' | translate)
+            }}</span></span
+          ></span
+        >
+      </summary>
+      <dl class="followup-status-panel">
+        <div>
+          <dt>{{ 'funding.followup.status.reference' | translate }}</dt>
+          <dd>
+            {{
+              current.publicReference ||
+                ('funding.followup.status.assigning' | translate)
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'funding.followup.status.amount' | translate }}</dt>
+          <dd>{{ amount() }}</dd>
+        </div>
+        @if (current.paidAt) {
+          <div>
+            <dt>{{ 'funding.followup.journey.paidAt' | translate }}</dt>
+            <dd>
+              <time [attr.datetime]="current.paidAt">{{
+                dateLabel(current.paidAt)
+              }}</time>
+            </dd>
+          </div>
+        }
+        <div>
+          <dt>{{ 'funding.followup.status.reviewedAt' | translate }}</dt>
+          <dd>{{ reviewedAt() }}</dd>
+        </div>
+      </dl>
+      <p>
+        {{ 'funding.followup.payment.' + paymentKey() + '.copy' | translate }}
+      </p>
+      <p>{{ 'funding.followup.journey.documents' | translate }}</p>
+      <a [routerLink]="i18n.localizedPath('/support')">{{
+        'funding.followup.support' | translate
+      }}</a>
+    </details>
+  </div>
 </section>

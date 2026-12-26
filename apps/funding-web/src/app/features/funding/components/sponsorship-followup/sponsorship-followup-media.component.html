@@ -6,74 +6,43 @@
   aria-labelledby="media-title"
   [attr.aria-busy]="busy()"
 >
-  <header class="media-header">
-    <div class="media-heading">
-      <span class="media-heading-icon"
-        ><svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect x="6" y="3" width="15" height="15" rx="2" />
-          <path
-            d="M6 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1m-12-4 4-4 4 4 3-3 4 4"
-          />
-          <circle cx="15" cy="7" r="1" /></svg
-      ></span>
-      <h3 id="media-title">{{ 'funding.followup.media.title' | translate }}</h3>
-    </div>
-    <p>{{ 'funding.followup.media.privacy' | translate }}</p>
-    <ul class="media-requirements" role="list">
-      <li>
-        <svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <path d="m3 16 5-5 5 5 4-4 4 4" />
-          <circle cx="15" cy="8" r="1" />
-        </svg>
-        {{ acceptedFormats() }}
-      </li>
-      <li>
-        <svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <ellipse cx="12" cy="5" rx="8" ry="3" />
-          <path
-            d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0M4 7v4c0 4 16 4 16 0"
-          /></svg
-        >{{
-          'funding.followup.media.maxFileSize'
-            | translate: { size: size(limits().maxUploadBytes) }
-        }}
-      </li>
-      <li>
-        <svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M3 3h8l10 10-8 8L3 11V3Z" />
-          <circle cx="7.5" cy="7.5" r="1" /></svg
-        >{{
-          'funding.followup.media.maxFiles'
-            | translate: { count: limits().maxSupportingImages }
-        }}
-      </li>
-    </ul>
-  </header>
+  <h3 id="media-title" class="sr-only">
+    {{ 'funding.followup.journey.media' | translate }}
+  </h3>
+  <div
+    class="dropzone"
+    data-og7="media-dropzone"
+    [class.compact]="assets().length"
+    [class.dragging]="dragging()"
+    (dragover)="drag($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="drop($event)"
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+    </svg>
+    <strong>{{ 'funding.followup.journey.drop' | translate }}</strong>
+    <label class="media-upload-control"
+      >{{ 'funding.followup.journey.browse' | translate }}
+      <input
+        #picker
+        data-og7="followup-upload-images"
+        type="file"
+        multiple
+        [accept]="limits().acceptedMimeTypes.join(',')"
+        [disabled]="disabled()"
+        (change)="selectMedia(picker.files); picker.value = ''"
+      />
+    </label>
+    <small
+      >{{ acceptedFormats() }} ·
+      {{
+        'funding.followup.media.maxFileSize'
+          | translate: { size: size(limits().maxUploadBytes) }
+      }}</small
+    >
+    <small>{{ 'funding.followup.journey.private' | translate }}</small>
+  </div>
   <p
     *ngIf="!canUploadMedia()"
     class="media-payment-note media-notice"
@@ -92,130 +61,6 @@
     </button>
   </div>
 
-  <div class="media-upload-grid" data-og7="media-upload-grid">
-    <article
-      class="media-upload-card"
-      data-og7="media-upload-logo-card"
-      aria-labelledby="media-logo-title"
-    >
-      <svg
-        class="media-icon media-card-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <rect x="3" y="3" width="18" height="18" rx="2" />
-        <path d="m3 16 5-5 5 5 4-4 4 4" />
-        <circle cx="15" cy="8" r="1" />
-      </svg>
-      <div class="media-card-copy">
-        <h4 id="media-logo-title">
-          {{ 'funding.followup.media.logoTitle' | translate }}
-        </h4>
-        <p>
-          {{
-            'funding.followup.media.logoHelp'
-              | translate
-                : {
-                    size: size(limits().maxUploadBytes),
-                    count: limits().maxSupportingImages
-                  }
-          }}
-        </p>
-      </div>
-      <label class="media-upload-control"
-        ><svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
-        >{{
-          (hasActiveLogo()
-            ? 'funding.followup.media.replaceLogo'
-            : 'funding.followup.media.addLogo'
-          ) | translate
-        }}
-        <input
-          type="file"
-          data-og7="followup-upload-logo"
-          [accept]="limits().acceptedMimeTypes.join(',')"
-          [disabled]="
-            !canUploadMedia() ||
-            busy() ||
-            !loaded() ||
-            loadError() ||
-            hasApprovedLogo() ||
-            hasUnresolvedUpload()
-          "
-          (change)="selectMedia('logo', $event)"
-        />
-      </label>
-    </article>
-    <article
-      class="media-upload-card"
-      data-og7="media-upload-photos-card"
-      aria-labelledby="media-photos-title"
-    >
-      <svg
-        class="media-icon media-card-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <rect x="6" y="3" width="15" height="15" rx="2" />
-        <path
-          d="M6 6H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1m-12-4 4-4 4 4 3-3 4 4"
-        />
-        <circle cx="15" cy="7" r="1" />
-      </svg>
-      <div class="media-card-copy">
-        <h4 id="media-photos-title">
-          {{ 'funding.followup.media.photosTitle' | translate }}
-        </h4>
-        <p>
-          {{
-            'funding.followup.media.photosHelp'
-              | translate
-                : {
-                    size: size(limits().maxUploadBytes),
-                    count: limits().maxSupportingImages
-                  }
-          }}
-        </p>
-      </div>
-      <label class="media-upload-control"
-        ><svg
-          class="media-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
-        >{{ 'funding.followup.media.addPhotos' | translate }}
-        <input
-          type="file"
-          data-og7="followup-upload-photos"
-          [accept]="limits().acceptedMimeTypes.join(',')"
-          multiple
-          [disabled]="
-            !canUploadMedia() ||
-            busy() ||
-            !loaded() ||
-            loadError() ||
-            !canAddSupportingImage() ||
-            hasUnresolvedUpload()
-          "
-          (change)="selectMedia('supporting_image', $event)"
-        />
-      </label>
-    </article>
-  </div>
   @if (selectedUpload(); as selected) {
     <section class="media-upload-selection" data-og7="media-upload-selection">
       <h4>{{ 'funding.followup.media.selectedFiles' | translate }}</h4>
@@ -244,7 +89,7 @@
             loadError() ||
             !uploadUsage() ||
             !uploadAcceptance() ||
-            (selected.kind === 'logo' && hasApprovedLogo()) ||
+            !canAddSupportingImage() ||
             hasUnresolvedUpload()
           "
           (click)="sendMedia()"
@@ -459,34 +304,131 @@
                 </svg>
               </summary>
               <div class="media-item-actions">
+                @if (previews()[asset.id]; as preview) {
+                  <img
+                    class="large-preview"
+                    [src]="preview"
+                    [alt]="asset.altText || asset.originalFilename"
+                  />
+                }
+                @if (
+                  canUploadMedia() &&
+                  asset.uploadedBy === 'sponsor' &&
+                  asset.reviewStatus === 'pending_review' &&
+                  asset.usage?.state !== 'withdrawn'
+                ) {
+                  @if (
+                    asset.kind === 'supporting_image' &&
+                    !hasActiveLogo() &&
+                    preference().preferredAssetId !== asset.id
+                  ) {
+                    <button
+                      type="button"
+                      data-og7="media-designate-logo"
+                      [disabled]="busy()"
+                      (click)="usageController.organize(asset)"
+                    >
+                      {{ 'funding.followup.journey.logo' | translate }}
+                    </button>
+                  }
+                  @for (version of [asset.version]; track version) {
+                    <label data-og7="media-description"
+                      >{{ 'funding.followup.journey.alt' | translate
+                      }}<input
+                        #description
+                        type="text"
+                        maxlength="300"
+                        [disabled]="busy()"
+                        [ngModel]="asset.altText || ''"
+                    /></label>
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      [disabled]="
+                        busy() ||
+                        description.value.trim() === (asset.altText || '')
+                      "
+                      (click)="
+                        usageController.organize(asset, description.value)
+                      "
+                    >
+                      {{ 'funding.followup.journey.saveAlt' | translate }}
+                    </button>
+                  }
+                }
+                <details class="media-correction">
+                  <summary>
+                    {{ 'funding.followup.journey.askCorrection' | translate }}
+                  </summary>
+                  <div data-og7="media-correction">
+                    <label
+                      >{{ 'funding.followup.media.usage.correction' | translate
+                      }}<textarea
+                        #correction
+                        ngModel
+                        rows="3"
+                        maxlength="950"
+                        [disabled]="busy()"
+                        [placeholder]="
+                          'funding.followup.media.correctionPlaceholder'
+                            | translate
+                        "
+                      ></textarea>
+                    </label>
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      [disabled]="busy() || correction.value.trim().length < 10"
+                      (click)="correct(asset, correction.value)"
+                    >
+                      {{
+                        'funding.followup.media.usage.requestCorrection'
+                          | translate
+                      }}
+                    </button>
+                  </div>
+                </details>
                 <small>{{ asset.width }} × {{ asset.height }} px</small>
                 <p data-og7="media-usage-filename">
                   {{ asset.originalFilename }}
                 </p>
-                <button
-                  class="secondary-button"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="usageController.withdraw(asset)"
-                  data-og7="media-usage-withdraw"
-                >
-                  {{ 'funding.followup.media.usage.withdraw' | translate }}
-                </button>
-                @if (asset.kind === 'supporting_image') {
+                <div class="photo-actions">
                   <button
                     class="secondary-button"
                     type="button"
-                    [disabled]="busy() || asset.usage?.state === 'withdrawn'"
-                    (click)="usageController.propose(asset)"
-                    data-og7="media-preference-propose"
+                    [disabled]="busy()"
+                    (click)="usageController.withdraw(asset)"
+                    data-og7="media-usage-withdraw"
                   >
-                    {{ 'funding.followup.media.usage.propose' | translate }}
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6Z M9 12h6"
+                      /></svg
+                    >{{ 'funding.followup.media.usage.withdraw' | translate }}
                   </button>
-                  @if (preference().preferredAssetId === asset.id) {
-                    <p>
-                      {{ 'funding.followup.media.usage.preferred' | translate }}
-                    </p>
+                  @if (asset.kind === 'supporting_image') {
+                    <button
+                      class="secondary-button"
+                      type="button"
+                      [disabled]="busy() || asset.usage?.state === 'withdrawn'"
+                      (click)="usageController.propose(asset)"
+                      data-og7="media-preference-propose"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path
+                          d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.6 6.5-.9Z"
+                        /></svg
+                      >{{ 'funding.followup.media.usage.propose' | translate }}
+                    </button>
                   }
+                </div>
+                @if (
+                  asset.kind === 'supporting_image' &&
+                  preference().preferredAssetId === asset.id
+                ) {
+                  <p>
+                    {{ 'funding.followup.media.usage.preferred' | translate }}
+                  </p>
                 }
               </div>
             </details>
@@ -494,13 +436,9 @@
         }
       </div>
     </section>
-  } @else if (loaded() && !loadError() && !attempts().length) {
-    <p class="media-empty" data-og7="media-gallery-empty">
-      {{ 'funding.followup.media.empty' | translate }}
-    </p>
   }
   <p
-    *ngIf="loaded()"
+    [hidden]="!assets().length && !attempts().length"
     class="media-photo-count"
     data-og7="followup-photo-count"
     role="status"
@@ -510,132 +448,50 @@
         | translate: { count: photoCount(), max: limits().maxSupportingImages }
     }}
   </p>
-  <section
-    class="media-description"
-    data-og7="media-description"
-    aria-labelledby="media-description-title"
-  >
-    <h4 id="media-description-title">
-      <svg
-        class="media-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M5 3h14v14l-4 4H5V3Zm10 18v-4h4M8 7h8M8 11h8M8 15h3" /></svg
-      ><label for="media-description">{{
-        'funding.followup.media.description' | translate
-      }}</label>
-    </h4>
-    <input
-      id="media-description"
-      type="text"
-      aria-describedby="media-description-help"
-      [placeholder]="
-        'funding.followup.media.descriptionPlaceholder' | translate
-      "
-      maxlength="300"
-      [value]="altText()"
-      (input)="setAltText($event)"
-      [disabled]="!canUploadMedia() || busy()"
-    />
-    <p id="media-description-help" class="media-help">
-      <svg
-        class="media-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v6m0-10v1" /></svg
-      >{{ 'funding.followup.media.descriptionHelp' | translate }}
-    </p>
-  </section>
-  <section
-    class="media-correction"
+  <div
     data-og7="media-preference"
-    aria-labelledby="media-preference-title"
+    [hidden]="
+      !usageController.notice() &&
+      !usageController.pending() &&
+      preference().state === 'none'
+    "
   >
-    <div data-og7="media-correction">
-      <header class="media-correction-header">
-        <span class="media-heading-icon"
-          ><svg
-            class="media-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="m4 18 11-11 3 3L7 21H4v-3Zm9-9 3 3M6 3v6M3 6h6m10-4v4m-2-2h4m-2 10v6m-3-3h6"
-            /></svg
-        ></span>
-        <div>
-          <h4 id="media-preference-title">
-            {{ 'funding.followup.media.usage.preferenceTitle' | translate }}
-          </h4>
-          <p>
-            {{ 'funding.followup.media.usage.preferenceSeparate' | translate }}
-          </p>
-        </div>
-      </header>
-      @if (preference().state !== 'none') {
-        <p role="status">
-          {{
-            'funding.followup.media.usage.preferenceStates.' +
-              preference().state | translate
-          }}
-        </p>
-      }
-      @if (!preference().available) {
-        <p role="status">
-          {{ 'funding.followup.media.usage.preferenceUnavailable' | translate }}
-        </p>
-      }
-      @if (preference().sponsorExplanation) {
-        <p>{{ preference().sponsorExplanation }}</p>
-      }
-      <label
-        >{{ 'funding.followup.media.usage.correction' | translate
-        }}<textarea
-          rows="3"
-          [placeholder]="
-            'funding.followup.media.correctionPlaceholder' | translate
-          "
-          maxlength="1000"
-          [value]="usageController.correction()"
-          (input)="usageController.correction.set($any($event.target).value)"
-          [disabled]="busy()"
-        ></textarea>
-      </label>
+    @if (preference().state !== 'none') {
+      <p role="status">
+        {{
+          'funding.followup.media.usage.preferenceStates.' + preference().state
+            | translate
+        }}
+      </p>
+    }
+    @if (!preference().available) {
+      <p role="status">
+        {{ 'funding.followup.media.usage.preferenceUnavailable' | translate }}
+      </p>
+    }
+    @if (preference().sponsorExplanation) {
+      <p>{{ preference().sponsorExplanation }}</p>
+    }
+    @if (usageController.notice()) {
+      <p role="status">
+        {{
+          (usageController.notice() === 'organized' ||
+          usageController.notice() === 'organizationConflict'
+            ? 'funding.followup.journey.'
+            : 'funding.followup.media.usage.') + usageController.notice()
+            | translate
+        }}
+      </p>
+    }
+    @if (usageController.pending()) {
       <button
-        class="secondary-button"
         type="button"
-        [disabled]="busy() || usageController.correction().trim().length < 10"
-        (click)="usageController.propose(null)"
+        [disabled]="busy()"
+        (click)="usageController.retry()"
+        data-og7="media-usage-retry"
       >
-        {{ 'funding.followup.media.usage.requestCorrection' | translate }}
+        {{ 'funding.followup.media.usage.retry' | translate }}
       </button>
-      @if (usageController.notice()) {
-        <p role="status">
-          {{
-            'funding.followup.media.usage.' + usageController.notice()
-              | translate
-          }}
-        </p>
-      }
-      @if (usageController.pending()) {
-        <button
-          type="button"
-          [disabled]="busy()"
-          (click)="usageController.retry()"
-          data-og7="media-usage-retry"
-        >
-          {{ 'funding.followup.media.usage.retry' | translate }}
-        </button>
-      }
-    </div>
-  </section>
+    }
+  </div>
 </section>

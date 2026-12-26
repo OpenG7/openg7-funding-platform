@@ -5,9 +5,12 @@ import type {
   AdminSponsorMediaPreferenceDecisionRequest,
   AdminSponsorMediaUsageRequest,
   SponsorMediaPreferenceRequest,
+  SponsorMediaOrganizationRequest,
   SponsorMediaUsageRequest
 } from '@openg7/funding-core';
 
+import { organizeSponsorMedia } from './sponsor-media/organize.js';
+import { MediaWorkspaceError } from './sponsor-media-workspace/policy.js';
 import { createRouteMatcher, isJsonContentType } from './http-routing.js';
 import type { createHttpTransport } from './http-transport.js';
 import type { SponsorshipFollowupLookup } from './fund-contributions.repository.js';
@@ -73,7 +76,14 @@ export function createSponsorMediaUsageHttpHandler(deps: Dependencies) {
         base +
         (deps.mode === 'private' ? '/preference' : '/preference-review')
     );
-    if (!usage && !preference) return false;
+    const organize =
+      deps.mode === 'private' &&
+      routeMatches(
+        request.url,
+        base + '/organize',
+        '/api' + base + '/organize'
+      );
+    if (!usage && !preference && !organize) return false;
     if (deps.mode === 'admin' && !deps.ensureAdminAccess?.(request, response))
       return true;
     if (!deps.pool) {
@@ -101,8 +111,17 @@ export function createSponsorMediaUsageHttpHandler(deps: Dependencies) {
       const parsed: unknown = JSON.parse(
         await deps.readBody(request, 16 * 1024)
       );
-      const keys =
-        deps.mode === 'private'
+      const keys = organize
+        ? [
+            'token',
+            'assetId',
+            'expectedVersion',
+            'requestId',
+            'confirmed',
+            'change',
+            'altText'
+          ]
+        : deps.mode === 'private'
           ? usage
             ? [
                 'token',
@@ -186,7 +205,13 @@ export function createSponsorMediaUsageHttpHandler(deps: Dependencies) {
         }
       }
       let result: object;
-      if (usage) {
+      if (organize)
+        result = await organizeSponsorMedia(
+          deps.pool,
+          contributionId,
+          parsed as unknown as SponsorMediaOrganizationRequest
+        );
+      else if (usage) {
         const input = parsed as unknown as
           SponsorMediaUsageRequest | AdminSponsorMediaUsageRequest;
         if (
@@ -223,7 +248,10 @@ export function createSponsorMediaUsageHttpHandler(deps: Dependencies) {
       }
       deps.writeJson(request, response, 200, result);
     } catch (error) {
-      if (error instanceof SponsorMediaUsageError)
+      if (
+        error instanceof SponsorMediaUsageError ||
+        error instanceof MediaWorkspaceError
+      )
         deps.writeJson(request, response, error.status, {
           code: error.code,
           error: error.code

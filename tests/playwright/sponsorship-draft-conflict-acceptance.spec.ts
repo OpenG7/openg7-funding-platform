@@ -5,7 +5,10 @@ import type {
   SponsorshipFollowupResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { adminSessionHeaders } from './support/admin-auth.js';
 import { SPONSORSHIP_FIXTURES } from './fixtures/e2e-fixtures.mjs';
 import { expect, test } from './support/test.js';
@@ -62,6 +65,7 @@ test('two company tabs preserve edits on conflict and cannot restore a discarded
     for (const page of [a, b]) {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto('/fonds-des-batisseurs/suivi-commandite?token=' + token);
+      await openFollowupPanel(page, 'organization');
       await expect(company(page)).toHaveValue(fixture.companyName);
       await page
         .getByRole('button', { name: 'Modifier mes informations' })

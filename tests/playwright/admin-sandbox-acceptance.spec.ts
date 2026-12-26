@@ -7,6 +7,7 @@ import type {
   CheckoutRequest
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { sandboxRead } from './support/sandbox-database.js';
 import { expectPaymentJourneyComplete } from './support/payment-journey.js';
 import { expect, test } from './support/test.js';
@@ -458,6 +459,7 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
       supplier.getByRole('button', { name: /Confirmer le paiement/ })
     ).toHaveCount(0);
     await supplier.getByRole('link', { name: 'Continuer vers OpenG7' }).click();
+    await openFollowupPanel(supplier, 'organization');
     await expect(supplier.locator('#followup-companyName')).toBeVisible();
     expect((await contributions()).contributions).toHaveLength(2);
     expect(

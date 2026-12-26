@@ -8,6 +8,7 @@ import type {
   FundTransparencyPublicResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { test, expect } from './support/test.js';
 import { acceptDisplayedSponsorshipOffer } from './support/acceptance-offer.js';
 import { setAcceptanceSponsorshipAmount } from './support/acceptance-sponsorship-amount.js';
@@ -233,6 +234,7 @@ for (const outcome of ['abandoned', 'declined', 'expired'] as const) {
     await company
       .getByRole('button', { name: 'Confirmer le paiement simulé' })
       .click();
+    await openFollowupPanel(company, 'organization');
     await expect(company.locator('#followup-companyName')).toBeVisible();
     await expect
       .poll(

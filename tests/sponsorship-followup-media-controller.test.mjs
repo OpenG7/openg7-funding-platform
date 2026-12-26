@@ -674,3 +674,40 @@ test('SSR reads metadata without preview URLs, browser confirmation or private d
   c.dispose();
   assert.deepEqual(f.revoked, []);
 });
+
+test('parallel image uploads reserve slots and reuse only a definitively failed slot', async (t) => {
+  const f = fixture(t),
+    c = f.controller,
+    upload = f.service.uploadSponsorshipMedia;
+  f.server.limits.maxSupportingImages = 2;
+  await c.refresh();
+  let active = 0,
+    peak = 0;
+  f.service.uploadSponsorshipMedia = async (...args) => {
+    peak = Math.max(peak, ++active);
+    try {
+      await new Promise((resolve) => setImmediate(resolve));
+      if (args[2].name === 'rejected.png')
+        throw new Error('Payment for this sponsorship is not confirmed yet.');
+      return await upload(...args);
+    } finally {
+      active--;
+    }
+  };
+  await c.uploadMedia(
+    'supporting_image',
+    ['first', 'rejected', 'last', 'extra'].map((name) => file(name + '.png')),
+    usage,
+    acceptance,
+    3
+  );
+  assert.equal(peak, 2);
+  assert.equal(c.photoCount(), 2);
+  assert.deepEqual(
+    c.attempts().map((a) => [a.filename, a.feedback.key]),
+    [
+      ['rejected.png', 'paymentUnconfirmed'],
+      ['extra.png', 'limit']
+    ]
+  );
+});

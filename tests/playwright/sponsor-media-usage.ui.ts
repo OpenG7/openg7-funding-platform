@@ -7,6 +7,7 @@ import type {
   SponsorMediaUsageRights
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { expect, test } from './support/test.js';
 import {
   json,
@@ -111,6 +112,22 @@ async function privateMedia(
           acceptedMimeTypes: ['image/png']
         }
       });
+    if (url.pathname.endsWith('/organize')) {
+      const payload = req.postDataJSON();
+      state.commands.push(payload);
+      state.assets = state.assets.map((a) =>
+        a.id === payload.assetId
+          ? {
+              ...a,
+              version: a.version + 'x',
+              ...(payload.change === 'logo'
+                ? { kind: 'logo' as const }
+                : { altText: payload.altText })
+            }
+          : a
+      );
+      return json(route, { updated: true, assetId: payload.assetId });
+    }
     if (
       url.pathname.endsWith('/usage') ||
       url.pathname.endsWith('/preference')
@@ -163,6 +180,41 @@ export function registerPrivateMediaUsageTests(): void {
       page.setViewportSize(
         english ? { width: 390, height: 844 } : { width: 1280, height: 900 }
       );
+    test(
+      'organize a private photo after upload ' + suffix,
+      async ({ page }) => {
+        await viewport(page);
+        const state = await privateMedia(page, [asset()]);
+        await visit(page, english);
+        await openFollowupPanel(page, 'media-section');
+        await openAcceptanceMediaActions(page);
+        const input = page.locator('[data-og7="media-description"] input');
+        await input.fill('Synthetic logo');
+        await page.locator('[data-og7="media-description"] + button').click();
+        await expect(
+          page.locator('[data-og7="followup-media"] img').first()
+        ).toHaveAttribute('alt', 'Synthetic logo');
+        await openAcceptanceMediaActions(page);
+        await page.locator('[data-og7="media-designate-logo"]').click();
+        await expect(
+          page.locator('[data-og7="media-designate-logo"]')
+        ).toHaveCount(0);
+        await expect(page.locator('[data-og7="followup-media"]')).toContainText(
+          'Logo'
+        );
+        expect(state.commands).toMatchObject([
+          {
+            assetId: id,
+            expectedVersion: 'v1',
+            change: 'description',
+            altText: 'Synthetic logo'
+          },
+          { assetId: id, expectedVersion: 'v1x', change: 'logo' }
+        ]);
+        expect(state.assets[0]?.reviewStatus).toBe('pending_review');
+        expect(state.uploads).toEqual([]);
+      }
+    );
     test(`image usage enforces the 3 MiB limit for logo and photos without bypassing consent ${suffix}`, async ({
       page
     }) => {
@@ -170,22 +222,14 @@ export function registerPrivateMediaUsageTests(): void {
       const maxUploadBytes = 3 * 1024 * 1024;
       const state = await privateMedia(page, [], maxUploadBytes);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const section = page.locator('[data-og7="followup-media-consent"]');
       await expect(
-        section.getByRole('listitem').filter({
-          hasText: english
-            ? 'Maximum 3 MB per file'
-            : '3 Mo maximum par fichier'
-        })
-      ).toBeVisible();
-      for (const hook of ['media-upload-logo-card', 'media-upload-photos-card'])
-        await expect(section.locator(`[data-og7="${hook}"]`)).toContainText(
-          english ? '3 MB' : '3 Mo'
-        );
-
+        section.locator('[data-og7="media-dropzone"]')
+      ).toContainText(english ? '3 MB' : '3 Mo');
       const oversizedPng = Buffer.alloc(maxUploadBytes + 1);
       png.copy(oversizedPng);
-      for (const kind of ['logo', 'photos']) {
+      for (const kind of ['images']) {
         const filename = `oversized-${kind}.png`;
         const input = section.locator(`[data-og7="followup-upload-${kind}"]`);
         await expect(input).toBeEnabled();
@@ -242,65 +286,42 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const section = page.locator('[data-og7="followup-media-consent"]');
-      const logo = section.locator('[data-og7="media-upload-logo-card"]');
-      const photos = section.locator('[data-og7="media-upload-photos-card"]');
-      const logoInput = logo.getByLabel(
-        english ? 'Add logo' : 'Ajouter le logo',
-        {
-          exact: true
-        }
+      const zone = section.locator('[data-og7="media-dropzone"]');
+      await expect(zone).toContainText(
+        english ? 'Drop your images here' : 'Glissez vos images ici'
       );
-      const photoInput = photos.getByLabel(
-        english ? 'Add photos' : 'Ajouter des photos',
-        { exact: true }
-      );
-      await expect(logoInput).toBeEnabled();
-      await expect(photoInput).toBeEnabled();
-      await expect(logoInput).toHaveAttribute('accept', 'image/png');
-      await expect(photoInput).toHaveAttribute('multiple', '');
+      const input = section.locator('input[type=file]');
+      await expect(input).toHaveCount(1);
+      await expect(input).toHaveAttribute('multiple', '');
+      await input.focus();
+      await expect(input).toBeFocused();
       await expect(
-        section.locator('[data-og7="media-gallery-empty"]')
-      ).toBeVisible();
-      await expect(section.locator('[data-og7="media-gallery"]')).toHaveCount(
-        0
-      );
-      await expect(section.locator('[data-og7="followup-media"]')).toHaveCount(
-        0
-      );
-      await expect(section.getByRole('img')).toHaveCount(0);
+        section.locator(
+          '[data-og7="media-correction"],[data-og7="media-description"]'
+        )
+      ).toHaveCount(0);
+      await zone.evaluate((el) => {
+        const dataTransfer = new DataTransfer();
+        for (const name of ['one.png', 'two.png'])
+          dataTransfer.items.add(
+            new File(['image'], name, { type: 'image/png' })
+          );
+        el.dispatchEvent(
+          new DragEvent('drop', {
+            dataTransfer,
+            bubbles: true,
+            cancelable: true
+          })
+        );
+      });
+      const selection = section.locator('[data-og7="media-upload-selection"]');
+      for (const name of ['one.png', 'two.png'])
+        await expect(selection).toContainText(name);
       await expect(
-        section.locator('[data-og7="followup-photo-count"]')
-      ).toContainText('0 / 3');
-
-      const logoBox = (await logo.boundingBox())!;
-      const photosBox = (await photos.boundingBox())!;
-      if (english) {
-        expect(Math.abs(logoBox.x - photosBox.x)).toBeLessThan(1);
-        expect(photosBox.y).toBeGreaterThan(logoBox.y + logoBox.height);
-      } else {
-        expect(Math.abs(logoBox.y - photosBox.y)).toBeLessThan(1);
-        expect(photosBox.x).toBeGreaterThan(logoBox.x + logoBox.width);
-      }
-      await section.screenshot({
-        path: test.info().outputPath('media-empty.png')
-      });
-      await logoInput.focus();
-      await expect(logoInput).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(photoInput).toBeFocused();
-      const correction = section.locator('[data-og7="media-correction"]');
-      const correctionInput = correction.getByRole('textbox');
-      const sendCorrection = correction.getByRole('button', {
-        name: english
-          ? 'Send this correction request'
-          : 'Transmettre cette demande de correction',
-        exact: true
-      });
-      await correctionInput.fill('Too short');
-      await expect(sendCorrection).toBeDisabled();
-      await correctionInput.fill('Please crop this synthetic image.');
-      await expect(sendCorrection).toBeEnabled();
+        selection.locator('[data-og7="media-upload-send"]')
+      ).toBeDisabled();
       expect(state.commands).toEqual([]);
       expect(state.uploads).toEqual([]);
       expect(
@@ -348,6 +369,7 @@ export function registerPrivateMediaUsageTests(): void {
         rejectedPhoto
       ]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const section = page.locator('[data-og7="followup-media-consent"]');
       const gallery = section.locator('[data-og7="media-gallery"]');
       const cards = gallery.locator('[data-og7="followup-media"]');
@@ -376,14 +398,12 @@ export function registerPrivateMediaUsageTests(): void {
         english ? 'Needs replacement' : 'À remplacer'
       );
       await expect(
-        section.getByLabel(english ? 'Replace logo' : 'Remplacer le logo', {
-          exact: true
-        })
-      ).toBeDisabled();
-      await expect(
-        section.getByLabel(english ? 'Add photos' : 'Ajouter des photos', {
-          exact: true
-        })
+        section.getByLabel(
+          english ? 'Browse my files' : 'Parcourir mes fichiers',
+          {
+            exact: true
+          }
+        )
       ).toBeDisabled();
       await expect(
         cards.nth(0).getByRole('img', { name: logo.altText! })
@@ -417,33 +437,27 @@ export function registerPrivateMediaUsageTests(): void {
       await expect(
         details.locator('[data-og7="media-preference-propose"]')
       ).toBeEnabled();
+      const actions = details.locator('.photo-actions button');
+      await expect(actions).toHaveCount(2);
+      const [withdraw, prefer] = await actions.evaluateAll((items) =>
+        items.map((item) => item.getBoundingClientRect().top)
+      );
+      if (!english) expect(withdraw).toEqual(prefer);
       const gridBox = (await gallery
         .locator('[data-og7="media-gallery-grid"]')
         .boundingBox())!;
       const expandedBox = (await cards.nth(1).boundingBox())!;
       expect(Math.abs(expandedBox.x - gridBox.x)).toBeLessThan(1);
       expect(Math.abs(expandedBox.width - gridBox.width)).toBeLessThan(1);
-      expect(
-        await section.evaluate((element) => {
-          const gallery = element.querySelector('[data-og7="media-gallery"]')!;
-          const description = element.querySelector(
-            '[data-og7="media-description"]'
-          )!;
-          const correction = element.querySelector(
-            '[data-og7="media-correction"]'
-          )!;
-          return (
-            !!(
-              gallery.compareDocumentPosition(description) &
-              Node.DOCUMENT_POSITION_FOLLOWING
-            ) &&
-            !!(
-              description.compareDocumentPosition(correction) &
-              Node.DOCUMENT_POSITION_FOLLOWING
-            )
-          );
-        })
-      ).toBe(true);
+      const correction = details.locator('[data-og7="media-correction"]');
+      await expect(correction).toBeHidden();
+      await details.locator('.media-correction > summary').press('Enter');
+      await correction.getByRole('textbox').fill('Too short');
+      await expect(correction.getByRole('button')).toBeDisabled();
+      await correction
+        .getByRole('textbox')
+        .fill('Please crop this synthetic image.');
+      await expect(correction.getByRole('button')).toBeEnabled();
       expect(state.commands).toEqual([]);
       expect(state.uploads).toEqual([]);
       expect(
@@ -564,6 +578,7 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page, [asset()]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const media = page.locator(
         `[data-og7="followup-media"][data-og7-id="${id}"]`
       );
@@ -610,14 +625,11 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Add photos' : 'Ajouter des photos',
+        english ? 'Browse my files' : 'Parcourir mes fichiers',
         { exact: true }
       );
-      const description = page
-        .locator('[data-og7="media-description"]')
-        .getByRole('textbox');
-      await description.fill('First synthetic accessible description');
       await expect(input).toBeEnabled();
       await input.setInputFiles({
         name: 'synthetic.png',
@@ -667,9 +679,7 @@ export function registerPrivateMediaUsageTests(): void {
       await confirmAcceptanceMediaUsage(page);
       await expect(page.locator('[data-og7="followup-media"]')).toHaveCount(1);
       expect(state.uploads).toHaveLength(1);
-      expect(state.uploads[0]).toMatch(
-        /name="altText"\r\n\r\nFirst synthetic accessible description/
-      );
+      expect(state.uploads[0]).toContain('supporting_image');
       expect(state.uploads[0]).toContain(
         JSON.stringify({
           state: 'confirmed',
@@ -689,7 +699,6 @@ export function registerPrivateMediaUsageTests(): void {
       );
       expect(state.uploads[0]).toMatch(/name="requestId"[\s\S]*?[a-f0-9-]{36}/);
       await expect(selection).toHaveCount(0);
-      await description.fill('A different description for the next image');
       await input.setInputFiles({
         name: 'second.png',
         mimeType: 'image/png',
@@ -703,9 +712,9 @@ export function registerPrivateMediaUsageTests(): void {
       ).toBeDisabled();
       await page.locator('[data-og7="media-upload-cancel"]').click();
       await expect(selection).toHaveCount(0);
-      await expect(description).toHaveValue(
-        'A different description for the next image'
-      );
+      await expect(
+        page.locator('[data-og7="media-description"]:visible')
+      ).toHaveCount(0);
       expect(state.uploads).toHaveLength(1);
       expect(
         (await new AxeBuilder({ page }).include('.media-manager').analyze())
@@ -723,9 +732,10 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page, [asset()]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       await openAcceptanceMediaActions(page);
       const input = page.getByLabel(
-        english ? 'Add photos' : 'Ajouter des photos',
+        english ? 'Browse my files' : 'Parcourir mes fichiers',
         { exact: true }
       );
       await expect(input).toBeEnabled();
@@ -770,8 +780,9 @@ export function registerPrivateMediaUsageTests(): void {
       state.uploadFailure = true;
       state.receiptUnavailable = true;
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Add photos' : 'Ajouter des photos',
+        english ? 'Browse my files' : 'Parcourir mes fichiers',
         { exact: true }
       );
       await expect(input).toBeEnabled();
@@ -808,6 +819,7 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page, [asset()]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       const withdraw = page.locator('[data-og7="media-usage-withdraw"]');
       await openAcceptanceMediaActions(page);
       page.once('dialog', (dialog) => dialog.dismiss());
@@ -844,6 +856,7 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page, [asset()]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       await openAcceptanceMediaActions(page);
       await page.locator('[data-og7="media-preference-propose"]').click();
       await expect(page.locator('[data-og7="media-preference"]')).toContainText(
@@ -871,6 +884,7 @@ export function registerPrivateMediaUsageTests(): void {
       await viewport(page);
       const state = await privateMedia(page, [asset()]);
       await visit(page, english);
+      await openFollowupPanel(page, 'media-section');
       await openAcceptanceMediaActions(page);
       state.conflict = true;
       page.once('dialog', (dialog) => dialog.accept());

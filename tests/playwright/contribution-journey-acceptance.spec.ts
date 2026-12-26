@@ -8,7 +8,10 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { ContributionActivityResponse } from '@openg7/funding-core';
 
 import { openContributionActivity } from './support/contribution-activity.js';
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { test, expect } from './support/test.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
@@ -171,6 +174,7 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
     await company
       .getByRole('button', { name: 'Confirmer le paiement simulé' })
       .click();
+    await openFollowupPanel(company, 'organization');
     await expect(company.locator('#followup-companyName')).toBeVisible();
     await page.bringToFront();
     await expect(
@@ -215,6 +219,7 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
       .locator('#followup-contactEmail')
       .fill('company@simulation.example.test');
     await openFollowupPresentation(company);
+    await openFollowupPanel(company, 'media-section');
     await company
       .locator('#followup-websiteUrl')
       .fill('https://simulation.example.test');
@@ -223,7 +228,7 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
     })
       .png()
       .toBuffer();
-    await company.getByLabel('Ajouter des photos').setInputFiles({
+    await company.getByLabel('Parcourir mes fichiers').setInputFiles({
       name: 'atelier-demo.png',
       mimeType: 'image/png',
       buffer: image

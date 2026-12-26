@@ -1,0 +1,225 @@
+.followup-shell {
+  --surface-page: #fcfaf5;
+  --text-main: #0a3022;
+  --text-soft: #404f49;
+  --color-primary: #046139;
+  --card-border: #e7decf;
+  color: var(--text-main);
+  background: var(--surface-page);
+  min-height: 100vh;
+}
+.container {
+  width: min(94%, 88rem);
+  margin-inline: auto;
+}
+.followup-hero {
+  background: #fbf6ec;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(1.65rem, 2.4vw, 2.6rem);
+  padding-inline: min(3%, 3rem);
+  border-bottom: 1px solid #efe6d6;
+}
+.followup-hero::before,
+.followup-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.followup-hero::before {
+  inset: 0 0 0 31%;
+  background: url('/assets/commandite-batisseurs.webp') center 57% / cover;
+}
+.followup-hero::after {
+  inset: -100% 62% -36% -18%;
+  background: linear-gradient(140deg, #fff, #fcf5e8);
+  border-right: clamp(0.4rem, 0.8vw, 0.85rem) solid #ecc064;
+  border-radius: 0 0 35% 0;
+  transform: skewX(-7deg);
+}
+.followup-hero .container {
+  width: 100%;
+  max-width: 105rem;
+  margin-left: min(6vw, max(0px, (100% - 105rem) / 2));
+}
+.followup-hero h1 {
+  font:
+    bold clamp(2rem, 3.5vw, 3.6rem)/1.03 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  max-width: min(12ch, 33%);
+  margin: 0;
+  text-wrap: balance;
+}
+.followup-hero p {
+  margin: 0.65rem 0 0;
+  font-size: clamp(1rem, 1.55vw, 1.45rem);
+  line-height: 1.35;
+  color: var(--text-soft);
+  max-width: 28%;
+}
+.recorded,
+.privacy,
+.followup-review-link,
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.recorded {
+  margin-top: 1rem;
+  padding: 0.48rem 1rem;
+  background: linear-gradient(#12823f, #01612d);
+  color: white;
+  font-weight: 600;
+  border-radius: 2rem;
+}
+svg {
+  width: 1.35rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+.recorded svg {
+  color: #066536;
+  background: white;
+  border-radius: 50%;
+  stroke-width: 3;
+}
+.followup-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  padding-block: 1.45rem 4rem;
+}
+.access-content {
+  width: min(92%, 43rem);
+}
+.next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 2rem;
+  flex-wrap: wrap;
+}
+.next-step > div:first-child {
+  flex: 1 1 25rem;
+}
+.next-step h2 {
+  font-size: clamp(1.9rem, 3vw, 2.9rem);
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.next-step p {
+  margin: 0.35rem 0 0;
+  color: var(--text-soft);
+}
+.followup-review-link,
+button.refresh {
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-underline-offset: 0.25rem;
+}
+button.refresh {
+  background: white;
+  border-color: var(--border-color);
+  color: var(--color-primary);
+  border-radius: 0.75rem;
+}
+.followup-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(1rem, 2vw, 1.75rem);
+  align-items: start;
+}
+.followup-workspace > * {
+  min-width: 0;
+}
+.privacy {
+  margin: 0 auto;
+  font-style: italic;
+  color: var(--text-soft);
+}
+.privacy svg {
+  color: var(--color-primary);
+}
+.followup-review-section {
+  scroll-margin-block: 1rem;
+}
+.followup-review-section:focus {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 0.25rem;
+}
+@media (min-width: 981px) {
+  .followup-workspace:has(.followup-media-section[open]) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 980px) {
+  .followup-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .followup-hero::before {
+    left: 42%;
+  }
+  .followup-hero::after {
+    right: 46%;
+  }
+  .followup-hero p,
+  .followup-hero h1 {
+    max-width: 40%;
+  }
+}
+@media (max-width: 740px) {
+  .container {
+    width: calc(100% - 2rem);
+  }
+  .followup-hero {
+    padding: 1.1rem 0 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .followup-hero .container {
+    width: calc(100% - 2rem);
+    margin-inline: auto;
+  }
+  .followup-hero::before {
+    position: static;
+    order: 1;
+    height: clamp(6rem, 26vw, 10rem);
+    margin-top: 1rem;
+    border-top: 3px solid #e8bb65;
+  }
+  .followup-hero::after {
+    display: none;
+  }
+  .followup-hero h1,
+  .followup-hero p {
+    max-width: 100%;
+  }
+  .followup-hero p,
+  .recorded {
+    margin-top: 0.45rem;
+  }
+  .recorded {
+    font-size: 0.9rem;
+    padding: 0.35rem 0.7rem;
+  }
+  .next-step > .toolbar {
+    gap: 0.35rem 1rem;
+    font-size: 0.9rem;
+  }
+  .followup-complete-details {
+    width: 100%;
+  }
+  .refresh {
+    padding-inline: 0.5rem;
+  }
+  .followup-content {
+    padding-top: 1rem;
+    gap: 0.9rem;
+  }
+}

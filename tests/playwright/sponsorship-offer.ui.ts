@@ -263,8 +263,28 @@ export function registerSponsorshipCommitmentTests() {
       ).toHaveCount(0);
       const section = page.locator('[data-og7="followup-fulfilment-evidence"]');
       await expect(section).toBeVisible();
+      const progress = page.locator('[data-og7="followup-benefit-progress"]');
+      await expect(progress.locator('li')).toHaveCount(3);
+      await expect(
+        progress.locator('[data-og7-id="passage-one"]')
+      ).toContainText(english ? 'Delivered' : 'Réalisée');
+      await expect(
+        progress.locator('[data-og7-id="passage-two"]')
+      ).toContainText(english ? 'To be delivered' : 'À réaliser');
+      await expect(
+        progress.locator('[data-og7-id="passage-mismatched"]')
+      ).toContainText(english ? 'To confirm' : 'À confirmer');
       await expect(section.locator('li')).toHaveCount(1);
       const proof = page.locator('#sponsorship-evidence-passage-one-proof');
+      const publication = page.locator('[data-og7="followup-publication"]');
+      await publication.locator(':scope > summary').click();
+      await expect(proof).toBeHidden();
+      const openProof = progress.locator('[data-og7="followup-open-proof"]');
+      await expect(openProof).toHaveCount(1);
+      const urlBeforeProof = page.url();
+      await openProof.press('Enter');
+      await expect(proof).toBeFocused();
+      expect(page.url()).toBe(urlBeforeProof);
       await expect(proof.locator('time')).toHaveAttribute(
         'datetime',
         deliveredAt

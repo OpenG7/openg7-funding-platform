@@ -8,7 +8,10 @@ import type {
   PublicReferenceLookupResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { adminSessionHeaders } from './support/admin-auth.js';
 import { acceptanceSql } from './support/acceptance-database.js';
 import { test, expect } from './support/test.js';
@@ -142,6 +145,7 @@ test('forgotten references: private responses during queue failure, unique captu
   const personal = await pay(25, email);
   const unrelated = await pay(10, unrelatedEmail);
   const company = await pay(250, email, true);
+  await openFollowupPanel(payer, 'organization');
   await expect(payer.locator('#followup-companyName')).toBeVisible();
   await payer.locator('#followup-companyName').fill(companyName);
   await payer.locator('#followup-contactEmail').fill(email);
