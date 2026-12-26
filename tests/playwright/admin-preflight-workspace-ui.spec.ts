@@ -63,6 +63,7 @@ async function fixtures(page: Page) {
   const current = ongoingRun();
   const state = {
     configurationReads: 0,
+    streamAttempts: 0,
     observationReads: 0,
     writes: [] as string[]
   };
@@ -97,6 +98,11 @@ async function fixtures(page: Page) {
       return route.fulfill({ json: response() });
     }
     if (url.pathname === api + '/' + runId) {
+      // Exercise the polling fallback without counting SSE negotiations as snapshots.
+      if (request.headers()['accept'] === 'text/event-stream') {
+        state.streamAttempts++;
+        return route.fulfill({ status: 503 });
+      }
       state.observationReads++;
       return route.fulfill({ json: response() });
     }
@@ -167,13 +173,15 @@ test('Preflight evidence preserves one observer across the two recipe views and 
   await page.clock.install();
   await page.goto(base + '?view=rehearsal&rehearsalId=' + runId);
   await expect(recipe(page)).toHaveAttribute('data-following', 'true');
-  await expect.poll(() => state.observationReads).toBe(1);
+  await expect.poll(() => state.streamAttempts).toBe(1);
+  expect(state.observationReads).toBe(1);
   await tab(page, 'evidence').click();
   await expect(recipe(page)).toHaveAttribute('data-mode', 'evidence');
   await expect(recipe(page)).toHaveCount(1);
   expect(state.observationReads).toBe(1);
   await page.clock.runFor(2100);
-  await expect.poll(() => state.observationReads).toBe(2);
+  await expect.poll(() => state.streamAttempts).toBe(2);
+  expect(state.observationReads).toBe(2);
   await page.clock.runFor(2100);
   await expect.poll(() => state.observationReads).toBe(3);
   await tab(page, 'desk').click();
