@@ -64,3 +64,11 @@ contrôle de format, quota, contenu et validation que tout nouvel envoi.
 Les descriptions existantes accompagnent les fichiers. Un ancien logo reste
 une photo à désigner dans le nouveau dossier. Une copie acceptée possède ses
 propres droits et ne partage pas les objets de stockage de la source.
+
+## Historique
+
+La branche `feat/sponsor-organization-history` complète « Mes contributions »
+avec les références, dates de paiement disponibles et montants individuels des
+autres dossiers du groupe actif. Aucun cumul de devises. Les pièces comptables
+restent dans leurs parcours existants. L’expiration du lien ferme les vues
+privées supplémentaires. Le navigateur ne persiste aucune liste d’organisations.

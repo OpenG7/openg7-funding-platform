@@ -56,8 +56,19 @@ export class SponsorshipOrganizationComponent {
     );
   });
   readonly linked = computed(() => this.current()?.organizationId);
+  readonly history = computed(
+    () =>
+      this.workspace()?.dossiers.filter(
+        (d) =>
+          this.linked() &&
+          d.organizationId === this.linked() &&
+          d.id !== this.workspace()?.currentId
+      ) ?? []
+  );
+  private expiry?: ReturnType<typeof setTimeout>;
   readonly opened = signal(false);
   constructor() {
+    this.destroy.onDestroy(() => clearTimeout(this.expiry));
     afterNextRender(() => {
       // Prefix controls presentation only. The API verifies the dedicated delivery.
       if (this.token().startsWith('org_')) {
@@ -96,6 +107,15 @@ export class SponsorshipOrganizationComponent {
           : { action: 'read', token }
       );
       if (this.destroy.destroyed) return;
+      clearTimeout(this.expiry);
+      this.expiry = setTimeout(
+        () => {
+          this.workspace.set(null);
+          this.chosen.set(null);
+          this.state.set('error');
+        },
+        Math.max(0, Date.parse(workspace.expiresAt) - Date.now())
+      );
       this.workspace.set(workspace);
       this.chosen.set(null);
       this.state.set('ready');

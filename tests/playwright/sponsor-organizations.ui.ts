@@ -68,6 +68,7 @@ export function registerOrganizationTests() {
               organizationId: links ? 'group' : null
             };
             await json(route, {
+              expiresAt: new Date(Date.now() + 1200000).toISOString(),
               currentId: 'current',
               dossiers: [
                 {
@@ -128,6 +129,10 @@ export function registerOrganizationTests() {
           .toBe('Atelier retrouvé');
         expect(calls.posts()).toBe(0);
         expect(links).toBe(1);
+        const history = page.locator('[data-og7="organization-history"]');
+        await expect(history).toContainText('CMD-LOCAL-001');
+        await expect(history).toContainText('CAD');
+        await expect(history).not.toContainText('CMD-LOCAL-101');
         await root
           .getByRole('button', {
             name: english ? 'Find my images' : 'Retrouver mes images'

@@ -339,6 +339,25 @@
       <p>
         {{ 'funding.followup.payment.' + paymentKey() + '.copy' | translate }}
       </p>
+      @if (history().length) {
+        <section class="linked-history" data-og7="organization-history">
+          <h4>
+            {{ 'funding.followup.journey.returning.history' | translate }}
+          </h4>
+          @for (entry of history(); track entry.id) {
+            <div>
+              <span
+                >{{ entry.reference || entry.details?.companyName }}
+                @if (entry.paidAt) {
+                  <time [attr.datetime]="entry.paidAt">{{
+                    dateLabel(entry.paidAt)
+                  }}</time>
+                }</span
+              ><strong>{{ historyAmount(entry) }}</strong>
+            </div>
+          }
+        </section>
+      }
       <p>{{ 'funding.followup.journey.documents' | translate }}</p>
       <a [routerLink]="i18n.localizedPath('/support')">{{
         'funding.followup.support' | translate

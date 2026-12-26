@@ -108,6 +108,7 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
   readonly submitted = signal(false);
   readonly mediaBusy = signal(false);
   readonly organizationExpanded = signal(false);
+  readonly profile = viewChild(SponsorshipOrganizationComponent);
   readonly media = viewChild(SponsorshipFollowupMediaComponent);
   readonly rejectedMedia = computed(() =>
     this.media()

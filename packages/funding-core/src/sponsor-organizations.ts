@@ -3,7 +3,7 @@ export interface SponsorOrganizationDossier {
   readonly id: string;
   readonly organizationId: string | null;
   readonly reference: string | null;
-  readonly paidAt: string;
+  readonly paidAt: string | null;
   readonly amountMinor: number;
   readonly currency: string;
   readonly details: {
@@ -15,6 +15,7 @@ export interface SponsorOrganizationDossier {
   } | null;
 }
 export interface SponsorOrganizationWorkspace {
+  readonly expiresAt: string;
   readonly currentId: string;
   readonly dossiers: readonly SponsorOrganizationDossier[];
 }
