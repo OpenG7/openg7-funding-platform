@@ -1,3 +1,4 @@
+import { createOrganizationHandler } from '../sponsor-organizations/http.js';
 import { MINIMUM_PERSONAL_CONTRIBUTION_AMOUNT } from '../../../../packages/funding-core/src/index.js';
 import {
   buildContributionReceiptDescription,
@@ -162,6 +163,13 @@ export const createPublicHttpHandlers = ({
     }
   );
 
+  const handleOrganization = createOrganizationHandler({
+    pool: dbPool,
+    origin: publicBaseOrigin,
+    ttlDays: sponsorshipFollowupTokenTtlDays,
+    readBody,
+    writeJson
+  });
   const handleMediaUsage = createSponsorMediaUsageHttpHandler({
     mode: 'private',
     pool: dbPool,
@@ -216,6 +224,7 @@ export const createPublicHttpHandlers = ({
     request: Parameters<typeof handleMediaUsage>[0],
     response: Parameters<typeof handleMediaUsage>[1]
   ) =>
+    (await handleOrganization(request, response)) ||
     (await handleMediaUsage(request, response)) ||
     (await handleSponsorshipMedia(request, response));
 

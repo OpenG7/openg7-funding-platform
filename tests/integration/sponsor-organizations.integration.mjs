@@ -1,3 +1,4 @@
+import { requestOrganizationAccess } from '../../dist/apps/funding-api/src/sponsor-organizations/access.js';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import test from 'node:test';
@@ -44,7 +45,30 @@ test(
     const read = (token) =>
       organizationWorkspace(pool, { action: 'read', token });
     await assert.rejects(read(current.token), { status: 403 });
-    const token = await verified(pool, current.id);
+    const request = () =>
+      requestOrganizationAccess(
+        pool,
+        current.token,
+        'https://example.invalid',
+        30,
+        'fr-CA'
+      );
+    await Promise.all([request(), request()]);
+    const messages = (
+      await pool.query(
+        'SELECT id,recipient_email,text_body FROM email_messages'
+      )
+    ).rows;
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].recipient_email, payer);
+    const token = new URL(
+      messages[0].text_body.split('\n').find((l) => l.startsWith('https://'))
+    ).searchParams.get('token');
+    await assert.rejects(read(token), { status: 403 });
+    await pool.query(
+      "UPDATE email_messages SET status='sent',sent_at=NOW() WHERE id=$1",
+      [messages[0].id]
+    );
     const initial = await read(token);
     assert.equal(initial.dossiers.length, 2);
     assert.ok(initial.dossiers.every((d) => d.organizationId === null));

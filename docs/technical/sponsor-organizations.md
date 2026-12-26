@@ -29,3 +29,20 @@ Vérifier la branche avec `git status --short --branch`, puis `yarn build` et
 `node --test tests/integration/sponsor-organizations.integration.mjs` sur Docker
 jetable. Voir la [procédure de migration](../operations/database-migrations.md).
 Ne jamais appliquer les migrations de test à une base existante.
+
+## Vérification par courriel
+
+La branche `feat/sponsor-organization-access` ajoute les POST privés sous
+`/sponsorship-followup/organization`. Le suffixe `/access` déclenche une demande
+explicite limitée à une par dossier par dix minutes. Le destinataire est lu dans
+le paiement. Aucun champ du brouillon ne le choisit. Le lien dédié reste valable
+20 minutes et le serveur vérifie la livraison, le destinataire et le dossier
+à chaque accès. Un jeton de suivi ou de récupération ordinaire ne suffit pas.
+Les boîtes partagées donnent accès aux personnes qui les contrôlent. Si des
+équipes distinctes ne doivent pas voir leurs dossiers respectifs, utiliser des
+adresses de paiement distinctes. Ne jamais partager le lien.
+
+Les actions `read` et `link` ne modifient ni le brouillon ni la fiche soumise.
+Après confirmation, le commanditaire choisit de compléter les champs vides.
+Le suivi sauvegarde alors son brouillon selon les mêmes règles qu’une saisie
+manuelle. Les autres détenteurs d’un accès au dossier peuvent lire ce brouillon.

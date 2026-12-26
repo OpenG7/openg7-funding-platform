@@ -60,6 +60,23 @@ export class FundingSponsorshipFollowupClient {
     return response.json() as Promise<T>;
   }
 
+  requestOrganizationAccess(
+    token: string,
+    locale: 'fr-CA' | 'en'
+  ): Promise<{ requested: true }> {
+    return this.moderationMutation(
+      '/sponsorship-followup/organization/access',
+      { token, locale }
+    );
+  }
+  organizationWorkspace(
+    command: import('@openg7/funding-core').SponsorOrganizationCommand
+  ): Promise<import('@openg7/funding-core').SponsorOrganizationWorkspace> {
+    return this.moderationMutation(
+      '/sponsorship-followup/organization',
+      command
+    );
+  }
   async getSponsorshipFollowup(
     token: string
   ): Promise<SponsorshipFollowupResponse> {

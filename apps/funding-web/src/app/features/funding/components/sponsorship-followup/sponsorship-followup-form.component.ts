@@ -44,6 +44,7 @@ import {
 } from '../../models/sponsorship-followup-ui.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
+import { SponsorshipOrganizationComponent } from './sponsorship-followup-organization.component.js';
 import { SponsorshipFollowupMediaComponent } from './sponsorship-followup-media.component.js';
 
 type FormField = keyof SponsorshipDetailsDraft;
@@ -68,6 +69,7 @@ const trimmedRequired: ValidatorFn = (control) =>
     CommonModule,
     ReactiveFormsModule,
     TranslatePipe,
+    SponsorshipOrganizationComponent,
     SponsorshipFollowupMediaComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -249,6 +251,26 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
     this.scheduleAutofillSync();
   }
 
+  reuseProfile(
+    details: NonNullable<
+      import('@openg7/funding-core').SponsorOrganizationDossier['details']
+    >
+  ): void {
+    if (
+      this.busy() ||
+      this.readOnly() ||
+      this.draftBlocked() ||
+      this.correctionAllowed()
+    )
+      return;
+    const patch: Partial<Record<(typeof this.fields)[number], string>> = {};
+    for (const field of this.fields) {
+      if (!this.sponsorshipForm.controls[field].value.trim() && details[field])
+        patch[field] = details[field];
+    }
+    if (Object.keys(patch).length) this.sponsorshipForm.patchValue(patch);
+    this.organizationExpanded.set(true);
+  }
   beginEditing(): void {
     this.editing.set(true);
     if (isPlatformBrowser(this.platformId)) {

@@ -207,6 +207,17 @@ export class FundingService {
     return this.publicClient.getSponsorshipBatchAvailability();
   }
 
+  requestOrganizationAccess(
+    token: string,
+    locale: 'fr-CA' | 'en'
+  ): Promise<{ requested: true }> {
+    return this.followupClient.requestOrganizationAccess(token, locale);
+  }
+  organizationWorkspace(
+    command: import('@openg7/funding-core').SponsorOrganizationCommand
+  ): Promise<import('@openg7/funding-core').SponsorOrganizationWorkspace> {
+    return this.followupClient.organizationWorkspace(command);
+  }
   async getSponsorshipFollowup(
     token: string
   ): Promise<SponsorshipFollowupResponse> {

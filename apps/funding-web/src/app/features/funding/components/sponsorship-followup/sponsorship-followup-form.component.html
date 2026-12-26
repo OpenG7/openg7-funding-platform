@@ -2,6 +2,20 @@
   class="followup-form-panel"
   [attr.aria-label]="'funding.followup.form.title' | translate"
 >
+  @if (
+    followup().paymentStatus === 'paid' &&
+    followup().reviewStatus !== 'rejected'
+  ) {
+    @for (activeToken of [token()]; track activeToken) {
+      <openg7-sponsorship-organization
+        [token]="activeToken"
+        [canFill]="
+          !readOnly() && !busy() && !draftBlocked() && !correctionAllowed()
+        "
+        (reuse)="reuseProfile($event)"
+      />
+    }
+  }
   @let textOpen = organizationExpanded() || presentationExpanded();
   <div
     [hidden]="

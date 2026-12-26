@@ -1,0 +1,67 @@
+<details
+  data-og7="organization-library"
+  [open]="opened()"
+  (toggle)="opened.set(panel.open)"
+  #panel
+>
+  <summary>{{ key + (linked() ? 'linked' : 'title') | translate }}</summary>
+  <div class="body" [attr.aria-busy]="state() === 'loading'">
+    @if (state() === 'loading') {
+      <p role="status">{{ key + 'loading' | translate }}</p>
+    } @else if (state() === 'sent') {
+      <p role="status">{{ key + 'sent' | translate }}</p>
+    } @else if (workspace()) {
+      @if (!choices().length) {
+        <p>{{ key + 'empty' | translate }}</p>
+      } @else {
+        <p>{{ key + (linked() ? 'ready' : 'choose') | translate }}</p>
+        @for (item of choices(); track item.id) {
+          <div class="record">
+            <div>
+              <strong>{{ item.details?.companyName }}</strong
+              ><small>{{ item.reference }}</small>
+            </div>
+            @if (!linked()) {
+              <button type="button" (click)="chosen.set(item)">
+                {{
+                  key + (item.id === current()?.id ? 'create' : 'select')
+                    | translate
+                }}
+              </button>
+            } @else if (
+              item.details && canFill() && item.id !== current()?.id
+            ) {
+              <button type="button" (click)="reuse.emit(item.details)">
+                {{ key + 'fill' | translate }}
+              </button>
+            }
+          </div>
+          @if (chosen() === item) {
+            <div class="confirm">
+              <p>
+                {{
+                  key + 'confirm'
+                    | translate: { name: item.details?.companyName }
+                }}
+              </p>
+              <button type="button" (click)="load(item)">
+                {{ key + 'link' | translate }}
+              </button>
+              <button type="button" class="quiet" (click)="chosen.set(null)">
+                {{ key + 'cancel' | translate }}
+              </button>
+            </div>
+          }
+        }
+      }
+    } @else {
+      @if (state() === 'error') {
+        <p role="alert">{{ key + 'error' | translate }}</p>
+      }
+      <p>{{ key + 'explain' | translate }}</p>
+      <button type="button" (click)="request()">
+        {{ key + 'request' | translate }}
+      </button>
+    }
+  </div>
+</details>

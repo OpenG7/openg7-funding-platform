@@ -184,6 +184,8 @@ export const createRequestRateLimit = (
         request.url,
         '/reference-recovery',
         '/api/reference-recovery',
+        '/sponsorship-followup/organization/access',
+        '/api/sponsorship-followup/organization/access',
         '/sponsorship-followup/recover',
         '/api/sponsorship-followup/recover'
       )
@@ -196,6 +198,8 @@ export const createRequestRateLimit = (
         request.url,
         '/sponsorship-followup',
         '/api/sponsorship-followup',
+        '/sponsorship-followup/organization',
+        '/api/sponsorship-followup/organization',
         '/sponsorship-followup/details',
         '/api/sponsorship-followup/details',
         '/sponsorship-followup/draft',

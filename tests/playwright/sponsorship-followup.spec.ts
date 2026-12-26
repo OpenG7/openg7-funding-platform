@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import type { SponsorMediaAsset } from '@openg7/funding-core';
 
 import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
+import { registerOrganizationTests } from './sponsor-organizations.ui.js';
 import { registerSponsorshipCommitmentTests } from './sponsorship-offer.ui.js';
 import { expect, test } from './support/test.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
@@ -16,6 +17,7 @@ import {
 } from './support/sponsorship-followup.js';
 
 registerSponsorshipCommitmentTests();
+registerOrganizationTests();
 
 for (const english of [false, true]) {
   test(`overview keeps editing private and reveals only this contribution ${english ? 'EN @mobile' : 'FR'}`, async ({
@@ -414,18 +416,23 @@ for (const english of [false, true]) {
       await complete.focus();
       await page.keyboard.press('Enter');
       await expect(firstField).toBeFocused();
-      const form = await page
-        .getByRole('region', {
-          name: english
-            ? 'Sponsorship information'
-            : 'Informations de commandite',
-          exact: true
-        })
-        .boundingBox();
+      const form = page.getByRole('region', {
+        name: english
+          ? 'Sponsorship information'
+          : 'Informations de commandite',
+        exact: true
+      });
       const summary = await page
         .locator('[data-og7="followup-summary"]')
-        .boundingBox();
-      expect(summary!.y).toBeGreaterThan(form!.y + form!.height);
+        .elementHandle();
+      // Measure both edges in one frame while keyboard focus scrolls the page.
+      const summaryGap = await form.evaluate(
+        (region, below) =>
+          below!.getBoundingClientRect().top -
+          region.getBoundingClientRect().bottom,
+        summary
+      );
+      expect(summaryGap).toBeGreaterThan(0);
       await page.keyboard.press('Tab');
       await expect(
         page.getByLabel(english ? 'Contact name' : 'Nom du contact', {
@@ -507,9 +514,13 @@ for (const english of [false, true]) {
       ).toHaveCount(0);
       await expect(media).toHaveCount(1);
       const mediaInstance = await media.elementHandle();
-      const submitBox = await submit.boundingBox();
-      const mediaBox = await media.boundingBox();
-      expect(submitBox!.y + submitBox!.height).toBeLessThan(mediaBox!.y);
+      const mediaGap = await submit.evaluate(
+        (button, below) =>
+          below!.getBoundingClientRect().top -
+          button.getBoundingClientRect().bottom,
+        mediaInstance
+      );
+      expect(mediaGap).toBeGreaterThan(0);
       await summary.focus();
       await page.keyboard.press('Enter');
       await expect(presentation).toHaveJSProperty('open', true);
