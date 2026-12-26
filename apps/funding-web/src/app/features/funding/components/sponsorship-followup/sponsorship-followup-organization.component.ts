@@ -18,16 +18,20 @@ import type {
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingService } from '../../services/funding.service.js';
 
+import { SponsorLibraryComponent } from './sponsorship-followup-library.component.js';
+
 @Component({
   selector: 'openg7-sponsorship-organization',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SponsorLibraryComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sponsorship-followup-organization.component.html',
   styleUrl: './sponsorship-followup-organization.component.css'
 })
 export class SponsorshipOrganizationComponent {
   readonly token = input.required<string>();
+  readonly canImport = input.required<boolean>();
+  readonly librarySelection = output<ReadonlyMap<File, string>>();
   readonly canFill = input.required<boolean>();
   readonly reuse = output<NonNullable<SponsorOrganizationDossier['details']>>();
   private readonly api = inject(FundingService);

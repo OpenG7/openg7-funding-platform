@@ -251,6 +251,18 @@ export class SponsorshipFollowupFormComponent implements AfterViewInit {
     this.scheduleAutofillSync();
   }
 
+  private readonly mediaPanel =
+    viewChild<ElementRef<HTMLDetailsElement>>('mediaPanel');
+  prepareImages(files: ReadonlyMap<File, string>) {
+    const media = this.media(),
+      panel = this.mediaPanel()?.nativeElement;
+    if (!media || !panel || media.disabled() || media.selectedUpload()) return;
+    media.cancelSelection();
+    media.selectedUpload.set({ files: [...files.keys()], descriptions: files });
+    panel.open = true;
+    panel.querySelector('summary')?.focus();
+    panel.scrollIntoView({ block: 'start' });
+  }
   reuseProfile(
     details: NonNullable<
       import('@openg7/funding-core').SponsorOrganizationDossier['details']

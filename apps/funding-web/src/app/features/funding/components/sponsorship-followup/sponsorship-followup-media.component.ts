@@ -67,6 +67,7 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   readonly uploadAcceptance = signal<SponsorMediaTermsAcceptance | null>(null);
   readonly selectedUpload = signal<{
     files: readonly File[];
+    descriptions?: ReadonlyMap<File, string>;
   } | null>(null);
   private readonly controller = new SponsorshipFollowupMediaController({
     service: this.service,
@@ -229,7 +230,8 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
         selected.files,
         usage,
         acceptance,
-        3
+        3,
+        selected.descriptions
       );
     } finally {
       this.cancelSelection();

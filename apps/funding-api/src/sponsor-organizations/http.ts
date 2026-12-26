@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Pool } from 'pg';
 
+import type { SponsorMediaStorage } from '../sponsor-media-storage.js';
 import { isValidFollowupToken } from '../business-helpers/sponsorship-followup.js';
 import {
   isValidUuid,
@@ -11,10 +12,14 @@ import { createRouteMatcher, isJsonContentType } from '../http-routing.js';
 import type { createHttpTransport, readBody } from '../http-transport.js';
 import { SponsorshipAccessError } from '../sponsorship-access.service.js';
 
+import { listLibrary, readLibraryImage } from './library.js';
 import { requestOrganizationAccess } from './access.js';
 import { organizationWorkspace, requireOrganization } from './identity.js';
 
 interface Ports {
+  storage: Pick<SponsorMediaStorage, 'readPrivateObject'>;
+  maxBytes: number;
+  writeBinary: ReturnType<typeof createHttpTransport>['writeBinary'];
   pool: Pool | null;
   origin: string;
   ttlDays: number;
@@ -72,6 +77,42 @@ export function createOrganizationHandler(ports: Ports) {
           locale
         );
         reply(202, { requested: true });
+      } else if (action === 'images' || action === 'content') {
+        requireOrganization(isValidUuid(sourceId), 400);
+        if (action === 'images') {
+          requireOrganization(
+            hasOnlyKeys(payload, ['token', 'action', 'sourceId']),
+            400
+          );
+          reply(200, await listLibrary(pool, token, sourceId, ports.maxBytes));
+        } else {
+          const { assetId, version } = payload as Record<string, unknown>;
+          requireOrganization(
+            isValidUuid(assetId) &&
+              typeof version === 'string' &&
+              version.length <= 128 &&
+              hasOnlyKeys(payload, [
+                'token',
+                'action',
+                'sourceId',
+                'assetId',
+                'version'
+              ]),
+            400
+          );
+          const bytes = await readLibraryImage(
+            pool,
+            ports.storage,
+            token,
+            sourceId,
+            ports.maxBytes,
+            assetId,
+            version
+          );
+          ports.writeBinary(request, response, 200, bytes, 'image/webp', {
+            'Cache-Control': 'private, no-store'
+          });
+        }
       } else if (action === 'read') {
         requireOrganization(hasOnlyKeys(payload, ['action', 'token']), 400);
         reply(200, await organizationWorkspace(pool, { action, token }));

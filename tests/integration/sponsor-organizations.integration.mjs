@@ -1,3 +1,7 @@
+import {
+  listLibrary,
+  readLibraryImage
+} from '../../dist/apps/funding-api/src/sponsor-organizations/library.js';
 import { requestOrganizationAccess } from '../../dist/apps/funding-api/src/sponsor-organizations/access.js';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -82,8 +86,39 @@ test(
       });
     await assert.rejects(link(other.id), { status: 403 });
     await assert.rejects(link(prior.id, false), { status: 400 });
+    const bytes = Buffer.from('synthetic private preview');
+    const image = randomUUID();
+    const usage = {
+      state: 'confirmed',
+      channels: ['website'],
+      targets: ['openg7'],
+      transformations: ['technical'],
+      credit: null,
+      restrictions: null
+    };
+    await pool.query(
+      `INSERT INTO sponsor_media_assets(id,contribution_id,kind,uploaded_by,original_filename,original_mime_type,original_size_bytes,original_storage_key,processed_size_bytes,processed_storage_key,checksum_sha256,width,height,usage_rights)
+ VALUES($1,$2,'logo','sponsor','logo.png','image/png',$3,'private-original',$3,'private-preview',$4,100,100,$5)`,
+      [image, prior.id, bytes.length, hash(bytes), usage]
+    );
+    const list = () => listLibrary(pool, token, prior.id, 3145728);
+    assert.deepEqual(await list(), []);
     const [first, replay] = await Promise.all([link(prior.id), link(prior.id)]);
     assert.deepEqual(first, replay);
+    const [logo] = await list();
+    assert.equal(logo.kind, 'logo');
+    assert.ok(!('key' in logo));
+    const storage = { readPrivateObject: async () => bytes };
+    const retrieve = (version) =>
+      readLibraryImage(pool, storage, token, prior.id, 3145728, image, version);
+    assert.deepEqual(await retrieve(logo.version), bytes);
+    await assert.rejects(retrieve('stale'), { status: 404 });
+    await pool.query(
+      'UPDATE sponsor_media_assets SET usage_rights=$1 WHERE id=$2',
+      [{ ...usage, state: 'withdrawn' }, image]
+    );
+    assert.deepEqual(await list(), []);
+    await assert.rejects(retrieve(logo.version), { status: 404 });
     assert.ok(
       first.dossiers.every(
         (d) =>

@@ -72,6 +72,15 @@
     "link": "Confirmer le rattachement",
     "cancel": "Annuler",
     "ready": "Le préremplissage ajoute seulement les renseignements manquants au brouillon privé de cette commandite. Vérifiez-les avant de soumettre.",
-    "fill": "Préremplir les champs vides"
+    "fill": "Préremplir les champs vides",
+    "images": "Retrouver mes images",
+    "none": "Aucune image admissible dans cette commandite.",
+    "rights": "Sélectionnez vos images. Chaque copie restera privée et nécessitera un nouvel accord. Vous pourrez ensuite désigner le logo.",
+    "prepare": "Continuer vers Mes médias ({{count}})",
+    "finish": "Terminez la sélection en cours ou vérifiez votre capacité dans Mes médias.",
+    "unavailable": "Image indisponible. Vérifiez votre accès et réessayez.",
+    "prev": "Précédentes",
+    "next": "Suivantes",
+    "close": "Fermer"
   }
 }
