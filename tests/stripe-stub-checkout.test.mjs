@@ -4,6 +4,27 @@ import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { checkoutPage } from './stripe-stub/checkout-page.mjs';
+
+test('simulated card stays display-only and expired sessions cannot retry', () => {
+  const record = {
+    amountTotal: 1500,
+    currency: 'cad',
+    customerEmail: 'company@simulation.example.test',
+    cancelUrl: '/cancel',
+    declined: true
+  };
+  const retry = checkoutPage(record);
+  assert.match(retry, /Paiement simulé refusé/);
+  assert.match(retry, /Contribution : 15\.00 CAD/);
+  assert.equal(retry.match(/<input readonly/g)?.length, 3);
+  assert.deepEqual(retry.match(/<input[^>]* name="[^"]+"/g), [
+    '<input type="email" name="email"'
+  ]);
+  const expired = checkoutPage({ ...record, sessionStatus: 'expired' });
+  assert.match(expired, /Session simulée expirée/);
+  assert.doesNotMatch(expired, /<form|<button|<input|refusé/);
+});
 
 test(
   'reopening a paid simulated Checkout exposes its escaped continuation without paying or replaying a webhook',
