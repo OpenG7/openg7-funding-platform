@@ -42,6 +42,7 @@ import { assertPreparationReadiness } from './admin-preparation-readiness.js';
 import { assertPreparationAssistanceReadiness } from './preparation-assistance-readiness.js';
 import { assertSponsorMediaReadiness } from './sponsor-media-readiness.js';
 import { assertSponsorMediaAnalysisReadiness } from './sponsor-media-analysis-readiness.js';
+import { withCohereQueue } from './sponsor-media-analysis/cohere-queue.js';
 import { SponsorMediaAnalysisService } from './sponsor-media-analysis/service.js';
 import { SponsorMediaWorkspaceService } from './sponsor-media-workspace/service.js';
 import {
@@ -414,7 +415,12 @@ const backgroundWorkers = createApiBackgroundWorkers({
       ? publicationWorkshop
       : null,
   mediaAnalysis: dbPool
-    ? new SponsorMediaAnalysisService(dbPool, sponsorMediaStorage)
+    ? withCohereQueue(
+        new SponsorMediaAnalysisService(dbPool, sponsorMediaStorage),
+        dbPool,
+        sponsorMediaStorage,
+        process.env
+      )
     : null,
   mediaReview: dbPool
     ? new SponsorMediaWorkspaceService(dbPool, sponsorMediaStorage)

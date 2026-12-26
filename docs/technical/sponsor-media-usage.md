@@ -402,8 +402,62 @@ pas l’enregistrement final sur l’ordinateur.
 Les routes `/analyses` et `/analyses/review` conservent des jobs, propositions et
 revues privées. L'analyse locale `local_technical_v1` vérifie réellement le WebP ;
 vision et OCR sont `not_configured`. Elle n'invente ni texte descriptif visuel,
-ni droits, ni décision N0. Un port d'adaptateur permet une analyse visuelle future,
-mais aucun fournisseur externe n'est activé.
+ni droits, ni décision N0. Le traitement externe reste désactivé par défaut.
+
+#### Reprise des descriptions Cohere
+
+Le commit `62ac0406` conserve le parcours manuel (PR #504). La branche
+`feat/sponsorship-cohere-alt` ajoute la suggestion privée. Reprendre avec
+`git fetch origin`, puis `git switch feat/sponsorship-cohere-alt` dans une copie
+propre. Vérifier `git status --short` et `git log -2 --oneline`. Le formulaire
+reste disponible sous « Modifier la description », y compris hors ligne côté IA.
+
+L’API requiert deux fichiers privés montés en lecture seule, hors du dépôt.
+`FUNDING_MEDIA_COHERE_KEY_FILE` contient une clé dédiée et
+`FUNDING_MEDIA_COHERE_GRANTS_FILE` un tableau JSON de 100 dossiers maximum.
+Ne jamais déduire une permission de transfert du téléversement ou de la licence
+de publication. Chaque entrée doit correspondre à une autorisation documentée
+de traiter chez Cohere les images de ce dossier déposées pendant l’intervalle.
+Conserver sa preuve séparément avec son identifiant. Exemple fictif expiré :
+
+```json
+[
+  {
+    "authorizationId": "10000000-0000-4000-8000-000000000001",
+    "contributionId": "10000000-0000-4000-8000-000000000002",
+    "cohereAltText": true,
+    "locale": "fr-CA",
+    "from": "2025-01-01T00:00:00Z",
+    "until": "2025-01-02T00:00:00Z"
+  }
+]
+```
+
+Une seule langue par dossier (`fr-CA` ou `en`). Un passage toutes les 30 secondes
+par processus, soumis aux quotas existants. Seule une image du commanditaire
+payé, en attente, sans description ni analyse antérieure et aux droits confirmés
+sans restriction est candidate. Avant envoi, le worker relit la permission,
+les droits, le bail et l’empreinte. Il transmet un PNG réencodé de 768 px maximum
+et une consigne fixe à [Cohere Chat v2](https://docs.cohere.com/v2/docs/image-inputs).
+Des coûts peuvent s’appliquer. Aucune URL privée, identité de dossier ou donnée
+de contact n’est ajoutée. L’image elle-même peut identifier des personnes.
+
+La migration existante 061 conserve les tâches et suggestions. En revue média,
+vérifier la proposition, préremplir si souhaité, corriger et accepter explicitement.
+Cette décision ne publie rien. Pour suspendre les transferts, remplacer le tableau
+par `[]` de façon atomique. Pour révoquer un dossier, retirer son entrée.
+Un appel en cours peut finir. Une reprise relit la file PostgreSQL. Un appel
+incertain ou échoué n’est pas rejoué automatiquement. Examiner l’audit par
+identifiant de tâche et utiliser la saisie manuelle au besoin. Aucune migration
+ni suppression n’est nécessaire pour revenir au traitement local.
+
+Pour vérifier sans appel externe, exécuter `yarn build` puis
+`node --test tests/sponsor-media-cohere.test.mjs tests/integration/sponsor-media-terms.integration.mjs`
+avec Docker pour PostgreSQL jetable. Le test simule Cohere. La vérification
+réelle des coûts, du contrat de traitement et du rendu linguistique reste à
+effectuer avant activation.
+
+#### Analyse locale et revue
 
 L'analyse d'une sélection crée des tâches individuelles avec une concurrence
 bornée ; elle ne constitue aucune décision collective de modération. Le suivi

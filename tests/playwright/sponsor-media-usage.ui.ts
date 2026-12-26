@@ -189,6 +189,10 @@ export function registerPrivateMediaUsageTests(): void {
         await openFollowupPanel(page, 'media-section');
         await openAcceptanceMediaActions(page);
         const input = page.locator('[data-og7="media-description"] input');
+        await expect(input).toBeHidden();
+        await page
+          .locator('[data-og7="media-description-editor"] > summary')
+          .press('Enter');
         await input.fill('Synthetic logo');
         await page.locator('[data-og7="media-description"] + button').click();
         await expect(

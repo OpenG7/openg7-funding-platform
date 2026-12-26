@@ -51,6 +51,7 @@
   "private": "Images privées avant validation. Leur ajout n’autorise aucune publication.",
   "logo": "Définir comme logo",
   "alt": "Description d’accessibilité",
+  "editAlt": "Modifier la description",
   "askCorrection": "Demander une correction",
   "saveAlt": "Enregistrer la description",
   "organized": "Image mise à jour. La publication exige une autorisation distincte.",
