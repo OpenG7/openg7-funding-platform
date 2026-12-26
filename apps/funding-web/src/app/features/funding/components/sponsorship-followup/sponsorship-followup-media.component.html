@@ -21,12 +21,39 @@
     <svg aria-hidden="true" viewBox="0 0 24 24">
       <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
     </svg>
-    <strong>{{ 'funding.followup.journey.drop' | translate }}</strong>
-    <label class="media-upload-control"
-      >{{ 'funding.followup.journey.browse' | translate }}
+    @if (assets().length) {
+      <h4 id="media-gallery-title">
+        {{
+          (assets().length === 1
+            ? copy + 'galleryTitleSingular'
+            : copy + 'galleryTitle'
+          ) | translate: { count: assets().length }
+        }}
+      </h4>
+      <span class="privacy-line"
+        ><svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="5" y="10" width="14" height="11" rx="2" />
+          <path d="M8 10V6a4 4 0 0 1 8 0v4" /></svg
+        >{{ copy + 'galleryPrivacy' | translate }}</span
+      >
+    } @else {
+      <strong>{{ 'funding.followup.journey.drop' | translate }}</strong>
+    }
+    <label class="media-upload-control">
+      @if (assets().length) {
+        <span aria-hidden="true">＋</span> {{ copy + 'addImages' | translate }}
+      } @else {
+        {{ 'funding.followup.journey.browse' | translate }}
+      }
       <input
         #picker
         data-og7="followup-upload-images"
+        [attr.aria-label]="
+          (assets().length
+            ? copy + 'addImages'
+            : 'funding.followup.journey.browse'
+          ) | translate
+        "
         type="file"
         multiple
         [accept]="limits().acceptedMimeTypes.join(',')"
@@ -34,14 +61,16 @@
         (change)="selectMedia(picker.files); picker.value = ''"
       />
     </label>
-    <small
-      >{{ acceptedFormats() }} ·
-      {{
-        'funding.followup.media.maxFileSize'
-          | translate: { size: size(limits().maxUploadBytes) }
-      }}</small
-    >
-    <small>{{ 'funding.followup.journey.private' | translate }}</small>
+    @if (!assets().length) {
+      <small
+        >{{ acceptedFormats() }} ·
+        {{
+          'funding.followup.media.maxFileSize'
+            | translate: { size: size(limits().maxUploadBytes) }
+        }}</small
+      >
+      <small>{{ 'funding.followup.journey.private' | translate }}</small>
+    }
   </div>
   <p
     *ngIf="!canUploadMedia()"
@@ -50,9 +79,6 @@
     role="status"
   >
     {{ uploadDisabledMessage() | translate }}
-  </p>
-  <p *ngIf="hasApprovedLogo()" class="media-notice">
-    {{ 'funding.followup.media.approvedLogo' | translate }}
   </p>
   <div *ngIf="loadError()" class="notice-panel error" role="alert">
     <p>{{ 'funding.followup.media.loadError' | translate }}</p>
@@ -196,250 +222,288 @@
       data-og7="media-gallery"
       aria-labelledby="media-gallery-title"
     >
-      <header class="media-gallery-header">
-        <h4 id="media-gallery-title">
-          <svg
-            class="media-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="m3 16 5-5 5 5 4-4 4 4" />
-            <circle cx="15" cy="8" r="1" /></svg
-          >{{
-            (assets().length === 1
-              ? 'funding.followup.media.galleryTitleSingular'
-              : 'funding.followup.media.galleryTitle'
-            ) | translate: { count: assets().length }
-          }}
-        </h4>
-        <p class="media-privacy">
-          <svg
-            class="media-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <rect x="5" y="10" width="14" height="11" rx="2" />
-            <path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2" /></svg
-          >{{ 'funding.followup.media.galleryPrivacy' | translate }}
-        </p>
-      </header>
       <div class="media-gallery-grid" data-og7="media-gallery-grid">
         @for (asset of assets(); track asset.id) {
-          <article
-            class="media-item"
+          <button
+            #card
+            type="button"
+            class="tile"
             data-og7="followup-media"
             [attr.data-og7-id]="asset.id"
-            [class.media-item-logo]="asset.kind === 'logo'"
+            [attr.aria-pressed]="selectedId() === asset.id"
+            aria-controls="image-inspector"
+            (click)="selectAsset(asset.id, card)"
+            (keydown.escape)="closeInspector()"
           >
-            <div class="media-preview">
-              <img
-                *ngIf="previews()[asset.id]"
-                [src]="previews()[asset.id]"
-                [alt]="
-                  asset.altText ||
-                  ('funding.followup.media.' + asset.kind | translate)
-                "
-              />
-              <span *ngIf="!previews()[asset.id]">{{
-                'funding.followup.media.previewUnavailable' | translate
-              }}</span>
-              <button
-                *ngIf="asset.reviewStatus !== 'approved'"
-                type="button"
-                [disabled]="!canUploadMedia() || busy()"
-                [attr.aria-label]="
-                  'funding.followup.media.remove'
-                    | translate
-                      : {
-                          name:
-                            'funding.followup.media.' + asset.kind | translate
-                        }
-                "
-                (click)="deleteMedia(asset)"
-              >
-                <svg
-                  class="media-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M3 6h18M9 6V4h6v2M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-                </svg>
-              </button>
-            </div>
-            <strong class="media-type">{{
-              'funding.followup.media.' + asset.kind | translate
+            <span class="frame">
+              @if (previews()[asset.id]; as src) {
+                <img
+                  [src]="src"
+                  [alt]="asset.altText || (copy + asset.kind | translate)"
+                />
+              } @else {
+                {{ copy + 'previewUnavailable' | translate }}
+              }
+            </span>
+            <strong [title]="asset.originalFilename">{{
+              asset.originalFilename
             }}</strong>
-            <p
-              class="media-review-status"
-              [attr.data-status]="asset.reviewStatus"
+            <span class="metadata"
+              ><span>{{ copy + asset.kind | translate }}</span
+              ><span
+                class="media-review-status"
+                [attr.data-status]="asset.reviewStatus"
+              >
+                {{
+                  'funding.followup.media.review.' + asset.reviewStatus
+                    | translate
+                }}
+              </span></span
             >
-              {{
-                'funding.followup.media.review.' + asset.reviewStatus
-                  | translate
-              }}
-            </p>
-            <details
-              class="media-item-details"
-              data-og7="media-item-details"
-              [open]="mediaConsentRequested()"
-            >
-              <summary>
-                {{ 'funding.followup.media.detailsActions' | translate }}
-                <span class="sr-only">: {{ asset.originalFilename }}</span>
-                <svg
-                  class="media-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </summary>
-              <div class="media-item-actions">
-                @if (previews()[asset.id]; as preview) {
-                  <img
-                    class="large-preview"
-                    [src]="preview"
-                    [alt]="asset.altText || asset.originalFilename"
-                  />
-                }
-                @if (
-                  canUploadMedia() &&
-                  asset.uploadedBy === 'sponsor' &&
-                  asset.reviewStatus === 'pending_review' &&
-                  asset.usage?.state !== 'withdrawn'
-                ) {
-                  @if (
-                    asset.kind === 'supporting_image' &&
-                    !hasActiveLogo() &&
-                    preference().preferredAssetId !== asset.id
-                  ) {
+          </button>
+        }
+      </div>
+      <dialog
+        #inspector
+        id="image-inspector"
+        data-og7="media-item-details"
+        aria-labelledby="inspector-title"
+        (keydown.escape)="$event.preventDefault(); closeInspector()"
+        (cancel)="$event.preventDefault(); closeInspector()"
+      >
+        <header>
+          <h4 id="inspector-title">
+            {{ copy + 'detailsActions' | translate }}
+          </h4>
+          <button
+            type="button"
+            data-og7="close-image"
+            [attr.aria-label]="copy + 'closeImage' | translate"
+            (click)="closeInspector()"
+          >
+            ×
+          </button>
+        </header>
+        @if (selectedAsset(); as selected) {
+          @for (asset of [selected]; track asset.id) {
+            @if (previews()[asset.id]; as preview) {
+              <img
+                class="large-preview"
+                [src]="preview"
+                [alt]="asset.altText || asset.originalFilename"
+              />
+            } @else {
+              <p>{{ copy + 'previewUnavailable' | translate }}</p>
+            }
+            <strong data-og7="media-usage-filename">{{
+              asset.originalFilename
+            }}</strong>
+            <div class="metadata">
+              <span>{{ asset.width }} × {{ asset.height }} px</span
+              ><span
+                class="media-review-status"
+                [attr.data-status]="asset.reviewStatus"
+              >
+                {{
+                  'funding.followup.media.review.' + asset.reviewStatus
+                    | translate
+                }}
+              </span>
+            </div>
+            @if (asset.kind === 'logo' && asset.reviewStatus === 'approved') {
+              <p class="media-notice">
+                {{ copy + 'approvedLogo' | translate }}
+              </p>
+            }
+            @let editable =
+              canUploadMedia() &&
+              asset.uploadedBy === 'sponsor' &&
+              asset.reviewStatus === 'pending_review' &&
+              asset.usage?.state !== 'withdrawn';
+            @if (asset.kind === 'supporting_image') {
+              @if (preference().preferredAssetId === asset.id) {
+                <p>{{ copy + 'usage.preferred' | translate }}</p>
+              } @else if (asset.usage?.state !== 'withdrawn') {
+                <div class="photo-actions">
+                  @if (editable && !hasActiveLogo()) {
                     <button
+                      class="secondary-button"
                       type="button"
                       data-og7="media-designate-logo"
                       [disabled]="busy()"
-                      (click)="usageController.organize(asset)"
-                    >
-                      {{ 'funding.followup.journey.logo' | translate }}
-                    </button>
-                  }
-                  <details data-og7="media-description-editor">
-                    <summary>
-                      {{ 'funding.followup.journey.editAlt' | translate }}
-                    </summary>
-                    @for (version of [asset.version]; track version) {
-                      <label data-og7="media-description"
-                        >{{ 'funding.followup.journey.alt' | translate
-                        }}<input
-                          #description
-                          type="text"
-                          maxlength="300"
-                          [disabled]="busy()"
-                          [ngModel]="asset.altText || ''"
-                      /></label>
-                      <button
-                        type="button"
-                        class="secondary-button"
-                        [disabled]="
-                          busy() ||
-                          description.value.trim() === (asset.altText || '')
-                        "
-                        (click)="
-                          usageController.organize(asset, description.value)
-                        "
-                      >
-                        {{ 'funding.followup.journey.saveAlt' | translate }}
-                      </button>
-                    }
-                  </details>
-                }
-                <details class="media-correction">
-                  <summary>
-                    {{ 'funding.followup.journey.askCorrection' | translate }}
-                  </summary>
-                  <div data-og7="media-correction">
-                    <label
-                      >{{ 'funding.followup.media.usage.correction' | translate
-                      }}<textarea
-                        #correction
-                        ngModel
-                        rows="3"
-                        maxlength="950"
-                        [disabled]="busy()"
-                        [placeholder]="
-                          'funding.followup.media.correctionPlaceholder'
-                            | translate
-                        "
-                      ></textarea>
-                    </label>
-                    <button
-                      type="button"
-                      class="secondary-button"
-                      [disabled]="busy() || correction.value.trim().length < 10"
-                      (click)="correct(asset, correction.value)"
-                    >
-                      {{
-                        'funding.followup.media.usage.requestCorrection'
-                          | translate
-                      }}
-                    </button>
-                  </div>
-                </details>
-                <small>{{ asset.width }} × {{ asset.height }} px</small>
-                <p data-og7="media-usage-filename">
-                  {{ asset.originalFilename }}
-                </p>
-                <div class="photo-actions">
-                  <button
-                    class="secondary-button"
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="usageController.withdraw(asset)"
-                    data-og7="media-usage-withdraw"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                      <path
-                        d="M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6Z M9 12h6"
-                      /></svg
-                    >{{ 'funding.followup.media.usage.withdraw' | translate }}
-                  </button>
-                  @if (asset.kind === 'supporting_image') {
-                    <button
-                      class="secondary-button"
-                      type="button"
-                      [disabled]="busy() || asset.usage?.state === 'withdrawn'"
-                      (click)="usageController.propose(asset)"
-                      data-og7="media-preference-propose"
+                      (click)="
+                        actionId.set(asset.id); usageController.organize(asset)
+                      "
                     >
                       <svg aria-hidden="true" viewBox="0 0 24 24">
                         <path
-                          d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.6 6.5-.9Z"
+                          d="M3 4h18v16H3z M4 17l6-6 4 4 3-3 4 4 M16 8h2"
                         /></svg
-                      >{{ 'funding.followup.media.usage.propose' | translate }}
+                      >{{ 'funding.followup.journey.logo' | translate }}
                     </button>
                   }
+                  <button
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="
+                      actionId.set(asset.id); usageController.propose(asset)
+                    "
+                    data-og7="media-preference-propose"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.6 6.5-.9Z"
+                      /></svg
+                    >{{ 'funding.followup.media.favorite' | translate }}
+                  </button>
                 </div>
-                @if (
-                  asset.kind === 'supporting_image' &&
-                  preference().preferredAssetId === asset.id
-                ) {
-                  <p>
-                    {{ 'funding.followup.media.usage.preferred' | translate }}
-                  </p>
+              }
+            }
+            @if (actionId() === asset.id) {
+              @if (busy()) {
+                <p role="status">{{ copy + 'working' | translate }}</p>
+              }
+              @if (message()?.key === 'deleteError') {
+                <p role="alert">{{ copy + 'deleteError' | translate }}</p>
+              }
+              <ng-container *ngTemplateOutlet="feedback" />
+            }
+            @if (editable) {
+              <details data-og7="media-description-editor">
+                <summary>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M12 3v3 M3 8l9 2 9-2 M12 10v4 M8 21l4-7 4 7" />
+                  </svg>
+                  {{ 'funding.followup.media.descriptionTitle' | translate }}
+                </summary>
+                @for (version of [asset.version]; track version) {
+                  <label data-og7="media-description"
+                    >{{ 'funding.followup.journey.alt' | translate
+                    }}<input
+                      #description
+                      type="text"
+                      maxlength="300"
+                      [disabled]="busy()"
+                      [ngModel]="
+                        drafts.get(asset.id + asset.version) ??
+                        (asset.altText || '')
+                      "
+                      (ngModelChange)="
+                        drafts.set(asset.id + asset.version, $event)
+                      "
+                  /></label>
+                  <button
+                    type="button"
+                    class="secondary-button"
+                    [disabled]="
+                      busy() ||
+                      description.value.trim() === (asset.altText || '')
+                    "
+                    (click)="
+                      actionId.set(asset.id);
+                      usageController.organize(asset, description.value)
+                    "
+                  >
+                    {{ 'funding.followup.journey.saveAlt' | translate }}
+                  </button>
                 }
+              </details>
+            } @else if (asset.altText) {
+              <details>
+                <summary>
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M12 3v3 M3 8l9 2 9-2 M12 10v4 M8 21l4-7 4 7"
+                    /></svg
+                  >{{ copy + 'descriptionTitle' | translate }}
+                </summary>
+                <p>{{ asset.altText }}</p>
+              </details>
+            }
+            <details class="media-correction">
+              <summary>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M4 4h16v13H10l-5 4v-4H4z" />
+                </svg>
+                {{ 'funding.followup.journey.askCorrection' | translate }}
+              </summary>
+              <div data-og7="media-correction">
+                <label
+                  >{{ 'funding.followup.media.usage.correction' | translate
+                  }}<textarea
+                    #correction
+                    [ngModel]="drafts.get(asset.id) || ''"
+                    (ngModelChange)="drafts.set(asset.id, $event)"
+                    rows="3"
+                    maxlength="950"
+                    [disabled]="busy()"
+                    [placeholder]="
+                      'funding.followup.media.correctionPlaceholder' | translate
+                    "
+                  ></textarea>
+                </label>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  [disabled]="busy() || correction.value.trim().length < 10"
+                  (click)="correct(asset, correction.value)"
+                >
+                  {{
+                    'funding.followup.media.usage.requestCorrection' | translate
+                  }}
+                </button>
               </div>
             </details>
-          </article>
+            <details data-og7="image-permissions">
+              <summary>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path
+                    d="M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6Z M8 11l3 3 5-6"
+                  /></svg
+                >{{ copy + 'permissions' | translate }}
+              </summary>
+              @if (asset.usage?.state === 'withdrawn') {
+                <p>{{ copy + 'usage.withdrawn' | translate }}</p>
+              } @else {
+                <p>
+                  {{
+                    copy +
+                      (asset.usage?.state === 'confirmed'
+                        ? 'usage.separate'
+                        : 'usage.historical') | translate
+                  }}
+                </p>
+                <button
+                  class="secondary-button"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="
+                    actionId.set(asset.id); usageController.withdraw(asset)
+                  "
+                  data-og7="media-usage-withdraw"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path
+                      d="M12 3 4 6v5c0 5 4 8 8 10 4-2 8-5 8-10V6Z M9 12h6"
+                    /></svg
+                  >{{ 'funding.followup.media.usage.withdraw' | translate }}
+                </button>
+              }
+            </details>
+            @if (asset.reviewStatus !== 'approved' && canUploadMedia()) {
+              <button
+                class="delete"
+                type="button"
+                [disabled]="busy()"
+                (click)="actionId.set(asset.id); deleteMedia(asset)"
+                data-og7="delete-image"
+              >
+                {{ copy + 'deleteImage' | translate }}
+              </button>
+            }
+          }
         }
-      </div>
+      </dialog>
     </section>
   }
   <p
@@ -453,50 +517,55 @@
         | translate: { count: photoCount(), max: limits().maxSupportingImages }
     }}
   </p>
-  <div
-    data-og7="media-preference"
-    [hidden]="
-      !usageController.notice() &&
-      !usageController.pending() &&
-      preference().state === 'none'
-    "
-  >
-    @if (preference().state !== 'none') {
-      <p role="status">
-        {{
-          'funding.followup.media.usage.preferenceStates.' + preference().state
-            | translate
-        }}
-      </p>
-    }
-    @if (!preference().available) {
-      <p role="status">
-        {{ 'funding.followup.media.usage.preferenceUnavailable' | translate }}
-      </p>
-    }
-    @if (preference().sponsorExplanation) {
-      <p>{{ preference().sponsorExplanation }}</p>
-    }
-    @if (usageController.notice()) {
-      <p role="status">
-        {{
-          (usageController.notice() === 'organized' ||
-          usageController.notice() === 'organizationConflict'
-            ? 'funding.followup.journey.'
-            : 'funding.followup.media.usage.') + usageController.notice()
-            | translate
-        }}
-      </p>
-    }
-    @if (usageController.pending()) {
-      <button
-        type="button"
-        [disabled]="busy()"
-        (click)="usageController.retry()"
-        data-og7="media-usage-retry"
-      >
-        {{ 'funding.followup.media.usage.retry' | translate }}
-      </button>
-    }
-  </div>
+  @if (!selectedAsset() || actionId() !== selectedId()) {
+    <ng-container *ngTemplateOutlet="feedback" />
+  }
+  <ng-template #feedback>
+    <div
+      data-og7="media-preference"
+      [hidden]="
+        !usageController.notice() &&
+        !usageController.pending() &&
+        preference().state === 'none'
+      "
+    >
+      @if (preference().state !== 'none') {
+        <p role="status">
+          {{
+            'funding.followup.media.usage.preferenceStates.' +
+              preference().state | translate
+          }}
+        </p>
+      }
+      @if (!preference().available) {
+        <p role="status">
+          {{ 'funding.followup.media.usage.preferenceUnavailable' | translate }}
+        </p>
+      }
+      @if (preference().sponsorExplanation) {
+        <p>{{ preference().sponsorExplanation }}</p>
+      }
+      @if (usageController.notice()) {
+        <p role="status">
+          {{
+            (usageController.notice() === 'organized' ||
+            usageController.notice() === 'organizationConflict'
+              ? 'funding.followup.journey.'
+              : 'funding.followup.media.usage.') + usageController.notice()
+              | translate
+          }}
+        </p>
+      }
+      @if (usageController.pending()) {
+        <button
+          type="button"
+          [disabled]="busy()"
+          (click)="usageController.retry()"
+          data-og7="media-usage-retry"
+        >
+          {{ 'funding.followup.media.usage.retry' | translate }}
+        </button>
+      }
+    </div>
+  </ng-template>
 </section>

@@ -266,7 +266,7 @@ for (const review of ['pending', 'reapproved'] as const) {
             r.request().method() === 'POST'
         );
         await company
-          .getByLabel('Parcourir mes fichiers')
+          .locator('[data-og7="followup-upload-images"]')
           .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
         await confirmAcceptanceMediaUsage(company, {
           description: 'Présentation synthétique',

@@ -36,6 +36,7 @@ import {
 
 @Component({
   selector: 'openg7-sponsorship-followup-media',
+  host: { '(document:keydown.escape)': 'escape($event)' },
   standalone: true,
   imports: [
     CommonModule,
@@ -120,7 +121,6 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   readonly message = this.controller.message;
 
   readonly hasActiveLogo = this.controller.hasActiveLogo;
-  readonly hasApprovedLogo = this.controller.hasApprovedLogo;
   readonly photoCount = this.controller.photoCount;
   readonly canAddSupportingImage = this.controller.canAddSupportingImage;
   private readonly mediaSection =
@@ -128,7 +128,97 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   private focusedMediaConsentToken: string | null = null;
   private readonly refreshPending = signal(false);
 
+  readonly selectedId = signal<string | null>(null);
+  readonly selectedAsset = computed(() =>
+    this.assets().find((a) => a.id === this.selectedId())
+  );
+  readonly actionId = signal<string | null>(null);
+  readonly mobile = signal(false);
+  readonly copy = 'funding.followup.media.';
+  readonly drafts = new Map<string, string>();
+  private readonly inspector =
+    viewChild<ElementRef<HTMLDialogElement>>('inspector');
+  private anchorOffset = 0;
+  private trigger?: HTMLButtonElement;
+
+  selectAsset(id: string, card: HTMLButtonElement) {
+    if (!this.selectedId())
+      this.anchorOffset =
+        card.getBoundingClientRect().top -
+        card.parentElement!.getBoundingClientRect().top;
+    this.trigger = card;
+    this.selectedId.set(id);
+  }
+
+  escape(event: Event) {
+    if (this.selectedId() && !event.defaultPrevented) this.closeInspector();
+  }
+
+  private alignCard(card: HTMLButtonElement) {
+    const grid = card.parentElement!;
+    const offset =
+      card.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+    grid.scrollTop += offset - this.anchorOffset;
+  }
+
+  closeInspector() {
+    if (!this.selectedId()) return;
+    const panel = this.inspector()?.nativeElement;
+    panel?.removeAttribute('data-active');
+    panel?.close();
+    if (this.trigger?.isConnected && !this.mobile())
+      this.alignCard(this.trigger);
+    this.selectedId.set(null);
+    const target = this.trigger?.isConnected
+      ? this.trigger
+      : this.mediaSection()?.nativeElement;
+    target?.focus({ preventScroll: true });
+    if (target && target.getBoundingClientRect().top < 0)
+      target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    this.trigger = undefined;
+  }
+
   constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      const screen = window.matchMedia('(max-width: 900px)');
+      const update = () => this.mobile.set(screen.matches);
+      update();
+      screen.addEventListener('change', update);
+      this.destroyRef.onDestroy(() =>
+        screen.removeEventListener('change', update)
+      );
+    }
+    afterRenderEffect(() => {
+      const panel = this.inspector()?.nativeElement;
+      const id = this.selectedId();
+      if (!id) return;
+      if (!panel || !this.selectedAsset()) {
+        this.closeInspector();
+        return;
+      }
+      const modal = this.mobile();
+      if (panel.open && panel.matches(':modal') !== modal) panel.close();
+      if (!panel.open) {
+        if (modal) panel.showModal();
+        else {
+          panel.show();
+          if (this.trigger) this.alignCard(this.trigger);
+        }
+      }
+      if (panel.dataset['active'] !== id) {
+        panel.dataset['active'] = id;
+        panel.scrollTop = 0;
+        panel.querySelector('button')?.focus({ preventScroll: true });
+        if (!modal && this.trigger) {
+          const grid = this.trigger.parentElement!;
+          const card = this.trigger.getBoundingClientRect();
+          const bounds = grid.getBoundingClientRect();
+          if (card.bottom > bounds.bottom)
+            grid.scrollTop += card.bottom - bounds.bottom;
+          if (card.top < bounds.top) grid.scrollTop += card.top - bounds.top;
+        }
+      }
+    });
     effect(() => {
       if (!this.refreshPending() || this.busy()) return;
       this.refreshPending.set(false);
@@ -163,6 +253,9 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     const tokenChanged = changes['token'] && !changes['token'].firstChange;
     if (tokenChanged) {
+      this.closeInspector();
+      this.drafts.clear();
+      this.actionId.set(null);
       this.refreshPending.set(false);
       this.usageController.reset();
       this.uploadUsage.set(null);
@@ -205,6 +298,7 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   }
   correct(asset: SponsorMediaAsset, value: string): void {
     this.usageController.correction.set('[' + asset.id + '] ' + value.trim());
+    this.actionId.set(asset.id);
     void this.usageController.propose(null);
     this.usageController.correction.set('');
   }
