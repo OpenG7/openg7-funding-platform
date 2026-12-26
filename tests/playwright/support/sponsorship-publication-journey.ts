@@ -27,7 +27,10 @@ import type {
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './acceptance-followup-presentation.js';
 import { completePublicationModeration } from './acceptance-moderation.js';
 import { signInAsAdmin, adminSessionHeaders } from './admin-auth.js';
 import { acceptDisplayedSponsorshipOffer } from './acceptance-offer.js';
@@ -277,6 +280,7 @@ export async function sponsorshipPublicationJourney(
       await company
         .getByRole('button', { name: 'Confirmer le paiement simulé' })
         .click();
+      await openFollowupPanel(company, 'organization');
       await expect(company.locator('#followup-companyName')).toBeVisible();
       await assertPrivate();
       await admin.bringToFront();
@@ -299,6 +303,7 @@ export async function sponsorshipPublicationJourney(
       await company.locator('#followup-contactName').fill('Contact de recette');
       await company.locator('#followup-contactEmail').fill(privateEmail);
       await openFollowupPresentation(company);
+      await openFollowupPanel(company, 'media-section');
       await company
         .locator('#followup-websiteUrl')
         .fill('https://simulation.example.test');
@@ -309,25 +314,23 @@ export async function sponsorshipPublicationJourney(
       })
         .png()
         .toBuffer();
-      for (const [label, filename] of [
-        ['Ajouter le logo', 'logo-demo.png'],
-        ['Ajouter des photos', 'photo-demo.png']
+      for (const [kind, filename] of [
+        ['logo', 'logo-demo.png'],
+        ['photo', 'photo-demo.png']
       ]) {
-        await company
-          .getByRole('textbox', {
-            name: 'Description des images à téléverser',
-            exact: true
-          })
-          .fill(`Présentation de ${companyName}, image de démonstration.`);
         const upload = company.waitForResponse(
           (r) =>
             r.url().includes('/sponsorship-followup/media') &&
             r.request().method() === 'POST'
         );
         await company
-          .getByLabel(label!)
+          .getByLabel('Parcourir mes fichiers')
           .setInputFiles({ name: filename!, mimeType: 'image/png', buffer });
-        await confirmAcceptanceMediaUsage(company);
+        await confirmAcceptanceMediaUsage(company, {
+          description: `Présentation de ${companyName}, image de démonstration.`,
+          filename: filename!,
+          logo: kind === 'logo'
+        });
         expect((await upload).ok()).toBe(true);
         await expect(
           company.locator('[data-og7="media-upload-attempt"]')

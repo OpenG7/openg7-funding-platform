@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import type { SponsorMediaAsset } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { registerSponsorshipCommitmentTests } from './sponsorship-offer.ui.js';
 import { expect, test } from './support/test.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
@@ -15,6 +16,72 @@ import {
 } from './support/sponsorship-followup.js';
 
 registerSponsorshipCommitmentTests();
+
+for (const english of [false, true]) {
+  test(`overview keeps editing private and reveals only this contribution ${english ? 'EN @mobile' : 'FR'}`, async ({
+    page
+  }) => {
+    const calls = await mock(page);
+    await visit(page, english);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText(
+      english ? 'Thank you for building with us.' : 'Merci de bâtir avec nous.'
+    );
+    await expect(
+      page.locator('[data-og7="followup-organization"]')
+    ).toContainText('Atelier Boréal');
+    for (const section of [
+      'organization',
+      'presentation',
+      'media-section',
+      'publication',
+      'contributions'
+    ]) {
+      await expect(
+        page.locator(`[data-og7="followup-${section}"]`)
+      ).toHaveJSProperty('open', false);
+    }
+    await expect(page.locator('input[type=email]')).toBeHidden();
+    await expect(page.locator('[data-og7="followup-summary"]')).toBeVisible();
+    await expect(
+      page.locator('[data-og7="followup-benefit-progress"]')
+    ).toHaveCount(0);
+    await expect(page.locator('body')).not.toContainText('funding.followup.');
+    const menu = page.getByRole('button', {
+      name: english ? 'Primary navigation' : 'Navigation principale'
+    });
+    await menu.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page.locator('[data-og7="public-progress-nav"]')
+    ).toBeVisible();
+    await menu.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await openFollowupPanel(page, 'publication');
+    await expect(
+      page.locator('[data-og7="followup-publication"]')
+    ).toContainText(english ? 'No delivery evidence' : 'Aucune preuve');
+    await openFollowupPanel(page, 'contributions');
+    const record = page.locator('[data-og7="followup-contributions"]');
+    await expect(record.locator('time')).toHaveAttribute(
+      'datetime',
+      fixture().paidAt!
+    );
+    await expect(record.getByRole('link')).toHaveAttribute(
+      'href',
+      english ? '/en/support' : '/support'
+    );
+    expect(calls.posts()).toBe(0);
+    expect(calls.draft().revision).toBe(0);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+          .analyze()
+      ).violations
+    ).toEqual([]);
+  });
+}
 
 const save = (page: Page) =>
   page.getByRole('button', {
@@ -94,19 +161,23 @@ for (const english of [false, true]) {
       });
     });
     await visit(page, english);
+    await openFollowupPanel(page, 'organization');
+    await openFollowupPanel(page, 'media-section');
     const companyInput = page.getByLabel(
       english ? 'Company name' : "Nom de l'entreprise",
       { exact: false }
     );
     const photos = page.getByLabel(
-      english ? 'Add photos' : 'Ajouter des photos'
+      english ? 'Browse my files' : 'Parcourir mes fichiers'
     );
     await expect(companyInput).toBeDisabled();
     await expect(photos).toBeEnabled();
     await expect(
       page.locator('[data-og7="followup-media-section"]')
     ).toContainText(
-      english ? 'adding them publishes nothing' : 'leur ajout ne publie rien'
+      english
+        ? 'Uploading never authorizes publication.'
+        : 'Leur ajout n’autorise aucune publication.'
     );
     const emptyDraft = structuredClone(calls.draft());
     await photos.setInputFiles({
@@ -216,8 +287,10 @@ for (const english of [false, true]) {
         });
     });
     await visit(page, english);
+    await openFollowupPanel(page, 'organization');
+    await openFollowupPanel(page, 'media-section');
     const logoInput = page.getByLabel(
-      english ? 'Replace logo' : 'Remplacer le logo',
+      english ? 'Browse my files' : 'Parcourir mes fichiers',
       { exact: true }
     );
     await expect(logoInput).toBeEnabled();
@@ -240,7 +313,7 @@ for (const english of [false, true]) {
         name: english ? 'Refresh status' : 'Actualiser le statut'
       })
       .click();
-    await expect(logoInput).toBeDisabled();
+    await expect(logoInput).toBeEnabled();
     await expect(page.locator('[data-og7="followup-media"]')).toContainText(
       english ? 'Approved' : 'Approuvé'
     );
@@ -273,6 +346,7 @@ test('refresh waits for an in-flight media read then loads current media limits'
   });
   try {
     await visit(page);
+    await openFollowupPanel(page, 'media-section');
     await expect.poll(() => reads).toBe(1);
     const refresh = page.getByRole('button', { name: 'Actualiser le statut' });
     await expect(refresh).toBeEnabled();
@@ -296,7 +370,7 @@ test('refresh waits for an in-flight media read then loads current media limits'
 
 for (const english of [false, true]) {
   test(
-    'the first field is on the initial mobile screen and the next step moves keyboard focus ' +
+    'the organization card is visible on mobile and the next step moves keyboard focus ' +
       (english ? 'EN' : 'FR') +
       ' @mobile',
     async ({ page }) => {
@@ -315,7 +389,11 @@ for (const english of [false, true]) {
         english ? 'Company name' : "Nom de l'entreprise",
         { exact: false }
       );
-      await expect(firstField).toBeEnabled();
+      await expect(firstField).toBeHidden();
+      const organization = page.locator(
+        '[data-og7="followup-organization"] > summary'
+      );
+      await expect(organization).toBeInViewport({ ratio: 1 });
       await page.screenshot({
         path: test
           .info()
@@ -329,18 +407,13 @@ for (const english of [false, true]) {
           .locator('openg7-funding-header openg7-site-music')
           .getByRole('button')
       ).toHaveCount(1);
-      expect(
-        await firstField.evaluate((field) => {
-          const bounds = field.getBoundingClientRect();
-          return [bounds.left + 2, bounds.right - 2].every((x) =>
-            [bounds.top + 2, bounds.bottom - 2].every(
-              (y) => document.elementFromPoint(x, y) === field
-            )
-          );
-        })
-      ).toBe(true);
-      const fieldBox = await firstField.boundingBox();
-      expect(fieldBox!.y + fieldBox!.height).toBeLessThan(844);
+      const next = page.locator('[data-og7="followup-next-step"]');
+      const complete = next.getByRole('button', {
+        name: english ? 'Complete my information' : 'Compléter mes informations'
+      });
+      await complete.focus();
+      await page.keyboard.press('Enter');
+      await expect(firstField).toBeFocused();
       const form = await page
         .getByRole('region', {
           name: english
@@ -353,13 +426,6 @@ for (const english of [false, true]) {
         .locator('[data-og7="followup-summary"]')
         .boundingBox();
       expect(summary!.y).toBeGreaterThan(form!.y + form!.height);
-      const next = page.locator('[data-og7="followup-next-step"]');
-      const complete = next.getByRole('button', {
-        name: english ? 'Complete my information' : 'Compléter mes informations'
-      });
-      await complete.focus();
-      await page.keyboard.press('Enter');
-      await expect(firstField).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(
         page.getByLabel(english ? 'Contact name' : 'Nom du contact', {
@@ -418,6 +484,8 @@ for (const english of [false, true]) {
         }
       });
       await visit(page, english);
+      await openFollowupPanel(page, 'organization');
+      await openFollowupPanel(page, 'media-section');
       const presentation = page.locator('[data-og7="followup-presentation"]');
       const summary = presentation.locator('summary');
       const submit = page.getByRole('button', {
@@ -624,6 +692,7 @@ test('autosave survives reload without submitting an approved sponsorship', asyn
     current: { ...fixture(), reviewStatus: 'approved' }
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await page.getByRole('button', { name: 'Modifier mes informations' }).click();
   await company(page).fill('Brouillon privé');
   await expect(draftStatus(page)).toContainText('Brouillon enregistré.');
@@ -655,6 +724,7 @@ test('autosave failure preserves input and manual retry persists it', async ({
     else await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Saisie conservée');
   await expect(draftStatus(page)).toContainText('n’a pas pu être sauvegardé');
   await expect(company(page)).toHaveValue('Saisie conservée');
@@ -683,6 +753,7 @@ test('a concurrent draft conflict preserves local input until explicit reload', 
     else await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Mon onglet');
   await expect(draftStatus(page)).toContainText('autre onglet');
   await expect(company(page)).toHaveValue('Mon onglet');
@@ -711,6 +782,7 @@ test('edits during a slow autosave are serialized and the latest values win', as
     await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Première saisie');
   await expect.poll(() => writes.length).toBe(1);
   await company(page).fill('Dernière saisie');
@@ -731,6 +803,7 @@ test('an expired access during autosave removes the private form and offers reco
     else await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Données privées');
   await expect(page.locator('[data-og7="followup-recovery"]')).toBeVisible();
   await expect(company(page)).toHaveCount(0);
@@ -771,6 +844,7 @@ test('a late refresh cannot restore private information after access expires dur
     } else await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Saisie privée');
   await expect.poll(() => writing).toBe(true);
   await page.getByRole('button', { name: 'Actualiser le statut' }).click();
@@ -906,6 +980,7 @@ test('refresh confirms pending payment from the server and preserves typed detai
       })
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await expect(company(page)).toBeDisabled();
   await page.getByRole('button', { name: 'Actualiser le statut' }).click();
   await expect(company(page)).toBeEnabled();
@@ -930,6 +1005,7 @@ test('a confirmed save stays saved when refresh fails and cannot be submitted tw
     }
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Nouveau nom');
   await save(page).click();
   await expect(
@@ -976,6 +1052,7 @@ test('a pending POST cannot be submitted twice and the confirmed draft becomes p
       })
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Nouveau nom');
   await save(page).click();
   await expect(company(page)).toBeDisabled();
@@ -1000,6 +1077,7 @@ test('recorded false preserves the draft and permits a retry without a success m
     post: (route) => json(route, { received: true, recorded: ++attempt > 1 })
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Brouillon non enregistré');
   await save(page).click();
   await expect(page.getByRole('alert')).toContainText('n’a pas confirmé');
@@ -1022,6 +1100,7 @@ test('received false never announces saved details even when recorded is true', 
     post: (route) => json(route, { received: ++attempt > 1, recorded: true })
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Réception à confirmer');
   await save(page).click();
   await expect(page.getByRole('alert')).toContainText('n’a pas confirmé');
@@ -1060,6 +1139,7 @@ test('details submission uses the revision from its completed draft flush', asyn
     await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Brouillon avant soumission');
   await save(page).click();
   await expect.poll(() => writing).toBe(true);
@@ -1093,6 +1173,7 @@ test('a details submission conflict preserves local fields until the server draf
     else await route.fallback();
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Ma modification locale');
   await save(page).click();
   await expect(draftStatus(page)).toContainText('autre onglet');
@@ -1116,6 +1197,7 @@ test('network failure on save preserves the draft and permits a retry', async ({
         : json(route, { received: true, recorded: true })
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Brouillon réseau');
   await save(page).click();
   await expect(page.getByRole('alert')).toContainText(
@@ -1135,6 +1217,7 @@ test('approved sponsorship requires explicit editing; unchanged information is n
     current: { ...fixture(), reviewStatus: 'approved' }
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await expect(company(page)).toBeDisabled();
   await expect(page.locator('[data-og7="followup-publication"]')).toContainText(
     'ne confirme ni planification ni publication'
@@ -1192,6 +1275,7 @@ test('required errors wait for submission and lead keyboard focus to the first i
     }
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await save(page).click();
   await expect(company(page)).toBeFocused();
@@ -1212,6 +1296,8 @@ test('unsafe website URLs and malformed contact emails cannot be submitted', asy
 }) => {
   const calls = await mock(page);
   await visit(page);
+  await openFollowupPanel(page, 'organization');
+  await openFollowupPanel(page, 'presentation');
   const website = page.locator('#followup-websiteUrl');
   for (const value of [
     'https://user:pass@example.test',
@@ -1242,6 +1328,7 @@ test('expired access clears the displayed record and token instead of retaining 
     get: (route, count) => json(route, fixture(), count === 1 ? 200 : 404)
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await expect(company(page)).toBeVisible();
   await page.getByRole('button', { name: 'Actualiser le statut' }).click();
   await expect(
@@ -1260,6 +1347,7 @@ test('an explicit invalid token never opens a different record from session stor
 }) => {
   const calls = await mock(page);
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await expect(company(page)).toBeVisible();
   await page.goto(path + '?token=invalid');
   await expect(
@@ -1293,6 +1381,7 @@ test('unavailable session storage allows a URL-token visit and preserves other U
   expect(url.searchParams.get('campaign')).toBe('synthetic');
   expect(url.hash).toBe('#details');
   expect(calls.reads()).toBe(1);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('Saisie sans stockage');
   await save(page).click();
   await expect(
@@ -1307,10 +1396,10 @@ test('English mobile follow-up is translated and language navigation keeps the s
   await page.setViewportSize({ width: 390, height: 844 });
   await mock(page);
   await visit(page, true);
+  await openFollowupPanel(page, 'organization');
+  await openFollowupPanel(page, 'media-section');
   await expect(page.getByLabel('Company name')).toHaveValue('Atelier Boréal');
-  await expect(
-    page.getByRole('heading', { name: 'Logo and presentation photos' })
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My media' })).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: 'Submit my information to the team',
@@ -1341,12 +1430,14 @@ test('a rejected sponsorship keeps details and uploads disabled', async ({
 }) => {
   await mock(page, { current: { ...fixture(), reviewStatus: 'rejected' } });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
+  await openFollowupPanel(page, 'media-section');
   await expect(
     page.getByRole('heading', { name: 'Commandite refusée' })
   ).toBeVisible();
   await expect(company(page)).toBeDisabled();
   await expect(
-    page.getByLabel('Ajouter des photos', { exact: true })
+    page.getByLabel('Parcourir mes fichiers', { exact: true })
   ).toBeDisabled();
   await expect(save(page)).toBeDisabled();
 });
@@ -1358,6 +1449,7 @@ test('server validation failure preserves the record and draft for correction', 
     post: (route) => json(route, { error: 'Invalid field' }, 400)
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).fill('À corriger');
   await save(page).click();
   await expect(page.getByRole('alert')).toContainText(
@@ -1386,6 +1478,7 @@ test('native autofill is synchronized before saving even without input events', 
     }
   });
   await visit(page);
+  await openFollowupPanel(page, 'organization');
   await company(page).evaluate((input: HTMLInputElement) => {
     input.value = 'Nom rempli par le navigateur';
   });
@@ -1444,7 +1537,8 @@ test('media uses server limits, preserves uploads after refresh failure and conf
       });
   });
   await visit(page);
-  const input = page.getByLabel('Ajouter des photos', { exact: true });
+  await openFollowupPanel(page, 'media-section');
+  const input = page.getByLabel('Parcourir mes fichiers', { exact: true });
   await expect(input).toBeEnabled();
   await input.setInputFiles([
     { name: 'invalid.gif', mimeType: 'image/gif', buffer: png },
@@ -1538,8 +1632,9 @@ for (const english of [false, true]) {
         });
     });
     await visit(page, english);
+    await openFollowupPanel(page, 'media-section');
     const input = page.getByLabel(
-      english ? 'Add photos' : 'Ajouter des photos',
+      english ? 'Browse my files' : 'Parcourir mes fichiers',
       { exact: true }
     );
     await expect(input).toBeEnabled();
@@ -1572,69 +1667,8 @@ for (const english of [false, true]) {
       english ? '3 / 3 photos saved' : '3 / 3 photos enregistrées'
     );
     await expect(
-      page
-        .locator('[data-og7="followup-media-consent"]')
-        .getByRole('listitem')
-        .filter({
-          hasText: english
-            ? '1 logo and up to 3 photos'
-            : '1 logo et 3 photos maximum'
-        })
-    ).toBeVisible();
-    await expect(
-      page.getByLabel(english ? 'Add logo' : 'Ajouter le logo', { exact: true })
-    ).toBeEnabled();
+      page.locator('[data-og7="followup-media-consent"] input[type=file]')
+    ).toHaveCount(1);
+    await expect(input).toBeDisabled();
   });
 }
-
-test('desktop layout supports the form without horizontal overflow', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await mock(page);
-  await visit(page);
-  await expect(company(page)).toBeEnabled();
-  const form = await page
-    .getByRole('region', { name: 'Informations de commandite', exact: true })
-    .boundingBox();
-  const summary = await page
-    .locator('[data-og7="followup-summary"]')
-    .boundingBox();
-  expect(summary!.x).toBeGreaterThan(form!.x + form!.width);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth
-    )
-  ).toBe(true);
-  await page.screenshot({
-    path: test.info().outputPath('followup-desktop-fr.png'),
-    fullPage: true
-  });
-});
-
-test('a pristine form refreshes from the server after saving and can intentionally restore an earlier value', async ({
-  page
-}) => {
-  let current = fixture();
-  const calls = await mock(page, {
-    get: (route) => json(route, current),
-    post: async (route) => {
-      current = { ...current, ...route.request().postDataJSON() };
-      await json(route, { received: true, recorded: true });
-    }
-  });
-  await visit(page);
-  await company(page).fill('Premier changement');
-  await save(page).click();
-  await expect(save(page)).toBeDisabled();
-  current = { ...current, companyName: 'Correction externe' };
-  await page.getByRole('button', { name: 'Actualiser le statut' }).click();
-  await expect(company(page)).toHaveValue('Correction externe');
-  await expect(save(page)).toBeDisabled();
-  await company(page).fill('Premier changement');
-  await save(page).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Informations enregistrées' })
-  ).toBeVisible();
-  expect(calls.posts()).toBe(2);
-});

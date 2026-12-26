@@ -1,45 +1,46 @@
 <section
-  class="followup-form-panel state-card"
-  aria-labelledby="followup-form-title"
+  class="followup-form-panel"
+  [attr.aria-label]="'funding.followup.form.title' | translate"
 >
-  <header>
-    <h2 id="followup-form-title">
-      {{ 'funding.followup.form.title' | translate }}
-    </h2>
-    <p>{{ 'funding.followup.form.privacy' | translate }}</p>
-  </header>
-  @if (correctionAllowed()) {
-    <p class="notice-panel" role="status">
-      {{ 'funding.moderation.correctionActive' | translate }}
-    </p>
-  }
-  <p *ngIf="!allowed()" class="notice-panel">
-    {{ 'funding.followup.form.unavailable' | translate }}
-  </p>
+  @let textOpen = organizationExpanded() || presentationExpanded();
   <div
-    *ngIf="followup().reviewStatus === 'approved' && allowed()"
-    class="notice-panel"
+    [hidden]="
+      !textOpen && !draftBlocked() && !correctionAllowed() && !changed()
+    "
   >
-    <p>{{ 'funding.followup.form.editWarning' | translate }}</p>
-    <button
-      *ngIf="!editing()"
-      type="button"
-      [disabled]="busy() || draftBlocked()"
-      (click)="beginEditing()"
+    @if (correctionAllowed()) {
+      <p class="notice-panel" role="status">
+        {{ 'funding.moderation.correctionActive' | translate }}
+      </p>
+    }
+    <p *ngIf="!allowed()" class="notice-panel">
+      {{ 'funding.followup.form.unavailable' | translate }}
+    </p>
+    <div
+      *ngIf="followup().reviewStatus === 'approved' && allowed()"
+      class="notice-panel"
     >
-      {{ 'funding.followup.form.edit' | translate }}
-    </button>
-    <button
-      *ngIf="editing()"
-      type="button"
-      [disabled]="busy() || draftBlocked() || mediaBusy()"
-      (click)="cancelEditing()"
-    >
-      {{ 'funding.followup.form.cancel' | translate }}
-    </button>
-  </div>
-  <div *ngIf="!readOnly() || draftBlocked()">
-    <ng-content select="[followup-draft-status]" />
+      <p>{{ 'funding.followup.form.editWarning' | translate }}</p>
+      <button
+        *ngIf="!editing()"
+        type="button"
+        [disabled]="busy() || draftBlocked()"
+        (click)="beginEditing()"
+      >
+        {{ 'funding.followup.form.edit' | translate }}
+      </button>
+      <button
+        *ngIf="editing()"
+        type="button"
+        [disabled]="busy() || draftBlocked() || mediaBusy()"
+        (click)="cancelEditing()"
+      >
+        {{ 'funding.followup.form.cancel' | translate }}
+      </button>
+    </div>
+    <div *ngIf="!readOnly() || draftBlocked()">
+      <ng-content select="[followup-draft-status]" />
+    </div>
   </div>
   <form [formGroup]="sponsorshipForm" (ngSubmit)="submit()" novalidate>
     <fieldset [disabled]="busy() || draftBlocked() || readOnly()">
@@ -106,26 +107,75 @@
           >
         </label>
       </ng-template>
-      <fieldset class="coordinates-group" data-og7="followup-coordinates">
-        <legend>
-          {{ 'funding.followup.journey.coordinates' | translate }}
-        </legend>
-        <div class="form-grid">
-          <ng-container *ngFor="let field of coordinateFields">
-            <ng-container
-              *ngTemplateOutlet="followupField; context: { $implicit: field }"
-            />
-          </ng-container>
-        </div>
-      </fieldset>
       <details
-        class="presentation-details"
+        #organization
+        class="space-card"
+        data-og7="followup-organization"
+        [class.received-card]="followup().detailsSubmitted || savedDetails()"
+        [open]="organizationExpanded()"
+        (toggle)="organizationExpanded.set(organization.open)"
+      >
+        <summary class="card-heading">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 21h18M5 21V3h11v18m0-14h3v14M9 7h3m-3 4h3m-3 4h3m-2 6v-3"
+            />
+          </svg>
+          <span
+            ><strong>{{
+              'funding.followup.journey.organization' | translate
+            }}</strong
+            ><span>
+              @if (changed() && !correctionAllowed()) {
+                {{ 'funding.followup.journey.draftHint' | translate }}
+              } @else if (followup().detailsSubmitted || savedDetails()) {
+                <span class="received">
+                  @if (sponsorshipForm.controls.companyName.value; as name) {
+                    {{ name }} ·
+                  }
+                  {{ 'funding.followup.steps.received' | translate }}</span
+                >
+              } @else {
+                {{ 'funding.followup.journey.coordinatesHint' | translate }}
+              }
+            </span></span
+          >
+        </summary>
+        <fieldset class="coordinates-group" data-og7="followup-coordinates">
+          <legend>
+            {{ 'funding.followup.journey.coordinates' | translate }}
+          </legend>
+          <div class="form-grid">
+            <ng-container *ngFor="let field of coordinateFields">
+              <ng-container
+                *ngTemplateOutlet="followupField; context: { $implicit: field }"
+              />
+            </ng-container>
+          </div>
+        </fieldset>
+      </details>
+      <details
+        #presentation
+        class="space-card presentation-details"
         data-og7="followup-presentation"
         [open]="presentationExpanded()"
-        (toggle)="togglePresentation($event)"
+        (toggle)="presentationExpanded.set(presentation.open)"
       >
-        <summary>
-          {{ 'funding.followup.journey.presentation' | translate }}
+        <summary class="card-heading">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4" />
+          </svg>
+          <span
+            ><strong>{{
+              'funding.followup.journey.presentationCard' | translate
+            }}</strong
+            ><span>{{
+              (followup().websiteUrl || followup().message || followup().logoUrl
+                ? 'funding.followup.journey.presentationSaved'
+                : 'funding.followup.journey.presentationHint'
+              ) | translate
+            }}</span></span
+          >
         </summary>
         <p class="submission-help">
           {{ 'funding.followup.journey.presentationHelp' | translate }}
@@ -181,51 +231,94 @@
         ) | translate
       }}
     </p>
-    <p id="followup-submit-help" *ngIf="!readOnly()" class="submission-help">
-      {{ 'funding.followup.draft.explanation' | translate }}
-    </p>
-    <div class="toolbar">
-      <button
-        *ngIf="
-          allowed() &&
-          !readOnly() &&
-          followup().reviewStatus !== 'approved' &&
-          (restoredDraft()?.data || changed())
-        "
-        type="button"
-        class="secondary-button"
-        [disabled]="busy() || draftBlocked()"
-        (click)="discardDraft.emit()"
-      >
-        {{ 'funding.followup.draft.discard' | translate }}
-      </button>
-      <button
-        type="submit"
-        [disabled]="!canSubmit()"
-        [attr.aria-describedby]="!readOnly() ? 'followup-submit-help' : null"
-      >
-        {{
-          (busy()
-            ? 'funding.followup.form.saving'
-            : 'funding.followup.form.save'
-          ) | translate
-        }}
-      </button>
-      <span
-        *ngIf="
-          allowed() && !readOnly() && followup().detailsSubmitted && !changed()
-        "
-        >{{ 'funding.followup.form.unchanged' | translate }}</span
-      >
+    <div [hidden]="!textOpen">
+      <p id="followup-submit-help" *ngIf="!readOnly()" class="submission-help">
+        {{ 'funding.followup.journey.shared' | translate }}
+        {{ 'funding.followup.draft.explanation' | translate }}
+      </p>
+      <div class="toolbar">
+        <button
+          *ngIf="
+            allowed() &&
+            !readOnly() &&
+            followup().reviewStatus !== 'approved' &&
+            (restoredDraft()?.data || changed())
+          "
+          type="button"
+          class="secondary-button"
+          [disabled]="busy() || draftBlocked()"
+          (click)="discardDraft.emit()"
+        >
+          {{ 'funding.followup.draft.discard' | translate }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="!canSubmit()"
+          [attr.aria-describedby]="!readOnly() ? 'followup-submit-help' : null"
+        >
+          {{
+            (busy()
+              ? 'funding.followup.form.saving'
+              : 'funding.followup.form.save'
+            ) | translate
+          }}
+        </button>
+        <span
+          *ngIf="
+            allowed() &&
+            !readOnly() &&
+            followup().detailsSubmitted &&
+            !changed()
+          "
+          >{{ 'funding.followup.form.unchanged' | translate }}</span
+        >
+      </div>
     </div>
     <p *ngIf="saveState() === 'saved'" class="state-success" role="status">
       {{ 'funding.followup.form.saved' | translate }}
     </p>
   </form>
-  <div class="followup-media-section" data-og7="followup-media-section">
-    <p class="submission-help">
-      {{ 'funding.followup.journey.mediaSeparate' | translate }}
-    </p>
+  <details
+    class="space-card followup-media-section"
+    data-og7="followup-media-section"
+    [open]="mediaConsentRequested()"
+  >
+    <summary class="card-heading">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="16" cy="9" r="2" />
+        <path d="m3 17 6-6 5 5 3-3 4 4" />
+      </svg>
+      <span
+        ><strong>{{ 'funding.followup.journey.media' | translate }}</strong
+        ><span
+          >{{
+            (media()?.loadError()
+              ? 'funding.followup.journey.mediaError'
+              : rejectedMedia()
+                ? 'funding.followup.media.review.rejected'
+                : 'funding.followup.journey.mediaHint'
+            ) | translate
+          }}
+          @if (thumbnails().length) {
+            <span class="thumbnails">
+              @for (src of thumbnails(); track src) {
+                <img [src]="src" alt="" />
+              }
+            </span>
+          }</span
+      ></span>
+    </summary>
+    @if (rejectedMedia()) {
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="reviewRequested.emit()"
+      >
+        {{ 'funding.followup.journey.mediaReview' | translate }}
+      </button>
+    }
+
     <openg7-sponsorship-followup-media
       [token]="token()"
       [refreshKey]="refreshKey()"
@@ -234,5 +327,5 @@
       [uploadDisabledMessage]="mediaDisabledMessage()"
       (busyChange)="mediaBusy.set($event)"
     />
-  </div>
+  </details>
 </section>

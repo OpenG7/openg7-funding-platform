@@ -16,6 +16,24 @@ modifications sont conservés dans un historique immuable, avec acteur et requê
 L’administration présente les autorisations en lecture seule, sans saisie de preuve
 ni formulaire de règles communes, d’exceptions ou d’héritage.
 
+## Organisation après dépôt
+
+Le dépôt multiple envoie des photos privées après acceptation, par groupes de
+trois transferts simultanés au maximum. Les limites viennent du serveur
+(3 Mo par fichier, 100 photos et un logo par défaut). Désigner le logo libère
+une place de photo. La correction passe par la demande existante avec
+l’identifiant du média dans le message, sans en faire une photo préférée.
+
+Le nouveau POST privé `/sponsorship-followup/media/organize` reçoit
+`SponsorMediaOrganizationRequest` (action `description` ou `logo`, version,
+identifiants de média et de requête, confirmation et jeton).
+Seuls les fichiers du commanditaire encore en attente et sans retrait sont
+modifiables. La désignation ne remplace aucun logo et exclut la photo préférée.
+Le WebP déjà contrôlé est conservé avec les mêmes droits et la même preuve.
+Le reçu et l’audit sont transactionnels. En cas de réponse incertaine, rejouer
+la même requête. Déployer le support API avant le Web. Les anciens clients
+peuvent toujours fournir leur catégorie au téléversement.
+
 ## Conditions d’utilisation et preuve automatique
 
 Le suivi commanditaire propose les fichiers avant leur envoi. Le commanditaire

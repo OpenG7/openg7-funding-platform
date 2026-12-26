@@ -4,6 +4,7 @@ import type {
   SponsorshipModerationResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { expect, test } from './support/test.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
 import { registerPrivateMediaUsageTests } from './sponsor-media-usage.ui.js';
@@ -95,8 +96,9 @@ test('@mobile keeps a failed photo preview visible until it is removed', async (
   await page.goto(
     '/fonds-des-batisseurs/suivi-commandite?token=e2e-photo-feedback-fixture-local-only-000000'
   );
+  await openFollowupPanel(page, 'media-section');
 
-  const photoInput = page.getByLabel('Ajouter des photos');
+  const photoInput = page.getByLabel('Parcourir mes fichiers');
   await expect(photoInput).toBeEnabled();
   await photoInput.setInputFiles({
     name: 'presentation.png',
@@ -237,7 +239,8 @@ test('selected files and consent survive refresh when upload permission becomes 
   await page.goto(
     '/fonds-des-batisseurs/suivi-commandite?token=e2e-media-permission-fixture-local-only-000001'
   );
-  const input = page.getByLabel('Ajouter des photos');
+  await openFollowupPanel(page, 'media-section');
+  const input = page.getByLabel('Parcourir mes fichiers');
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'presentation.png',
@@ -298,7 +301,8 @@ test('selected logo and consent survive refresh when the existing logo becomes a
   await page.goto(
     '/fonds-des-batisseurs/suivi-commandite?token=e2e-logo-approval-fixture-local-only-0000001'
   );
-  const input = page.getByLabel('Remplacer le logo');
+  await openFollowupPanel(page, 'media-section');
+  const input = page.getByLabel('Parcourir mes fichiers');
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'replacement-logo.png',
@@ -317,16 +321,11 @@ test('selected logo and consent survive refresh when the existing logo becomes a
   await page
     .getByRole('button', { name: 'Actualiser le statut', exact: true })
     .click();
-  await expect(
-    page.getByText('Le logo approuvé doit être remplacé par l’administrateur.')
-  ).toBeVisible();
-  await expect(
-    page.locator('[data-og7="followup-media-consent"]')
-  ).toHaveAttribute('aria-busy', 'false');
-  await expect(page.getByLabel('Ajouter des photos')).toBeEnabled();
-  await expect(input).toBeDisabled();
-  await expect(send).toBeDisabled();
-  await send.dispatchEvent('click');
+  await expect(page.locator('[data-og7="followup-media"]')).toContainText(
+    'Approuvé'
+  );
+  await expect(input).toBeEnabled();
+  await expect(send).toBeEnabled();
   await expect(selection).toContainText('replacement-logo.png');
   await expect(acceptance).toBeChecked();
   await expect(page.locator('[data-og7="media-upload-attempt"]')).toHaveCount(
@@ -345,8 +344,9 @@ for (const english of [false, true])
         (english ? '/en' : '') +
           '/fonds-des-batisseurs/suivi-commandite?token=e2e-confirmed-media-fixture-local-only-000001'
       );
+      await openFollowupPanel(page, 'media-section');
       const input = page.getByLabel(
-        english ? 'Add photos' : 'Ajouter des photos'
+        english ? 'Browse my files' : 'Parcourir mes fichiers'
       );
       await expect(input).toBeEnabled();
       await input.setInputFiles([
@@ -393,7 +393,8 @@ test('uploaded attempt requires explicit deletion confirmation and sends the sav
   const { state, uploaded } = await mockConfirmedUpload(page);
   const token = 'e2e-delete-media-fixture-local-only-0000000001';
   await page.goto('/fonds-des-batisseurs/suivi-commandite?token=' + token);
-  const input = page.getByLabel('Ajouter des photos');
+  await openFollowupPanel(page, 'media-section');
+  const input = page.getByLabel('Parcourir mes fichiers');
   await expect(input).toBeEnabled();
   await input.setInputFiles({
     name: 'presentation.png',

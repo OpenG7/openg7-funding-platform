@@ -11,6 +11,7 @@ import type {
   FundTransparencyPublicResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
 import {
   buildPaymentIntentSucceededEvent,
@@ -117,6 +118,7 @@ for (const amounts of [[20000, 30000], [50000]]) {
       await page
         .getByRole('button', { name: 'Confirmer le paiement simulé' })
         .click();
+      await openFollowupPanel(page, 'organization');
       await expect(page.locator('#followup-companyName')).toBeVisible();
       const registration = await request.post(
         stub + '/__test__/payment-intents',

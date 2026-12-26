@@ -6,6 +6,7 @@ import type {
   ContributionActivityResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './acceptance-followup-presentation.js';
 import { acceptDisplayedSponsorshipOffer } from './acceptance-offer.js';
 import { approveAcceptanceSponsorshipDossier } from './acceptance-sponsorship-dossier.js';
 import { adminSessionHeaders } from './admin-auth.js';
@@ -53,6 +54,7 @@ export async function createAcceptanceCollectivePartner(
     await company
       .getByRole('button', { name: 'Confirmer le paiement simulé' })
       .click();
+    await openFollowupPanel(company, 'organization');
     await expect(company.locator('#followup-companyName')).toBeVisible();
     await company.locator('#followup-companyName').fill(name);
     await company

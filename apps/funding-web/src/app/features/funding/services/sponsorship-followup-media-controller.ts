@@ -82,7 +82,7 @@ export class SponsorshipFollowupMediaController {
   readonly previews = signal<Record<string, string>>({});
   readonly limits = signal<SponsorMediaLimits>({
     maxUploadBytes: 3 * 1024 * 1024,
-    maxSupportingImages: 3,
+    maxSupportingImages: 100,
     acceptedMimeTypes: ['image/jpeg', 'image/png', 'image/webp']
   });
   readonly busy = signal(false);
@@ -143,7 +143,8 @@ export class SponsorshipFollowupMediaController {
     kind: SponsorMediaKind,
     files: readonly File[],
     usage: SponsorMediaUsageRights,
-    termsAcceptance: SponsorMediaTermsAcceptance
+    termsAcceptance: SponsorMediaTermsAcceptance,
+    concurrency = 1
   ): Promise<void> {
     if (this.disposed) return;
     const scope = this.scope();
@@ -186,94 +187,119 @@ export class SponsorshipFollowupMediaController {
     let accepted = 0;
     let failed = 0;
     try {
-      for (const [index, file] of files.entries()) {
-        if (!this.isCurrent(scope)) return;
-        const attempt = attempts[index]!;
-        const validation = getSponsorMediaFileValidationFeedback(
-          file,
-          this.limits()
-        );
-        const failure =
-          validation ??
-          (accepted >= available
-            ? {
+      // Reserve quota before awaiting I/O. Uncertain receipts pause unstarted files.
+      let next = 0,
+        inFlight = 0,
+        paused = false;
+      const worker = async () => {
+        while (
+          next < files.length &&
+          !paused &&
+          accepted + inFlight < available
+        ) {
+          const index = next++,
+            file = files[index]!;
+          inFlight++;
+          if (!this.isCurrent(scope)) return;
+          const attempt = attempts[index]!;
+          const failure = getSponsorMediaFileValidationFeedback(
+            file,
+            this.limits()
+          );
+          if (failure) {
+            failed++;
+            this.updateAttempt(attempt.id, {
+              status: 'failed',
+              feedback: failure
+            });
+            inFlight--;
+            continue;
+          }
+          const previewUrl = await this.loadAttemptPreview(attempt.id, file);
+          if (!this.isCurrent(scope)) return;
+          this.updateAttempt(attempt.id, {
+            status: 'uploading',
+            previewUrl,
+            feedback: { key: 'uploading' }
+          });
+          try {
+            const payload: PendingUpload = {
+              token: scope.token,
+              kind,
+              file,
+              altText: this.altText(),
+              usage: structuredClone(capturedUsage),
+              termsAcceptance: structuredClone(capturedAcceptance),
+              requestId: globalThis.crypto.randomUUID()
+            };
+            this.pendingUploads.set(attempt.id, payload);
+            const result = await this.sendUpload(payload);
+            if (!this.isCurrent(scope)) return;
+            accepted++;
+            uploaded.push(attempt.id);
+            this.pendingUploads.delete(attempt.id);
+            this.updateAttempt(attempt.id, {
+              status: 'uploaded',
+              asset: result.asset,
+              feedback: { key: 'uploaded' }
+            });
+          } catch (error) {
+            if (!this.isCurrent(scope)) return;
+            failed++;
+            const feedback = getSponsorMediaUploadFailureFeedback(
+              error,
+              this.limits()
+            );
+            if (
+              (error instanceof SponsorMediaUploadError &&
+                error.status >= 400 &&
+                error.status < 500 &&
+                error.status !== 408) ||
+              feedback.key !== 'uploadError'
+            ) {
+              this.pendingUploads.delete(attempt.id);
+              this.updateAttempt(attempt.id, { status: 'failed', feedback });
+            } else {
+              const recovered = await this.reconcileUpload(attempt.id, scope);
+              if (!this.isCurrent(scope)) return;
+              if (recovered) {
+                failed--;
+                accepted++;
+                uploaded.push(attempt.id);
+              } else {
+                paused = true;
+              }
+            }
+          } finally {
+            inFlight--;
+          }
+        }
+      };
+      await Promise.all(
+        Array.from(
+          {
+            length: Math.min(
+              files.length,
+              Math.max(1, Math.min(3, concurrency))
+            )
+          },
+          worker
+        )
+      );
+      if (!this.isCurrent(scope)) return;
+      for (const remaining of attempts.slice(next)) {
+        this.updateAttempt(remaining.id, {
+          status: 'failed',
+          feedback: paused
+            ? { key: 'uploadPaused' }
+            : {
                 key: 'limit',
                 params: {
                   count: kind === 'logo' ? 1 : this.limits().maxSupportingImages
                 }
               }
-            : null);
-        if (failure) {
-          failed++;
-          this.updateAttempt(attempt.id, {
-            status: 'failed',
-            feedback: failure
-          });
-          continue;
-        }
-        const previewUrl = await this.loadAttemptPreview(attempt.id, file);
-        if (!this.isCurrent(scope)) return;
-        this.updateAttempt(attempt.id, {
-          status: 'uploading',
-          previewUrl,
-          feedback: { key: 'uploading' }
         });
-        try {
-          const payload: PendingUpload = {
-            token: scope.token,
-            kind,
-            file,
-            altText: this.altText(),
-            usage: structuredClone(capturedUsage),
-            termsAcceptance: structuredClone(capturedAcceptance),
-            requestId: globalThis.crypto.randomUUID()
-          };
-          this.pendingUploads.set(attempt.id, payload);
-          const result = await this.sendUpload(payload);
-          if (!this.isCurrent(scope)) return;
-          accepted++;
-          uploaded.push(attempt.id);
-          this.pendingUploads.delete(attempt.id);
-          this.updateAttempt(attempt.id, {
-            status: 'uploaded',
-            asset: result.asset,
-            feedback: { key: 'uploaded' }
-          });
-        } catch (error) {
-          if (!this.isCurrent(scope)) return;
-          failed++;
-          const feedback = getSponsorMediaUploadFailureFeedback(
-            error,
-            this.limits()
-          );
-          if (
-            (error instanceof SponsorMediaUploadError &&
-              error.status >= 400 &&
-              error.status < 500 &&
-              error.status !== 408) ||
-            feedback.key !== 'uploadError'
-          ) {
-            this.pendingUploads.delete(attempt.id);
-            this.updateAttempt(attempt.id, { status: 'failed', feedback });
-          } else {
-            const recovered = await this.reconcileUpload(attempt.id, scope);
-            if (!this.isCurrent(scope)) return;
-            if (recovered) {
-              failed--;
-              accepted++;
-              uploaded.push(attempt.id);
-            } else {
-              // Stop this selection until the receipt is known; do not create new requests.
-              for (const remaining of attempts.slice(index + 1))
-                this.updateAttempt(remaining.id, {
-                  status: 'failed',
-                  feedback: { key: 'uploadPaused' }
-                });
-              failed += attempts.length - index - 1;
-              break;
-            }
-          }
-        }
+        failed++;
       }
       if (uploaded.length && (await this.loadMedia(scope))) {
         this.removeAttempts(uploaded);

@@ -16,7 +16,10 @@ import type {
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { completeModeration } from './support/moderation.js';
 import { signInAsAdmin, adminSessionHeaders } from './support/admin-auth.js';
 import { runAcceptanceReviewReminder } from './support/acceptance-review-reminder.js';
@@ -252,6 +255,7 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
       await company
         .getByRole('button', { name: 'Confirmer le paiement simulé' })
         .click();
+      await openFollowupPanel(company, 'organization');
       await expect(company.locator('#followup-companyName')).toBeVisible();
       id = (await sponsor()).id;
       originalInvoice = await invoiceSnapshot();
@@ -498,19 +502,14 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
       );
       await expect(company).not.toHaveURL(/token=/);
       await openFollowupPresentation(company);
+      await openFollowupPanel(company, 'media-section');
       await company.locator('#followup-message').fill(privateNote);
       const buffer = await sharp({
         create: { width: 800, height: 600, channels: 3, background: '#28556e' }
       })
         .png()
         .toBuffer();
-      await company
-        .getByRole('textbox', {
-          name: 'Description des images à téléverser',
-          exact: true
-        })
-        .fill('Présentation synthétique du dossier.');
-      const photoUpload = company.getByLabel('Ajouter des photos');
+      const photoUpload = company.getByLabel('Parcourir mes fichiers');
       await expect(photoUpload).toBeEnabled();
       const uploaded = company.waitForResponse(
         (response) =>
@@ -522,7 +521,11 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
         mimeType: 'image/png',
         buffer
       });
-      await confirmAcceptanceMediaUsage(company);
+      await confirmAcceptanceMediaUsage(company, {
+        description: 'Présentation synthétique du dossier.',
+        filename: 'presentation.png',
+        logo: false
+      });
       const uploadResponse = await uploaded;
       expect(uploadResponse.ok(), await uploadResponse.text()).toBe(true);
       await expect(

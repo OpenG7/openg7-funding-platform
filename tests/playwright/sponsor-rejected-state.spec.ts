@@ -3,6 +3,7 @@ import type {
   SponsorshipFollowupResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { rejectAcceptanceSponsorship } from './support/acceptance-oidc-moderation.js';
 import { expect, test } from './support/test.js';
 import { SPONSORSHIP_FIXTURES } from './fixtures/e2e-fixtures.mjs';
@@ -65,6 +66,7 @@ test.describe('Sponsor side rejected state validation', () => {
       })
     ).toBeVisible();
 
+    await openFollowupPanel(page, 'organization');
     // Verify the details form is not available (rejected sponsorships don't allow details submission)
     await expect(
       page.getByRole('button', {
@@ -112,6 +114,7 @@ test.describe('Sponsor side rejected state validation', () => {
       })
     ).toBeVisible();
 
+    await openFollowupPanel(page, 'organization');
     // Verify the details form is not available (rejected sponsorships don't allow details submission)
     await expect(
       page.getByRole('button', {

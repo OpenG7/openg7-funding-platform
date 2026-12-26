@@ -18,10 +18,10 @@ import {
   afterRenderEffect,
   viewChild
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import type {
   SponsorMediaAsset,
-  SponsorMediaKind,
   SponsorMediaTermsAcceptance
 } from '@openg7/funding-core';
 
@@ -37,7 +37,12 @@ import {
 @Component({
   selector: 'openg7-sponsorship-followup-media',
   standalone: true,
-  imports: [CommonModule, TranslatePipe, SponsorMediaUsageEditorComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    TranslatePipe,
+    SponsorMediaUsageEditorComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sponsorship-followup-media.component.html',
   styleUrls: [
@@ -61,7 +66,6 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   >(null);
   readonly uploadAcceptance = signal<SponsorMediaTermsAcceptance | null>(null);
   readonly selectedUpload = signal<{
-    kind: SponsorMediaKind;
     files: readonly File[];
   } | null>(null);
   private readonly controller = new SponsorshipFollowupMediaController({
@@ -113,7 +117,7 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
   readonly loadError = this.controller.loadError;
   readonly loaded = this.controller.loaded;
   readonly message = this.controller.message;
-  readonly altText = this.controller.altText;
+
   readonly hasActiveLogo = this.controller.hasActiveLogo;
   readonly hasApprovedLogo = this.controller.hasApprovedLogo;
   readonly photoCount = this.controller.photoCount;
@@ -172,16 +176,37 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
     return this.controller.refresh();
   }
 
-  selectMedia(kind: SponsorMediaKind, event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []);
-    input.value = '';
-    if (!files.length || this.busy() || this.hasUnresolvedUpload()) return;
-    this.uploadUsage.set(null);
-    this.uploadAcceptance.set(null);
-    this.selectedUpload.set({ kind, files });
+  readonly dragging = signal(false);
+  readonly disabled = computed(
+    () =>
+      !this.canUploadMedia() ||
+      this.busy() ||
+      !this.loaded() ||
+      this.loadError() ||
+      !this.canAddSupportingImage() ||
+      this.hasUnresolvedUpload()
+  );
+  drag(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(!this.disabled());
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = this.disabled() ? 'none' : 'copy';
   }
-
+  drop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    this.selectMedia(event.dataTransfer?.files ?? null);
+  }
+  selectMedia(list: FileList | null): void {
+    if (!list?.length || this.disabled()) return;
+    this.cancelSelection();
+    this.selectedUpload.set({ files: Array.from(list) });
+  }
+  correct(asset: SponsorMediaAsset, value: string): void {
+    this.usageController.correction.set('[' + asset.id + '] ' + value.trim());
+    void this.usageController.propose(null);
+    this.usageController.correction.set('');
+  }
   async sendMedia(): Promise<void> {
     const selected = this.selectedUpload();
     const usage = this.uploadUsage();
@@ -194,16 +219,17 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
       this.busy() ||
       !this.loaded() ||
       this.loadError() ||
-      (selected.kind === 'logo' && this.hasApprovedLogo()) ||
+      !this.canAddSupportingImage() ||
       this.hasUnresolvedUpload()
     )
       return;
     try {
       await this.controller.uploadMedia(
-        selected.kind,
+        'supporting_image',
         selected.files,
         usage,
-        acceptance
+        acceptance,
+        3
       );
     } finally {
       this.cancelSelection();
@@ -226,10 +252,6 @@ export class SponsorshipFollowupMediaComponent implements OnInit, OnChanges {
 
   dismiss(attempt: SponsorshipMediaUploadAttempt): Promise<void> {
     return this.controller.dismiss(attempt);
-  }
-
-  setAltText(event: Event): void {
-    this.controller.setAltText((event.target as HTMLInputElement).value);
   }
 
   size(bytes: number): string {

@@ -5,7 +5,10 @@ import type {
   SponsorshipMediaResponse
 } from '@openg7/funding-core';
 
-import { openFollowupPresentation } from './support/acceptance-followup-presentation.js';
+import {
+  openFollowupPanel,
+  openFollowupPresentation
+} from './support/acceptance-followup-presentation.js';
 import { approveAcceptanceFixture } from './support/acceptance-moderation.js';
 import { expect, test } from './support/test.js';
 import { SPONSORSHIP_FIXTURES } from './fixtures/e2e-fixtures.mjs';
@@ -190,7 +193,7 @@ test.describe('Docker corporate sponsor navigation', () => {
     );
 
     await expect(
-      page.getByRole('heading', { name: /Suivi de votre commandite/i })
+      page.getByRole('heading', { name: /Merci de bâtir avec nous/i })
     ).toBeVisible();
     await expect(page.getByText(fixture.publicReference).first()).toBeVisible();
     await expect(
@@ -199,6 +202,7 @@ test.describe('Docker corporate sponsor navigation', () => {
     await expect(page).not.toHaveURL(/token=/);
     await expect(page.getByLabel(/Nom de l'entreprise/i)).toBeDisabled();
 
+    await openFollowupPanel(page, 'organization');
     await page
       .getByRole('button', { name: /Modifier mes informations/i })
       .click();
@@ -241,6 +245,7 @@ test.describe('Docker corporate sponsor navigation', () => {
     ).toBe(false);
 
     await page.reload();
+    await openFollowupPanel(page, 'organization');
     await expect(page.getByLabel(/Nom de l'entreprise/i)).toHaveValue(
       stored.companyName!
     );
@@ -261,9 +266,10 @@ test.describe('Docker corporate sponsor navigation', () => {
     );
 
     await expect(
-      page.getByRole('heading', { name: /Suivi de votre commandite/i })
+      page.getByRole('heading', { name: /Merci de bâtir avec nous/i })
     ).toBeVisible();
 
+    await openFollowupPanel(page, 'organization');
     await page
       .getByRole('button', { name: /Modifier mes informations/i })
       .click();
@@ -298,9 +304,10 @@ test.describe('Docker corporate sponsor navigation', () => {
     );
 
     await expect(
-      page.getByRole('heading', { name: /Suivi de votre commandite/i })
+      page.getByRole('heading', { name: /Merci de bâtir avec nous/i })
     ).toBeVisible();
 
+    await openFollowupPanel(page, 'organization');
     await page
       .getByRole('button', { name: /Modifier mes informations/i })
       .click();
@@ -331,9 +338,10 @@ test.describe('Docker corporate sponsor navigation', () => {
     );
 
     await expect(
-      page.getByRole('heading', { name: /Suivi de votre commandite/i })
+      page.getByRole('heading', { name: /Merci de bâtir avec nous/i })
     ).toBeVisible();
 
+    await openFollowupPanel(page, 'organization');
     await page
       .getByRole('button', { name: /Modifier mes informations/i })
       .click();

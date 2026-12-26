@@ -282,6 +282,11 @@ export class FundingService {
   ): Promise<SponsorMediaDeleteResult> {
     return this.followupClient.deleteSponsorshipMedia(payload);
   }
+  organizeSponsorshipMedia(
+    payload: import('@openg7/funding-core').SponsorMediaOrganizationRequest
+  ): Promise<{ updated: true; assetId: string }> {
+    return this.followupClient.organizeSponsorshipMedia(payload);
+  }
   updateSponsorshipMediaUsage(
     payload: import('@openg7/funding-core').SponsorMediaUsageRequest
   ) {

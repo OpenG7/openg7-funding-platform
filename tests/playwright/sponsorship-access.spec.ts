@@ -5,6 +5,7 @@ import type {
   AdminSponsorshipsResponse
 } from '@openg7/funding-core';
 
+import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { SPONSORSHIP_FIXTURES } from './fixtures/e2e-fixtures.mjs';
 import {
   openFixtureSponsorship,
@@ -72,6 +73,7 @@ test('persistent drafts, public recovery and confirmed admin resend use the real
   await page.goto(
     '/fonds-des-batisseurs/suivi-commandite?token=' + fixture.followupToken
   );
+  await openFollowupPanel(page, 'organization');
   await page.getByRole('button', { name: 'Modifier mes informations' }).click();
   await page
     .getByLabel("Nom de l'entreprise", { exact: false })

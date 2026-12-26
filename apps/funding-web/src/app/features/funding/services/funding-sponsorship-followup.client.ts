@@ -250,6 +250,14 @@ export class FundingSponsorshipFollowupClient {
     }
     return (await response.json()) as SponsorMediaDeleteResult;
   }
+  organizeSponsorshipMedia(
+    payload: import('@openg7/funding-core').SponsorMediaOrganizationRequest
+  ): Promise<{ updated: true; assetId: string }> {
+    return this.moderationMutation(
+      '/sponsorship-followup/media/organize',
+      payload
+    );
+  }
   updateSponsorshipMediaUsage(
     payload: import('@openg7/funding-core').SponsorMediaUsageRequest
   ): Promise<{
