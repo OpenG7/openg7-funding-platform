@@ -35,13 +35,19 @@ test.describe('Docker local public experience', () => {
     await page.goto('/fonds-des-batisseurs');
 
     await expect(
-      page.getByRole('heading', { name: /13 outils\./i })
+      page.getByRole('heading', {
+        name: 'Bâtissons ensemble les capacités de demain.',
+        level: 1,
+        exact: true
+      })
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: /Choisissez votre contribution/i })
     ).toBeVisible();
     await expect(
-      page.locator('#support').getByRole('button', { name: /Soutenir OpenG7/i })
+      page
+        .locator('#support')
+        .getByRole('button', { name: /Continuer vers le paiement/i })
     ).toBeDisabled();
   });
 

@@ -143,7 +143,7 @@ test('company pays 50 CAD: signed confirmation, admin toast, captured email/SMS 
     company.on('pageerror', (e) => errors.push(e.message));
     await company.goto('/fonds-des-batisseurs?intent=sponsorship#support');
     const form = company.locator('[data-og7="contribution-form"]');
-    await form.getByRole('button', { name: /Commandite d'entreprise/ }).click();
+    await form.getByRole('radio', { name: /Commandite d'entreprise/ }).click();
     await form.locator('#custom-contribution').fill('50');
     await form.getByRole('checkbox').nth(0).check();
     await form.locator('#public-display-name').fill('Atelier Démo E2E');

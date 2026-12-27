@@ -294,8 +294,8 @@ for (const amount of [5, 10, 15]) {
           );
           const form = company.locator('[data-og7="contribution-form"]');
           await expect(
-            form.getByRole('button', { name: /Commandite d'entreprise/ })
-          ).toHaveAttribute('aria-pressed', 'true');
+            form.getByRole('radio', { name: /Commandite d'entreprise/ })
+          ).toBeChecked();
           // Force a changed quote even when the selected tier is the default 5 CAD.
           await form
             .getByRole('button', {

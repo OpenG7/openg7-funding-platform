@@ -111,7 +111,7 @@ test('forgotten references: private responses during queue failure, unique captu
     const form = payer.locator('[data-og7="contribution-form"]');
     if (!company)
       await form
-        .getByRole('button', { name: /Contribution personnelle/i })
+        .getByRole('radio', { name: /Contribution personnelle/i })
         .click();
     if (company) await setAcceptanceSponsorshipAmount(form, amount);
     else

@@ -261,7 +261,7 @@ test('the home ambition remains readable when public data is unavailable', async
   await expect(page.locator('#support')).toBeFocused();
   const form = hook(page, 'contribution-form');
   await expect(
-    form.getByRole('button', { name: /Commandite d'entreprise/ })
+    form.getByRole('radio', { name: /Commandite d'entreprise/ })
   ).toBeDisabled();
   await expect(form.locator('input[type="checkbox"]:checked')).toHaveCount(0);
   await hook(page, 'home-public-progress').click();

@@ -83,7 +83,7 @@ for (const outcome of ['pending_success', 'uncertain_failure'] as const) {
     await page.goto('/fonds-des-batisseurs?intent=sponsorship#support');
     const contribution = page.locator('[data-og7="contribution-form"]');
     await contribution
-      .getByRole('button', { name: /Commandite d'entreprise/ })
+      .getByRole('radio', { name: /Commandite d'entreprise/ })
       .click();
     await setAcceptanceSponsorshipAmount(contribution, 500);
     await contribution.getByRole('checkbox').nth(0).uncheck();

@@ -141,8 +141,8 @@ for (const fault of ['invoice_insert', 'invoice_email_connection'] as const) {
     await company.goto('/fonds-des-batisseurs?intent=sponsorship#support');
     const form = company.locator('[data-og7="contribution-form"]');
     await expect(
-      form.getByRole('button', { name: /Commandite d'entreprise/ })
-    ).toHaveAttribute('aria-pressed', 'true');
+      form.getByRole('radio', { name: /Commandite d'entreprise/ })
+    ).toBeChecked();
     await setAcceptanceSponsorshipAmount(form, 500);
     await form.getByRole('checkbox').nth(0).check();
     await form.locator('#public-display-name').fill(name);

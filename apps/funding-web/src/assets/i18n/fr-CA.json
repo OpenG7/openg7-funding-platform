@@ -1092,7 +1092,7 @@
         "remainingForGoal": "sont encore nécessaires pour atteindre l'objectif mensuel."
       },
       "flow": {
-        "title": "Du paiement au fonds disponible",
+        "title": "Que devient votre contribution ?",
         "steps": {
           "received": {
             "title": "Contribution reçue",
@@ -1118,15 +1118,34 @@
       },
       "contribution": {
         "ariaLabel": "Contribution et transparence financière",
+        "heroTitle": "Bâtissons ensemble les capacités de demain.",
+        "heroCopy": "Chaque contribution soutient le développement d’OpenG7.",
+        "amountTitle": "Montant de votre contribution",
+        "summaryTitle": "Votre contribution",
+        "continueToPayment": "Continuer vers le paiement",
+        "invalidSummaryAmount": "Montant à corriger",
+        "benefits": {
+          "website_mention": "Mention sur OpenG7.org",
+          "facebook_batch": "Reconnaissance collective sur Facebook",
+          "linkedin_batch": "Reconnaissance collective sur LinkedIn",
+          "facebook_individual": "Publication individuelle sur Facebook",
+          "linkedin_individual": "Publication individuelle sur LinkedIn",
+          "threshold": "Dès {{ amount }}",
+          "eligible": "Admissible à ce montant",
+          "notIncluded": "Non comprise dans cette offre",
+          "pending": "Admissibilité à confirmer"
+        },
         "title": "Choisissez votre contribution",
         "typeAria": "Type de contribution",
         "personal": {
           "kicker": "Personnel",
           "title": "Contribution personnelle",
           "copy": "Soutien volontaire au développement d'OpenG7.",
-          "transparencyIncluded": "Votre contribution est incluse dans la transparence publique d'OpenG7.",
-          "consentOptions": "Votre nom et votre montant individuel demeurent optionnels selon vos consentements.",
-          "defaultMention": "Mention sur OpenG7.org incluse par défaut"
+          "impactTitle": "Votre contribution fait avancer OpenG7.",
+          "impactCopy": "Elle soutient le développement de l’infrastructure et des projets OpenG7.",
+          "transparencyIncluded": "Votre contribution fait partie des données publiques agrégées d’OpenG7.",
+          "consentOptions": "L’affichage public de votre nom et de votre montant individuel reste facultatif, selon vos choix ci-dessous.",
+          "defaultMention": "Après confirmation du paiement, votre nom peut apparaître sur OpenG7.org si vous autorisez son affichage public."
         },
         "sponsorship": {
           "kicker": "Entreprise",

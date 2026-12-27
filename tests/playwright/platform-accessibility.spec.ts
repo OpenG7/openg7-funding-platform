@@ -51,10 +51,10 @@ for (const locale of [
         locale.language
       );
       const form = page.locator('[data-og7="contribution-form"]');
-      const type = form.getByRole('button', { name: locale[contribution] });
+      const type = form.getByRole('radio', { name: locale[contribution] });
       await expect(type).toBeEnabled();
       await type.click();
-      await expect(type).toHaveAttribute('aria-pressed', 'true');
+      await expect(type).toBeChecked();
       const amount = form.locator('#custom-contribution');
       await amount.fill(contribution === 'sponsorship' ? '50' : '25');
       // Finish amount normalization and the offer refresh before clicking consent.

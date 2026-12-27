@@ -976,29 +976,19 @@ export function registerSponsorshipOfferTests(
         });
       });
       const { form, acceptance, submit } = await open(page);
-      const card = form.getByRole('button', {
-        name: english ? 'Business sponsorship' : /Commandite d'entreprise/i
-      });
-      await expect(card).toContainText(
-        english
-          ? 'One collective inclusion on Facebook'
-          : 'Une participation collective sur Facebook'
-      );
-      await expect(card).toContainText(
-        english
-          ? 'One collective inclusion on LinkedIn'
-          : 'Une participation collective sur LinkedIn'
-      );
-      await expect(card).toContainText(
-        english
-          ? 'One individual publication on Facebook'
-          : 'Une publication individuelle sur Facebook'
-      );
-      await expect(card).toContainText(
-        english
-          ? 'One individual publication on LinkedIn'
-          : 'Une publication individuelle sur LinkedIn'
-      );
+      const benefits = form.locator('[data-og7="contribution-benefits"]');
+      await expect(
+        benefits.locator('[data-og7="contribution-benefit"]')
+      ).toHaveCount(5);
+      for (const id of [
+        'website_mention',
+        'facebook_batch',
+        'linkedin_batch',
+        'facebook_individual',
+        'linkedin_individual'
+      ]) {
+        await expect(benefits.locator(`[data-og7-id="${id}"]`)).toBeVisible();
+      }
       const money = (amount: number) =>
         new Intl.NumberFormat(english ? 'en' : 'fr-CA', {
           style: 'currency',
@@ -1287,7 +1277,9 @@ export function registerSponsorshipOfferTests(
             localStorage.removeItem(key);
         });
         await page.reload();
-        const restoredVerification = form.locator(':scope > [role="alert"]');
+        const restoredVerification = form
+          .locator('[data-og7="contribution-summary"]')
+          .getByRole('alert');
         await expect(restoredVerification).toBeVisible();
         await expect(restoredVerification).toContainText(
           english ? 'requires verification' : 'nécessite une vérification'
@@ -1546,6 +1538,24 @@ export function registerSponsorshipOfferTests(
             name: english ? /Resume the/ : /Reprendre la/
           })
           .click();
+        const benefits = form.locator('[data-og7="contribution-benefit"]');
+        // Resume reloads the saved quote asynchronously. Wait for the eligible
+        // historical benefit before checking the entire restored catalog.
+        await expect(
+          form.locator(
+            '[data-og7="contribution-benefit"][data-og7-id="website_mention"]'
+          )
+        ).toContainText(
+          english ? 'Eligible at this amount' : 'Admissible à ce montant'
+        );
+        await expect(benefits).toHaveCount(1);
+        await expect(benefits).toHaveAttribute(
+          'data-og7-id',
+          'website_mention'
+        );
+        await expect(
+          benefits.getByText(english ? /^From / : /^Dès /)
+        ).toHaveCount(0);
         await form
           .getByLabel(
             english
@@ -1569,6 +1579,12 @@ export function registerSponsorshipOfferTests(
           .toEqual({ attempts: null, offer: null });
         await page.reload();
         await expect(acceptance).toBeVisible();
+        await expect(benefits).toHaveCount(5);
+        await expect(
+          form.locator(
+            '[data-og7="contribution-benefit"][data-og7-id="website_mention"]'
+          )
+        ).toContainText(english ? /From\s+CA\$5/ : /Dès\s+5\s*\$/);
         await form.locator('#custom-contribution').fill('4.50');
         await expect(form.locator('#custom-contribution')).toHaveAttribute(
           'aria-invalid',

@@ -475,13 +475,13 @@ for (const prefix of ['', '/en']) {
     await hook(page, 'sponsors-become').click();
     const form = hook(page, 'contribution-form');
     await expect(
-      form.getByRole('button', {
+      form.getByRole('radio', {
         name: prefix ? /Business sponsorship/ : /Commandite d'entreprise/
       })
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toBeChecked();
     await expect(
       form.getByRole('button', {
-        name: prefix ? 'Support OpenG7' : 'Soutenir OpenG7',
+        name: prefix ? 'Continue to payment' : 'Continuer vers le paiement',
         exact: true
       })
     ).toBeDisabled();
@@ -497,11 +497,11 @@ test('disabled sponsorship cannot be enabled through the public intent', async (
     route.fulfill({ json: { business_sponsorship_enabled: false } })
   );
   await page.goto('/fonds-des-batisseurs?intent=sponsorship#support');
-  const choice = hook(page, 'contribution-form').getByRole('button', {
+  const choice = hook(page, 'contribution-form').getByRole('radio', {
     name: /Commandite d'entreprise/
   });
   await expect(choice).toBeDisabled();
-  await expect(choice).toHaveAttribute('aria-pressed', 'false');
+  await expect(choice).not.toBeChecked();
 });
 
 test('a deliberate personal selection survives a delayed sponsorship configuration', async ({
@@ -515,13 +515,13 @@ test('a deliberate personal selection survives a delayed sponsorship configurati
   });
   await page.goto('/fonds-des-batisseurs?intent=sponsorship#support');
   const form = hook(page, 'contribution-form');
-  await form.getByRole('button', { name: /Contribution personnelle/ }).click();
+  await form.getByRole('radio', { name: /Contribution personnelle/ }).click();
   release();
-  const business = form.getByRole('button', {
+  const business = form.getByRole('radio', {
     name: /Commandite d'entreprise/
   });
   await expect(business).toBeEnabled();
-  await expect(business).toHaveAttribute('aria-pressed', 'false');
+  await expect(business).not.toBeChecked();
 });
 
 for (const prefix of ['', '/en']) {

@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
 import {
@@ -310,13 +311,13 @@ test('failed runtime configuration keeps a requested sponsorship disabled withou
   );
   await page.goto('/fonds-des-batisseurs?intent=sponsorship');
   await expect(
-    page.getByRole('button', { name: /Commandite d'entreprise/i })
+    page.getByRole('radio', { name: /Commandite d'entreprise/i })
   ).toBeDisabled();
   await expect(
-    contributionForm(page).getByRole('button', {
+    contributionForm(page).getByRole('radio', {
       name: /Contribution personnelle/i
     })
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toBeChecked();
   expect(availabilityRequests).toBe(0);
 });
 
@@ -353,7 +354,9 @@ async function enableSponsorship(
 const contributionForm = (page: Page) =>
   page.locator('[data-og7="contribution-form"]');
 const checkoutButton = (page: Page) =>
-  contributionForm(page).getByRole('button', { name: /Soutenir OpenG7/i });
+  contributionForm(page).getByRole('button', {
+    name: /Continuer vers le paiement/i
+  });
 const acknowledge = (page: Page) =>
   page.getByLabel(/OpenG7 est un projet ind.pendant en d.veloppement/i).check();
 
@@ -398,6 +401,206 @@ async function expectConfirmationSpacing(
 registerSponsorshipOfferTests(enableSponsorship);
 
 for (const english of [false, true]) {
+  for (const width of [390, 820, 1440]) {
+    test(`contribution redesign keeps summary, eligibility and keyboard choices synchronized ${english ? 'EN' : 'FR'} ${width}px`, async ({
+      page
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await enableSponsorship(page);
+      await page.goto(`${english ? '/en' : ''}/fonds-des-batisseurs`);
+      const form = contributionForm(page);
+      const personal = form.getByRole('radio', {
+        name: english ? 'Personal contribution' : 'Contribution personnelle',
+        exact: true
+      });
+      const business = form.getByRole('radio', {
+        name: english ? 'Business sponsorship' : "Commandite d'entreprise",
+        exact: true
+      });
+      const summary = form.locator('[data-og7="contribution-summary"]');
+      const amount = form.locator('#custom-contribution');
+      const benefit = (id: string) =>
+        form.locator(`[data-og7="contribution-benefit"][data-og7-id="${id}"]`);
+      const money = (value: number) =>
+        new Intl.NumberFormat(english ? 'en' : 'fr-CA', {
+          style: 'currency',
+          currency: 'CAD',
+          minimumFractionDigits: Number.isInteger(value) ? 0 : 2
+        }).format(value);
+      await expect(personal).toBeChecked();
+      await expect(
+        form.locator('[data-og7="contribution-benefits"]')
+      ).toContainText(
+        english
+          ? 'After payment confirmation, your name may appear on OpenG7.org if you allow it to be displayed publicly.'
+          : 'Après confirmation du paiement, votre nom peut apparaître sur OpenG7.org si vous autorisez son affichage public.'
+      );
+      await expect(summary).toContainText(money(25));
+      await expect(form.locator('button[type="submit"]')).toHaveCount(1);
+      await expect(
+        form.locator('[data-og7="contribution-benefit"]')
+      ).toHaveCount(0);
+      await personal.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(business).toBeChecked();
+      await expect(business).toBeFocused();
+      for (const [id, network] of [
+        ['facebook_batch', 'facebook'],
+        ['facebook_individual', 'facebook'],
+        ['linkedin_batch', 'linkedin'],
+        ['linkedin_individual', 'linkedin']
+      ]) {
+        const logo = benefit(id).locator('img');
+        await expect(logo).toHaveAttribute(
+          'src',
+          `assets/brands/${network}-logo.png`
+        );
+        await expect(logo).toHaveAttribute('alt', '');
+        await expect
+          .poll(() =>
+            logo.evaluate((img: HTMLImageElement) => img.naturalWidth)
+          )
+          .toBeGreaterThan(0);
+      }
+      for (const [value, eligibleCount] of [
+        [5, 3],
+        [10, 4],
+        [15, 5]
+      ]) {
+        await form
+          .getByRole('button', { name: money(value), exact: true })
+          .click();
+        await expect(summary).toContainText(money(value));
+        await expect(
+          form.locator('[data-og7="contribution-benefit"]')
+        ).toHaveCount(5);
+        await expect(
+          form.getByText(
+            english ? 'Eligible at this amount' : 'Admissible à ce montant',
+            { exact: false }
+          )
+        ).toHaveCount(eligibleCount);
+      }
+      await amount.fill('25,50');
+      await amount.blur();
+      await expect(summary).toContainText(money(25.5));
+      await expect(
+        form.locator(
+          '[data-og7="contribution-amount-presets"] [aria-pressed="true"]'
+        )
+      ).toHaveCount(0);
+      await expect(benefit('linkedin_individual')).toContainText(
+        english ? 'Eligible at this amount' : 'Admissible à ce montant'
+      );
+      await amount.fill('4.999');
+      await expect(summary).toContainText(
+        english ? 'Check your amount' : 'Montant à corriger'
+      );
+      await expect(form.locator('button[type="submit"]')).toBeDisabled();
+      await expect(
+        form.getByText(
+          english ? 'Eligible at this amount' : 'Admissible à ce montant',
+          { exact: false }
+        )
+      ).toHaveCount(0);
+      await amount.fill('25');
+      await expect(form.locator('[data-og7="offer-acceptance"]')).toBeVisible();
+      await form.locator('[data-og7="offer-acceptance"]').check();
+      await business.focus();
+      await page.keyboard.press('ArrowLeft');
+      await expect(personal).toBeChecked();
+      await expect(form.locator('[data-og7="offer-acceptance"]')).toHaveCount(
+        0
+      );
+      await page.keyboard.press('ArrowRight');
+      await expect(
+        form.locator('[data-og7="offer-acceptance"]')
+      ).not.toBeChecked();
+      await expect(summary).toContainText('CAD');
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      ).toBe(true);
+      // Read both rectangles in one frame while keyboard scrolling settles.
+      const gap = await form.evaluate((el, desktop) => {
+        const choices = el
+          .querySelector('[data-og7="contribution-choices"]')!
+          .getBoundingClientRect();
+        const summary = el
+          .querySelector('[data-og7="contribution-summary"]')!
+          .getBoundingClientRect();
+        return desktop
+          ? summary.left - choices.right
+          : summary.top - choices.bottom;
+      }, width > 1050);
+      if (width > 1050) expect(gap).toBeGreaterThan(0);
+      else expect(gap).toBeGreaterThanOrEqual(0);
+      await form.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `contribution-${english ? 'en' : 'fr'}-${width}.png`
+        ),
+        fullPage: true
+      });
+      const scan = await new AxeBuilder({ page })
+        .include('[data-og7="contribution-form"]')
+        .analyze();
+      expect(scan.violations).toEqual([]);
+    });
+  }
+}
+
+test('contribution redesign uses the server offer and clears stale eligibility while loading', async ({
+  page
+}) => {
+  await enableSponsorship(page);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/sponsorship-offer?**', async (route) => {
+    const amountMinor = Number(
+      new URL(route.request().url()).searchParams.get('amountMinor')
+    );
+    if (amountMinor === 1000) await held;
+    const quote = sponsorshipOfferQuote(amountMinor);
+    // Synthetic server terms deliberately differ from the current browser catalog.
+    return route.fulfill({
+      json: {
+        ...quote,
+        benefits: quote.benefits.filter(
+          (benefit) => benefit.id !== 'facebook_individual'
+        )
+      }
+    });
+  });
+  await page.goto('/fonds-des-batisseurs?intent=sponsorship');
+  const form = contributionForm(page);
+  const facebook = form.locator(
+    '[data-og7="contribution-benefit"][data-og7-id="facebook_individual"]'
+  );
+  await form.getByRole('button', { name: '15 $', exact: true }).click();
+  await expect(facebook).toContainText('Non comprise dans cette offre');
+  await expect(
+    form.getByText('Admissible à ce montant', { exact: false })
+  ).toHaveCount(4);
+  await form.getByRole('button', { name: '10 $', exact: true }).click();
+  await expect(
+    form.getByText('Admissibilité à confirmer', { exact: false })
+  ).toHaveCount(5);
+  await expect(
+    form.getByText('Admissible à ce montant', { exact: false })
+  ).toHaveCount(0);
+  await expect(form.locator('button[type="submit"]')).toBeDisabled();
+  release();
+  await expect(
+    form.getByText('Admissible à ce montant', { exact: false })
+  ).toHaveCount(3);
+  await expect(facebook).toContainText('Non comprise dans cette offre');
+});
+
+for (const english of [false, true]) {
   const suffix = english ? 'EN mobile' : 'FR desktop';
   const visibilityLegend = english
     ? 'Public visibility — optional'
@@ -430,7 +633,7 @@ for (const english of [false, true]) {
     const optionalChoices = visibility.getByRole('checkbox');
     const help = form.locator('[data-og7="contribution-confirmations-help"]');
     const submit = form.getByRole('button', {
-      name: english ? 'Support OpenG7' : 'Soutenir OpenG7',
+      name: english ? 'Continue to payment' : 'Continuer vers le paiement',
       exact: true
     });
     await expect(visibility).toBeVisible();
@@ -464,7 +667,7 @@ for (const english of [false, true]) {
     await expect(help).toHaveText(confirmationsHelp);
 
     await form
-      .getByRole('button', {
+      .getByRole('radio', {
         name: english ? 'Business sponsorship' : /Commandite d'entreprise/i
       })
       .click();
@@ -518,7 +721,7 @@ for (const english of [false, true]) {
     await page.goto(`${english ? '/en' : ''}/fonds-des-batisseurs`);
     const form = contributionForm(page);
     await form
-      .getByRole('button', {
+      .getByRole('radio', {
         name: english ? 'Business sponsorship' : /Commandite d'entreprise/i
       })
       .click();
@@ -533,7 +736,7 @@ for (const english of [false, true]) {
     );
     const help = form.locator('[data-og7="contribution-confirmations-help"]');
     const submit = form.getByRole('button', {
-      name: english ? 'Support OpenG7' : 'Soutenir OpenG7',
+      name: english ? 'Continue to payment' : 'Continuer vers le paiement',
       exact: true
     });
     await expect(requiredChoices).toHaveCount(3);
@@ -594,7 +797,7 @@ test('switching the default personal amount to sponsorship submits a valid 5 CAD
     });
   });
   await page.goto('/fonds-des-batisseurs');
-  await page.getByRole('button', { name: /Commandite d'entreprise/i }).click();
+  await page.getByRole('radio', { name: /Commandite d'entreprise/i }).click();
   await expect(
     contributionForm(page).getByRole('button', { name: /^5\s*\$$/ })
   ).toHaveAttribute('aria-pressed', 'true');
@@ -659,7 +862,7 @@ for (const english of [false, true]) {
     });
     await page.goto((english ? '/en' : '') + '/fonds-des-batisseurs');
     await page
-      .getByRole('button', {
+      .getByRole('radio', {
         name: english ? 'Business sponsorship' : /Commandite d'entreprise/i
       })
       .click();
@@ -672,7 +875,7 @@ for (const english of [false, true]) {
       )
       .check();
     const submit = form.getByRole('button', {
-      name: english ? 'Support OpenG7' : 'Soutenir OpenG7',
+      name: english ? 'Continue to payment' : 'Continuer vers le paiement',
       exact: true
     });
     const acceptance = form.locator('[data-og7="charter-acceptance"]');
@@ -726,7 +929,7 @@ test('moderation V1 proposed charter remains inactive and imposes no fabricated 
 }) => {
   await enableSponsorship(page);
   await page.goto('/fonds-des-batisseurs');
-  await page.getByRole('button', { name: /Commandite d'entreprise/i }).click();
+  await page.getByRole('radio', { name: /Commandite d'entreprise/i }).click();
   await acknowledge(page);
   await expect(page.locator('[data-og7="charter-acceptance"]')).toHaveCount(0);
   await expect(page.locator('[data-og7="sponsorship-charter"]')).toHaveCount(0);
@@ -965,7 +1168,7 @@ test('invalid sponsorship input is preserved and blocked instead of silently cha
   await enableSponsorship(page);
   const requests = await captureMockedCheckouts(page);
   await page.goto('/fonds-des-batisseurs');
-  await page.getByRole('button', { name: /Commandite d'entreprise/i }).click();
+  await page.getByRole('radio', { name: /Commandite d'entreprise/i }).click();
   await acknowledge(page);
   const form = contributionForm(page);
   const amount = form.locator('#custom-contribution');
@@ -983,7 +1186,7 @@ test('invalid sponsorship input is preserved and blocked instead of silently cha
   await expect(amount).toHaveAttribute('aria-invalid', 'false');
   await page.locator('[data-og7="offer-acceptance"]').check();
   await expect(checkoutButton(page)).toBeEnabled();
-  await page.getByRole('button', { name: /Contribution personnelle/i }).click();
+  await page.getByRole('radio', { name: /Contribution personnelle/i }).click();
   await expect(amount).toHaveValue(retainedAmount);
   await expect(amount).toHaveAttribute('aria-invalid', 'false');
   await expect(form.locator('[data-og7="offer-acceptance"]')).toHaveCount(0);
@@ -1096,6 +1299,12 @@ test('the support action moves keyboard focus and English amounts use the active
   page
 }) => {
   await page.goto('/en/fonds-des-batisseurs');
+  await page
+    .locator('#funding-purpose')
+    .getByRole('button', { name: 'Support OpenG7', exact: true })
+    .first()
+    .click();
+  await expect(page.locator('#support')).toBeFocused();
   await homeProgress(page).getByRole('button').click();
   await expect(page.locator('#support')).toBeFocused();
   await expect(
@@ -1103,7 +1312,7 @@ test('the support action moves keyboard focus and English amounts use the active
   ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Tab');
   await expect(
-    contributionForm(page).getByRole('button', {
+    contributionForm(page).getByRole('radio', {
       name: /Personal contribution/i
     })
   ).toBeFocused();
@@ -1145,9 +1354,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await enableSponsorship(page);
     await page.goto('/fonds-des-batisseurs');
-    await page
-      .getByRole('button', { name: /Commandite d'entreprise/i })
-      .click();
+    await page.getByRole('radio', { name: /Commandite d'entreprise/i }).click();
     const cards = page.locator('[data-og7="ecosystem-card"]');
     await expect(cards).toHaveCount(13);
     await cards.first().scrollIntoViewIfNeeded();

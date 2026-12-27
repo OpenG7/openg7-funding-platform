@@ -1,0 +1,21 @@
+Official social network brand assets
+
+facebook-logo.png
+Owner: Meta
+Source: https://www.meta.com/brand/resources/facebook/logo/
+Official download: Facebook-Brand-Asset-Pack.zip
+Archive member: Facebook Brand Asset Pack/Logo/Primary Logo/Facebook_Logo_Primary.png
+SHA-256: 2adfd474d91fd20c51084309ed000c1ae6cc7f5f70af14d375930f5a71301308
+
+linkedin-logo.png
+Owner: LinkedIn Corporation
+Source: https://brand.linkedin.com/downloads
+Guidelines: https://brand.linkedin.com/in-logo
+Official download: https://content.linkedin.com/content/dam/me/business/en-us/amp/xbu/linkedin-revised-brand-guidelines/logos/in-logo.zip
+Archive member: in-logo/LI-In-Bug.png
+SHA-256: 3c0149f26168b5fe0f43e68664abe40341a6443b3cd435d18a73e12f64f8b600
+
+Both PNGs are unmodified originals, served locally with their original colors
+and aspect ratios. Brand marks remain the property of their respective owners;
+their brand usage guidelines apply. The project's MIT license does not grant
+trademark rights to these logos.
