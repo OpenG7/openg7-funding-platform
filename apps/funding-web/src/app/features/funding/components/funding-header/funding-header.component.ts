@@ -93,6 +93,9 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           white-space: normal;
           min-height: 2.75rem;
         }
+        .editorial:not(.interactive) openg7-site-music {
+          display: none;
+        }
         .editorial .nav-actions {
           gap: 0.4rem;
         }
@@ -100,11 +103,11 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           display: none;
         }
       }
-      @media (max-width: 60rem) and (scripting: enabled) {
-        .editorial nav:not(.expanded) {
+      @media (max-width: 60rem) {
+        .editorial.interactive nav:not(.expanded) {
           display: none;
         }
-        .editorial .menu-trigger {
+        .editorial.interactive .menu-trigger {
           grid-area: menu;
           display: grid;
           place-items: center;
@@ -203,6 +206,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     <header
       class="builders-nav"
       [class.editorial]="editorial()"
+      [class.interactive]="interactive()"
       (keydown.escape)="closeMenu()"
       [class.private-space]="sponsorship()"
     >
@@ -343,6 +347,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
         @if (sponsorship() || editorial()) {
           <a
             class="support-link"
+            (click)="menuOpen.set(false)"
             [routerLink]="homePath()"
             fragment="support"
             >{{ 'funding.nav.supportCta' | translate }}</a
@@ -379,6 +384,12 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 })
 export class FundingHeaderComponent {
   readonly editorial = input(false);
+  readonly interactive = signal(false);
+
+  constructor() {
+    afterNextRender(() => this.interactive.set(true));
+  }
+
   private readonly menuTrigger =
     viewChild<ElementRef<HTMLButtonElement>>('menuTrigger');
   closeMenu(): void {

@@ -214,10 +214,8 @@ select {
 .picker {
   display: none;
 }
-@media (scripting: enabled) {
-  .explorer:not(.list) .profile:not(.current) {
-    display: none;
-  }
+.interactive .explorer:not(.list) .profile:not(.current) {
+  display: none;
 }
 .list {
   display: block;
@@ -379,7 +377,7 @@ select {
     padding-top: 0.3rem;
   }
 }
-@media (scripting: none) {
+.ecosystem-page:not(.interactive) {
   .tools,
   .index,
   .picker {

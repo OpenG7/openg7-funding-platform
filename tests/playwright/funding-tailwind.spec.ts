@@ -225,3 +225,56 @@ for (const prefix of ['', '/en']) {
     }
   );
 }
+
+test('mobile navigation and all profiles survive a blocked application bundle', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/*.js', (route) => route.abort());
+  await page.goto('/ecosystem');
+  await expect(page.locator('#funding-navigation a').first()).toBeVisible();
+  await expect(page.locator('[data-og7="editorial-menu"]')).toBeHidden();
+  await expect(page.locator('[data-og7="atlas-profile"]:visible')).toHaveCount(
+    13
+  );
+  await expect(page.locator('[data-og7="atlas-filter"]')).toBeHidden();
+  await expectNoOverflow(page);
+});
+test('mobile support link closes the menu on the same page', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/fonds-des-batisseurs');
+  const menu = page.locator('[data-og7="editorial-menu"]');
+  await menu.click();
+  await page.locator('#funding-navigation a[href$="#support"]').click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#support')).toBeInViewport();
+});
+for (const motion of ['reduce', 'no-preference'] as const) {
+  test(
+    'selection shine respects motion preference ' + motion,
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto('/fonds-des-batisseurs');
+      const amount = page
+        .locator(
+          '[data-og7="contribution-amount-presets"] button[aria-pressed=false]'
+        )
+        .first();
+      const id = await amount.innerText();
+      const choice = page
+        .getByRole('button', { name: id, exact: true })
+        .first();
+      await choice.click();
+      await expect(choice).toHaveAttribute('aria-pressed', 'true');
+      await expect(choice).toHaveCSS(
+        'animation-name',
+        motion === 'reduce' ? 'none' : /choice-shine/
+      );
+      await expect
+        .poll(() => choice.evaluate((el) => el.getAnimations().length))
+        .toBe(0);
+    }
+  );
+}

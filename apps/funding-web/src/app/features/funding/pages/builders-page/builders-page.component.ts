@@ -117,7 +117,7 @@ export class BuildersPageComponent implements OnInit {
     const controller = new AbortController();
     this.controller = controller;
     const timeout = setTimeout(() => controller.abort(), 15000);
-    this.clearFilters();
+    if (page !== this.page()) this.clearFilters();
     this.page.set(page);
     this.loading.set(true);
     this.error.set(false);

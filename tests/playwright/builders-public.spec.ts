@@ -170,6 +170,10 @@ test('local name and contribution filters preserve the public total and reset on
   await expect(page.locator('[data-og7="builders-empty"]')).toHaveCount(0);
   await expect(page.locator('[data-og7="builders-total"]')).toHaveText('31');
   await type.selectOption('personal_support');
+  await page.locator('[data-og7="builders-refresh"]').click();
+  await expect(records).toHaveCount(12);
+  await expect(search).toHaveValue('meme');
+  await expect(type).toHaveValue('personal_support');
   await search.fill('unknown');
   await expect(records).toHaveCount(0);
   await page.locator('[data-og7="builders-next"]').click();
