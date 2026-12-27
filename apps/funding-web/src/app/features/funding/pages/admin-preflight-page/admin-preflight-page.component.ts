@@ -28,10 +28,12 @@ import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout
 import { AdminPreflightRehearsalComponent } from '../../components/admin-preflight-rehearsal/admin-preflight-rehearsal.component.js';
 import { AdminPreflightDeskComponent } from '../../components/admin-preflight-desk/admin-preflight-desk.component.js';
 import { AdminPreflightExaminationComponent } from '../../components/admin-preflight-examination/admin-preflight-examination.component.js';
+import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import {
-  AdminIconComponent,
-  type AdminIconName
-} from '../../components/admin-ui/admin-icon.component.js';
+  preflightViewIcons,
+  preflightWorkspaceViews,
+  type PreflightWorkspaceView
+} from '../../models/admin-preflight-workspace.js';
 import { registerAdminPreflightTranslations } from '../../services/admin-preflight-translations.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -111,12 +113,15 @@ export class AdminPreflightPageComponent {
         }
       : null;
   });
-  readonly workspaceViews = [
-    'desk',
-    'rehearsal',
-    'proposals',
-    'evidence'
-  ] as const;
+  readonly workspaceViews = preflightWorkspaceViews;
+  readonly viewIcons = preflightViewIcons;
+  readonly turbineParams = computed(() => ({
+    engine: 'preflight',
+    sponsorshipId:
+      this.workshopSelection() ??
+      publicationReturnId(this.examinationSelection()?.contributionId) ??
+      publicationReturnId(this.routeParams()?.get('publicationReturn'))
+  }));
   readonly activeView = computed(() => {
     const view = this.routeParams()?.get('view');
     return this.workspaceViews.find((item) => item === view) ?? 'desk';
@@ -416,17 +421,7 @@ export class AdminPreflightPageComponent {
       : 'admin.preflight.proposal';
   }
 
-  viewIcon(view: string): AdminIconName {
-    return view === 'desk'
-      ? 'invoices'
-      : view === 'rehearsal'
-        ? 'settings'
-        : view === 'proposals'
-          ? 'transparency'
-          : 'clock';
-  }
-
-  selectView(view: (typeof this.workspaceViews)[number]): void {
+  selectView(view: PreflightWorkspaceView): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { view },
@@ -434,10 +429,7 @@ export class AdminPreflightPageComponent {
     });
   }
 
-  tabKey(
-    event: KeyboardEvent,
-    view: (typeof this.workspaceViews)[number]
-  ): void {
+  tabKey(event: KeyboardEvent, view: PreflightWorkspaceView): void {
     const index = this.workspaceViews.indexOf(view);
     const next =
       event.key === 'Home'

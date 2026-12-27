@@ -43,7 +43,10 @@ import {
   type AdminIconName
 } from '../admin-ui/admin-icon.component.js';
 import { automaticAdminUrl } from '../admin-automatic/admin-automatic-run.js';
-import { publicationReturnId } from '../admin-sponsors/publication-monitor-navigation.js';
+import {
+  publicationReturnId,
+  publicationWorkshopParams
+} from '../admin-sponsors/publication-monitor-navigation.js';
 
 type Stage = PreflightDeskQuery['stage'];
 type InboxState =
@@ -97,6 +100,7 @@ export class AdminPreflightDeskComponent implements OnInit {
   readonly stages = stages;
   readonly summary = computed(() => this.response()?.summary ?? null);
   readonly orders = computed(() => this.response()?.orders ?? []);
+  readonly workshopParams = publicationWorkshopParams;
   readonly publicationReturn = computed(() =>
     publicationReturnId(this.params()?.get('publicationReturn'))
   );

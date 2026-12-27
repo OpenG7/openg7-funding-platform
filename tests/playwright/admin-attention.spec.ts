@@ -532,7 +532,7 @@ test('only supported reviews link to an exact decision and global counts remain 
   });
   await page.goto('/admin/fundraiser/attention');
   await expect(
-    page.getByRole('heading', { name: 'À traiter', exact: true })
+    page.getByRole('heading', { name: 'Console de décision', exact: true })
   ).toHaveCount(1);
   await expect(
     page.getByRole('heading', { name: 'Interventions actives' })
@@ -906,7 +906,7 @@ test('queue is translated, keyboard usable and fits desktop and narrow mobile', 
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Needs attention', exact: true }).first()
+    page.getByRole('heading', { name: 'Decision console', exact: true }).first()
   ).toBeVisible();
   await expect(page.locator('[data-og7-id="task-0"] h3')).toHaveText(
     'Failed email'
@@ -1116,6 +1116,34 @@ for (const type of ['stripe_event_failed', 'stripe_event_stalled'] as const) {
     expect(mutations).toEqual([]);
   });
 }
+
+test('switching console views keeps the filtered page without forwarding unrelated parameters', async ({
+  page
+}) => {
+  await fixtures(page);
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/admin/') && request.method() !== 'GET')
+      writes.push(request.url());
+  });
+  const queue = '/admin/fundraiser/attention?type=email_delivery_failed&page=2';
+  await page.goto(queue + '&extra=ignore&returnTo=%2Fadmin%2Ffundraiser');
+  const item = page.locator('[data-og7-id="task-125"]');
+  await expect(item).toBeVisible();
+  const views = page.locator('[data-og7="decision-views"]');
+  await views.getByRole('link', { name: 'Décider' }).click();
+  await expect(page).toHaveURL(/\/admin\/fundraiser\/pilotage\?/);
+  const decision = new URL(page.url());
+  expect([...decision.searchParams]).toEqual([['returnTo', queue]]);
+  await expect(page.locator('[data-og7="attention-panel"]')).toHaveCount(0);
+  await views.getByRole('link', { name: 'À traiter' }).click();
+  await expect(page).toHaveURL(queue);
+  await expect(item).toBeVisible();
+  await expect(page.locator('[data-og7="attention-type"]')).toHaveValue(
+    'email_delivery_failed'
+  );
+  expect(writes).toEqual([]);
+});
 
 test('an exact task keeps its decision destination and drops unrelated or nested return parameters', async ({
   page

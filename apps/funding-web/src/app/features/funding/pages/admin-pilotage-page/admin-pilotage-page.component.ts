@@ -33,6 +33,8 @@ import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-k
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminGuideComponent } from '../../components/admin-guide/admin-guide.component.js';
+import { AdminDecisionConsoleComponent } from '../../components/admin-pilotage/admin-decision-console.component.js';
+import { revealControllerFocus } from '../../components/admin-controller/admin-controller-navigation.js';
 import { PILOTAGE_GUIDE } from '../../components/admin-pilotage/pilotage-guides.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminInspectionService } from '../../services/admin-inspection.service.js';
@@ -125,6 +127,7 @@ type Panel =
     AdminAutomaticPreparationDirective,
     FundingModerationActionsComponent,
     AdminGuideComponent,
+    AdminDecisionConsoleComponent,
     ContextControllerComponent,
     ContextControllerActionComponent,
     BottomCommandDeckComponent
@@ -1310,6 +1313,7 @@ export class AdminPilotagePageComponent {
     const active = this.document.activeElement;
     return !!(
       this.document.querySelector('dialog[open]') ||
+      active?.closest('openg7-admin-decision-console') ||
       (active?.closest('openg7-admin-layout') &&
         active.id !== 'admin-main' &&
         !active.closest(
@@ -1356,6 +1360,8 @@ export class AdminPilotagePageComponent {
     const keyboard = current?.closest('.keys');
     const step = keyboard && (intent === 'up' || intent === 'down') ? 10 : 1;
     const direction = intent === 'up' || intent === 'left' ? -step : step;
-    elements[(index + direction + elements.length) % elements.length]?.focus();
+    const next =
+      elements[(index + direction + elements.length) % elements.length];
+    if (next) revealControllerFocus(next);
   }
 }

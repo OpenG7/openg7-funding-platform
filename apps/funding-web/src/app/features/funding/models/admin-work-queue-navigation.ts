@@ -1,7 +1,7 @@
 import type { ParamMap, Router, UrlTree } from '@angular/router';
 import type { AdminAttentionItem } from '@openg7/funding-core';
 
-const queuePath = '/admin/fundraiser/attention';
+export const queuePath = '/admin/fundraiser/attention';
 
 /** Keep the list position without forwarding unrelated parameters or nesting return links. */
 export function workQueueReturn(

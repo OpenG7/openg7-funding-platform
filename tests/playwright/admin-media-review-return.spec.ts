@@ -5,6 +5,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { openInterventionQueue } from './support/pilotage-workspace.js';
 
 const dossierId = '10000000-0000-4000-8000-000000000891';
 const taskId = `sponsorship_media_review:${dossierId}`;
@@ -196,9 +197,7 @@ test('navigation counters detect a new media review while another administration
   await expect(badge(page, 'sponsors')).toHaveText('1');
   expect(fixture.reads.length).toBe(before + 1);
   expect(fixture.reads.at(-1)!.searchParams.get('pageSize')).toBe('1');
-  await page
-    .locator('openg7-admin-nav nav a[href="/admin/fundraiser/attention"]')
-    .click();
+  await openInterventionQueue(page);
   await expect(task(page)).toBeVisible();
   await expect(
     page.locator('[data-og7="attention-media-missing-alt"]')

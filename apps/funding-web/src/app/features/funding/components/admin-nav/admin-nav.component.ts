@@ -9,16 +9,13 @@ import {
   signal
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive
-} from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, isActive } from '@angular/router';
 import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
+import { queuePath } from '../../models/admin-work-queue-navigation.js';
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminSponsorsQualityI18nService } from '../../services/admin-sponsors-quality-i18n.service.js';
@@ -36,6 +33,7 @@ interface AdminNavigationGroup {
     readonly icon: AdminIconName;
     readonly ownerOnly?: boolean;
     readonly labelKey?: string;
+    readonly workspacePath?: string;
   }[];
 }
 
@@ -44,7 +42,6 @@ interface AdminNavigationGroup {
   standalone: true,
   imports: [
     RouterLink,
-    RouterLinkActive,
     TranslatePipe,
     AdminIconComponent,
     AdminGlobalSearchComponent
@@ -63,11 +60,14 @@ interface AdminNavigationGroup {
           class="brand-link"
           (click)="expanded.set(false)"
           [attr.aria-label]="'admin.nav.home' | translate"
+          aria-describedby="admin-subtitle"
         >
           <span class="brand-mark" aria-hidden="true">G7</span>
           <span
             ><strong>Open G7</strong
-            ><small>{{ 'funding.brand.title' | translate }}</small></span
+            ><small id="admin-subtitle" data-og7="admin-subtitle">{{
+              'admin.nav.subtitle' | translate
+            }}</small></span
           >
         </a>
         <button
@@ -107,36 +107,28 @@ interface AdminNavigationGroup {
           >
         }
         <nav [attr.aria-label]="'admin.nav.label' | translate">
-          @for (group of groups; track group.key) {
+          @for (group of navigation; track group.key) {
             <section [attr.aria-labelledby]="'admin-group-' + group.key">
               <h2 [id]="'admin-group-' + group.key">
                 {{ 'admin.nav.' + group.key | translate }}
               </h2>
               @for (link of group.links; track link.url) {
                 @if (!link.ownerOnly || canOwn()) {
+                  @let active = link.active() || link.workspaceActive?.();
+                  @let count = badge(link.badgeKey);
                   <a
                     [routerLink]="link.url"
-                    routerLinkActive="active"
-                    ariaCurrentWhenActive="page"
-                    [routerLinkActiveOptions]="{
-                      paths:
-                        link.url === '/admin/fundraiser' ||
-                        link.url === '/admin/fundraiser/sponsors'
-                          ? 'exact'
-                          : 'subset',
-                      queryParams: 'ignored',
-                      fragment: 'ignored',
-                      matrixParams: 'ignored'
-                    }"
+                    [class.active]="active"
+                    [attr.aria-current]="active ? 'page' : null"
                     (click)="closeMenu(toggle)"
                     [attr.aria-describedby]="
-                      badge(link.key) ? 'admin-count-' + link.key : null
+                      count ? 'admin-count-' + link.key : null
                     "
                   >
                     <openg7-admin-icon [name]="link.icon" />{{
                       link.labelKey ?? 'admin.nav.' + link.key | translate
                     }}
-                    @if (badge(link.key); as count) {
+                    @if (count) {
                       <span
                         class="action-count"
                         aria-hidden="true"
@@ -147,12 +139,12 @@ interface AdminNavigationGroup {
                             : null
                         "
                         data-og7="nav-count"
-                        [attr.data-og7-id]="link.key"
+                        [attr.data-og7-id]="link.badgeKey"
                         >{{ count }}</span
                       >
                     }
                   </a>
-                  @if (badge(link.key); as count) {
+                  @if (count) {
                     <span
                       class="count-description"
                       [id]="'admin-count-' + link.key"
@@ -281,32 +273,28 @@ export class AdminNavComponent implements OnInit {
       );
     return 0;
   }
-  readonly groups: readonly AdminNavigationGroup[] = [
+  private readonly groups: readonly AdminNavigationGroup[] = [
     {
       key: 'steering',
       links: [
+        { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
         {
           key: 'pilotage',
           url: '/admin/fundraiser/pilotage',
+          workspacePath: queuePath,
           icon: 'check'
-        },
-        { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
-        { key: 'attention', url: '/admin/fundraiser/attention', icon: 'audit' },
-        {
-          key: 'assistant',
-          url: '/admin/fundraiser/assistant',
-          icon: 'assistant'
-        },
-        {
-          key: 'preflight',
-          url: '/admin/fundraiser/preflight',
-          icon: 'cloud'
         },
         {
           key: 'engineRoom',
           labelKey: 'admin.engineRoom.title',
           url: '/admin/fundraiser/engine-room',
+          workspacePath: preflightWorkspacePath,
           icon: 'settings'
+        },
+        {
+          key: 'assistant',
+          url: '/admin/fundraiser/assistant',
+          icon: 'assistant'
         }
       ]
     },
@@ -376,6 +364,29 @@ export class AdminNavComponent implements OnInit {
       ]
     }
   ];
+
+  readonly navigation = this.groups.map((group) => ({
+    key: group.key,
+    links: group.links.map((link) => ({
+      ...link,
+      badgeKey: link.key === 'pilotage' ? 'attention' : link.key,
+      workspaceActive: link.workspacePath
+        ? isActive(link.workspacePath, this.router, {
+            paths: 'exact',
+            queryParams: 'ignored'
+          })
+        : null,
+      active: isActive(link.url, this.router, {
+        paths:
+          link.key === 'dashboard' || link.key === 'sponsors'
+            ? 'exact'
+            : 'subset',
+        queryParams: 'ignored',
+        fragment: 'ignored',
+        matrixParams: 'ignored'
+      })
+    }))
+  }));
 
   closeMenu(toggle: HTMLButtonElement): void {
     if (this.collapsible() && this.expanded()) {

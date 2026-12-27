@@ -1,10 +1,20 @@
 # Espace Preflight dans Funding
 
-La page `/admin/fundraiser/preflight` est une supervision des prestations
-Funding, des propositions externes et de la recette locale. Sa présentation
-reprend la maquette fournie : en-tête, quatre vues, indicateurs colorés,
-commandites dépliables et synthèse latérale. Le cadre administratif partagé,
-la recherche, le Guide, la langue et les permissions sont conservés.
+La [Salle des moteurs intelligents](engine-room.md) regroupe la supervision et
+le travail de préparation dans la turbine **Préparation Preflight**. Les vues
+de travail s’ouvrent en pleine page à `/admin/fundraiser/preflight`. Cette route
+conserve les liens existants, les gardes de sortie et les sessions de travail.
+Le menu indique la Salle comme rubrique active.
+
+Dans **Mon comptoir**, déplier une commandite et choisir **Préparation éditoriale
+du dossier** pour ouvrir son atelier. Le retour du navigateur rétablit la liste,
+sa recherche, ses filtres et sa page. **Examiner** reste propre à une prestation.
+
+**Turbine Preflight · État et diagnostic** ramène à
+`/admin/fundraiser/engine-room?engine=preflight`. Depuis l’atelier, le lien
+conserve l’identifiant de commandite. Les retours au dossier et à la simulation
+restent distincts. Les onglets et la turbine partagent la même liste de vues
+dans [le modèle de navigation](../../apps/funding-web/src/app/features/funding/models/admin-preflight-workspace.ts).
 
 ## Audit et réutilisation
 

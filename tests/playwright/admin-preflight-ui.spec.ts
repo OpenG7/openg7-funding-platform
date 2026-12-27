@@ -7,6 +7,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, sampledFrames, test } from './support/test.js';
+import { openPreflightFromRoom } from './support/engine-room.js';
 import {
   expectAdminPageFits,
   prepareAdminDesignReview
@@ -171,8 +172,6 @@ async function fixtures(
 
 const view = (page: Page) => page.locator('[data-og7="admin-preflight"]');
 const inboxPanel = (page: Page) => page.locator('[data-og7="preflight-inbox"]');
-const proposalsTab = (page: Page) =>
-  page.locator('[data-og7="preflight-workspace-tab"][data-og7-id="proposals"]');
 const rows = (page: Page) => page.locator('[data-og7="preflight-proposal"]');
 const refresh = (page: Page) => page.locator('[data-og7="preflight-refresh"]');
 
@@ -192,16 +191,13 @@ for (const language of ['fr-CA', 'en'] as const) {
         await toggle.focus();
         await page.keyboard.press('Enter');
       }
-      const link = sidebar.getByRole('link', {
-        name: 'Preflight',
-        exact: true
-      });
-      await expect(link).toBeVisible();
-      await link.focus();
-      await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(routePath);
-      await proposalsTab(page).click();
+      await expect(sidebar.locator(`a[href="${routePath}"]`)).toHaveCount(0);
+      await openPreflightFromRoom(page, 'proposals');
       await expect(page).toHaveURL(base);
+      await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute(
+        'href',
+        '/admin/fundraiser/engine-room'
+      );
       await expect(view(page).getByRole('heading', { level: 1 })).toHaveText(
         'Preflight'
       );
@@ -465,11 +461,7 @@ for (const lateStatus of [200, 401]) {
       await expect(view(page)).toHaveCount(0);
       state.gate = null;
       state.reply = () => ({ status: 200, body: inbox([proposal(2)]) });
-      await page
-        .locator('openg7-admin-nav nav')
-        .getByRole('link', { name: 'Preflight', exact: true })
-        .click();
-      await proposalsTab(page).click();
+      await openPreflightFromRoom(page, 'proposals');
       await expect(rows(page)).toHaveAttribute('data-og7-id', id(2));
     } finally {
       release();

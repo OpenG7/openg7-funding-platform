@@ -8,6 +8,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { openInterventionQueue } from './support/pilotage-workspace.js';
 
 const path = '/admin/fundraiser/campaigns';
 const generatedAt = '2026-10-18T12:00:00Z';
@@ -1278,7 +1279,7 @@ test('a role change outside campaigns purges its view and a late old refusal can
   await expect(hook(page, 'campaigns-page')).toHaveCount(0);
 
   fixture.identity.role = 'owner';
-  await navigate(page, '/admin/fundraiser/attention');
+  await openInterventionQueue(page);
   fixture.identity.role = 'reader';
   fixture.status = 200;
   fixture.gate = null;

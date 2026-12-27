@@ -100,7 +100,17 @@
       "pendingGlobal": "Pending connector work · global scope",
       "quarantinedGlobal": "Quarantined items · global scope",
       "preflightScope": "This observation covers the integration and Funding relay. Missions and proposals remain available in their owning workspace.",
-      "openPreflight": "Open the Preflight preparation workspace",
+      "preflightWorkspace": {
+        "navigation": "Preflight workspaces",
+        "tabs": {
+          "desk": "My service desk",
+          "rehearsal": "Local rehearsal",
+          "proposals": "All proposals",
+          "evidence": "Journeys and evidence"
+        },
+        "turbine": "Preflight turbine · Status and diagnostics",
+        "publication": "Prepare dossier content"
+      },
       "heartbeat": {
         "recent": "Recent signal observed (45 seconds)",
         "stale": "Old signal · check the relay",
@@ -1725,7 +1735,8 @@
       "signOut": "Sign out",
       "public": "Back to the fund",
       "motto": "Build a lasting impact, starting today.",
-      "pilotage": "Decisions"
+      "pilotage": "Decision console",
+      "subtitle": "Intelligent industrial control system"
     },
     "guidance": {
       "toggle": "Administrative guide",
@@ -3441,7 +3452,7 @@
       "exitFocus": "Exit focus",
       "showQueue": "Show queue",
       "hideQueue": "Hide queue",
-      "title": "Decisions",
+      "title": "Decision console",
       "targetUnavailable": "This decision is no longer available or could not be loaded. Open its record or return to the queue.",
       "backToQueue": "Return to queue",
       "overview": "Overview",

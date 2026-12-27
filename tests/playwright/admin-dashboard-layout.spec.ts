@@ -342,7 +342,7 @@ for (const language of ['fr-CA', 'en'] as const)
       await test.step('the primary control-desk link and the exact attention destination remain keyboard accessible', async () => {
         const primary = root.locator('[data-og7="dashboard-pilotage"]');
         await expect(primary).toHaveAccessibleName(
-          language === 'en' ? 'Decisions' : 'Décisions'
+          language === 'en' ? 'Decision console' : 'Console de décision'
         );
         await expect(primary).toHaveAttribute(
           'href',
@@ -507,10 +507,12 @@ test('admin shell preserves inclusive navigation and chrome breakpoints through 
       );
       if (width <= 1200) await expect(identity).toBeHidden();
       else await expect(identity).toBeVisible();
-      if (width <= 480) {
-        await expect(brandText).toBeHidden();
+      await expect(brandText).toBeVisible();
+      await expect(
+        brandText.locator('[data-og7="admin-subtitle"]')
+      ).toBeVisible();
+      if (width <= 480)
         await expect(tools).toHaveCSS('justify-content', 'space-between');
-      } else await expect(brandText).toBeVisible();
       if (width <= 860) {
         await expect(desktopToggle).toBeHidden();
         await expect(nav).toBeHidden();

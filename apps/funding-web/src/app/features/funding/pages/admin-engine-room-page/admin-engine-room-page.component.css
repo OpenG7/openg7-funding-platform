@@ -620,6 +620,28 @@ summary {
   background: #173747;
   font-size: 1.3rem;
 }
+.preflight-workspace {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+.engine-room .preflight-workspace a {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #52778a;
+  border-radius: 0.6rem;
+  background: #173747;
+  font-weight: 600;
+}
+.preflight-workspace a:hover,
+.preflight-workspace a:focus-visible {
+  color: var(--room-text);
+  text-decoration: underline;
+}
 .inspector-switch {
   display: flex;
   gap: 0.5rem;

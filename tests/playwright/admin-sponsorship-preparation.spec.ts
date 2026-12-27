@@ -10,6 +10,10 @@ import type {
 
 import { openPublicationSection } from './support/sponsorship-dossier.js';
 import { expect, sampledFrames, test } from './support/test.js';
+import {
+  engineRoomFixture,
+  openPreflightFromRoom
+} from './support/engine-room.js';
 import { restoreLegacyGuideMode } from './support/admin-guidance-bookmarks.js';
 import {
   adminController,
@@ -653,14 +657,7 @@ for (const language of ['fr-CA', 'en']) {
         : 'Aucune préparation Preflight conservée pour ce dossier. Les résultats apparaîtront après traitement par le worker.'
     );
 
-    const preflightLink = page
-      .locator('openg7-admin-nav')
-      .getByRole('link', { name: 'Preflight', exact: true });
-    await preflightLink.focus();
-    await page.keyboard.press('Enter');
-    await page
-      .locator('[data-og7="preflight-workspace-tab"][data-og7-id="proposals"]')
-      .click();
+    await openPreflightFromRoom(page, 'proposals');
     await expect(
       page
         .locator('[data-og7="admin-preflight"]')
@@ -676,6 +673,35 @@ for (const language of ['fr-CA', 'en']) {
     expect(f.writes).toEqual([]);
   });
 }
+
+test('Preflight turbine opens the selected dossier workshop without reading the global inbox or saving', async ({
+  page
+}) => {
+  const f = await fixture(page);
+  await engineRoomFixture(page, 'cookie');
+  const room =
+    '/admin/fundraiser/engine-room?engine=preflight&sponsorshipId=' + firstId;
+  await page.goto(room);
+  await page
+    .locator(
+      '[data-og7="engine-preflight-workspace"][data-og7-id="publication"]'
+    )
+    .press('Enter');
+  await expect(page.locator('[data-og7="publication-owner"]')).toHaveAttribute(
+    'data-state',
+    'ready'
+  );
+  await expect(page.locator('[data-og7="publication-return"]')).toHaveAttribute(
+    'href',
+    path('publication') + '#dossier-publication'
+  );
+  await page.locator('[data-og7="preflight-turbine"]').click();
+  await expect(page).toHaveURL(room);
+  expect(
+    f.calls.some(({ pathname }) => pathname === '/api/admin/preflight/inbox')
+  ).toBe(false);
+  expect(f.writes).toEqual([]);
+});
 
 test('the current sponsorship preparation stays in its existing owner while Publication only monitors it', async ({
   page

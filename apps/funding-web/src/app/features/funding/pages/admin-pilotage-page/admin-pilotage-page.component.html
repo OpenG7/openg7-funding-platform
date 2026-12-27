@@ -318,18 +318,15 @@
             >← {{ t('backToQueue') }}</a
           >
         }
-        <div>
-          <h1>{{ t('title') }}</h1>
-          <strong
-            class="mode-label"
-            data-og7="admin-workspace-mode"
-            data-og7-id="decide"
-            >{{ i18n.t('admin.modes.decide') }}</strong
-          >
-        </div>
+        <openg7-admin-decision-console
+          mode="decide"
+          [returnTo]="targetReturn()"
+        />
         <p>
           {{ t(domain() ? 'domains.' + domain() : 'overview') }} :
-          {{ position() }} / {{ state()?.total ?? 0 }}
+          <span class="decision-position"
+            >{{ position() }} / {{ state()?.total ?? 0 }}</span
+          >
         </p>
         <button
           type="button"

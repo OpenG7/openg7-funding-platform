@@ -2,6 +2,20 @@
   display: block;
   min-width: 0;
 }
+.turbine-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--admin-text);
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}
+.turbine-link:focus-visible {
+  outline: 2px solid var(--admin-gold);
+  outline-offset: 3px;
+}
 .publication-tabs {
   display: flex;
   flex-wrap: wrap;

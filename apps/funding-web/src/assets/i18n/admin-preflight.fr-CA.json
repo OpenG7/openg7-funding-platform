@@ -53,13 +53,6 @@
     "subtitle": "Préparation intelligente des prestations",
     "intro": "Preflight prépare les contenus et vérifications à partir des engagements. Vous examinez, approuvez et livrez les prestations dans Funding, selon ses règles métier.",
     "principle": "L’IA prépare. Les humains gouvernent.",
-    "navigation": "Espaces de travail Preflight",
-    "tabs": {
-      "desk": "Mon comptoir",
-      "rehearsal": "Recette locale",
-      "proposals": "Propositions (toutes)",
-      "evidence": "Parcours et preuves"
-    },
     "examine": "Examiner la proposition",
     "close": "Fermer les détails de la proposition",
     "unlinkedProposal": "Proposition consultable dans Preflight. Son rattachement à une prestation Funding n’est pas encore vérifié; les décisions et les livraisons restent dans les dossiers Funding."

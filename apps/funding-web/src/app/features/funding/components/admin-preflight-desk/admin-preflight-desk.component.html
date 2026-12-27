@@ -197,6 +197,19 @@
                     </p>
                     <a
                       class="admin-link"
+                      data-og7="preflight-desk-workshop"
+                      [attr.data-og7-id]="order.contributionId"
+                      [routerLink]="[]"
+                      [queryParams]="workshopParams(order.contributionId)"
+                    >
+                      {{
+                        'admin.engineRoom.preflightWorkspace.publication'
+                          | translate
+                      }}
+                      <span class="sr-only">{{ order.reference }}</span>
+                    </a>
+                    <a
+                      class="admin-link"
                       [routerLink]="ownerRoute(order.adminUrl)"
                       >{{ 'admin.preflightDesk.openDossier' | translate }}</a
                     >

@@ -336,16 +336,16 @@ for (const language of ['fr-CA', 'en'] as const) {
       );
       await expect(mode).toHaveText(language === 'en' ? 'Observe' : 'Observer');
       for (const [suffix, modeId, role] of [
+        ['/pilotage', 'decide', language === 'en' ? 'Decide' : 'Décider'],
         [
           '/attention',
           'prioritize',
-          language === 'en' ? 'Prioritize' : 'Prioriser'
+          language === 'en' ? 'Needs attention' : 'À traiter'
         ],
-        ['/pilotage', 'decide', language === 'en' ? 'Decide' : 'Décider'],
         ['/assistant', 'prepare', language === 'en' ? 'Prepare' : 'Préparer'],
         ['', 'observe', language === 'en' ? 'Observe' : 'Observer']
       ]) {
-        if (viewport.width === 390) {
+        if (viewport.width === 390 && modeId !== 'prioritize') {
           const toggle = page.getByRole('button', {
             name: language === 'en' ? 'Open menu' : 'Ouvrir le menu',
             exact: true
@@ -354,7 +354,12 @@ for (const language of ['fr-CA', 'en'] as const) {
           await page.keyboard.press('Enter');
         }
         const destination = '/admin/fundraiser' + suffix;
-        const link = navigation.locator(`a[href="${destination}"]`);
+        const link =
+          modeId === 'prioritize'
+            ? page.locator(
+                '[data-og7="decision-view"][data-og7-id="prioritize"]'
+              )
+            : navigation.locator(`a[href="${destination}"]`);
         await expect(link).toBeVisible();
         await link.focus();
         await page.keyboard.press('Enter');
@@ -366,7 +371,11 @@ for (const language of ['fr-CA', 'en'] as const) {
         await expect(navigation.locator('a[aria-current="page"]')).toHaveCount(
           1
         );
-        await expect(link).toHaveAttribute('aria-current', 'page');
+        const section =
+          modeId === 'prioritize' ? '/admin/fundraiser/pilotage' : destination;
+        await expect(
+          navigation.locator('a[aria-current="page"]')
+        ).toHaveAttribute('href', section);
         if (modeId === 'decide') {
           await page.locator('[data-og7="pilot-workspace-tools"]').click();
           const concentration = page.locator('[data-og7="pilot-focus"]');

@@ -283,6 +283,23 @@ export function engineSnapshot(): EngineRoomSnapshot {
   };
 }
 
+/** Exercise the real menu, turbine and workspace links in isolated Preflight fixtures. */
+export async function openPreflightFromRoom(
+  page: Page,
+  view: 'rehearsal' | 'proposals'
+) {
+  await page.route('**/api/admin/engine-room', (route) =>
+    route.fulfill({ json: engineSnapshot() })
+  );
+  await page
+    .locator('openg7-admin-nav a[href="/admin/fundraiser/engine-room"]')
+    .press('Enter');
+  await page.locator('[data-og7="engine-preflight"]').press('Enter');
+  await page
+    .locator(`[data-og7="engine-preflight-workspace"][data-og7-id="${view}"]`)
+    .press('Enter');
+}
+
 export async function engineRoomFixture(
   page: Page,
   session: 'token' | 'cookie' = 'token'

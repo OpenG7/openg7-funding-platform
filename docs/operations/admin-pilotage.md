@@ -1,6 +1,21 @@
 # Poste de pilotage administratif
 
-Route : `/admin/fundraiser/pilotage`, accessible depuis la navigation admin.
+Dans **Pilotage**, ouvrir la **Console de décision**. Les deux vues partagent
+le même titre et la même entrée de menu, sous le sous-titre « Système de
+pilotage industriel intelligent ».
+
+- **Décider** (`/admin/fundraiser/pilotage`) ouvre le carrousel. Choisir
+  **Espaces et suivi** pour filtrer les décisions par domaine.
+- **À traiter** (`/admin/fundraiser/attention`) ouvre la liste complète,
+  y compris les alertes à examiner sans commande disponible. Filtrer par type,
+  priorité ou échéance, puis ouvrir la décision exacte ou le dossier concerné.
+  Les anciens liens vers cette liste restent valides.
+
+Pour reprendre une liste filtrée après consultation du carrousel, choisir
+**À traiter** dans la Console. Le retour conserve les filtres, la page et
+l’éventuelle intervention ciblée. Changer de vue ne lance aucune commande.
+Chaque vue charge ses propres données à l’ouverture.
+
 Le dossier **À vous de décider** occupe désormais la largeur centrale. La barre
 compacte conserve le titre, l'espace et la position de la décision. **Espaces et
 suivi** ouvre les filtres, compteurs, Ma semaine, Apparence et Concentration dans
@@ -41,25 +56,26 @@ langue et menu repliable sur mobile. Les espaces de pilotage sont des filtres
 dans le contenu, sous le titre; ils changent la file sans quitter la page.
 Une décision centrale, la file « À suivre » et les commandes contextuelles conservent
 le parcours spécialisé. Les raccourcis du pilotage sont neutralisés lorsque
-le focus est dans la navigation globale ou la recherche; le retour aux décisions
-exige de relâcher la manette.
+le focus est dans la navigation globale, le sélecteur de vue ou la recherche.
+Relâcher la manette avant de reprendre une décision.
 
-Dans le menu **Pilotage**, **Décisions** permet de trancher les dossiers,
-**Vue d’ensemble** de consulter les indicateurs, **À traiter** de prioriser
-les interventions et **Assistant** de préparer un dossier. Les liens conservent
-les filtres et la page de départ pour le retour. L’Assistant charge la file, la
-conversation et le résumé financier à la demande.
+Dans le menu **Pilotage**, la **Vue d’ensemble** présente les indicateurs.
+La **Salle des moteurs intelligents** donne accès aux turbines.
+L’**Assistant** charge la file, la conversation et le résumé financier à la demande.
 
-Le badge **À traiter** compte les interventions hors mentions informatives.
+Le badge de la **Console de décision** compte les interventions hors mentions informatives.
 Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
-peuvent donc différer du badge. Dans **Décisions**, les compteurs proviennent de
+peuvent donc différer du badge. Dans **Décider**, les compteurs proviennent de
 `attentionActionCounts` dans la réponse de pilotage. Si une source de la file
 manque, la valeur est nulle et le menu masque les compteurs. La page partage le
 rafraîchissement de la file toutes les 30 secondes au premier plan.
 
-L’entrée **Preflight**, accessible aussi en lecture seule, ouvre
-`/admin/fundraiser/preflight` : **Mon comptoir**, **Recette locale**,
-**Propositions (toutes)** et **Parcours et preuves**. L’onglet et les filtres du
+Dans la **Salle des moteurs intelligents**, sélectionner **Préparation Preflight**
+pour consulter l’état du service et le diagnostic. La turbine donne accès à
+**Mon comptoir**, **Recette locale**, **Propositions (toutes)** et **Parcours et
+preuves**, y compris en lecture seule. Pour une commandite précise, elle propose
+aussi la préparation éditoriale du dossier. Les liens directs vers
+`/admin/fundraiser/preflight` restent valides. L’onglet et les filtres du
 comptoir sont conservés dans l’URL. Le comptoir réutilise les prestations promises
 Funding et leurs preuves qualifiées. **Examiner** ouvre l’examen ciblé.
 Cet examen et l’atelier de publication évitent la lecture de la liste des
