@@ -246,6 +246,19 @@ test('mobile support link closes the menu on the same page', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/fonds-des-batisseurs');
   const menu = page.locator('[data-og7="editorial-menu"]');
+  const music = page.locator('openg7-funding-header openg7-site-music');
+  await expect(menu).toBeVisible();
+  await expect(music.getByRole('button')).toBeVisible();
+  // A click at the centre can still pass when only the edge is covered.
+  await expect
+    .poll(async () => {
+      const [player, trigger] = await Promise.all([
+        music.boundingBox(),
+        menu.boundingBox()
+      ]);
+      return !!player && !!trigger && player.x + player.width <= trigger.x;
+    })
+    .toBe(true);
   await menu.click();
   await page.locator('#funding-navigation a[href$="#support"]').click();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
