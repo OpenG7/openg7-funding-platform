@@ -719,10 +719,6 @@ test('Business sponsorship contribution choice is controlled by runtime flag', (
   const api = readFundingApiSource();
   const envExample = fs.readFileSync('.env.example', 'utf8');
   const compose = fs.readFileSync('docker-compose.yml', 'utf8');
-  const styles = fs.readFileSync(
-    'apps/funding-web/src/app/features/funding/components/funding-contribution-form/funding-contribution-form.component.css',
-    'utf8'
-  );
   const fr = fundingBaseTranslations('fr-CA');
   const en = fundingBaseTranslations('en');
 
@@ -754,8 +750,6 @@ test('Business sponsorship contribution choice is controlled by runtime flag', (
   assert.ok(
     source.includes('funding.home.contribution.sponsorship.manualReviewNote')
   );
-  assert.ok(styles.includes('.sponsorship-selection-note'));
-  assert.ok(styles.includes('.contribution-type-card:disabled'));
 
   for (const locale of [fr, en]) {
     assert.ok(locale.funding.home.contribution.sponsorship.disabled);

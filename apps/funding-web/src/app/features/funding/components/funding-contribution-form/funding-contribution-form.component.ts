@@ -19,7 +19,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   isValidPersonalContributionAmount,
   isValidSponsorshipAmount,
-  MINIMUM_PERSONAL_CONTRIBUTION_AMOUNT
+  MINIMUM_PERSONAL_CONTRIBUTION_AMOUNT,
+  resolveSponsorshipBenefits
 } from '@openg7/funding-core';
 import type {
   CheckoutConsentPayload,
@@ -191,6 +192,34 @@ export class FundingContributionFormComponent implements OnChanges {
     const amount = this.effectiveAmount();
     return amount === null ? null : parseContributionMinor(String(amount));
   });
+  readonly selectedTypeKey = computed(() =>
+    this.contributionType() === 'personal_support'
+      ? 'funding.home.contribution.personal.title'
+      : 'funding.home.contribution.sponsorship.title'
+  );
+  /** Retained terms are immutable; current thresholds apply only to fresh offers. */
+  readonly sponsorshipBenefits = computed(() => {
+    const quote = this.offer.quote();
+    const confirmed =
+      this.offer.state() === 'ready' &&
+      this.formatsMatch() &&
+      !this.hasInvalidCustomContribution() &&
+      quote?.amountMinor === this.effectiveAmountMinor() &&
+      quote?.currency === this.config.currency;
+    const catalog = this.offer.retained()
+      ? (quote?.benefits ?? []).map(({ id }) => ({ id, minimumAmount: null }))
+      : resolveSponsorshipBenefits(0, this.config.sponsorship).upcomingBenefits;
+    return catalog.map((benefit) => ({
+      ...benefit,
+      eligible:
+        confirmed && !!quote?.benefits.some((item) => item.id === benefit.id),
+      statusKey: !confirmed
+        ? 'funding.home.contribution.benefits.pending'
+        : quote?.benefits.some((item) => item.id === benefit.id)
+          ? 'funding.home.contribution.benefits.eligible'
+          : 'funding.home.contribution.benefits.notIncluded'
+    }));
+  });
   readonly hasInvalidCustomContribution = computed(
     () => !this.isAllowedAmount(this.effectiveAmount())
   );
@@ -302,6 +331,11 @@ export class FundingContributionFormComponent implements OnChanges {
     if (type === 'sponsorship_interest' && !this.sponsorshipSelectionEnabled())
       return;
     this.typeChosenByVisitor = true;
+    if (type !== this.contributionType()) {
+      this.charterAccepted.set(false);
+      this.offer.accept(false);
+      this.offerFormats.set(undefined);
+    }
     this.contributionType.set(type);
     this.reconcilePreset();
   }

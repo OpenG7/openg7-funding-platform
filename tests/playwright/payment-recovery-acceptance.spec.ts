@@ -133,10 +133,10 @@ for (const outcome of ['abandoned', 'declined', 'expired'] as const) {
     company.on('pageerror', (e) => errors.push(e.message));
     const start = async () => {
       const form = company.locator('[data-og7="contribution-form"]');
-      const type = form.getByRole('button', {
+      const type = form.getByRole('radio', {
         name: english ? /Business sponsorship/ : /Commandite d'entreprise/
       });
-      await expect(type).toHaveAttribute('aria-pressed', 'true');
+      await expect(type).toBeChecked();
       await setAcceptanceSponsorshipAmount(form, 500);
       await form.getByRole('checkbox').nth(0).check();
       await form.locator('#public-display-name').fill(companyName);

@@ -44,15 +44,15 @@ test.describe('Docker corporate sponsor navigation', () => {
   }) => {
     await page.goto('/fonds-des-batisseurs');
 
-    const sponsorshipCard = page.getByRole('button', {
+    const sponsorshipCard = page.getByRole('radio', {
       name: /Commandite d'entreprise/i
     });
     await sponsorshipCard.click();
-    await expect(sponsorshipCard).toHaveAttribute('aria-pressed', 'true');
+    await expect(sponsorshipCard).toBeChecked();
 
     const submitButton = page
       .locator('#support')
-      .getByRole('button', { name: /Soutenir OpenG7/i });
+      .getByRole('button', { name: /Continuer vers le paiement/i });
     await expect(submitButton).toBeDisabled();
 
     await page.getByRole('button', { name: '15 $', exact: true }).click();
@@ -88,9 +88,7 @@ test.describe('Docker corporate sponsor navigation', () => {
   }) => {
     await page.goto('/fonds-des-batisseurs');
 
-    await page
-      .getByRole('button', { name: /Commandite d'entreprise/i })
-      .click();
+    await page.getByRole('radio', { name: /Commandite d'entreprise/i }).click();
 
     await page.locator('#custom-contribution').fill('4.99');
     await expect(
@@ -102,7 +100,9 @@ test.describe('Docker corporate sponsor navigation', () => {
       .check();
 
     await expect(
-      page.locator('#support').getByRole('button', { name: /Soutenir OpenG7/i })
+      page
+        .locator('#support')
+        .getByRole('button', { name: /Continuer vers le paiement/i })
     ).toBeDisabled();
   });
 

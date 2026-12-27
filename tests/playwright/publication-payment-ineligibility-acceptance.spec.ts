@@ -180,7 +180,7 @@ test('scheduled sponsorships stop after refund or dispute while eligible control
         await page.goto('/fonds-des-batisseurs?intent=sponsorship#support');
         const form = page.locator('[data-og7="contribution-form"]');
         await form
-          .getByRole('button', { name: /Commandite d'entreprise/ })
+          .getByRole('radio', { name: /Commandite d'entreprise/ })
           .click();
         await setAcceptanceSponsorshipAmount(form, 500);
         await form.getByRole('checkbox').nth(0).check();

@@ -144,7 +144,7 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
       );
       const form = company.page.locator('[data-og7="contribution-form"]');
       await form
-        .getByRole('button', { name: /Commandite d'entreprise/ })
+        .getByRole('radio', { name: /Commandite d'entreprise/ })
         .click();
       await setAcceptanceSponsorshipAmount(form, 500);
       await form.getByRole('checkbox').nth(0).check();

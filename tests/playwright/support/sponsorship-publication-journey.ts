@@ -249,7 +249,7 @@ export async function sponsorshipPublicationJourney(
       await company.goto('/fonds-des-batisseurs?intent=sponsorship#support');
       const form = company.locator('[data-og7="contribution-form"]');
       await form
-        .getByRole('button', { name: /Commandite d'entreprise/ })
+        .getByRole('radio', { name: /Commandite d'entreprise/ })
         .click();
       await form.getByRole('button', { name: '15 $', exact: true }).click();
       await form.getByRole('checkbox').nth(0).check();

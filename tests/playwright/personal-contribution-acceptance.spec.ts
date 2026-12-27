@@ -86,11 +86,11 @@ for (const variant of variants) {
 
     await page.goto('/fonds-des-batisseurs#support');
     const form = page.locator('[data-og7="contribution-form"]');
-    const personal = form.getByRole('button', {
+    const personal = form.getByRole('radio', {
       name: /Contribution personnelle/i
     });
     await personal.click();
-    await expect(personal).toHaveAttribute('aria-pressed', 'true');
+    await expect(personal).toBeChecked();
     await form.getByRole('button', { name: '25 $', exact: true }).click();
     const consents = form.getByRole('checkbox');
     await expect(consents).toHaveCount(3);

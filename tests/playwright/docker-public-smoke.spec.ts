@@ -41,7 +41,9 @@ test.describe('Docker local public experience', () => {
       page.getByRole('heading', { name: /Choisissez votre contribution/i })
     ).toBeVisible();
     await expect(
-      page.locator('#support').getByRole('button', { name: /Soutenir OpenG7/i })
+      page
+        .locator('#support')
+        .getByRole('button', { name: /Continuer vers le paiement/i })
     ).toBeDisabled();
   });
 

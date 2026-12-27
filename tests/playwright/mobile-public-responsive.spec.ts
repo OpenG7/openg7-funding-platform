@@ -50,15 +50,15 @@ test.describe('Mobile public responsive', { tag: '@mobile' }, () => {
   }) => {
     await page.goto('/fonds-des-batisseurs');
 
-    const personalCard = page.getByRole('button', {
+    const personalCard = page.getByRole('radio', {
       name: /Contribution personnelle/i
     });
     await personalCard.click();
-    await expect(personalCard).toHaveAttribute('aria-pressed', 'true');
+    await expect(personalCard).toBeChecked();
 
     const submitButton = page
       .locator('#support')
-      .getByRole('button', { name: /Soutenir OpenG7/i });
+      .getByRole('button', { name: /Continuer vers le paiement/i });
     await expect(submitButton).toBeDisabled();
 
     await page.getByRole('button', { name: '25 $', exact: true }).click();

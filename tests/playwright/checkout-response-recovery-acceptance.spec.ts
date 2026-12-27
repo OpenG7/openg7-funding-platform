@@ -70,7 +70,7 @@ test('accepted Checkout survives lost provider responses, API restart and browse
     await page.goto('/fonds-des-batisseurs#support');
     const form = page.locator('[data-og7="contribution-form"]');
     await form
-      .getByRole('button', { name: /Contribution personnelle/i })
+      .getByRole('radio', { name: /Contribution personnelle/i })
       .click();
     await form.getByRole('button', { name: '25 $', exact: true }).click();
     await form.getByRole('checkbox').nth(0).uncheck();
@@ -165,7 +165,7 @@ test('accepted Checkout survives lost provider responses, API restart and browse
         await expect(component).toBeVisible({ timeout: 10000 });
         await expect(component).not.toHaveAttribute('ngh', { timeout: 10000 });
         await expect(
-          form.getByRole('button', { name: /Contribution personnelle/i })
+          form.getByRole('radio', { name: /Contribution personnelle/i })
         ).toBeVisible({ timeout: 10000 });
       },
       { navigation: 'reload' }
@@ -184,7 +184,7 @@ test('accepted Checkout survives lost provider responses, API restart and browse
       ).ok()
     ).toBe(true);
     await form
-      .getByRole('button', { name: /Contribution personnelle/i })
+      .getByRole('radio', { name: /Contribution personnelle/i })
       .click();
     await form.getByRole('button', { name: '25 $', exact: true }).click();
     await form.getByRole('checkbox').nth(2).check();

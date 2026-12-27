@@ -131,10 +131,10 @@ for (const prefix of ['', '/en']) {
     await page.locator('[data-og7="sponsors-become"]').click();
     await expect(page).toHaveURL(/intent=sponsorship#support/);
     await expect(
-      page.getByRole('button', {
+      page.getByRole('radio', {
         name: prefix ? /Business sponsorship/ : /Commandite d'entreprise/
       })
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toBeChecked();
     await page
       .getByRole('button', {
         name: prefix
@@ -149,10 +149,10 @@ for (const prefix of ['', '/en']) {
         url.hash === '#support'
     );
     await expect(
-      page.getByRole('button', {
+      page.getByRole('radio', {
         name: prefix ? /Commandite d'entreprise/ : /Business sponsorship/
       })
-    ).toHaveAttribute('aria-pressed', 'true');
+    ).toBeChecked();
     expect(checkouts).toBe(0);
     await page.goto(`${prefix}/fonds-des-batisseurs?checkout=success`);
     await expect(
@@ -234,12 +234,12 @@ for (const prefix of ['', '/en']) {
         `${targetPrefix}/fonds-des-batisseurs/suivi-commandite?token=${token}`
       );
       await expect(
-        page.getByRole('button', {
+        page.getByRole('radio', {
           name: targetPrefix
             ? /Business sponsorship/
             : /Commandite d'entreprise/
         })
-      ).toHaveAttribute('aria-pressed', 'true');
+      ).toBeChecked();
       await expect(
         page.getByText(targetPrefix ? 'Payment received' : 'Paiement reçu', {
           exact: true
