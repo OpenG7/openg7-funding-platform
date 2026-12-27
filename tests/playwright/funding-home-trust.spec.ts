@@ -523,18 +523,20 @@ for (const english of [false, true]) {
           () => document.documentElement.scrollWidth <= innerWidth
         )
       ).toBe(true);
-      const choicesBox = await form
-        .locator('[data-og7="contribution-choices"]')
-        .boundingBox();
-      const summaryBox = await summary.boundingBox();
-      if (width > 1050)
-        expect(summaryBox!.x).toBeGreaterThan(
-          choicesBox!.x + choicesBox!.width
-        );
-      else
-        expect(summaryBox!.y).toBeGreaterThanOrEqual(
-          choicesBox!.y + choicesBox!.height
-        );
+      // Read both rectangles in one frame while keyboard scrolling settles.
+      const gap = await form.evaluate((el, desktop) => {
+        const choices = el
+          .querySelector('[data-og7="contribution-choices"]')!
+          .getBoundingClientRect();
+        const summary = el
+          .querySelector('[data-og7="contribution-summary"]')!
+          .getBoundingClientRect();
+        return desktop
+          ? summary.left - choices.right
+          : summary.top - choices.bottom;
+      }, width > 1050);
+      if (width > 1050) expect(gap).toBeGreaterThan(0);
+      else expect(gap).toBeGreaterThanOrEqual(0);
       await form.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: testInfo.outputPath(

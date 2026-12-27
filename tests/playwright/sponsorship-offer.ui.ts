@@ -1539,13 +1539,19 @@ export function registerSponsorshipOfferTests(
           })
           .click();
         const benefits = form.locator('[data-og7="contribution-benefit"]');
+        // Resume reloads the saved quote asynchronously. Wait for the eligible
+        // historical benefit before checking the entire restored catalog.
+        await expect(
+          form.locator(
+            '[data-og7="contribution-benefit"][data-og7-id="website_mention"]'
+          )
+        ).toContainText(
+          english ? 'Eligible at this amount' : 'Admissible à ce montant'
+        );
         await expect(benefits).toHaveCount(1);
         await expect(benefits).toHaveAttribute(
           'data-og7-id',
           'website_mention'
-        );
-        await expect(benefits).toContainText(
-          english ? 'Eligible at this amount' : 'Admissible à ce montant'
         );
         await expect(
           benefits.getByText(english ? /^From / : /^Dès /)
