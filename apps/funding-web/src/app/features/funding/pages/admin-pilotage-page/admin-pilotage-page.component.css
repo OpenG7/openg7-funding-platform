@@ -1060,6 +1060,12 @@ a:hover {
     overflow-wrap: anywhere;
   }
 }
+@container pilot-surface (max-width: 36rem) {
+  .compact-heading {
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+}
 .has-gallery .preview .visual {
   display: none;
 }

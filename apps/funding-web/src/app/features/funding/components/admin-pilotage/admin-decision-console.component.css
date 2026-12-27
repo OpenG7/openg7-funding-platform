@@ -39,6 +39,15 @@ a:focus-visible {
   }
   h1 {
     flex-basis: 100%;
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+  nav {
+    flex-basis: 100%;
+  }
+  a,
+  span {
+    flex: 1 1 auto;
   }
 }
 @media (max-width: 480px) {

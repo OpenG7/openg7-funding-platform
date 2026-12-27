@@ -257,7 +257,7 @@ main:focus {
     @apply tw:w-full tw:justify-between;
   }
   .guide-button {
-    flex-basis: 100%;
+    flex: 1 1 auto;
   }
 }
 

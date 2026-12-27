@@ -456,6 +456,10 @@ p {
   }
   .open .guidance-bar {
     grid-template-columns: minmax(0, 1fr);
+    padding-block: 0.35rem;
+  }
+  .mode-choice {
+    align-items: start;
   }
   .open .window-actions {
     justify-content: flex-start;
