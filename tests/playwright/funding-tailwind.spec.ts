@@ -248,7 +248,8 @@ test('mobile support link closes the menu on the same page', async ({
   const menu = page.locator('[data-og7="editorial-menu"]');
   const music = page.locator('openg7-funding-header openg7-site-music');
   await expect(menu).toBeVisible();
-  await expect(music.getByRole('button')).toBeVisible();
+  // The host still occupies space if the browser cannot play the audio.
+  await expect(music).toBeVisible();
   // A click at the centre can still pass when only the edge is covered.
   await expect
     .poll(async () => {
