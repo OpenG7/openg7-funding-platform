@@ -132,6 +132,9 @@ are preserved without inferred approval or permission for a new send. See the
 
 ## Administration, agents and controls
 
+The [intelligent industrial control system](decisions/2026-12-27-admin-pilotage.md)
+must separate oversight, human decisions, production and review of results.
+
 The API checks every permission. Optional OIDC delegates authentication/MFA to
 the provider; PostgreSQL owns accounts, roles and revocable sessions. Token mode
 retains separate guarantees and cannot bypass OIDC. Sensitive actions require

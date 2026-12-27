@@ -1,6 +1,6 @@
 # Documentation de la plateforme
 
-Révision : 21 novembre 2026.
+Révision du 27 décembre 2026.
 L'[état de la plateforme](platform-status.md) distingue fonctions livrées,
 préconditions et preuves, sans présumer leur activation en production.
 
@@ -9,7 +9,9 @@ préconditions et preuves, sans présumer leur activation en production.
 La [raffinerie économique](vision/economic-refinery.md) conserve l'intention
 fondatrice, distincte des fonctions et contrats; lecture selon la tâche.
 
-[Salle des moteurs : travaux proposés](development/salle-des-moteurs-intelligents.md).
+[Système de pilotage industriel intelligent](decisions/2026-12-27-admin-pilotage.md) — répartition des responsabilités.
+
+[Travaux proposés pour la Salle des moteurs](development/salle-des-moteurs-intelligents.md).
 
 ## Guides fonctionnels actuels
 
@@ -92,10 +94,8 @@ confirmation, toast global, courriel admin, SMS simulé et préparation privée
 d’une cartouche Web. Il nécessite la migration 027 ; les envois sont configurés
 séparément de la préparation.
 
-L'entrée est `/admin/login`. Les pages protégées sous `/admin/fundraiser`
-couvrent le cockpit, À traiter, l'Assistant, les contributions, commandites, campagnes,
-factures/avoirs, publications, dépenses, transparence, audit, courriels,
-configuration et accès/sessions. Les routes sont dans `admin.routes.ts`.
+La connexion à `/admin/login` donne accès aux [pages protégées](../apps/funding-web/src/app/admin.routes.ts)
+sous `/admin/fundraiser` selon les droits de la session.
 
 L’[administration des publications](admin-publication-queue.md) propose un accueil
 avec carrousel et trois pages distinctes : rédaction et validation, lots de

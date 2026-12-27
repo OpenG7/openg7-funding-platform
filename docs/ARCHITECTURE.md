@@ -140,6 +140,9 @@ et son [runbook](operations/sponsorship-moderation.md).
 
 ## Administration, agents et pilotage
 
+Le [pilotage industriel intelligent](decisions/2026-12-27-admin-pilotage.md)
+doit séparer supervision, décision humaine, production et consultation.
+
 L'API vérifie chaque droit. Le mode OIDC optionnel délègue authentification/MFA
 au fournisseur; PostgreSQL possède comptes, rôles et sessions révocables.
 Le mode token conserve ses garanties distinctes sans contourner OIDC. Les actions
@@ -150,13 +153,12 @@ Les routes admin se chargent à la navigation; les URL inconnues gardent HTTP 40
 Les [sessions d’examen](technical/preflight-work-sessions.md) conservent une
 progression privée par acteur et révision, distincte des décisions et livraisons.
 
-Le pilotage normalise clavier, contrôles visibles et Gamepad en intentions.
-Il réutilise les services et un catalogue fermé de commandes, sans second calendrier
-autoritaire ni seconde file d'envoi. Cible/version et confirmation accompagnent
-la commande. Les reçus persistants liés à l'acteur empêchent les rejeux; un résultat
-incertain entre reçu et mutation n'est jamais relancé implicitement. L'assistant IA
-ne gagne aucun droit de mutation. Voir [ADR](decisions/2026-09-21-admin-controller.md)
-et [runbook](operations/admin-pilotage.md).
+Le [poste](decisions/2026-09-21-admin-controller.md) traduit clavier, contrôles
+visibles et Gamepad en intentions. Son [catalogue fermé](operations/admin-pilotage.md)
+réutilise les services sans dupliquer calendrier ni file d'envoi. Cible,
+version et confirmation exigées. Les reçus persistants par acteur bloquent
+les rejeux. Aucune relance implicite en cas de doute entre reçu et mutation.
+L'assistant IA ne gagne aucun droit de mutation.
 
 Un agent peut analyser, proposer et préparer; il hérite des autorisations humaines,
 du moindre privilège, des confirmations, de l'idempotence et de l'audit de l'action.

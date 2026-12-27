@@ -85,7 +85,8 @@ qui correspondent au contenu du diff, puis vérifier leur présence sur la PR.
 | Paiement, montant, webhook, facture/avoir, remboursement, courriel, backfill, transparence | [Règles financières](docs/development/financial-rules.md) |
 | Commandite, reconnaissance, publication, média | [Règles commandites](docs/development/sponsorship-rules.md) |
 | Authentification, rôles ou sessions admin | [Identité](docs/operations/admin-identity-and-alerts.md) |
-| Pilotage administratif, Gamepad, catalogue de commandes | [Pilotage](docs/operations/admin-pilotage.md) et règles Web/API concernées |
+| Fonction admin | [Justifier toute nouvelle page par un besoin non couvert](docs/decisions/2026-12-27-admin-pilotage.md) |
+| Pilotage, Gamepad, commandes | [Pilotage](docs/operations/admin-pilotage.md) et règles Web/API |
 | Schéma ou exécution de migrations | [Migrations et limite de réexécution](docs/operations/database-migrations.md) |
 | Frontière, dépendance ou décision structurante | [Architecture](docs/ARCHITECTURE.md), une seule langue |
 | Stratégie économique, valeur créée, UX contribution/transparence | [Vision économique](docs/vision/economic-refinery.md), sans remplacer les contrats |
@@ -97,9 +98,8 @@ Configuration : `.env.example` et manifest du workspace; contrats fonctionnels :
 
 ## Validation
 
-Appliquer la [matrice](docs/development/validation.md) selon le changement, puis
-`node scripts/check-project-standards.mjs` et `node scripts/check-agent-docs.mjs`
-pour les consignes. Pour les opérations à risque, appliquer les conditions suivantes.
+Suivre la [matrice](docs/development/validation.md) puis, pour les consignes,
+`node scripts/check-project-standards.mjs` et `node scripts/check-agent-docs.mjs`.
 
 <a id="risque-eleve"></a>
 
