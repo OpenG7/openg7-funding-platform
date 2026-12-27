@@ -1949,7 +1949,7 @@
         "photosHelp": "Jusqu’à {{count}} photos · {{size}} Mo chacune",
         "galleryTitle": "{{count}} fichiers enregistrés",
         "galleryTitleSingular": "1 fichier enregistré",
-        "galleryPrivacy": "Privés jusqu’à validation",
+        "galleryPrivacy": "Accès privé jusqu’à validation",
         "detailsActions": "Détails de l’image",
         "addImages": "Ajouter des images",
         "closeImage": "Fermer les détails de l’image",
