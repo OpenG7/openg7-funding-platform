@@ -97,13 +97,17 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
           display: none;
         }
         .editorial .nav-actions {
+          display: grid;
+          grid-auto-flow: column;
+          grid-auto-columns: max-content;
           gap: 0.4rem;
         }
         .editorial .nav-contribute {
           display: none;
         }
-      }
-      @media (max-width: 60rem) {
+        .editorial openg7-site-music {
+          width: 2.9rem;
+        }
         .editorial.interactive nav:not(.expanded) {
           display: none;
         }

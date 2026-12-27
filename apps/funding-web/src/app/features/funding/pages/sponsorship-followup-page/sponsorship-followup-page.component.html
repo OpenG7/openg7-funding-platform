@@ -1,6 +1,9 @@
 <main class="followup-shell">
   <openg7-funding-header [sponsorship]="true" />
-  <header class="edition spread compact">
+  <header
+    class="edition spread compact"
+    [class.paid]="followup()?.paymentStatus === 'paid'"
+  >
     <img
       data-og7="editorial-art"
       src="/assets/openg7-bridge-768.webp"

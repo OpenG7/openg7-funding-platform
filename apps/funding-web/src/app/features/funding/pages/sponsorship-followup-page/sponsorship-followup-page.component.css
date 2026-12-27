@@ -120,6 +120,12 @@ button.refresh {
   }
 }
 @media (max-width: 740px) {
+  .spread.compact.paid img {
+    display: none;
+  }
+  .spread.compact.paid .intro {
+    padding-block: 1rem;
+  }
   .container {
     width: calc(100% - 2rem);
   }
