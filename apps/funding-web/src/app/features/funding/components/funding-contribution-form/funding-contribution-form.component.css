@@ -368,6 +368,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .contribution-type-card:not(.active, .unavailable):has(input:enabled),
+  .amount-grid button:not(.active):enabled,
+  .custom-amount-input:enabled:placeholder-shown:not(
+      :focus,
+      [aria-invalid='true']
+    ),
+  .consent-option:has(input:enabled:not(:checked)) {
+    animation: choice-pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes choice-pulse {
+    50% {
+      box-shadow: inset 0 0 0 2px rgb(22 79 65 / 25%);
+    }
+  }
+
   .contribution-type-card.active:not(.unavailable),
   .amount-grid button.active:enabled,
   .contribution-panel
