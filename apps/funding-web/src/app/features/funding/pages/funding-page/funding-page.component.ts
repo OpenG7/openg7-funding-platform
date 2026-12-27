@@ -59,7 +59,7 @@ interface FoundationPillar {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './funding-page.component.html',
-  styleUrl: './funding-page.component.css'
+  styleUrls: ['../public-editorial.css', './funding-page.component.css']
 })
 export class FundingPageComponent implements OnInit, OnDestroy {
   private readonly fundingService = inject(FundingService);
@@ -130,6 +130,9 @@ export class FundingPageComponent implements OnInit, OnDestroy {
       ? 'sponsorship_interest'
       : 'personal_support';
 
+  readonly ecosystemPath = computed(() =>
+    this.i18n.localizedPath('/ecosystem')
+  );
   readonly transparencyPath = computed(() =>
     this.i18n.localizedPath('/fonds-des-batisseurs/transparence')
   );
@@ -336,7 +339,7 @@ export class FundingPageComponent implements OnInit, OnDestroy {
         titleKey: 'funding.seo.home.title',
         descriptionKey: 'funding.seo.home.description',
         path: '/fonds-des-batisseurs',
-        imagePath: '/assets/fonds-des-batisseurs-canada-coffre-lumineux.png'
+        imagePath: '/assets/openg7-maple-1536.webp'
       },
       this.injector
     );

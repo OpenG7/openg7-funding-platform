@@ -127,12 +127,24 @@ for (const locale of locales) {
       page.getByText(locale.transparency, { exact: true })
     ).toBeVisible();
     await expect(page.locator('body')).not.toContainText('funding.aboutPage.');
+    const menu = page.locator('[data-og7="editorial-menu"]');
+    const compact = await menu.isVisible();
+    if (compact) {
+      await menu.click();
+      await expect(menu).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('#funding-navigation a').first()).toBeFocused();
+    }
     await expect(
       page
         .locator('openg7-funding-header')
         .getByRole('link', { name: locale.about, exact: true })
     ).toHaveAttribute('aria-current', 'page');
 
+    if (compact) {
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(menu).toBeFocused();
+    }
     const image = page.locator('[data-og7="about-hero-image"]');
     await expect
       .poll(() =>
@@ -141,7 +153,7 @@ for (const locale of locales) {
       .toBeGreaterThan(0);
     expect(
       await image.evaluate((element: HTMLImageElement) => element.currentSrc)
-    ).toMatch(/-(960|1672)\.webp$/);
+    ).toMatch(/openg7-valley-(768|1536)\.webp$/);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth
@@ -187,6 +199,8 @@ for (const locale of locales) {
       ).href
     );
     await expect(page.locator('#funding-purpose-title')).toBeInViewport();
+    const menu = page.locator('[data-og7="editorial-menu"]');
+    if (await menu.isVisible()) await menu.click();
     await expect(
       page
         .locator('openg7-funding-header')

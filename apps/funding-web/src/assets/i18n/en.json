@@ -273,10 +273,10 @@
     },
     "buildersPage": {
       "hero": {
-        "imageAlt": "Guardian dragon and luminous Builders Fund chest",
-        "kicker": "Public registry",
+        "imageAlt": "Five people look out across a lake and its villages in autumn.",
+        "kicker": "Our community",
         "title": "OpenG7 Builders",
-        "copy": "This page recognizes people and organizations who agree to appear publicly. Individual amounts remain hidden unless explicit consent is given."
+        "copy": "Thank you to everyone bringing OpenG7 to life. Each contribution helps build and maintain tools that are open to everyone."
       },
       "summary": {
         "ariaLabel": "Public builders summary",
@@ -305,15 +305,15 @@
       },
       "directory": {
         "kicker": "Recognition",
-        "title": "Consented public entries",
-        "copy": "Only explicitly consented names are displayed. Sponsorships remain subject to manual review before visibility.",
+        "title": "The builders’ wall",
+        "copy": "Each person or organization agrees to have their name appear here. Sharing the amount is a separate choice.",
         "personal": "Personal contribution",
         "sponsorship": "Approved sponsorship",
         "amountHidden": "Amount hidden"
       },
       "empty": {
         "title": "No public entry yet",
-        "copy": "The named registry will open when contributors or sponsors have given valid public consent. Aggregated totals remain available in transparency.",
+        "copy": "You can support OpenG7 and choose whether to share your name here or keep it private.",
         "primaryAction": "Become a builder",
         "action": "View transparency"
       },
@@ -337,7 +337,15 @@
       "recognitionCopy": "Names and amounts have separate consent settings. A sponsorship also requires approval. This registry does not represent all contributions to the Fund.",
       "related": "Continue exploring",
       "sponsors": "Discover our sponsors",
-      "help": "Get help"
+      "help": "Get help",
+      "filters": {
+        "scope": "Filter this page",
+        "name": "Display name",
+        "type": "Contribution type",
+        "all": "All types",
+        "clear": "Clear",
+        "result": "On this page · {{count}} of {{total}}"
+      }
     },
     "continuum": {
       "title": "Upcoming posts",
@@ -387,10 +395,10 @@
         "contact": "Contact the team"
       },
       "hero": {
-        "imageAlt": "Connected digital communities in Canada",
-        "kicker": "Approved sponsorships",
+        "imageAlt": "A steel bridge leads to the workshops and towers of a waterfront district.",
+        "kicker": "Business partners",
         "title": "OpenG7 Sponsors",
-        "copy": "Meet the businesses supporting OpenG7 development, discover their work and explore their partner publications. Profiles appear with consent and after review."
+        "copy": "Businesses that support OpenG7 help fund open digital tools. Discover their work and the projects they support."
       },
       "summary": {
         "ariaLabel": "Public sponsors summary",
@@ -411,9 +419,9 @@
         }
       },
       "directory": {
-        "kicker": "Visibility",
+        "kicker": "Partner gallery",
         "title": "Public sponsors",
-        "copy": "Browse approved profiles, their presentations and available publication links.",
+        "copy": "Each profile appears with the company’s consent and after review. Social media posts require separate authorization.",
         "amountHidden": "Amount not published",
         "feedTargetPending": "Visibility to define",
         "feedLink": "View post",
@@ -589,7 +597,7 @@
       "hero": {
         "backgroundAlt": "Digital map of Canada above a connected city",
         "title": "The ecosystem",
-        "lead": "Thirteen platforms. Shared foundations. Open infrastructure to better connect Canada."
+        "lead": "Thirteen platforms, six families. Explore projects designed to connect services, organizations and communities across Canada."
       },
       "actions": {
         "explorePlatforms": "Explore platforms",
@@ -605,10 +613,15 @@
         "possibilities": "Possibilities"
       },
       "map": {
-        "title": "Interactive ecosystem map",
-        "copy": "OpenG7 organizes thirteen interconnected platforms around six major families to generate better, faster, and more inclusive services for all Canadians.",
+        "title": "Interactive atlas",
+        "copy": "These profiles describe each project’s goals. Visit its repository to see what is available today.",
         "explore": "Explore the full map",
-        "networkAria": "Connections between OpenG7 platforms"
+        "networkAria": "Connections between OpenG7 platforms",
+        "filter": "Family",
+        "all": "All families",
+        "choose": "Platform",
+        "focus": "Detail view",
+        "list": "List view"
       },
       "families": {
         "economy": "Economy & mobility",
@@ -635,14 +648,14 @@
         "voterRegister": "Verifiable and up-to-date voter registry and official documents.",
         "social": "Citizen engagement and public consultation platform.",
         "firewall": "Protection for services, identities, and data at national scale.",
-        "funding": "Orchestrates public funding and impact grants."
+        "funding": "Collect contributions and sponsorships and report on the use of funds."
       },
       "platforms": {
         "title": "The 13 platforms"
       },
       "architecture": {
         "title": "A shared architecture",
-        "copy": "OpenG7 is built on a shared foundation that reduces costs, accelerates delivery, and ensures interoperability.",
+        "copy": "The platforms aim to share components and standards to support collaboration and reduce duplicated effort.",
         "platformDotsAria": "The 13 platforms connected to the shared foundation",
         "items": {
           "core": "Infrastructure core and shared services",
@@ -666,7 +679,7 @@
         "funding": "Better allocated resources, high-impact projects for everyone."
       },
       "journey": {
-        "title": "Cross-platform scenario: an end-to-end journey",
+        "title": "A possible care journey",
         "items": {
           "opengraph": "Understand available rules and services",
           "workforce": "Identify available professionals",
@@ -675,7 +688,7 @@
           "supply": "Ensure supplies and treatments",
           "nexus": "Unified access point and centralized services",
           "firewall": "Secure access and data",
-          "funding": "Fund and support interventions"
+          "funding": "Support the shared tools"
         }
       },
       "development": {
@@ -734,7 +747,9 @@
         "mapAlt": "Digital map of Canada connected to the OpenG7 ecosystem",
         "dragonAlt": "Guardian dragon of the OpenG7 ecosystem",
         "title": "Help with your contribution",
-        "copy": "Find your contribution, resume your sponsorship or contact OpenG7. You can also help develop the platform."
+        "copy": "Find your contribution, resume your sponsorship or contact OpenG7. You can also help develop the platform.",
+        "beaconAlt": "A red and white lighthouse guides sailboats towards the harbour.",
+        "kicker": "Help centre"
       },
       "links": {
         "viewRepos": "View repositories",
@@ -902,13 +917,14 @@
     },
     "aboutPage": {
       "hero": {
-        "imageAlt": "Luminous map of Canada rising from a chest above Toronto",
+        "imageAlt": "At sunrise, a bridge links a village and a city at the foot of the mountains.",
         "homeAria": "Builders Fund home",
-        "title": "About ",
+        "title": "From coast to coast",
         "statement": "An open vision. Shared foundations.",
         "statementStrong": "Collective impact.",
-        "description": "OpenG7 is an open ecosystem of digital platforms connecting provinces, organizations, and communities from coast to coast. The Builders Fund supports the shared foundations that make these projects possible.",
-        "actionsAria": "OpenG7 about actions"
+        "description": "Across Canada, teams often tackle the same challenges in isolation. OpenG7 helps them build open tools on shared foundations.",
+        "actionsAria": "OpenG7 about actions",
+        "kicker": "About OpenG7"
       },
       "actions": {
         "discover": "Discover OpenG7",
@@ -925,7 +941,7 @@
       "mission": {
         "eyebrow": "The project and its fund",
         "title": "Open tools for organizations and communities",
-        "description": "OpenG7 is an independent project in development. It aims to connect provinces, organizations, and communities through open digital platforms and shared technical foundations.",
+        "description": "OpenG7 is an independent project in development. Our goal is to help organizations reuse what others have built, from data management to service access.",
         "fund": {
           "title": "Why a shared fund?",
           "description": "The Builders Fund supports the ecosystem’s shared foundations. It aims to fund the needs that help platforms grow and last:",
@@ -1064,7 +1080,8 @@
         "line3": "One future.",
         "copy": "The Builders Fund powers an open digital ecosystem to strengthen Canada’s economy, transparency, and resilience.",
         "progressAria": "Fundraising progress",
-        "raisedOn": "raised this month toward"
+        "raisedOn": "raised this month toward",
+        "mapleAlt": "A red maple leaf at sunrise above the river and mountains."
       },
       "ecosystem": {
         "title": "The ecosystem",
@@ -1087,8 +1104,6 @@
         "netAvailable": "Net funds available",
         "availableForProjects": "Available for projects",
         "reached": "reached",
-        "campaignProgressAria": "Campaign progress",
-        "campaignProgress": "Campaign progress",
         "remainingForGoal": "still needed to reach the monthly goal."
       },
       "flow": {
@@ -1295,7 +1310,7 @@
         "description": "Soon discover OpenG7’s musical universe, its chants, creations, and news from the Realm."
       },
       "hero": {
-        "backgroundAlt": "Golden dragon and luminous fortress in the OpenG7 universe",
+        "backgroundAlt": "A dragon flies over a lake under the full moon and northern lights.",
         "eyebrow": "The OpenG7 musical universe",
         "title": "The Dragon Chants",
         "copy": "Chants born from faith, resilience, creation, and unity. A new musical experience will soon come to life at the heart of OpenG7.",

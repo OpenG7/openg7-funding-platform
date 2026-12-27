@@ -1,222 +1,67 @@
-@reference '../../../../../styles/tailwind.css';
-:host {
-  @apply tw:block;
-}
-.sponsors-shell {
-  background: var(--surface-page);
-  color: var(--text-main);
-  @apply tw:min-h-screen;
-  font-family: 'Segoe UI', Arial, sans-serif;
-}
-.sponsors-hero {
-  @apply tw:grid tw:relative tw:overflow-hidden;
-}
-.sponsors-hero > img,
-.hero-overlay,
-.sponsors-hero > article {
-  grid-area: 1 / 1;
-  @apply tw:min-w-0;
-}
-.sponsors-hero > img {
-  @apply tw:w-full tw:h-full tw:object-cover tw:absolute;
-}
-.hero-overlay {
-  background:
-    linear-gradient(
-      90deg,
-      var(--surface-page) 0%,
-      color-mix(in srgb, var(--surface-page) 97%, transparent) 38%,
-      color-mix(in srgb, var(--surface-page) 90%, transparent) 68%,
-      color-mix(in srgb, var(--surface-page) 25%, transparent)
-    ),
-    linear-gradient(180deg, transparent 60%, var(--surface-page));
-  z-index: 1;
-}
-.sponsors-hero > article {
-  z-index: 2;
-  padding: clamp(2rem, 5vw, 4rem) max(1rem, calc((100vw - 1200px) / 2));
-}
-.eyebrow {
-  color: var(--color-gold);
-  font-size: 0.875rem;
-  font-weight: 700;
-  @apply tw:uppercase;
-}
-h1 {
-  color: var(--text-main);
-  font-size: clamp(2rem, 4.5vw, 2.75rem);
-  line-height: 1.25;
-  margin: 0.6rem 0 1rem;
-}
-h2 {
-  color: var(--text-main);
-  font-size: 1.5rem;
-  margin: 0 0 0.7rem;
-}
-h3 {
-  font-size: 1.15rem;
-  margin: 0 0 0.35rem;
-  @apply tw:wrap-anywhere;
-}
-p,
-li {
-  line-height: 1.55;
-}
-p {
-  color: var(--text-soft);
-  margin: 0 0 0.8rem;
-}
-.sponsors-hero p {
-  max-width: 44rem;
-}
-a {
-  color: var(--color-primary);
-  text-underline-offset: 0.2em;
-}
-.button {
-  @apply tw:inline-flex tw:items-center tw:justify-center;
-  min-height: 44px;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.45rem;
-  background: var(--surface-panel);
-  color: var(--color-primary);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: none;
-  @apply tw:cursor-pointer;
-}
-.primary {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--on-primary);
-}
-button:disabled {
-  opacity: 0.55;
-  @apply tw:cursor-default;
-}
-a:focus-visible,
-button:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 4px;
-}
-.hero-actions,
-.pagination {
-  @apply tw:flex tw:flex-wrap tw:items-center;
-  gap: 0.7rem;
-}
-.sponsors-content {
-  max-width: 1200px;
-  @apply tw:m-auto;
-  padding: 1.5rem 1rem 3rem;
-  @apply tw:grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.34fr);
-  align-items: start;
-  @apply tw:gap-6;
-}
-.sponsors-panel,
-.partner-visibility {
-  @apply tw:min-w-0 tw:p-6;
-  border: 1px solid var(--border-color);
-  border-radius: 0.65rem;
-  background: var(--surface-panel);
-}
-.directory-header {
-  @apply tw:flex;
-  align-items: start;
-  @apply tw:gap-4 tw:justify-between;
-}
-.directory-header > .button {
-  @apply tw:shrink-0;
+.sponsors-shell .intro h1 {
+  font-size: clamp(2.15rem, 4.5vw, 5.1rem);
 }
 .sponsors-summary {
-  @apply tw:p-4;
-  background: var(--surface-subtle);
-  border-radius: 0.45rem;
-  margin: 1rem 0;
+  margin-bottom: 1.6rem;
 }
 .sponsors-summary dl {
-  @apply tw:flex tw:flex-wrap;
-  gap: 1rem 2rem;
-  margin: 0 0 0.7rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
 }
-.sponsors-summary dt,
-small {
-  color: var(--color-primary);
-  font-size: 0.875rem;
-  line-height: 1.5;
+.sponsors-summary dl div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 12rem;
 }
 .sponsors-summary dd {
-  margin: 0.25rem 0 0;
-  color: var(--text-main);
-  font-size: 1.35rem;
-  font-weight: bold;
+  order: -1;
+  font:
+    2.3rem Georgia,
+    serif;
+  color: var(--ink);
 }
-.state,
-.empty-sponsors {
-  @apply tw:p-4;
-  border: 1px dashed var(--border-color);
-  border-radius: 0.45rem;
+.sponsors-summary dt {
+  font-weight: 650;
 }
-.state-error {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
+.sponsors-summary small {
+  color: var(--text-soft);
+  font-size: 0.9rem;
 }
-.sponsors-list {
-  @apply tw:grid;
+.edition .sponsors-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   list-style: none;
-  @apply tw:gap-4 tw:p-0;
-  margin: 1rem 0;
+  padding: 0;
+  gap: 1.25rem;
+  margin-top: 1rem;
 }
-.sponsors-sidebar {
-  @apply tw:grid tw:gap-6;
+openg7-sponsor-presentation-card {
+  background: #fff;
+  height: 100%;
+  border-radius: 1rem;
+  box-shadow: 0 6px 18px #173e3509;
+  border-top: 3px solid #bd924d;
 }
-.partner-visibility h2 {
-  @apply tw:mt-2;
-  font-size: 1.2rem;
+openg7-publication-continuum {
+  margin: 0 auto 4rem;
 }
-.partner-visibility ul {
-  @apply tw:pl-4;
-  color: var(--text-main);
-}
-.partner-visibility li {
-  margin-bottom: 0.7rem;
-}
-.partner-visibility nav {
-  @apply tw:grid;
-  gap: 0.4rem;
-}
-.partner-visibility a {
-  @apply tw:inline-flex tw:items-center;
-  min-height: 44px;
-}
-.pagination {
-  @apply tw:justify-between tw:mt-4;
-}
-@media (max-width: 880px) {
-  .sponsors-content {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 540px) {
-  .sponsors-panel,
-  .partner-visibility {
-    @apply tw:p-4;
-  }
-  .directory-header {
-    @apply tw:flex-col;
-  }
-  .pagination {
-    justify-content: start;
+@media (max-width: 52rem) {
+  .sponsors-shell .intro h1 {
+    font-size: clamp(2rem, 10vw, 4rem);
   }
 }
 
-@media (max-width: 860px) {
-  .hero-overlay {
-    background: linear-gradient(
-      color-mix(in srgb, var(--surface-page) 94%, transparent),
-      color-mix(in srgb, var(--surface-page) 98%, transparent)
-    );
-  }
+.endnote div {
+  max-width: 33rem;
+}
+.endnote h2 {
+  font-size: 2rem;
+  margin-bottom: 0.7rem;
+}
+.endnote nav {
+  flex-direction: column;
+  gap: 0.8rem;
 }

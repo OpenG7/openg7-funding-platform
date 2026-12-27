@@ -152,3 +152,28 @@ test.describe('without JavaScript', () => {
     );
   });
 });
+
+test('local name and contribution filters preserve the public total and reset on pagination', async ({
+  page
+}) => {
+  await page.goto('/batisseurs');
+  const search = page.locator('[data-og7="builders-search"]');
+  const type = page.locator('[data-og7="builders-type"]');
+  const records = page.locator('[data-og7="builder-record"]');
+  await search.fill('meme');
+  await expect(records).toHaveCount(12);
+  await type.selectOption('sponsorship_interest');
+  await expect(records).toHaveCount(0);
+  await expect(page.locator('[data-og7="builders-matches"]')).toContainText(
+    '0 sur 12'
+  );
+  await expect(page.locator('[data-og7="builders-empty"]')).toHaveCount(0);
+  await expect(page.locator('[data-og7="builders-total"]')).toHaveText('31');
+  await type.selectOption('personal_support');
+  await search.fill('unknown');
+  await expect(records).toHaveCount(0);
+  await page.locator('[data-og7="builders-next"]').click();
+  await expect(records).toHaveCount(12);
+  await expect(search).toHaveValue('');
+  await expect(type).toHaveValue('all');
+});

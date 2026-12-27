@@ -30,7 +30,11 @@ import { FundingSeoService } from '../../services/funding-seo.service.js';
   imports: [CommonModule, RouterLink, TranslatePipe, FundingHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './builders-page.component.html',
-  styleUrl: './builders-page.component.css'
+  styleUrls: [
+    '../public-editorial.css',
+    '../public-directory.css',
+    './builders-page.component.css'
+  ]
 })
 export class BuildersPageComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
@@ -47,6 +51,36 @@ export class BuildersPageComponent implements OnInit {
   readonly publicBuilders = computed(() =>
     this.hasData() ? this.data()!.builders : []
   );
+  readonly search = signal('');
+  readonly typeFilter = signal<
+    'all' | PublicBuilderProfile['contribution_type']
+  >('all');
+
+  filterType(value: string): void {
+    if (
+      value === 'all' ||
+      value === 'personal_support' ||
+      value === 'sponsorship_interest'
+    ) {
+      this.typeFilter.set(value);
+    }
+  }
+  // The public API paginates before returning consented profiles.
+  readonly matches = computed(() => {
+    const normalize = (value: string) =>
+      value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const query = normalize(this.search().trim());
+    return this.publicBuilders().filter(
+      (builder) =>
+        normalize(builder.display_name).includes(query) &&
+        (this.typeFilter() === 'all' ||
+          builder.contribution_type === this.typeFilter())
+    );
+  });
+  clearFilters(): void {
+    this.search.set('');
+    this.typeFilter.set('all');
+  }
   readonly total = computed(() =>
     this.hasData() ? this.data()!.pagination.total_count : null
   );
@@ -69,7 +103,7 @@ export class BuildersPageComponent implements OnInit {
         titleKey: 'funding.seo.builders.title',
         descriptionKey: 'funding.seo.builders.description',
         path: '/batisseurs',
-        imagePath: '/assets/fonds-des-batisseurs-dragon-coffre-lumineux.png'
+        imagePath: '/assets/openg7-community-1536.webp'
       },
       inject(Injector)
     );
@@ -83,6 +117,7 @@ export class BuildersPageComponent implements OnInit {
     const controller = new AbortController();
     this.controller = controller;
     const timeout = setTimeout(() => controller.abort(), 15000);
+    this.clearFilters();
     this.page.set(page);
     this.loading.set(true);
     this.error.set(false);

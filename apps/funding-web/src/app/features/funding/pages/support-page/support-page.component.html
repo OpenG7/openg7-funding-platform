@@ -1,41 +1,31 @@
 <main class="support-page">
-  <openg7-funding-header />
+  <openg7-funding-header [editorial]="true" />
 
-  <section class="support-hero" aria-labelledby="support-title">
+  <section class="edition spread compact" aria-labelledby="support-title">
     <img
-      class="support-hero-image"
-      src="assets/fonds-des-batisseurs-canada-coffre-lumineux-960.webp"
+      data-og7="editorial-art"
+      src="/assets/openg7-beacon-768.webp"
       srcset="
-        assets/fonds-des-batisseurs-canada-coffre-lumineux-960.webp   960w,
-        assets/fonds-des-batisseurs-canada-coffre-lumineux-1920.webp 1920w
+        /assets/openg7-beacon-768.webp   768w,
+        /assets/openg7-beacon-1536.webp 1536w
       "
-      sizes="100vw"
-      width="960"
-      height="540"
-      alt=""
-      fetchpriority="high"
-    />
-    <img
-      class="support-dragon"
-      src="assets/fonds-des-batisseurs-dragon-coffre-fort-960.webp"
-      srcset="
-        assets/fonds-des-batisseurs-dragon-coffre-fort-960.webp   960w,
-        assets/fonds-des-batisseurs-dragon-coffre-fort-1920.webp 1920w
-      "
-      sizes="46vw"
-      width="960"
-      height="411"
-      alt=""
+      sizes="(max-width:52rem) 100vw,50vw"
+      width="1536"
+      height="1024"
       decoding="async"
+      fetchpriority="high"
+      [alt]="'funding.supportPage.hero.beaconAlt' | translate"
     />
-    <div class="support-hero-overlay" aria-hidden="true"></div>
-    <div class="support-copy">
+    <div class="intro">
+      <span class="kicker">{{
+        'funding.supportPage.hero.kicker' | translate
+      }}</span>
       <h1 id="support-title">
         {{ 'funding.supportPage.hero.title' | translate }}
       </h1>
       <p>{{ 'funding.supportPage.hero.copy' | translate }}</p>
       <nav
-        class="support-actions-row"
+        class="actions"
         [attr.aria-label]="'funding.supportPage.help.navigation' | translate"
       >
         <a

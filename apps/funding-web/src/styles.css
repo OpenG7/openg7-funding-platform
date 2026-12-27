@@ -48,23 +48,6 @@ html:has(openg7-engine-next-action-console) {
   }
 }
 
-/* Let the policy header reflow on narrow screens, including enlarged text. */
-@media (max-width: 480px) {
-  openg7-usage-refund-policy-page .builders-nav {
-    grid-template-areas: 'brand' 'actions' 'nav';
-    grid-template-columns: minmax(0, 1fr);
-    @apply tw:gap-2;
-  }
-
-  openg7-usage-refund-policy-page .nav-actions {
-    @apply tw:min-w-0 tw:justify-self-stretch tw:justify-between tw:flex-wrap;
-  }
-
-  openg7-usage-refund-policy-page .nav-contribute {
-    @apply tw:whitespace-normal tw:text-center tw:min-w-0 tw:p-2;
-  }
-}
-
 * {
   @apply tw:box-border;
 }

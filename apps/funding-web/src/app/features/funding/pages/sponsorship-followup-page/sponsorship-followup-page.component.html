@@ -1,7 +1,24 @@
 <main class="followup-shell">
   <openg7-funding-header [sponsorship]="true" />
-  <header class="followup-hero">
-    <div class="container">
+  <header class="edition spread compact">
+    <img
+      data-og7="editorial-art"
+      src="/assets/openg7-bridge-768.webp"
+      srcset="
+        /assets/openg7-bridge-768.webp   768w,
+        /assets/openg7-bridge-1536.webp 1536w
+      "
+      sizes="(max-width:52rem) 100vw,50vw"
+      width="1536"
+      height="1024"
+      decoding="async"
+      fetchpriority="high"
+      alt=""
+    />
+    <div class="intro">
+      <span class="kicker">{{
+        'funding.followup.journey.space' | translate
+      }}</span>
       @if (followup()?.paymentStatus === 'paid') {
         <h1>{{ 'funding.followup.journey.thanks' | translate }}</h1>
         <p>{{ 'funding.followup.journey.tagline' | translate }}</p>

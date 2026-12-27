@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/test.js';
 
@@ -46,48 +46,16 @@ async function expectNoOverflow(page: Page) {
   ).toBe(true);
 }
 
-// Compare against the original expression in the same inherited public theme.
-// This detects an opaque compatibility fallback winning over the modern branch.
-async function expectOriginalGradient(overlay: Locator, mobile: boolean) {
-  const backgrounds = await overlay.evaluate((element, narrow) => {
-    const probe = document.createElement('div');
-    probe.style.position = 'absolute';
-    probe.style.background = narrow
-      ? `linear-gradient(
-          color-mix(in srgb, var(--surface-page) 94%, transparent),
-          color-mix(in srgb, var(--surface-page) 98%, transparent)
-        )`
-      : `linear-gradient(
-          90deg,
-          var(--surface-page) 0%,
-          color-mix(in srgb, var(--surface-page) 97%, transparent) 38%,
-          color-mix(in srgb, var(--surface-page) 90%, transparent) 68%,
-          color-mix(in srgb, var(--surface-page) 25%, transparent)
-        ), linear-gradient(180deg, transparent 60%, var(--surface-page))`;
-    element.parentElement!.appendChild(probe);
-    const result = {
-      supported: CSS.supports('color', 'color-mix(in srgb, red, transparent)'),
-      expected: getComputedStyle(probe).backgroundImage,
-      actual: getComputedStyle(element).backgroundImage
-    };
-    probe.remove();
-    return result;
-  }, mobile);
-  expect(backgrounds.supported).toBe(true);
-  expect(backgrounds.expected).not.toBe('none');
-  expect(backgrounds.actual).toBe(backgrounds.expected);
-}
-
 const surfaces = [
-  { path: '/fonds-des-batisseurs', title: 'builders-title', breakpoint: 860 },
-  { path: '/ecosystem', title: 'ecosystem-title', breakpoint: 860 },
-  { path: '/boutique', title: 'boutique-title', breakpoint: 760 },
-  { path: '/music', title: 'music-title', breakpoint: 720 }
+  { path: '/fonds-des-batisseurs', title: 'builders-title' },
+  { path: '/ecosystem', title: 'ecosystem-title' },
+  { path: '/boutique', title: 'boutique-title' },
+  { path: '/music', title: 'music-title' }
 ] as const;
 
 for (const prefix of ['', '/en']) {
   for (const surface of surfaces) {
-    test(`public styles preserve gradients and shared keyboard navigation ${surface.path} ${prefix || 'fr'}`, async ({
+    test(`public styles preserve hero contrast and shared keyboard navigation ${surface.path} ${prefix || 'fr'}`, async ({
       page
     }) => {
       const errors: string[] = [];
@@ -103,9 +71,9 @@ for (const prefix of ['', '/en']) {
       await expect(page.locator(`#${surface.title}`)).toBeVisible();
 
       const hero = page.locator(`section[aria-labelledby="${surface.title}"]`);
-      const overlay = hero.locator(':scope > div[aria-hidden="true"]');
+
       for (const width of [390, 1280]) {
-        await test.step(`${width}px public palette and original gradient`, async () => {
+        await test.step(`${width}px public palette and hero background`, async () => {
           await page.setViewportSize({ width, height: 900 });
           await expect(page.locator('main')).toHaveCSS(
             'background-color',
@@ -117,7 +85,32 @@ for (const prefix of ['', '/en']) {
           );
           await expect(hero).toHaveCSS('position', 'relative');
           await expect(hero).toHaveCSS('overflow', 'hidden');
-          await expectOriginalGradient(overlay, width <= surface.breakpoint);
+          if (surface.path === '/ecosystem') {
+            await expect(hero).toHaveCSS('background-image', /radial-gradient/);
+            await expect(hero.locator('[data-og7="atlas-family"]')).toHaveCount(
+              6
+            );
+          } else {
+            const art = hero.locator('[data-og7="editorial-art"]');
+            await expect
+              .poll(() =>
+                art.evaluate((image: HTMLImageElement) => image.naturalWidth)
+              )
+              .toBeGreaterThan(0);
+            await expect(art).toHaveAttribute(
+              'srcset',
+              /768\.webp\s+768w,\s+\S+1536\.webp\s+1536w/
+            );
+            const title = await hero
+              .getByRole('heading', { level: 1 })
+              .boundingBox();
+            const image = await art.boundingBox();
+            expect(
+              width < 832
+                ? title!.y + title!.height <= image!.y
+                : title!.x + title!.width <= image!.x
+            ).toBe(true);
+          }
           await expectNoOverflow(page);
         });
       }
@@ -181,4 +174,54 @@ for (const prefix of ['', '/en']) {
       0
     );
   });
+}
+
+for (const prefix of ['', '/en']) {
+  test(
+    'atlas filters, keyboard selection and list view ' + (prefix || 'fr'),
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(prefix + '/ecosystem', { waitUntil: 'domcontentloaded' });
+      const profiles = page.locator('[data-og7="atlas-profile"]:visible');
+      const filter = page.locator('[data-og7="atlas-filter"]');
+      const family = 'funding.ecosystemPage.families.health';
+      await page
+        .locator('[data-og7="atlas-family"][data-og7-id="' + family + '"]')
+        .click();
+      await expect(filter).toHaveValue(family);
+      await expect(page.locator('#platforms-title')).toBeInViewport();
+      await expect(page.locator('[data-og7="atlas-platform"]')).toHaveCount(4);
+      await page.locator('[data-og7="atlas-platform"]').nth(1).press('Enter');
+      await expect(profiles).toHaveCount(1);
+      await expect(profiles).toContainText('Medical Referral Router');
+      await page.setViewportSize({ width: 390, height: 844 });
+      const overlaps = await page
+        .locator('[data-og7="atlas-family"]')
+        .evaluateAll((nodes) => {
+          const boxes = nodes.map((node) => node.getBoundingClientRect());
+          return boxes.some((box, i) =>
+            boxes
+              .slice(i + 1)
+              .some(
+                (other) =>
+                  box.left < other.right &&
+                  other.left < box.right &&
+                  box.top < other.bottom &&
+                  other.top < box.bottom
+              )
+          );
+        });
+      expect(overlaps).toBe(false);
+      const picker = page.locator('[data-og7="atlas-picker"]');
+      await expect(picker).toHaveValue('5');
+      await picker.selectOption('6');
+      await expect(profiles).toContainText('Clinical Workforce Exchange');
+      await page.locator('[data-og7="atlas-view"]').click();
+      await expect(profiles).toHaveCount(4);
+      await filter.selectOption('');
+      await expect(profiles).toHaveCount(13);
+      await expect(profiles.getByRole('link')).toHaveCount(13);
+      await expectNoOverflow(page);
+    }
+  );
 }

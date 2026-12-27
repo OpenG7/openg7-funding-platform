@@ -6,7 +6,8 @@
 
 article {
   --universe-accent: var(--color-gold);
-  --universe-glow: rgb(184 142 63 / 16%);
+  --universe-ink: #43251e;
+  --universe-foil: #ffda95;
   background: var(--surface-panel);
   border: 1px solid var(--border-color);
   @apply tw:rounded-xl tw:h-full tw:overflow-hidden;
@@ -14,12 +15,14 @@ article {
 
 article[data-universe='princesses'] {
   --universe-accent: #844478;
-  --universe-glow: rgb(177 106 189 / 20%);
+  --universe-ink: #382440;
+  --universe-foil: #ffd4e3;
 }
 
 article[data-universe='unicorns'] {
   --universe-accent: #286b67;
-  --universe-glow: rgb(91 170 176 / 20%);
+  --universe-ink: #103e42;
+  --universe-foil: #aff2e2;
 }
 
 a,
@@ -49,24 +52,28 @@ img {
   @apply tw:block tw:h-full tw:w-full;
 }
 
+.product-visual:has(.image-placeholder) {
+  aspect-ratio: auto;
+}
 .image-placeholder {
-  @apply tw:items-center;
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  color: var(--universe-foil);
   background:
-    radial-gradient(ellipse at 50% 35%, var(--universe-glow), transparent 70%),
-    var(--surface-raised);
-  color: var(--text-soft);
-  @apply tw:flex tw:flex-col tw:gap-6 tw:h-full tw:justify-center tw:p-4 tw:text-center;
+    radial-gradient(ellipse at 50% 15%, #ffffff14, transparent 60%),
+    repeating-radial-gradient(
+      circle at center,
+      #ffffff0a 0 1px,
+      transparent 1px 16px
+    ),
+    var(--universe-ink);
+  padding: 1.6rem 1rem;
+  font-size: 0.9rem;
 }
-
 .placeholder-mark {
-  border: 1px solid var(--border-color);
-  color: var(--universe-accent);
-  font-family: Georgia, serif;
-  font-size: 3rem;
-  line-height: 1;
-  padding: 1rem 1.35rem;
+  width: clamp(6rem, 10vw, 10rem);
 }
-
 .product-details {
   @apply tw:items-start tw:flex;
   flex: 1;

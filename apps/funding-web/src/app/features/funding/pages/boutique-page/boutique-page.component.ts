@@ -29,7 +29,6 @@ interface BoutiqueBenefit {
 interface BoutiqueCollection {
   readonly titleKey: string;
   readonly descriptionKey: string;
-  readonly tone: 'gold' | 'ember' | 'stone' | 'royal';
 }
 
 @Component({
@@ -45,20 +44,27 @@ interface BoutiqueCollection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="boutique-page">
-      <openg7-funding-header></openg7-funding-header>
+      <openg7-funding-header [editorial]="true"></openg7-funding-header>
 
-      <section class="boutique-hero" aria-labelledby="boutique-title">
+      <section class="edition spread night" aria-labelledby="boutique-title">
         <img
-          class="boutique-background"
-          src="assets/openg7-boutique-northdragon-background.png"
+          data-og7="editorial-art"
+          src="/assets/openg7-northdragon-768.webp"
+          srcset="
+            /assets/openg7-northdragon-768.webp   768w,
+            /assets/openg7-northdragon-1536.webp 1536w
+          "
+          sizes="(max-width:52rem) 100vw,50vw"
+          width="1536"
+          height="864"
+          decoding="async"
+          fetchpriority="high"
           [alt]="'funding.boutique.hero.backgroundAlt' | translate"
         />
-        <div class="boutique-veil" aria-hidden="true"></div>
-
-        <div class="boutique-hero-inner">
-          <p class="eyebrow">
-            {{ 'funding.boutique.hero.eyebrow' | translate }}
-          </p>
+        <div class="intro">
+          <span class="kicker">{{
+            'funding.boutique.hero.eyebrow' | translate
+          }}</span>
           <h1 id="boutique-title">
             {{ 'funding.boutique.hero.title' | translate }}
           </h1>
@@ -71,20 +77,18 @@ interface BoutiqueCollection {
           <p class="hero-subtitle">
             {{ 'funding.boutique.hero.subtitle' | translate }}
           </p>
-          <p class="hero-copy">
+          <p class="shop-description">
             {{ 'funding.boutique.hero.copy' | translate }}
           </p>
-          <div class="hero-actions">
+          <div class="actions">
             <a
-              class="primary-action"
+              class="primary"
               [href]="i18n.localizedPath('/boutique') + '#featured-products'"
               data-og7="boutique-discover-products"
             >
               {{ 'funding.boutique.links.discoverProducts' | translate }}
-              <span aria-hidden="true">↓</span>
             </a>
             <a
-              class="secondary-action"
               [href]="i18n.localizedPath('/boutique') + '#northdragon-universe'"
               >{{ 'funding.boutique.links.discoverUniverse' | translate }}</a
             >
@@ -189,11 +193,8 @@ interface BoutiqueCollection {
         </header>
 
         <div class="collection-grid">
-          <article
-            *ngFor="let collection of collections"
-            [class]="collection.tone"
-          >
-            <span aria-hidden="true"></span>
+          <article *ngFor="let collection of collections; index as i">
+            <span aria-hidden="true">0{{ i + 1 }}</span>
             <h3>{{ collection.titleKey | translate }}</h3>
             <p>{{ collection.descriptionKey | translate }}</p>
             <a
@@ -281,7 +282,7 @@ interface BoutiqueCollection {
       </footer>
     </main>
   `,
-  styleUrl: './boutique-page.component.css'
+  styleUrls: ['../public-editorial.css', './boutique-page.component.css']
 })
 export class BoutiquePageComponent {
   private readonly injector = inject(Injector);
@@ -334,24 +335,20 @@ export class BoutiquePageComponent {
   readonly collections: readonly BoutiqueCollection[] = [
     {
       titleKey: 'funding.boutique.collections.items.clothing.title',
-      descriptionKey: 'funding.boutique.collections.items.clothing.description',
-      tone: 'gold'
+      descriptionKey: 'funding.boutique.collections.items.clothing.description'
     },
     {
       titleKey: 'funding.boutique.collections.items.accessories.title',
       descriptionKey:
-        'funding.boutique.collections.items.accessories.description',
-      tone: 'ember'
+        'funding.boutique.collections.items.accessories.description'
     },
     {
       titleKey: 'funding.boutique.collections.items.home.title',
-      descriptionKey: 'funding.boutique.collections.items.home.description',
-      tone: 'stone'
+      descriptionKey: 'funding.boutique.collections.items.home.description'
     },
     {
       titleKey: 'funding.boutique.collections.items.special.title',
-      descriptionKey: 'funding.boutique.collections.items.special.description',
-      tone: 'royal'
+      descriptionKey: 'funding.boutique.collections.items.special.description'
     }
   ];
 
@@ -361,7 +358,7 @@ export class BoutiquePageComponent {
         titleKey: 'funding.boutique.seo.title',
         descriptionKey: 'funding.boutique.seo.description',
         path: '/boutique',
-        imagePath: '/assets/openg7-boutique-northdragon-background.png'
+        imagePath: '/assets/openg7-northdragon-1536.webp'
       },
       this.injector
     );

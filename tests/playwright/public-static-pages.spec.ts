@@ -173,6 +173,7 @@ test.describe('Shared site music route parity', () => {
         await toggle.press('Enter');
         await expect(toggle).toBeFocused();
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        await header.locator('[data-og7="editorial-menu"]').click();
         await header
           .getByRole('link', {
             name: english ? 'Shop' : 'Boutique',
@@ -185,6 +186,7 @@ test.describe('Shared site music route parity', () => {
         await expect(toggle).toHaveCount(1);
         await expect(toggle).toHaveAttribute('aria-pressed', 'false');
         expect((await musicPlayback(page)).instances).toBe(1);
+        await header.locator('[data-og7="editorial-menu"]').click();
         await header
           .getByRole('link', {
             name: english ? 'Ecosystem' : 'Écosystème',

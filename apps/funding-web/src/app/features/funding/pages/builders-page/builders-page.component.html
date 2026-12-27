@@ -1,23 +1,29 @@
-<main class="builders-directory-shell">
-  <openg7-funding-header />
-  <section
-    class="builders-directory-hero"
-    aria-labelledby="builders-directory-title"
-  >
+<main class="edition builders-directory-shell">
+  <openg7-funding-header [editorial]="true" />
+  <section class="spread" aria-labelledby="builders-directory-title">
     <img
-      src="assets/fonds-des-batisseurs-dragon-coffre-lumineux.png"
-      alt=""
+      src="/assets/openg7-community-768.webp"
+      srcset="
+        /assets/openg7-community-768.webp   768w,
+        /assets/openg7-community-1536.webp 1536w
+      "
+      sizes="(max-width: 52rem) 100vw, 50vw"
+      width="1536"
+      height="1024"
       fetchpriority="high"
+      decoding="async"
+      [alt]="'funding.buildersPage.hero.imageAlt' | translate"
     />
-    <div class="hero-overlay" aria-hidden="true"></div>
-    <article>
-      <span>{{ 'funding.buildersPage.hero.kicker' | translate }}</span>
+    <article class="intro">
+      <span class="kicker">{{
+        'funding.buildersPage.hero.kicker' | translate
+      }}</span>
       <h1 id="builders-directory-title">
         {{ 'funding.buildersPage.hero.title' | translate }}
       </h1>
       <p>{{ 'funding.buildersPage.hero.copy' | translate }}</p>
-      <div class="hero-actions">
-        <a [routerLink]="fundPath()" fragment="support">{{
+      <div class="actions">
+        <a class="primary" [routerLink]="fundPath()" fragment="support">{{
           'funding.nav.supportCta' | translate
         }}</a>
         <a [routerLink]="transparencyPath()">{{
@@ -26,23 +32,22 @@
       </div>
     </article>
   </section>
-  <section
-    class="builders-directory-content"
-    aria-labelledby="public-builders-title"
-  >
+  <section class="directory chapter" aria-labelledby="public-builders-title">
     <section
-      class="public-builders-panel"
+      class="directory-panel"
       [attr.aria-busy]="loading()"
       data-og7="builders-directory"
     >
-      <header>
-        <span>{{ 'funding.buildersPage.directory.kicker' | translate }}</span>
-        <h2 id="public-builders-title" tabindex="-1">
-          {{ 'funding.buildersPage.directory.title' | translate }}
-        </h2>
-        <p>{{ 'funding.buildersPage.directory.copy' | translate }}</p>
-      </header>
-      <div class="directory-actions">
+      <header class="directory-header">
+        <div>
+          <span class="kicker">{{
+            'funding.buildersPage.directory.kicker' | translate
+          }}</span>
+          <h2 id="public-builders-title" tabindex="-1">
+            {{ 'funding.buildersPage.directory.title' | translate }}
+          </h2>
+          <p>{{ 'funding.buildersPage.directory.copy' | translate }}</p>
+        </div>
         <button
           type="button"
           (click)="load()"
@@ -51,7 +56,7 @@
         >
           {{ 'funding.buildersPage.refresh' | translate }}
         </button>
-      </div>
+      </header>
       <noscript>{{ 'funding.buildersPage.noscript' | translate }}</noscript>
       <p class="state" role="status" *ngIf="loading()">
         {{ 'funding.buildersPage.state.loading' | translate }}
@@ -70,9 +75,56 @@
       >
         {{ 'funding.buildersPage.unavailable' | translate }}
       </p>
-      <ul class="builders-list" *ngIf="publicBuilders().length > 0">
+
+      @if (publicBuilders().length) {
+        <fieldset class="filters">
+          <legend>
+            {{ 'funding.buildersPage.filters.scope' | translate }}
+          </legend>
+          <label
+            >{{ 'funding.buildersPage.filters.name' | translate }}
+            <input
+              #name
+              type="search"
+              [value]="search()"
+              (input)="search.set(name.value)"
+              data-og7="builders-search"
+            />
+          </label>
+          <label
+            >{{ 'funding.buildersPage.filters.type' | translate }}
+            <select
+              #type
+              [value]="typeFilter()"
+              (change)="filterType(type.value)"
+              data-og7="builders-type"
+            >
+              <option value="all">
+                {{ 'funding.buildersPage.filters.all' | translate }}
+              </option>
+              <option value="personal_support">
+                {{ 'funding.buildersPage.directory.personal' | translate }}
+              </option>
+              <option value="sponsorship_interest">
+                {{ 'funding.buildersPage.directory.sponsorship' | translate }}
+              </option>
+            </select>
+          </label>
+          <button type="button" (click)="clearFilters(); name.focus()">
+            {{ 'funding.buildersPage.filters.clear' | translate }}
+          </button>
+        </fieldset>
+        <p role="status" data-og7="builders-matches">
+          {{
+            'funding.buildersPage.filters.result'
+              | translate
+                : { count: matches().length, total: publicBuilders().length }
+          }}
+        </p>
+      }
+      <ul class="builders-list" *ngIf="matches().length > 0">
         <li
-          *ngFor="let builder of publicBuilders(); trackBy: trackBuilder"
+          *ngFor="let builder of matches(); trackBy: trackBuilder"
           data-og7="builder-record"
           [attr.data-og7-id]="builder.public_id"
         >
@@ -89,7 +141,7 @@
         </li>
       </ul>
       <article
-        class="empty-builders"
+        class="empty-builders blank"
         *ngIf="hasData() && publicBuilders().length === 0"
         data-og7="builders-empty"
       >
@@ -114,7 +166,7 @@
         </div>
       </article>
       <nav
-        class="directory-pagination"
+        class="pagination"
         *ngIf="hasData() && publicBuilders().length > 0"
         [attr.aria-label]="'funding.buildersPage.paginationLabel' | translate"
       >
@@ -140,7 +192,7 @@
         </button>
       </nav>
     </section>
-    <aside class="builders-sidebar">
+    <aside class="directory-aside night">
       <section class="builders-summary">
         <h2>{{ 'funding.buildersPage.recognitionTitle' | translate }}</h2>
         <dl>
