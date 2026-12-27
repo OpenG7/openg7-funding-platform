@@ -246,6 +246,20 @@ test('mobile support link closes the menu on the same page', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/fonds-des-batisseurs');
   const menu = page.locator('[data-og7="editorial-menu"]');
+  const music = page.locator('openg7-funding-header openg7-site-music');
+  await expect(menu).toBeVisible();
+  // The host still occupies space if the browser cannot play the audio.
+  await expect(music).toBeVisible();
+  // A click at the centre can still pass when only the edge is covered.
+  await expect
+    .poll(async () => {
+      const [player, trigger] = await Promise.all([
+        music.boundingBox(),
+        menu.boundingBox()
+      ]);
+      return !!player && !!trigger && player.x + player.width <= trigger.x;
+    })
+    .toBe(true);
   await menu.click();
   await page.locator('#funding-navigation a[href$="#support"]').click();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -262,6 +276,23 @@ for (const motion of ['reduce', 'no-preference'] as const) {
           '[data-og7="contribution-amount-presets"] button[aria-pressed=false]'
         )
         .first();
+      const pulse = motion === 'reduce' ? 'none' : /choice-pulse/;
+      await expect(amount).toHaveCSS('animation-name', pulse);
+      if (motion === 'no-preference') {
+        await expect(amount).toHaveCSS('animation-iteration-count', 'infinite');
+      }
+      await expect(
+        page.locator(
+          '[data-og7="contribution-choices"] label:has(input:disabled)'
+        )
+      ).toHaveCSS('animation-name', 'none');
+      for (const group of [
+        'public-visibility-options',
+        'required-confirmations'
+      ]) {
+        const option = page.locator(`[data-og7="${group}"] label`).first();
+        await expect(option).toHaveCSS('animation-name', pulse);
+      }
       const id = await amount.innerText();
       const choice = page
         .getByRole('button', { name: id, exact: true })
