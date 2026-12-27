@@ -36,7 +36,11 @@ test.describe('Mobile public responsive', { tag: '@mobile' }, () => {
     await page.goto('/fonds-des-batisseurs');
 
     await expect(
-      page.getByRole('heading', { name: /13 outils\./i })
+      page.getByRole('heading', {
+        name: 'Bâtissons ensemble les capacités de demain.',
+        level: 1,
+        exact: true
+      })
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: /Choisissez votre contribution/i })
