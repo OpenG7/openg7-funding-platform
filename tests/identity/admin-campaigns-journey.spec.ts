@@ -10,6 +10,7 @@ import {
 import type { AdminCampaignsResponse } from '@openg7/funding-core';
 
 import { recordFixtureSponsorshipAgreement } from '../integration/support/sponsorship-agreement-fixture.mjs';
+import { openDecisionConsole } from '../playwright/support/pilotage-workspace.js';
 
 import { startIdentityStack } from './stack.mjs';
 import { signInAdminIdentity } from './support/admin-browser.js';
@@ -220,8 +221,11 @@ test('campaigns store reads the real authenticated API, retains its view across 
            updated_at=clock_timestamp() WHERE id=$1`,
         [sponsorId, refreshedCompany]
       );
+      await openDecisionConsole(page);
       const returning = listResponse(page, { ...filters, page: '2' });
-      await page.locator(`openg7-admin-nav nav a[href="${path}"]`).click();
+      await page
+        .locator('[data-og7="decision-view"][data-og7-id="services"]')
+        .click();
       const response = await readList(await returning);
       await expect(page).toHaveURL(stack.origin + path);
       expect(response.pagination.page).toBe(2);

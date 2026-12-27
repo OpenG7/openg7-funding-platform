@@ -121,7 +121,6 @@ footer {
   [data-og7='guide-launch'] {
     min-width: 2.75rem;
     padding: 0.5rem;
-    font-weight: 700;
   }
   .launch-label {
     @apply tw:sr-only;
