@@ -154,9 +154,6 @@
   },
   "close": "Close details",
   "proof": "Delivery evidence",
-  "deliveryDate": "Delivered at",
-  "proofReference": "Evidence reference",
-  "proofSource": "Confirmation",
   "visibility": "Observed visibility",
   "sourceVersion": "Source version",
   "adoptedAt": "Adopted into the draft on {{date}}. Adoption does not authorize publication.",
@@ -164,7 +161,6 @@
   "scheduledAt": "Schedule: {{date}} (Toronto)",
   "deliveryVersion": "Delivery version: {{version}}",
   "openDelivery": "Open delivery",
-  "publicLink": "View publication",
   "authority": "AI prepares, Preflight checks and you decide. The engine executes authorized operations. Funding retains decisions and delivery evidence.",
   "channel": {
     "website": "Web presentation",
@@ -179,7 +175,7 @@
     "history": "View history",
     "profile": "Manage profile and visibility",
     "agreement": "Document the services",
-    "evidence": "View fulfilment and evidence"
+    "evidence": "Open in Service fulfilment"
   },
   "action": {
     "resolve": "Resolve the issue",
@@ -301,11 +297,6 @@
     "destination_unavailable": "The destination is temporarily unavailable.",
     "commitment_needs_confirmation": "The agreement must be confirmed.",
     "commitment_blocked": "The agreement requires action."
-  },
-  "provenance": {
-    "provider_acknowledged": "Provider acknowledgement",
-    "provider_verified": "Publication verified with provider",
-    "website_verified": "Web publication verified"
   },
   "visibilityState": {
     "visible": "Visible",

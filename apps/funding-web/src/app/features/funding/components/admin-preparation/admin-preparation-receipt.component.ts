@@ -22,6 +22,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { automaticAdminUrl } from '../admin-automatic/admin-automatic-run.js';
 
 import { PreparationPilotComponent } from './preparation-pilot.component.js';
+import { AdminPreparationTraceComponent } from './admin-preparation-trace.component.js';
 import type {
   PreparationDetailsMode,
   PreparationPilotIssue
@@ -37,7 +38,12 @@ import { PreparationReturnService } from './preparation-return.service.js';
 @Component({
   selector: 'openg7-admin-preparation-receipt',
   standalone: true,
-  imports: [AdminIconComponent, PreparationPilotComponent, NgTemplateOutlet],
+  imports: [
+    AdminIconComponent,
+    AdminPreparationTraceComponent,
+    PreparationPilotComponent,
+    NgTemplateOutlet
+  ],
   templateUrl: './admin-preparation-receipt.component.html',
   styleUrls: [
     '../admin-ui/admin-controls.css',

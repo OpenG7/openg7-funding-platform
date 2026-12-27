@@ -1,5 +1,21 @@
 {
   "admin": {
+    "fulfilmentProof": {
+      "proofSource": "Evidence source",
+      "proofReference": "Evidence reference",
+      "obligationReference": "Promised service reference",
+      "deliveryReference": "Linked delivery",
+      "noLinkedDelivery": "No linked delivery",
+      "evidenceScope": "The evidence records delivery of this promised service. Visibility depends on the latest dated observation.",
+      "agreementScope": "Agreement version associated with this evidence: not specified.",
+      "openProof": "View the delivered publication",
+      "newTab": "(new tab)",
+      "provenance": {
+        "provider_acknowledged": "Receipt acknowledged by the provider",
+        "provider_verified": "Delivery verified with the provider",
+        "website_verified": "Website fulfilment attested"
+      }
+    },
     "engineRoom": {
       "configuration": {
         "label": "Destination configuration",

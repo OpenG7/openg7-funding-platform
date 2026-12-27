@@ -676,9 +676,6 @@ p {
   background: var(--admin-success-bg);
   color: var(--admin-success);
 }
-.evidence .admin-button {
-  margin-top: 1rem;
-}
 .authority-note {
   color: var(--admin-muted);
   font-size: 0.8rem;

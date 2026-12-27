@@ -37,16 +37,17 @@ Les anciens blocs visuels ont les destinations suivantes. Les composants métier
 et leurs contrats restent réutilisés; les engagements contractuels sont projetés
 dans leur accordéon, sans recopier leur formulaire.
 
-| Ancienne zone                                                 | Propriétaire dans le nouveau parcours                                                 |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Atelier, propositions complètes et adoption                   | Espace de préparation du Comptoir, `AdminPublicationWorkshopComponent`                |
-| Contrôles administratifs et approbation du dossier            | Même espace, `AdminSponsorshipPreparationComponent`                                   |
-| Accord, qualification historique et ajustements               | Engagements contractuels, `AdminSponsorshipCommitmentsComponent`, ouvert à la demande |
-| Réglages du profil, visibilité Web et suivi social déclaré    | Fiche et Médias, formulaire et workflow natifs                                        |
-| Édition et revue d’une prestation                             | Examiner sur l’obligation exacte                                                      |
-| Programmation, autorisation et incident de livraison          | Contrôleur et tiroir de livraison existants                                           |
-| Preuves et historique                                         | Détails de la prestation, Suivi des prestations et Historique                         |
-| Grandes synthèses, guide en six étapes et panneaux redondants | Retirés du suivi; aucune seconde procédure de validation                              |
+| Ancienne zone                                                 | Propriétaire dans le nouveau parcours                                                                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Atelier, propositions complètes et adoption                   | Espace de préparation du Comptoir, `AdminPublicationWorkshopComponent`                                                                            |
+| Contrôles administratifs et approbation du dossier            | Même espace, `AdminSponsorshipPreparationComponent`                                                                                               |
+| Accord, qualification historique et ajustements               | Engagements contractuels, `AdminSponsorshipCommitmentsComponent`, ouvert à la demande                                                             |
+| Bilan et version de la préparation                            | [Traçabilité de la préparation](admin-campaigns.md#entree-contextuelle-et-details-de-laccord), en lecture seule dans les engagements contractuels |
+| Réglages du profil, visibilité Web et suivi social déclaré    | Fiche et Médias, formulaire et workflow natifs                                                                                                    |
+| Édition et revue d’une prestation                             | Examiner sur l’obligation exacte                                                                                                                  |
+| Programmation, autorisation et incident de livraison          | Contrôleur et tiroir de livraison existants                                                                                                       |
+| Preuves et historique                                         | Détails de la prestation → Preuve de publication, puis Historique                                                                                 |
+| Grandes synthèses, guide en six étapes et panneaux redondants | Retirés du suivi; aucune seconde procédure de validation                                                                                          |
 
 L’atelier Preflight ne compose pas de second panneau Calendrier AI. La consultation
 et la confirmation des créneaux restent dans le tiroir de la prestation du suivi

@@ -154,9 +154,6 @@
   },
   "close": "Fermer les détails",
   "proof": "Preuve de livraison",
-  "deliveryDate": "Date de livraison",
-  "proofReference": "Référence de la preuve",
-  "proofSource": "Confirmation",
   "visibility": "Visibilité observée",
   "sourceVersion": "Version de la source",
   "adoptedAt": "Adoptée dans le brouillon le {{date}}. Une adoption n’autorise pas la publication.",
@@ -164,7 +161,6 @@
   "scheduledAt": "Programmation : {{date}} (Toronto)",
   "deliveryVersion": "Version de la livraison : {{version}}",
   "openDelivery": "Ouvrir la livraison",
-  "publicLink": "Consulter la publication",
   "authority": "L’IA prépare, Preflight vérifie et vous décidez. Le moteur exécute les opérations autorisées. Funding conserve les décisions et les preuves de livraison.",
   "channel": {
     "website": "Présentation Web",
@@ -179,7 +175,7 @@
     "history": "Consulter l’historique",
     "profile": "Gérer la fiche et sa visibilité",
     "agreement": "Documenter les prestations",
-    "evidence": "Consulter le suivi et les preuves"
+    "evidence": "Ouvrir dans Prestations de services"
   },
   "action": {
     "resolve": "Résoudre le problème",
@@ -301,11 +297,6 @@
     "destination_unavailable": "La destination est temporairement indisponible.",
     "commitment_needs_confirmation": "L’accord doit être confirmé.",
     "commitment_blocked": "L’accord nécessite une intervention."
-  },
-  "provenance": {
-    "provider_acknowledged": "Accusé de réception du fournisseur",
-    "provider_verified": "Publication vérifiée auprès du fournisseur",
-    "website_verified": "Publication Web vérifiée"
   },
   "visibilityState": {
     "visible": "Visible",

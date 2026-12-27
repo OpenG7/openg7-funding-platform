@@ -9,9 +9,30 @@ import {
 import {
   publicationDeskParams,
   publicationExaminationParams,
+  publicationExternalUrl,
   publicationReturnId,
   publicationWorkshopParams
 } from '../dist/apps/funding-web/src/app/features/funding/components/admin-sponsors/publication-monitor-navigation.js';
+
+test('publication evidence and media accept only absolute HTTP links without credentials', () => {
+  const url = 'https://example.invalid/publications/42';
+  assert.equal(publicationExternalUrl(url), url);
+  assert.equal(
+    publicationExternalUrl('http://example.invalid'),
+    'http://example.invalid/'
+  );
+  for (const value of [
+    null,
+    undefined,
+    '',
+    '/publications/42',
+    'https://viewer@example.invalid/',
+    'data:text/plain,synthetic',
+    'javascript:void(0)'
+  ]) {
+    assert.equal(publicationExternalUrl(value), null);
+  }
+});
 
 const id = (number) =>
   `10000000-0000-4000-8000-${String(number).padStart(12, '0')}`;

@@ -30,6 +30,7 @@ import enSchedule from '../../../../../assets/i18n/admin-publication-schedule.en
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminSponsorshipPreparationComponent } from '../../components/admin-sponsors/admin-sponsorship-preparation.component.js';
+import { AdminFulfilmentReferencesComponent } from '../../components/admin-sponsors/admin-fulfilment-references.component.js';
 import { automaticAdminUrl } from '../../components/admin-automatic/admin-automatic-run.js';
 import { AdminCampaignsStore } from '../../services/admin-campaigns-store.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -62,7 +63,8 @@ interface CampaignFilters {
     RouterLink,
     AdminLayoutComponent,
     AdminIconComponent,
-    AdminSponsorshipPreparationComponent
+    AdminSponsorshipPreparationComponent,
+    AdminFulfilmentReferencesComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-campaigns-page.component.html',
@@ -433,20 +435,5 @@ export class AdminCampaignsPageComponent {
       ...(returnContext ?? (deliveryId ? { deliveryId } : {}))
     };
     return destination;
-  }
-
-  proofUrl(row: AdminCampaignItem): string | null {
-    const value = row.proof?.externalPostUrl;
-    if (!value) return null;
-    try {
-      const url = new URL(value);
-      return ['https:', 'http:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password
-        ? url.href
-        : null;
-    } catch {
-      return null;
-    }
   }
 }

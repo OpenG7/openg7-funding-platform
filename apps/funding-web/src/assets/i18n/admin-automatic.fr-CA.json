@@ -430,7 +430,7 @@
       "payment": "Paiement",
       "amountReceived": "Montant reçu",
       "paymentState": "État du paiement",
-      "confirmedAt": "Confirmé le {{date}}",
+      "confirmedAt": "Paiement confirmé le {{date}} (Toronto)",
       "acceptedOffer": "Offre acceptée au paiement",
       "offerVersion": "Offre",
       "deadline": "Échéance : {{days}} jours",

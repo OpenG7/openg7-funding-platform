@@ -51,8 +51,10 @@ import {
   type PublicationPreparationEngineStatus,
   type PublicationPreflightStatus
 } from './admin-publication-preparation-status.component.js';
+import { AdminFulfilmentReferencesComponent } from './admin-fulfilment-references.component.js';
 import {
   publicationBlockerNavigation,
+  publicationExternalUrl,
   publicationDeskParams,
   publicationExaminationParams,
   publicationWorkshopParams,
@@ -72,6 +74,7 @@ import {
     AdminIconComponent,
     AdminDrawerComponent,
     AdminPublicationChainComponent,
+    AdminFulfilmentReferencesComponent,
     AdminPublicationPreparationStatusComponent,
     PublicationDeliveryDrawerComponent
   ],
@@ -862,17 +865,5 @@ export class AdminSponsorshipPublicationComponent {
     );
   }
 
-  safeUrl(value: string | null | undefined): string | null {
-    if (!value) return null;
-    try {
-      const url = new URL(value);
-      return ['https:', 'http:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password
-        ? url.href
-        : null;
-    } catch {
-      return null;
-    }
-  }
+  readonly safeUrl = publicationExternalUrl;
 }

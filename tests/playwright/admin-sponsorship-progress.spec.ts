@@ -1327,6 +1327,23 @@ for (const [language, width] of [
       );
       if (qualified) {
         await expect(proof).toContainText(evidenceId);
+        await expect(
+          proof.locator('[data-og7="campaign-proof-obligation"]')
+        ).toHaveText(obligation.id);
+        await expect(
+          proof.locator('[data-og7="campaign-proof-delivery"]')
+        ).toHaveText(
+          language === 'en' ? 'No linked delivery' : 'Aucune livraison liée'
+        );
+        await expect(
+          proof.locator('[data-og7="campaign-proof-agreement-scope"]')
+        ).toContainText(language === 'en' ? 'not specified' : 'non renseignée');
+        await expect(
+          proof.locator('[data-og7="campaign-proof-channel"]')
+        ).toHaveText('Facebook');
+        await expect(
+          proof.locator('[data-og7="campaign-proof-target"]')
+        ).toHaveText('OpenG7');
         await link.focus();
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(
@@ -5194,6 +5211,12 @@ for (const [deliveryStatus, deliveryMode, expected, qualified] of [
       await openPublicationServiceDetailSection(page, 'evidence');
       const proof = page.locator('[data-og7="publication-monitor-proof"]');
       await expect(proof).toContainText(evidenceId);
+      await expect(
+        proof.locator('[data-og7="campaign-proof-delivery"]')
+      ).toHaveText(secondId);
+      await expect(
+        proof.locator('[data-og7="campaign-proof-obligation"]')
+      ).toHaveText(obligation.id);
       await expect(proof.getByRole('link')).toHaveAttribute(
         'href',
         'https://example.invalid/post'

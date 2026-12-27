@@ -356,19 +356,6 @@ a {
   display: inline-block;
   margin-inline-start: 0.3rem;
 }
-.receipt-drafts li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.4rem;
-  margin-block: 0.4rem;
-  font-size: 0.8rem;
-}
-.receipt-drafts strong {
-  font-size: 0.75rem;
-  text-align: end;
-  max-width: 7rem;
-}
 .exact-draft + .exact-draft,
 .receipt-history-entry + .receipt-history-entry {
   border-block-start: 1px dotted var(--admin-border);
@@ -455,14 +442,6 @@ a {
   .receipt-id,
   .receipt-version {
     font-size: 0.7rem;
-  }
-  .receipt-drafts li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .receipt-drafts strong {
-    grid-column: 2;
-    text-align: start;
-    max-width: none;
   }
 }
 @media (forced-colors: active) {

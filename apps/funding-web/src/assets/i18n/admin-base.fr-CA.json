@@ -1,5 +1,21 @@
 {
   "admin": {
+    "fulfilmentProof": {
+      "proofSource": "Source de la preuve",
+      "proofReference": "Référence de la preuve",
+      "obligationReference": "Prestation concernée",
+      "deliveryReference": "Livraison liée",
+      "noLinkedDelivery": "Aucune livraison liée",
+      "evidenceScope": "La preuve conserve le fait livré pour cette prestation. La visibilité dépend de la dernière observation datée.",
+      "agreementScope": "Version de l’accord associée à cette preuve : non renseignée.",
+      "openProof": "Consulter la publication livrée",
+      "newTab": "(nouvel onglet)",
+      "provenance": {
+        "provider_acknowledged": "Réception confirmée par le fournisseur",
+        "provider_verified": "Livraison vérifiée auprès du fournisseur",
+        "website_verified": "Réalisation Web attestée"
+      }
+    },
     "engineRoom": {
       "configuration": {
         "label": "Configuration de la destination",

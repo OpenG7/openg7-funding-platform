@@ -243,14 +243,7 @@
                 })
               }}
             </p>
-            <dl class="benefit-counts" [attr.aria-label]="t('promisesTitle')">
-              @for (metric of benefitMetrics; track metric) {
-                <div>
-                  <dt>{{ t('compact.benefits.' + metric) }}</dt>
-                  <dd>{{ entry.balance[metric] }}</dd>
-                </div>
-              }
-            </dl>
+            <openg7-admin-benefit-counts [balance]="entry.balance" />
             @for (reason of entry.reasonCodes; track reason) {
               <p>{{ t('why') }} {{ this.reason(reason) }}</p>
             }

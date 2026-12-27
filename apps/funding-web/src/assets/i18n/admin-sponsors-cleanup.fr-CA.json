@@ -2,6 +2,8 @@
   "assistant": "Ouvrir l’Assistant pour ce dossier",
   "agreedServices": "Prestations convenues",
   "offerDetails": "Détails de l’offre",
+  "preparationTrace": "Traçabilité de la préparation",
+  "preparationScope": "Cette fiche concerne toutes les prestations du dossier. Elle ne vaut pas autorisation de publier.",
   "daysShort": "{{ count }} j",
   "openBenefit": "Voir les conditions : {{ channel }} · {{ target }}",
   "requiredElement": "Requis : {{ element }}",

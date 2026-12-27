@@ -21,6 +21,7 @@ import type {
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { registerPreparationTranslations } from '../../services/admin-preparation-translations.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminPreparationReceiptComponent } from '../admin-preparation/admin-preparation-receipt.component.js';
 import {
@@ -63,8 +64,9 @@ export class AdminSponsorshipPreparationComponent {
   readonly admin = inject(FundingAdminService);
   readonly i18n = inject(FundingI18nService);
   readonly receipt = signal<AdminDossierPreparationReceipt | null>(null);
-  readonly languageReady = signal(false);
-  readonly languageError = signal(false);
+  private readonly translations = registerPreparationTranslations();
+  readonly languageReady = this.translations.ready;
+  readonly languageError = this.translations.failed;
   readonly loading = signal(false);
   readonly approving = signal(false);
   readonly error = signal<AdminPreparationError | null>(null);
@@ -132,28 +134,6 @@ export class AdminSponsorshipPreparationComponent {
           String(revision)
         );
       });
-    });
-    effect((onCleanup) => {
-      const language = this.i18n.currentLanguage();
-      let current = true;
-      onCleanup(() => (current = false));
-      this.languageReady.set(false);
-      this.languageError.set(false);
-      const locale =
-        language === 'en'
-          ? import('../../../../../assets/i18n/admin-automatic.en.json')
-          : import('../../../../../assets/i18n/admin-automatic.fr-CA.json');
-      void locale
-        .then(({ default: translations }) => {
-          if (!current || this.disposed) return;
-          this.i18n.mergeTranslations(language, {
-            admin: { automatic: translations }
-          });
-          this.languageReady.set(true);
-        })
-        .catch(() => {
-          if (current && !this.disposed) this.languageError.set(true);
-        });
     });
     effect(() => {
       const dossierId = this.contributionId();
