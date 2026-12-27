@@ -1,6 +1,6 @@
 # Poste de pilotage administratif
 
-Dans **Pilotage**, ouvrir la **Console de décision**. Les deux vues partagent
+Dans **Pilotage**, ouvrir la **Console de décision**. Les trois vues partagent
 le même titre et la même entrée de menu, sous le sous-titre « Système de
 pilotage industriel intelligent ».
 
@@ -10,8 +10,12 @@ pilotage industriel intelligent ».
   y compris les alertes à examiner sans commande disponible. Filtrer par type,
   priorité ou échéance, puis ouvrir la décision exacte ou le dossier concerné.
   Les anciens liens vers cette liste restent valides.
+- **Prestations** (`/admin/fundraiser/campaigns`) permet de filtrer les
+  engagements par état, canal et destination. Sélectionner une prestation
+  pour examiner la préparation du dossier, une dispense ou une preuve.
+  La production reste accessible dans la turbine Preflight.
 
-Pour reprendre une liste filtrée après consultation du carrousel, choisir
+Pour reprendre une liste filtrée après consultation du carrousel ou des prestations, choisir
 **À traiter** dans la Console. Le retour conserve les filtres, la page et
 l’éventuelle intervention ciblée. Changer de vue ne lance aucune commande.
 Chaque vue charge ses propres données à l’ouverture.
@@ -486,8 +490,8 @@ déjà approuvée dans sa version actuelle ne demande pas une deuxième approbat
 
 #### Pilotage de la préparation
 
-La rubrique [Prestations de services](../technical/admin-campaigns.md), sous
-`/admin/fundraiser/campaigns`, présente les prestations promises de chaque achat
+Dans la Console de décision, la vue [Prestations](../technical/admin-campaigns.md)
+présente les prestations promises de chaque achat
 confirmé. Elle comprend les prestations à venir sous réserve des contrôles et
 approbations de la fiche. Par défaut, les préparations approuvées dans leur version
 actuelle apparaissent en premier. La consultation permet de retrouver la fiche et
@@ -530,8 +534,12 @@ la prestation concernée. La référence de livraison peut être absente, notamm
 pour une fiche Web. La dernière observation de visibilité reste distincte de
 la preuve de réalisation.
 
-**Prestations de services** conserve ses filtres transversaux et son volet
-**Détails de la préparation et traçabilité**. Le Guide propose **Voir les prestations
+Dans **Console de décision → Prestations**, un lien ciblé laisse la recherche
+précédente en mémoire pour cette session. **Reprendre ma recherche** rétablit
+les filtres appliqués, le tri et la page. Le serveur vérifie à nouveau le résultat.
+**Afficher toutes les prestations** efface cette recherche.
+
+Le Guide propose **Voir les prestations
 de ce dossier**, avec le dossier de la fiche courante. La page reprend une prestation
 sélectionnée de ce dossier, choisit l’unique résultat ou laisse choisir parmi
 plusieurs ; zéro résultat reste explicite. Voir le [contrat de navigation ciblée](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord).

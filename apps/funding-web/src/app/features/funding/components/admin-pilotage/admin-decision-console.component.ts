@@ -8,13 +8,14 @@ import {
 import { Router, RouterLink, type UrlTree } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
 import {
   queuePath,
   workQueueReturn
 } from '../../models/admin-work-queue-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
-/** Two independently loaded views. Only the selected view owns reads and shortcuts. */
+/** Only the selected view owns its data and shortcuts. */
 @Component({
   selector: 'openg7-admin-decision-console',
   standalone: true,
@@ -38,7 +39,7 @@ import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
           </span>
         } @else {
           <a
-            [routerLink]="otherView()"
+            [routerLink]="destinations()[view.id]"
             data-og7="decision-view"
             [attr.data-og7-id]="view.id"
           >
@@ -55,24 +56,26 @@ export class AdminDecisionConsoleComponent {
   private readonly router = inject(Router);
   readonly views = [
     { id: 'decide', label: 'admin.modes.decide', icon: 'check' },
-    { id: 'prioritize', label: 'admin.nav.attention', icon: 'audit' }
+    { id: 'prioritize', label: 'admin.nav.attention', icon: 'audit' },
+    { id: 'services', label: 'admin.modes.services', icon: 'publications' }
   ] as const;
   readonly mode = input.required<(typeof this.views)[number]['id']>();
   readonly returnTo = input<UrlTree | null>(null);
   readonly queueUrl = input(queuePath);
-  readonly otherView = computed(() => {
-    if (this.mode() === 'prioritize') {
-      const returnTo = this.queueUrl();
-      return this.router.createUrlTree(['/admin/fundraiser/pilotage'], {
-        queryParams: returnTo === queuePath ? {} : { returnTo }
-      });
-    }
+  readonly destinations = computed(() => {
     const target = this.returnTo();
-    // A decision can also originate from the Assistant or a dossier.
-    if (!target || target.toString().split('?')[0] !== queuePath)
-      return queuePath;
-    return this.router.parseUrl(
-      workQueueReturn(this.router, 'attention', target.queryParamMap)
-    );
+    // Only the queue's own filters travel between views, never a dossier or draft.
+    const returnTo =
+      target && target.toString().split('?')[0] === queuePath
+        ? workQueueReturn(this.router, 'attention', target.queryParamMap)
+        : this.queueUrl();
+    const queryParams = returnTo === queuePath ? {} : { returnTo };
+    return {
+      decide: this.router.createUrlTree(['/admin/fundraiser/pilotage'], {
+        queryParams
+      }),
+      prioritize: this.router.parseUrl(returnTo),
+      services: this.router.createUrlTree([campaignsPath], { queryParams })
+    };
   });
 }

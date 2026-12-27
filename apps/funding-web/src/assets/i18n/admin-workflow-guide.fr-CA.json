@@ -112,7 +112,7 @@
       "steps": {
         "status": {
           "title": "Lire le statut courant",
-          "action": "Lire la synthèse et l’état de la publication associée : attente, programmation, envoi, échec ou réussite. L’espace Prestations de services présente le détail par prestation.",
+          "action": "Lire la synthèse et l’état de la publication associée. Dans la Console de décision, choisir Prestations pour examiner les interventions par canal ou destination.",
           "outcome": "Les faits confirmés sont distingués des opérations en attente, des simulations et des résultats incertains."
         },
         "responsibility": {
@@ -122,7 +122,7 @@
         },
         "evidence": {
           "title": "Consulter la preuve qualifiée",
-          "action": "Lire l’avancement des livraisons confirmées, puis ouvrir la preuve de la prestation correspondante. Ses détails rejoignent l’obligation exacte dans Prestations de services.",
+          "action": "Lire l’avancement des livraisons confirmées, puis ouvrir la preuve de la prestation correspondante. Le lien vers la Console de décision conserve le dossier et la prestation exacte.",
           "outcome": "La réalisation est vérifiable à partir de la preuve enregistrée. Aucun rattachement manuel n’est effectué par ce guide."
         }
       }

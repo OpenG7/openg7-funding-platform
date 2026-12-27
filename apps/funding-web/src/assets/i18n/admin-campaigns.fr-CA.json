@@ -1,9 +1,8 @@
 {
-  "eyebrow": "Engagements commanditaires",
   "title": "Prestations de services",
-  "subtitle": "Retrouve les services à fournir après un paiement confirmé, leur préparation et leurs preuves de réalisation.",
+  "subtitle": "Filtre les prestations par état, canal ou destination. Ouvre une prestation pour examiner sa préparation, intervenir ou vérifier sa réalisation.",
   "refresh": "Actualiser",
-  "scope": "Par défaut, les préparations approuvées à jour apparaissent en premier. Les prestations encore à préparer restent à venir, sous réserve de compléter et d’approuver la préparation du dossier.",
+  "scope": "Par défaut, les préparations approuvées et à jour apparaissent en premier. L’approbation du dossier n’autorise pas la diffusion.",
   "listTitle": "Prestations à suivre",
   "count": "{{count}} prestations",
   "dossiersOnPage": "{{count}} dossiers sur cette page",
@@ -28,6 +27,7 @@
     "dossier": "Prestations du dossier ciblé",
     "placement": "Prestation ciblée du dossier",
     "choose": "Choisis la prestation à consulter dans la liste.",
+    "resume": "Reprendre ma recherche",
     "showAll": "Afficher toutes les prestations",
     "invalid": "Ce lien ne permet pas d’identifier un dossier et une prestation valides.",
     "empty": "Aucune prestation accessible ne correspond à ce lien. Les engagements doivent être enregistrés pour apparaître ici."

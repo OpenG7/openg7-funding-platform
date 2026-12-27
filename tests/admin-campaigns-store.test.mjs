@@ -588,8 +588,66 @@ test('a late dossier handoff cannot select a passage after another destination i
   assert.equal(f.store.data().items[0].contributionId, secondId);
 });
 
+for (const stillVisible of [true, false]) {
+  test(`the console refreshes the interrupted search and validates its selection (still visible: ${stillVisible})`, async (t) => {
+    const f = fixture(t);
+    const search = {
+      ...DEFAULT_CAMPAIGNS_QUERY,
+      page: 2,
+      channel: 'linkedin',
+      target: 'openg20',
+      state: 'complete',
+      sort: 'due_at',
+      direction: 'asc'
+    };
+    await f.store.connect();
+    await f.store.load(search);
+    f.store.select(f.store.data().items[0]);
+    const sponsorshipId = row('first').contributionId;
+    for (const obligationId of ['second', 'third']) {
+      f.read(async () => response(row(obligationId)));
+      await f.store.connect({ sponsorshipId, obligationId });
+      assert.deepEqual(f.store.savedList(), {
+        query: search,
+        selectedId: 'first'
+      });
+      assert.equal(f.store.selectedId(), obligationId);
+      f.store.detach();
+    }
+    const pending = deferred();
+    f.read(() => pending.promise);
+    const loading = f.store.connect();
+    assert.deepEqual(f.calls.at(-1).query, search);
+    assert.equal(f.store.data(), null);
+    assert.equal(f.store.selected(), null);
+    pending.resolve(
+      response(row(stillVisible ? 'first' : 'replacement', 'Updated'))
+    );
+    await loading;
+    assert.equal(f.store.savedList(), null);
+    assert.equal(f.store.selectedId(), stillVisible ? 'first' : null);
+    if (stillVisible) assert.equal(f.store.selected().content.body, 'Updated');
+  });
+}
+
+test('a role change clears an interrupted service search before the next read', async (t) => {
+  const f = fixture(t);
+  await f.store.connect();
+  await f.store.load({ ...DEFAULT_CAMPAIGNS_QUERY, search: 'Synthetic' });
+  await f.store.connect({ sponsorshipId: row('first').contributionId });
+  assert.equal(f.store.savedList().query.search, 'Synthetic');
+  f.store.detach();
+  f.admin.identity.update((current) => ({ ...current, role: 'reader' }));
+  await f.store.connect();
+  assert.equal(f.store.savedList(), null);
+  assert.deepEqual(f.calls.at(-1).query, DEFAULT_CAMPAIGNS_QUERY);
+  assert.equal(f.store.selectedId(), null);
+});
+
 test('showing all campaigns removes a previous dossier and obligation scope', async (t) => {
   const f = fixture(t);
+  await f.store.connect();
+  await f.store.load({ ...DEFAULT_CAMPAIGNS_QUERY, state: 'action_required' });
   const obligationId = '20000000-0000-4000-8000-000000000001';
   f.read(async () => response(row(obligationId)));
   await f.store.connect({
@@ -597,7 +655,9 @@ test('showing all campaigns removes a previous dossier and obligation scope', as
     obligationId
   });
   assert.equal(f.store.selectedId(), obligationId);
+  assert.equal(f.store.savedList().query.state, 'action_required');
   await f.store.connect(null);
+  assert.equal(f.store.savedList(), null);
   assert.deepEqual(f.calls.at(-1).query, DEFAULT_CAMPAIGNS_QUERY);
   assert.deepEqual(f.store.query(), DEFAULT_CAMPAIGNS_QUERY);
   assert.equal(f.store.selectedId(), null);

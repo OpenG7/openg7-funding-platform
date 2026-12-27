@@ -1,9 +1,8 @@
 {
-  "eyebrow": "Sponsor commitments",
   "title": "Service fulfilment",
-  "subtitle": "Track services to provide after a confirmed payment, their preparation and their fulfilment evidence.",
+  "subtitle": "Filter services by status, channel or destination. Open a service to review preparation, take action or check fulfilment.",
   "refresh": "Refresh",
-  "scope": "By default, current approved preparations appear first. Promised services still awaiting preparation remain upcoming, subject to completing and approving the dossier preparation.",
+  "scope": "Current approved preparations appear first by default. Approving the dossier does not authorize publication.",
   "listTitle": "Services to track",
   "count": "{{count}} promised services",
   "dossiersOnPage": "{{count}} dossiers on this page",
@@ -25,6 +24,7 @@
   "previous": "Previous",
   "next": "Next",
   "destination": {
+    "resume": "Resume my search",
     "dossier": "Promised services for the linked dossier",
     "placement": "Linked promised service",
     "choose": "Choose the promised service to view from the list.",

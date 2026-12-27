@@ -36,6 +36,9 @@ export class AdminCampaignsStore {
     adminCampaignsFeature.selectAdminCampaignsState
   );
   readonly query = this.store.selectSignal(adminCampaignsFeature.selectQuery);
+  readonly savedList = this.store.selectSignal(
+    adminCampaignsFeature.selectSavedList
+  );
   readonly data = this.store.selectSignal(adminCampaignsFeature.selectData);
   readonly state = this.store.selectSignal(adminCampaignsFeature.selectStatus);
   readonly selectedId = this.store.selectSignal(
@@ -71,8 +74,10 @@ export class AdminCampaignsStore {
     this.active = true;
     this.activeFocus = focus ? { ...focus } : undefined;
     this.synchronize();
-    if (focus === null)
-      this.store.dispatch(adminCampaignsActions.selectionCleared());
+    if (focus === null || (!focus && this.query().sponsorshipId))
+      this.store.dispatch(
+        adminCampaignsActions.listOpened({ reset: focus === null })
+      );
     const selected = this.selected();
     const selectedId = focus
       ? (focus.obligationId ??
@@ -82,16 +87,13 @@ export class AdminCampaignsStore {
             ? (this.query().obligationId ?? this.selectedId())
             : null))
       : null;
-    const query =
-      focus === null
-        ? { ...DEFAULT_CAMPAIGNS_QUERY }
-        : focus
-          ? {
-              ...DEFAULT_CAMPAIGNS_QUERY,
-              sponsorshipId: focus.sponsorshipId,
-              ...(selectedId ? { obligationId: selectedId } : {})
-            }
-          : this.query();
+    const query = focus
+      ? {
+          ...DEFAULT_CAMPAIGNS_QUERY,
+          sponsorshipId: focus.sponsorshipId,
+          ...(selectedId ? { obligationId: selectedId } : {})
+        }
+      : this.query();
     const reading = this.load(query);
     const generation = this.snapshot().requestGeneration;
     await reading;

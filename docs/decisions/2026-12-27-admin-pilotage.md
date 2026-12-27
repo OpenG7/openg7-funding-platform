@@ -3,7 +3,7 @@
 **Décision adoptée le 27 décembre 2026 pour `/admin/fundraiser`.** La répartition
 des responsabilités guide dès maintenant la conception de l’administration.
 La navigation complète reste une cible. Le [guide de pilotage](../operations/admin-pilotage.md)
-décrit les vues Décider et À traiter de la Console de décision ainsi que
+décrit les vues Décider, À traiter et Prestations de la Console de décision et
 l’accès aux espaces de travail de la turbine Preflight.
 
 > La Vue d’ensemble permet de comprendre, la Console de décision permet de
@@ -86,14 +86,16 @@ Les [preuves de la passerelle](../technical/preflight-workspace.md) retracent
 les échanges avec Preflight. Le dossier reste la référence pour constater la
 réalisation d’une prestation.
 
-Avant de retirer **Prestations de services**, préserver les fonctions que
-[Mon comptoir](../technical/preflight-desk.md) ne couvre pas. Les obligations
-dispensées, les filtres par canal et destination et le retour à la prestation
-sélectionnée doivent rester consultables. Le dossier regroupe désormais les
+La Console de décision accueille la vue **Prestations** à l’adresse historique
+`/admin/fundraiser/campaigns`. Ce choix préserve les accès du Guide, des preuves
+et des dossiers. La vue permet de retrouver une prestation par état, canal ou
+destination et d’examiner une dispense. [Mon comptoir](../technical/preflight-desk.md)
+regroupe le travail de production par dossier et en exclut les dispenses.
+Le dossier regroupe les
 [détails de l’accord et la traçabilité](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord).
 La preuve de chaque prestation reste rattachée à son occurrence exacte.
-Tester également les liens du Guide vers un
-dossier comportant zéro, une ou plusieurs prestations.
+Les tests couvrent les liens du Guide vers un dossier comportant zéro, une
+ou plusieurs prestations ainsi que la reprise d’une recherche interrompue.
 
 Le **Registre des publications** doit permettre de rechercher et de filtrer
 l’historique. Chaque entrée donne accès au contenu, à la destination et au
@@ -104,9 +106,9 @@ Avant de retirer une entrée ou une page, vérifier pour chaque rôle que toutes
 les fonctions utiles restent accessibles et que les données, les confirmations
 et l’audit sont préservés. Tester les liens historiques et, si nécessaire, les
 rediriger vers la même cible en conservant filtres et contexte de retour.
-Vérifier aussi les refus d’accès et la reprise après une erreur. Une fois ces
-contrôles réussis, retirer les entrées À traiter, Preflight et Prestations de
-services devenues redondantes.
+Vérifier aussi les refus d’accès et la reprise après une erreur. À traiter,
+Preflight et Prestations restent accessibles depuis leurs espaces respectifs
+et par leurs liens historiques. Le menu ne répète plus ces entrées.
 
 ## Navigation cible
 

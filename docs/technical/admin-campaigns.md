@@ -1,17 +1,18 @@
 # Prestations de services
 
-La rubrique `/admin/fundraiser/campaigns`, accessible depuis le menu administratif,
-regroupe les prestations enregistrées pour les achats de commandite confirmés.
-Elle sert à suivre le travail prévu et réalisé ; sa consultation n’envoie aucune
-publication et ne confirme aucun paiement.
+Ouvrir **Pilotage → Console de décision → Prestations**. La vue regroupe les
+prestations des achats de commandite confirmés. Sa consultation n’envoie aucune
+publication et ne confirme aucun paiement. Les filtres portent sur toutes les
+prestations, y compris les dispenses que [Mon comptoir](preflight-desk.md)
+écarte du travail à produire.
 
 <a id="vocabulaire-des-operations"></a>
 
 ## Vocabulaire des opérations
 
-Ces termes sont communs au Guide, aux dossiers de commandite et à la rubrique
-**Prestations de services**. Ce nom remplace le libellé **Campagnes** dans le menu
-et le titre ; la route `/admin/fundraiser/campaigns` reste stable. L’espace suit
+Ces termes sont communs au Guide, aux dossiers de commandite et à la vue
+**Prestations**. La route `/admin/fundraiser/campaigns` reste stable et charge
+uniquement cette vue de la Console. La liste **Prestations de services** suit
 les prestations promises, sans créer un regroupement éditorial ayant son propre
 objectif ou sa propre période.
 Les clés de traduction, identifiants et états des contrats techniques restent
@@ -234,6 +235,15 @@ avec la requête conservée et effectue une nouvelle lecture API ; la sélection
 est rétablie si son obligation appartient encore à la réponse. Les saisies de
 filtres non appliquées restent locales à la page et ne remplacent pas la requête.
 
+Une entrée ciblée par dossier ou prestation interrompt la recherche transversale.
+NgRx conserve séparément sa requête et l’identifiant sélectionné, sans copie des
+résultats. Les liens ciblés successifs laissent cette recherche intacte.
+**Reprendre ma recherche** ou revenir à **Prestations** depuis une autre vue
+relance la requête initiale. La ligne est sélectionnée seulement si elle figure
+encore dans la réponse. **Afficher toutes les prestations** efface la recherche
+et la sélection. Les deux commandes retirent les identifiants du dossier, de la
+prestation, du brouillon et de la livraison de l’adresse.
+
 La façade observe les mutations administratives confirmées par le transport API,
 y compris lorsque Prestations de services est fermée. Elle invalide alors les données en
 conservant requête et sélection : la page active recharge immédiatement ; une
@@ -242,7 +252,7 @@ modifie donc pas optimistement la liste ; celle-ci attend la réponse actualisé
 du serveur.
 
 Un changement de compte, de session ou de rôle, ou une déconnexion, purge aussi
-la requête et la sélection, même depuis une autre rubrique. Les générations de
+la requête, la sélection et la recherche interrompue, même depuis une autre rubrique. Les générations de
 requêtes et l’annulation empêchent une ancienne réponse de réintroduire un état
 privé ou d’appliquer un ancien refus à une nouvelle session. Une erreur retire
 les données précédentes ; un refus 401 efface la session et revient à la connexion.

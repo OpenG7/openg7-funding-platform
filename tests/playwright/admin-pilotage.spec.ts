@@ -3935,6 +3935,16 @@ test('the console hands controller focus to the intervention list without decidi
     .locator('[data-og7="decision-view"][data-og7-id="decide"]')
     .click();
   await expect(page.locator('[data-og7="pilot-decision"]')).toBeVisible();
+  const services = page.locator(
+    '[data-og7="decision-view"][data-og7-id="services"]'
+  );
+  await queue.focus();
+  await tap(page, 15);
+  await expect(services).toBeFocused();
+  await tap(page, 0);
+  await expect(page).toHaveURL('/admin/fundraiser/campaigns');
+  await expect(page.locator('[data-og7="campaigns-page"]')).toBeVisible();
+  await expect(page.locator('[data-og7="pilotage"]')).toHaveCount(0);
   expect(commands).toEqual([]);
 });
 
