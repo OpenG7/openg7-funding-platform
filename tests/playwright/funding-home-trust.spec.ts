@@ -444,6 +444,24 @@ for (const english of [false, true]) {
       await page.keyboard.press('ArrowRight');
       await expect(business).toBeChecked();
       await expect(business).toBeFocused();
+      for (const [id, network] of [
+        ['facebook_batch', 'facebook'],
+        ['facebook_individual', 'facebook'],
+        ['linkedin_batch', 'linkedin'],
+        ['linkedin_individual', 'linkedin']
+      ]) {
+        const logo = benefit(id).locator('img');
+        await expect(logo).toHaveAttribute(
+          'src',
+          `assets/brands/${network}-logo.png`
+        );
+        await expect(logo).toHaveAttribute('alt', '');
+        await expect
+          .poll(() =>
+            logo.evaluate((img: HTMLImageElement) => img.naturalWidth)
+          )
+          .toBeGreaterThan(0);
+      }
       for (const [value, eligibleCount] of [
         [5, 3],
         [10, 4],

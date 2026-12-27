@@ -153,19 +153,42 @@
               [attr.data-og7-id]="benefit.id"
             >
               <span class="benefit-icon" aria-hidden="true">
-                @switch (benefit.id) {
-                  @case ('website_mention') {
-                    ▣
-                  }
-                  @case ('facebook_individual') {
-                    f
-                  }
-                  @case ('linkedin_individual') {
-                    in
-                  }
-                  @default {
-                    ◎
-                  }
+                @if (
+                  benefit.id === 'facebook_batch' ||
+                  benefit.id === 'facebook_individual'
+                ) {
+                  <img
+                    src="assets/brands/facebook-logo.png"
+                    width="32"
+                    height="32"
+                    alt=""
+                    decoding="async"
+                  />
+                } @else if (
+                  benefit.id === 'linkedin_batch' ||
+                  benefit.id === 'linkedin_individual'
+                ) {
+                  <img
+                    src="assets/brands/linkedin-logo.png"
+                    width="38"
+                    height="32"
+                    alt=""
+                    decoding="async"
+                  />
+                } @else {
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    focusable="false"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <ellipse cx="12" cy="12" rx="4" ry="9" />
+                    <path d="M3 12h18M5 6.5h14M5 17.5h14" />
+                  </svg>
                 }
               </span>
               <strong>{{
