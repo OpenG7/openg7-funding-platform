@@ -44,8 +44,8 @@ a {
   overflow: hidden;
   padding: clamp(2.5rem, 6vw, 5.5rem) max(1.25rem, calc((100vw - 78rem) / 2));
   background:
-    radial-gradient(ellipse at 88% 30%, #285574 0%, transparent 55%),
-    linear-gradient(125deg, #102d43, #1c405b);
+    radial-gradient(ellipse at 88% 30%, #125450 0%, transparent 55%),
+    linear-gradient(125deg, #071f2d, #09323c);
   border-bottom: 3px solid var(--hero-accent);
 }
 .hero-copy {
@@ -61,7 +61,9 @@ a {
 h1 {
   color: #fff;
   font-size: clamp(2.2rem, 4.6vw, 4.3rem);
-  font-weight: 750;
+  font-family: Georgia, serif;
+  font-weight: 400;
+  text-wrap: balance;
   letter-spacing: -0.035em;
   line-height: 1.09;
   margin-bottom: 1.4rem;
@@ -90,7 +92,7 @@ h1 {
 }
 .primary-link {
   padding: 0.8rem 1.1rem;
-  border-radius: 0.65rem;
+  border-radius: 2rem;
   background: var(--hero-accent);
   color: #18374a;
   border: 1px solid var(--hero-accent);
@@ -105,6 +107,7 @@ h1 {
 .hero-art {
   position: relative;
   min-height: 19rem;
+  background: radial-gradient(#cef2de38 0.7px, transparent 1px) 50% / 18px 18px;
   display: grid;
   place-items: center;
 }
@@ -112,11 +115,12 @@ h1 {
   position: absolute;
   width: 18rem;
   aspect-ratio: 1;
-  border: 1px solid rgb(232 242 248 / 19%);
+  border: 1px solid rgb(250 219 150 / 46%);
   border-radius: 50%;
   transform: rotate(-25deg) scaleY(0.7);
 }
 .orbit-outer {
+  border-style: dashed;
   transform: rotate(35deg) scaleY(0.8);
   width: 24rem;
 }
@@ -130,11 +134,11 @@ h1 {
   position: absolute;
   inset: 0;
   clip-path: polygon(50% 0, 100% 28%, 82% 76%, 50% 100%, 0 46%);
-  background: linear-gradient(130deg, #a3d1e8, #3e84aa 55%, #254c70);
+  background: linear-gradient(130deg, #b8dac8, #248883 55%, #12535b);
 }
 .crystal span:nth-child(2) {
   clip-path: polygon(50% 0, 50% 100%, 0 46%);
-  background: linear-gradient(150deg, #d6e6ed, #5d93b4);
+  background: linear-gradient(150deg, #ecf9e6, #54af9c);
 }
 .crystal span:nth-child(3) {
   clip-path: polygon(50% 0, 100% 28%, 50% 47%);
@@ -512,5 +516,32 @@ h1 {
   }
   :is(a, button) {
     transition: none;
+  }
+}
+
+.progress-page .section-heading h2 {
+  font:
+    normal clamp(1.9rem, 3.3vw, 3.3rem)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  color: #103f36;
+  text-wrap: balance;
+}
+.intention-number {
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+.allocation-card {
+  border-top: 3px solid #b98b50;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crystal {
+    animation: rise 0.75s ease-out;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0.4;
+      transform: translateY(1rem);
+    }
   }
 }

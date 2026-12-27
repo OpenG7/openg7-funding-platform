@@ -39,6 +39,7 @@ type ReferenceRecoveryState = 'idle' | 'submitting' | 'sent' | 'error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './support-page.component.html',
   styleUrls: [
+    '../public-editorial.css',
     './support-page.component.css',
     '../../components/support-form.css'
   ]

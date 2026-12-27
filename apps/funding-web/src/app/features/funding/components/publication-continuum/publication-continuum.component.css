@@ -238,3 +238,16 @@ i {
     padding-inline: 0.7rem;
   }
 }
+
+section:has(.notice):not(:has(.filters)) {
+  background: #e5eee8;
+  color: var(--text-main);
+  --rail: #a6beaf;
+  --soft: #405b51;
+  --sea: #245445;
+  border-color: var(--rail);
+}
+section:has(.notice) .notice button {
+  color: white;
+  background: #164a3c;
+}

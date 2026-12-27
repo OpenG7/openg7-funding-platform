@@ -273,10 +273,10 @@
     },
     "buildersPage": {
       "hero": {
-        "imageAlt": "Dragon gardien et coffre lumineux du Fonds des bâtisseurs",
-        "kicker": "Registre public",
+        "imageAlt": "Cinq personnes contemplent un lac et ses villages à l’automne.",
+        "kicker": "Notre communauté",
         "title": "Bâtisseurs OpenG7",
-        "copy": "Cette page reconnaît les personnes et organisations qui acceptent d'apparaître publiquement. Les montants individuels restent masqués sauf consentement explicite."
+        "copy": "Merci à celles et ceux qui donnent vie à OpenG7. Chaque contribution aide à développer et à maintenir des outils ouverts à tous."
       },
       "summary": {
         "ariaLabel": "Résumé public des bâtisseurs",
@@ -305,15 +305,15 @@
       },
       "directory": {
         "kicker": "Reconnaissance",
-        "title": "Entrées publiques consenties",
-        "copy": "Seuls les noms explicitement consentis sont affichés. Les commandites demeurent soumises à validation manuelle avant visibilité.",
+        "title": "Le mur des bâtisseurs",
+        "copy": "Chaque nom apparaît avec l’accord de la personne ou de l’organisation. Afficher le montant est un choix distinct.",
         "personal": "Contribution personnelle",
         "sponsorship": "Commandite approuvée",
         "amountHidden": "Montant masqué"
       },
       "empty": {
         "title": "Aucune entrée publique pour le moment",
-        "copy": "Le registre nominatif s'ouvrira lorsque des contributeurs ou commanditaires auront donné un consentement public valide. Les totaux agrégés restent disponibles dans la transparence.",
+        "copy": "Vous pouvez soutenir OpenG7 et choisir de faire apparaître votre nom ici ou de le garder privé.",
         "primaryAction": "Devenir bâtisseur",
         "action": "Voir la transparence"
       },
@@ -337,7 +337,15 @@
       "recognitionCopy": "Le nom et le montant suivent des consentements distincts. Une commandite nécessite aussi une approbation. Ce registre ne représente pas toutes les contributions au Fonds.",
       "related": "Poursuivre votre visite",
       "sponsors": "Découvrir les commanditaires",
-      "help": "Obtenir de l’aide"
+      "help": "Obtenir de l’aide",
+      "filters": {
+        "scope": "Filtrer cette page",
+        "name": "Nom affiché",
+        "type": "Type de contribution",
+        "all": "Tous les types",
+        "clear": "Effacer",
+        "result": "Sur cette page · {{count}} sur {{total}}"
+      }
     },
     "continuum": {
       "title": "Prochaines publications",
@@ -387,10 +395,10 @@
         "contact": "Contacter l’équipe"
       },
       "hero": {
-        "imageAlt": "Communautés numériques connectées au Canada",
-        "kicker": "Commandites approuvées",
+        "imageAlt": "Un grand pont rejoint les ateliers et les tours du quartier riverain.",
+        "kicker": "Entreprises partenaires",
         "title": "Commanditaires OpenG7",
-        "copy": "Découvrez les entreprises qui soutiennent le développement d’OpenG7, leur activité et leurs publications partenaires. Les fiches sont présentées avec leur consentement et après validation."
+        "copy": "Les entreprises qui soutiennent OpenG7 aident à financer des outils numériques ouverts. Découvrez leur travail et les projets auxquels elles contribuent."
       },
       "summary": {
         "ariaLabel": "Résumé public des commanditaires",
@@ -411,9 +419,9 @@
         }
       },
       "directory": {
-        "kicker": "Visibilité",
+        "kicker": "La vitrine",
         "title": "Commanditaires publics",
-        "copy": "Parcourez les fiches approuvées, leurs présentations et les liens de publication disponibles.",
+        "copy": "Chaque fiche paraît avec l’accord de l’entreprise et après validation. Les publications sur les réseaux sociaux font l’objet d’une autorisation distincte.",
         "amountHidden": "Montant non publié",
         "feedTargetPending": "Visibilité à définir",
         "feedLink": "Voir la publication",
@@ -589,7 +597,7 @@
       "hero": {
         "backgroundAlt": "Carte numérique du Canada au-dessus d'une ville connectée",
         "title": "L’écosystème",
-        "lead": "Treize plateformes. Des fondations partagées. Une infrastructure ouverte pour mieux relier le Canada."
+        "lead": "Treize plateformes, six familles. Explorez les projets qui visent à relier les services, les organisations et les communautés du Canada."
       },
       "actions": {
         "explorePlatforms": "Explorer les plateformes",
@@ -605,10 +613,15 @@
         "possibilities": "Possibilités"
       },
       "map": {
-        "title": "Carte interactive de l’écosystème",
-        "copy": "OpenG7 organise treize plateformes interconnectées autour de six grandes familles pour générer des services meilleurs, plus rapides et plus inclusifs pour tous les Canadiens.",
+        "title": "Atlas interactif",
+        "copy": "Ces fiches présentent les objectifs de chaque projet. Consultez son dépôt pour vérifier ce qui est déjà disponible.",
         "explore": "Explorer la carte complète",
-        "networkAria": "Connexions entre les plateformes OpenG7"
+        "networkAria": "Connexions entre les plateformes OpenG7",
+        "filter": "Famille",
+        "all": "Toutes les familles",
+        "choose": "Plateforme",
+        "focus": "Vue détaillée",
+        "list": "Vue en liste"
       },
       "families": {
         "economy": "Économie & mobilité",
@@ -635,14 +648,14 @@
         "voterRegister": "Registre électoral et documents officiels vérifiables et à jour.",
         "social": "Plateforme d’engagement citoyen et de consultations publiques.",
         "firewall": "Protection des services, des identités et des données à l’échelle du pays.",
-        "funding": "Orchestre les financements publics et les subventions d’impact."
+        "funding": "Recueillir les contributions et les commandites et rendre compte de l’utilisation du fonds."
       },
       "platforms": {
         "title": "Les 13 plateformes"
       },
       "architecture": {
         "title": "Une architecture partagée",
-        "copy": "OpenG7 repose sur un socle commun qui réduit les coûts, accélère la livraison et garantit l’interopérabilité.",
+        "copy": "Les plateformes ont vocation à partager des composants et des standards pour faciliter les échanges et limiter le travail en double.",
         "platformDotsAria": "Les 13 plateformes reliées au socle commun",
         "items": {
           "core": "Cœur de l’infrastructure et services partagés",
@@ -666,7 +679,7 @@
         "funding": "Ressources mieux allouées, projets à fort impact pour tous."
       },
       "journey": {
-        "title": "Scénario transversal : un parcours de bout en bout",
+        "title": "Un parcours de soins envisagé",
         "items": {
           "opengraph": "Comprendre les règles et services disponibles",
           "workforce": "Identifier les professionnels disponibles",
@@ -675,7 +688,7 @@
           "supply": "Assurer les fournitures et traitements",
           "nexus": "Point d’accès unifié et services centralisés",
           "firewall": "Sécuriser les accès et les données",
-          "funding": "Financer et soutenir les interventions"
+          "funding": "Soutenir les outils communs"
         }
       },
       "development": {
@@ -734,7 +747,9 @@
         "mapAlt": "Carte numérique du Canada connectée à l'écosystème OpenG7",
         "dragonAlt": "Dragon gardien de l'écosystème OpenG7",
         "title": "De l’aide pour votre contribution",
-        "copy": "Retrouvez votre contribution, reprenez votre commandite ou contactez OpenG7. Vous pouvez aussi participer au développement de la plateforme."
+        "copy": "Retrouvez votre contribution, reprenez votre commandite ou contactez OpenG7. Vous pouvez aussi participer au développement de la plateforme.",
+        "beaconAlt": "Un phare rouge et blanc guide les voiliers vers le port.",
+        "kicker": "Centre d’aide"
       },
       "links": {
         "viewRepos": "Voir les dépôts",
@@ -902,13 +917,14 @@
     },
     "aboutPage": {
       "hero": {
-        "imageAlt": "Carte lumineuse du Canada surgissant d'un coffre au-dessus de Toronto",
+        "imageAlt": "Au lever du soleil, un pont relie un village et une ville au pied des montagnes.",
         "homeAria": "Accueil Fonds des bâtisseurs",
-        "title": "À propos d’",
+        "title": "D’un océan à l’autre",
         "statement": "Une vision ouverte. Des fondations partagées.",
         "statementStrong": "Un impact collectif.",
-        "description": "OpenG7 est un écosystème ouvert de plateformes numériques qui relie les provinces, les organisations et les communautés d'un océan à l'autre. Le Fonds des Bâtisseurs soutient les fondations partagées qui rendent ces projets possibles.",
-        "actionsAria": "Actions à propos d'OpenG7"
+        "description": "Au Canada, des équipes travaillent sur les mêmes défis, souvent chacune de leur côté. Avec OpenG7, elles peuvent bâtir des outils ouverts sur des bases communes.",
+        "actionsAria": "Actions à propos d'OpenG7",
+        "kicker": "À propos d’OpenG7"
       },
       "actions": {
         "discover": "Découvrir OpenG7",
@@ -925,7 +941,7 @@
       "mission": {
         "eyebrow": "Le projet et son fonds",
         "title": "Des outils ouverts pour les organisations et les communautés",
-        "description": "OpenG7 est un projet indépendant en développement. Il vise à relier les provinces, les organisations et les communautés grâce à des plateformes numériques ouvertes et à des bases techniques communes.",
+        "description": "OpenG7 est un projet indépendant en développement. Notre objectif est de permettre aux organisations de réutiliser ce que d’autres ont déjà conçu, de la gestion des données à l’accès aux services.",
         "fund": {
           "title": "Pourquoi un fonds commun ?",
           "description": "Le Fonds des Bâtisseurs soutient les fondations partagées de l’écosystème. Il vise à financer les besoins qui permettent aux plateformes de se développer et de durer :",
@@ -1064,7 +1080,8 @@
         "line3": "Un avenir.",
         "copy": "Le Fonds des Bâtisseurs alimente un écosystème numérique ouvert pour renforcer l'économie, la transparence et la résilience du Canada.",
         "progressAria": "Progression de la collecte",
-        "raisedOn": "réunis ce mois-ci sur"
+        "raisedOn": "réunis ce mois-ci sur",
+        "mapleAlt": "Une feuille d’érable rouge au soleil levant au-dessus du fleuve et des montagnes."
       },
       "ecosystem": {
         "title": "L'écosystème",
@@ -1087,8 +1104,6 @@
         "netAvailable": "Fonds nets disponibles",
         "availableForProjects": "Disponible pour les projets",
         "reached": "atteint",
-        "campaignProgressAria": "Progression de la campagne",
-        "campaignProgress": "Progression de la campagne",
         "remainingForGoal": "sont encore nécessaires pour atteindre l'objectif mensuel."
       },
       "flow": {
@@ -1295,7 +1310,7 @@
         "description": "Découvrez bientôt l’univers musical d’OpenG7, ses chants, ses créations et les nouvelles du Royaume."
       },
       "hero": {
-        "backgroundAlt": "Dragon doré et forteresse lumineuse dans l'univers OpenG7",
+        "backgroundAlt": "Un dragon survole un lac sous la pleine lune et les aurores boréales.",
         "eyebrow": "L’univers musical OpenG7",
         "title": "Les Chants du Dragon",
         "copy": "Des chants nés de la foi, de la résilience, de la création et de l’unité. Une nouvelle expérience musicale prendra bientôt vie au cœur d’OpenG7.",

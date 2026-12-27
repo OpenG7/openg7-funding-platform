@@ -19,22 +19,51 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, TranslatePipe, FundingHeaderComponent],
   template: `
-    <openg7-funding-header />
-    <main aria-labelledby="not-found-title" data-og7="not-found">
-      <p class="code" aria-hidden="true">404</p>
-      <h1 id="not-found-title">{{ 'funding.notFound.title' | translate }}</h1>
-      <p>{{ 'funding.notFound.copy' | translate }}</p>
-      <nav [attr.aria-label]="'funding.notFound.navigation' | translate">
-        <a [routerLink]="i18n.localizedPath('/fonds-des-batisseurs')">{{
-          'funding.notFound.home' | translate
-        }}</a>
-        <a [routerLink]="i18n.localizedPath('/support')">{{
-          'funding.notFound.help' | translate
-        }}</a>
-      </nav>
+    <openg7-funding-header [editorial]="true" />
+    <main
+      class="edition"
+      aria-labelledby="not-found-title"
+      data-og7="not-found"
+    >
+      <div class="spread">
+        <img
+          data-og7="editorial-art"
+          src="/assets/openg7-beacon-768.webp"
+          srcset="
+            /assets/openg7-beacon-768.webp   768w,
+            /assets/openg7-beacon-1536.webp 1536w
+          "
+          sizes="(max-width:52rem) 100vw,50vw"
+          width="1536"
+          height="1024"
+          decoding="async"
+          fetchpriority="high"
+          alt=""
+        />
+        <div class="intro">
+          <span class="kicker">404 · OpenG7</span>
+          <h1 id="not-found-title">
+            {{ 'funding.notFound.title' | translate }}
+          </h1>
+          <p>{{ 'funding.notFound.copy' | translate }}</p>
+          <nav
+            class="actions"
+            [attr.aria-label]="'funding.notFound.navigation' | translate"
+          >
+            <a
+              class="primary"
+              [routerLink]="i18n.localizedPath('/fonds-des-batisseurs')"
+              >{{ 'funding.notFound.home' | translate }}</a
+            >
+            <a [routerLink]="i18n.localizedPath('/support')">{{
+              'funding.notFound.help' | translate
+            }}</a>
+          </nav>
+        </div>
+      </div>
     </main>
   `,
-  styleUrl: './not-found-page.component.css'
+  styleUrls: ['../public-editorial.css', './not-found-page.component.css']
 })
 export class NotFoundPageComponent {
   readonly i18n = inject(FundingI18nService);

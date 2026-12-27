@@ -1,0 +1,282 @@
+<main class="edition ecosystem-page" [class.interactive]="interactive()">
+  <openg7-funding-header [editorial]="true" />
+  <section class="atlas chapter night" aria-labelledby="ecosystem-title">
+    <div>
+      <span class="kicker">{{
+        'funding.ecosystemPage.map.title' | translate
+      }}</span>
+      <h1 id="ecosystem-title">
+        {{ 'funding.ecosystemPage.hero.title' | translate }} <em>OpenG7</em>
+      </h1>
+      <p>{{ 'funding.ecosystemPage.hero.lead' | translate }}</p>
+      <div class="actions">
+        <a
+          class="primary"
+          [routerLink]="ecosystemPath()"
+          fragment="platforms"
+          (click)="selectFamily('')"
+          >{{ 'funding.ecosystemPage.actions.explorePlatforms' | translate }}</a
+        >
+        <a [routerLink]="ecosystemPath()" fragment="connections">{{
+          'funding.ecosystemPage.actions.viewConnections' | translate
+        }}</a>
+      </div>
+    </div>
+    <div
+      role="group"
+      class="network"
+      data-og7="atlas"
+      [attr.aria-label]="'funding.ecosystemPage.map.networkAria' | translate"
+    >
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <ellipse cx="50" cy="50" rx="47" ry="49" stroke-dasharray=".3 1.4" />
+        <ellipse cx="50" cy="50" rx="37" ry="39" />
+        <ellipse cx="50" cy="50" rx="25" ry="26" stroke-dasharray="1 1" />
+        @for (group of atlasFamilies; track group.key) {
+          <line
+            x1="50"
+            y1="50"
+            [attr.x2]="group.x"
+            [attr.y2]="group.y"
+            [class.lit]="group.key === selected().familyKey"
+          />
+        }
+      </svg>
+      <span class="core" aria-hidden="true">G7</span>
+      @for (group of atlasFamilies; track group.key) {
+        <button
+          type="button"
+          [disabled]="!interactive()"
+          (click)="showFamily(group.key, platformTitle)"
+          [attr.aria-pressed]="group.key === family()"
+          [class.active]="group.key === family()"
+          [style.left.%]="group.x"
+          [style.top.%]="group.y"
+          data-og7="atlas-family"
+          [attr.data-og7-id]="group.key"
+        >
+          {{ group.key | translate }} <span>{{ group.count }}</span>
+        </button>
+      }
+    </div>
+  </section>
+  <section
+    class="platforms chapter"
+    id="platforms"
+    aria-labelledby="platforms-title"
+  >
+    <h2 #platformTitle id="platforms-title" tabindex="-1">
+      {{ 'funding.ecosystemPage.platforms.title' | translate }}
+    </h2>
+    <p>{{ 'funding.ecosystemPage.map.copy' | translate }}</p>
+    <div class="tools">
+      <label
+        >{{ 'funding.ecosystemPage.map.filter' | translate }}
+        <select
+          [disabled]="!interactive()"
+          #filter
+          [value]="family()"
+          (change)="selectFamily(filter.value)"
+          data-og7="atlas-filter"
+        >
+          <option value="">
+            {{ 'funding.ecosystemPage.map.all' | translate }}
+          </option>
+          @for (group of atlasFamilies; track group.key) {
+            <option [value]="group.key">
+              {{ group.key | translate }} ({{ group.count }})
+            </option>
+          }
+        </select>
+      </label>
+      <button
+        type="button"
+        [disabled]="!interactive()"
+        (click)="listView.set(!listView())"
+        data-og7="atlas-view"
+      >
+        {{
+          (listView()
+            ? 'funding.ecosystemPage.map.focus'
+            : 'funding.ecosystemPage.map.list'
+          ) | translate
+        }}
+      </button>
+    </div>
+    <div class="explorer" [class.list]="listView()">
+      @if (!listView()) {
+        <div
+          class="index"
+          role="group"
+          [attr.aria-label]="
+            'funding.ecosystemPage.platforms.title' | translate
+          "
+        >
+          @for (platform of visiblePlatforms(); track platform.id) {
+            <button
+              type="button"
+              [disabled]="!interactive()"
+              [attr.aria-pressed]="platform.id === selected().id"
+              (click)="selectedId.set(platform.id)"
+              data-og7="atlas-platform"
+              [attr.data-og7-id]="platform.id"
+            >
+              <span>{{ platformNumber(platform.id) }}</span
+              >{{ platform.name }}
+            </button>
+          }
+        </div>
+        <label class="picker"
+          >{{ 'funding.ecosystemPage.map.choose' | translate }}
+          <select
+            [disabled]="!interactive()"
+            #picker
+            data-og7="atlas-picker"
+            (change)="selectedId.set(+picker.value)"
+          >
+            @for (platform of visiblePlatforms(); track platform.id) {
+              <option
+                [value]="platform.id"
+                [selected]="selected().id === platform.id"
+              >
+                {{ platform.name }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      <div class="profiles" aria-live="polite">
+        @for (platform of visiblePlatforms(); track platform.id) {
+          <article
+            class="profile"
+            data-og7="atlas-profile"
+            [class.current]="platform.id === selected().id"
+          >
+            <img
+              [src]="platform.asset"
+              alt=""
+              width="480"
+              height="300"
+              loading="lazy"
+            />
+            <div>
+              <span class="kicker"
+                >{{ platformNumber(platform.id) }} ·
+                {{ platform.familyKey | translate }}</span
+              >
+              <h3>{{ platform.name }}</h3>
+              <p>{{ platform.descriptionKey | translate }}</p>
+              <a
+                [href]="platform.repositoryUrl"
+                target="_blank"
+                rel="noreferrer"
+                >{{ 'funding.ecosystemPage.actions.explore' | translate }}
+                <span aria-hidden="true">↗</span></a
+              >
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+  <div class="chapter night">
+    <section
+      id="architecture"
+      class="architecture-grid"
+      aria-labelledby="architecture-title"
+    >
+      <article class="architecture-panel">
+        <h2 id="architecture-title">
+          {{ 'funding.ecosystemPage.architecture.title' | translate }}
+        </h2>
+        <p>
+          {{ 'funding.ecosystemPage.architecture.copy' | translate }}
+        </p>
+        <div class="architecture-items">
+          <article *ngFor="let item of architectureItems">
+            <span aria-hidden="true">{{ item.icon }}</span>
+            <strong>{{ item.labelKey | translate }}</strong>
+          </article>
+        </div>
+      </article>
+
+      <article id="connections" class="connections-panel">
+        <h2>{{ 'funding.ecosystemPage.connections.title' | translate }}</h2>
+        <ul>
+          <li *ngFor="let example of connections">
+            <span aria-hidden="true">{{ example.icon }}</span>
+            <div>
+              <strong>{{ example.nameKey | translate }}</strong>
+              <p>{{ example.detailKey | translate }}</p>
+            </div>
+          </li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="journey-panel" aria-labelledby="journey-title">
+      <h2 id="journey-title">
+        {{ 'funding.ecosystemPage.journey.title' | translate }}
+      </h2>
+      <div class="journey-track">
+        <article *ngFor="let step of journeySteps; index as i">
+          <span aria-hidden="true">{{ platformNumber(i + 1) }}</span>
+          <strong>{{ step.name }}</strong>
+          <p>{{ step.detailKey | translate }}</p>
+        </article>
+      </div>
+    </section>
+  </div>
+  <section class="chapter development-panel">
+    <h2>{{ 'funding.ecosystemPage.development.title' | translate }}</h2>
+    <p>
+      {{ 'funding.ecosystemPage.development.asOf' | translate }}
+      {{ roadmapDate() }} · {{ developmentRows[0].sourceKey | translate }}
+    </p>
+    @for (row of developmentRows; track row.labelKey) {
+      <div class="development-row">
+        <span>{{ row.labelKey | translate }}</span>
+        <div aria-hidden="true"><i [style.width.%]="row.progress"></i></div>
+        <strong>{{ row.progress }}%</strong>
+        <small>{{ row.statusKey | translate }}</small>
+      </div>
+    }
+  </section>
+  <section class="chapter night cta">
+    <h2>{{ 'funding.ecosystemPage.cta.title' | translate }}</h2>
+    <p>{{ 'funding.ecosystemPage.cta.copy' | translate }}</p>
+    <div class="actions">
+      <a class="primary" [routerLink]="homePath()" fragment="support">{{
+        'funding.ecosystemPage.actions.supportEcosystem' | translate
+      }}</a>
+      <a [routerLink]="transparencyPath()">{{
+        'funding.nav.transparency' | translate
+      }}</a>
+    </div>
+  </section>
+  <footer class="endnote">
+    <a
+      class="ecosystem-brand"
+      [routerLink]="homePath()"
+      [attr.aria-label]="'funding.aria.brandHome' | translate"
+    >
+      <span aria-hidden="true">⌬</span>
+      <strong>OpenG7</strong>
+    </a>
+    <nav
+      [attr.aria-label]="
+        'funding.ecosystemPage.footer.secondaryLinksAria' | translate
+      "
+    >
+      <a [routerLink]="aboutPath()">{{ 'funding.nav.about' | translate }}</a>
+
+      <a [routerLink]="supportPath()">{{
+        'funding.nav.contact' | translate
+      }}</a>
+    </nav>
+    <small>{{
+      'funding.ecosystemPage.footer.copyright'
+        | translate: { year: currentYear }
+    }}</small>
+  </footer>
+</main>

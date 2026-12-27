@@ -47,6 +47,7 @@ import { registerSponsorshipFollowupJourneyTranslations } from './sponsorship-fo
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sponsorship-followup-page.component.html',
   styleUrls: [
+    '../public-editorial.css',
     '../../components/sponsorship-followup/sponsorship-followup.css',
     './sponsorship-followup-page.component.css'
   ]

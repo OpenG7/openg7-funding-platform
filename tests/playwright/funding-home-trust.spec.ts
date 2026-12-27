@@ -166,6 +166,7 @@ test('initial loading and an unavailable registry never display zero totals or p
 
   releaseRequest();
   await expect(progress).toContainText('Registre public indisponible');
+  await expect(progress).not.toContainText('encore nécessaires');
   for (let index = 0; index < 3; index++) {
     await expect(totals.locator('strong').nth(index)).toHaveText(
       'Indisponible'
@@ -1228,6 +1229,9 @@ test('monthly progress ignores historical contributions and advances at the UTC 
   await page.clock.fastForward(30001);
   await expect(homeProgress(page)).toContainText('10 %');
   await expect(homeProgress(page)).toContainText(/27\s*\$/);
+  await expect(homeProgress(page)).toContainText(
+    /243\s*\$\s+sont encore nécessaires/
+  );
 });
 
 test('closing a slow payment lookup prevents overlapping requests and late confirmation', async ({

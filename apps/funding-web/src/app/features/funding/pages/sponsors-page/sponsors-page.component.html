@@ -1,54 +1,53 @@
-<main class="sponsors-shell">
-  <openg7-funding-header />
-  <section class="sponsors-hero" aria-labelledby="sponsors-title">
+<main class="edition sponsors-shell">
+  <openg7-funding-header [editorial]="true" />
+  <section class="spread" aria-labelledby="sponsors-title">
     <img
-      src="/assets/openg7-social-communautes-connectees-canada-1920.webp"
+      src="/assets/openg7-bridge-768.webp"
       srcset="
-        /assets/openg7-social-communautes-connectees-canada-960.webp   960w,
-        /assets/openg7-social-communautes-connectees-canada-1920.webp 1920w
+        /assets/openg7-bridge-768.webp   768w,
+        /assets/openg7-bridge-1536.webp 1536w
       "
-      sizes="100vw"
-      width="1920"
-      height="2880"
+      sizes="(max-width: 52rem) 100vw, 50vw"
+      width="1536"
+      height="1024"
       fetchpriority="high"
-      alt=""
+      decoding="async"
+      [alt]="'funding.sponsorsPage.hero.imageAlt' | translate"
     />
-    <div class="hero-overlay" aria-hidden="true"></div>
-    <article>
-      <span class="eyebrow">{{
+    <article class="intro">
+      <span class="kicker">{{
         'funding.sponsorsPage.hero.kicker' | translate
       }}</span>
       <h1 id="sponsors-title">
         {{ 'funding.sponsorsPage.hero.title' | translate }}
       </h1>
       <p>{{ 'funding.sponsorsPage.hero.copy' | translate }}</p>
-      <div class="hero-actions">
+      <div class="actions">
         <a
-          class="button primary"
+          class="primary"
           [routerLink]="fundPath()"
           [queryParams]="{ intent: 'sponsorship' }"
           fragment="support"
           data-og7="sponsors-become"
           >{{ 'funding.sponsorsPage.empty.action' | translate }}</a
         >
-        <a
-          class="button"
-          [routerLink]="followupPath()"
-          data-og7="sponsors-followup"
-          >{{ 'funding.sponsorsPage.followup' | translate }}</a
-        >
+        <a [routerLink]="followupPath()" data-og7="sponsors-followup">{{
+          'funding.sponsorsPage.followup' | translate
+        }}</a>
       </div>
     </article>
   </section>
-  <openg7-publication-continuum />
-  <div class="sponsors-content">
+  <div class="directory chapter">
     <section
-      class="sponsors-panel"
+      class="directory-panel"
       aria-labelledby="sponsors-list-title"
       [attr.aria-busy]="loading()"
     >
       <header class="directory-header">
         <div>
+          <span class="kicker">{{
+            'funding.sponsorsPage.directory.kicker' | translate
+          }}</span>
           <h2 id="sponsors-list-title" tabindex="-1">
             {{ 'funding.sponsorsPage.directory.title' | translate }}
           </h2>
@@ -145,7 +144,7 @@
         </li>
       </ul>
       <article
-        class="empty-sponsors"
+        class="empty-sponsors blank"
         *ngIf="hasData() && sponsorships().length === 0"
       >
         @if (page() === 1) {
@@ -187,9 +186,9 @@
         </button>
       </nav>
     </section>
-    <aside class="sponsors-sidebar">
+    <aside class="directory-aside night">
       <section class="partner-visibility">
-        <span class="eyebrow">{{
+        <span class="kicker">{{
           'funding.sponsorsPage.visibility.kicker' | translate
         }}</span>
         <h2>{{ 'funding.sponsorsPage.visibility.title' | translate }}</h2>
@@ -211,21 +210,24 @@
           'funding.sponsorsPage.links.policy' | translate
         }}</a>
       </section>
-      <section class="partner-visibility">
-        <h2>{{ 'funding.sponsorsPage.links.title' | translate }}</h2>
-        <p>{{ 'funding.sponsorsPage.links.copy' | translate }}</p>
-        <nav [attr.aria-label]="'funding.sponsorsPage.links.title' | translate">
-          <a [routerLink]="transparencyPath()">{{
-            'funding.sponsorsPage.links.transparency' | translate
-          }}</a>
-          <a [routerLink]="buildersPath()">{{
-            'funding.sponsorsPage.links.builders' | translate
-          }}</a>
-          <a [routerLink]="supportPath()">{{
-            'funding.sponsorsPage.links.contact' | translate
-          }}</a>
-        </nav>
-      </section>
     </aside>
   </div>
+  <openg7-publication-continuum />
+  <footer class="endnote">
+    <div>
+      <h2>{{ 'funding.sponsorsPage.links.title' | translate }}</h2>
+      <p>{{ 'funding.sponsorsPage.links.copy' | translate }}</p>
+    </div>
+    <nav [attr.aria-label]="'funding.sponsorsPage.links.title' | translate">
+      <a [routerLink]="transparencyPath()">{{
+        'funding.sponsorsPage.links.transparency' | translate
+      }}</a>
+      <a [routerLink]="buildersPath()">{{
+        'funding.sponsorsPage.links.builders' | translate
+      }}</a>
+      <a [routerLink]="supportPath()">{{
+        'funding.sponsorsPage.links.contact' | translate
+      }}</a>
+    </nav>
+  </footer>
 </main>

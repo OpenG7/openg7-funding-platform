@@ -1,5 +1,5 @@
 <main class="builders-shell">
-  <openg7-funding-header></openg7-funding-header>
+  <openg7-funding-header [editorial]="true"></openg7-funding-header>
 
   <openg7-funding-checkout-notice
     [checkoutStatus]="checkoutMonitor.status()"
@@ -12,24 +12,23 @@
     (supportRequested)="restartContribution()"
   />
 
-  <section class="poster-hero" aria-labelledby="builders-title">
+  <section class="edition spread compact" aria-labelledby="builders-title">
     <img
-      class="hero-backdrop"
-      fetchpriority="high"
-      src="assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp"
+      data-og7="editorial-art"
+      src="/assets/openg7-maple-768.webp"
       srcset="
-        assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp   960w,
-        assets/fonds-des-batisseurs-feuille-erable-lumineuse-1920.webp 1920w
+        /assets/openg7-maple-768.webp   768w,
+        /assets/openg7-maple-1536.webp 1536w
       "
-      sizes="100vw"
-      width="1916"
-      height="821"
+      sizes="(max-width:52rem) 100vw,50vw"
+      width="1536"
+      height="1024"
       decoding="async"
-      [alt]="'funding.home.hero.backgroundAlt' | translate"
+      fetchpriority="high"
+      [alt]="'funding.home.hero.mapleAlt' | translate"
     />
-    <div class="hero-shade" aria-hidden="true"></div>
-
-    <div class="hero-copy">
+    <div class="intro">
+      <span class="kicker">{{ 'funding.brand.title' | translate }}</span>
       <h1 id="builders-title">
         {{ 'funding.home.contribution.heroTitle' | translate }}
       </h1>
@@ -238,7 +237,7 @@
             card.asset.replace('-480.webp', '-960.webp') +
             ' 960w'
           "
-          sizes="(max-width: 860px) 50vw, (max-width: 1440px) 25vw, 15vw"
+          sizes="80px"
           width="480"
           height="300"
           loading="lazy"
@@ -255,6 +254,14 @@
       </article>
     </div>
 
+    <a
+      class="atlas-link"
+      [routerLink]="ecosystemPath()"
+      fragment="platforms"
+      data-og7="home-atlas"
+      >{{ 'funding.aboutPage.actions.platforms' | translate }}
+      <span aria-hidden="true">→</span></a
+    >
     <p class="solid-foundations">
       {{ 'funding.home.ecosystem.foundationLead' | translate }}
       <strong>{{
@@ -268,36 +275,6 @@
     class="funding-purpose-board"
     aria-labelledby="funding-purpose-title"
   >
-    <img
-      class="purpose-city"
-      loading="lazy"
-      src="assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp"
-      srcset="
-        assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp   960w,
-        assets/fonds-des-batisseurs-feuille-erable-lumineuse-1920.webp 1920w
-      "
-      sizes="100vw"
-      width="1916"
-      height="821"
-      decoding="async"
-      [alt]="'funding.home.hero.backgroundAlt' | translate"
-    />
-    <img
-      class="purpose-dragon"
-      loading="lazy"
-      src="assets/fonds-des-batisseurs-dragon-coffre-fort-960.webp"
-      srcset="
-        assets/fonds-des-batisseurs-dragon-coffre-fort-960.webp   960w,
-        assets/fonds-des-batisseurs-dragon-coffre-fort-1920.webp 1920w
-      "
-      sizes="100vw"
-      width="1916"
-      height="821"
-      decoding="async"
-      [alt]="'funding.home.purpose.dragonAlt' | translate"
-    />
-    <div class="purpose-overlay" aria-hidden="true"></div>
-
     <article class="purpose-intro">
       <span class="section-kicker">{{
         'funding.brand.title' | translate
@@ -308,13 +285,41 @@
       </h2>
       <p>{{ 'funding.home.purpose.copy' | translate }}</p>
       <div class="purpose-actions">
-        <button type="button" (click)="scrollToSupport()">
-          {{ 'funding.nav.supportCta' | translate }}
-        </button>
         <a [routerLink]="transparencyPath()">{{
           'funding.home.actions.viewRegistry' | translate
         }}</a>
       </div>
+    </article>
+
+    <article
+      class="hero-progress-card"
+      data-og7="home-funding-progress"
+      [attr.aria-label]="'funding.home.hero.progressAria' | translate"
+    >
+      <div>
+        <span
+          >{{ formatPublicMoney(currentMonthContributions()) }}
+          {{ 'funding.home.hero.raisedOn' | translate }}
+          {{ formatMoney(config.monthlyGoal) }}</span
+        >
+        <strong>{{ campaignProgressLabel() }}</strong>
+      </div>
+      <div
+        class="progress-track"
+        *ngIf="hasTransparencySnapshot()"
+        aria-hidden="true"
+      >
+        <span [style.width.%]="campaignProgress()"></span>
+      </div>
+      <small *ngIf="hasTransparencySnapshot() && remainingForMonthlyGoal() > 0">
+        {{ formatPublicMoney(remainingForMonthlyGoal()) }}
+        {{ 'funding.home.purpose.remainingForGoal' | translate }}
+      </small>
+      <small role="status">{{ transparencyStatusLabel() }}</small>
+      <button type="button" (click)="scrollToSupport()">
+        {{ 'funding.nav.supportCta' | translate }}
+        <span aria-hidden="true">→</span>
+      </button>
     </article>
 
     <dl
@@ -396,63 +401,12 @@
       {{ transparencyStatusLabel() }}
     </p>
 
-    <article
-      class="hero-progress-card"
-      data-og7="home-funding-progress"
-      [attr.aria-label]="'funding.home.hero.progressAria' | translate"
-    >
-      <div>
-        <span
-          >{{ formatPublicMoney(currentMonthContributions()) }}
-          {{ 'funding.home.hero.raisedOn' | translate }}
-          {{ formatMoney(config.monthlyGoal) }}</span
-        >
-        <strong>{{ campaignProgressLabel() }}</strong>
-      </div>
-      <div
-        class="progress-track"
-        *ngIf="hasTransparencySnapshot()"
-        aria-hidden="true"
-      >
-        <span [style.width.%]="campaignProgress()"></span>
-      </div>
-      <small role="status">{{ transparencyStatusLabel() }}</small>
-      <button type="button" (click)="scrollToSupport()">
-        {{ 'funding.nav.supportCta' | translate }}
-        <span aria-hidden="true">→</span>
-      </button>
-    </article>
-
-    <article
-      class="purpose-campaign-card"
-      [attr.aria-label]="
-        'funding.home.purpose.campaignProgressAria' | translate
-      "
-    >
-      <header>
-        <span>{{ 'funding.home.purpose.campaignProgress' | translate }}</span>
-        <strong>{{ campaignProgressLabel() }}</strong>
-      </header>
-      <div
-        class="purpose-track"
-        *ngIf="hasTransparencySnapshot()"
-        aria-hidden="true"
-      >
-        <span [style.width.%]="campaignProgress()"></span>
-      </div>
-      <p>
-        {{ formatPublicMoney(remainingForMonthlyGoal()) }}
-        <ng-container *ngIf="hasTransparencySnapshot()">{{
-          'funding.home.purpose.remainingForGoal' | translate
-        }}</ng-container>
-      </p>
-    </article>
-
     <div class="purpose-dashboard-grid">
       <article class="purpose-panel purpose-allocation">
         <h3>{{ 'funding.home.allocation.title' | translate }}</h3>
         <div
           class="purpose-donut"
+          *ngIf="hasTransparencySnapshot() && snapshot().allocation.length > 0"
           [style.background]="allocationDonut()"
           aria-hidden="true"
         ></div>

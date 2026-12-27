@@ -45,7 +45,11 @@ import { SponsorshipsService } from '../../services/sponsorships.service.js';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sponsors-page.component.html',
-  styleUrl: './sponsors-page.component.css'
+  styleUrls: [
+    '../public-editorial.css',
+    '../public-directory.css',
+    './sponsors-page.component.css'
+  ]
 })
 export class SponsorsPageComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
@@ -100,8 +104,7 @@ export class SponsorsPageComponent implements OnInit {
         titleKey: 'funding.seo.sponsors.title',
         descriptionKey: 'funding.seo.sponsors.description',
         path: '/commanditaires',
-        imagePath:
-          '/assets/openg7-social-communautes-connectees-canada-1920.webp'
+        imagePath: '/assets/openg7-bridge-1536.webp'
       },
       inject(Injector)
     );

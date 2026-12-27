@@ -41,36 +41,17 @@ import { FundingSeoService } from '../../services/funding-seo.service.js';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="transparency-dashboard">
-      <openg7-funding-header />
+      <openg7-funding-header [editorial]="true" />
       <section class="hero-panel" aria-labelledby="transparency-title">
-        <img
-          class="hero-city"
-          src="assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp"
-          srcset="
-            assets/fonds-des-batisseurs-feuille-erable-lumineuse-960.webp   960w,
-            assets/fonds-des-batisseurs-feuille-erable-lumineuse-1920.webp 1920w
-          "
-          sizes="100vw"
-          width="1916"
-          height="821"
-          alt=""
-          fetchpriority="high"
-        />
-        <img
-          class="hero-dragon"
-          src="assets/fonds-des-batisseurs-dragon-coffre-fort-960.webp"
-          width="1916"
-          height="821"
-          alt=""
-          decoding="async"
-        />
-        <div class="hero-copy">
+        <div class="ledger-heading">
           <h1 id="transparency-title">
             {{ 'funding.transparencyPage.hero.title' | translate }}
             <strong>{{
               'funding.transparencyPage.hero.titleStrong' | translate
             }}</strong>
           </h1>
+        </div>
+        <div class="ledger-intro">
           <p>{{ 'funding.transparencyPage.hero.copy' | translate }}</p>
           <div class="hero-actions">
             <button type="button" (click)="transparency.scrollToRegistry()">

@@ -362,6 +362,47 @@
   margin-top: 0.2rem;
 }
 
+.consent-option:has(input:checked) {
+  background-color: var(--surface-subtle);
+  border-color: var(--color-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .contribution-type-card.active:not(.unavailable),
+  .amount-grid button.active:enabled,
+  .contribution-panel
+    input.custom-amount-input:focus:not([aria-invalid='true']),
+  .consent-option:has(input:checked:enabled) {
+    animation: choice-shine 900ms ease-in-out;
+  }
+
+  .amount-grid button.active {
+    --shine-edge: rgb(255 210 116 / 12%);
+    --shine-center: rgb(255 249 217 / 24%);
+  }
+
+  @keyframes choice-shine {
+    from,
+    to {
+      background-image: linear-gradient(
+        112deg,
+        transparent 38%,
+        var(--shine-edge, rgb(228 176 75 / 23%)) 47%,
+        var(--shine-center, white) 50%,
+        transparent 56%
+      );
+      background-size: 240% 100%;
+      background-repeat: no-repeat;
+    }
+    from {
+      background-position: 110% 50%;
+    }
+    to {
+      background-position: -10% 50%;
+    }
+  }
+}
+
 .contribution-summary {
   position: sticky;
   top: 1rem;

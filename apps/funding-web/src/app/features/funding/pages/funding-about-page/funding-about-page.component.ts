@@ -27,52 +27,38 @@ interface AboutFoundation {
   imports: [CommonModule, RouterLink, TranslatePipe, FundingHeaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="about-page">
-      <openg7-funding-header></openg7-funding-header>
+    <main class="edition about-page">
+      <openg7-funding-header [editorial]="true"></openg7-funding-header>
 
-      <section class="about-hero" aria-labelledby="about-title">
+      <section class="spread" aria-labelledby="about-title">
         <img
-          class="about-hero-image"
           data-og7="about-hero-image"
-          src="assets/fonds-des-batisseurs-dragon-coffre-lumineux-960.webp"
+          src="/assets/openg7-valley-768.webp"
           srcset="
-            assets/fonds-des-batisseurs-dragon-coffre-lumineux-960.webp   960w,
-            assets/fonds-des-batisseurs-dragon-coffre-lumineux-1672.webp 1672w
+            /assets/openg7-valley-768.webp   768w,
+            /assets/openg7-valley-1536.webp 1536w
           "
-          sizes="(max-width: 1530px) 100vw, 1530px"
-          width="1672"
-          height="941"
+          sizes="(max-width: 52rem) 100vw, 50vw"
+          width="1536"
+          height="1024"
           fetchpriority="high"
           decoding="async"
           [alt]="'funding.aboutPage.hero.imageAlt' | translate"
         />
-        <div class="about-hero-vignette" aria-hidden="true"></div>
 
-        <div class="about-copy">
-          <a
-            class="about-emblem"
-            [routerLink]="homePath()"
-            [attr.aria-label]="'funding.aboutPage.hero.homeAria' | translate"
-          >
-            <span></span>
-          </a>
+        <div class="intro">
+          <span class="kicker">{{
+            'funding.aboutPage.hero.kicker' | translate
+          }}</span>
           <h1 id="about-title">
-            {{ 'funding.aboutPage.hero.title' | translate
-            }}<strong>OpenG7</strong>
+            OpenG7 <em>{{ 'funding.aboutPage.hero.title' | translate }}</em>
           </h1>
-          <div class="about-rule" aria-hidden="true"><span></span></div>
-          <p class="about-statement">
-            {{ 'funding.aboutPage.hero.statement' | translate }}
-            <strong>{{
-              'funding.aboutPage.hero.statementStrong' | translate
-            }}</strong>
-          </p>
-          <p class="about-description">
+          <p>
             {{ 'funding.aboutPage.hero.description' | translate }}
           </p>
 
           <nav
-            class="about-actions"
+            class="actions"
             [attr.aria-label]="'funding.aboutPage.hero.actionsAria' | translate"
           >
             <a
@@ -80,27 +66,21 @@ interface AboutFoundation {
               [routerLink]="homePath()"
               fragment="funding-purpose"
             >
-              <span aria-hidden="true">▤</span>
               {{ 'funding.aboutPage.actions.understandFund' | translate }}
             </a>
             <a [routerLink]="ecosystemPath()">
-              <span aria-hidden="true">⌖</span>
               {{ 'funding.aboutPage.actions.discover' | translate }}
-            </a>
-            <a [routerLink]="homePath()" fragment="support">
-              <span aria-hidden="true">♡</span>
-              {{ 'funding.aboutPage.actions.support' | translate }}
             </a>
           </nav>
         </div>
       </section>
 
       <section
-        class="about-mission about-section"
+        class="about-mission chapter"
         aria-labelledby="about-mission-title"
       >
         <header>
-          <span class="about-kicker">{{
+          <span class="kicker">{{
             'funding.aboutPage.mission.eyebrow' | translate
           }}</span>
           <h2 id="about-mission-title">
@@ -119,6 +99,13 @@ interface AboutFoundation {
                 {{ useKey | translate }}
               </li>
             </ul>
+            <a
+              class="about-text-link"
+              [routerLink]="homePath()"
+              fragment="support"
+              >{{ 'funding.aboutPage.actions.support' | translate }}
+              <span aria-hidden="true">→</span></a
+            >
           </article>
           <article>
             <h3>{{ 'funding.aboutPage.mission.team.title' | translate }}</h3>
@@ -134,17 +121,20 @@ interface AboutFoundation {
       </section>
 
       <section
-        class="about-foundations"
+        class="about-foundations chapter night"
         aria-labelledby="about-foundations-title"
       >
         <header>
-          <span>{{ 'funding.aboutPage.foundations.eyebrow' | translate }}</span>
+          <span class="kicker">{{
+            'funding.aboutPage.foundations.eyebrow' | translate
+          }}</span>
           <h2 id="about-foundations-title">
             {{ 'funding.aboutPage.foundations.title' | translate }}
           </h2>
         </header>
         <div>
-          <article *ngFor="let foundation of foundations()">
+          <article *ngFor="let foundation of foundations(); index as i">
+            <span class="number" aria-hidden="true">0{{ i + 1 }}</span>
             <h3>{{ foundation.titleKey | translate }}</h3>
             <p>{{ foundation.descriptionKey | translate }}</p>
             <a
@@ -160,11 +150,11 @@ interface AboutFoundation {
       </section>
 
       <section
-        class="about-accountability about-section"
+        class="about-accountability chapter"
         aria-labelledby="about-accountability-title"
       >
         <header>
-          <span class="about-kicker">{{
+          <span class="kicker">{{
             'funding.aboutPage.accountability.eyebrow' | translate
           }}</span>
           <h2 id="about-accountability-title">
@@ -206,17 +196,22 @@ interface AboutFoundation {
       </section>
 
       <section
-        class="about-next about-section"
+        class="about-next chapter night"
         aria-labelledby="about-next-title"
       >
+        <p class="motto">
+          {{ 'funding.aboutPage.hero.statement' | translate }}
+          <strong>{{
+            'funding.aboutPage.hero.statementStrong' | translate
+          }}</strong>
+        </p>
         <h2 id="about-next-title">
           {{ 'funding.aboutPage.next.title' | translate }}
         </h2>
         <p>{{ 'funding.aboutPage.next.description' | translate }}</p>
-        <div class="about-actions">
+        <div class="actions">
           <a class="primary" [routerLink]="homePath()" fragment="support">
             {{ 'funding.aboutPage.actions.contribute' | translate }}
-            <span aria-hidden="true">→</span>
           </a>
           <a [routerLink]="transparencyPath()">
             {{ 'funding.aboutPage.actions.transparency' | translate }}
@@ -224,7 +219,7 @@ interface AboutFoundation {
         </div>
       </section>
 
-      <footer class="about-footer">
+      <footer class="endnote">
         <a [routerLink]="homePath()">{{ 'funding.brand.title' | translate }}</a>
         <nav
           [attr.aria-label]="'funding.aboutPage.footer.ariaLabel' | translate"
@@ -239,7 +234,7 @@ interface AboutFoundation {
       </footer>
     </main>
   `,
-  styleUrl: './funding-about-page.component.css'
+  styleUrls: ['../public-editorial.css', './funding-about-page.component.css']
 })
 export class FundingAboutPageComponent {
   private readonly i18n = inject(FundingI18nService);
@@ -278,7 +273,7 @@ export class FundingAboutPageComponent {
         titleKey: 'funding.seo.about.title',
         descriptionKey: 'funding.seo.about.description',
         path: '/fonds-des-batisseurs/a-propos',
-        imagePath: '/assets/fonds-des-batisseurs-dragon-coffre-lumineux.png'
+        imagePath: '/assets/openg7-valley-1536.webp'
       },
       this.injector
     );
