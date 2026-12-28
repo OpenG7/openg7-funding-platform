@@ -707,7 +707,7 @@ test('dashboard displays truthful metrics and preserves every navigation destina
     ['Assistant', '/assistant'],
     ['Contributions', '/contributions'],
     ['Commandites', '/sponsors'],
-    ['Publications', '/publications'],
+    ['Registre des publications', '/publications'],
     ['Factures', '/invoices'],
     ['Dépenses', '/expenses'],
     ['Transparence', '/transparency'],

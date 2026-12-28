@@ -988,6 +988,14 @@
                 </h3>
                 @if (snapshot.publications.available) {
                   <a
+                    routerLink="/admin/fundraiser/publications"
+                    [queryParams]="{ view: 'production' }"
+                    data-og7="engine-publication-production"
+                  >
+                    {{ t('productionWorkspace') }}
+                    <span aria-hidden="true">&rsaquo;</span>
+                  </a>
+                  <a
                     [routerLink]="
                       selectedFeedId()
                         ? [

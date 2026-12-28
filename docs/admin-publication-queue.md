@@ -1,13 +1,43 @@
 # Administration des publications
 
+## Registre des publications
+
+Dans **Opérations → Registre des publications** (`/admin/fundraiser/publications`),
+rechercher un message, un commanditaire, un compte ou une référence. Combiner
+les filtres de destination, d’état et de mode. **Anomalies** inclut les envois
+bloqués, incertains, signalés en erreur ou nécessitant une réconciliation du compte.
+Ouvrir une ligne affiche le texte enregistré, la date prévue, la date de publication
+signalée, la référence du fournisseur et les liens vers la turbine et les dossiers.
+Les dates sont exprimées à l’heure de Toronto.
+
+Le [registre](../apps/funding-web/src/app/features/funding/components/admin-publications/admin-publication-register.component.ts)
+utilise la lecture authentifiée de `GET /api/admin/publication-automation`.
+Le [service](../apps/funding-api/src/publication-automation/service.ts) retourne
+au plus 200 diffusions, en donnant priorité aux incidents puis aux envois actifs.
+Le registre indique quand cette limite est atteinte. La recherche et la pagination
+par douze portent sur ce relevé. Elles ne couvrent pas les archives hors du relevé
+ni les anciens envois sociaux présents uniquement dans les lots.
+
+Pour une diffusion réelle indiquée comme publiée, **Consulter les preuves**
+lit à la demande le dossier du commanditaire sélectionné. La
+[correspondance](../apps/funding-web/src/app/features/funding/models/admin-publication-register.ts)
+exige une preuve qualifiée par le serveur pour la prestation, la diffusion,
+la destination et le canal exacts. Un envoi collectif peut donc avoir une
+preuve pour un seul de ses membres. Une référence externe ou une simulation
+ne confirme aucune prestation. Une lecture indisponible reste distincte d’une
+lecture réussie sans preuve. L’ouverture du registre ne lit aucun éditeur et
+ne lance aucune commande de production ou de réconciliation.
+
+## Espaces de production
+
 Le [pilotage des feeds](operations/publication-automation.md) est accessible à
 `/admin/fundraiser/publications/automation` pour préparer les envois récurrents,
 approuver le contenu final, consulter le calendrier des envois et traiter les exceptions.
 
-`/admin/fundraiser/publications` est un accueil léger : trois liens vers des
-espaces distincts et le carrousel des prochains lots. Aucun formulaire ne s’y
-affiche. Chaque espace dispose de son adresse, de son titre et d’un lien
-« Retour aux publications » :
+Depuis les interventions de la turbine de publication ou depuis le registre,
+**Rédaction, lots et calendrier** ouvre `/admin/fundraiser/publications?view=production`.
+Cet accueil conserve le carrousel des prochains lots et les trois espaces.
+Dans chaque espace, **Retour aux publications** rejoint cet accueil.
 
 | Espace                  | Adresse                                   | Usage                                                    |
 | ----------------------- | ----------------------------------------- | -------------------------------------------------------- |
@@ -48,8 +78,8 @@ brouillons modifiés portent la mention « Modifications non enregistrées ».
 Les anciens liens directs `draftId`, `batchId` et `slotId` redirigent vers la
 nouvelle adresse correspondante, conservent leurs paramètres et ouvrent l’éditeur
 avec le focus sur l’objet. Quitter ces liens ciblés recharge les listes complètes.
-Un rechargement du navigateur ou une sortie de Publications abandonne les saisies
-locales non enregistrées. Le serveur local de tests et la liste des routes clientes
+Un rechargement du navigateur ou une sortie des espaces de production, y compris
+vers le registre, abandonne les saisies locales non enregistrées. Le serveur local de tests et la liste des routes clientes
 Nginx acceptent les nouvelles adresses ; les chemins inconnus restent des 404.
 
 ## Calendriers des lots et des créneaux
@@ -95,7 +125,7 @@ toute écriture ; la programmation du lot et de ses brouillons est transactionne
 
 ## Carrousel
 
-La vue d’ensemble de `/admin/fundraiser/publications` présente un carrousel
+L’accueil de production `/admin/fundraiser/publications?view=production` présente un carrousel
 horizontal. Ce composant de présentation Funding, standalone et OnPush, utilise
 les lots, brouillons et créneaux déjà lus par la page. Il n’effectue aucune mutation.
 

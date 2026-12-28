@@ -14,7 +14,9 @@ import {
 import { registerDraftPanelTests } from './admin-publication-drafts-panel.ui.js';
 import { registerSlotPanelTests } from './admin-publication-slots-panel.ui.js';
 import { registerBatchPanelTests } from './admin-publication-batches-panel.ui.js';
+import { registerPublicationRegisterTests } from './admin-publication-register.ui.js';
 
+registerPublicationRegisterTests();
 registerDraftPanelTests();
 registerSlotPanelTests();
 registerBatchPanelTests();
@@ -72,7 +74,7 @@ for (const language of ['fr-CA', 'en'] as const)
       }, language);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/admin/fundraiser/publications');
+      await page.goto('/admin/fundraiser/publications?view=production');
       const main = page.locator('[data-og7="publications-page"]');
       const queue = main.locator('[data-og7="publication-queue"]');
       const cards = queue.locator('[data-og7="publication-queue-card"]');
@@ -310,7 +312,7 @@ for (const theme of ['mineral', 'night', 'graphite'] as const)
       );
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/admin/fundraiser/publications');
+      await page.goto('/admin/fundraiser/publications?view=production');
       const palette = publicationPalettes[theme];
       const spaces = page.locator('[data-og7="publication-space"]');
       await expect(spaces).toHaveCount(3);
@@ -368,7 +370,7 @@ test('publication navigation, horizontal queue, desktop rail and calendar retain
 }) => {
   await page.clock.setFixedTime(new Date('2030-06-01T12:00:00Z'));
   const mutations = await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const main = page.locator('[data-og7="publications-page"]');
   const spaces = main
     .locator('[data-og7="publication-space"]')
@@ -613,7 +615,7 @@ test('orders active batches across channels and shows capacity, members and the 
   page
 }) => {
   await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const queue = page.locator('[data-og7="publication-queue"]');
   const cards = queue.locator('[data-og7="publication-queue-card"]');
   await expect(cards).toHaveCount(6);
@@ -645,7 +647,7 @@ test('supports keyboard navigation, reduced motion and opening details without l
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const mutations = await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const queue = page.locator('[data-og7="publication-queue"]');
   const viewport = page.locator('#publication-queue-viewport');
   const previous = queue.getByRole('button', {
@@ -691,7 +693,7 @@ test('fits mobile, scrolls to later batches and has accessible controls in both 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const queue = page.locator('[data-og7="publication-queue"]');
   await expect(
     queue.getByRole('heading', { name: 'Les prochains lots' })
@@ -754,7 +756,7 @@ test('announces loading then an empty queue when only completed batches remain',
     await loaded;
     await route.fallback();
   });
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const queue = page.locator('[data-og7="publication-queue"]');
   await expect(queue.getByRole('status')).toHaveText(
     'Chargement des prochains lots…'
@@ -776,7 +778,7 @@ test('recovers from a failed load and updates navigation when data changes', asy
   await page.route('**/api/admin/publication-batches', (route) =>
     route.fulfill({ status: 503, json: {} })
   );
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const queue = page.locator('[data-og7="publication-queue"]');
   await expect(queue.getByRole('alert')).toContainText('indisponible');
   await page.unroute('**/api/admin/publication-batches');
@@ -805,7 +807,7 @@ test('opens on a compact hub with three distinct pages and keyboard links', asyn
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1050 });
   await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   const main = page.locator('[data-og7="publications-page"]');
   await expect(
     page.getByRole('heading', { name: 'Publications', exact: true })
@@ -871,7 +873,7 @@ test('shows one editor at a time and preserves other unsaved drafts through a sa
     records[1] = { ...second, title: payload.title };
     await route.fulfill({ json: { updated: true, draft: records[1] } });
   });
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   await openSpace(page, 'drafts');
   const first = page.locator(
     '[data-og7="publication-draft"][data-og7-id="draft-first"]'
@@ -913,7 +915,7 @@ test('reveals creation, history and secondary publication actions only on reques
   page
 }) => {
   const mutations = await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   await openSpace(page, 'batches');
   await expect(page.locator('#new-batch-form')).toHaveCount(0);
   await expect(
@@ -962,7 +964,7 @@ test('keeps all workspaces accessible in French and English on mobile', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtures(page);
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   for (const language of ['fr', 'en']) {
     if (language === 'en')
       await page
@@ -1422,7 +1424,7 @@ test('social jobs are read only when batches open and reused across navigation',
     jobs++;
     return route.fallback();
   });
-  await page.goto('/admin/fundraiser/publications');
+  await page.goto('/admin/fundraiser/publications?view=production');
   await expect(
     page.locator('[data-og7="publication-queue-card"]').first()
   ).toBeVisible();

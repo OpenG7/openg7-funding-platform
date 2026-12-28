@@ -13,7 +13,7 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
   NavigationEnd,
@@ -33,6 +33,7 @@ import type {
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminPublicationQueueComponent } from '../../components/admin-publications/admin-publication-queue.component.js';
+import { AdminPublicationRegisterComponent } from '../../components/admin-publications/admin-publication-register.component.js';
 import { AdminAutomaticPreparationDirective } from '../../components/admin-automatic/admin-automatic-preparation.directive.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import {
@@ -93,6 +94,10 @@ class AdminPublicationsWorkspaceComponent implements OnInit {
   readonly publicationPath = '/admin/fundraiser/publications';
   readonly publicationSpaces = ['drafts', 'batches', 'calendar'] as const;
   readonly navigationParams = signal<Record<string, string>>({});
+  readonly productionParams = computed(() => ({
+    ...this.navigationParams(),
+    view: 'production'
+  }));
   readonly activeView = signal<PublicationView>('overview');
   readonly selectedDraftId = signal<string | null>(null);
   readonly selectedBatchId = signal<string | null>(null);
@@ -376,6 +381,7 @@ class AdminPublicationsWorkspaceComponent implements OnInit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AdminPublicationsWorkspaceComponent,
+    AdminPublicationRegisterComponent,
     AdminLayoutComponent,
     TranslatePipe
   ],
@@ -391,12 +397,33 @@ class AdminPublicationsWorkspaceComponent implements OnInit {
           {{ 'admin.legacy.actualiser' | translate }}
         </button>
       </openg7-admin-layout>
+    } @else if (register()) {
+      <openg7-admin-publication-register (accessDenied)="deniedKey.set(key)" />
     } @else {
       <openg7-admin-publications-page (accessDenied)="deniedKey.set(key)" />
     }
   }`
 })
 export class AdminPublicationsPageComponent {
+  private readonly route = inject(ActivatedRoute);
+  // Keep object links and production spaces on their original controller.
+  readonly register = toSignal(
+    inject(Router).events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      startWith(null),
+      map(() => {
+        const { paramMap, queryParamMap } = this.route.snapshot;
+        return (
+          !paramMap.has('workspace') &&
+          queryParamMap.get('view') !== 'production' &&
+          !['draftId', 'batchId', 'slotId'].some((key) =>
+            queryParamMap.has(key)
+          )
+        );
+      })
+    ),
+    { requireSync: true }
+  );
   readonly sessions = inject(FundingAdminService).activeSessionKeys;
   readonly deniedKey = signal<string | null>(null);
 }

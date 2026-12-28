@@ -107,7 +107,14 @@ Les ouvertures de dossiers restent consultables dans le menu secondaire.
 Les espaces disposent de repères colorés et nommés.
 Les transitions et animations respectent la préférence de mouvement réduit.
 
-**Ma semaine**, dans **Publications** à `/admin/fundraiser/publications/programme`,
+Le [Registre des publications](../admin-publication-queue.md) permet de
+retrouver une diffusion, ses incidents et les preuves par commanditaire.
+Le filtre **Anomalies** permet de rejoindre la turbine sur la diffusion exacte.
+Un résultat incertain demande une réconciliation avant toute nouvelle tentative.
+Dans la turbine de publication, **Rédaction, lots et calendrier** rejoint les
+outils de préparation et de programmation.
+
+**Ma semaine**, dans l’accueil de production à `/admin/fundraiser/publications/programme`,
 regroupe briefing, session de cinq minutes, calendrier proposé,
 répétition générale, variantes de texte, préférences éditoriales et solutions
 aux incidents. Les contrats, la migration 025 et les limites sont décrits dans

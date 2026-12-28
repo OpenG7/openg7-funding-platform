@@ -1,0 +1,291 @@
+<openg7-admin-layout>
+  <section
+    class="register"
+    data-og7="publications-page"
+    data-og7-view="register"
+  >
+    <header>
+      <div>
+        <h1>{{ i18n.t('admin.nav.publications') }}</h1>
+        <p>{{ t('scope') }}</p>
+      </div>
+      <nav [attr.aria-label]="t('workspaces')">
+        <a class="admin-button" routerLink="/admin/fundraiser/engine-room">
+          <openg7-admin-icon name="settings" />{{ t('engine') }}
+        </a>
+        <a
+          class="admin-button"
+          routerLink="/admin/fundraiser/publications"
+          [queryParams]="{ view: 'production' }"
+          data-og7="register-production"
+        >
+          {{ t('production') }} <openg7-admin-icon name="arrow" />
+        </a>
+        <button
+          type="button"
+          class="admin-button"
+          data-og7="register-refresh"
+          [disabled]="records.isLoading()"
+          (click)="refresh()"
+        >
+          <openg7-admin-icon name="refresh" />{{
+            i18n.t('admin.legacy.actualiser')
+          }}
+        </button>
+      </nav>
+    </header>
+    <div
+      class="filters"
+      data-og7="register-filters"
+      role="search"
+      [attr.aria-label]="t('search')"
+    >
+      <label
+        >{{ t('search') }}
+        <input
+          #search
+          type="search"
+          maxlength="120"
+          [placeholder]="t('placeholder')"
+          [value]="filters().search"
+          (input)="filter('search', search.value)"
+        />
+      </label>
+      <label
+        >{{ t('destination') }}
+        <select
+          #feed
+          [value]="filters().feed"
+          (change)="filter('feed', feed.value)"
+        >
+          <option value="">{{ t('all') }}</option>
+          @for (id of feeds(); track id) {
+            <option [value]="id" [selected]="filters().feed === id">
+              {{ t('feeds.' + id) }}
+            </option>
+          }
+        </select>
+      </label>
+      <label
+        >{{ t('result') }}
+        <select
+          #state
+          [value]="filters().state"
+          (change)="filter('state', state.value)"
+        >
+          <option value="">{{ t('all') }}</option>
+          <option value="incidents">{{ t('incidents') }}</option>
+          @for (status of states; track status) {
+            <option [value]="status">{{ t('states.' + status) }}</option>
+          }
+        </select>
+      </label>
+      <label
+        >{{ t('mode') }}
+        <select
+          #mode
+          [value]="filters().mode"
+          (change)="filter('mode', mode.value)"
+        >
+          <option value="">{{ t('all') }}</option>
+          @for (id of modes; track id) {
+            <option [value]="id">{{ t('modes.' + id) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (records.isLoading()) {
+      <p role="status">{{ t('loading') }}</p>
+    } @else if (records.error()) {
+      <p role="alert">{{ t('unavailable') }}</p>
+    } @else if (records.hasValue()) {
+      <div class="heading">
+        <h2>{{ t('history') }}</h2>
+        <p role="status">
+          {{
+            t('count', {
+              matched: filtered().length,
+              total: records.value().length
+            })
+          }}
+        </p>
+      </div>
+      @if (records.value().length >= 200) {
+        <p role="status">{{ t('limited') }}</p>
+      }
+      @for (item of visible(); track item.id; let index = $index) {
+        @let open = selected() === item.id;
+        <article data-og7="register-entry" [attr.data-og7-id]="item.id">
+          <h3>
+            <button
+              type="button"
+              class="entry"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="'register-details-' + index"
+              (click)="select(item.id)"
+            >
+              <span class="date"
+                >{{ date(item.publishedAt || item.scheduledAt) }}
+                <small>{{
+                  item.publishedAt ? t('reported') : t('scheduled')
+                }}</small>
+              </span>
+              <span class="copy">
+                <strong
+                  >{{ t('feeds.' + item.feedId) }} ·
+                  {{ item.accountId || t('missing') }}</strong
+                >
+                <span>{{ item.message || t('missing') }}</span>
+              </span>
+              <span class="result">
+                <strong [class.incident]="incident(item)">{{
+                  t('states.' + item.status)
+                }}</strong>
+                <small>{{ t('modes.' + item.mode) }}</small>
+              </span>
+              <span class="marker" aria-hidden="true">{{
+                open ? '−' : '+'
+              }}</span>
+            </button>
+          </h3>
+          <div
+            class="detail"
+            [hidden]="!open"
+            [id]="'register-details-' + index"
+          >
+            @if (open) {
+              <p class="message">{{ item.message || t('missing') }}</p>
+              <dl>
+                <div>
+                  <dt>{{ t('delivery') }}</dt>
+                  <dd>{{ item.id }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('scheduled') }}</dt>
+                  <dd>{{ date(item.scheduledAt) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('reported') }}</dt>
+                  <dd>
+                    {{
+                      item.publishedAt ? date(item.publishedAt) : t('missing')
+                    }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ t('reference') }}</dt>
+                  <dd>{{ item.externalPostId || t('missing') }}</dd>
+                </div>
+              </dl>
+              @if (incident(item)) {
+                <p class="incident" data-og7="register-incident">
+                  {{
+                    t(
+                      item.accountRecoveryRequired ||
+                        item.status === 'uncertain'
+                        ? 'reconcile'
+                        : 'diagnose'
+                    )
+                  }}
+                </p>
+              }
+              @if (item.mode !== 'live') {
+                <p>{{ t('simulation') }}</p>
+              }
+              <nav [attr.aria-label]="t('links')">
+                @if (item.mode === 'live' && item.status === 'published') {
+                  @if (externalUrl(item.externalPostUrl); as url) {
+                    <a
+                      class="admin-link"
+                      [href]="url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ t('external') }}</a
+                    >
+                  }
+                }
+                <a
+                  class="admin-link"
+                  data-og7="register-engine"
+                  routerLink="/admin/fundraiser/engine-room"
+                  [queryParams]="{ deliveryId: item.id }"
+                  >{{ t('inspect') }}</a
+                >
+              </nav>
+              @if (item.sponsors.length) {
+                <h4>{{ t('evidence') }}</h4>
+                <p>{{ t('proofScope') }}</p>
+              }
+              @for (owner of item.sponsors; track owner.id) {
+                <div class="owner">
+                  <a
+                    class="admin-link"
+                    data-og7="register-dossier"
+                    routerLink="/admin/fundraiser/sponsors"
+                    [queryParams]="{
+                      sponsorshipId: owner.id,
+                      tab: 'publication',
+                      deliveryId: item.id
+                    }"
+                    >{{ owner.name || owner.id }}</a
+                  >
+                  @if (item.mode === 'live' && item.status === 'published') {
+                    <button
+                      type="button"
+                      class="admin-button"
+                      data-og7="register-proof"
+                      [attr.aria-expanded]="sponsor() === owner.id"
+                      (click)="
+                        sponsor.set(sponsor() === owner.id ? null : owner.id)
+                      "
+                    >
+                      {{ t(sponsor() === owner.id ? 'close' : 'check') }}
+                    </button>
+                  }
+                </div>
+                @if (sponsor() === owner.id) {
+                  @if (proofs.isLoading()) {
+                    <p role="status">{{ t('loading') }}</p>
+                  } @else if (proofs.error()) {
+                    <p role="alert">{{ t('proofUnavailable') }}</p>
+                  } @else if (proofs.hasValue()) {
+                    @for (proof of proofs.value(); track proof.id) {
+                      <openg7-admin-fulfilment-references [evidence]="proof" />
+                    } @empty {
+                      <p role="status">{{ t('noProof') }}</p>
+                    }
+                  }
+                }
+              }
+            }
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">
+          {{ t(records.value().length ? 'noMatch' : 'empty') }}
+        </p>
+      }
+      @if (pages() > 1) {
+        <nav class="pagination" [attr.aria-label]="t('history')">
+          <button
+            type="button"
+            class="admin-button"
+            [disabled]="position() === 1"
+            (click)="move(position() - 1)"
+          >
+            {{ t('previous') }}
+          </button>
+          <span>{{ position() }} / {{ pages() }}</span>
+          <button
+            type="button"
+            class="admin-button"
+            [disabled]="position() === pages()"
+            (click)="move(position() + 1)"
+          >
+            {{ t('next') }}
+          </button>
+        </nav>
+      }
+    }
+  </section>
+</openg7-admin-layout>

@@ -97,10 +97,12 @@ La preuve de chaque prestation reste rattachée à son occurrence exacte.
 Les tests couvrent les liens du Guide vers un dossier comportant zéro, une
 ou plusieurs prestations ainsi que la reprise d’une recherche interrompue.
 
-Le **Registre des publications** doit permettre de rechercher et de filtrer
-l’historique. Chaque entrée donne accès au contenu, à la destination et au
-compte de diffusion, aux dates, aux résultats, aux anomalies et aux preuves.
-Des liens contextuels ramènent au dossier du commanditaire et à la turbine.
+Le [Registre des publications](../admin-publication-queue.md) ouvre une vue
+consultative des diffusions. Les filtres portent sur le relevé fourni par l’API,
+limité à 200 lignes. Pour couvrir l’historique complet, il reste à paginer
+la source côté serveur et à intégrer les anciens envois des lots sans doublon.
+La turbine donne accès à la rédaction, au regroupement et à la planification.
+Les preuves d’une publication collective restent propres à chaque prestation.
 
 Avant de retirer une entrée ou une page, vérifier pour chaque rôle que toutes
 les fonctions utiles restent accessibles et que les données, les confirmations

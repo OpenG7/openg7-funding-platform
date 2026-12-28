@@ -82,6 +82,10 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/publications',
+    title: { 'fr-CA': 'Registre des publications', en: 'Publication register' }
+  },
+  {
+    path: '/admin/fundraiser/publications?view=production',
     title: { 'fr-CA': 'Publications', en: 'Publications' },
     compactSectionHeadings: {
       selector: '[data-og7="publication-space"] h2',

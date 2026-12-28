@@ -208,7 +208,7 @@ export function registerSlotPanelTests(): void {
       };
       return route.fulfill({ json: { updated: true, slot: currentSlot } });
     });
-    await page.goto('/admin/fundraiser/publications');
+    await page.goto('/admin/fundraiser/publications?view=production');
     await openSpace(page, 'calendar');
     const entry = page.locator(
       '[data-og7="calendar-entry"][data-og7-id="slot-first"]'
@@ -261,7 +261,7 @@ export function registerSlotPanelTests(): void {
     await expect(entry).toBeFocused();
     await entry.press('Enter');
     await page.goBack();
-    await expect(page).toHaveURL(/\/publications$/);
+    await expect(page).toHaveURL(/\/publications\?view=production$/);
     await expect(drawer).toHaveCount(0);
     await page.goForward();
     await expect(page).toHaveURL(/\/publications\/calendar$/);

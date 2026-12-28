@@ -101,6 +101,7 @@
       "partial": "Ce relevé est partiel : la limite de publications ou de préparations est atteinte. Consultez l’espace propriétaire pour poursuivre l’examen.",
       "noPublications": "Aucune publication retournée pour ce périmètre.",
       "openPublicationWorkspace": "Ouvrir l’espace des publications",
+      "productionWorkspace": "Rédaction, lots et calendrier",
       "preflightTitle": "Préparation Preflight",
       "preflightMission": "Préparer des résultats et propositions vérifiables pour les dossiers, sous contrôle humain.",
       "preflightOwner": "Préparation · Preflight / décisions métier · Funding",
@@ -1742,7 +1743,7 @@
       "contributions": "Contributions",
       "sponsors": "Commandites",
       "campaigns": "Prestations de services",
-      "publications": "Publications",
+      "publications": "Registre des publications",
       "invoices": "Factures",
       "expenses": "Dépenses",
       "transparency": "Transparence",
@@ -1911,12 +1912,12 @@
         },
         "publications": {
           "read": {
-            "title": "Repérer les trois espaces",
-            "body": "La rédaction prépare les textes, les lots les regroupent et le calendrier organise les dates."
+            "title": "Consulter les diffusions",
+            "body": "Recherchez le contenu, le compte ou le commanditaire. Filtrez par destination, état et mode."
           },
           "choose": {
-            "title": "Ouvrir l’espace utile",
-            "body": "Choisissez l’espace lié à votre besoin. Préparer ou planifier ne vaut pas autorisation de publication."
+            "title": "Examiner une diffusion",
+            "body": "Ouvrez une ligne pour consulter le message et son résultat. Les incidents renvoient à la turbine de publication."
           },
           "verify": {
             "title": "Vérifier dans le dossier",
@@ -2168,7 +2169,7 @@
       "rejected": "Refusées",
       "reviewHelp": "La revue administrative est distincte du paiement et de la publication.",
       "publicationTitle": "Publications des commandites",
-      "viewPublications": "Gérer les publications",
+      "viewPublications": "Consulter le registre",
       "plannedStatus": "Planifiées",
       "drafted": "Brouillons",
       "published": "Publiées",

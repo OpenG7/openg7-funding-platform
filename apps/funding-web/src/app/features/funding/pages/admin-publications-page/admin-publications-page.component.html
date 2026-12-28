@@ -22,7 +22,7 @@
       >
         <a
           [routerLink]="publicationPath"
-          [queryParams]="navigationParams()"
+          [queryParams]="productionParams()"
           data-og7="publications-home"
         >
           <span aria-hidden="true">←</span>
@@ -44,6 +44,15 @@
         </p>
       </div>
       <div class="header-actions" data-og7="publication-header-actions">
+        @if (activeView() === 'overview') {
+          <a
+            [routerLink]="publicationPath"
+            [queryParams]="navigationParams()"
+            class="admin-button"
+            data-og7="production-register"
+            >{{ 'admin.nav.publications' | translate }}</a
+          >
+        }
         <a
           [routerLink]="publicationPath + '/programme'"
           class="admin-button"

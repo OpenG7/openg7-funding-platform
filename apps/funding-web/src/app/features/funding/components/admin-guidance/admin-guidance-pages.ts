@@ -82,7 +82,7 @@ export const ADMIN_GUIDANCE_PAGES: readonly AdminGuidancePage[] = [
   page('invoices', '/invoices', 'admin.nav.invoices', ['invoice-selection']),
   page('publications', '/publications', 'admin.nav.publications', [
     'publications-page',
-    'publication-space'
+    'register-filters'
   ]),
   page(
     'programme',

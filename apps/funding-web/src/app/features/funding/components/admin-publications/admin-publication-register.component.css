@@ -1,0 +1,183 @@
+@reference '../../../../../styles/tailwind.css';
+.register {
+  @apply tw:grid tw:mx-auto tw:min-w-0 tw:gap-3;
+  max-width: 78rem;
+  overflow-wrap: anywhere;
+  container: register / inline-size;
+  color: var(--admin-text);
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h2 {
+  font-size: 1.2rem;
+}
+h3,
+button {
+  font: inherit;
+}
+header,
+nav,
+.heading,
+.owner {
+  @apply tw:flex tw:flex-wrap tw:items-center tw:gap-3;
+}
+header,
+.heading,
+.owner {
+  justify-content: space-between;
+}
+header > div {
+  flex: 1 1 24rem;
+}
+header p,
+small,
+dt,
+.heading p,
+.copy > span {
+  color: var(--admin-muted);
+}
+header p {
+  margin-top: 0.45rem;
+  max-width: 60ch;
+}
+.filters,
+article,
+.empty {
+  @apply tw:rounded-admin-card tw:min-w-0;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-panel);
+}
+.filters,
+dl {
+  @apply tw:grid tw:gap-3;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+}
+.filters,
+.empty,
+.entry,
+.detail {
+  padding: 1rem;
+}
+.filters {
+  margin-block: 0.5rem;
+}
+label,
+.entry > span:not(.marker) {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+}
+label,
+dt,
+small {
+  font-size: var(--admin-caption-size, 0.85rem);
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+}
+.entry {
+  @apply tw:grid tw:w-full tw:items-center tw:gap-4 tw:cursor-pointer;
+  border: none;
+  text-align: start;
+  grid-template-columns: 11rem minmax(0, 1fr) 10rem 1.5rem;
+  color: inherit;
+  border-radius: inherit;
+  background: transparent;
+}
+h3 {
+  border-radius: inherit;
+}
+.entry:hover,
+.entry[aria-expanded='true'] {
+  background: var(--admin-selected);
+}
+.marker {
+  font-size: 1.35rem;
+  text-align: center;
+  color: var(--admin-accent);
+}
+.copy > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.incident {
+  color: var(--admin-warning);
+  font-weight: 600;
+}
+.detail:not([hidden]) {
+  display: grid;
+  gap: 1rem;
+  border-top: 1px solid var(--admin-border);
+}
+.detail > * {
+  min-width: 0;
+}
+.message {
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.owner {
+  border-top: 1px solid var(--admin-border);
+  padding-top: 0.75rem;
+}
+.owner a {
+  min-width: 0;
+}
+dt {
+  margin-bottom: 0.25rem;
+}
+.pagination {
+  justify-content: center;
+}
+@container register (max-width: 56rem) {
+  .filters,
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .entry {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 1.5rem;
+    gap: 0.7rem;
+  }
+  .copy {
+    grid-row: 1;
+    grid-column: 1/3;
+  }
+  .date,
+  .result {
+    grid-row: 2;
+    font-size: 0.875rem;
+  }
+  .marker {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+@container register (max-width: 32rem) {
+  .filters,
+  dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  header nav,
+  .owner {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pagination {
+    gap: 0.45rem;
+  }
+  .pagination button {
+    padding-inline: 0.5rem;
+  }
+}

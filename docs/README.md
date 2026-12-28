@@ -97,9 +97,8 @@ séparément de la préparation.
 La connexion à `/admin/login` donne accès aux [pages protégées](../apps/funding-web/src/app/admin.routes.ts)
 sous `/admin/fundraiser` selon les droits de la session.
 
-L’[administration des publications](admin-publication-queue.md) propose un accueil
-avec carrousel et trois pages distinctes : rédaction et validation, lots de
-publication et calendrier éditorial.
+Le [Registre des publications](admin-publication-queue.md) présente les
+diffusions et les preuves. La turbine donne accès aux outils de production.
 
 Dans la Console de décision, [Prestations](technical/admin-campaigns.md)
 réunit les engagements, les dispenses et les preuves de réalisation.

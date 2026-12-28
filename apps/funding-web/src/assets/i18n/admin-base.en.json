@@ -101,6 +101,7 @@
       "partial": "This observation is partial: the publication or preparation limit was reached. Open the owning workspace to continue reviewing.",
       "noPublications": "No publications returned within this scope.",
       "openPublicationWorkspace": "Open the publications workspace",
+      "productionWorkspace": "Writing, batches and calendar",
       "preflightTitle": "Preflight preparation",
       "preflightMission": "Prepare verifiable dossier results and proposals under human control.",
       "preflightOwner": "Preparation · Preflight / business decisions · Funding",
@@ -1742,7 +1743,7 @@
       "contributions": "Contributions",
       "sponsors": "Sponsorships",
       "campaigns": "Service fulfilment",
-      "publications": "Publications",
+      "publications": "Publication register",
       "invoices": "Invoices",
       "expenses": "Expenses",
       "transparency": "Transparency",
@@ -1911,12 +1912,12 @@
         },
         "publications": {
           "read": {
-            "title": "Find the three spaces",
-            "body": "Drafting prepares the text, batches group it and the calendar organizes dates."
+            "title": "Review deliveries",
+            "body": "Search content, accounts or sponsors. Filter by destination, status and mode."
           },
           "choose": {
-            "title": "Open the space you need",
-            "body": "Choose the space for your task. Preparing or scheduling does not authorize publication."
+            "title": "Inspect a delivery",
+            "body": "Open a row to check its message and result. Follow the publishing engine link to investigate an incident."
           },
           "verify": {
             "title": "Check the dossier",
@@ -2168,7 +2169,7 @@
       "rejected": "Rejected",
       "reviewHelp": "Administrative review is separate from payment and publication.",
       "publicationTitle": "Sponsorship publications",
-      "viewPublications": "Manage publications",
+      "viewPublications": "View register",
       "plannedStatus": "Planned",
       "drafted": "Drafts",
       "published": "Published",
