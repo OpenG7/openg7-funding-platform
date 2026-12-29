@@ -1006,29 +1006,7 @@
               @if (row.evidence; as evidence) {
                 <section class="evidence" data-og7="publication-monitor-proof">
                   <h4>{{ t('proof') }}</h4>
-                  <dl>
-                    <div>
-                      <dt>{{ t('deliveryDate') }}</dt>
-                      <dd>{{ date(evidence.deliveredAt) }}</dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('proofReference') }}</dt>
-                      <dd>{{ evidence.id }}</dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('proofSource') }}</dt>
-                      <dd>{{ t('provenance.' + evidence.provenance) }}</dd>
-                    </div>
-                  </dl>
-                  @if (safeUrl(evidence.externalPostUrl); as url) {
-                    <a
-                      class="admin-button"
-                      [href]="url"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      >{{ t('publicLink') }}<openg7-admin-icon name="external"
-                    /></a>
-                  }
+                  <openg7-admin-fulfilment-references [evidence]="evidence" />
                 </section>
               } @else {
                 <p class="detail-context">{{ t('detail.emptyReferences') }}</p>

@@ -21,6 +21,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminBenefitCountsComponent } from '../admin-preparation/admin-benefit-counts.component.js';
 import { highlightGuidanceRegions } from '../admin-guidance/admin-guidance-highlight.js';
 import { revealGuidanceRegion } from '../admin-guidance/admin-guidance-scroll.js';
 import {
@@ -44,6 +45,7 @@ import { AdminPreparationPlanComponent } from './admin-preparation-plan.componen
     NgTemplateOutlet,
     RouterLink,
     AdminBadgeComponent,
+    AdminBenefitCountsComponent,
     AdminIconComponent,
     AdminPreparationCarouselComponent,
     AdminPreparationPlanComponent
@@ -62,13 +64,6 @@ export class AdminAutomaticPortfolioComponent {
   readonly view = input<'records' | 'batch' | 'other'>('records');
   readonly prepare = output<AdminAutomaticRunEntry>();
   readonly processingExpanded = signal(false);
-  readonly benefitMetrics = [
-    'expected',
-    'fulfilled',
-    'waived',
-    'outstanding',
-    'unknown'
-  ] as const;
   readonly reviewSteps = ['scope', 'dossier', 'result', 'summary'] as const;
   readonly statuses = {
     balanced: { icon: 'check', tone: 'success' },

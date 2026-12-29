@@ -714,60 +714,7 @@
                 [attr.aria-label]="t('detail.proof')"
               >
                 @if (row.proof; as proof) {
-                  <p class="muted">{{ t('detail.evidenceScope') }}</p>
-                  <dl class="facts proof-facts">
-                    <div>
-                      <dt>{{ t('detail.proofSource') }}</dt>
-                      <dd data-og7="campaign-proof-source">
-                        {{ t('provenance.' + proof.provenance) }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('filters.channel') }}</dt>
-                      <dd data-og7="campaign-proof-channel">
-                        {{ t('channels.' + proof.channel) }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('filters.target') }}</dt>
-                      <dd data-og7="campaign-proof-target">
-                        {{ t('targets.' + proof.target) }}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('detail.proofReference') }}</dt>
-                      <dd data-og7="campaign-proof-reference">
-                        <code>{{ proof.id }}</code>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('detail.obligationReference') }}</dt>
-                      <dd data-og7="campaign-proof-obligation">
-                        <code>{{ proof.obligationId }}</code>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{{ t('detail.deliveryReference') }}</dt>
-                      <dd data-og7="campaign-proof-delivery">
-                        @if (proof.deliveryId) {
-                          <code>{{ proof.deliveryId }}</code>
-                        } @else {
-                          {{ t('detail.noLinkedDelivery') }}
-                        }
-                      </dd>
-                    </div>
-                  </dl>
-                  <p class="muted" data-og7="campaign-proof-agreement-scope">
-                    {{ t('detail.agreementScope') }}
-                  </p>
-                  @if (proofUrl(row); as url) {
-                    <a [href]="url" target="_blank" rel="noopener noreferrer"
-                      >{{ t('detail.openProof')
-                      }}<span class="visually-hidden">
-                        {{ t('detail.newTab') }}</span
-                      ></a
-                    >
-                  }
+                  <openg7-admin-fulfilment-references [evidence]="proof" />
                 } @else {
                   <p class="muted">
                     {{

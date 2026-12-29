@@ -2,6 +2,8 @@
   "assistant": "Open the Assistant for this dossier",
   "agreedServices": "Agreed services",
   "offerDetails": "Offer details",
+  "preparationTrace": "Preparation details",
+  "preparationScope": "This receipt covers all services in the dossier. It does not authorize publication.",
   "daysShort": "{{ count }} d",
   "openBenefit": "View terms: {{ channel }} · {{ target }}",
   "requiredElement": "Required: {{ element }}",

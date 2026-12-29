@@ -170,8 +170,15 @@ réalisation. La vérification de réalisation Web ne garantit pas une lecture H
 de la page publique. La version historique de l'accord associée à la preuve n'est
 pas renseignée par le contrat actuel ; aucune version courante ne lui est substituée.
 
-Dans l'accord du dossier, une référence qualifiée ouvre Prestations de services avec le dossier
-et la prestation exacts. Une référence historique non qualifiée reste du texte,
+Dans **Commandites → Publication**, ouvrir le détail d’une prestation, puis
+**Preuve de publication**. Le dossier et Prestations de services partagent
+[la présentation des références](../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-fulfilment-references.component.ts).
+Le dossier utilise la preuve qualifiée de cette occurrence, sans requête
+supplémentaire à la liste des prestations. L’identifiant de livraison vient de
+la preuve, même si la programmation courante indique une autre livraison.
+Le lien vers Prestations de services conserve le dossier et la prestation exacts.
+
+Dans l’accord, une référence historique non qualifiée reste du texte,
 sans lien présentant une livraison comme confirmée. Le lien et l'état livré
 exigent aussi la même prestation, version, destination et référence de preuve
 dans les lectures de l'accord et du dossier. Une lecture désynchronisée reste
@@ -181,13 +188,20 @@ non confirmée jusqu'au rafraîchissement.
 
 ## Entrée contextuelle et détails de l'accord
 
-Le volet **Détails de l'accord de commandite et traçabilité** de la fiche partagée est réservé à
-Prestations de services (`detailsMode="inline"`). Il reste replié et conserve les clauses de
-l'offre, la date de paiement, les états de brouillons, le bilan et la version
-complète du dossier. Commandites masque ce volet et sa commande (`hidden`). Le
-Guide remplace cette commande par **Voir les prestations de ce dossier**
-(`campaigns`). La qualification de l'accord d'origine dans Commandites, la
-relecture du contenu, l'approbation et son historique restent disponibles.
+Dans **Commandites → Publication → Engagements contractuels**, les clauses
+restent dans **Détails de l’offre**. Ouvrir **Traçabilité de la préparation**
+déclenche une lecture de `GET /api/admin/sponsorships/preparation?sponsorshipId=<uuid>`.
+Le [volet du dossier](../../apps/funding-web/src/app/features/funding/components/admin-sponsors/admin-dossier-preparation-trace.component.ts)
+vérifie le contexte et l’identifiant du reçu. Il écarte les réponses tardives
+après fermeture ou changement de dossier et retire la version précédente dès
+l’actualisation. Un refus ou une indisponibilité laisse un message explicite.
+
+Le volet partage [les faits de préparation](../../apps/funding-web/src/app/features/funding/components/admin-preparation/admin-preparation-trace.component.ts)
+avec **Prestations de services** (`detailsMode="inline"`). La date de confirmation
+du paiement est affichée à l’heure de Toronto. Les états des brouillons, le
+bilan et la version complète couvrent le dossier entier. Le volet du dossier
+n’affiche aucun contenu de brouillon ni commande d’approbation.
+Le Guide conserve **Voir les prestations de ce dossier** (`campaigns`).
 
 Le Guide ouvre `/admin/fundraiser/campaigns?sponsorshipId=<uuid>` avec le dossier
 de la fiche courante. La page reprend la prestation déjà sélectionnée de ce même
@@ -197,12 +211,9 @@ explicite ; aucune prestation n'est choisie arbitrairement ni créée depuis le 
 Une origine connaissant la prestation exacte peut ajouter `obligationId=<uuid>` ;
 ce paramètre exige toujours `sponsorshipId` et ne peut élargir son périmètre.
 
-La synthèse **Suivi des prestations du dossier**, dans l’onglet Aperçu de
-Commandites, fournit ces deux identifiants pour chaque obligation enregistrée.
-Elle distingue réalisations à preuve qualifiée, dispenses et travail restant ;
-elle ne choisit pas de brouillon et ne remplace pas les décisions du propriétaire.
-Une visibilité actuelle n’est indiquée que pour la fiche Web OpenG7, séparément
-de la preuve de réalisation.
+Dans **Aperçu**, le compteur des prestations rapporte les réalisations à preuve
+qualifiée au total des obligations enregistrées. Les dispenses n’augmentent pas
+le nombre de réalisations. Le suivi individuel reste dans **Publication**.
 
 Les identifiants ciblent la requête API avant tri et pagination, indépendamment
 de l'ancienne page ou des filtres mémorisés. Une cible absente ou appartenant à

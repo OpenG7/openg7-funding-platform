@@ -611,6 +611,13 @@
                         [embedded]="true"
                         (changed)="listController.reloadAfterMutation(true)"
                       />
+                      @if (
+                        activeTab() === 'publication' && publicationTermsOpen()
+                      ) {
+                        <openg7-admin-dossier-preparation-trace
+                          [dossier]="dossier"
+                        />
+                      }
                     }
                   </details>
                 }

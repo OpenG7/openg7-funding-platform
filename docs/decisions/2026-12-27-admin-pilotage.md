@@ -89,9 +89,10 @@ réalisation d’une prestation.
 Avant de retirer **Prestations de services**, préserver les fonctions que
 [Mon comptoir](../technical/preflight-desk.md) ne couvre pas. Les obligations
 dispensées, les filtres par canal et destination et le retour à la prestation
-sélectionnée doivent rester consultables. Le dossier doit reprendre les
-[détails de l’accord et la traçabilité](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord)
-encore propres à cette page. Tester également les liens du Guide vers un
+sélectionnée doivent rester consultables. Le dossier regroupe désormais les
+[détails de l’accord et la traçabilité](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord).
+La preuve de chaque prestation reste rattachée à son occurrence exacte.
+Tester également les liens du Guide vers un
 dossier comportant zéro, une ou plusieurs prestations.
 
 Le **Registre des publications** doit permettre de rechercher et de filtrer

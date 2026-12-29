@@ -674,6 +674,159 @@ for (const language of ['fr-CA', 'en']) {
   });
 }
 
+for (const [language, width, role] of [
+  ['fr-CA', 1536, 'owner'],
+  ['en', 390, 'reader']
+] as const) {
+  test(`dossier preparation trace is on demand and read-only for ${role} in ${language} at ${width}px`, async ({
+    page
+  }, testInfo) => {
+    const f = await fixture(page, language);
+    f.role = role;
+    await page.setViewportSize({ width, height: 920 });
+    await page.goto(path());
+    const terms = page.locator('[data-og7="publication-terms-toggle"]');
+    await terms.press('Enter');
+    const panel = page.locator('[data-og7="dossier-preparation-trace"]');
+    const summary = panel.locator('summary');
+    await expect(summary).toBeVisible();
+    await expect(summary).toHaveText(
+      language === 'en'
+        ? 'Preparation details'
+        : 'Traçabilité de la préparation'
+    );
+    expect(f.receiptReads).toEqual([]);
+    await summary.press('Enter');
+    const version = panel.locator('[data-og7="preparation-trace-version"]');
+    await expect(version).toHaveText(f.receipts.get(firstId)!.version);
+    const paid = panel.locator('[data-og7="preparation-trace-paid"]');
+    await expect(paid).toContainText(
+      language === 'en' ? 'Payment confirmed' : 'Paiement confirmé'
+    );
+    await expect(paid).toContainText(
+      new Intl.DateTimeFormat(language, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'America/Toronto'
+      }).format(new Date(observedAt))
+    );
+    await expect(
+      panel.locator('[data-og7="preparation-receipt-drafts"]')
+    ).toContainText('OpenG7');
+    const counts = panel.locator('[data-og7="preparation-trace-balance"]');
+    await expect(counts).toContainText(
+      language === 'en' ? 'Waived' : 'Dispensés'
+    );
+    await expect(counts.locator('[data-og7="benefit-count"]')).toHaveText([
+      '1',
+      '0',
+      '0',
+      '1',
+      '0'
+    ]);
+    await expect(panel.getByRole('button')).toHaveCount(1);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include('[data-og7="dossier-preparation-trace"]')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+      ).violations
+    ).toEqual([]);
+    await expect(wrapper(page)).toHaveCount(0);
+    await expect(panel).not.toContainText('admin.automatic.');
+    expect(f.receiptReads).toEqual([firstId]);
+    expect(
+      await panel.evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBeLessThanOrEqual(1);
+    await panel.screenshot({ path: testInfo.outputPath('trace.png') });
+    await summary.press('Enter');
+    await expect(version).toHaveCount(0);
+    await summary.press('Enter');
+    await expect(version).toBeVisible();
+    expect(f.receiptReads).toEqual([firstId, firstId]);
+    await terms.press('Enter');
+    await expect(panel).toHaveCount(0);
+    expect(
+      f.calls.filter(({ pathname }) => pathname === '/api/admin/campaigns')
+    ).toEqual([]);
+    expect(f.writes).toEqual([]);
+  });
+}
+
+test('dossier preparation trace ignores a late reply after closing and reopening the agreement', async ({
+  page
+}) => {
+  const f = await fixture(page);
+  let release!: () => void;
+  f.receiptGates.set(
+    firstId,
+    new Promise<void>((resolve) => (release = resolve))
+  );
+  const terms = page.locator('[data-og7="publication-terms-toggle"]');
+  const panel = page.locator('[data-og7="dossier-preparation-trace"]');
+  const summary = panel.locator('summary');
+  const version = panel.locator('[data-og7="preparation-trace-version"]');
+  await page.goto(path());
+  await terms.click();
+  await summary.click();
+  await expect(panel.getByRole('status')).toBeVisible();
+  await expect.poll(() => f.receiptReads.length).toBe(1);
+  try {
+    await terms.click();
+    await expect(panel).toHaveCount(0);
+    f.receiptGates.delete(firstId);
+    f.receipts.set(firstId, {
+      ...f.receipts.get(firstId)!,
+      version: 'updated-version'
+    });
+    await terms.click();
+    await summary.click();
+    await expect(version).toHaveText('updated-version');
+    const late = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === receiptPath
+    );
+    release();
+    await (await late).finished();
+    await sampledFrames(page);
+    await expect(version).toHaveText('updated-version');
+    expect(f.writes).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+test('dossier preparation trace drops stale and mismatched receipts and recovers without saving', async ({
+  page
+}) => {
+  const f = await fixture(page);
+  await page.goto(path());
+  await page.locator('[data-og7="publication-terms-toggle"]').click();
+  const panel = page.locator('[data-og7="dossier-preparation-trace"]');
+  await panel.locator('summary').click();
+  const version = panel.locator('[data-og7="preparation-trace-version"]');
+  const refresh = panel.locator('[data-og7="dossier-trace-refresh"]');
+  const current = f.receipts.get(firstId)!;
+  await expect(version).toHaveText(current.version);
+  for (const status of [403, 503, 200]) {
+    f.receiptStatus = status;
+    f.receipts.set(firstId, f.receipts.get(secondId)!);
+    const response = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === receiptPath
+    );
+    await refresh.click();
+    await response;
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(version).toHaveCount(0);
+    await expect(panel).not.toContainText('Synthetic private database detail');
+    await expect(panel).not.toContainText(f.receipts.get(secondId)!.version);
+  }
+  f.receipts.set(firstId, current);
+  await refresh.click();
+  await expect(version).toHaveText(current.version);
+  expect(f.writes).toEqual([]);
+});
+
 test('Preflight turbine opens the selected dossier workshop without reading the global inbox or saving', async ({
   page
 }) => {

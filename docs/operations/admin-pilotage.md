@@ -517,12 +517,21 @@ l’assistance est proposée selon les capacités du propriétaire. Ouvrir ou fe
 ces commandes ne lance aucune préparation. L’historique du Guide explicite
 l’absence d’approbation enregistrée lorsque sa liste est vide.
 
-Le Pilotage regroupe les vérifications et autorisations de la fiche. Le volet replié
-**Détails de la préparation et traçabilité** est réservé à **Prestations de services**. Il conserve
-les clauses de l’offre, la date du paiement, les états des brouillons, le bilan
-des engagements et la version complète, sans répéter ces listes de contrôles.
-Commandites masque ce volet et sa commande ; la qualification de l’accord
-d’origine reste dans son écran métier. Le Guide propose **Voir les prestations
+Le Pilotage regroupe les vérifications et autorisations de la fiche. Dans
+**Commandites → Publication → Engagements contractuels**, ouvrir **Traçabilité
+de la préparation** pour consulter la confirmation du paiement, les états des
+brouillons, le bilan des engagements et la version complète de la préparation.
+Le bilan distingue les réalisations avec preuve, les dispenses, les prestations
+restantes et les situations inconnues. Cette consultation est en lecture seule.
+Les clauses de l’accord figurent dans **Détails de l’offre**.
+
+Pour vérifier une réalisation, ouvrir **Détails → Preuve de publication** sur
+la prestation concernée. La référence de livraison peut être absente, notamment
+pour une fiche Web. La dernière observation de visibilité reste distincte de
+la preuve de réalisation.
+
+**Prestations de services** conserve ses filtres transversaux et son volet
+**Détails de la préparation et traçabilité**. Le Guide propose **Voir les prestations
 de ce dossier**, avec le dossier de la fiche courante. La page reprend une prestation
 sélectionnée de ce dossier, choisit l’unique résultat ou laisse choisir parmi
 plusieurs ; zéro résultat reste explicite. Voir le [contrat de navigation ciblée](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord).

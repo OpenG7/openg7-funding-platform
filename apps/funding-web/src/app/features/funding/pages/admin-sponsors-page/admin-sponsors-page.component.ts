@@ -104,6 +104,7 @@ import type {
 } from '../../models/admin-sponsors-ui.models.js';
 import { AdminSponsorPublicationPanelComponent } from '../../components/admin-sponsors/admin-sponsor-publication-panel.component.js';
 import { AdminSponsorshipCommitmentsComponent } from '../../components/admin-sponsors/admin-sponsorship-commitments.component.js';
+import { AdminDossierPreparationTraceComponent } from '../../components/admin-sponsors/admin-dossier-preparation-trace.component.js';
 import { AdminSponsorRefundHistoryComponent } from '../../components/admin-sponsors/admin-sponsor-refund-history.component.js';
 import { AdminSponsorAuditHistoryComponent } from '../../components/admin-sponsors/admin-sponsor-audit-history.component.js';
 import { AdminSponsorRejectionPanelComponent } from '../../components/admin-sponsors/admin-sponsor-rejection-panel.component.js';
@@ -128,6 +129,7 @@ type SponsorDossierTool = 'moderation' | 'access';
   imports: [
     AdminSponsorPublicationPanelComponent,
     AdminSponsorshipCommitmentsComponent,
+    AdminDossierPreparationTraceComponent,
     AdminSponsorRefundHistoryComponent,
     AdminSponsorAuditHistoryComponent,
     AdminSponsorRejectionPanelComponent,

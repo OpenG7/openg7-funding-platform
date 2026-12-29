@@ -5,6 +5,22 @@ import { publicationBlockerTab } from '../../models/admin-sponsorship-workspace.
 export const publicationDeskPath = preflightWorkspacePath;
 export const publicationMonitorSponsorsPath = '/admin/fundraiser/sponsors';
 
+export function publicationExternalUrl(
+  value: string | null | undefined
+): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface PublicationBlockerNavigation {
   readonly path: string;
   readonly queryParams: Record<string, string>;
