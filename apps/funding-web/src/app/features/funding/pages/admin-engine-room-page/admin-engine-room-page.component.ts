@@ -7,6 +7,7 @@ import {
   Injector,
   PLATFORM_ID,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -27,6 +28,15 @@ import type {
 import { EngineCalendarAiComponent } from '../../components/engine-supervision/engine-calendar-ai.component.js';
 import { EngineCollectivePlansComponent } from '../../components/engine-supervision/engine-collective-plans.component.js';
 import { AdminPublicationChainComponent } from '../../components/admin-sponsors/admin-publication-chain.component.js';
+import {
+  publicationReturnId,
+  publicationWorkshopParams
+} from '../../components/admin-sponsors/publication-monitor-navigation.js';
+import {
+  preflightViewIcons,
+  preflightWorkspacePath,
+  preflightWorkspaceViews
+} from '../../models/admin-preflight-workspace.js';
 import { EnginePreflightConnectorComponent } from '../../components/engine-supervision/engine-preflight-connector.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminGoldenPathComponent } from '../../components/admin-golden-path/admin-golden-path.component.js';
@@ -117,6 +127,8 @@ export class AdminEngineRoomPageComponent {
   >(null);
   readonly inspectionHeading =
     viewChild<ElementRef<HTMLElement>>('inspectionHeading');
+  private readonly preflightTrigger =
+    viewChild<ElementRef<HTMLButtonElement>>('preflightTrigger');
   private readonly document = inject(DOCUMENT);
   private inspectionOpener: HTMLElement | null = null;
   readonly dispatchLanes = computed(() =>
@@ -379,6 +391,18 @@ export class AdminEngineRoomPageComponent {
       ? { deliveryId: this.uniqueFilter('deliveryId') }
       : {})
   }));
+  readonly preflightPath = preflightWorkspacePath;
+  readonly preflightViews = preflightWorkspaceViews;
+  readonly preflightIcons = preflightViewIcons;
+  readonly preflightSponsor = computed(() =>
+    this.scope().deliveryId === undefined
+      ? publicationReturnId(this.scope().sponsorshipId)
+      : null
+  );
+  readonly workshopParams = computed(() => {
+    const id = this.preflightSponsor();
+    return id ? publicationWorkshopParams(id) : null;
+  });
   private uniqueFilter(key: keyof EngineRoomScope): string {
     const values = this.params().getAll(key);
     return values.length === 1 ? values[0]! : '';
@@ -613,13 +637,16 @@ export class AdminEngineRoomPageComponent {
     await this.router.navigate(
       [
         action.workspace === 'preflight'
-          ? '/admin/fundraiser/preflight'
+          ? this.preflightPath
           : '/admin/fundraiser/publications/automation'
       ],
       {
         queryParams:
           action.workspace === 'preflight'
-            ? { view: action.view ?? 'desk' }
+            ? {
+                view: action.view ?? 'desk',
+                publicationReturn: this.preflightSponsor()
+              }
             : {
                 ...this.scope(),
                 ...(action.deliveryId ? { deliveryId: action.deliveryId } : {})
@@ -795,6 +822,19 @@ export class AdminEngineRoomPageComponent {
   };
   constructor() {
     registerAdminEngineRoomTranslations();
+    // On return from a workspace, the inspector only exists after the first read.
+    afterRenderEffect(() => {
+      const heading = this.inspectionHeading();
+      if (
+        heading &&
+        this.inspection() === 'preflight' &&
+        !this.simulationOpen() &&
+        this.document.activeElement === this.document.body
+      ) {
+        this.inspectionOpener = this.preflightTrigger()?.nativeElement ?? null;
+        heading.nativeElement.focus({ preventScroll: true });
+      }
+    });
     // The simulation lab owns its own stream while open. Reconcile on every handoff.
     effect((cleanup) => {
       if (

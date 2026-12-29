@@ -170,7 +170,7 @@ for (const theme of ['night', 'mineral', 'graphite'] as const) {
       page.getByRole('heading', { name: 'Contributions', exact: true })
     ).toBeVisible();
     await expectAdminPalette(page, theme);
-    await navigation.getByRole('link', { name: 'Décisions' }).click();
+    await navigation.getByRole('link', { name: 'Console de décision' }).click();
     await expect(page).toHaveURL(/\/pilotage$/);
     await expectAdminPalette(page, theme);
     await openAppearance(page);
@@ -216,7 +216,7 @@ test('shared admin appearance follows system changes outside pilotage', async ({
   await expectAdminPalette(page, 'mineral');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expectAdminPalette(page, 'night');
-  await navigation.getByRole('link', { name: 'Décisions' }).click();
+  await navigation.getByRole('link', { name: 'Console de décision' }).click();
   await expect(page).toHaveURL(/\/pilotage$/);
   await expectAdminPalette(page, 'night');
   await openAppearance(page);
@@ -1119,6 +1119,12 @@ test('a queue decision link selects its exact current version beyond the first p
   ).toBe(true);
   await expect(
     page.locator('[data-og7="pilot-target-return"]')
+  ).toHaveAttribute(
+    'href',
+    '/admin/fundraiser/attention?priority=today&page=2'
+  );
+  await expect(
+    page.locator('[data-og7="decision-view"][data-og7-id="prioritize"]')
   ).toHaveAttribute(
     'href',
     '/admin/fundraiser/attention?priority=today&page=2'
@@ -3173,6 +3179,13 @@ for (const width of [390, 1512]) {
       await expect(navigation).toBeVisible();
     };
     await openMenu();
+    await expect(
+      navigation.locator('a[href="/admin/fundraiser/attention"]')
+    ).toHaveCount(0);
+    await expect(page.locator('[data-og7="admin-subtitle"]')).toHaveText(
+      'Système de pilotage industriel intelligent'
+    );
+    await expect(page.locator('[data-og7="admin-subtitle"]')).toBeVisible();
     const links = await navigation.getByRole('link').evaluateAll((items) =>
       items.map((item) => ({
         text: item.textContent,
@@ -3180,7 +3193,7 @@ for (const width of [390, 1512]) {
       }))
     );
     await expect(
-      navigation.getByRole('link', { name: 'Décisions' })
+      navigation.getByRole('link', { name: 'Console de décision' })
     ).toHaveAttribute('aria-current', 'page');
     await navigation
       .getByRole('link', { name: 'Vue d’ensemble', exact: true })
@@ -3198,7 +3211,7 @@ for (const width of [390, 1512]) {
         }))
       )
     ).toEqual(links);
-    await navigation.getByRole('link', { name: 'Décisions' }).click();
+    await navigation.getByRole('link', { name: 'Console de décision' }).click();
     await expect(page).toHaveURL(/\/pilotage$/);
     await expect(page.getByRole('main')).toHaveCount(1);
     await openWorkspace(page);
@@ -3222,7 +3235,10 @@ for (const width of [390, 1512]) {
       })
       .click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Decisions'
+      'Decision console'
+    );
+    await expect(page.locator('[data-og7="admin-subtitle"]')).toHaveText(
+      'Intelligent industrial control system'
     );
     await openWorkspace(page);
     await expect(
@@ -3897,6 +3913,31 @@ test('weekly workspace supports direct entry and recovers a failed queue read wi
   expect(f.commands).toEqual([]);
 });
 
+test('the console hands controller focus to the intervention list without deciding', async ({
+  page
+}) => {
+  await controllerClock(page);
+  const { commands } = await fixtures(page);
+  await page.goto('/admin/fundraiser/pilotage');
+  await expect(page.locator('[data-og7="pilot-decision"]')).toBeVisible();
+  const queue = page.locator(
+    '[data-og7="decision-view"][data-og7-id="prioritize"]'
+  );
+  await queue.focus();
+  await page.keyboard.press('a');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page).toHaveURL('/admin/fundraiser/pilotage');
+  await tap(page, 0);
+  await expect(page).toHaveURL('/admin/fundraiser/attention');
+  await expect(page.locator('[data-og7="attention-panel"]')).toBeVisible();
+  await expect(page.locator('[data-og7="pilotage"]')).toHaveCount(0);
+  await page
+    .locator('[data-og7="decision-view"][data-og7-id="decide"]')
+    .click();
+  await expect(page.locator('[data-og7="pilot-decision"]')).toBeVisible();
+  expect(commands).toEqual([]);
+});
+
 test('decisions reuse the complete attention counts without opening the separate queue', async ({
   page
 }) => {
@@ -3911,7 +3952,9 @@ test('decisions reuse the complete attention counts without opening the separate
   });
   await page.goto('/admin/fundraiser/pilotage');
   await expect(
-    page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
+    page.locator(
+      'a[href="/admin/fundraiser/pilotage"] [data-og7="nav-count"][data-og7-id="attention"]'
+    )
   ).toHaveText('5');
   await expectOverview(page, 'À examiner', '4');
   expect(calls).toEqual([]);

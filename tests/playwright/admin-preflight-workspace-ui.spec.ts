@@ -6,6 +6,11 @@ import type {
 
 import { expect, test } from './support/test.js';
 import { prepareAdminDesignReview } from './support/admin-design-review.js';
+import {
+  engineDeliveryId,
+  engineRoomFixture,
+  engineSponsorId
+} from './support/engine-room.js';
 
 const base = '/admin/fundraiser/preflight';
 const api = '/api/admin/preflight/rehearsals';
@@ -134,6 +139,106 @@ const tab = (page: Page, key: string) =>
 const panel = (page: Page, key: string) =>
   page.locator(`[data-og7="preflight-workspace-panel"][data-og7-id="${key}"]`);
 const recipe = (page: Page) => page.locator('[data-og7="preflight-rehearsal"]');
+const room = '/admin/fundraiser/engine-room?engine=preflight';
+const workspaceLink = (page: Page, view: string) =>
+  page.locator(
+    `[data-og7="engine-preflight-workspace"][data-og7-id="${view}"]`
+  );
+
+for (const width of [390, 1536]) {
+  test(`Preflight turbine opens its four workspaces and restores the inspector at ${width}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtures(page);
+    const { writes } = await engineRoomFixture(page, 'cookie');
+    await page.goto(room);
+    await expect(workspaceLink(page, 'publication')).toHaveCount(0);
+    await expect(workspaceLink(page, 'desk')).toBeVisible();
+    const inspector = page.locator('[data-og7="engine-detail"]');
+    expect(
+      await inspector.evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: test.info().outputPath('turbine.png') });
+    for (const view of ['desk', 'rehearsal', 'proposals', 'evidence']) {
+      const link = workspaceLink(page, view);
+      await expect(link).toHaveAttribute('href', base + '?view=' + view);
+      const name = await link.innerText();
+      await link.press('Enter');
+      await expect(tab(page, view)).toHaveAttribute('aria-selected', 'true');
+      await expect(tab(page, view)).toHaveText(name);
+      await expect(panel(page, view)).toBeVisible();
+      await page.locator('[data-og7="preflight-turbine"]').press('Enter');
+      await expect(page).toHaveURL(room);
+      await expect(inspector).toBeVisible();
+      await expect(inspector.locator('header h2').first()).toBeFocused();
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-og7="engine-preflight"]')).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+}
+
+test('Preflight turbine keeps the dossier on return, handles refusal and rejects ambiguous targets', async ({
+  page
+}) => {
+  await fixtures(page);
+  const { writes } = await engineRoomFixture(page, 'cookie');
+  const scoped = room + '&sponsorshipId=' + engineSponsorId;
+  await page.route('**/api/admin/sponsorships/progress?*', (route) =>
+    route.fulfill({ status: 403, json: {} })
+  );
+  await page.goto(scoped);
+  const workshop = workspaceLink(page, 'publication');
+  await workshop.click();
+  await expect(page).toHaveURL(
+    base +
+      '?view=publication&workshopSponsorshipId=' +
+      engineSponsorId +
+      '&publicationReturn=' +
+      engineSponsorId
+  );
+  await expect(page.locator('[data-og7="publication-owner"]')).toHaveAttribute(
+    'data-state',
+    'forbidden'
+  );
+  await expect(page.locator('[data-og7="preflight-inbox"]')).toHaveCount(0);
+  await page.locator('[data-og7="preflight-turbine"]').click();
+  await expect(page).toHaveURL(scoped);
+  await expect(workshop).toBeVisible();
+  for (const url of [
+    scoped + '&deliveryId=' + engineDeliveryId,
+    scoped + '&sponsorshipId=' + engineDeliveryId,
+    room + '&sponsorshipId=invalid'
+  ]) {
+    await page.goto(url);
+    await expect(workspaceLink(page, 'desk')).toHaveAttribute(
+      'href',
+      base + '?view=desk'
+    );
+    await expect(workshop).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+});
+
+test('Preflight remains accessible if the room observation is unavailable', async ({
+  page
+}) => {
+  await fixtures(page);
+  const { options, writes } = await engineRoomFixture(page, 'cookie');
+  options.fail = true;
+  await page.goto('/admin/fundraiser/engine-room');
+  await expect(page.locator('[data-og7="engine-scene"]')).toHaveCount(0);
+  await workspaceLink(page, 'evidence').click();
+  await expect(recipe(page)).toHaveAttribute('data-mode', 'evidence');
+  options.fail = false;
+  await page.locator('[data-og7="preflight-turbine"]').click();
+  await expect(page.locator('[data-og7="engine-preflight"]')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  expect(writes).toEqual([]);
+});
 
 test('Preflight workspace restores its selected view and provides keyboard tab navigation', async ({
   page

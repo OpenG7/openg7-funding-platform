@@ -4,6 +4,15 @@
     data-og7="admin-preflight"
     [attr.data-state]="state()"
   >
+    <a
+      class="turbine-link"
+      data-og7="preflight-turbine"
+      routerLink="/admin/fundraiser/engine-room"
+      [queryParams]="turbineParams()"
+    >
+      <openg7-admin-icon name="settings" />
+      {{ 'admin.engineRoom.preflightWorkspace.turbine' | translate }}
+    </a>
     @if (simulationReturn()) {
       <a
         class="admin-button"
@@ -271,7 +280,9 @@
       <nav
         class="workspace-tabs"
         role="tablist"
-        [attr.aria-label]="'admin.preflight.workspace.navigation' | translate"
+        [attr.aria-label]="
+          'admin.engineRoom.preflightWorkspace.navigation' | translate
+        "
       >
         @for (view of workspaceViews; track view) {
           <button
@@ -287,8 +298,8 @@
             (click)="selectView(view)"
             (keydown)="tabKey($event, view)"
           >
-            <openg7-admin-icon [name]="viewIcon(view)" />{{
-              'admin.preflight.workspace.tabs.' + view | translate
+            <openg7-admin-icon [name]="viewIcons[view]" />{{
+              'admin.engineRoom.preflightWorkspace.tabs.' + view | translate
             }}
           </button>
         }

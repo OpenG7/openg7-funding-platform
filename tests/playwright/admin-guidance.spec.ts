@@ -14,7 +14,11 @@ import { SERVICE_DELIVERY_TOUR_ENABLED } from '../../apps/funding-web/src/app/fe
 import { expect, sampledFrames, test } from './support/test.js';
 import { cockpitFixtures } from './support/cockpit-fixtures.js';
 import { restoreLegacyGuideMode } from './support/admin-guidance-bookmarks.js';
-import { openPilotageWorkspace } from './support/pilotage-workspace.js';
+import {
+  openDecisionConsole,
+  openInterventionQueue,
+  openPilotageWorkspace
+} from './support/pilotage-workspace.js';
 import {
   adminController,
   installAdminController
@@ -1016,7 +1020,9 @@ test('administrative navigation protects an embedded draft and clears it only af
   const draft = 'Le changement de rubrique exige une confirmation de perte.';
   await editor.fill(draft);
   await hook(page, 'toggle').click();
-  const destination = page.locator(`a[href="${attentionPath}"]`).first();
+  const destination = page.locator(
+    'openg7-admin-nav nav a[href="/admin/fundraiser/pilotage"]'
+  );
   await destination.click();
   const confirmation = page.getByRole('dialog', {
     name: 'Quitter la démo ?',
@@ -1034,7 +1040,7 @@ test('administrative navigation protects an embedded draft and clears it only af
   await destination.click();
   await expect(confirmation).toBeVisible();
   await confirmation.locator('[data-og7="service-demo-exit-confirm"]').click();
-  await expect(page).toHaveURL(attentionPath);
+  await expect(page).toHaveURL('/admin/fundraiser/pilotage');
   await expect(embeddedFeature(page)).toHaveCount(0);
   if (!(await hook(page, 'panel').isVisible())) await shellGuide(page).click();
   await hook(page, 'service-delivery-mode').click();
@@ -1973,15 +1979,6 @@ async function stored(page: Page, accountId = 'guidance-owner-a') {
   }, storagePrefix + accountId);
 }
 
-async function navigate(page: Page, path: string) {
-  await page
-    .locator('openg7-admin-nav')
-    .getByRole('navigation')
-    .locator(`a[href="${path}"]`)
-    .click();
-  await expect(page).toHaveURL(new RegExp(path + '$'));
-}
-
 async function forget(page: Page) {
   await hook(page, 'panel').locator('summary').click();
   await hook(page, 'forget').click();
@@ -2027,7 +2024,7 @@ test('legacy paused discovery preferences remain inert across navigation and rel
     dashboardPath + '?itemId=synthetic-private-dossier#synthetic'
   );
   await expectDiscoveryHub(page);
-  await navigate(page, attentionPath);
+  await openDecisionConsole(page);
   await expectDiscoveryHub(page);
   await hook(page, 'discovery-mode').focus();
   await page.keyboard.press('Enter');
@@ -2036,7 +2033,7 @@ test('legacy paused discovery preferences remain inert across navigation and rel
   expect(await stored(page)).toEqual(retained);
   await page.reload();
   await expectDiscoveryHub(page);
-  await expect(page).toHaveURL(attentionPath);
+  await expect(page).toHaveURL('/admin/fundraiser/pilotage');
   expect(await stored(page)).toEqual(retained);
   expect(fixture.paymentRequests).toEqual([]);
   expect(fixture.mutations).toEqual([]);
@@ -2121,7 +2118,7 @@ test('blocked persistence leaves discovery usable during in-app navigation', asy
   await page.goto(dashboardPath);
   await shellGuide(page).click();
   await expectDiscoveryHub(page);
-  await navigate(page, attentionPath);
+  await openDecisionConsole(page);
   await expectDiscoveryHub(page);
   expect(fixture.paymentRequests).toEqual([]);
   expect(fixture.mutations).toEqual([]);
@@ -3188,6 +3185,27 @@ test('automatic invoice generation opens the real confirmation and waits for a h
   expect(fixture.mutations).toEqual([
     { method: 'POST', pathname: '/api/admin/sponsorship-invoices/backfill' }
   ]);
+});
+
+test('the shared controller reaches interventions through the console with a paused payment guide', async ({
+  page
+}) => {
+  const fixture = await fixtures(page);
+  await installAdminController(page);
+  await page.goto(`${dashboardPath}?paymentJourney=${paymentId}`);
+  await expect(paymentHook(page, 'complete')).toBeVisible();
+  const controller = adminController(page);
+  await controller.ready();
+  await controller.press('Y');
+  await controller.activate(paymentHook(page, 'pause'));
+  await openInterventionQueue(page, controller);
+  await expect(page.locator('[data-og7="attention-panel"]')).toBeVisible();
+  await page.reload();
+  await controller.ready();
+  await controller.press('Y');
+  await controller.activate(paymentHook(page, 'resume'));
+  await expect(paymentHook(page, 'complete')).toBeVisible();
+  expect(fixture.mutations).toEqual([]);
 });
 
 test('automatic preparation can start and pause through the shared simulated Xbox controls', async ({

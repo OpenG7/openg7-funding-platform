@@ -769,6 +769,13 @@ test('unsaved navigation and finish require explicit cancel or discard without s
   await text(page);
   const original = state.receipts[0]!.draft!.body;
   await hook(page, 'examination-draft-body').fill(revisedBody);
+  const beforeDeparture = page.url();
+  await hook(page, 'preflight-turbine').click();
+  await expect(hook(page, 'examination-unsaved-dialog')).toBeVisible();
+  await hook(page, 'examination-unsaved-cancel').click();
+  await expect(page).toHaveURL(beforeDeparture);
+  await expect(hook(page, 'examination-draft-body')).toHaveValue(revisedBody);
+  expect(saves(state)).toHaveLength(0);
   await hook(page, 'work-session-next').click();
   await expect(hook(page, 'examination-unsaved-dialog')).toBeVisible();
   await hook(page, 'examination-unsaved-cancel').click();

@@ -642,6 +642,42 @@ test('Preflight desk restores search, status and server pagination in the URL wi
   expect(state.writes).toEqual([]);
 });
 
+test('Preflight desk opens the exact dossier workshop and browser back restores the filtered page', async ({
+  page
+}) => {
+  const state = await fixtures(page);
+  state.orders = Array.from({ length: 41 }, (_, index) => order(index));
+  const filtered =
+    base + '?view=desk&deskSearch=SYNTHETIC-&deskStatus=to_review&deskPage=2';
+  await page.goto(filtered);
+  const workshop = orderCard(page, 40).locator(
+    '[data-og7="preflight-desk-workshop"]'
+  );
+  await workshop.press('Enter');
+  const owner = state.orders[40]!.contributionId;
+  await expect(page).toHaveURL(
+    base +
+      '?view=publication&workshopSponsorshipId=' +
+      owner +
+      '&publicationReturn=' +
+      owner
+  );
+  await expect(page.locator('[data-og7="publication-owner"]')).toHaveAttribute(
+    'data-state',
+    'unavailable'
+  );
+  await page.goBack();
+  await expect(page).toHaveURL(filtered);
+  await expect(workshop).toBeVisible();
+  await expect(desk(page).getByRole('searchbox')).toHaveValue('SYNTHETIC-');
+  await expect(filter(page, 'to_review')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  expect(state.reads.at(-1)?.searchParams.get('page')).toBe('2');
+  expect(state.writes).toEqual([]);
+});
+
 test('Preflight desk opens the exact service examination and restores its navigation context', async ({
   page
 }) => {

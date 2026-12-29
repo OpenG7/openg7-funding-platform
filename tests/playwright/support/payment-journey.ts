@@ -8,6 +8,7 @@ import type {
 
 import { adminSessionHeaders } from './admin-auth.js';
 import { expect } from './test.js';
+import { openInterventionQueue } from './pilotage-workspace.js';
 import {
   adminController,
   installAdminController,
@@ -128,10 +129,7 @@ export async function expectCompletedPaymentJourney(
   if (controller) await controller.press('Y');
   if (controller) {
     await controller.activate(hook(page, 'pause'));
-    await controller.activate(
-      page.locator(`openg7-admin-nav a[href="${dashboard}/attention"]`)
-    );
-    await expect(page).toHaveURL(new RegExp(`${dashboard}/attention$`));
+    await openInterventionQueue(page, controller);
   } else {
     await hook(page, 'pause').click();
     await page.goto(`${dashboard}/attention`);

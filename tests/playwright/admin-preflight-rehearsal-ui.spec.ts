@@ -7,6 +7,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { openPreflightFromRoom } from './support/engine-room.js';
 import {
   expectAdminPageFits,
   prepareAdminDesignReview
@@ -545,13 +546,7 @@ test('Preflight recipe ignores a late 401 after leaving and reopening the page',
   state.getGate = null;
   state.getStatus = 200;
   state.current = run(id(2), 'review_ready');
-  await page
-    .locator('openg7-admin-nav nav')
-    .getByRole('link', { name: 'Preflight', exact: true })
-    .click();
-  await page
-    .locator('[data-og7="preflight-workspace-tab"][data-og7-id="rehearsal"]')
-    .click();
+  await openPreflightFromRoom(page, 'rehearsal');
   await expect(panel(page)).toContainText(id(2));
   const completedBefore = state.completed;
   release();

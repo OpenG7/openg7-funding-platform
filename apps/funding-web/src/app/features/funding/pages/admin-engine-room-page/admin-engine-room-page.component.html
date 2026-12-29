@@ -113,8 +113,40 @@
     @if (loading()) {
       <p class="room-feedback" role="status">{{ t('loading') }}</p>
     }
+    <ng-template #preflightWorkspace>
+      <nav
+        class="preflight-workspace"
+        data-og7="engine-interventions"
+        [attr.aria-label]="t('preflightWorkspace.navigation')"
+      >
+        @for (view of preflightViews; track view) {
+          <a
+            data-og7="engine-preflight-workspace"
+            [attr.data-og7-id]="view"
+            [routerLink]="preflightPath"
+            [queryParams]="{ view, publicationReturn: preflightSponsor() }"
+          >
+            <openg7-admin-icon [name]="preflightIcons[view]" />
+            {{ t('preflightWorkspace.tabs.' + view) }}
+          </a>
+        }
+        @if (workshopParams(); as params) {
+          <a
+            data-og7="engine-preflight-workspace"
+            data-og7-id="publication"
+            [routerLink]="preflightPath"
+            [queryParams]="params"
+          >
+            <openg7-admin-icon name="publications" />
+            {{ t('preflightWorkspace.publication') }}
+          </a>
+        }
+      </nav>
+    </ng-template>
     @if (failed()) {
       <p class="room-feedback alert" role="alert">{{ t('unavailable') }}</p>
+      <h2>{{ t('preflightWorkspace.navigation') }}</h2>
+      <ng-container [ngTemplateOutlet]="preflightWorkspace" />
     }
     <p role="status" data-og7="engine-configuration-result">
       {{ configurationNotice() }}
@@ -143,6 +175,7 @@
             </li>
             <li class="assembly-stage">
               <button
+                #preflightTrigger
                 type="button"
                 class="assembly-machine"
                 data-og7="engine-preflight"
@@ -470,6 +503,9 @@
               }
             </select>
           </label>
+          @if (inspection() === 'preflight') {
+            <ng-container [ngTemplateOutlet]="preflightWorkspace" />
+          }
           @if (inspection() === 'calendar') {
             @if (
               !scope().deliveryId && scope().sponsorshipId;
@@ -945,11 +981,11 @@
                 }
               </div>
             }
-            <section class="interventions" data-og7="engine-interventions">
-              <h3>
-                <openg7-admin-icon name="settings" />{{ t('interventions') }}
-              </h3>
-              @if (selected() === 'publications') {
+            @if (selected() === 'publications') {
+              <section class="interventions" data-og7="engine-interventions">
+                <h3>
+                  <openg7-admin-icon name="settings" />{{ t('interventions') }}
+                </h3>
                 @if (snapshot.publications.available) {
                   <a
                     [routerLink]="
@@ -976,13 +1012,8 @@
                     <span aria-hidden="true">&rsaquo;</span></a
                   >
                 }
-              } @else {
-                <a routerLink="/admin/fundraiser/preflight"
-                  >{{ t('openPreflight') }}
-                  <span aria-hidden="true">&rsaquo;</span></a
-                >
-              }
-            </section>
+              </section>
+            }
           </div>
         </aside>
       }

@@ -325,6 +325,15 @@ L’inspection conserve Vue d’ensemble, Diagnostic, recommandations et accès 
 réglages natifs. Les contrôles Preflight restent montés pour préserver leurs
 observations; fermer l’inspection n’invente ni arrêt ni résultat. Le dessin ne simule pas une
 rotation continue ou un fonctionnement que les observations disponibles ne prouvent pas.
+
+Dans l’inspection `?engine=preflight`, les quatre accès à
+[l’espace de travail Preflight](preflight-workspace.md) précèdent le diagnostic.
+Si la lecture de la Salle échoue, ces liens restent disponibles sous le message
+d’erreur. Ils ouvrent les vues Funding sans lancer la recette ni démarrer le service.
+Avec un seul `sponsorshipId` valide et sans `deliveryId`, la turbine propose en
+plus la préparation éditoriale du dossier. L’atelier relit le dossier auprès de
+l’API, qui vérifie les droits.
+
 Une sélection peut produire une rotation unique des pales (une seconde), simple
 retour visuel d’interaction, sans modifier l’état ni les voyants. Le moyeu et le
 châssis restent fixes. La réduction des animations supprime ce retour et annule

@@ -21,7 +21,7 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/attention',
-    title: { 'fr-CA': 'À traiter', en: 'Needs attention' }
+    title: { 'fr-CA': 'Console de décision', en: 'Decision console' }
   },
   {
     path: '/admin/fundraiser/assistant',
@@ -78,7 +78,7 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/pilotage',
-    title: { 'fr-CA': 'Décisions', en: 'Decisions' }
+    title: { 'fr-CA': 'Console de décision', en: 'Decision console' }
   },
   {
     path: '/admin/fundraiser/publications',

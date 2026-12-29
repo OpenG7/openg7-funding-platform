@@ -2,7 +2,9 @@
 
 **Décision adoptée le 27 décembre 2026 pour `/admin/fundraiser`.** La répartition
 des responsabilités guide dès maintenant la conception de l’administration.
-La navigation et les transferts décrits ci-dessous restent des cibles.
+La navigation complète reste une cible. Le [guide de pilotage](../operations/admin-pilotage.md)
+décrit les vues Décider et À traiter de la Console de décision ainsi que
+l’accès aux espaces de travail de la turbine Preflight.
 
 > La Vue d’ensemble permet de comprendre, la Console de décision permet de
 > décider, la Salle des moteurs permet de produire et les registres permettent
@@ -64,12 +66,13 @@ l’idempotence. Les décisions et leurs résultats restent audités selon les
 
 ## Transfert progressif des responsabilités
 
+Le tableau part des entrées présentes à l’adoption de cette décision.
 Les [routes](../../apps/funding-web/src/app/admin.routes.ts) et la
 [navigation](../../apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts)
 décrivent les accès actuels. Pour chaque transfert, inventorier les routes,
 composants et services, puis distinguer les doublons des fonctions exclusives.
 
-| Entrée actuelle sous `/admin/fundraiser` | Destination visée                                                                                                     |
+| Entrée initiale sous `/admin/fundraiser` | Destination visée                                                                                                     |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Décisions (`/pilotage`)                  | Transformer la page en Console de décision en conservant le carrousel.                                                |
 | À traiter (`/attention`)                 | Intégrer à la Console la priorisation et le suivi des interventions et des alertes à examiner.                        |
@@ -79,6 +82,17 @@ composants et services, puis distinguer les doublons des fonctions exclusives.
 
 La **turbine Preflight** doit réunir Mon comptoir, Recette locale, Propositions,
 la préparation éditoriale, l’état du service et le diagnostic.
+Les [preuves de la passerelle](../technical/preflight-workspace.md) retracent
+les échanges avec Preflight. Le dossier reste la référence pour constater la
+réalisation d’une prestation.
+
+Avant de retirer **Prestations de services**, préserver les fonctions que
+[Mon comptoir](../technical/preflight-desk.md) ne couvre pas. Les obligations
+dispensées, les filtres par canal et destination et le retour à la prestation
+sélectionnée doivent rester consultables. Le dossier doit reprendre les
+[détails de l’accord et la traçabilité](../technical/admin-campaigns.md#entree-contextuelle-et-details-de-laccord)
+encore propres à cette page. Tester également les liens du Guide vers un
+dossier comportant zéro, une ou plusieurs prestations.
 
 Le **Registre des publications** doit permettre de rechercher et de filtrer
 l’historique. Chaque entrée donne accès au contenu, à la destination et au
@@ -101,9 +115,8 @@ services devenues redondantes.
 - **Système** — Courriels, Audit, Configuration, Accès et sessions.
 
 Conserver l’Assistant et étudier la possibilité de l’ouvrir depuis toute page.
-Prévoir le remplacement du sous-titre de l’administration par « Système de
-pilotage industriel intelligent », traduit en anglais et intégré à l’identité
-visuelle existante.
+Le sous-titre « Système de pilotage industriel intelligent » reprend l’identité
+visuelle de l’administration en français et en anglais.
 
-Pour les fonctions disponibles, consulter le [guide de pilotage](../operations/admin-pilotage.md)
-et la [référence de la Salle des moteurs](../technical/engine-room.md).
+Les capacités disponibles dans les turbines sont décrites dans la
+[référence de la Salle des moteurs](../technical/engine-room.md).

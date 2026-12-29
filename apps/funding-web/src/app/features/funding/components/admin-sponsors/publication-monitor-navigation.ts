@@ -1,7 +1,8 @@
+import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
 import { publicationBlockerTab } from '../../models/admin-sponsorship-workspace.js';
 
 /** Navigation identifiers only: never carry proposal contents or private contacts. */
-export const publicationDeskPath = '/admin/fundraiser/preflight';
+export const publicationDeskPath = preflightWorkspacePath;
 export const publicationMonitorSponsorsPath = '/admin/fundraiser/sponsors';
 
 export interface PublicationBlockerNavigation {

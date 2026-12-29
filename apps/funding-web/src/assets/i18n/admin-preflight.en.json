@@ -53,13 +53,6 @@
     "subtitle": "Intelligent service preparation",
     "intro": "Preflight prepares content and checks from recorded commitments. You review, approve and deliver services in Funding, according to its business rules.",
     "principle": "AI prepares. Humans govern.",
-    "navigation": "Preflight workspaces",
-    "tabs": {
-      "desk": "My service desk",
-      "rehearsal": "Local rehearsal",
-      "proposals": "All proposals",
-      "evidence": "Journeys and evidence"
-    },
     "examine": "Review proposal",
     "close": "Close proposal details",
     "unlinkedProposal": "This proposal is available in Preflight. Its link to a Funding service has not been verified yet; decisions and deliveries remain in the Funding dossiers."
