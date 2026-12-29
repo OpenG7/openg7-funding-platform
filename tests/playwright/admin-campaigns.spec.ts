@@ -388,15 +388,15 @@ test('campaigns show approved preparation first and upcoming promises without se
   expect(fixture.preparations).toEqual([]);
 
   const navigation = page.locator('openg7-admin-nav nav');
-  const links = await navigation
-    .locator('a[href]')
-    .evaluateAll((items) => items.map((item) => item.getAttribute('href')));
-  expect(links.indexOf(path)).toBeGreaterThan(
-    links.indexOf('/admin/fundraiser/sponsors')
+  await expect(navigation.locator(`a[href="${path}"]`)).toHaveCount(0);
+  await expect(navigation.locator('a[aria-current="page"]')).toHaveAttribute(
+    'href',
+    '/admin/fundraiser/pilotage'
   );
-  expect(links.indexOf(path)).toBeLessThan(
-    links.indexOf('/admin/fundraiser/publications')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Console de décision'
   );
+  await expect(hook(page, 'admin-workspace-mode')).toHaveText('Prestations');
 
   const delivered = page.locator(
     '[data-og7="campaign-row"][data-og7-id="delivered-facebook"]'
@@ -1289,7 +1289,10 @@ test('a role change outside campaigns purges its view and a late old refusal can
       channel: 'website'
     })
   ];
-  await navigate(page, path);
+  await page
+    .locator('[data-og7="decision-view"][data-og7-id="services"]')
+    .click();
+  await expect(page).toHaveURL(path);
   await expect(hook(page, 'campaign-row')).toHaveCount(1);
   await expect(hook(page, 'campaigns-search')).toHaveValue('');
   expect(fixture.queries.at(-1)?.get('search')).toBeNull();
@@ -1316,6 +1319,59 @@ test('a role change outside campaigns purges its view and a late old refusal can
   expect(fixture.mutations).toEqual([]);
 });
 
+test('the console resumes the last applied service search after a historical proof link', async ({
+  page
+}) => {
+  const f = await fixtures(page);
+  f.paginated = true;
+  const targeted =
+    path +
+    `?sponsorshipId=${futureId}&obligationId=${obligationId(2)}&draftId=${obligationId(10)}`;
+  const views = hook(page, 'decision-views');
+  const selected = (at: number) =>
+    page.locator(
+      `[data-og7="campaign-row"][data-og7-id="${obligationId(at)}"]`
+    );
+  await page.goto(targeted);
+  await expect(selected(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(hook(page, 'campaigns-resume')).toHaveCount(0);
+  await views.getByRole('link', { name: 'Décider' }).press('Enter');
+  await expect(page).toHaveURL('/admin/fundraiser/pilotage');
+  await expect(hook(page, 'campaigns-page')).toHaveCount(0);
+  expect(f.queries).toHaveLength(1);
+  await views.getByRole('link', { name: 'Prestations' }).press('Enter');
+  await expect(page).toHaveURL(path);
+  await expect(hook(page, 'campaign-row')).toHaveCount(25);
+  await expect(selected(2)).toHaveAttribute('aria-pressed', 'false');
+  await hook(page, 'campaigns-search').fill('Atelier');
+  await hook(page, 'campaigns-channel').selectOption('linkedin');
+  await openAdvancedFilters(page);
+  await hook(page, 'campaigns-target').selectOption('openg20');
+  await hook(page, 'campaigns-sort').selectOption('due_at');
+  await hook(page, 'campaigns-apply').click();
+  await expect.poll(() => f.queries.at(-1)?.get('target')).toBe('openg20');
+  await hook(page, 'campaigns-next').click();
+  await selected(26).click();
+  await expect(selected(26)).toHaveAttribute('aria-pressed', 'true');
+  const applied = f.queries.at(-1)!.toString();
+  await hook(page, 'campaigns-search').fill('Non appliqué');
+  await page.goBack();
+  await expect(page).toHaveURL('/admin/fundraiser/pilotage');
+  await page.goBack();
+  await expect(page).toHaveURL(targeted);
+  await expect(selected(2)).toHaveAttribute('aria-pressed', 'true');
+  expect(f.queries.at(-1)?.has('search')).toBe(false);
+  await hook(page, 'campaigns-resume').press('Enter');
+  await expect(page).toHaveURL(path);
+  await expect(selected(26)).toHaveAttribute('aria-pressed', 'true');
+  await expect(selected(26)).toBeFocused();
+  await expect(hook(page, 'campaigns-search')).toHaveValue('Atelier');
+  await expect(hook(page, 'campaigns-target')).toHaveValue('openg20');
+  await expect(hook(page, 'campaigns-channel')).toHaveValue('linkedin');
+  expect(f.queries.at(-1)?.toString()).toBe(applied);
+  expect(f.mutations).toEqual([]);
+});
+
 for (const { language, width, title } of [
   { language: 'fr-CA', width: 1440, title: 'Prestations de services' },
   { language: 'en', width: 375, title: 'Service fulfilment' }
@@ -1329,6 +1385,12 @@ for (const { language, width, title } of [
     await expect(
       page.getByRole('heading', { name: title, exact: true })
     ).toBeVisible();
+    await expect(hook(page, 'admin-workspace-mode')).toHaveText(
+      language === 'en' ? 'Services' : 'Prestations'
+    );
+    await hook(page, 'decision-views').screenshot({
+      path: test.info().outputPath(`views-${width}.png`)
+    });
     await expect(hook(page, 'campaign-row')).toHaveCount(4);
     await hook(page, 'campaigns-grouping').uncheck();
     await expect(hook(page, 'campaign-row').first()).toContainText(

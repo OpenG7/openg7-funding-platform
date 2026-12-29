@@ -101,9 +101,8 @@ L’[administration des publications](admin-publication-queue.md) propose un acc
 avec carrousel et trois pages distinctes : rédaction et validation, lots de
 publication et calendrier éditorial.
 
-Les [campagnes](technical/admin-campaigns.md) rassemblent les prestations promises,
-leur préparation et leurs preuves, y compris les prestations à venir sous réserve
-d’approbation.
+Dans la Console de décision, [Prestations](technical/admin-campaigns.md)
+réunit les engagements, les dispenses et les preuves de réalisation.
 
 Les [lots 1](admin-ux-lot-1.md), [2](admin-ux-lot-2.md),
 [3](admin-ux-lot-3.md), [4](admin-ux-lot-4.md), [5](admin-ux-lot-5.md),

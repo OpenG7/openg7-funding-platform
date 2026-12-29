@@ -14,6 +14,7 @@ import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
 import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
 import { queuePath } from '../../models/admin-work-queue-navigation.js';
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
@@ -33,7 +34,7 @@ interface AdminNavigationGroup {
     readonly icon: AdminIconName;
     readonly ownerOnly?: boolean;
     readonly labelKey?: string;
-    readonly workspacePath?: string;
+    readonly workspacePaths?: readonly string[];
   }[];
 }
 
@@ -114,7 +115,7 @@ interface AdminNavigationGroup {
               </h2>
               @for (link of group.links; track link.url) {
                 @if (!link.ownerOnly || canOwn()) {
-                  @let active = link.active() || link.workspaceActive?.();
+                  @let active = link.active() || link.workspaceActive();
                   @let count = badge(link.badgeKey);
                   <a
                     [routerLink]="link.url"
@@ -281,14 +282,14 @@ export class AdminNavComponent implements OnInit {
         {
           key: 'pilotage',
           url: '/admin/fundraiser/pilotage',
-          workspacePath: queuePath,
+          workspacePaths: [queuePath, campaignsPath],
           icon: 'check'
         },
         {
           key: 'engineRoom',
           labelKey: 'admin.engineRoom.title',
           url: '/admin/fundraiser/engine-room',
-          workspacePath: preflightWorkspacePath,
+          workspacePaths: [preflightWorkspacePath],
           icon: 'settings'
         },
         {
@@ -317,11 +318,6 @@ export class AdminNavComponent implements OnInit {
           icon: 'audit',
           ownerOnly: true,
           labelKey: 'admin.sponsorsQuality.nav'
-        },
-        {
-          key: 'campaigns',
-          url: '/admin/fundraiser/campaigns',
-          icon: 'publications'
         },
         {
           key: 'publications',
@@ -370,12 +366,7 @@ export class AdminNavComponent implements OnInit {
     links: group.links.map((link) => ({
       ...link,
       badgeKey: link.key === 'pilotage' ? 'attention' : link.key,
-      workspaceActive: link.workspacePath
-        ? isActive(link.workspacePath, this.router, {
-            paths: 'exact',
-            queryParams: 'ignored'
-          })
-        : null,
+      workspaceActive: this.workspaceActive(link.workspacePaths),
       active: isActive(link.url, this.router, {
         paths:
           link.key === 'dashboard' || link.key === 'sponsors'
@@ -387,6 +378,13 @@ export class AdminNavComponent implements OnInit {
       })
     }))
   }));
+
+  private workspaceActive(paths: readonly string[] = []) {
+    const matches = paths.map((path) =>
+      isActive(path, this.router, { paths: 'exact', queryParams: 'ignored' })
+    );
+    return computed(() => matches.some((active) => active()));
+  }
 
   closeMenu(toggle: HTMLButtonElement): void {
     if (this.collapsible() && this.expanded()) {

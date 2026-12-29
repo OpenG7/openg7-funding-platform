@@ -28,6 +28,7 @@ import en from '../../../../../assets/i18n/admin-campaigns.en.json' with { type:
 import frSchedule from '../../../../../assets/i18n/admin-publication-schedule.fr-CA.json' with { type: 'json' };
 import enSchedule from '../../../../../assets/i18n/admin-publication-schedule.en.json' with { type: 'json' };
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
+import { AdminDecisionConsoleComponent } from '../../components/admin-pilotage/admin-decision-console.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminSponsorshipPreparationComponent } from '../../components/admin-sponsors/admin-sponsorship-preparation.component.js';
 import { AdminFulfilmentReferencesComponent } from '../../components/admin-sponsors/admin-fulfilment-references.component.js';
@@ -62,6 +63,7 @@ interface CampaignFilters {
   imports: [
     RouterLink,
     AdminLayoutComponent,
+    AdminDecisionConsoleComponent,
     AdminIconComponent,
     AdminSponsorshipPreparationComponent,
     AdminFulfilmentReferencesComponent
@@ -88,6 +90,10 @@ export class AdminCampaignsPageComponent {
   readonly destination = computed(() =>
     adminCampaignsDestination(this.params())
   );
+  readonly returnTo = computed(() => {
+    const targets = this.params().getAll('returnTo');
+    return targets.length === 1 ? this.router.parseUrl(targets[0]!) : null;
+  });
   private readonly rendered = signal(false);
   private routeKey = '';
   private pendingDetailFocus: {
@@ -261,16 +267,42 @@ export class AdminCampaignsPageComponent {
     void this.c.load(query);
   }
 
-  showAll(): void {
+  async openList(reset: boolean): Promise<void> {
     this.routeKey = JSON.stringify({ kind: 'all' });
-    void this.c.connect(null);
+    const reading = this.c.connect(reset ? null : undefined);
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { sponsorshipId: null, obligationId: null },
+      queryParams: {
+        sponsorshipId: null,
+        obligationId: null,
+        draftId: null,
+        deliveryId: null
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true
     });
     this.filters.set(this.filterDraft(this.c.query()));
+    await reading;
+    const host = this.element.nativeElement;
+    if (!host.isConnected) return;
+    afterNextRender(
+      () => {
+        const document = host.ownerDocument;
+        if (
+          document.activeElement !== document.body ||
+          document.querySelector('dialog[open]')
+        )
+          return;
+        if (this.c.selected()) this.returnToList();
+        else {
+          const field = host.querySelector<HTMLElement>(
+            '[data-og7="campaigns-search"]'
+          );
+          if (field) revealControllerFocus(field);
+        }
+      },
+      { injector: this.injector }
+    );
   }
 
   changePage(delta: number): void {

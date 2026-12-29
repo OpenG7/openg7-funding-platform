@@ -1142,6 +1142,13 @@ test('switching console views keeps the filtered page without forwarding unrelat
   await expect(page.locator('[data-og7="attention-type"]')).toHaveValue(
     'email_delivery_failed'
   );
+  await views.getByRole('link', { name: 'Prestations' }).click();
+  await expect(page).toHaveURL(/\/admin\/fundraiser\/campaigns\?/);
+  expect([...new URL(page.url()).searchParams]).toEqual([['returnTo', queue]]);
+  await expect(page.locator('[data-og7="attention-panel"]')).toHaveCount(0);
+  await views.getByRole('link', { name: 'À traiter' }).click();
+  await expect(page).toHaveURL(queue);
+  await expect(item).toBeVisible();
   expect(writes).toEqual([]);
 });
 

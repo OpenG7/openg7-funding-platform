@@ -24,6 +24,11 @@ export type AdminCampaignsStatus =
 
 export interface AdminCampaignsState {
   readonly query: AdminCampaignsQuery;
+  /** A scoped handoff may interrupt a list. Keep only its position, never its rows. */
+  readonly savedList: {
+    readonly query: AdminCampaignsQuery;
+    readonly selectedId: string | null;
+  } | null;
   readonly data: AdminCampaignsResponse | null;
   readonly status: AdminCampaignsStatus;
   readonly selectedId: string | null;
@@ -35,6 +40,7 @@ export interface AdminCampaignsState {
 
 export const initialAdminCampaignsState: AdminCampaignsState = {
   query: DEFAULT_CAMPAIGNS_QUERY,
+  savedList: null,
   data: null,
   status: 'idle',
   selectedId: null,
@@ -59,7 +65,7 @@ export const adminCampaignsActions = createActionGroup({
       status: 'error' | 'forbidden' | 'unavailable';
     }>(),
     Selected: props<{ id: string }>(),
-    'Selection Cleared': emptyProps(),
+    'List Opened': props<{ reset: boolean }>(),
     Detached: emptyProps()
   }
 });
@@ -71,6 +77,23 @@ const matchesRequest = (
   state.status === 'loading' &&
   state.requestGeneration === request.requestGeneration &&
   state.sessionKey === request.sessionKey;
+
+function interruptedList(state: AdminCampaignsState) {
+  const { query, selectedId } = state;
+  if (query.sponsorshipId) return state.savedList;
+  if (
+    !selectedId &&
+    !query.search &&
+    !query.state &&
+    !query.channel &&
+    !query.target &&
+    query.page === DEFAULT_CAMPAIGNS_QUERY.page &&
+    query.sort === DEFAULT_CAMPAIGNS_QUERY.sort &&
+    query.direction === DEFAULT_CAMPAIGNS_QUERY.direction
+  )
+    return null;
+  return { query, selectedId };
+}
 
 export const adminCampaignsFeature = createFeature({
   name: 'adminCampaigns',
@@ -104,6 +127,7 @@ export const adminCampaignsFeature = createFeature({
         ? {
             ...state,
             query: { ...query },
+            savedList: query.sponsorshipId ? interruptedList(state) : null,
             data: null,
             status: 'loading' as const,
             requestGeneration: state.requestGeneration + 1
@@ -135,10 +159,16 @@ export const adminCampaignsFeature = createFeature({
         ? { ...state, selectedId: id }
         : state
     ),
-    on(adminCampaignsActions.selectionCleared, (state) => ({
-      ...state,
-      selectedId: null
-    })),
+    on(adminCampaignsActions.listOpened, (state, { reset }) => {
+      const list = reset ? null : state.savedList;
+      return {
+        ...state,
+        savedList: null,
+        query: list?.query ?? DEFAULT_CAMPAIGNS_QUERY,
+        selectedId: list?.selectedId ?? null,
+        data: null
+      };
+    }),
     on(adminCampaignsActions.detached, (state) => ({
       ...state,
       status: state.status === 'loading' ? ('idle' as const) : state.status,

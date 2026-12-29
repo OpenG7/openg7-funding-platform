@@ -302,8 +302,14 @@ main:focus {
   .pilotage-layout .topbar {
     @apply tw:py-2 tw:gap-2;
   }
+  .pilotage-layout main {
+    padding-block-start: 0.5rem;
+  }
   .pilotage-layout .tools {
     gap: 0.4rem;
+  }
+  .pilotage-layout .guide-button {
+    flex: 1 1 auto;
   }
   .pilotage-layout .tools .admin-button {
     font-size: 0.75rem;

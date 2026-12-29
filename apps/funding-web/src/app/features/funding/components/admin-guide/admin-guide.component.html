@@ -6,7 +6,9 @@
   (click)="start()"
 >
   <span aria-hidden="true">?</span>
-  {{ t(completed() ? 'replay' : started() ? 'resume' : 'launch') }}
+  <span class="launch-label">{{
+    t(completed() ? 'replay' : started() ? 'resume' : 'launch')
+  }}</span>
 </button>
 <dialog
   #dialog

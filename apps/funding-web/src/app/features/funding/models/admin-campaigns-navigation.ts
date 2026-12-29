@@ -1,3 +1,5 @@
+export const campaignsPath = '/admin/fundraiser/campaigns';
+
 /** A dossier is mandatory when a link names one exact promised passage. */
 export interface AdminCampaignsFocus {
   readonly sponsorshipId: string;

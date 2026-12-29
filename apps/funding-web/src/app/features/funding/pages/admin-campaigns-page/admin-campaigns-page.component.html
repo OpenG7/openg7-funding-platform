@@ -2,8 +2,10 @@
   <section class="campaigns" data-og7="campaigns-page">
     <header class="page-header">
       <div>
-        <p class="eyebrow">{{ t('eyebrow') }}</p>
-        <h1>{{ t('title') }}</h1>
+        <openg7-admin-decision-console
+          mode="services"
+          [returnTo]="returnTo()"
+        />
         <p class="subtitle">{{ t('subtitle') }}</p>
       </div>
       <button
@@ -33,7 +35,7 @@
         data-og7="campaigns-destination-error"
       >
         <p>{{ t('destination.invalid') }}</p>
-        <button type="button" class="admin-button" (click)="showAll()">
+        <button type="button" class="admin-button" (click)="openList(true)">
           {{ t('destination.showAll') }}
         </button>
       </div>
@@ -67,11 +69,21 @@
               <p>{{ t('destination.choose') }}</p>
             }
           </div>
+          @if (c.savedList()) {
+            <button
+              type="button"
+              class="admin-button admin-button--primary"
+              data-og7="campaigns-resume"
+              (click)="openList(false)"
+            >
+              {{ t('destination.resume') }}
+            </button>
+          }
           <button
             type="button"
             class="admin-button"
             data-og7="campaigns-show-all"
-            (click)="showAll()"
+            (click)="openList(true)"
           >
             {{ t('destination.showAll') }}
           </button>
@@ -212,7 +224,7 @@
       >
         <header class="list-header">
           <div>
-            <h2>{{ t('listTitle') }}</h2>
+            <h2>{{ t('title') }}</h2>
             @if (c.data(); as data) {
               <p class="muted" role="status" aria-live="polite">
                 {{ t('count', { count: data.pagination.totalItems }) }}

@@ -48,7 +48,8 @@ database snapshot. Preparation/progress queries are cached per contribution.
 The source metadata includes integer minor units as a decimal string and a
 separate currency; no cross-currency financial aggregate is created. Each service
 retains `AdminCampaignItem` facts and adds its stage, blockers and an exact
-`reviewUrl` to the existing campaigns page, scoped by contribution/obligation IDs.
+`reviewUrl` to the [Services view of the Decision console](admin-campaigns.md)
+at the existing campaigns route, scoped by contribution and obligation IDs.
 Opening or closing a card does not mutate or reload its business source.
 
 Cards show the company name first and the public reference beneath it when

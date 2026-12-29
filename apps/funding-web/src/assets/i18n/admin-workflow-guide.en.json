@@ -112,7 +112,7 @@
       "steps": {
         "status": {
           "title": "Read the current status",
-          "action": "Read the summary and the associated publication’s status: waiting, scheduled, sending, failed or successful. Service fulfilment provides details for each service.",
+          "action": "Read the summary and the associated publication’s status. In the Decision console, choose Services to review interventions by channel or destination.",
           "outcome": "Confirmed facts are distinguished from pending operations, simulations and uncertain results."
         },
         "responsibility": {
@@ -122,7 +122,7 @@
         },
         "evidence": {
           "title": "Consult qualified evidence",
-          "action": "Read confirmed delivery progress, then open the corresponding service’s evidence. Its details link to the exact obligation in Service fulfilment.",
+          "action": "Check delivery progress and open the evidence for that service. The link to the Decision console keeps the exact dossier and service selected.",
           "outcome": "Fulfilment can be checked against recorded evidence. This guide performs no manual evidence linking."
         }
       }
