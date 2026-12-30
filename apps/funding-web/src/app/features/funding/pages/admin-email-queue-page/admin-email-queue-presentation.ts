@@ -3,6 +3,8 @@ import type {
   AdminEmailQueueMessageStatus
 } from '@openg7/funding-core';
 
+import type { emailDeliveryStates } from '../../models/admin-email-delivery.js';
+
 export type EmailQueueLoadState = 'idle' | 'loading' | 'ready' | 'error';
 export type EmailQueueRetryState =
   'idle' | 'confirming' | 'sending' | 'sent' | 'error';
@@ -12,7 +14,7 @@ export type EmailQueueStatusFilter = 'all' | AdminEmailQueueMessageStatus;
 export interface EmailQueueMessageView {
   readonly message: AdminEmailQueueMessageRecord;
   readonly updatedAtLabel: string;
-  readonly statusLabel: string;
+  readonly deliveryState: (typeof emailDeliveryStates)[AdminEmailQueueMessageStatus];
   readonly templateLabel: string;
   readonly nextAttemptAtLabel: string;
   readonly canRetry: boolean;

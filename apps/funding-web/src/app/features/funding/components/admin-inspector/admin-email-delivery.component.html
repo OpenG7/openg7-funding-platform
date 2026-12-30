@@ -1,0 +1,84 @@
+@let message = detail();
+@if (message.freshness !== 'current') {
+  <p role="status" class="freshness" data-og7="email-detail-freshness">
+    {{
+      (message.freshness === 'stale'
+        ? 'admin.privacy.stale'
+        : 'admin.inspector.delivery.refreshing'
+      ) | translate
+    }}
+  </p>
+}
+<section data-og7="email-detail" aria-labelledby="email-detail-title">
+  <div class="identity">
+    <h3 id="email-detail-title">
+      {{ message.subject || ('admin.inspector.absent' | translate) }}
+    </h3>
+    <p>
+      <span>{{ 'admin.inspector.fields.recipient' | translate }}</span>
+      <bdi>{{ message.recipient }}</bdi>
+    </p>
+    <p>
+      <span>{{ 'admin.inspector.fields.template' | translate }}</span>
+      <code>{{ message.template }}</code>
+    </p>
+  </div>
+
+  <div
+    class="delivery"
+    [attr.data-tone]="message.state.tone"
+    data-og7="email-delivery-status"
+    role="status"
+  >
+    <strong
+      ><openg7-admin-icon [name]="message.state.icon" />{{
+        message.state.label | translate
+      }}</strong
+    >
+    <p>{{ 'admin.inspector.delivery.' + message.guidance | translate }}</p>
+    @if (message.next; as next) {
+      <p class="next" data-og7="email-delivery-next">
+        <span>{{ 'admin.inspector.fields.nextAttempt' | translate }}</span>
+        <time [attr.datetime]="next">{{ dateTime(next) }}</time>
+      </p>
+    }
+  </div>
+  <dl>
+    <div>
+      <dt>{{ 'admin.inspector.fields.attempts' | translate }}</dt>
+      <dd>{{ message.attempts }}</dd>
+    </div>
+    <div>
+      <dt>{{ 'admin.inspector.delivery.limit' | translate }}</dt>
+      <dd>{{ message.limit }}</dd>
+    </div>
+    @if (message.error; as error) {
+      <div class="error" data-og7="email-delivery-error">
+        <dt>{{ 'admin.inspector.delivery.lastError' | translate }}</dt>
+        <dd>
+          <code>{{ error }}</code>
+        </dd>
+      </div>
+    }
+  </dl>
+</section>
+
+<h3 id="email-dates-title">
+  {{ 'admin.inspector.delivery.dates' | translate }}
+</h3>
+<ol
+  role="list"
+  aria-labelledby="email-dates-title"
+  data-og7="email-delivery-dates"
+>
+  @for (date of dates(); track date.key) {
+    <li [attr.data-og7-id]="date.key">
+      <span>{{ 'admin.inspector.fields.' + date.key | translate }}</span>
+      @if (date.value; as value) {
+        <time [attr.datetime]="value">{{ dateTime(value) }}</time>
+      } @else {
+        {{ 'admin.inspector.absent' | translate }}
+      }
+    </li>
+  }
+</ol>

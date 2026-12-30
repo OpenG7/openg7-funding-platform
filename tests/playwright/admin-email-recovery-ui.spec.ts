@@ -7,6 +7,7 @@ import type {
 
 import { expect, test } from './support/test.js';
 import { registerEmailPaginationTests } from './admin-email-pagination.ui.js';
+import { registerEmailDetailTests } from './admin-email-detail.ui.js';
 import { installAdminTokenSession } from './support/setup-fixtures.js';
 import {
   captureAdminDesign,
@@ -69,6 +70,7 @@ async function preparePage(page: Page, language: string, width: number) {
 }
 
 registerEmailPaginationTests({ preparePage, queueSnapshot });
+registerEmailDetailTests(preparePage, queueSnapshot(false));
 
 const emailPalettes = {
   mineral: {
@@ -312,6 +314,20 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         const pill = row.getByRole('cell').nth(1).locator('span');
         await expect(pill).toHaveCSS('color', color);
         await expect(pill).toHaveCSS('background-color', background);
+        if (status === 'failed' || status === 'sent') {
+          const inspect = row.getByRole('button', {
+            name: `style-${status}@example.test`,
+            exact: true
+          });
+          await inspect.click();
+          const detail = page
+            .getByRole('dialog')
+            .locator('[data-og7="email-delivery-status"]');
+          await expect(detail).toHaveCSS('color', color);
+          await expect(detail).toHaveCSS('background-color', background);
+          await page.keyboard.press('Escape');
+          await expect(inspect).toBeFocused();
+        }
         const retry = row.getByRole('button', {
           name: english ? 'Retry' : 'Relancer',
           exact: true
@@ -1047,5 +1063,21 @@ test('reader keeps the exact email target through a refusal and cannot retry or 
   await expect(page.locator('a[href="/admin/fundraiser/setup"]')).toHaveCount(
     0
   );
+  expect(ids).toEqual(Array(5).fill(failedMessage.id));
+  const opener = page.getByRole('button', {
+    name: failedMessage.recipient_email,
+    exact: true
+  });
+  await opener.click();
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.locator('[data-og7="email-delivery-status"]')
+  ).toContainText('Les relances sont suspendues');
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(dialog.locator('[data-og7="email-delivery-next"]')).toHaveCount(
+    0
+  );
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
   expect(ids).toEqual(Array(5).fill(failedMessage.id));
 });

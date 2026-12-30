@@ -1,0 +1,134 @@
+@reference '../../../../../styles/tailwind.css';
+
+:host {
+  @apply tw:block tw:wrap-anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+section,
+ol {
+  @apply tw:rounded-admin-card;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-panel);
+}
+
+.identity,
+ol {
+  padding: 1rem;
+}
+h3,
+dl,
+dd,
+p,
+ol {
+  margin: 0;
+}
+h3 {
+  font-size: var(--admin-section-size, 1.1875rem);
+  font-weight: var(--admin-section-weight, 600);
+  line-height: 1.35;
+}
+h3#email-dates-title {
+  margin-block: 1.25rem 0.625rem;
+}
+.identity p,
+.next,
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+}
+.identity p,
+.delivery p {
+  margin-top: 0.375rem;
+}
+.identity span,
+dt {
+  @apply tw:text-admin-caption tw:text-admin-muted;
+}
+.identity span {
+  min-width: 6rem;
+}
+code {
+  font-size: 0.9em;
+  white-space: normal;
+}
+.delivery,
+.freshness {
+  background: var(--admin-panel-raised);
+  padding: 0.875rem 1rem;
+}
+.delivery strong {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.delivery[data-tone='danger'] {
+  color: var(--admin-danger);
+  background: var(--admin-danger-bg);
+}
+.delivery[data-tone='success'] {
+  color: var(--admin-success);
+  background: var(--admin-success-bg);
+}
+.delivery[data-tone='warning'],
+.freshness {
+  color: var(--admin-warning);
+  background: var(--admin-warning-bg);
+}
+.freshness {
+  margin-bottom: 0.875rem;
+}
+time {
+  font-weight: var(--admin-label-weight, 600);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+dl div {
+  padding: 0.875rem 1rem;
+}
+dl div:nth-child(2) {
+  border-inline-start: 1px solid var(--admin-border);
+}
+dd {
+  margin-top: 0.15rem;
+}
+div:not(.error) > dd {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+dl .error {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--admin-border);
+}
+li {
+  position: relative;
+  padding-inline-start: 1.4rem;
+  justify-content: space-between;
+}
+li:not(:last-child) {
+  padding-bottom: 1rem;
+}
+li::before,
+li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0.75em;
+  inset-inline-start: 0.375rem;
+}
+li::before {
+  z-index: 1;
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--admin-accent);
+  background: var(--admin-panel);
+  border-radius: 50%;
+}
+li:not(:last-child)::after {
+  height: 100%;
+  border-inline-start: 1px solid var(--admin-control-border);
+}

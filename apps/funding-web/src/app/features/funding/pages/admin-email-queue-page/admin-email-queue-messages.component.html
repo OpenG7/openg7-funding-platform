@@ -49,27 +49,17 @@
         <tr *ngFor="let view of messages(); trackBy: trackByMessage">
           <td class="date-cell">{{ view.updatedAtLabel }}</td>
           <td class="status-cell">
-            <openg7-admin-badge
-              [tone]="
-                view.message.status === 'sent'
-                  ? 'success'
-                  : view.message.status === 'failed' ||
-                      view.message.status === 'uncertain'
-                    ? 'danger'
-                    : view.message.status === 'queued'
-                      ? 'warning'
-                      : 'neutral'
-              "
-            >
-              {{ view.statusLabel }}
+            <openg7-admin-badge [tone]="view.deliveryState.tone">
+              {{ view.deliveryState.label | translate }}
             </openg7-admin-badge>
           </td>
           <td class="template-cell">{{ view.templateLabel }}</td>
           <td class="recipient-cell">
             <button
+              #recipientButton
               type="button"
               class="admin-button recipient-action"
-              (click)="inspectRequested.emit(view.message)"
+              (click)="inspectFromButton(recipientButton, view.message)"
               [openg7AutomaticPrepare]="'email-preview:' + view.message.id"
               [automaticFor]="contributionIdFor(view.message)"
               (automaticPrepare)="inspectRequested.emit(view.message)"

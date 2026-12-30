@@ -15,10 +15,7 @@ import {
   inject,
   viewChild
 } from '@angular/core';
-import type {
-  AdminEmailQueueMessageRecord,
-  AdminEmailQueueMessageStatus
-} from '@openg7/funding-core';
+import type { AdminEmailQueueMessageRecord } from '@openg7/funding-core';
 
 import { AdminInspectionService } from '../../services/admin-inspection.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
@@ -26,7 +23,11 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
-import { nextEmailAttempt } from '../../models/admin-email-delivery.js';
+import {
+  emailDeliveryDetail,
+  emailDeliveryStates,
+  nextEmailAttempt
+} from '../../models/admin-email-delivery.js';
 
 import { AdminEmailQueueController } from './admin-email-queue-controller.js';
 import { AdminEmailQueueFiltersComponent } from './admin-email-queue-filters.component.js';
@@ -140,7 +141,7 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
           [canOperate]="canOperate()"
           [state]="state()"
           [lastFailedAtLabel]="dateLabel(response.summary.last_failed_at)"
-          (inspectRequested)="inspection.email($event)"
+          (inspectRequested)="inspectMessage($event.id)"
           (retryRequested)="retryMessage($event)"
           (reconcileRequested)="
             controller.reconcileMessage(
@@ -232,7 +233,7 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
     this.controller.filteredMessages().map((message) => ({
       message,
       updatedAtLabel: this.dateLabel(message.updated_at),
-      statusLabel: this.statusLabel(message.status),
+      deliveryState: emailDeliveryStates[message.status],
       templateLabel: this.templateLabel(message.template_key),
       nextAttemptAtLabel: this.dateLabel(nextEmailAttempt(message)),
       canRetry: this.controller.canRetry(message),
@@ -302,19 +303,21 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
     return this.controller.retryMessage(message);
   }
 
-  statusLabel(status: AdminEmailQueueMessageStatus): string {
-    switch (status) {
-      case 'sent':
-        return this.i18n.t('admin.messages.envoye');
-      case 'uncertain':
-        return this.i18n.t('admin.emailDelivery.uncertain');
-      case 'failed':
-        return this.i18n.t('admin.messages.echec');
-      case 'sending':
-        return this.i18n.t('admin.legacy.envoi');
-      default:
-        return this.i18n.t('admin.legacy.en_file');
-    }
+  inspectMessage(id: string): void {
+    this.inspection.email(
+      id,
+      computed(() =>
+        emailDeliveryDetail(
+          this.messages(),
+          id,
+          this.controller.stale()
+            ? 'stale'
+            : this.state() === 'loading'
+              ? 'refreshing'
+              : 'current'
+        )
+      )
+    );
   }
 
   templateLabel(templateKey: string): string {

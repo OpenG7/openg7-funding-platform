@@ -95,6 +95,17 @@ les changements d’état récents, revenir à la première page. Si la lecture
 la recherche et les positions mémorisées. Parcourir les pages ne relance
 aucun courriel.
 
+Sélectionner le destinataire ouvre le **Détail du courriel** en lecture seule.
+Le panneau suit ce message dans la page chargée. Il distingue les tentatives
+enregistrées de la limite automatique. Les dates de mise en file, de mise à
+jour et, le cas échéant, d’envoi sont les seuls jalons disponibles. La date
+du prochain essai indique quand le message devient admissible. Elle ne
+garantit aucun envoi. Un envoi enregistré ne prouve pas la réception.
+
+Si le résultat est inconnu, vérifier la preuve du fournisseur avant toute
+décision. Le panneau signale une lecture périmée ou la disparition du message
+après actualisation. Échap retourne à la liste sans perdre la recherche.
+
 Sur une facture de commandite, les liens vers la contribution, l’accord,
 les prestations et l’historique utilisent l’identifiant de la contribution
 facturée. Ouvrir ces pièces ne déclenche aucune décision.

@@ -31,14 +31,24 @@
           {{ 'admin.inspector.processingFailed' | translate }}
         </p>
       }
-      <dl>
-        @for (field of fields(); track field.label) {
-          <div>
-            <dt>{{ 'admin.inspector.fields.' + field.label | translate }}</dt>
-            <dd>{{ fieldValue(field) }}</dd>
-          </div>
+      @if (context.delivery; as delivery) {
+        @if (delivery(); as detail) {
+          <openg7-admin-email-delivery [detail]="detail" />
+        } @else {
+          <p role="status">
+            {{ 'admin.inspector.delivery.missing' | translate }}
+          </p>
         }
-      </dl>
+      } @else if (fields().length) {
+        <dl>
+          @for (field of fields(); track field.label) {
+            <div>
+              <dt>{{ 'admin.inspector.fields.' + field.label | translate }}</dt>
+              <dd>{{ fieldValue(field) }}</dd>
+            </div>
+          }
+        </dl>
+      }
       @if (context.history; as history) {
         @if (history.length > 0) {
           <ol

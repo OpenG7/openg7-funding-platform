@@ -20,12 +20,18 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 
 import { AdminInspectionController } from './admin-inspection-controller.js';
+import { AdminEmailDeliveryComponent } from './admin-email-delivery.component.js';
 
 /** Funding organism: reads protected resources and presents minimal inspection facts. */
 @Component({
   selector: 'openg7-admin-inspector',
   standalone: true,
-  imports: [AdminDrawerComponent, RouterLink, TranslatePipe],
+  imports: [
+    AdminDrawerComponent,
+    AdminEmailDeliveryComponent,
+    RouterLink,
+    TranslatePipe
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-inspector.component.html',
   styleUrls: [
@@ -101,8 +107,6 @@ export class AdminInspectorComponent {
   }
   fieldValue(field: InspectionField): string | number {
     if (field.value == null) return this.i18n.t('admin.inspector.absent');
-    if (field.dateTime && typeof field.value === 'string')
-      return this.dateTime(field.value);
     if (field.currency && typeof field.value === 'number')
       return this.money(field.value, field.currency);
     return field.value;

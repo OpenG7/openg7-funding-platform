@@ -50,6 +50,15 @@ export class AdminEmailQueueMessagesComponent {
     evidenceReference: string;
   }>();
 
+  inspectFromButton(
+    button: HTMLButtonElement,
+    message: AdminEmailQueueMessageRecord
+  ): void {
+    // WebKit can leave a clicked button unfocused. The drawer restores the active element.
+    button.focus({ preventScroll: true });
+    this.inspectRequested.emit(message);
+  }
+
   trackByMessage(_index: number, view: EmailQueueMessageView): string {
     return view.message.id;
   }
