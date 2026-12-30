@@ -1,0 +1,51 @@
+@reference '../../../../../styles/tailwind.css';
+
+:host {
+  @apply tw:block tw:min-w-0;
+}
+
+button {
+  @apply tw:inline-flex tw:items-center tw:gap-2 tw:wrap-anywhere tw:cursor-pointer tw:p-0 tw:text-admin-caption;
+  color: var(--admin-accent);
+  background: transparent;
+  border: 0;
+  text-align: start;
+  font-family: inherit;
+  font-weight: var(--admin-label-weight);
+  line-height: 1.5;
+}
+
+button::after {
+  @apply tw:absolute tw:inset-0;
+  content: '';
+  border-radius: inherit;
+}
+
+button[aria-pressed='true']::after {
+  box-shadow: inset 0 -3px var(--admin-accent);
+  background: color-mix(in srgb, var(--admin-accent) 6%, transparent);
+}
+
+button[aria-disabled='true'] {
+  cursor: default;
+  color: var(--admin-muted);
+}
+
+button:not([aria-disabled]):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button:focus-visible {
+  outline: none;
+}
+
+button:focus-visible::after {
+  outline: var(--admin-focus-width) solid var(--admin-focus);
+  outline-offset: calc(-1 * var(--admin-focus-width));
+}
+
+openg7-admin-icon {
+  width: 1rem;
+  height: 1rem;
+}

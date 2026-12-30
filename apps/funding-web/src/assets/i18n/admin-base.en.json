@@ -1,5 +1,15 @@
 {
   "admin": {
+    "registers": {
+      "filterBy": "Filter by {{label}}",
+      "emailScope": "Entire queue",
+      "queuedOrFailed": "Queued or failed ({{count}})",
+      "invoiceTrail": "Related invoice records",
+      "payment": "Contribution",
+      "agreement": "Agreement",
+      "services": "Services",
+      "history": "Dossier history"
+    },
     "fulfilmentProof": {
       "proofSource": "Evidence source",
       "proofReference": "Evidence reference",
@@ -940,6 +950,9 @@
         "template": "Template",
         "attempts": "Attempts",
         "nextAttempt": "Next attempt",
+        "queuedAt": "Queued at",
+        "updatedAt": "Last updated",
+        "sentAt": "Sent at",
         "error": "Error",
         "actor": "Actor",
         "project": "Project",

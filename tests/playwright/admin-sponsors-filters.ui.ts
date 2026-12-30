@@ -88,6 +88,28 @@ export function registerSponsorFiltersTests({
       });
       if (compact) await expect(reset).toBeEnabled();
       else await expect(reset).toBeDisabled();
+      const pending = page.locator(
+        '[data-og7="metric-filter"][data-og7-id="pending_review"]'
+      );
+      if (compact) {
+        await expect(pending).toBeHidden();
+      } else {
+        const pendingLoad = waitForListResponse(
+          (query) => query.get('reviewStatus') === 'pending_review'
+        );
+        await pending.press('Enter');
+        await (await pendingLoad).finished();
+        await expect(review).toHaveValue('pending_review');
+        await expect(pending).toHaveAttribute('aria-pressed', 'true');
+        await expect(pending).not.toHaveAttribute('aria-disabled', 'true');
+        const allLoad = waitForListResponse(
+          (query) => !query.has('reviewStatus')
+        );
+        await pending.press('Space');
+        await (await allLoad).finished();
+        await expect(review).toHaveValue('all');
+        await expect(pending).toHaveAttribute('aria-pressed', 'false');
+      }
       const feedLoad = waitForListResponse(
         (query) => query.get('feedStatus') === 'drafted'
       );

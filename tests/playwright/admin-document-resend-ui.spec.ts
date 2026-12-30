@@ -65,7 +65,7 @@ const invoice: AdminSponsorshipInvoiceRecord = {
 const secondInvoice: AdminSponsorshipInvoiceRecord = {
   ...invoice,
   id: '10000000-0000-4000-8000-000000000713',
-  contribution_id: '10000000-0000-4000-8000-000000000713',
+  contribution_id: '10000000-0000-4000-8000-000000000714',
   public_reference: 'OG7-SYNTHETIC-B',
   invoice_number: 'INV-SYNTHETIC-B',
   stripe_session_id: 'cs_test_document_b',
@@ -381,6 +381,26 @@ for (const language of ['fr-CA', 'en'] as const)
       await selections.last().focus();
       await page.keyboard.press('Enter');
       await expect(detail).toContainText('INV-SYNTHETIC-B');
+      const trail = detail.locator('[data-og7="invoice-trail"]');
+      await expect(trail).toHaveAccessibleName(
+        language === 'en'
+          ? 'Related invoice records'
+          : 'Pièces liées à la facture'
+      );
+      const payment = secondInvoice.contribution_id;
+      const dossier = '/admin/fundraiser/sponsors?sponsorshipId=' + payment;
+      expect(
+        await trail
+          .getByRole('link')
+          .evaluateAll((links) =>
+            links.map((link) => link.getAttribute('href'))
+          )
+      ).toEqual([
+        '/admin/fundraiser/contributions?contributionId=' + payment,
+        dossier + '&tab=publication#dossier-agreement',
+        dossier + '&tab=publication#dossier-publication',
+        dossier + '&tab=audit#dossier-audit'
+      ]);
       await expect(selections.last()).toHaveAttribute('aria-pressed', 'true');
       await expect(selections.last()).toBeFocused();
       if (language === 'en') {

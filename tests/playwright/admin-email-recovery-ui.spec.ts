@@ -194,6 +194,23 @@ for (const language of ['fr-CA', 'en'] as const)
       );
       await page.keyboard.press('Escape');
       await expect(inspect).toBeFocused();
+      const sentRow = messages
+        .getByRole('row')
+        .filter({ hasText: 'style-sent@example.test' });
+      await expect(sentRow.getByRole('cell').nth(6)).toHaveText(
+        language === 'en' ? 'Missing' : 'Absent'
+      );
+      await sentRow
+        .getByRole('button', { name: 'style-sent@example.test' })
+        .click();
+      const preview = page.getByRole('dialog');
+      await expect(preview).toContainText(
+        language === 'en' ? 'Sent at' : 'Envoyé le'
+      );
+      await expect(preview).not.toContainText(
+        language === 'en' ? 'Next attempt' : 'Prochaine tentative'
+      );
+      await page.keyboard.press('Escape');
       if (language === 'en') {
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '200%';
@@ -357,7 +374,9 @@ test('queue status deep links and selector refresh the server scope, keeping sea
       }
     });
   });
-  await page.goto('/admin/fundraiser/email-queue?status=uncertain');
+  await page.goto(
+    '/admin/fundraiser/email-queue?status=uncertain&returnTo=%2Fadmin%2Ffundraiser%2Fattention'
+  );
   const select = page
     .getByRole('region', { name: 'Filtres file courriel' })
     .getByRole('combobox');
@@ -375,6 +394,24 @@ test('queue status deep links and selector refresh the server scope, keeping sea
   await select.selectOption('all');
   await expect.poll(() => scopes).toEqual(['uncertain', 'failed', null]);
   expect(new URL(page.url()).searchParams.has('status')).toBe(false);
+  const shortcut = page.locator(
+    '[data-og7="metric-filter"][data-og7-id="uncertain"]'
+  );
+  await shortcut.focus();
+  await shortcut.press('Enter');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+  await expect(select).toHaveValue('uncertain');
+  await expect(page.getByText('Old delivery', { exact: true })).toBeVisible();
+  await expect(shortcut).toBeFocused();
+  await shortcut.press('Space');
+  await expect(select).toHaveValue('all');
+  await expect(search).toHaveValue('company');
+  await expect
+    .poll(() => scopes)
+    .toEqual(['uncertain', 'failed', null, 'uncertain', null]);
+  expect(new URL(page.url()).searchParams.get('returnTo')).toBe(
+    '/admin/fundraiser/attention'
+  );
 });
 
 test('email queue metrics, filters and local register fit resized viewports', async ({
@@ -455,9 +492,12 @@ async function expectReconciledTotals(page: Page, english: boolean) {
     ).toHaveText(total);
   }
   await expect(
-    summary.getByText(english ? '20 eligible for retry' : '20 relancable(s)', {
-      exact: true
-    })
+    summary.getByText(
+      english ? 'Queued or failed (20)' : 'En file ou en échec (20)',
+      {
+        exact: true
+      }
+    )
   ).toBeVisible();
   await expect(snapshotDate(page, english)).toContainText('24');
 }
@@ -951,6 +991,7 @@ test('reader keeps the exact email target through a refusal and cannot retry or 
   const refresh = page.getByRole('button', { name: 'Actualiser', exact: true });
   await page.goto(target);
   await expect(retry).toBeEnabled();
+  await expect(page.locator('[data-og7="metric-filter"]')).toHaveCount(0);
   const search = page.getByRole('searchbox', {
     name: 'Recherche',
     exact: true

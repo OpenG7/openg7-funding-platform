@@ -18,12 +18,22 @@
 
 article {
   background: var(--admin-panel);
-  @apply tw:grid tw:min-w-0 tw:gap-1 tw:p-4;
+  @apply tw:relative tw:grid tw:min-w-0 tw:gap-1 tw:p-4;
   align-content: start;
 }
 
 article:last-of-type {
   grid-column: 1 / -1;
+}
+
+article[data-og7-id='failed'] strong {
+  color: var(--admin-danger);
+}
+article[data-og7-id='sent'] strong {
+  color: var(--admin-success);
+}
+article[data-og7-id='uncertain'] strong {
+  color: var(--admin-warning);
 }
 
 span {

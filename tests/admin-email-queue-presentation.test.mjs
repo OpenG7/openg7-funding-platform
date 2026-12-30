@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { nextEmailAttempt } from '../dist/apps/funding-web/src/app/features/funding/models/admin-email-delivery.js';
 import {
   filterEmailQueueMessages,
   normalizeEmailQueueStatusFilter
@@ -26,6 +27,21 @@ const message = (id, status, overrides = {}) =>
     updated_at: date,
     ...overrides
   });
+
+test('next attempt requires a waiting message and a remaining attempt', () => {
+  for (const status of ['queued', 'failed']) {
+    assert.equal(nextEmailAttempt(message('waiting', status)), date);
+    for (const attempts of [5, 6]) {
+      assert.equal(
+        nextEmailAttempt(message('exhausted', status, { attempts })),
+        null
+      );
+    }
+  }
+  for (const status of ['sent', 'sending', 'uncertain']) {
+    assert.equal(nextEmailAttempt(message('retained-date', status)), null);
+  }
+});
 
 test('email queue filters preserve distinct server delivery states and message identities', () => {
   const messages = Object.freeze(

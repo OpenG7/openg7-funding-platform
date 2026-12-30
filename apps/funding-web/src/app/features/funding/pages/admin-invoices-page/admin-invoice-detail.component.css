@@ -44,6 +44,27 @@ p {
   @apply tw:text-admin-muted;
 }
 
+.invoice-trail {
+  @apply tw:grid tw:min-w-0 tw:gap-1 tw:rounded-admin-control tw:p-1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  background: var(--admin-subtle);
+  border: 1px solid var(--admin-border);
+}
+.invoice-trail a {
+  @apply tw:flex tw:min-w-0 tw:min-h-11 tw:items-center tw:gap-2 tw:px-3 tw:py-1 tw:rounded-admin-control tw:wrap-anywhere tw:text-admin-caption;
+  color: var(--admin-accent);
+  font-weight: var(--admin-label-weight);
+  text-decoration: none;
+}
+.invoice-trail a:hover,
+.invoice-trail a:focus-visible {
+  background: var(--admin-panel);
+  text-decoration: underline;
+}
+.invoice-trail a:focus-visible {
+  outline: var(--admin-focus-width) solid var(--admin-focus);
+}
+
 .detail-total {
   font-size: 1.625rem;
   font-variant-numeric: tabular-nums;

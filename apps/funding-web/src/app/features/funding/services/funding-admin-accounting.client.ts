@@ -158,18 +158,16 @@ export class FundingAdminAccountingClient {
   async getTransparency(token: string): Promise<AdminTransparencyResponse> {
     const response = await this.session.requestAdminJson(
       '/admin/transparency',
-      { auth: { token }, method: 'GET' }
+      { auth: { token }, method: 'GET', cache: 'no-store' }
     );
 
     if (!response.ok) {
       const { code } = await errorDetailsFromResponse(response);
-      if (code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT')
-        throw new AdminDashboardRequestError(
-          response.status,
-          'Admin transparency could not be loaded.',
-          code
-        );
-      throw new Error('Admin transparency could not be loaded.');
+      throw new AdminDashboardRequestError(
+        response.status,
+        'Admin transparency could not be loaded.',
+        code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT' ? code : undefined
+      );
     }
 
     return (await response.json()) as AdminTransparencyResponse;

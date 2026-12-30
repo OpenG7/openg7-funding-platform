@@ -1,5 +1,9 @@
 @reference '../../../../../styles/tailwind.css';
 
+:host {
+  @apply tw:block tw:min-w-0;
+}
+
 .admin-content {
   @apply tw:grid tw:gap-6 tw:min-w-0 tw:w-full;
   margin: 0 auto;

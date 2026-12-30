@@ -22,6 +22,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { nextEmailAttempt } from '../../models/admin-email-delivery.js';
 
 import { AdminEmailQueueController } from './admin-email-queue-controller.js';
 import { AdminEmailQueueFiltersComponent } from './admin-email-queue-filters.component.js';
@@ -87,6 +88,9 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
       <ng-container *ngIf="queue() as response">
         <openg7-admin-email-queue-summary
           [summary]="response.summary"
+          [status]="statusFilter()"
+          [targeted]="!!targetId"
+          (statusChange)="selectStatus($event)"
           [updatedAtLabel]="shortDateLabel(response.last_updated_at)"
         />
         <openg7-admin-email-queue-filters
@@ -159,7 +163,7 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
       updatedAtLabel: this.dateLabel(message.updated_at),
       statusLabel: this.statusLabel(message.status),
       templateLabel: this.templateLabel(message.template_key),
-      nextAttemptAtLabel: this.dateLabel(message.next_attempt_at),
+      nextAttemptAtLabel: this.dateLabel(nextEmailAttempt(message)),
       canRetry: this.controller.canRetry(message),
       canReconcile: this.controller.canReconcile(message),
       retryState: this.controller.retryStateFor(message.id),

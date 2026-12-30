@@ -49,6 +49,8 @@
       [hidden]="!!selectedSponsorship()"
       [state]="state()"
       [pendingReviewCount]="pendingReviewCount()"
+      [pendingOnly]="reviewFilter() === 'pending_review'"
+      (pendingChanged)="setReviewFilterValue($event ? 'pending_review' : 'all')"
       [visibleCount]="visibleCount()"
       [activeCount]="activeCount()"
     />

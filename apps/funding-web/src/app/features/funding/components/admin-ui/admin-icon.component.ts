@@ -17,6 +17,7 @@ const paths = {
     'M3 6c0-5 18-5 18 0s-18 5-18 0Zm0 0v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0',
   cloud: 'M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13-2 6 6 0 0 1 0 12H6Z',
   check: 'm5 12 4 4L19 6',
+  filter: 'M3 5h18l-7 8v5l-4 2v-7Z',
   person: 'M20 21v-2a8 8 0 0 0-16 0v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
   building: 'M4 21V3h12v18M2 21h20M8 7h4M8 11h4M8 15h4M16 9h4v12M8 21v-2h4v2',
   globe:

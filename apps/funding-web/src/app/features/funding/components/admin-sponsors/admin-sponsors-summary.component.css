@@ -20,7 +20,9 @@ dl {
 }
 
 dl > div {
-  @apply tw:flex tw:items-baseline tw:gap-2;
+  @apply tw:relative tw:flex tw:items-baseline tw:gap-2 tw:min-h-11 tw:justify-center;
+  align-content: center;
+  flex-wrap: wrap;
   border-inline-start: 1px solid var(--admin-border);
   padding-inline-start: 1.5rem;
 }

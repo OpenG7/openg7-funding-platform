@@ -26,6 +26,7 @@ import { AdminIconComponent } from '../../components/admin-ui/admin-icon.compone
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { adminFinancialCapabilities } from '../../services/admin-financial-capabilities.js';
 import { adminDocumentDeliveryBrowser } from '../../services/admin-document-delivery-browser.js';
+import { AdminMetricFilterComponent } from '../../components/admin-ui/admin-metric-filter.component.js';
 
 import { AdminExpensesReadController } from './admin-expenses-read-controller.js';
 import { AdminExpensesMutationWorkflow } from './admin-expenses-mutation-workflow.js';
@@ -46,6 +47,7 @@ import type {
     CommonModule,
     AdminLayoutComponent,
     AdminIconComponent,
+    AdminMetricFilterComponent,
     TranslatePipe,
     RouterLink,
     AdminExpenseCreateComponent,
@@ -162,7 +164,13 @@ import type {
               <strong>{{ data.summary.published_count }}</strong>
             </article>
             <article>
-              <span>{{ 'admin.legacy.brouillons' | translate }}</span>
+              <openg7-admin-metric-filter
+                filterId="draft"
+                [label]="'admin.legacy.brouillons' | translate"
+                [active]="statusFilter() === 'draft'"
+                [disabled]="mutationBusy()"
+                (toggled)="statusFilter.set($event ? 'draft' : 'all')"
+              />
               <strong>{{ data.summary.draft_count }}</strong>
             </article>
             <article>

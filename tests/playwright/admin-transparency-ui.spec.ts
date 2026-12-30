@@ -484,6 +484,7 @@ for (const language of ['fr-CA', 'en']) {
       await expect(summary.locator('strong').last()).toHaveText(money(175.25));
       await expect(allocations.getByRole('row')).toHaveCount(3);
       await complete(page, requests[1], 500);
+      await expect(view.locator('[data-og7="financial-stale"]')).toBeVisible();
       await expect(view.getByRole('alert')).toContainText(
         language === 'en'
           ? 'Could not load admin transparency.'
@@ -585,6 +586,46 @@ for (const language of ['fr-CA', 'en']) {
       await expect(refresh).toBeFocused();
     });
   }
+}
+
+for (const status of [401, 403]) {
+  test(`transparency discards the private snapshot after a ${status} refresh`, async ({
+    page
+  }) => {
+    const { requests, mutations, current, view, refresh } = await prepare(
+      page,
+      'en',
+      390
+    );
+    await complete(page, requests[0], 200, withAllocations(newer));
+    await expect(current).toBeVisible();
+    await refresh.click();
+    await expect.poll(() => requests.length).toBe(2);
+    if (status === 401) {
+      await page.route('**/api/admin/auth/current', (route) =>
+        route.fulfill({ status: 401, json: {} })
+      );
+    }
+    await complete(page, requests[1], status);
+    await expect(current).toHaveCount(0);
+    await expect(
+      page.locator('[data-og7="transparency-allocations"]')
+    ).toHaveCount(0);
+    await expect(page.locator('[data-og7="financial-stale"]')).toHaveCount(0);
+    if (status === 401) {
+      await expect(page).toHaveURL(/\/admin\/login\?/);
+      expect(new URL(page.url()).searchParams.get('returnUrl')).toBe(
+        '/admin/fundraiser/transparency'
+      );
+    } else {
+      await expect(view.getByRole('alert')).toBeVisible();
+      await refresh.click();
+      await expect.poll(() => requests.length).toBe(3);
+      await complete(page, requests[2], 200, older);
+      await expect(current.getByText('10', { exact: true })).toBeVisible();
+    }
+    expect(mutations).toEqual([]);
+  });
 }
 
 test('leaving transparency ignores its pending response and preserves the current session', async ({

@@ -1,5 +1,15 @@
 {
   "admin": {
+    "registers": {
+      "filterBy": "Filtrer par {{label}}",
+      "emailScope": "Ensemble de la file",
+      "queuedOrFailed": "En file ou en échec ({{count}})",
+      "invoiceTrail": "Pièces liées à la facture",
+      "payment": "Contribution",
+      "agreement": "Accord",
+      "services": "Prestations",
+      "history": "Historique du dossier"
+    },
     "fulfilmentProof": {
       "proofSource": "Source de la preuve",
       "proofReference": "Référence de la preuve",
@@ -940,6 +950,9 @@
         "template": "Modèle",
         "attempts": "Tentatives",
         "nextAttempt": "Prochaine tentative",
+        "queuedAt": "Mise en file",
+        "updatedAt": "Dernière mise à jour",
+        "sentAt": "Envoyé le",
         "error": "Erreur",
         "actor": "Acteur",
         "project": "Projet",

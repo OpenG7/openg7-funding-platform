@@ -40,6 +40,46 @@
       </div>
     </header>
 
+    @if (invoice.contribution_id; as id) {
+      <nav
+        class="invoice-trail"
+        data-og7="invoice-trail"
+        [attr.aria-label]="'admin.registers.invoiceTrail' | translate"
+      >
+        <a
+          routerLink="/admin/fundraiser/contributions"
+          [queryParams]="{ contributionId: id }"
+        >
+          <openg7-admin-icon name="contributions" />
+          {{ 'admin.registers.payment' | translate }}
+        </a>
+        <a
+          routerLink="/admin/fundraiser/sponsors"
+          [queryParams]="{ sponsorshipId: id, tab: 'publication' }"
+          fragment="dossier-agreement"
+        >
+          <openg7-admin-icon name="invoices" />
+          {{ 'admin.registers.agreement' | translate }}
+        </a>
+        <a
+          routerLink="/admin/fundraiser/sponsors"
+          [queryParams]="{ sponsorshipId: id, tab: 'publication' }"
+          fragment="dossier-publication"
+        >
+          <openg7-admin-icon name="publications" />
+          {{ 'admin.registers.services' | translate }}
+        </a>
+        <a
+          routerLink="/admin/fundraiser/sponsors"
+          [queryParams]="{ sponsorshipId: id, tab: 'audit' }"
+          fragment="dossier-audit"
+        >
+          <openg7-admin-icon name="audit" />
+          {{ 'admin.registers.history' | translate }}
+        </a>
+      </nav>
+    }
+
     <section
       class="detail-grid"
       [attr.aria-label]="'admin.legacy.identite_facture' | translate"

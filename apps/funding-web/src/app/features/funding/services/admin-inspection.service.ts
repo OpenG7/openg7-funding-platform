@@ -7,10 +7,13 @@ import type {
   AdminSponsorshipRecord
 } from '@openg7/funding-core';
 
+import { nextEmailAttempt } from '../models/admin-email-delivery.js';
+
 export interface InspectionField {
   readonly label: string;
   readonly value: string | number | null;
   readonly currency?: string;
+  readonly dateTime?: true;
 }
 export interface AdminInspection {
   readonly kind:
@@ -62,7 +65,15 @@ export class AdminInspectionService {
           label: 'attempts',
           value: message.attempts + ' / ' + message.max_attempts
         },
-        { label: 'nextAttempt', value: message.next_attempt_at },
+        { label: 'queuedAt', value: message.created_at, dateTime: true },
+        { label: 'updatedAt', value: message.updated_at, dateTime: true },
+        message.status === 'sent'
+          ? { label: 'sentAt', value: message.sent_at, dateTime: true }
+          : {
+              label: 'nextAttempt',
+              value: nextEmailAttempt(message),
+              dateTime: true
+            },
         { label: 'error', value: message.last_error }
       ]
     });

@@ -42,7 +42,7 @@
 }
 
 .summary-grid article {
-  @apply tw:grid tw:min-w-0 tw:gap-1 tw:p-4;
+  @apply tw:relative tw:grid tw:min-w-0 tw:gap-1 tw:p-4;
 }
 
 .summary-grid article + article {

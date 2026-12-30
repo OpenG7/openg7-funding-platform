@@ -389,7 +389,18 @@ test('contribution metrics, filters and local register fit resized viewports wit
   const { summary, filters, list } = contributionRegions(page, false);
   await expect(summary.getByRole('article')).toHaveCount(4);
   const search = filters.getByRole('searchbox');
+  const shortcut = summary.locator(
+    '[data-og7="metric-filter"][data-og7-id="sponsorship_interest"]'
+  );
+  const type = filters.getByRole('combobox').first();
+  await shortcut.press('Enter');
+  await expect(type).toHaveValue('sponsorship_interest');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.locator('[data-og7="contribution-row"]')).toHaveCount(1);
   await search.fill('Entreprise');
+  await shortcut.click();
+  await expect(type).toHaveValue('all');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'false');
   for (const width of [390, 851, 860, 861, 1020, 1021, 1536]) {
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 950 });

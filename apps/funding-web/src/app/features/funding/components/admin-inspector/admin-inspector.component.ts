@@ -101,6 +101,8 @@ export class AdminInspectorComponent {
   }
   fieldValue(field: InspectionField): string | number {
     if (field.value == null) return this.i18n.t('admin.inspector.absent');
+    if (field.dateTime && typeof field.value === 'string')
+      return this.dateTime(field.value);
     if (field.currency && typeof field.value === 'number')
       return this.money(field.value, field.currency);
     return field.value;

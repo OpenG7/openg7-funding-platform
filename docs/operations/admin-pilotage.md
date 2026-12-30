@@ -74,6 +74,22 @@ gouvernance** donne accès à l’audit, aux accès et sessions et à la configu
 selon les droits du compte. Les sous-vues conservent leur adresse. Par exemple,
 un lien vers le calendrier garde **Publications** sélectionné dans le menu.
 
+Les compteurs avec un entonnoir appliquent un filtre au registre. Un second
+appui retire ce filtre en conservant la recherche et les autres critères.
+Ils permettent d’isoler les commandites en attente de revue, les contributions
+de type commandite, les dépenses en brouillon ou un état de la file de courriels.
+Les compteurs de commandites décrivent la page affichée. Les compteurs de
+courriels couvrent toute la file et restent informatifs sur un lien vers un
+message précis. Le total « En file ou en échec » ne garantit aucune relance.
+
+Sur une facture de commandite, les liens vers la contribution, l’accord,
+les prestations et l’historique utilisent l’identifiant de la contribution
+facturée. Ouvrir ces pièces ne déclenche aucune décision.
+
+En cas de panne temporaire, **Transparence** signale que les derniers chiffres
+affichés peuvent être périmés. Un refus d’accès ou un conflit de devises retire
+ce bilan. Après expiration de session, la connexion conserve le chemin de retour.
+
 Le badge de la **Console de décision** compte les interventions hors mentions informatives.
 Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
 peuvent donc différer du badge. Dans **Décider**, les compteurs proviennent de

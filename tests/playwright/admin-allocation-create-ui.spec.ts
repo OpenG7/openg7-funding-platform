@@ -165,6 +165,28 @@ async function prepare(page: Page, language: string, width: number) {
   return { form, add, submissions, reads, finish };
 }
 
+test('draft metric filters the register without submitting or clearing the expense form', async ({
+  page
+}) => {
+  const { form, submissions, reads } = await prepare(page, 'en', 390);
+  const filter = page
+    .locator('[data-og7="allocation-filters"]')
+    .getByRole('combobox');
+  const toggle = page.locator(
+    '[data-og7="metric-filter"][data-og7-id="draft"]'
+  );
+  const entry = draft('in-progress');
+  await fill(form, true, entry);
+  await toggle.press('Enter');
+  await expect(filter).toHaveValue('draft');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await filter.selectOption('private');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectDraft(form, true, entry);
+  expect(reads).toHaveLength(1);
+  expect(submissions).toEqual([]);
+});
+
 const creationCheck = (page: Page) =>
   page.locator('[data-og7="expense-create-receipt-check"]');
 const creationLink = (page: Page) =>
