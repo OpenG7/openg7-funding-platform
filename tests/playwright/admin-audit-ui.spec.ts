@@ -103,10 +103,10 @@ test('audit correlates only explicit UUIDs within the loaded scope and hides oth
   }
   await search.fill(correlationId);
   await expect(rows).toHaveCount(2);
-  await rows
+  const inspected = rows
     .last()
-    .getByRole('button', { name: entries[20].action })
-    .press('Enter');
+    .getByRole('button', { name: entries[20].action });
+  await inspected.press('Enter');
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('[data-og7="audit-correlation"]')).toHaveText(
     correlationId
@@ -114,8 +114,12 @@ test('audit correlates only explicit UUIDs within the loaded scope and hides oth
   await expect(drawer).not.toContainText(privateId);
   await expect(drawer).not.toContainText('synthetic-private-field');
   await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(inspected).toBeFocused();
   await search.fill(entries[20].id);
+  await expect(search).toHaveValue(entries[20].id);
   await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute('data-og7-id', entries[20].id);
   expect(queries).toHaveLength(1);
   await page.goto(path + '?entryId=' + entries[1].id);
   await expect(search).toHaveAccessibleDescription(/uniquement/);
