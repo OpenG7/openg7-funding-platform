@@ -1,0 +1,1118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OpenG7 Funding • instantané architectural v1",
+  "description": "Contrat structurel. Les tuples et leurs preuves sont définis dans README.md. Les clés étrangères, la couverture Git et les plages de lignes sont à contrôler séparément.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tracked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "withSymbols": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "symbols": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proposed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "review": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "appFiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "appRefs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "testFiles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "components": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directives": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pipes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "injectables": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ui": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "http": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "css": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "localePairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edges": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "tracked",
+        "parsed",
+        "code",
+        "withSymbols",
+        "symbols",
+        "proposed",
+        "review",
+        "appFiles",
+        "appRefs",
+        "testFiles",
+        "components",
+        "directives",
+        "pipes",
+        "injectables",
+        "ui",
+        "http",
+        "css",
+        "localePairs",
+        "edges"
+      ]
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "KEEP": {
+          "type": "string",
+          "minLength": 1
+        },
+        "MOVE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "MERGE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "REFACTOR": {
+          "type": "string",
+          "minLength": 1
+        },
+        "EXTRACT": {
+          "type": "string",
+          "minLength": 1
+        },
+        "CREATE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "DEPRECATE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "REMOVE": {
+          "type": "string",
+          "minLength": 1
+        },
+        "REVIEW": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "KEEP",
+        "MOVE",
+        "MERGE",
+        "REFACTOR",
+        "EXTRACT",
+        "CREATE",
+        "DEPRECATE",
+        "REMOVE",
+        "REVIEW"
+      ]
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "P06",
+              "P07",
+              "P08",
+              "P09",
+              "P10",
+              "P11",
+              "P12",
+              "P13",
+              "P14",
+              "P15",
+              "P16",
+              "P17",
+              "P18",
+              "P19",
+              "P20",
+              "P21",
+              "P22",
+              "P23",
+              "P24",
+              "core",
+              "shared",
+              "design-system",
+              "shell",
+              "public",
+              "demo",
+              "dev",
+              "ops",
+              "review"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "module": {
+            "enum": [
+              null,
+              "intelligence",
+              "operations",
+              "communications",
+              "governance",
+              "account",
+              "support",
+              "institutional"
+            ]
+          },
+          "action": {
+            "enum": [
+              "KEEP",
+              "MOVE",
+              "MERGE",
+              "REFACTOR",
+              "EXTRACT",
+              "CREATE",
+              "DEPRECATE",
+              "REMOVE",
+              "REVIEW"
+            ]
+          },
+          "lot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "access": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scenario": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": ["existant", "partiel", "absent", "simulé"]
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "P01",
+                "P02",
+                "P03",
+                "P04",
+                "P05",
+                "P06",
+                "P07",
+                "P08",
+                "P09",
+                "P10",
+                "P11",
+                "P12",
+                "P13",
+                "P14",
+                "P15",
+                "P16",
+                "P17",
+                "P18",
+                "P19",
+                "P20",
+                "P21",
+                "P22",
+                "P23",
+                "P24",
+                "core",
+                "shared",
+                "design-system",
+                "shell",
+                "public",
+                "demo",
+                "dev",
+                "ops",
+                "review"
+              ]
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "module",
+          "action",
+          "lot",
+          "purpose",
+          "rule",
+          "access",
+          "scenario"
+        ]
+      },
+      "minItems": 33,
+      "maxItems": 33
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^UI /"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "component": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          },
+          "owner": {
+            "enum": [
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "P06",
+              "P07",
+              "P08",
+              "P09",
+              "P10",
+              "P11",
+              "P12",
+              "P13",
+              "P14",
+              "P15",
+              "P16",
+              "P17",
+              "P18",
+              "P19",
+              "P20",
+              "P21",
+              "P22",
+              "P23",
+              "P24",
+              "core",
+              "shared",
+              "design-system",
+              "shell",
+              "public",
+              "demo",
+              "dev",
+              "ops",
+              "review"
+            ]
+          },
+          "guard": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ssr": {
+            "enum": ["Prerender", "Client"]
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "line",
+          "component",
+          "tests",
+          "owner",
+          "guard",
+          "ssr"
+        ]
+      }
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(GET|POST) /"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "owner": {
+            "enum": [
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "P06",
+              "P07",
+              "P08",
+              "P09",
+              "P10",
+              "P11",
+              "P12",
+              "P13",
+              "P14",
+              "P15",
+              "P16",
+              "P17",
+              "P18",
+              "P19",
+              "P20",
+              "P21",
+              "P22",
+              "P23",
+              "P24",
+              "core",
+              "shared",
+              "design-system",
+              "shell",
+              "public",
+              "demo",
+              "dev",
+              "ops",
+              "review"
+            ]
+          },
+          "access": {
+            "enum": [
+              "owner",
+              "reader",
+              "operator",
+              "auth",
+              "public",
+              "dev",
+              "suivi",
+              "signature"
+            ]
+          },
+          "handler": {
+            "type": "string",
+            "minLength": 1
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          },
+          "state": {
+            "enum": ["mode", "410", "409", "sandbox", "déclaré"]
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "line",
+          "owner",
+          "access",
+          "handler",
+          "references",
+          "tests",
+          "state"
+        ]
+      }
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "enum": ["owner", "operator"]
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          }
+        ],
+        "minItems": 3,
+        "maxItems": 3,
+        "additionalItems": false
+      }
+    },
+    "journeys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^J(0[1-9]|1[0-5])$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "enum": [
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "P06",
+              "P07",
+              "P08",
+              "P09",
+              "P10",
+              "P11",
+              "P12",
+              "P13",
+              "P14",
+              "P15",
+              "P16",
+              "P17",
+              "P18",
+              "P19",
+              "P20",
+              "P21",
+              "P22",
+              "P23",
+              "P24",
+              "core",
+              "shared",
+              "design-system",
+              "shell",
+              "public",
+              "demo",
+              "dev",
+              "ops",
+              "review"
+            ]
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^UI /"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(GET|POST) /"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "string",
+                  "pattern": "^F[0-9a-f]{10}$"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 4,
+              "maxItems": 4,
+              "additionalItems": false
+            }
+          },
+          "event": {
+            "type": "string",
+            "minLength": 1
+          },
+          "control": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "string",
+                  "pattern": "^F[0-9a-f]{10}$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "additionalItems": false
+            }
+          },
+          "gap": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "pages",
+          "services",
+          "steps",
+          "event",
+          "control",
+          "tests",
+          "gap"
+        ]
+      },
+      "minItems": 15,
+      "maxItems": 15
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "anchor": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 4,
+              "maxItems": 4,
+              "additionalItems": false
+            }
+          },
+          "external": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "angular": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              "minItems": 3,
+              "maxItems": 3,
+              "additionalItems": false
+            }
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^UI /"
+            }
+          },
+          "via": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^UI /"
+            }
+          },
+          "http": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(GET|POST) /"
+            }
+          },
+          "owner": {
+            "enum": [
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "P06",
+              "P07",
+              "P08",
+              "P09",
+              "P10",
+              "P11",
+              "P12",
+              "P13",
+              "P14",
+              "P15",
+              "P16",
+              "P17",
+              "P18",
+              "P19",
+              "P20",
+              "P21",
+              "P22",
+              "P23",
+              "P24",
+              "core",
+              "shared",
+              "design-system",
+              "shell",
+              "public",
+              "demo",
+              "dev",
+              "ops",
+              "review"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "enum": [
+              "KEEP",
+              "MOVE",
+              "MERGE",
+              "REFACTOR",
+              "EXTRACT",
+              "CREATE",
+              "DEPRECATE",
+              "REMOVE",
+              "REVIEW"
+            ]
+          },
+          "confidence": {
+            "enum": ["forte", "moyenne", "faible"]
+          },
+          "risk": {
+            "enum": ["P0", "P1", "P2"]
+          },
+          "lot": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "status": {
+            "enum": ["test", "index", "source", "simulation", "retiré (410)"]
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          },
+          "journeys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^J(0[1-9]|1[0-5])$"
+            }
+          },
+          "access": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "owner",
+                "reader",
+                "operator",
+                "auth",
+                "public",
+                "dev",
+                "suivi",
+                "signature"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "kind",
+          "owner",
+          "basis",
+          "action",
+          "confidence",
+          "risk",
+          "lot",
+          "status"
+        ]
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "enum": [
+              "DEPENDS_ON",
+              "CALLS",
+              "EXPOSES",
+              "IMPLEMENTS",
+              "PROTECTS",
+              "MIGRATES_TO",
+              "CONSUMES",
+              "TESTS",
+              "OWNS",
+              "DUPLICATES",
+              "PRESERVES",
+              "REPLACES"
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "minItems": 5,
+        "maxItems": 5,
+        "additionalItems": false
+      }
+    },
+    "css": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "minItems": 4,
+        "maxItems": 4,
+        "additionalItems": false
+      }
+    },
+    "translations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fr": {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          "en": {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          "common": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "frOnly": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "enOnly": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["fr", "en", "common", "frOnly", "enOnly"]
+      }
+    },
+    "query": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "minItems": 4,
+        "maxItems": 4,
+        "additionalItems": false
+      }
+    },
+    "cycles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "static": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          }
+        },
+        "includingTypesAndLazy": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^F[0-9a-f]{10}$"
+            }
+          }
+        }
+      },
+      "required": ["static", "includingTypesAndLazy"]
+    },
+    "unreferenced": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^F[0-9a-f]{10}$"
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": [
+          {
+            "type": "string",
+            "pattern": "^F[0-9a-f]{10}$"
+          },
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "string",
+            "minLength": 1
+          }
+        ],
+        "minItems": 3,
+        "maxItems": 3,
+        "additionalItems": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "sha",
+    "date",
+    "coverage",
+    "actions",
+    "targets",
+    "routes",
+    "endpoints",
+    "commands",
+    "journeys",
+    "files",
+    "edges",
+    "css",
+    "translations",
+    "query",
+    "cycles",
+    "unreferenced",
+    "unresolved"
+  ]
+}
