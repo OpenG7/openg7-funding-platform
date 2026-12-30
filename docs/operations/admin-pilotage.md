@@ -1,6 +1,6 @@
 # Poste de pilotage administratif
 
-Dans **Pilotage**, ouvrir la **Console de décision**. Les trois vues partagent
+Dans **Intelligence**, ouvrir la **Console de décision**. Les trois vues partagent
 le même titre et la même entrée de menu, sous le sous-titre « Système de
 pilotage industriel intelligent ».
 
@@ -63,9 +63,16 @@ le parcours spécialisé. Les raccourcis du pilotage sont neutralisés lorsque
 le focus est dans la navigation globale, le sélecteur de vue ou la recherche.
 Relâcher la manette avant de reprendre une décision.
 
-Dans le menu **Pilotage**, la **Vue d’ensemble** présente les indicateurs.
+Dans le menu **Intelligence**, la **Vue d’ensemble** présente les indicateurs.
 La **Salle des moteurs intelligents** donne accès aux turbines.
 L’**Assistant** charge la file, la conversation et le résumé financier à la demande.
+**Transparence** ouvre le bilan financier administratif.
+
+**Registres et opérations** réunit les commandites, leur qualité, les contributions,
+les factures, les dépenses, les publications et les courriels. **Sécurité et
+gouvernance** donne accès à l’audit, aux accès et sessions et à la configuration
+selon les droits du compte. Les sous-vues conservent leur adresse. Par exemple,
+un lien vers le calendrier garde **Publications** sélectionné dans le menu.
 
 Le badge de la **Console de décision** compte les interventions hors mentions informatives.
 Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
@@ -132,11 +139,17 @@ une incertitude de livraison y conserve son lien exact, sans relance proposée.
 
 ## Apparence et concentration
 
-**Apparence** propose OpenG7 Premium Light (perle, bleu marine et or, par défaut), Nuit OpenG7
-et Graphite, ainsi que les densités Confort et Compact. Les choix enregistrés sont
-conservés. La palette couvre le cadre de navigation et le
-contenu de toutes les pages utilisant le layout admin partagé. Elle est conservée
-après un changement de page ou un rechargement. La densité reste propre au pilotage.
+Le bouton **Apparence** (icône de palette, près du choix de langue) ouvre les
+préférences sans quitter le dossier. Dans la Console de décision, il rejoint
+le panneau de l’espace de suivi et conserve les commandes de la manette.
+La touche Échap ramène le focus au bouton d’ouverture. La Salle des moteurs
+intelligents garde sa palette immersive et masque ce raccourci.
+
+Les trois aperçus permettent de choisir OpenG7 Premium Light (perle, bleu marine
+et or, par défaut), Nuit OpenG7 ou Graphite. La palette s’applique au cadre et au
+contenu des pages qui partagent la présentation admin. Elle est conservée après
+un changement de page ou un rechargement. Les densités Confort et Compact
+s’appliquent uniquement au pilotage.
 **Suivre le thème du système** alterne entre Premium Light et Nuit OpenG7 selon
 la préférence de l'appareil, y compris lorsqu'elle change hors du pilotage.
 

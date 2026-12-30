@@ -160,7 +160,8 @@
 }
 .topbar {
   @apply tw:items-center;
-  background: var(--admin-panel);
+  background: var(--admin-shell-rule) left top / 100% 2px no-repeat
+    var(--admin-panel);
   border-bottom: 1px solid var(--admin-border);
   box-shadow: var(--admin-shadow);
   @apply tw:flex tw:flex-wrap tw:gap-4 tw:justify-between tw:min-h-16;
@@ -168,6 +169,7 @@
 }
 .topbar openg7-admin-global-search {
   @apply tw:flex-1 tw:max-w-2xl tw:min-w-0;
+  min-inline-size: min(100%, 12rem);
 }
 .navigation-toggle {
   flex: 0 0 auto;
@@ -181,6 +183,18 @@
 .guide-button {
   white-space: normal;
   text-align: center;
+}
+.appearance-button openg7-admin-icon {
+  color: var(--admin-accent);
+}
+@media (max-width: 1440px) {
+  .appearance-button {
+    padding-inline: 0;
+    min-width: 2.75rem;
+  }
+  .appearance-button span {
+    display: none;
+  }
 }
 .identity {
   @apply tw:items-center;
@@ -199,9 +213,9 @@ main:focus {
   outline: none;
 }
 .skip-link {
-  background: var(--og7-admin-primary, var(--admin-gold));
+  background: var(--admin-primary);
   @apply tw:rounded-admin-sm;
-  color: var(--og7-admin-on-primary, #182033);
+  color: var(--admin-on-primary);
   @apply tw:left-4;
   padding: 0.8rem 1rem;
   @apply tw:fixed tw:top-4;
@@ -256,8 +270,9 @@ main:focus {
   .tools {
     @apply tw:w-full tw:justify-between;
   }
-  .guide-button {
-    flex-basis: 100%;
+  .guide-button,
+  .tools > a {
+    flex-grow: 1;
   }
 }
 
@@ -307,9 +322,6 @@ main:focus {
   }
   .pilotage-layout .tools {
     gap: 0.4rem;
-  }
-  .pilotage-layout .guide-button {
-    flex: 1 1 auto;
   }
   .pilotage-layout .tools .admin-button {
     font-size: 0.75rem;

@@ -1,7 +1,8 @@
 /* OpenG7 Premium Light v1; `mineral` remains the persisted light-theme ID. */
 openg7-admin-layout,
 openg7-admin-pilotage-page,
-openg7-admin-login-page {
+openg7-admin-login-page,
+openg7-pilot-appearance [data-theme='mineral'] {
   --og7-admin-bg: #f5f7fb;
   --og7-admin-sidebar: #f7f9fc;
   --og7-admin-panel: #ffffff;
@@ -27,6 +28,7 @@ openg7-admin-login-page {
   --og7-admin-color-scheme: light;
   color-scheme: var(--og7-admin-color-scheme);
 }
+openg7-pilot-appearance [data-theme='night'],
 html[data-og7-pilot-theme='night']
   :is(
     openg7-admin-layout,
@@ -58,6 +60,7 @@ html[data-og7-pilot-theme='night']
   --og7-admin-color-scheme: dark;
   color-scheme: var(--og7-admin-color-scheme);
 }
+openg7-pilot-appearance [data-theme='graphite'],
 html[data-og7-pilot-theme='graphite']
   :is(
     openg7-admin-layout,

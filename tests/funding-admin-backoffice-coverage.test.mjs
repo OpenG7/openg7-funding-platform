@@ -75,7 +75,7 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
   const invoicesPage = readAdminAccountingSource('invoices');
   const emailQueuePage = readAdminOperationsSource('email-queue');
   const adminNav = read(
-    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts'
+    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-navigation.ts'
   );
   const siteMusic = read(
     'apps/funding-web/src/app/features/funding/services/site-music.service.ts'

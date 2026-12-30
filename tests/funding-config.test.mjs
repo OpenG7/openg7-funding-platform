@@ -2709,7 +2709,7 @@ test('Admin email queue page lists failed messages and retries them manually', (
     'utf8'
   );
   const nav = fs.readFileSync(
-    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts',
+    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-navigation.ts',
     'utf8'
   );
   const service = readFundingAdminSource();
@@ -2784,7 +2784,7 @@ test('Admin sponsorship invoices can be listed and resent from the back-office',
     'utf8'
   );
   const nav = fs.readFileSync(
-    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts',
+    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-navigation.ts',
     'utf8'
   );
   const service = readFundingAdminSource();
@@ -2977,7 +2977,7 @@ test('Admin setup page wraps Stripe and email configuration in a custom tour', (
   const page = readAdminOperationsSource('setup');
   const service = readFundingAdminSource();
   const nav = fs.readFileSync(
-    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts',
+    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-navigation.ts',
     'utf8'
   );
   const api = readFundingApiSource();

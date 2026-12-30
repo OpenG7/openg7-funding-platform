@@ -112,6 +112,14 @@ et par leurs liens historiques. Le menu ne répète plus ces entrées.
 
 ## Navigation cible
 
+La [navigation en trois groupes](../operations/admin-pilotage.md) remplace le
+découpage initial ci-dessous. Elle conserve les accès directs aux outils
+spécialisés tant que leurs fonctions restent distinctes. La Console regroupe
+toujours Décider, À traiter et Prestations. Preflight reste accessible dans la
+Salle des moteurs. Les regroupements ne modifient aucun droit.
+
+### Découpage initial du 27 décembre
+
 - **Pilotage** — Vue d’ensemble, Console de décision, Salle des moteurs intelligents.
 - **Opérations** — Contributions, Commanditaires, Qualité des commandites, Registre des publications.
 - **Finances** — Factures, Dépenses et allocations, Transparence.

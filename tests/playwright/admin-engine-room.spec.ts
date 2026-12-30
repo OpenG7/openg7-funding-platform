@@ -6134,6 +6134,9 @@ test('immersive mobile shell keeps global tools and language accessible without 
   await expect(tools).toHaveAttribute('aria-expanded', 'false');
   await tools.click();
   await expect(tools).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-og7="admin-shell-appearance"]')).toHaveCount(
+    0
+  );
   await page
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();

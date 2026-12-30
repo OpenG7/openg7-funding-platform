@@ -1,0 +1,153 @@
+import type en from '../../../../../assets/i18n/admin-base.en.json';
+import type fr from '../../../../../assets/i18n/admin-base.fr-CA.json';
+import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
+import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
+import { queuePath } from '../../models/admin-work-queue-navigation.js';
+import type { AdminIconName } from '../admin-ui/admin-icon.component.js';
+
+type NavLabel = keyof typeof fr.admin.nav & keyof typeof en.admin.nav;
+type AdminPath = '/admin/fundraiser' | `/admin/fundraiser/${string}`;
+export type NavigationBadge =
+  'attention' | 'sponsors' | 'invoices' | 'publications' | 'email';
+export type NavigationVisibility =
+  'session' | 'ownerActions' | 'identifiedOwner';
+
+interface AdminNavigationLink {
+  readonly key: NavLabel | 'engineRoom' | 'sponsorsQuality' | 'access';
+  readonly url: AdminPath;
+  readonly icon: AdminIconName;
+  readonly labelKey?:
+    | 'admin.engineRoom.title'
+    | 'admin.sponsorsQuality.nav'
+    | 'admin.access.title';
+  readonly workspacePaths?: readonly AdminPath[];
+  readonly includeChildren?: boolean;
+  readonly badgeKey?: NavigationBadge;
+  readonly visibility: NavigationVisibility;
+}
+
+interface AdminNavigationGroup {
+  readonly key: NavLabel;
+  readonly links: readonly AdminNavigationLink[];
+}
+
+// Presentation only. Session restoration, route guards and server policies stay with their owners.
+// Keep direct entries for historical tools until the destination covers all of their actions.
+export const adminNavigation: readonly AdminNavigationGroup[] = [
+  {
+    key: 'intelligence',
+    links: [
+      {
+        key: 'dashboard',
+        url: '/admin/fundraiser',
+        icon: 'dashboard',
+        visibility: 'session'
+      },
+      {
+        key: 'assistant',
+        url: '/admin/fundraiser/assistant',
+        icon: 'assistant',
+        visibility: 'session'
+      },
+      {
+        key: 'engineRoom',
+        labelKey: 'admin.engineRoom.title',
+        url: '/admin/fundraiser/engine-room',
+        workspacePaths: [preflightWorkspacePath],
+        icon: 'shuffle',
+        visibility: 'session'
+      },
+      {
+        key: 'pilotage',
+        url: '/admin/fundraiser/pilotage',
+        workspacePaths: [queuePath, campaignsPath],
+        icon: 'check',
+        badgeKey: 'attention',
+        visibility: 'session'
+      },
+      {
+        key: 'transparency',
+        url: '/admin/fundraiser/transparency',
+        icon: 'transparency',
+        visibility: 'session'
+      }
+    ]
+  },
+  {
+    key: 'registers',
+    links: [
+      {
+        key: 'sponsors',
+        url: '/admin/fundraiser/sponsors',
+        icon: 'sponsors',
+        badgeKey: 'sponsors',
+        visibility: 'session'
+      },
+      {
+        key: 'sponsorsQuality',
+        labelKey: 'admin.sponsorsQuality.nav',
+        url: '/admin/fundraiser/sponsors/quality',
+        icon: 'tag',
+        visibility: 'ownerActions'
+      },
+      {
+        key: 'contributions',
+        url: '/admin/fundraiser/contributions',
+        icon: 'contributions',
+        visibility: 'session'
+      },
+      {
+        key: 'invoices',
+        url: '/admin/fundraiser/invoices',
+        icon: 'invoices',
+        badgeKey: 'invoices',
+        visibility: 'session'
+      },
+      {
+        key: 'expenses',
+        url: '/admin/fundraiser/expenses',
+        icon: 'expenses',
+        visibility: 'session'
+      },
+      {
+        key: 'publications',
+        url: '/admin/fundraiser/publications',
+        icon: 'publications',
+        includeChildren: true,
+        badgeKey: 'publications',
+        visibility: 'session'
+      },
+      {
+        key: 'email',
+        url: '/admin/fundraiser/email-queue',
+        icon: 'email',
+        badgeKey: 'email',
+        visibility: 'session'
+      }
+    ]
+  },
+  {
+    key: 'governance',
+    links: [
+      {
+        key: 'audit',
+        url: '/admin/fundraiser/audit',
+        icon: 'clock',
+        visibility: 'session'
+      },
+      {
+        key: 'access',
+        labelKey: 'admin.access.title',
+        url: '/admin/fundraiser/access',
+        icon: 'shieldCheck',
+        visibility: 'identifiedOwner'
+      },
+      {
+        key: 'settings',
+        url: '/admin/fundraiser/setup',
+        icon: 'settings',
+        visibility: 'ownerActions'
+      }
+    ]
+  }
+];

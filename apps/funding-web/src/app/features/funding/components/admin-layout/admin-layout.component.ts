@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   TemplateRef,
   viewChild
@@ -22,7 +23,9 @@ import { PilotAppearanceService } from '../../services/pilot-appearance.service.
 import { AdminNavComponent } from '../admin-nav/admin-nav.component.js';
 import { AdminGuidanceComponent } from '../admin-guidance/admin-guidance.component.js';
 import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.component.js';
+import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import { PilotAppearanceComponent } from '../admin-ui/pilot-appearance.component.js';
 import { AdminInspectorComponent } from '../admin-inspector/admin-inspector.component.js';
 import { AdminConfirmationComponent } from '../admin-ui/admin-confirmation.component.js';
 import { ContributionActivityComponent } from '../contribution-activity/contribution-activity.component.js';
@@ -44,7 +47,9 @@ import {
     TranslatePipe,
     AdminNavComponent,
     AdminGuidanceComponent,
+    AdminDrawerComponent,
     AdminIconComponent,
+    PilotAppearanceComponent,
     AdminGlobalSearchComponent,
     AdminInspectorComponent,
     AdminConfirmationComponent,
@@ -147,6 +152,27 @@ import {
                 'admin.nav.assistant' | translate
               }}
             </a>
+            @if (!immersive()) {
+              <button
+                #appearanceButton
+                class="admin-button appearance-button"
+                type="button"
+                data-og7="admin-shell-appearance"
+                aria-haspopup="dialog"
+                [disabled]="appearanceDisabled()"
+                [attr.aria-label]="'admin.pilotage.appearance' | translate"
+                [title]="
+                  ('admin.pilotage.appearance' | translate) +
+                  ' · ' +
+                  ('admin.appearance.themes.' + appearance.resolved()
+                    | translate)
+                "
+                (click)="showAppearance()"
+              >
+                <openg7-admin-icon name="palette" />
+                <span>{{ 'admin.pilotage.appearance' | translate }}</span>
+              </button>
+            }
             <button
               class="admin-button"
               type="button"
@@ -208,6 +234,25 @@ import {
         ></aside>
       }
     </div>
+    @if (!immersive() && !pilotage()) {
+      <openg7-admin-drawer
+        [opened]="appearanceOpen()"
+        icon="palette"
+        [title]="'admin.pilotage.appearance' | translate"
+        [closeLabel]="'admin.pilotage.close' | translate"
+        [restoreFocusTo]="appearanceButton()?.nativeElement ?? null"
+        (closed)="appearanceOpen.set(false)"
+      >
+        @if (appearanceOpen()) {
+          <openg7-pilot-appearance
+            [settings]="appearance.settings()"
+            [resolved]="appearance.resolved()"
+            [storageUnavailable]="appearance.storageUnavailable()"
+            (changed)="appearance.update($event)"
+          />
+        }
+      </openg7-admin-drawer>
+    }
   `,
   styleUrls: [
     '../../../../../styles/admin-fonts.css',
@@ -221,6 +266,11 @@ export class AdminLayoutComponent {
   readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly sponsorshipId = input<string>();
   readonly pilotage = input(false);
+  readonly appearanceDisabled = input(false);
+  readonly appearanceRequested = output<void>();
+  readonly appearanceOpen = signal(false);
+  readonly appearanceButton =
+    viewChild<ElementRef<HTMLButtonElement>>('appearanceButton');
   readonly immersive = input(false);
   readonly immersiveToolsOpen = signal(false);
   readonly concentrated = input(false);
@@ -250,6 +300,12 @@ export class AdminLayoutComponent {
     const id = this.sponsorshipId();
     return id ? new AssistantDossierNavigation(id, 'shell') : undefined;
   });
+
+  showAppearance(): void {
+    // The control desk owns its panel stack, pending decisions and controller focus.
+    if (this.pilotage()) this.appearanceRequested.emit();
+    else this.appearanceOpen.set(true);
+  }
 
   assistantQueryParams(): { sponsorshipId?: string; returnTo?: string } {
     return assistantDossierQuery(

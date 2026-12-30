@@ -14,29 +14,17 @@ import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
-import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
-import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
-import { queuePath } from '../../models/admin-work-queue-navigation.js';
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminSponsorsQualityI18nService } from '../../services/admin-sponsors-quality-i18n.service.js';
 import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.component.js';
-import {
-  AdminIconComponent,
-  type AdminIconName
-} from '../admin-ui/admin-icon.component.js';
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
-interface AdminNavigationGroup {
-  readonly key: string;
-  readonly links: readonly {
-    readonly key: string;
-    readonly url: string;
-    readonly icon: AdminIconName;
-    readonly ownerOnly?: boolean;
-    readonly labelKey?: string;
-    readonly workspacePaths?: readonly string[];
-  }[];
-}
+import {
+  adminNavigation,
+  type NavigationBadge,
+  type NavigationVisibility
+} from './admin-navigation.js';
 
 @Component({
   selector: 'openg7-admin-nav',
@@ -114,8 +102,8 @@ interface AdminNavigationGroup {
                 {{ 'admin.nav.' + group.key | translate }}
               </h2>
               @for (link of group.links; track link.url) {
-                @if (!link.ownerOnly || canOwn()) {
-                  @let active = link.active() || link.workspaceActive();
+                @if (visible(link.visibility)) {
+                  @let active = link.active();
                   @let count = badge(link.badgeKey);
                   <a
                     [routerLink]="link.url"
@@ -168,11 +156,6 @@ interface AdminNavigationGroup {
               {{ identity.displayName }} ·
               {{ 'admin.access.roles.' + identity.role | translate }}
             </p>
-            @if (identity.role === 'owner') {
-              <a routerLink="/admin/fundraiser/access">{{
-                'admin.access.title' | translate
-              }}</a>
-            }
             @if (identity.role === 'reader') {
               <p role="status">{{ 'admin.access.readOnly' | translate }}</p>
             }
@@ -208,7 +191,6 @@ export class AdminNavComponent implements OnInit {
   readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
-  readonly canOwn = this.admin.canUseOwnerActions;
   readonly logoutFailed = signal(false);
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
@@ -241,7 +223,20 @@ export class AdminNavComponent implements OnInit {
     )
       void this.admin.refreshWorkQueue();
   }
-  badge(key: string): number {
+
+  visible(visibility: NavigationVisibility): boolean {
+    switch (visibility) {
+      case 'session':
+        return true;
+      case 'ownerActions':
+        return this.admin.canUseOwnerActions();
+      case 'identifiedOwner':
+        return this.admin.identity()?.role === 'owner';
+    }
+  }
+
+  badge(key: NavigationBadge | undefined): number {
+    if (!key) return 0;
     const pilotage = this.pilotageCounts();
     const counts =
       pilotage === undefined ? this.admin.workQueue()?.actionCounts : pilotage;
@@ -274,117 +269,24 @@ export class AdminNavComponent implements OnInit {
       );
     return 0;
   }
-  private readonly groups: readonly AdminNavigationGroup[] = [
-    {
-      key: 'steering',
-      links: [
-        { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
-        {
-          key: 'pilotage',
-          url: '/admin/fundraiser/pilotage',
-          workspacePaths: [queuePath, campaignsPath],
-          icon: 'check'
-        },
-        {
-          key: 'engineRoom',
-          labelKey: 'admin.engineRoom.title',
-          url: '/admin/fundraiser/engine-room',
-          workspacePaths: [preflightWorkspacePath],
-          icon: 'settings'
-        },
-        {
-          key: 'assistant',
-          url: '/admin/fundraiser/assistant',
-          icon: 'assistant'
-        }
-      ]
-    },
-    {
-      key: 'operations',
-      links: [
-        {
-          key: 'contributions',
-          url: '/admin/fundraiser/contributions',
-          icon: 'contributions'
-        },
-        {
-          key: 'sponsors',
-          url: '/admin/fundraiser/sponsors',
-          icon: 'sponsors'
-        },
-        {
-          key: 'sponsorsQuality',
-          url: '/admin/fundraiser/sponsors/quality',
-          icon: 'audit',
-          ownerOnly: true,
-          labelKey: 'admin.sponsorsQuality.nav'
-        },
-        {
-          key: 'publications',
-          url: '/admin/fundraiser/publications',
-          icon: 'publications'
-        }
-      ]
-    },
-    {
-      key: 'finance',
-      links: [
-        {
-          key: 'invoices',
-          url: '/admin/fundraiser/invoices',
-          icon: 'invoices'
-        },
-        {
-          key: 'expenses',
-          url: '/admin/fundraiser/expenses',
-          icon: 'expenses'
-        },
-        {
-          key: 'transparency',
-          url: '/admin/fundraiser/transparency',
-          icon: 'transparency'
-        }
-      ]
-    },
-    {
-      key: 'system',
-      links: [
-        { key: 'email', url: '/admin/fundraiser/email-queue', icon: 'email' },
-        { key: 'audit', url: '/admin/fundraiser/audit', icon: 'audit' },
-        {
-          key: 'settings',
-          url: '/admin/fundraiser/setup',
-          icon: 'settings',
-          ownerOnly: true
-        }
-      ]
-    }
-  ];
 
-  readonly navigation = this.groups.map((group) => ({
+  readonly navigation = adminNavigation.map((group) => ({
     key: group.key,
-    links: group.links.map((link) => ({
-      ...link,
-      badgeKey: link.key === 'pilotage' ? 'attention' : link.key,
-      workspaceActive: this.workspaceActive(link.workspacePaths),
-      active: isActive(link.url, this.router, {
-        paths:
-          link.key === 'dashboard' || link.key === 'sponsors'
-            ? 'exact'
-            : 'subset',
-        queryParams: 'ignored',
-        fragment: 'ignored',
-        matrixParams: 'ignored'
-      })
-    }))
+    links: group.links.map((link) => {
+      const matches = [link.url, ...(link.workspacePaths ?? [])].map((path) =>
+        isActive(path, this.router, {
+          paths: link.includeChildren && path === link.url ? 'subset' : 'exact',
+          queryParams: 'ignored',
+          fragment: 'ignored',
+          matrixParams: 'ignored'
+        })
+      );
+      return {
+        ...link,
+        active: computed(() => matches.some((match) => match()))
+      };
+    })
   }));
-
-  private workspaceActive(paths: readonly string[] = []) {
-    const matches = paths.map((path) =>
-      isActive(path, this.router, { paths: 'exact', queryParams: 'ignored' })
-    );
-    return computed(() => matches.some((active) => active()));
-  }
 
   closeMenu(toggle: HTMLButtonElement): void {
     if (this.collapsible() && this.expanded()) {

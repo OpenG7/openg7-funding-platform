@@ -9,6 +9,15 @@
   --admin-muted: var(--og7-admin-muted, #52627b);
   --admin-gold: var(--og7-admin-gold, #946500);
   --admin-focus: var(--og7-admin-focus, #356a9f);
+  --admin-focus-width: 3px;
+  --admin-primary: var(--og7-admin-primary, #edca72);
+  --admin-on-primary: var(--og7-admin-on-primary, #25220f);
+  --admin-shell-rule: linear-gradient(
+    90deg,
+    var(--admin-primary),
+    var(--admin-accent) 55%,
+    transparent
+  );
   --admin-accent: var(--og7-admin-accent, #365d88);
   --admin-selected: var(--og7-admin-selected, #edf3fa);
   --admin-success: var(--og7-admin-success, #236342);

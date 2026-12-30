@@ -19,7 +19,7 @@ const assertIncludesAll = (source, values, label) => {
 test('the assistant is wired into the Angular admin shell', () => {
   const routes = read('apps/funding-web/src/app/admin.routes.ts');
   const nav = read(
-    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-nav.component.ts'
+    'apps/funding-web/src/app/features/funding/components/admin-nav/admin-navigation.ts'
   );
   const service = [
     'funding-admin.service.ts',
