@@ -284,7 +284,10 @@ for (const [language, width, title] of [
       .click();
     const form = page.locator('openg7-admin-access-editor form');
     const name = form.locator('input[name="name"]');
-    await name.fill('Synthetic unsaved draft');
+    await expect(name).toHaveValue('Operator fixture');
+    const draftName = 'Synthetic unsaved draft';
+    await name.fill(draftName);
+    await expect(name).toHaveValue(draftName);
     const reads = state.reads;
     const trigger = page.locator('[data-og7="admin-shell-appearance"]');
     if (width === 390) {
@@ -313,7 +316,7 @@ for (const [language, width, title] of [
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
-    await expect(name).toHaveValue('Synthetic unsaved draft');
+    await expect(name).toHaveValue(draftName);
     await expect(form.locator('input[name="confirmed"]')).not.toBeChecked();
     expect(state.reads).toBe(reads);
     expect(state.changes).toEqual([]);
