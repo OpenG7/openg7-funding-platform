@@ -591,6 +591,9 @@
       "entryCountOne": "{{count}} entrée",
       "entryCount": "{{count}} entrées",
       "searchPlaceholder": "Rechercher dans le journal…",
+      "searchScope": "La recherche porte sur les 100 dernières entrées au maximum. Vous pouvez aussi coller un identifiant de corrélation.",
+      "exactScope": "La recherche porte uniquement sur l’entrée demandée.",
+      "correlation": "Identifiant de corrélation",
       "context": "Acteur et entité",
       "emptyTitle": "Aucune entrée trouvée",
       "noResults": "Essayez une autre action, un acteur ou une référence.",
@@ -1102,7 +1105,7 @@
         "duplicate_payments": "Plusieurs dossiers sont associés au même paiement. Celui-ci est compté une seule fois; les dossiers sont à rapprocher.",
         "undated_payments": "Des paiements confirmés sont sans date : les tendances concernées sont indisponibles."
       },
-      "systems": "État des systèmes",
+      "systems": "Contrôles des services",
       "stripe": {
         "connection": "Connexion à Stripe",
         "webhooks": "Activité des webhooks",
@@ -1783,6 +1786,40 @@
       "decide": "Décider",
       "services": "Prestations",
       "prepare": "Préparer"
+    },
+    "citadel": {
+      "title": "Citadelle · Sécurité et gouvernance",
+      "close": "Fermer la Citadelle",
+      "format": "Présentation des destinations",
+      "cards": "Cartes",
+      "list": "Liste",
+      "scope": "Accès disponibles pour cette session. Ouvrez une destination pour consulter ses données.",
+      "integrationLinks": "Accès directs aux intégrations",
+      "publicationLinks": "Destinations de publication",
+      "snapshot": "Rapport généré le",
+      "noObservations": "Aucun contrôle reçu. L’état des services est inconnu.",
+      "destinations": {
+        "audit": {
+          "name": "Journal d’audit",
+          "hint": "Retrouver une action, son auteur et l’élément concerné."
+        },
+        "integrations": {
+          "name": "Intégrations",
+          "hint": "Consulter les contrôles des services, l’accès OIDC et les destinations de publication."
+        },
+        "access": {
+          "name": "Accès et sessions",
+          "hint": "Gérer les comptes, les rôles et les sessions actives."
+        },
+        "configuration": {
+          "name": "Configuration",
+          "hint": "Vérifier les paramètres d’environnement et retrouver les sauvegardes."
+        },
+        "health": {
+          "name": "Santé du système",
+          "hint": "Examiner les observations datées des services et les événements Stripe."
+        }
+      }
     },
     "nav": {
       "attention": "À traiter",

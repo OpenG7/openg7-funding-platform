@@ -1,0 +1,95 @@
+@reference '../../../../../styles/tailwind.css';
+
+.citadel {
+  container-type: inline-size;
+  color: var(--admin-text);
+  overflow-wrap: anywhere;
+}
+.intro {
+  @apply tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:mb-4;
+}
+p,
+.hint {
+  @apply tw:text-admin-caption tw:text-admin-muted;
+  line-height: 1.5;
+}
+p {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+.switch {
+  @apply tw:flex tw:flex-wrap tw:gap-1 tw:rounded-admin-control tw:p-1;
+  background: var(--admin-subtle);
+}
+button {
+  @apply tw:min-h-admin-control tw:px-3 tw:rounded-admin-control tw:text-admin-caption;
+  color: inherit;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+button[aria-pressed='true'] {
+  background: var(--admin-panel);
+  color: var(--admin-accent);
+  border-color: var(--admin-control-border);
+  font-weight: 600;
+}
+nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.875rem 0.25rem;
+  border-top: 1px solid var(--admin-border);
+  color: inherit;
+  text-decoration: none;
+}
+.cards {
+  gap: 0.75rem;
+}
+.cards a {
+  @apply tw:rounded-admin-card tw:p-4;
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-border);
+}
+.icon,
+a > openg7-admin-icon {
+  color: var(--admin-accent);
+}
+.icon {
+  @apply tw:grid tw:place-items-center;
+}
+.cards .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--admin-selected);
+  border-radius: var(--admin-radius-control);
+}
+.hint {
+  grid-column: 2 / -1;
+}
+.cards .hint {
+  grid-column: 1 / -1;
+}
+:is(a, button):hover,
+.cards a:hover {
+  background: var(--admin-hover);
+  color: var(--admin-accent);
+}
+:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+@container (min-width: 32rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cards a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

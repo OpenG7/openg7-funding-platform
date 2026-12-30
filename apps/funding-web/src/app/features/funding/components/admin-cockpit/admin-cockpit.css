@@ -79,8 +79,19 @@ li a {
 li a > :first-child {
   @apply tw:min-w-0;
 }
-li a:hover {
+li a[href]:hover {
   color: var(--admin-accent);
+}
+.service {
+  width: 100%;
+}
+.service-title {
+  @apply tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2;
+}
+.service time,
+.notice time {
+  display: inline-block;
+  max-width: 100%;
 }
 li a:focus-visible {
   outline: 3px solid var(--admin-focus);

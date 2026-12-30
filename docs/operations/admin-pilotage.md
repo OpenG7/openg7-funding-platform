@@ -69,9 +69,10 @@ L’**Assistant** charge la file, la conversation et le résumé financier à la
 **Transparence** ouvre le bilan financier administratif.
 
 **Registres et opérations** réunit les commandites, leur qualité, les contributions,
-les factures, les dépenses, les publications et les courriels. **Sécurité et
-gouvernance** donne accès à l’audit, aux accès et sessions et à la configuration
-selon les droits du compte. Les sous-vues conservent leur adresse. Par exemple,
+les factures, les dépenses, les publications et les courriels. Le titre
+**Sécurité et gouvernance** ouvre la [Citadelle](admin-setup.md#citadelle).
+Ses cartes et sa liste montrent les mêmes destinations selon les droits du
+compte. Les liens directs du menu restent disponibles. Par exemple,
 un lien vers le calendrier garde **Publications** sélectionné dans le menu.
 
 Les compteurs avec un entonnoir appliquent un filtre au registre. Un second

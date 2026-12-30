@@ -385,7 +385,7 @@ class AdminSetupWorkspaceComponent implements OnInit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AdminLayoutComponent, AdminSetupWorkspaceComponent, TranslatePipe],
   template: `
-    <openg7-admin-layout>
+    <openg7-admin-layout [collapsibleTools]="true">
       @for (key of sessions(); track key) {
         @if (canOwn()) {
           <openg7-admin-setup-page />

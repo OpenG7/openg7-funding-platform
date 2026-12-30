@@ -31,18 +31,57 @@ interface AdminNavigationGroup {
   readonly links: readonly AdminNavigationLink[];
 }
 
+const dashboard = {
+  key: 'dashboard',
+  url: '/admin/fundraiser',
+  icon: 'dashboard',
+  visibility: 'session'
+} as const satisfies AdminNavigationLink;
+const audit = {
+  key: 'audit',
+  url: '/admin/fundraiser/audit',
+  icon: 'clock',
+  visibility: 'session'
+} as const satisfies AdminNavigationLink;
+const access = {
+  key: 'access',
+  labelKey: 'admin.access.title',
+  url: '/admin/fundraiser/access',
+  icon: 'shieldCheck',
+  visibility: 'identifiedOwner'
+} as const satisfies AdminNavigationLink;
+const settings = {
+  key: 'settings',
+  url: '/admin/fundraiser/setup',
+  icon: 'settings',
+  visibility: 'ownerActions'
+} as const satisfies AdminNavigationLink;
+
+export interface GovernanceDestination {
+  readonly id: keyof typeof fr.admin.citadel.destinations &
+    keyof typeof en.admin.citadel.destinations;
+  readonly entry: AdminNavigationLink;
+  readonly section?: 'readiness' | 'env';
+  readonly fragment?: 'systems';
+  readonly icon?: AdminIconName;
+}
+
+// The shortcuts inherit visibility and paths from the existing workspaces.
+export const governanceDestinations: readonly GovernanceDestination[] = [
+  { id: 'audit', entry: audit },
+  { id: 'integrations', entry: settings, section: 'readiness', icon: 'plug' },
+  { id: 'access', entry: access },
+  { id: 'configuration', entry: settings, section: 'env' },
+  { id: 'health', entry: dashboard, fragment: 'systems', icon: 'cloud' }
+];
+
 // Presentation only. Session restoration, route guards and server policies stay with their owners.
 // Keep direct entries for historical tools until the destination covers all of their actions.
 export const adminNavigation: readonly AdminNavigationGroup[] = [
   {
     key: 'intelligence',
     links: [
-      {
-        key: 'dashboard',
-        url: '/admin/fundraiser',
-        icon: 'dashboard',
-        visibility: 'session'
-      },
+      dashboard,
       {
         key: 'assistant',
         url: '/admin/fundraiser/assistant',
@@ -128,26 +167,6 @@ export const adminNavigation: readonly AdminNavigationGroup[] = [
   },
   {
     key: 'governance',
-    links: [
-      {
-        key: 'audit',
-        url: '/admin/fundraiser/audit',
-        icon: 'clock',
-        visibility: 'session'
-      },
-      {
-        key: 'access',
-        labelKey: 'admin.access.title',
-        url: '/admin/fundraiser/access',
-        icon: 'shieldCheck',
-        visibility: 'identifiedOwner'
-      },
-      {
-        key: 'settings',
-        url: '/admin/fundraiser/setup',
-        icon: 'settings',
-        visibility: 'ownerActions'
-      }
-    ]
+    links: [audit, access, settings]
   }
 ];

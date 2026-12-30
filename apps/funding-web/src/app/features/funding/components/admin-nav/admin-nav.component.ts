@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   input,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, isActive } from '@angular/router';
@@ -20,8 +24,10 @@ import { AdminSponsorsQualityI18nService } from '../../services/admin-sponsors-q
 import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
+import { AdminCitadelComponent } from './admin-citadel.component.js';
 import {
   adminNavigation,
+  governanceDestinations,
   type NavigationBadge,
   type NavigationVisibility
 } from './admin-navigation.js';
@@ -30,6 +36,7 @@ import {
   selector: 'openg7-admin-nav',
   standalone: true,
   imports: [
+    AdminCitadelComponent,
     RouterLink,
     TranslatePipe,
     AdminIconComponent,
@@ -99,7 +106,22 @@ import {
           @for (group of navigation; track group.key) {
             <section [attr.aria-labelledby]="'admin-group-' + group.key">
               <h2 [id]="'admin-group-' + group.key">
-                {{ 'admin.nav.' + group.key | translate }}
+                @if (group.key === 'governance') {
+                  <button
+                    type="button"
+                    class="citadel-trigger"
+                    #citadelTrigger
+                    data-og7="citadel-open"
+                    aria-haspopup="dialog"
+                    [title]="'admin.citadel.title' | translate"
+                    (click)="citadelSession.set(admin.identityKey())"
+                  >
+                    {{ 'admin.nav.governance' | translate }}
+                    <openg7-admin-icon name="grid" />
+                  </button>
+                } @else {
+                  {{ 'admin.nav.' + group.key | translate }}
+                }
               </h2>
               @for (link of group.links; track link.url) {
                 @if (visible(link.visibility)) {
@@ -180,6 +202,15 @@ import {
         </footer>
       </div>
     </aside>
+    @if (
+      citadelSession() !== null && citadelSession() === admin.identityKey()
+    ) {
+      <openg7-admin-citadel
+        [destinations]="citadelLinks()"
+        (closed)="closeCitadel()"
+        (navigated)="citadelSession.set(null); closeMenu(toggle)"
+      />
+    }
   `,
   styleUrls: [
     '../admin-ui/admin-theme.css',
@@ -205,6 +236,19 @@ export class AdminNavComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   readonly collapsible = input(false);
   readonly expanded = signal(false);
+  readonly citadelSession = signal<string | null>(null);
+  private readonly injector = inject(Injector);
+  private readonly citadelTrigger =
+    viewChild<ElementRef<HTMLButtonElement>>('citadelTrigger');
+  closeCitadel(): void {
+    this.citadelSession.set(null);
+    afterNextRender(() => this.citadelTrigger()?.nativeElement.focus(), {
+      injector: this.injector
+    });
+  }
+  readonly citadelLinks = computed(() =>
+    governanceDestinations.filter(({ entry }) => this.visible(entry.visibility))
+  );
   private readonly queueRefresh = inject(AdminWorkQueueRefreshService);
   private readonly destroy = inject(DestroyRef);
   ngOnInit(): void {

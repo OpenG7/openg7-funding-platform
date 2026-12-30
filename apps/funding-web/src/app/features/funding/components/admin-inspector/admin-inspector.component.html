@@ -70,6 +70,16 @@
                   {{ 'admin.inspector.fields.actor' | translate }} :
                   {{ entry.actor }}
                 </p>
+                @if (context.kind === 'audit') {
+                  @if (auditCorrelation(entry); as correlation) {
+                    <p class="history-actor">
+                      {{ 'admin.audit.correlation' | translate }}
+                      <code data-og7="audit-correlation">{{
+                        correlation
+                      }}</code>
+                    </p>
+                  }
+                }
               </li>
             }
           </ol>

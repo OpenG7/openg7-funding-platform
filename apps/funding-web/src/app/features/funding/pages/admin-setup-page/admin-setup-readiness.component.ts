@@ -5,6 +5,7 @@ import {
   output
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { RouterLink } from '@angular/router';
 import type { AdminCockpitSystems, CockpitSystem } from '@openg7/funding-core';
 
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
@@ -17,6 +18,7 @@ import { AdminCockpitStatusComponent } from '../../components/admin-cockpit/admi
   selector: 'openg7-admin-setup-readiness',
   standalone: true,
   imports: [
+    RouterLink,
     TranslatePipe,
     AdminIconComponent,
     AdminSystemCardsComponent,
@@ -32,6 +34,13 @@ import { AdminCockpitStatusComponent } from '../../components/admin-cockpit/admi
   ]
 })
 export class AdminSetupReadinessComponent {
+  readonly configurationTargets = [
+    'stripe',
+    'email',
+    'storage',
+    'database',
+    'identity'
+  ] as const;
   readonly snapshot = input<AdminCockpitSystems | null>(null);
   readonly state = input.required<CockpitBlockState>();
   readonly stale = input(false);

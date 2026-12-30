@@ -591,6 +591,9 @@
       "entryCountOne": "{{count}} entry",
       "entryCount": "{{count}} entries",
       "searchPlaceholder": "Search the journal…",
+      "searchScope": "Search covers up to the 100 most recent entries. You can also paste a correlation ID.",
+      "exactScope": "Search covers only the requested entry.",
+      "correlation": "Correlation ID",
       "context": "Actor and entity",
       "emptyTitle": "No entries found",
       "noResults": "Try another action, actor or reference.",
@@ -1102,7 +1105,7 @@
         "duplicate_payments": "Several dossiers reference the same payment. It is counted once; the dossiers require reconciliation.",
         "undated_payments": "Some confirmed payments have no date: affected trends are unavailable."
       },
-      "systems": "System status",
+      "systems": "Service checks",
       "stripe": {
         "connection": "Stripe connection",
         "webhooks": "Webhook activity",
@@ -1783,6 +1786,40 @@
       "decide": "Decide",
       "services": "Services",
       "prepare": "Prepare"
+    },
+    "citadel": {
+      "title": "Citadel · Security and governance",
+      "close": "Close the Citadel",
+      "format": "Destination layout",
+      "cards": "Cards",
+      "list": "List",
+      "scope": "Destinations available in this session. Open one to view its data.",
+      "integrationLinks": "Integration shortcuts",
+      "publicationLinks": "Publication destinations",
+      "snapshot": "Report generated on",
+      "noObservations": "No checks were returned. Service health is unknown.",
+      "destinations": {
+        "audit": {
+          "name": "Audit log",
+          "hint": "Find an action, who performed it and the affected record."
+        },
+        "integrations": {
+          "name": "Integrations",
+          "hint": "Review service checks, OIDC access and publication destinations."
+        },
+        "access": {
+          "name": "Access and sessions",
+          "hint": "Manage accounts, roles and active sessions."
+        },
+        "configuration": {
+          "name": "Configuration",
+          "hint": "Check environment settings and locate backups."
+        },
+        "health": {
+          "name": "System health",
+          "hint": "Review dated service observations and Stripe events."
+        }
+      }
     },
     "nav": {
       "attention": "Needs attention",

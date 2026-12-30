@@ -47,7 +47,7 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 
 ## Lot 8 — Revue finale de la charge cognitive
 
-Constats du lot 4, le 30 décembre 2026. Les niveaux indiquent le risque observé
+Constats des lots 4 et 5, le 30 décembre 2026. Les niveaux indiquent le risque observé
 avant les ajustements. Compléter cette liste au fil des lots puis reprendre chaque
 parcours sur téléphone et ordinateur, en français et en anglais, après le lot 7.
 
@@ -56,6 +56,7 @@ parcours sur téléphone et ordinateur, en français et en anglais, après le lo
 - [ ] **Salle des moteurs — élevée.** Les destinations se trouvaient à environ 2 400 px du haut sur téléphone. Vérifier qu’on atteint directement la bonne destination et qu’on identifie son mode réel ou simulé avant toute action.
 - [ ] **Décider — modérée.** Le mot « Approuver » se coupait sur téléphone. Vérifier la lisibilité des commandes et la portée de la confirmation sur un dossier avec plusieurs photos.
 - [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot sous le premier écran. Vérifier qu’on repère le prochain lot et qu’on distingue la file active du registre partiel des lots publiés ou annulés.
+- [ ] **Configuration et état du système — élevée (lot 5).** À 390 px, deux boutons « Guide » et six raccourcis précédaient le premier diagnostic. Le guide général est désormais dans « Outils » sur mobile. Vérifier qu’on trouve rapidement le contrôle en cause et qu’on distingue un service configuré d’un service vérifié.
 
 Pour chaque point, noter la difficulté restante, la décision retenue et le résultat de la vérification avant de le cocher.
 

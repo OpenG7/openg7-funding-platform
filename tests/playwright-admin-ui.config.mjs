@@ -40,6 +40,7 @@ export default defineBuiltWebSuite({
     'admin-media-usage-defaults.ui.spec.ts',
     'admin-dashboard-layout.spec.ts',
     'admin-navigation.ui.spec.ts',
+    'admin-governance.ui.spec.ts',
     'admin-typography.spec.ts',
     'admin-style-primitives.spec.ts',
     'admin-premium-light.spec.ts',

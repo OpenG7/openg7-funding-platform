@@ -1,0 +1,63 @@
+<openg7-admin-drawer
+  [opened]="true"
+  icon="shieldCheck"
+  [title]="'admin.citadel.title' | translate"
+  [closeLabel]="'admin.citadel.close' | translate"
+  (closed)="closed.emit()"
+>
+  <section class="citadel" data-og7="citadel">
+    <div class="intro">
+      <p>{{ 'admin.citadel.scope' | translate }}</p>
+      <div
+        class="switch"
+        role="group"
+        [attr.aria-label]="'admin.citadel.format' | translate"
+      >
+        <button
+          type="button"
+          [attr.aria-pressed]="cards()"
+          (click)="cards.set(true)"
+          data-og7="citadel-cards"
+        >
+          {{ 'admin.citadel.cards' | translate }}
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="!cards()"
+          (click)="cards.set(false)"
+          data-og7="citadel-list"
+        >
+          {{ 'admin.citadel.list' | translate }}
+        </button>
+      </div>
+    </div>
+    <nav
+      [class.cards]="cards()"
+      [attr.aria-label]="'admin.nav.governance' | translate"
+    >
+      @for (target of destinations(); track target.id) {
+        @let key = 'admin.citadel.destinations.' + target.id;
+        <a
+          [routerLink]="target.entry.url"
+          [fragment]="target.fragment"
+          [queryParams]="target.section ? { section: target.section } : null"
+          [attr.aria-labelledby]="'citadel-' + target.id"
+          [attr.aria-describedby]="'citadel-hint-' + target.id"
+          data-og7="citadel-destination"
+          [attr.data-og7-id]="target.id"
+        >
+          <span class="icon"
+            ><openg7-admin-icon [name]="target.icon ?? target.entry.icon"
+          /></span>
+          <strong [id]="'citadel-' + target.id">{{
+            key + '.name' | translate
+          }}</strong>
+          <openg7-admin-icon name="arrow" />
+          <span class="hint" [id]="'citadel-hint-' + target.id">{{
+            key + '.hint' | translate
+          }}</span>
+        </a>
+      }
+    </nav>
+  </section>
+</openg7-admin-drawer>

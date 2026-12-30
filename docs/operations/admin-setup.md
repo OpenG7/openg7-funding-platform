@@ -7,6 +7,28 @@ financiers; `/admin/fundraiser/pilotage` conserve les décisions métier.
 
 ## Parcours
 
+<a id="citadelle"></a>
+
+### Citadelle
+
+Dans le menu, choisir **Sécurité et gouvernance**. Les modes **Cartes** et
+**Liste** partagent les mêmes liens. Échap ramène au titre du groupe. Ouvrir
+ce panneau ne déclenche aucun contrôle. Les écrans de destination chargent
+leurs propres données et les API vérifient les droits.
+
+| Destination       | Accès et portée                                                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Journal d’audit   | Session admin. À `/admin/fundraiser/audit`, la recherche locale porte sur les 100 dernières entrées au maximum. Un lien avec `entryId` cible uniquement cette entrée. |
+| Intégrations      | Accès à la configuration. `/admin/fundraiser/setup?section=readiness` ouvre les observations et les raccourcis, dont OIDC et les destinations de publication.         |
+| Accès et sessions | Propriétaire identifié. `/admin/fundraiser/access` conserve la gestion des comptes et la révocation des sessions.                                                     |
+| Configuration     | Accès propriétaire à `/admin/fundraiser/setup?section=env`. Les paramètres et les sauvegardes restent dans la page de configuration.                                  |
+| Santé du système  | Session admin. `/admin/fundraiser#systems` ouvre les diagnostics de la vue d’ensemble. Les liens de configuration dépendent des droits du compte.                     |
+
+Le journal permet de rechercher un identifiant d’entrée et, si l’API le fournit,
+un identifiant de corrélation UUID explicite. L’inspection affiche ce dernier
+sans exposer le reste des métadonnées. Une session par jeton qui peut consulter
+la configuration ne donne pas accès à la gestion des comptes nominatifs.
+
 <a id="guidage-oidc"></a>
 
 ### Identité et premier accès OIDC
@@ -104,7 +126,7 @@ d'activation supplémentaire n'est nécessaire.
 
 ### Observations des services
 
-Les cartes Stripe, courriel, stockage et PostgreSQL utilisent
+Les cartes Stripe, courriel, stockage, PostgreSQL et identité utilisent
 `GET /api/admin/cockpit/systems`. Elles affichent la source, la date et la portée
 du contrôle. Une observation périmée ou une actualisation échouée retire le
 statut opérationnel, y compris pendant une nouvelle tentative : seule une
@@ -112,6 +134,8 @@ réponse réussie valide à nouveau les observations. La présence de paramètre
 ne prouve pas une connexion.
 Les contrôles de lecture ne prouvent ni l'écriture du stockage ni la réception
 du courriel. Une absence d'activité récente ne prouve pas une panne.
+L’heure de compilation du bilan provient de `generatedAt`. Chaque contrôle
+conserve sa propre date. Si la liste est vide, l’état des services est inconnu.
 
 Stripe présente deux observations indépendantes : **Connexion à Stripe** et
 **Activité des webhooks**. La connexion est vérifiée par une lecture authentifiée

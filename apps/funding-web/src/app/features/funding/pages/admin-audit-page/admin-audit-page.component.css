@@ -45,6 +45,10 @@ p {
   @apply tw:flex-wrap tw:p-admin-card;
   gap: 1rem 1.5rem;
 }
+.audit-scope {
+  @apply tw:text-admin-caption tw:text-admin-muted;
+  padding: 0 var(--admin-card-padding) 0.875rem;
+}
 
 .journal-heading {
   @apply tw:min-w-0 tw:max-w-full;

@@ -287,6 +287,12 @@ for (const [language, width, title] of [
     await name.fill('Synthetic unsaved draft');
     const reads = state.reads;
     const trigger = page.locator('[data-og7="admin-shell-appearance"]');
+    if (width === 390) {
+      const tools = page.locator('[aria-controls="admin-shell-tools"]');
+      await expect(trigger).toBeHidden();
+      await tools.press('Enter');
+      await expect(tools).toHaveAttribute('aria-expanded', 'true');
+    }
     await expect(trigger).toHaveAccessibleName(title);
     await trigger.focus();
     await page.keyboard.press('Enter');
