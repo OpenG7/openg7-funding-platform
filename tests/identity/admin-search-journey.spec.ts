@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 
 import { startIdentityStack } from './stack.mjs';
+import { signInAdminIdentity } from './support/admin-browser.js';
 
 test('global search: historical dossiers, exact navigation, private queries, failures and expired identity', async ({
   playwright
@@ -23,13 +24,9 @@ test('global search: historical dossiers, exact navigation, private queries, fai
     contexts.push(context);
     const page = context.pages()[0]!;
     page.setDefaultTimeout(10000);
-    await page.goto(
-      '/admin/login?returnUrl=%2Fadmin%2Ffundraiser%2Fcontributions'
-    );
-    await page.locator('[data-og7="identity-sign-in"]').click();
-    await page.locator(`input[name="subject"][value="${subject}"]`).check();
-    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
-    await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions/);
+    const path = '/admin/fundraiser/contributions';
+    await signInAdminIdentity(page, path, subject);
+    await expect(page).toHaveURL(stack.origin + path);
     return page;
   };
   const dialog = (page: Page) => page.locator('[data-og7="admin-search"]');
