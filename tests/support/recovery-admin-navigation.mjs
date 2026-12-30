@@ -30,7 +30,8 @@ const validSession = (session) =>
   session.token.startsWith('openg7-admin-session.') &&
   Date.parse(session.expiresAt) > Date.now();
 
-// Docker network changes can interrupt a lazy admin chunk after HTTP 200.
+// Docker network changes can interrupt the Angular entry script or a lazy
+// chunk even when the page itself returns HTTP 200.
 // Repeat only this read-only page load once, under the same confirmed session.
 export async function navigateRecoveryAdminAfterNetworkChange(
   page,
@@ -62,7 +63,7 @@ export async function navigateRecoveryAdminAfterNetworkChange(
       const failed = new URL(request.url());
       if (
         failed.origin === target.origin &&
-        /^\/chunk-[a-z0-9]+\.js$/i.test(failed.pathname) &&
+        /^\/(?:main|chunk)-[a-z0-9]+\.js$/i.test(failed.pathname) &&
         !failed.search
       )
         networkChanged = true;
