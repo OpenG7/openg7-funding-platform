@@ -6,12 +6,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 import type {
   AdminSponsorshipCreditNoteRecord,
@@ -34,6 +37,12 @@ import { AdminInvoiceListComponent } from './admin-invoice-list.component.js';
 import { AdminInvoiceDetailComponent } from './admin-invoice-detail.component.js';
 import { AdminInvoicesPresentation } from './admin-invoices-presentation.js';
 import type { AdminDocumentRecipientChange } from './admin-invoice.models.js';
+import {
+  filterInvoices,
+  InvoiceTrail,
+  type InvoiceFilter,
+  type InvoiceSelection
+} from './admin-invoice-register.js';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -182,16 +191,25 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
             </article>
           </section>
 
+          @if (selectionMissing()) {
+            <p class="state" role="status" data-og7="invoice-unavailable">
+              {{ 'admin.registers.invoiceUnavailable' | translate }}
+            </p>
+          }
           <section
             class="invoices-board"
             [attr.aria-label]="'admin.legacy.factures_admin' | translate"
           >
             <openg7-admin-invoice-list
               [rows]="invoiceListRows()"
+              [total]="invoices().length"
+              [(search)]="search"
+              [(filter)]="filter"
               [selectedId]="selectedInvoiceId()"
               (selected)="selectInvoice($event)"
             />
             <openg7-admin-invoice-detail
+              [trail]="trail()"
               [view]="invoiceDetailView()"
               [canManage]="canManage()"
               (invoiceDownload)="downloadInvoicePdf($event)"
@@ -227,6 +245,12 @@ export class AdminInvoicesPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly list = viewChild(AdminInvoiceListComponent);
+  private returning = InvoiceTrail.returning(
+    this.router,
+    this.admin.sessionGeneration()
+  );
   private loadGeneration = 0;
   private sessionExpired = false;
   contributionId: string | undefined;
@@ -234,15 +258,41 @@ export class AdminInvoicesPageComponent implements OnInit {
   readonly adminToken = signal('');
   readonly state = signal<LoadState>('idle');
   readonly loadErrorMessage = signal('');
-  readonly selectedInvoiceId = signal('');
+  readonly search = signal('');
+  readonly filter = signal<InvoiceFilter>('all');
+  private readonly selection = signal<InvoiceSelection | null>(null);
   readonly data = signal<AdminSponsorshipInvoicesResponse | null>(null);
   readonly invoices = computed(() => this.data()?.invoices ?? []);
+  readonly visibleInvoices = computed(() =>
+    filterInvoices(this.invoices(), this.search(), this.filter())
+  );
   readonly selectedInvoice = computed(() => {
-    const selectedId = this.selectedInvoiceId();
+    const selected = this.selection();
     return (
-      this.invoices().find((invoice) => invoice.id === selectedId) ??
-      this.invoices()[0] ??
-      null
+      selected &&
+      (this.invoices().find(
+        (invoice) =>
+          invoice.id === selected.id &&
+          invoice.contribution_id === selected.contributionId
+      ) ??
+        null)
+    );
+  });
+  readonly selectedInvoiceId = computed(() => this.selectedInvoice()?.id ?? '');
+  readonly selectionMissing = computed(
+    () => !!this.selection() && !this.selectedInvoice()
+  );
+  readonly trail = computed(() => {
+    const selected = this.selection();
+    return (
+      selected &&
+      new InvoiceTrail(
+        this.router.url,
+        this.admin.sessionGeneration(),
+        selected,
+        this.search(),
+        this.filter()
+      )
     );
   });
 
@@ -299,11 +349,14 @@ export class AdminInvoicesPageComponent implements OnInit {
   });
 
   readonly invoiceListRows = computed(() =>
-    this.presentation.listRows(this.invoices())
+    this.presentation.listRows(this.visibleInvoices())
   );
-  readonly invoiceDetailView = computed(() =>
-    this.presentation.detailView(this.selectedInvoice())
-  );
+  readonly invoiceDetailView = computed(() => {
+    const selected = this.selectedInvoice();
+    return selected && this.visibleInvoices().includes(selected)
+      ? this.presentation.detailView(selected)
+      : null;
+  });
 
   constructor() {
     let generation = this.admin.sessionGeneration();
@@ -326,7 +379,10 @@ export class AdminInvoicesPageComponent implements OnInit {
   private clearPrivate(): void {
     this.loadGeneration++;
     this.data.set(null);
-    this.selectedInvoiceId.set('');
+    this.returning = null;
+    this.selection.set(null);
+    this.search.set('');
+    this.filter.set('all');
     this.delivery.resetScope();
     this.confirmation.answer(false);
     this.inspection.close();
@@ -362,13 +418,13 @@ export class AdminInvoicesPageComponent implements OnInit {
       this.loadGeneration++;
       this.delivery.dispose();
     });
+    let initial = true;
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe((params) => {
         this.contributionId = params.get('contributionId') ?? undefined;
-        this.data.set(null);
-        this.selectedInvoiceId.set('');
-        this.delivery.resetScope();
+        if (!initial) this.clearPrivate();
+        initial = false;
         void this.loadInvoices();
       });
   }
@@ -398,16 +454,7 @@ export class AdminInvoicesPageComponent implements OnInit {
       )
         return;
       this.data.set(response);
-      const selectedStillExists = response.invoices.some(
-        (invoice) => invoice.id === this.selectedInvoiceId()
-      );
-      const nextInvoice = selectedStillExists
-        ? this.selectedInvoice()
-        : (response.invoices[0] ?? null);
-      this.selectedInvoiceId.set(nextInvoice?.id ?? '');
-      if (nextInvoice) {
-        this.delivery.ensureCreditNoteResendDrafts(nextInvoice);
-      }
+      this.restoreSelection();
       this.state.set('ready');
     } catch (error) {
       if (
@@ -438,8 +485,28 @@ export class AdminInvoicesPageComponent implements OnInit {
     }
   }
 
+  private restoreSelection(): void {
+    const returning = this.returning;
+    this.returning = null;
+    if (returning && returning.revision === this.admin.sessionGeneration()) {
+      this.selection.set(returning.selection);
+      this.search.set(returning.search);
+      this.filter.set(returning.filter);
+      afterNextRender(() => this.list()?.focusSelection(), {
+        injector: this.injector
+      });
+    }
+    const invoice = this.selection()
+      ? this.selectedInvoice()
+      : this.invoices()[0];
+    if (invoice) this.selectInvoice(invoice);
+  }
+
   selectInvoice(invoice: AdminSponsorshipInvoiceRecord): void {
-    this.selectedInvoiceId.set(invoice.id);
+    this.selection.set({
+      id: invoice.id,
+      contributionId: invoice.contribution_id
+    });
     this.delivery.ensureCreditNoteResendDrafts(invoice);
   }
 

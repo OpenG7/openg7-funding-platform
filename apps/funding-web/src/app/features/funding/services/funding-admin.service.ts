@@ -786,9 +786,10 @@ export class FundingAdminService {
   getEmailQueue(
     token: string,
     id?: string,
-    status?: AdminEmailQueueMessageStatus
+    status?: AdminEmailQueueMessageStatus,
+    cursor?: string
   ): Promise<AdminEmailQueueResponse> {
-    return this.operationsClient.getEmailQueue(token, id, status);
+    return this.operationsClient.getEmailQueue(token, id, status, cursor);
   }
 
   retryEmailQueueMessage(

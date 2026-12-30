@@ -1,0 +1,204 @@
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <span class="mark">G<span>7</span></span
+      >OpenG7 <b>Funding</b>
+    </div>
+    <span class="demo">{{ 'builders.demo' | translate }}</span>
+    <button
+      class="reset"
+      [attr.aria-label]="'builders.reset' | translate"
+      (click)="reset()"
+    >
+      <openg7-admin-icon name="refresh" /><span>{{
+        'builders.reset' | translate
+      }}</span>
+    </button>
+    <button
+      class="lang"
+      (click)="i18n.toggleLanguage()"
+      [attr.aria-label]="'builders.language' | translate"
+    >
+      <openg7-admin-icon name="globe" />{{
+        i18n.currentLanguage() === 'en' ? 'FR' : 'EN'
+      }}
+    </button>
+  </div>
+</header>
+<main class="wrap" data-og7="builders-demo">
+  <div class="heading">
+    <div>
+      <div class="kicker">{{ 'builders.fund' | translate }}</div>
+      <h1>{{ 'builders.title' | translate }}</h1>
+    </div>
+    <div class="switch">
+      @for (mode of ['map', 'list']; track mode) {
+        <button
+          [attr.aria-pressed]="view() === mode"
+          (click)="view.set(mode === 'map' ? 'map' : 'list'); zoom.set(1)"
+        >
+          <openg7-admin-icon [name]="mode === 'map' ? 'mountain' : 'menu'" />{{
+            'builders.' + mode | translate
+          }}
+        </button>
+      }
+    </div>
+  </div>
+  <dl class="metrics">
+    @for (metric of totals(); track metric.key) {
+      <div [attr.data-og7-id]="metric.key" data-og7="builders-metric">
+        <dt>
+          <openg7-admin-icon [name]="metric.icon" />{{
+            'builders.' + metric.key | translate
+          }}
+        </dt>
+        <dd>{{ metric.value }}</dd>
+      </div>
+    }
+  </dl>
+  <section class="workspace" [attr.aria-label]="'builders.journey' | translate">
+    <div class="atlas" [class.list]="view() === 'list'">
+      <div class="viewport" #viewport>
+        <div
+          class="scene"
+          [style.width.%]="zoom() * 100"
+          [style.height.%]="zoom() * 100"
+        >
+          @for (point of stations; track point.key; let i = $index) {
+            <button
+              class="pin"
+              [style.left.%]="point.x"
+              [style.top.%]="point.y"
+              data-og7="builders-station"
+              [attr.data-og7-id]="point.key"
+              [attr.data-state]="status(i)"
+              [attr.aria-pressed]="station() === point.key"
+              [attr.aria-label]="
+                ('builders.stations.' + point.key | translate) +
+                ' · ' +
+                ('builders.' + status(i) | translate)
+              "
+              (click)="inspected.set(point.key)"
+            >
+              <span class="number">{{ i + 1 }}</span>
+              <span class="pin-name">{{
+                'builders.stations.' + point.key | translate
+              }}</span>
+              <span class="pin-state">{{
+                'builders.' + status(i) | translate
+              }}</span>
+              @if (status(i) === 'done') {
+                <openg7-admin-icon name="check" />
+              }
+            </button>
+          }
+        </div>
+      </div>
+      @if (view() === 'map') {
+        <div class="zoom">
+          <button
+            [attr.aria-label]="'builders.less' | translate"
+            [disabled]="zoom() === 1"
+            (click)="scale(-0.25, viewport)"
+          >
+            −
+          </button>
+          <button
+            [attr.aria-label]="'builders.fit' | translate"
+            (click)="zoom.set(1)"
+          >
+            {{ zoom() * 100 }}%
+          </button>
+          <button
+            [attr.aria-label]="'builders.more' | translate"
+            [disabled]="zoom() === 2"
+            (click)="scale(0.25, viewport)"
+          >
+            +
+          </button>
+        </div>
+      }
+    </div>
+    <aside>
+      <label for="case">{{ 'builders.case' | translate }}</label>
+      <select id="case" #picker (change)="choose(picker.selectedIndex)">
+        @for (item of cases(); track item.id; let i = $index) {
+          <option [selected]="selected() === i" [value]="item.id">
+            {{ item.name }} · {{ item.id }}
+          </option>
+        }
+      </select>
+      <div class="details" aria-live="polite" aria-atomic="true">
+        <div class="step" [attr.data-state]="status(step())">
+          <openg7-admin-icon [name]="stations[step()].icon" />
+          {{ 'builders.step' | translate: { n: step() + 1 } }} ·
+          {{ 'builders.stations.' + station() | translate }}
+        </div>
+        <div class="progress" aria-hidden="true">
+          @for (point of stations; track point.key; let i = $index) {
+            <span [attr.data-state]="status(i)"></span>
+          }
+        </div>
+        <h2>{{ 'builders.heading.' + detailKey() | translate }}</h2>
+        <p>{{ 'builders.description.' + detailKey() | translate: params() }}</p>
+      </div>
+      <button class="primary" data-og7="builders-action" (click)="act(review)">
+        {{ 'builders.actions.' + actionKey() | translate }}
+        <openg7-admin-icon name="arrow" />
+      </button>
+    </aside>
+  </section>
+
+  <section class="registry">
+    <h2>{{ 'builders.registry' | translate }}</h2>
+    <div class="columns" aria-hidden="true">
+      <span>{{ 'builders.sponsor' | translate }}</span
+      ><span>{{ 'builders.amount' | translate }}</span
+      ><span>{{ 'builders.channel' | translate }}</span
+      ><span>{{ 'builders.state' | translate }}</span>
+    </div>
+    @for (item of cases(); track item.id; let i = $index) {
+      <button
+        class="row"
+        data-og7="builders-case"
+        [attr.data-og7-id]="item.id"
+        [attr.aria-pressed]="selected() === i"
+        (click)="choose(i); picker.focus()"
+      >
+        <span
+          ><strong>{{ item.name }}</strong> <small>{{ item.id }}</small></span
+        >
+        <span>{{ money(item.cents) }}</span>
+        <span
+          ><openg7-admin-icon
+            [name]="item.channel === 'LinkedIn' ? 'linkedin' : 'facebook'"
+          />{{ item.channel }}</span
+        >
+        <span class="badge" [attr.data-phase]="item.phase">{{
+          'builders.heading.' + item.phase | translate
+        }}</span>
+        <openg7-admin-icon name="arrow" />
+      </button>
+    }
+  </section>
+  <footer>
+    <openg7-admin-icon name="info" />{{ 'builders.disclaimer' | translate }}
+  </footer>
+</main>
+<dialog #review aria-labelledby="review-heading">
+  <span class="kicker"
+    >{{ 'builders.demo' | translate }} · {{ current().id }}</span
+  >
+  <h2 id="review-heading">{{ 'builders.review' | translate }}</h2>
+  <p>{{ current().channel }} · {{ 'builders.version' | translate }}</p>
+  <blockquote>{{ 'builders.copy' | translate: params() }}</blockquote>
+  <p>{{ 'builders.warning' | translate }}</p>
+  <div class="buttons">
+    <button autofocus (click)="review.close()">
+      {{ 'builders.cancel' | translate }}
+    </button>
+    <button class="primary" (click)="confirm(review)">
+      {{ 'builders.confirm' | translate }}
+    </button>
+  </div>
+</dialog>

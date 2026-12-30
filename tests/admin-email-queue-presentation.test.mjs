@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  emailDeliveryDetail,
+  nextEmailAttempt
+} from '../dist/apps/funding-web/src/app/features/funding/models/admin-email-delivery.js';
+import {
   filterEmailQueueMessages,
   normalizeEmailQueueStatusFilter
 } from '../dist/apps/funding-web/src/app/features/funding/pages/admin-email-queue-page/admin-email-queue-presentation.js';
@@ -26,6 +30,72 @@ const message = (id, status, overrides = {}) =>
     updated_at: date,
     ...overrides
   });
+
+test('next attempt requires a waiting message and a remaining attempt', () => {
+  for (const status of ['queued', 'failed']) {
+    assert.equal(nextEmailAttempt(message('waiting', status)), date);
+    for (const attempts of [5, 6]) {
+      assert.equal(
+        nextEmailAttempt(message('exhausted', status, { attempts })),
+        null
+      );
+    }
+  }
+  for (const status of ['sent', 'sending', 'uncertain']) {
+    assert.equal(nextEmailAttempt(message('retained-date', status)), null);
+  }
+});
+
+test('inspection follows one exact ID, drops private fields and never falls back to a different row', () => {
+  const other = message('other', 'sent', { subject: 'Unrelated' });
+  const row = message('target', 'uncertain', {
+    from_email: 'private@example.test',
+    reply_to_email: 'private@example.test',
+    metadata: { reference: 'synthetic-private' },
+    sent_at: date
+  });
+  const detail = emailDeliveryDetail([other, row], row.id, 'stale');
+  assert.equal(detail.subject, row.subject);
+  assert.equal(detail.freshness, 'stale');
+  assert.equal(detail.guidance, 'uncertain');
+  assert.equal(detail.state.tone, 'danger');
+  assert.equal(detail.sent, null);
+  assert.equal(detail.next, null);
+  assert.doesNotMatch(JSON.stringify(detail), /private|Unrelated|metadata/);
+  assert.equal(emailDeliveryDetail([other], row.id, 'current'), null);
+});
+
+test('inspection distinguishes the automatic limit, a future attempt and an unknown date', () => {
+  for (const status of ['queued', 'failed']) {
+    const inspect = (overrides) =>
+      emailDeliveryDetail([message('id', status, overrides)], 'id', 'current');
+    assert.equal(inspect({}).guidance, 'scheduled');
+    assert.equal(inspect({}).next, date);
+    assert.equal(
+      inspect({ next_attempt_at: 'bad-date' }).guidance,
+      'unknownDate'
+    );
+    for (const attempts of [5, 6]) {
+      const detail = inspect({ attempts });
+      assert.equal(detail.guidance, 'limitReached');
+      assert.equal(detail.attempts, attempts);
+      assert.equal(detail.limit, 5);
+      assert.equal(detail.next, null);
+    }
+  }
+});
+
+test('inspection never infers a send date from the last update or a retained worker timestamp', () => {
+  for (const status of ['sent', 'sending']) {
+    const row = message('id', status, { sent_at: null, created_at: 'invalid' });
+    const detail = emailDeliveryDetail([row], row.id, 'refreshing');
+    assert.equal(detail.guidance, status);
+    assert.equal(detail.sent, null);
+    assert.equal(detail.next, null);
+    assert.equal(detail.updated, date);
+    assert.equal(detail.created, null);
+  }
+});
 
 test('email queue filters preserve distinct server delivery states and message identities', () => {
   const messages = Object.freeze(

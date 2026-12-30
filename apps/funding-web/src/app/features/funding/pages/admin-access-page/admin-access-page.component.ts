@@ -38,7 +38,7 @@ import { AdminAccessSessionsComponent } from './admin-access-sessions.component.
     AdminAccessSessionsComponent
   ],
   template: `
-    <openg7-admin-layout
+    <openg7-admin-layout [collapsibleTools]="true"
       ><section class="access-content" data-og7="admin-access">
         <a class="admin-link back-link" routerLink="/admin/fundraiser">{{
           'admin.access.back' | translate

@@ -157,13 +157,13 @@ test('listing preserves the default limit, optional ID filter and all override w
     last_updated_at: timestamp
   };
   for (const [options, params, rows] of [
-    [undefined, [null, 150], [message()]],
-    [{ all: false }, [null, 150], []],
-    [{ id: messageId }, [messageId, 150], [message()]],
-    [{ status: 'uncertain' }, [null, 150], []],
+    [undefined, [null, 151], [message()]],
+    [{ all: false }, [null, 151], []],
+    [{ id: messageId }, [messageId, 1], [message()]],
+    [{ status: 'uncertain' }, [null, 151], []],
     [{ all: true }, [null, null], [message()]],
     [{ all: true, id: messageId }, [messageId, null], [message()]],
-    [{ id: '' }, ['', 150], []]
+    [{ id: '' }, ['', 1], []]
   ]) {
     const steps = [
       presence(),
@@ -171,11 +171,17 @@ test('listing preserves the default limit, optional ID filter and all override w
         sql: /WHERE \(\$1::text IS NULL OR id::text = \$1\)/,
         rows,
         inspect: (actual, sql) => {
-          assert.deepEqual(actual, [...params, options?.status ?? null]);
+          assert.deepEqual(actual, [
+            ...params,
+            options?.status ?? null,
+            null,
+            null,
+            null
+          ]);
           assert.match(sql, /AND \(\$3::text IS NULL OR status = \$3\)/);
           assert.match(
             sql,
-            /ORDER BY updated_at DESC, created_at DESC\s+LIMIT \$2/
+            /ORDER BY q\.updated_at DESC, q\.created_at DESC, q\.id DESC\s+LIMIT \$2/
           );
         }
       },

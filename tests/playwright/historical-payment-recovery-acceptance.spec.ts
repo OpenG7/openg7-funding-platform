@@ -327,7 +327,9 @@ test('historical Stripe payment: bounded preview, silent recovery, late events a
     .getByRole('button', { name: new RegExp(invoice.invoice_number) })
     .click();
   const pdfDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: /T.lecharger PDF/i }).click();
+  await page
+    .getByRole('button', { name: 'Télécharger le PDF', exact: true })
+    .click();
   const bytes = await downloadBytes(await pdfDownload);
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
   const digest = createHash('sha256').update(bytes).digest('hex');

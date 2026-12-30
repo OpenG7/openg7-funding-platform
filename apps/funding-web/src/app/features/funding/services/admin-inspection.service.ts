@@ -1,28 +1,43 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, type Signal } from '@angular/core';
 import { NavigationStart, Router } from '@angular/router';
 import type {
   AdminAuditLogEntry,
-  AdminEmailQueueMessageRecord,
   AdminExpenseRecord,
   AdminSponsorshipRecord
 } from '@openg7/funding-core';
+
+import type { EmailDeliveryDetail } from '../models/admin-email-delivery.js';
 
 export interface InspectionField {
   readonly label: string;
   readonly value: string | number | null;
   readonly currency?: string;
 }
-export interface AdminInspection {
-  readonly kind:
-    'invoice' | 'email' | 'audit' | 'proof' | 'media' | 'history' | 'stripe';
+
+interface InspectionTarget {
   readonly id: string;
   readonly fullUrl: string;
-  readonly fields?: readonly InspectionField[];
   readonly history?: readonly AdminAuditLogEntry[];
   readonly externalUrl?: string | null;
   readonly alt?: string;
   readonly contributionId?: string;
 }
+
+// An email inspection must track the current row instead of retaining a copy of its fields.
+export type AdminInspection = InspectionTarget &
+  (
+    | {
+        readonly kind: 'email';
+        readonly delivery: Signal<EmailDeliveryDetail | null>;
+        readonly fields?: never;
+      }
+    | {
+        readonly kind:
+          'invoice' | 'audit' | 'proof' | 'media' | 'history' | 'stripe';
+        readonly fields?: readonly InspectionField[];
+        readonly delivery?: never;
+      }
+  );
 
 /** Transient admin inspection context; never stored in a URL or browser storage. */
 @Injectable({ providedIn: 'root' })
@@ -48,23 +63,13 @@ export class AdminInspectionService {
   stripe(id: string, fullUrl: string): void {
     this.current.set({ kind: 'stripe', id, fullUrl });
   }
-  email(message: AdminEmailQueueMessageRecord): void {
+  email(id: string, delivery: Signal<EmailDeliveryDetail | null>): void {
     this.current.set({
       kind: 'email',
-      id: message.id,
-      fullUrl: '/admin/fundraiser/email-queue?messageId=' + message.id,
-      fields: [
-        { label: 'recipient', value: message.recipient_email },
-        { label: 'subject', value: message.subject },
-        { label: 'status', value: message.status },
-        { label: 'template', value: message.template_key },
-        {
-          label: 'attempts',
-          value: message.attempts + ' / ' + message.max_attempts
-        },
-        { label: 'nextAttempt', value: message.next_attempt_at },
-        { label: 'error', value: message.last_error }
-      ]
+      id,
+      fullUrl:
+        '/admin/fundraiser/email-queue?messageId=' + encodeURIComponent(id),
+      delivery
     });
   }
   audit(entry: AdminAuditLogEntry): void {

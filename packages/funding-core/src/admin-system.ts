@@ -120,6 +120,8 @@ export interface AdminEmailQueueSummary {
 export interface AdminEmailQueueResponse {
   readonly data_source: 'database';
   readonly messages: readonly AdminEmailQueueMessageRecord[];
+  /** Opaque position for older messages in the same status scope, absent on the last page. */
+  readonly next_cursor?: string;
   readonly summary: AdminEmailQueueSummary;
   readonly last_updated_at: string;
 }

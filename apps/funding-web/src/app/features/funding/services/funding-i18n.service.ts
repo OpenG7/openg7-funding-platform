@@ -172,6 +172,7 @@ export class FundingI18nService {
     if (
       (normalizedPath.startsWith('/admin/') ||
         normalizedPath === '/demo/actualites' ||
+        normalizedPath === '/demo/batisseurs' ||
         normalizedPath === '/demo/prestations' ||
         normalizedPath.startsWith('/demo/prestations/')) &&
       isPlatformBrowser(this.platformId)

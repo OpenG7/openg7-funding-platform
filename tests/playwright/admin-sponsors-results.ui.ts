@@ -112,7 +112,7 @@ export function registerSponsorResultsTests({
         }
         for (const label of english
           ? ['Refused', 'Published', 'Refunded']
-          : ['Refusee', 'Publie', 'Rembourse']) {
+          : ['Refusee', 'Publié', 'Rembourse']) {
           await expect(second.getByText(label, { exact: true })).toBeVisible();
         }
         expect(

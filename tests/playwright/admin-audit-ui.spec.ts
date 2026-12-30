@@ -70,6 +70,65 @@ async function fixtures(page: Page, language = 'fr-CA') {
   return { options, queries };
 }
 
+test('audit correlates only explicit UUIDs within the loaded scope and hides other metadata', async ({
+  page
+}) => {
+  const { options, queries } = await fixtures(page, 'fr-CA');
+  const correlationId = '10000000-0000-4000-8000-000000000019';
+  const privateId = '10000000-0000-4000-8000-000000000021';
+  options.entries = entries.map((entry, index) => ({
+    ...entry,
+    metadata: {
+      correlationId:
+        index === 0 || index === 20 ? correlationId : 'not-a-correlation-uuid',
+      sessionId: privateId,
+      requestId: privateId,
+      before: 'synthetic-private-field'
+    }
+  }));
+  const writes = await blockAdminReviewWrites(page);
+  const path = '/admin/fundraiser/audit';
+  await page.goto(path);
+  const audit = page.locator('[data-og7="admin-audit"]');
+  const search = audit.getByRole('searchbox');
+  const rows = audit.locator('[data-og7="audit-entry"]');
+  await expect(search).toHaveAccessibleDescription(/100/);
+  for (const value of [
+    privateId,
+    'not-a-correlation-uuid',
+    'synthetic-private-field'
+  ]) {
+    await search.fill(value);
+    await expect(rows).toHaveCount(0);
+  }
+  await search.fill(correlationId);
+  await expect(rows).toHaveCount(2);
+  const inspected = rows
+    .last()
+    .getByRole('button', { name: entries[20].action });
+  await inspected.press('Enter');
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.locator('[data-og7="audit-correlation"]')).toHaveText(
+    correlationId
+  );
+  await expect(drawer).not.toContainText(privateId);
+  await expect(drawer).not.toContainText('synthetic-private-field');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(inspected).toBeFocused();
+  await search.fill(entries[20].id);
+  await expect(search).toHaveValue(entries[20].id);
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveAttribute('data-og7-id', entries[20].id);
+  expect(queries).toHaveLength(1);
+  await page.goto(path + '?entryId=' + entries[1].id);
+  await expect(search).toHaveAccessibleDescription(/uniquement/);
+  await rows.first().getByRole('button', { name: entries[1].action }).click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator('[data-og7="audit-correlation"]')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
 const auditPalettes = {
   mineral: {
     panel: 'rgb(255, 255, 255)',

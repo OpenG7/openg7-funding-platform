@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   input,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, isActive } from '@angular/router';
@@ -14,34 +18,25 @@ import type { PilotState } from '@openg7/funding-core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingAdminService } from '../../services/funding-admin.service.js';
-import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
-import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
-import { queuePath } from '../../models/admin-work-queue-navigation.js';
 import { AdminWorkQueueRefreshService } from '../../services/admin-work-queue-refresh.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminSponsorsQualityI18nService } from '../../services/admin-sponsors-quality-i18n.service.js';
 import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.component.js';
-import {
-  AdminIconComponent,
-  type AdminIconName
-} from '../admin-ui/admin-icon.component.js';
+import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
-interface AdminNavigationGroup {
-  readonly key: string;
-  readonly links: readonly {
-    readonly key: string;
-    readonly url: string;
-    readonly icon: AdminIconName;
-    readonly ownerOnly?: boolean;
-    readonly labelKey?: string;
-    readonly workspacePaths?: readonly string[];
-  }[];
-}
+import { AdminCitadelComponent } from './admin-citadel.component.js';
+import {
+  adminNavigation,
+  governanceDestinations,
+  type NavigationBadge,
+  type NavigationVisibility
+} from './admin-navigation.js';
 
 @Component({
   selector: 'openg7-admin-nav',
   standalone: true,
   imports: [
+    AdminCitadelComponent,
     RouterLink,
     TranslatePipe,
     AdminIconComponent,
@@ -111,11 +106,26 @@ interface AdminNavigationGroup {
           @for (group of navigation; track group.key) {
             <section [attr.aria-labelledby]="'admin-group-' + group.key">
               <h2 [id]="'admin-group-' + group.key">
-                {{ 'admin.nav.' + group.key | translate }}
+                @if (group.key === 'governance') {
+                  <button
+                    type="button"
+                    class="citadel-trigger"
+                    #citadelTrigger
+                    data-og7="citadel-open"
+                    aria-haspopup="dialog"
+                    [title]="'admin.citadel.title' | translate"
+                    (click)="citadelSession.set(admin.identityKey())"
+                  >
+                    {{ 'admin.nav.governance' | translate }}
+                    <openg7-admin-icon name="grid" />
+                  </button>
+                } @else {
+                  {{ 'admin.nav.' + group.key | translate }}
+                }
               </h2>
               @for (link of group.links; track link.url) {
-                @if (!link.ownerOnly || canOwn()) {
-                  @let active = link.active() || link.workspaceActive();
+                @if (visible(link.visibility)) {
+                  @let active = link.active();
                   @let count = badge(link.badgeKey);
                   <a
                     [routerLink]="link.url"
@@ -168,11 +178,6 @@ interface AdminNavigationGroup {
               {{ identity.displayName }} ·
               {{ 'admin.access.roles.' + identity.role | translate }}
             </p>
-            @if (identity.role === 'owner') {
-              <a routerLink="/admin/fundraiser/access">{{
-                'admin.access.title' | translate
-              }}</a>
-            }
             @if (identity.role === 'reader') {
               <p role="status">{{ 'admin.access.readOnly' | translate }}</p>
             }
@@ -197,6 +202,15 @@ interface AdminNavigationGroup {
         </footer>
       </div>
     </aside>
+    @if (
+      citadelSession() !== null && citadelSession() === admin.identityKey()
+    ) {
+      <openg7-admin-citadel
+        [destinations]="citadelLinks()"
+        (closed)="closeCitadel()"
+        (navigated)="citadelSession.set(null); closeMenu(toggle)"
+      />
+    }
   `,
   styleUrls: [
     '../admin-ui/admin-theme.css',
@@ -208,7 +222,6 @@ export class AdminNavComponent implements OnInit {
   readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
-  readonly canOwn = this.admin.canUseOwnerActions;
   readonly logoutFailed = signal(false);
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
@@ -223,6 +236,19 @@ export class AdminNavComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   readonly collapsible = input(false);
   readonly expanded = signal(false);
+  readonly citadelSession = signal<string | null>(null);
+  private readonly injector = inject(Injector);
+  private readonly citadelTrigger =
+    viewChild<ElementRef<HTMLButtonElement>>('citadelTrigger');
+  closeCitadel(): void {
+    this.citadelSession.set(null);
+    afterNextRender(() => this.citadelTrigger()?.nativeElement.focus(), {
+      injector: this.injector
+    });
+  }
+  readonly citadelLinks = computed(() =>
+    governanceDestinations.filter(({ entry }) => this.visible(entry.visibility))
+  );
   private readonly queueRefresh = inject(AdminWorkQueueRefreshService);
   private readonly destroy = inject(DestroyRef);
   ngOnInit(): void {
@@ -241,7 +267,20 @@ export class AdminNavComponent implements OnInit {
     )
       void this.admin.refreshWorkQueue();
   }
-  badge(key: string): number {
+
+  visible(visibility: NavigationVisibility): boolean {
+    switch (visibility) {
+      case 'session':
+        return true;
+      case 'ownerActions':
+        return this.admin.canUseOwnerActions();
+      case 'identifiedOwner':
+        return this.admin.identity()?.role === 'owner';
+    }
+  }
+
+  badge(key: NavigationBadge | undefined): number {
+    if (!key) return 0;
     const pilotage = this.pilotageCounts();
     const counts =
       pilotage === undefined ? this.admin.workQueue()?.actionCounts : pilotage;
@@ -274,117 +313,24 @@ export class AdminNavComponent implements OnInit {
       );
     return 0;
   }
-  private readonly groups: readonly AdminNavigationGroup[] = [
-    {
-      key: 'steering',
-      links: [
-        { key: 'dashboard', url: '/admin/fundraiser', icon: 'dashboard' },
-        {
-          key: 'pilotage',
-          url: '/admin/fundraiser/pilotage',
-          workspacePaths: [queuePath, campaignsPath],
-          icon: 'check'
-        },
-        {
-          key: 'engineRoom',
-          labelKey: 'admin.engineRoom.title',
-          url: '/admin/fundraiser/engine-room',
-          workspacePaths: [preflightWorkspacePath],
-          icon: 'settings'
-        },
-        {
-          key: 'assistant',
-          url: '/admin/fundraiser/assistant',
-          icon: 'assistant'
-        }
-      ]
-    },
-    {
-      key: 'operations',
-      links: [
-        {
-          key: 'contributions',
-          url: '/admin/fundraiser/contributions',
-          icon: 'contributions'
-        },
-        {
-          key: 'sponsors',
-          url: '/admin/fundraiser/sponsors',
-          icon: 'sponsors'
-        },
-        {
-          key: 'sponsorsQuality',
-          url: '/admin/fundraiser/sponsors/quality',
-          icon: 'audit',
-          ownerOnly: true,
-          labelKey: 'admin.sponsorsQuality.nav'
-        },
-        {
-          key: 'publications',
-          url: '/admin/fundraiser/publications',
-          icon: 'publications'
-        }
-      ]
-    },
-    {
-      key: 'finance',
-      links: [
-        {
-          key: 'invoices',
-          url: '/admin/fundraiser/invoices',
-          icon: 'invoices'
-        },
-        {
-          key: 'expenses',
-          url: '/admin/fundraiser/expenses',
-          icon: 'expenses'
-        },
-        {
-          key: 'transparency',
-          url: '/admin/fundraiser/transparency',
-          icon: 'transparency'
-        }
-      ]
-    },
-    {
-      key: 'system',
-      links: [
-        { key: 'email', url: '/admin/fundraiser/email-queue', icon: 'email' },
-        { key: 'audit', url: '/admin/fundraiser/audit', icon: 'audit' },
-        {
-          key: 'settings',
-          url: '/admin/fundraiser/setup',
-          icon: 'settings',
-          ownerOnly: true
-        }
-      ]
-    }
-  ];
 
-  readonly navigation = this.groups.map((group) => ({
+  readonly navigation = adminNavigation.map((group) => ({
     key: group.key,
-    links: group.links.map((link) => ({
-      ...link,
-      badgeKey: link.key === 'pilotage' ? 'attention' : link.key,
-      workspaceActive: this.workspaceActive(link.workspacePaths),
-      active: isActive(link.url, this.router, {
-        paths:
-          link.key === 'dashboard' || link.key === 'sponsors'
-            ? 'exact'
-            : 'subset',
-        queryParams: 'ignored',
-        fragment: 'ignored',
-        matrixParams: 'ignored'
-      })
-    }))
+    links: group.links.map((link) => {
+      const matches = [link.url, ...(link.workspacePaths ?? [])].map((path) =>
+        isActive(path, this.router, {
+          paths: link.includeChildren && path === link.url ? 'subset' : 'exact',
+          queryParams: 'ignored',
+          fragment: 'ignored',
+          matrixParams: 'ignored'
+        })
+      );
+      return {
+        ...link,
+        active: computed(() => matches.some((match) => match()))
+      };
+    })
   }));
-
-  private workspaceActive(paths: readonly string[] = []) {
-    const matches = paths.map((path) =>
-      isActive(path, this.router, { paths: 'exact', queryParams: 'ignored' })
-    );
-    return computed(() => matches.some((active) => active()));
-  }
 
   closeMenu(toggle: HTMLButtonElement): void {
     if (this.collapsible() && this.expanded()) {

@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,9 +13,11 @@ import type {
 } from '@openg7/funding-core';
 
 import { AdminAutomaticPreparationDirective } from '../../components/admin-automatic/admin-automatic-preparation.directive.js';
+import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 
 import { AdminDocumentDeliveryComponent } from './admin-document-delivery.component.js';
 import { AdminDocumentEmailStatusComponent } from './admin-document-email-status.component.js';
+import type { InvoiceTrail } from './admin-invoice-register.js';
 import type {
   AdminCreditNoteView,
   AdminDocumentRecipientChange,
@@ -27,6 +30,8 @@ import type {
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
+    AdminIconComponent,
     TranslatePipe,
     AdminAutomaticPreparationDirective,
     AdminDocumentDeliveryComponent,
@@ -42,6 +47,7 @@ import type {
   ]
 })
 export class AdminInvoiceDetailComponent {
+  readonly trail = input.required<InvoiceTrail | null>();
   readonly canManage = input(true);
   readonly view = input.required<AdminInvoiceDetailView | null>();
   readonly invoiceDownload = output<AdminSponsorshipInvoiceRecord>();

@@ -56,7 +56,7 @@ son client confidentiel et son MFA. Les exigences API suivantes s'appliquent
    `amr` contenant `mfa`, ou configurer `FUNDING_ADMIN_OIDC_MFA_ACR` uniquement
    avec les valeurs dont le fournisseur garantit la signification MFA.
 5. Tester une connexion propriétaire et le refus d'une connexion sans MFA.
-   Ouvrir **Accès et sessions** depuis la navigation admin pour ajouter les
+   Ouvrir **Sécurité et gouvernance → Accès et sessions** pour ajouter les
    autres subjects et choisir leur rôle. Vérifier les refus API avec un lecteur.
 6. Révoquer une session et confirmer son refus à la prochaine requête.
 
@@ -177,7 +177,7 @@ reste limitée aux comptes de l'issuer configuré.
 
 API et Web doivent être mis à jour ensemble : les anciens clients sans
 confirmation doivent actualiser la page. Aucune migration supplémentaire.
-Dans le menu Pilotage, une restauration OIDC qui change de compte, de session
+Dans la Console de décision, une restauration OIDC qui change de compte, de session
 ou de rôle invalide les lectures en cours et efface la sélection et la file.
 Une réponse tardive de l’ancien contexte ne doit pas fermer la nouvelle session.
 Le reçu de commande en attente reste récupérable par le compte d’origine.

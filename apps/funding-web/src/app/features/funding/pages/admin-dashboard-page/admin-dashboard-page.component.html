@@ -76,7 +76,7 @@
               ) | translate
             }}
           </p>
-          @if (state() === 'unavailable') {
+          @if (state() === 'unavailable' && canConfigure()) {
             <a class="admin-link" routerLink="/admin/fundraiser/setup">{{
               'admin.nav.settings' | translate
             }}</a>
@@ -189,8 +189,16 @@
         [showContributionsLink]="true"
       />
     </div>
-    <details class="cockpit-supervision" data-og7="dashboard-supervision">
-      <summary>{{ 'admin.cockpit.systems' | translate }}</summary>
+    <details
+      #supervision
+      id="systems"
+      class="cockpit-supervision"
+      data-og7="dashboard-supervision"
+      (toggle)="onSupervisionToggle(supervision.open)"
+    >
+      <summary>
+        {{ 'admin.citadel.destinations.health.name' | translate }}
+      </summary>
       <div class="supervision-details" data-og7="dashboard-supervision-details">
         <openg7-admin-cockpit-systems [refreshKey]="attentionRefresh()" />
         @if (dashboard(); as data) {
@@ -229,11 +237,13 @@
             <p class="panel-note">
               {{ 'admin.dashboard.stripeHelp' | translate }}
             </p>
-            <a class="admin-button" routerLink="/admin/fundraiser/setup"
-              ><openg7-admin-icon name="settings" />{{
-                'admin.nav.settings' | translate
-              }}</a
-            >
+            @if (canConfigure()) {
+              <a class="admin-button" routerLink="/admin/fundraiser/setup"
+                ><openg7-admin-icon name="settings" />{{
+                  'admin.nav.settings' | translate
+                }}</a
+              >
+            }
           </section>
         }
       </div>

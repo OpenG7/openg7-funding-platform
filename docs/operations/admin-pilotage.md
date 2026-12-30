@@ -1,6 +1,6 @@
 # Poste de pilotage administratif
 
-Dans **Pilotage**, ouvrir la **Console de décision**. Les trois vues partagent
+Dans **Intelligence**, ouvrir la **Console de décision**. Les trois vues partagent
 le même titre et la même entrée de menu, sous le sous-titre « Système de
 pilotage industriel intelligent ».
 
@@ -63,9 +63,68 @@ le parcours spécialisé. Les raccourcis du pilotage sont neutralisés lorsque
 le focus est dans la navigation globale, le sélecteur de vue ou la recherche.
 Relâcher la manette avant de reprendre une décision.
 
-Dans le menu **Pilotage**, la **Vue d’ensemble** présente les indicateurs.
+Dans le menu **Intelligence**, la **Vue d’ensemble** présente les indicateurs.
 La **Salle des moteurs intelligents** donne accès aux turbines.
 L’**Assistant** charge la file, la conversation et le résumé financier à la demande.
+**Transparence** ouvre le bilan financier administratif.
+
+**Registres et opérations** réunit les commandites, leur qualité, les contributions,
+les factures, les dépenses, les publications et les courriels. Le titre
+**Sécurité et gouvernance** ouvre la [Citadelle](admin-setup.md#citadelle).
+Ses cartes et sa liste montrent les mêmes destinations selon les droits du
+compte. Les liens directs du menu restent disponibles. Par exemple,
+un lien vers le calendrier garde **Publications** sélectionné dans le menu.
+
+Les compteurs avec un entonnoir appliquent un filtre au registre. Un second
+appui retire ce filtre en conservant la recherche et les autres critères.
+Ils permettent d’isoler les commandites en attente de revue, les contributions
+de type commandite, les dépenses en brouillon ou un état de la file de courriels.
+Les compteurs de commandites décrivent la page affichée. Les compteurs de
+courriels couvrent toute la file et restent informatifs sur un lien vers un
+message précis. Le total « En file ou en échec » ne garantit aucune relance.
+
+Dans **Courriels**, le statut s’applique à toute la file avant la lecture de
+150 messages au maximum. **Plus anciens** et **Plus récents** relisent les
+pages sur le serveur. La recherche reste locale à la page affichée. Même si
+elle ne trouve rien, on peut changer de page. Un changement de statut ramène
+à la première page et conserve la recherche. Un lien vers un message précis
+reste limité à ce message.
+
+**Actualiser** relit la page courante. Pour voir les dernières arrivées ou
+les changements d’état récents, revenir à la première page. Si la lecture
+échoue, la position reste inchangée. Un refus d’accès efface les résultats,
+la recherche et les positions mémorisées. Parcourir les pages ne relance
+aucun courriel.
+
+Sélectionner le destinataire ouvre le **Détail du courriel** en lecture seule.
+Le panneau suit ce message dans la page chargée. Il distingue les tentatives
+enregistrées de la limite automatique. Les dates de mise en file, de mise à
+jour et, le cas échéant, d’envoi sont les seuls jalons disponibles. La date
+du prochain essai indique quand le message devient admissible. Elle ne
+garantit aucun envoi. Un envoi enregistré ne prouve pas la réception.
+
+Si le résultat est inconnu, vérifier la preuve du fournisseur avant toute
+décision. Le panneau signale une lecture périmée ou la disparition du message
+après actualisation. Échap retourne à la liste sans perdre la recherche.
+
+Sur une facture de commandite, les liens vers la contribution, l’accord,
+les prestations et l’historique utilisent l’identifiant de la contribution
+facturée. Ouvrir ces pièces ne déclenche aucune décision.
+
+Dans **Factures**, la recherche porte sur les numéros de facture et d’avoir,
+le nom du commanditaire et la référence publique. Elle se combine avec le filtre
+des factures avec avoir ou dont le dernier envoi a échoué. Les totaux restent
+ceux du registre chargé. **Réinitialiser** efface ces deux critères.
+
+Le bouton **Précédent** du navigateur, utilisé directement depuis une pièce liée
+dans le même onglet et la même session, retrouve les critères et la sélection
+après une nouvelle lecture autorisée. La recherche reste en mémoire, hors de
+l’URL et du stockage du navigateur. Si la facture n’est plus associée à la même
+contribution ou a disparu, le détail reste vide jusqu’à une nouvelle sélection.
+
+En cas de panne temporaire, **Transparence** signale que les derniers chiffres
+affichés peuvent être périmés. Un refus d’accès ou un conflit de devises retire
+ce bilan. Après expiration de session, la connexion conserve le chemin de retour.
 
 Le badge de la **Console de décision** compte les interventions hors mentions informatives.
 Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
@@ -73,6 +132,22 @@ peuvent donc différer du badge. Dans **Décider**, les compteurs proviennent de
 `attentionActionCounts` dans la réponse de pilotage. Si une source de la file
 manque, la valeur est nulle et le menu masque les compteurs. La page partage le
 rafraîchissement de la file toutes les 30 secondes au premier plan.
+
+Sur petit écran, **Outils** regroupe les raccourcis de la barre supérieure
+dans la Console, la Salle des moteurs et Publications. La recherche reste visible.
+Dans **À traiter**, les compteurs indiquent les totaux avant filtrage. Choisir
+une priorité conserve le type et l’échéance et revient à la première page.
+Choisir la même priorité retire ce filtre. Les compteurs restent consultatifs
+quand un lien cible une intervention précise.
+
+Dans **Prestations**, la préparation concerne le dossier entier. L’état de
+la prestation concerne uniquement la ligne sélectionnée. Une prestation peut
+donc être dispensée alors que la préparation du dossier attend une approbation.
+Une dispense ne constitue pas une preuve de livraison.
+
+Pour examiner un moteur ou une destination, utiliser **Accès direct aux moteurs
+et destinations**, puis **Examiner**. Le sélecteur reprend les destinations du
+périmètre observé. Échap referme l’inspection et ramène au bouton d’ouverture.
 
 Dans la **Salle des moteurs intelligents**, sélectionner **Préparation Preflight**
 pour consulter l’état du service et le diagnostic. La turbine donne accès à
@@ -107,6 +182,13 @@ Les ouvertures de dossiers restent consultables dans le menu secondaire.
 Les espaces disposent de repères colorés et nommés.
 Les transitions et animations respectent la préférence de mouvement réduit.
 
+Dans **Publications**, ouvrir **Lots publiés ou annulés** sous les prochains
+lots pour consulter les mises à jour les plus récentes en premier. La recherche
+par identifiant ou réseau et le filtre d’état portent uniquement sur les lots
+chargés. Le registre est partiel et en lecture seule. Un lot annulé indique sa
+dernière mise à jour. Pour un lot publié, une date de publication manquante
+reste inconnue, même si une date avait été planifiée.
+
 **Ma semaine**, dans **Publications** à `/admin/fundraiser/publications/programme`,
 regroupe briefing, session de cinq minutes, calendrier proposé,
 répétition générale, variantes de texte, préférences éditoriales et solutions
@@ -132,11 +214,17 @@ une incertitude de livraison y conserve son lien exact, sans relance proposée.
 
 ## Apparence et concentration
 
-**Apparence** propose OpenG7 Premium Light (perle, bleu marine et or, par défaut), Nuit OpenG7
-et Graphite, ainsi que les densités Confort et Compact. Les choix enregistrés sont
-conservés. La palette couvre le cadre de navigation et le
-contenu de toutes les pages utilisant le layout admin partagé. Elle est conservée
-après un changement de page ou un rechargement. La densité reste propre au pilotage.
+Le bouton **Apparence** (icône de palette, près du choix de langue) ouvre les
+préférences sans quitter le dossier. Dans la Console de décision, il rejoint
+le panneau de l’espace de suivi et conserve les commandes de la manette.
+La touche Échap ramène le focus au bouton d’ouverture. La Salle des moteurs
+intelligents garde sa palette immersive et masque ce raccourci.
+
+Les trois aperçus permettent de choisir OpenG7 Premium Light (perle, bleu marine
+et or, par défaut), Nuit OpenG7 ou Graphite. La palette s’applique au cadre et au
+contenu des pages qui partagent la présentation admin. Elle est conservée après
+un changement de page ou un rechargement. Les densités Confort et Compact
+s’appliquent uniquement au pilotage.
 **Suivre le thème du système** alterne entre Premium Light et Nuit OpenG7 selon
 la préférence de l'appareil, y compris lorsqu'elle change hors du pilotage.
 

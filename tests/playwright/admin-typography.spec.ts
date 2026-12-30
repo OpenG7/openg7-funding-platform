@@ -44,7 +44,7 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/invoices',
-    title: { 'fr-CA': 'Factures commandite', en: 'Sponsorship invoices' }
+    title: { 'fr-CA': 'Factures de commandite', en: 'Sponsorship invoices' }
   },
   {
     path: '/admin/fundraiser/expenses',
@@ -63,7 +63,7 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/email-queue',
-    title: { 'fr-CA': 'File courriel', en: 'Email queue' }
+    title: { 'fr-CA': 'File de courriels', en: 'Email queue' }
   },
   {
     path: '/admin/fundraiser/setup',

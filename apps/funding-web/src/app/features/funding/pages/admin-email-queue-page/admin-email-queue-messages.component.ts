@@ -37,6 +37,7 @@ import type {
 })
 export class AdminEmailQueueMessagesComponent {
   readonly messages = input.required<readonly EmailQueueMessageView[]>();
+  readonly filtered = input.required<boolean>();
   readonly canOperate = input.required<boolean>();
   readonly state = input.required<EmailQueueLoadState>();
   readonly lastFailedAtLabel = input.required<string>();
@@ -48,6 +49,15 @@ export class AdminEmailQueueMessagesComponent {
     outcome: 'sent' | 'not_sent';
     evidenceReference: string;
   }>();
+
+  inspectFromButton(
+    button: HTMLButtonElement,
+    message: AdminEmailQueueMessageRecord
+  ): void {
+    // WebKit can leave a clicked button unfocused. The drawer restores the active element.
+    button.focus({ preventScroll: true });
+    this.inspectRequested.emit(message);
+  }
 
   trackByMessage(_index: number, view: EmailQueueMessageView): string {
     return view.message.id;

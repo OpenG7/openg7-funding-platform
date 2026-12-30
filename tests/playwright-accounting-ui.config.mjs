@@ -4,6 +4,7 @@ import { defineBuiltWebSuite } from './ui/playwright-fixtures.config.mjs';
 // No Docker stack, identity provider, database seed or external delivery.
 export default defineBuiltWebSuite({
   testMatch: [
+    'admin-invoice-register.spec.ts',
     'admin-document-resend-ui.spec.ts',
     'admin-allocation-create-ui.spec.ts',
     'admin-allocation-edit-ui.spec.ts',

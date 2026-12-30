@@ -1,5 +1,32 @@
 {
   "admin": {
+    "registers": {
+      "filterBy": "Filter by {{label}}",
+      "emailScope": "Entire queue",
+      "emailPage": "Page {{page}} · Results {{count}} of {{total}}",
+      "emailSearchScope": "Search applies to this page. The counters cover the entire queue.",
+      "emailNavigation": "Browse email queue",
+      "newerEmails": "Newer messages",
+      "olderEmails": "Older messages",
+      "noEmailMatches": "Check the search or status filter for this page.",
+      "queuedOrFailed": "Queued or failed ({{count}})",
+      "invoiceTrail": "Related invoice records",
+      "invoiceTax": "Tax",
+      "invoiceCount": "{{count}} of {{total}}",
+      "searchInvoices": "Search invoices",
+      "searchHint": "Number, credit note, name or reference",
+      "invoiceFilter": "Filter invoices",
+      "allInvoices": "All invoices",
+      "withCredit": "With credit notes",
+      "failedInvoiceEmail": "Invoice email failed",
+      "resetInvoices": "Reset",
+      "noMatches": "No invoices match these criteria.",
+      "invoiceUnavailable": "The selected invoice is no longer available in this register.",
+      "payment": "Contribution",
+      "agreement": "Agreement",
+      "services": "Services",
+      "history": "Dossier history"
+    },
     "fulfilmentProof": {
       "proofSource": "Evidence source",
       "proofReference": "Evidence reference",
@@ -82,6 +109,8 @@
       "backDossier": "Back to the dossier",
       "allEngines": "View the complete room",
       "chooseEngine": "Choose an engine",
+      "directAccess": "Jump to an engine or destination",
+      "inspectChoice": "Inspect",
       "publicationsTitle": "Sponsor publications",
       "publicationsMission": "Prepare recognitions and deliver approved publications according to each destination’s settings.",
       "fundingOwner": "Mission and authority · Funding",
@@ -562,6 +591,9 @@
       "entryCountOne": "{{count}} entry",
       "entryCount": "{{count}} entries",
       "searchPlaceholder": "Search the journal…",
+      "searchScope": "Search covers up to the 100 most recent entries. You can also paste a correlation ID.",
+      "exactScope": "Search covers only the requested entry.",
+      "correlation": "Correlation ID",
       "context": "Actor and entity",
       "emptyTitle": "No entries found",
       "noResults": "Try another action, actor or reference.",
@@ -819,6 +851,18 @@
         "autre": "Cause to investigate"
       }
     },
+    "publicationRegister": {
+      "title": "Published or cancelled batches",
+      "scope": "History is limited to the {{count}} loaded batches. Most recent updates first, in Toronto time.",
+      "search": "Batch ID or network",
+      "status": "Batch status",
+      "all": "All statuses",
+      "results": "{{count}} of {{total}}",
+      "publishedAt": "Publication",
+      "updatedAt": "Last updated",
+      "noMatch": "No batches match these filters.",
+      "empty": "No published or cancelled batches among those loaded."
+    },
     "publicationQueue": {
       "eyebrow": "Publication order",
       "title": "Upcoming batches",
@@ -909,6 +953,19 @@
       "retry": "Try again",
       "absent": "Not available",
       "noHistory": "No audit entry is available for this dossier.",
+      "delivery": {
+        "dates": "Message dates",
+        "limit": "Automatic attempt limit",
+        "lastError": "Last recorded error",
+        "scheduled": "The queue shows the earliest time an automatic send can take place.",
+        "unknownDate": "The time of the next attempt is unknown.",
+        "limitReached": "The automatic attempt limit has been reached. Any retry requires manual confirmation.",
+        "sending": "A send is in progress. Its outcome is still unknown.",
+        "sent": "The system marked this email as sent. Delivery to the recipient is unconfirmed.",
+        "uncertain": "Retries are on hold. Check the provider’s evidence before confirming the outcome.",
+        "refreshing": "Refreshing the queue…",
+        "missing": "This message is no longer on the refreshed page."
+      },
       "processingFailed": "Processing failed. The error details were not retained in this record.",
       "openPdf": "Open PDF in a new tab",
       "openProof": "View supporting document",
@@ -940,6 +997,9 @@
         "template": "Template",
         "attempts": "Attempts",
         "nextAttempt": "Next attempt",
+        "queuedAt": "Queued at",
+        "updatedAt": "Last updated",
+        "sentAt": "Sent at",
         "error": "Error",
         "actor": "Actor",
         "project": "Project",
@@ -1045,7 +1105,7 @@
         "duplicate_payments": "Several dossiers reference the same payment. It is counted once; the dossiers require reconciliation.",
         "undated_payments": "Some confirmed payments have no date: affected trends are unavailable."
       },
-      "systems": "System status",
+      "systems": "Service checks",
       "stripe": {
         "connection": "Stripe connection",
         "webhooks": "Webhook activity",
@@ -1622,6 +1682,8 @@
     "attention": {
       "title": "Needs attention",
       "queueTitle": "Active interventions",
+      "countsBeforeFilters": "Entire queue before filtering",
+      "filterPriority": "Filter by priority · {{label}} ({{count}})",
       "globalCountsHelp": "Entire queue · counts before filters. The menu badge counts required actions. The total also includes informational items. One case can have several actions.",
       "examineDecision": "Review decision",
       "todayTitle": "To do today",
@@ -1725,6 +1787,40 @@
       "services": "Services",
       "prepare": "Prepare"
     },
+    "citadel": {
+      "title": "Citadel · Security and governance",
+      "close": "Close the Citadel",
+      "format": "Destination layout",
+      "cards": "Cards",
+      "list": "List",
+      "scope": "Destinations available in this session. Open one to view its data.",
+      "integrationLinks": "Integration shortcuts",
+      "publicationLinks": "Publication destinations",
+      "snapshot": "Report generated on",
+      "noObservations": "No checks were returned. Service health is unknown.",
+      "destinations": {
+        "audit": {
+          "name": "Audit log",
+          "hint": "Find an action, who performed it and the affected record."
+        },
+        "integrations": {
+          "name": "Integrations",
+          "hint": "Review service checks, OIDC access and publication destinations."
+        },
+        "access": {
+          "name": "Access and sessions",
+          "hint": "Manage accounts, roles and active sessions."
+        },
+        "configuration": {
+          "name": "Configuration",
+          "hint": "Check environment settings and locate backups."
+        },
+        "health": {
+          "name": "System health",
+          "hint": "Review dated service observations and Stripe events."
+        }
+      }
+    },
     "nav": {
       "attention": "Needs attention",
       "label": "Fund administration navigation",
@@ -1732,10 +1828,9 @@
       "menu": "Menu",
       "open": "Open menu",
       "close": "Close menu",
-      "steering": "Overview",
-      "operations": "Operations",
-      "finance": "Finances",
-      "system": "System",
+      "intelligence": "Intelligence",
+      "registers": "Records and operations",
+      "governance": "Security and governance",
       "dashboard": "Overview",
       "assistant": "Assistant",
       "preflight": "Preflight",
@@ -2303,8 +2398,8 @@
       "filtres_file_courriel": "Email queue filters",
       "destinataire_sujet_template": "Recipient, subject, template…",
       "messages_courriel": "Email messages",
-      "p0_message_s": "{{p0}} message(s)",
-      "derniers_courriels": "Recent emails",
+      "p0_message_s": "Messages shown · {{p0}}",
+      "derniers_courriels": "Queue messages",
       "dernier_echec_p0": "Last failure: {{p0}}",
       "template": "Template",
       "destinataire": "Recipient",
@@ -2358,8 +2453,8 @@
       "total_credite": "Total credited",
       "p0_avoir_s": "{{p0}} credit note(s)",
       "courriels_echoues": "Failed emails",
-      "dernier_statut_facture": "Latest invoice status",
-      "snapshot_admin": "Admin snapshot",
+      "dernier_statut_facture": "Latest email per invoice",
+      "snapshot_admin": "Register data",
       "factures_admin": "Admin invoices",
       "liste_factures": "Invoice list",
       "factures_emises": "Issued invoices",

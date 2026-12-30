@@ -31,3 +31,24 @@
   @apply tw:text-admin-muted tw:text-admin-caption tw:wrap-anywhere;
   font-weight: var(--admin-label-weight);
 }
+.shortcuts {
+  @apply tw:mb-3 tw:text-admin-caption;
+}
+.shortcuts summary {
+  @apply tw:min-h-admin-control tw:rounded-admin-control tw:wrap-anywhere;
+  align-content: center;
+  width: fit-content;
+  color: var(--admin-accent);
+  cursor: pointer;
+}
+.shortcuts summary:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+.shortcuts div {
+  @apply tw:flex tw:gap-2 tw:flex-wrap tw:pb-3;
+}
+.shortcuts .admin-button {
+  @apply tw:wrap-anywhere tw:max-w-full;
+  white-space: normal;
+}

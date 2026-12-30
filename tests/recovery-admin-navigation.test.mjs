@@ -119,6 +119,24 @@ test('an interrupted lazy chunk retries only the exact page once with the unchan
   assert.deepEqual(subject.page.listeners('response'), [responseListener]);
 });
 
+test('a network change during the main script download retries the same read-only page once', async () => {
+  const subject = fixture([
+    {
+      navigationFailures: [
+        requestFailure({ url: origin + '/main-ABCD1234.js' })
+      ],
+      renderError
+    },
+    {}
+  ]);
+  const response = await subject.navigate();
+  assert.equal(response.status(), 200);
+  assert.deepEqual(subject.calls.navigations, [url, url]);
+  assert.equal(subject.calls.renderChecks, 2);
+  assert.equal(subject.calls.storageReads, 2);
+  assertClean(subject);
+});
+
 test('a second interrupted render fails without a third navigation', async () => {
   const finalError = new Error('The second restored page did not render');
   const subject = fixture([
@@ -158,6 +176,11 @@ for (const [name, failure] of [
     requestFailure({ url: 'http://127.0.0.1:43836/chunk-CAT5TMR4.js' })
   ],
   ['a document interruption', requestFailure({ type: 'document', url })],
+  ['an unversioned entry script', requestFailure({ url: origin + '/main.js' })],
+  [
+    'an entry script with a query',
+    requestFailure({ url: origin + '/main-ABCD1234.js?v=2' })
+  ],
   [
     'an unrelated script',
     requestFailure({ url: origin + '/external-widget.js' })

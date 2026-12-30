@@ -151,7 +151,9 @@
 @media (max-width: 600px) {
   .controller-actions {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns:
+      minmax(0, var(--controller-first-column, 1fr))
+      repeat(3, minmax(0, 1fr));
     gap: 0.4rem;
   }
 }

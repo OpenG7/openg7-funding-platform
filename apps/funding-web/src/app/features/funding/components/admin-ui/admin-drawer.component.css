@@ -181,7 +181,15 @@ dialog.industrial.expanded > .body {
 .industrial h2.with-icon::before {
   display: none;
 }
-.with-icon openg7-admin-icon {
+dialog[data-og7-appearance='default'] h2.with-icon {
+  @apply tw:flex tw:items-center tw:gap-3;
+}
+dialog[data-og7-appearance='default'] .with-icon openg7-admin-icon {
+  @apply tw:shrink-0 tw:w-11 tw:h-11 tw:p-2 tw:rounded-admin-control;
+  color: var(--admin-accent);
+  background: var(--admin-selected);
+}
+.industrial .with-icon openg7-admin-icon {
   padding: 0.3rem;
   width: 2.8rem;
   height: 2.8rem;

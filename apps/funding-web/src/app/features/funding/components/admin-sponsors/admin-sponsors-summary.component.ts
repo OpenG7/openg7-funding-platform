@@ -1,12 +1,18 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  output
+} from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import type { AdminSponsorsListState } from '../../models/admin-sponsors-ui.models.js';
+import { AdminMetricFilterComponent } from '../admin-ui/admin-metric-filter.component.js';
 
 @Component({
   selector: 'openg7-admin-sponsors-summary',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, AdminMetricFilterComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -20,7 +26,15 @@ import type { AdminSponsorsListState } from '../../models/admin-sponsors-ui.mode
       }}</span>
       <dl>
         <div>
-          <dt>{{ 'admin.sponsors.pendingReview' | translate }}</dt>
+          <dt>
+            <openg7-admin-metric-filter
+              filterId="pending_review"
+              [label]="'admin.sponsors.pendingReview' | translate"
+              [active]="pendingOnly()"
+              [disabled]="state() !== 'ready'"
+              (toggled)="pendingChanged.emit($event)"
+            />
+          </dt>
           <dd
             [class.needs-review]="
               state() === 'ready' && pendingReviewCount() > 0
@@ -48,6 +62,8 @@ import type { AdminSponsorsListState } from '../../models/admin-sponsors-ui.mode
 export class AdminSponsorsSummaryComponent {
   readonly state = input.required<AdminSponsorsListState>();
   readonly pendingReviewCount = input.required<number>();
+  readonly pendingOnly = input.required<boolean>();
+  readonly pendingChanged = output<boolean>();
   readonly visibleCount = input.required<number>();
   readonly activeCount = input.required<number>();
 }

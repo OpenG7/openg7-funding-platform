@@ -426,12 +426,12 @@ for (const amounts of [[20000, 30000], [50000]]) {
       const documents = [
         page
           .locator('.detail-header')
-          .getByRole('button', { name: /Telecharger PDF/i }),
+          .getByRole('button', { name: /Télécharger le PDF/i }),
         ...current.credit_notes.map((note) =>
           page
             .locator('.credit-note-card')
             .filter({ hasText: note.credit_note_number })
-            .getByRole('button', { name: /Telecharger PDF/i })
+            .getByRole('button', { name: /Télécharger le PDF/i })
         )
       ];
       for (const [index, button] of documents.entries()) {

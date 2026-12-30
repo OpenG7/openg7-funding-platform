@@ -519,6 +519,25 @@ for (const language of ['fr-CA', 'en']) {
         fullPage: true
       });
       const readCount = reads.length;
+      const jump = page.locator('#engine-jump-select');
+      const inspect = page.locator('[data-og7="engine-jump-open"]');
+      const choice = inspector.locator('[data-og7="engine-inspection-choice"]');
+      await expect(jump).toBeInViewport();
+      await expect(jump).toHaveValue('preflight');
+      await expect(jump.locator('optgroup option')).toHaveCount(4);
+      const destination = options.snapshot.publications.feeds[3]!.id;
+      await jump.selectOption(destination);
+      await expect(inspector).toBeHidden();
+      await inspect.press('Enter');
+      await expect(inspector.locator('header h2')).toBeFocused();
+      await expect(choice).toHaveValue(destination);
+      await choice.selectOption('validation');
+      await expect(
+        inspector.locator('[data-og7="engine-validation-details"]')
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(inspect).toBeFocused();
+      await expect(inspector).toBeHidden();
       const groups = line.locator('[data-og7="engine-groups"]');
       await expect(groups).toContainText(
         language === 'en' ? '2 waiting' : '2 en attente'

@@ -906,6 +906,13 @@ a:hover {
     gap: 0.35rem;
     @apply tw:p-2;
   }
+  .context-controller-slot {
+    --controller-first-column: 1.28fr;
+  }
+  .context-controller-slot button[openg7-context-controller-action] {
+    padding-inline: 0.125rem;
+    text-align: center;
+  }
   .shortcuts {
     @apply tw:m-0 tw:justify-between;
   }

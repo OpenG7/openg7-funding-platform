@@ -190,6 +190,36 @@ for (const theme of ['night', 'mineral', 'graphite'] as const) {
   });
 }
 
+test('shell appearance opens the existing decision panel and returns keyboard focus', async ({
+  page
+}) => {
+  const { state, commands } = await fixtures(page);
+  await page.goto('/admin/fundraiser/pilotage');
+  const trigger = page.locator('[data-og7="admin-shell-appearance"]');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  const panel = page.locator('[data-og7="pilot-panel-appearance"]');
+  await panel.locator('[data-og7="pilot-theme-graphite"]').check();
+  for (const [theme, palette] of Object.entries(adminPalettes)) {
+    await expect(panel.locator(`[data-theme="${theme}"]`)).toHaveCSS(
+      'background-color',
+      palette.background
+    );
+  }
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('[data-og7="pilot-decision"]')).toHaveAttribute(
+    'data-og7-id',
+    state.decisions[0]!.id
+  );
+  await openAppearance(page);
+  await expect(
+    panel.locator('[data-og7="pilot-theme-graphite"]')
+  ).toBeChecked();
+  expect(commands).toEqual([]);
+});
+
 test('shared admin appearance follows system changes outside pilotage', async ({
   page
 }) => {

@@ -1,5 +1,6 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,12 +26,11 @@ import type {
 } from './admin-transparency-presentation.models.js';
 
 @Component({
-  selector: 'openg7-admin-transparency-page',
+  selector: 'openg7-admin-transparency-workspace',
   standalone: true,
   imports: [
     TranslatePipe,
     CommonModule,
-    AdminLayoutComponent,
     AdminTransparencySummaryComponent,
     AdminTransparencySnapshotComponent,
     AdminTransparencyAllocationsComponent
@@ -44,13 +44,13 @@ import type {
     './admin-transparency-page.component.css'
   ]
 })
-export class AdminTransparencyPageComponent implements OnInit {
+class AdminTransparencyWorkspaceComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   private readonly admin = inject(FundingAdminService);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private loadGeneration = 0;
 
-  readonly adminToken = signal<string>('');
   readonly transparency = signal<AdminTransparencyResponse | null>(null);
   readonly readError = signal('');
   readonly state = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -62,7 +62,6 @@ export class AdminTransparencyPageComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    this.adminToken.set(this.admin.getSavedAdminToken());
     this.destroy.onDestroy(() => this.loadGeneration++);
     void this.loadTransparency();
   }
@@ -70,32 +69,39 @@ export class AdminTransparencyPageComponent implements OnInit {
   async loadTransparency(): Promise<void> {
     if (this.destroy.destroyed) return;
     const generation = ++this.loadGeneration;
-    const token = this.adminToken();
+    const current = this.admin.captureSession();
     this.state.set('loading');
     this.readError.set('');
 
     try {
-      const response = await this.admin.getTransparency(token);
-      if (generation !== this.loadGeneration) return;
+      const response = await this.admin.getTransparency(
+        this.admin.getSavedAdminToken()
+      );
+      if (generation !== this.loadGeneration || !current()) return;
       this.transparency.set(response);
       this.state.set('ready');
-      this.admin.saveAdminToken(token);
     } catch (error) {
-      if (generation !== this.loadGeneration) return;
-      if (
-        error instanceof AdminDashboardRequestError &&
-        error.code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT'
-      ) {
+      if (generation !== this.loadGeneration || !current()) return;
+      this.state.set('error');
+      if (!(error instanceof AdminDashboardRequestError)) return;
+      if (error.status === 401 || error.status === 403) {
+        this.transparency.set(null);
+        this.readError.set(
+          error.status === 401
+            ? 'admin.access.sessionExpired'
+            : 'admin.privacy.forbidden'
+        );
+        if (error.status === 401) {
+          this.admin.clearAdminSession();
+          void this.router.navigate(['/admin/login'], {
+            queryParams: { returnUrl: this.router.url, sessionExpired: '1' }
+          });
+        }
+      } else if (error.code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT') {
         this.transparency.set(null);
         this.readError.set('admin.financial.currencyConflict');
       }
-      this.state.set('error');
     }
-  }
-
-  setAdminToken(event: Event): void {
-    this.adminToken.set(this.valueFromEvent(event));
-    this.admin.saveAdminToken(this.adminToken());
   }
 
   readonly formatMoney: AdminTransparencyMoneyFormatter = (
@@ -118,8 +124,21 @@ export class AdminTransparencyPageComponent implements OnInit {
       timeStyle: 'short'
     }).format(new Date(value));
   };
+}
 
-  private valueFromEvent(event: Event): string {
-    return (event.target as HTMLInputElement | null)?.value ?? '';
-  }
+@Component({
+  selector: 'openg7-admin-transparency-page',
+  standalone: true,
+  imports: [AdminLayoutComponent, AdminTransparencyWorkspaceComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <openg7-admin-layout>
+      @for (key of sessions(); track key) {
+        <openg7-admin-transparency-workspace />
+      }
+    </openg7-admin-layout>
+  `
+})
+export class AdminTransparencyPageComponent {
+  readonly sessions = inject(FundingAdminService).activeSessionKeys;
 }

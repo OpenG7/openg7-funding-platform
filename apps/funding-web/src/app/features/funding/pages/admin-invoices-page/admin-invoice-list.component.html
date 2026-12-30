@@ -4,15 +4,52 @@
 >
   <header>
     <div>
-      <span>{{
-        'admin.legacy.p0_resultat_s' | translate: { p0: rows().length }
+      <span role="status">{{
+        'admin.registers.invoiceCount'
+          | translate: { count: rows().length, total: total() }
       }}</span>
       <h2>{{ 'admin.legacy.factures_emises' | translate }}</h2>
     </div>
+    @if (search() || filter() !== 'all') {
+      <button class="admin-button" type="button" (click)="reset()">
+        {{ 'admin.registers.resetInvoices' | translate }}
+      </button>
+    }
   </header>
+
+  @if (total() || search() || filter() !== 'all') {
+    <div class="invoice-filters">
+      <label>
+        {{ 'admin.registers.searchInvoices' | translate }}
+        <input
+          #searchBox
+          type="search"
+          autocomplete="off"
+          [placeholder]="'admin.registers.searchHint' | translate"
+          [value]="search()"
+          (input)="search.set(searchBox.value)"
+        />
+      </label>
+      <label>
+        {{ 'admin.registers.invoiceFilter' | translate }}
+        <select #scope [value]="filter()" (change)="setFilter(scope.value)">
+          <option value="all">
+            {{ 'admin.registers.allInvoices' | translate }}
+          </option>
+          <option value="credit">
+            {{ 'admin.registers.withCredit' | translate }}
+          </option>
+          <option value="failed">
+            {{ 'admin.registers.failedInvoiceEmail' | translate }}
+          </option>
+        </select>
+      </label>
+    </div>
+  }
 
   <div class="invoice-list" *ngIf="rows().length > 0; else emptyInvoices">
     <button
+      #rowButton
       type="button"
       *ngFor="let row of rows(); trackBy: trackByRow"
       [class.selected]="row.invoice.id === selectedId()"
@@ -39,16 +76,20 @@
   </div>
 
   <ng-template #emptyInvoices>
-    <article class="empty-state">
-      <strong>{{
-        'admin.legacy.aucune_facture_commandite' | translate
-      }}</strong>
-      <span>
-        {{
-          'admin.legacy.les_factures_apparaissent_apres_un_paiement_de_commandite_traite_'
-            | translate
-        }}</span
-      >
-    </article>
+    @if (total()) {
+      <p class="empty-state">{{ 'admin.registers.noMatches' | translate }}</p>
+    } @else {
+      <article class="empty-state">
+        <strong>{{
+          'admin.legacy.aucune_facture_commandite' | translate
+        }}</strong>
+        <span>
+          {{
+            'admin.legacy.les_factures_apparaissent_apres_un_paiement_de_commandite_traite_'
+              | translate
+          }}</span
+        >
+      </article>
+    }
   </ng-template>
 </section>

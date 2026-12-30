@@ -46,3 +46,31 @@ p {
 .state-error {
   @apply tw:text-admin-danger;
 }
+
+.queue-pages,
+.queue-pages nav {
+  @apply tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2;
+}
+
+.queue-pages {
+  @apply tw:justify-between tw:rounded-admin-card tw:p-admin-card;
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-border);
+}
+
+.queue-pages-end {
+  @apply tw:justify-end;
+}
+
+.queue-pages small {
+  @apply tw:text-admin-muted tw:text-admin-caption;
+}
+
+.queue-pages p {
+  font-weight: var(--admin-label-weight);
+}
+
+.queue-pages button {
+  @apply tw:max-w-full tw:wrap-anywhere;
+  white-space: normal;
+}

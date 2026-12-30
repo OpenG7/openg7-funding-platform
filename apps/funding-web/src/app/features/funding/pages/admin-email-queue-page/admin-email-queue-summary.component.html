@@ -2,38 +2,39 @@
   class="summary-grid"
   [attr.aria-label]="'admin.legacy.resume_file_courriel' | translate"
 >
-  <article>
-    <span>{{ 'admin.legacy.en_file' | translate }}</span>
-    <strong>{{ summary().queued_count }}</strong>
-    <small>{{ 'admin.legacy.messages_prets' | translate }}</small>
-  </article>
-  <article>
-    <span>{{ 'admin.legacy.envoi' | translate }}</span>
-    <strong>{{ summary().sending_count }}</strong>
-    <small>{{ 'admin.legacy.verrou_worker' | translate }}</small>
-  </article>
-  <article>
-    <span>{{ 'admin.legacy.envoyes' | translate }}</span>
-    <strong>{{ summary().sent_count }}</strong>
-    <small>{{ 'admin.legacy.succes' | translate }}</small>
-  </article>
-  <article>
-    <span>{{ 'admin.legacy.echecs' | translate }}</span>
-    <strong>{{ summary().failed_count }}</strong>
-    <small>{{
-      'admin.legacy.p0_relancable_s'
-        | translate: { p0: summary().retryable_count }
-    }}</small>
-  </article>
-  <article aria-describedby="email-queue-uncertain-note">
-    <span>{{ 'admin.emailDelivery.uncertain' | translate }}</span>
-    <strong>{{ summary().uncertain_count ?? 0 }}</strong>
-  </article>
+  @for (metric of metrics; track metric.status) {
+    <article
+      [attr.data-og7-id]="metric.status"
+      [attr.aria-describedby]="
+        metric.status === 'uncertain' ? 'email-queue-uncertain-note' : null
+      "
+    >
+      @if (targeted()) {
+        <span>{{ metric.label | translate }}</span>
+      } @else {
+        <openg7-admin-metric-filter
+          [filterId]="metric.status"
+          [label]="metric.label | translate"
+          [active]="status() === metric.status"
+          (toggled)="statusChange.emit($event ? metric.status : 'all')"
+        />
+      }
+      @if (summary()[metric.count] != null) {
+        <strong>{{ summary()[metric.count] }}</strong>
+      } @else {
+        <small>{{ 'admin.dashboard.notAvailable' | translate }}</small>
+      }
+    </article>
+  }
   <footer class="summary-meta">
     <div class="snapshot" data-og7="email-queue-updated">
       <span>{{ 'admin.legacy.mis_a_jour' | translate }}</span>
       <strong>{{ updatedAtLabel() }}</strong>
-      <small>{{ 'admin.legacy.snapshot_queue' | translate }}</small>
+      <small>{{ 'admin.registers.emailScope' | translate }}</small>
+      <small data-og7="email-queue-retry-scope">{{
+        'admin.registers.queuedOrFailed'
+          | translate: { count: summary().retryable_count }
+      }}</small>
     </div>
     <p id="email-queue-uncertain-note">
       <span>{{ 'admin.emailDelivery.uncertain' | translate }}</span> :

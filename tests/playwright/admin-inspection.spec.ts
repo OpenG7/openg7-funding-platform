@@ -545,7 +545,7 @@ test('email inspection preserves filters and retry requires a cancellable explic
     .poll(() => requests.filter((r) => r.method === 'POST').length)
     .toBe(1);
   await expect(
-    page.getByText('Relance tentee, le message reste en echec.')
+    page.getByText('Après la relance, le message reste en échec.')
   ).toBeVisible();
 });
 
@@ -585,7 +585,7 @@ for (const metadata of [
     await page.keyboard.press('Escape');
     await expect(opener).toBeFocused();
     await toFrench.click();
-    await expect(page.locator('h1')).toHaveText('File courriel');
+    await expect(page.locator('h1')).toHaveText('File de courriels');
     await expect(
       page.getByRole('button', {
         name: 'Switch administration language to English'

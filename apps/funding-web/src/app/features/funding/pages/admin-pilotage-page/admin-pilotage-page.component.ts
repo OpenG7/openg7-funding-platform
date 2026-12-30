@@ -56,7 +56,7 @@ import { PilotKeyboardComponent } from '../../components/admin-pilotage/pilot-ke
 import { PilotDecisionDetailsComponent } from '../../components/admin-pilotage/pilot-decision-details.component.js';
 import { AdminPublicationCalendarComponent } from '../../components/admin-publications/admin-publication-calendar.component.js';
 import { PilotAppearanceService } from '../../services/pilot-appearance.service.js';
-import { PilotAppearanceComponent } from '../../components/admin-pilotage/pilot-appearance.component.js';
+import { PilotAppearanceComponent } from '../../components/admin-ui/pilot-appearance.component.js';
 import { ContextControllerComponent } from '../../components/admin-context-controller/context-controller.component.js';
 import { ContextControllerActionComponent } from '../../components/admin-context-controller/context-controller-action.component.js';
 import { BottomCommandDeckComponent } from '../../components/admin-context-controller/bottom-command-deck.component.js';

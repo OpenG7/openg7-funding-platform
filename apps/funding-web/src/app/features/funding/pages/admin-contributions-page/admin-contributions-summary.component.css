@@ -17,7 +17,7 @@
 }
 
 .admin-summary-grid article {
-  @apply tw:p-admin-card tw:min-w-0;
+  @apply tw:relative tw:p-admin-card tw:min-w-0;
   background: var(--admin-panel);
 }
 

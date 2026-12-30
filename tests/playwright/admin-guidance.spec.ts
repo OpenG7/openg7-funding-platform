@@ -13,7 +13,11 @@ import { SERVICE_DELIVERY_TOUR_ENABLED } from '../../apps/funding-web/src/app/fe
 
 import { expect, sampledFrames, test } from './support/test.js';
 import { cockpitFixtures } from './support/cockpit-fixtures.js';
-import { restoreLegacyGuideMode } from './support/admin-guidance-bookmarks.js';
+import {
+  restoreLegacyGuideMode,
+  revealShellGuide,
+  shellGuide
+} from './support/admin-guidance-bookmarks.js';
 import {
   openDecisionConsole,
   openInterventionQueue,
@@ -82,6 +86,7 @@ for (const [locale, theme, width, height, sourcePath] of [
         : 'Guide administratif OpenG7';
     const openGuideName =
       locale === 'en' ? 'Administrative guide' : 'Guide administratif';
+    await revealShellGuide(page);
     await expect(shellGuide(page)).toHaveAccessibleName('Guide');
     await expect(hook(page, 'toggle')).toBeHidden();
     await expect(
@@ -179,6 +184,7 @@ for (const [locale, width, height, sourcePath] of [
     const sourceUrl = page.url();
     const main = await page.locator('#admin-main').elementHandle();
     expect(main).not.toBeNull();
+    await revealShellGuide(page);
     await shellGuide(page).click();
     await expect(hook(page, 'panel')).toBeVisible();
     const guide = page.locator('[data-og7="admin-guidance"]');
@@ -1251,10 +1257,6 @@ async function fixtures(page: Page, language = 'fr-CA') {
 
 function hook(page: Page, name: string) {
   return page.locator(`[data-og7="admin-guidance-${name}"]`);
-}
-
-function shellGuide(page: Page) {
-  return page.locator('[data-og7="admin-shell-guide"]');
 }
 
 function paymentHook(page: Page, name: string) {
@@ -2379,6 +2381,7 @@ test('discovery workspace remains available in Pilotage concentration without re
   const controller = adminController(page);
   await controller.ready();
   // Pilotage owns navigation until the shared guide is explicitly selected.
+  await revealShellGuide(page);
   await shellGuide(page).click();
   await expectDiscoveryHub(page);
   const retained = (await stored(page)).bookmark;

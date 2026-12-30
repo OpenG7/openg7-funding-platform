@@ -4,6 +4,7 @@
     "noEmit": true
   },
   "include": [
+    "playwright/admin-invoice-register.spec.ts",
     "playwright/admin-document-resend-ui.spec.ts",
     "playwright/admin-allocation-create-ui.spec.ts",
     "playwright/admin-allocation-edit-ui.spec.ts",

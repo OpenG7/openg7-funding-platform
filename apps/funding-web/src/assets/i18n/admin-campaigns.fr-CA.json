@@ -1,6 +1,6 @@
 {
   "title": "Prestations de services",
-  "subtitle": "Filtre les prestations par état, canal ou destination. Ouvre une prestation pour examiner sa préparation, intervenir ou vérifier sa réalisation.",
+  "subtitle": "Choisis une prestation pour vérifier sa réalisation ou intervenir.",
   "refresh": "Actualiser",
   "scope": "Par défaut, les préparations approuvées et à jour apparaissent en premier. L’approbation du dossier n’autorise pas la diffusion.",
   "listTitle": "Prestations à suivre",
@@ -40,7 +40,7 @@
     "searchPlaceholder": "Commanditaire ou référence",
     "channel": "Canal",
     "target": "Destination",
-    "state": "État du suivi",
+    "state": "État de la prestation",
     "completed": "Terminée — livrée ou dispensée",
     "sort": "Trier par",
     "direction": "Ordre",
@@ -83,7 +83,7 @@
   },
   "columns": {
     "promise": "Prestation",
-    "preparation": "Préparation",
+    "preparation": "Préparation du dossier",
     "due": "Échéance",
     "proof": "Preuve de réalisation"
   },

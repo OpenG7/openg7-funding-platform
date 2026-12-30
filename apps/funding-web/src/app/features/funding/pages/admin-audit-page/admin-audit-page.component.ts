@@ -16,6 +16,7 @@ import type {
   AdminAuditLogResponse
 } from '@openg7/funding-core';
 
+import { auditCorrelation } from '../../models/admin-audit-correlation.js';
 import { AdminInspectionService } from '../../services/admin-inspection.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
@@ -65,6 +66,8 @@ class AdminAuditWorkspaceComponent implements OnInit {
 
     return this.entries().filter((entry) =>
       [
+        entry.id,
+        auditCorrelation(entry),
         entry.action,
         entry.entity_type,
         entry.entity_id,
@@ -185,7 +188,7 @@ class AdminAuditWorkspaceComponent implements OnInit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AdminLayoutComponent, AdminAuditWorkspaceComponent],
   template: `
-    <openg7-admin-layout>
+    <openg7-admin-layout [collapsibleTools]="true">
       @for (key of sessions(); track key) {
         <openg7-admin-audit-page />
       }

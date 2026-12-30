@@ -22,20 +22,20 @@ test.describe('Docker admin email queue', () => {
     await page.goto('/admin/fundraiser/email-queue');
 
     await expect(
-      page.getByRole('heading', { name: 'File courriel' })
+      page.getByRole('heading', { name: 'File de courriels' })
     ).toBeVisible();
     await expect(
       page
-        .getByLabel('Resume file courriel')
+        .getByLabel('Résumé de la file de courriels')
         .getByText('En file', { exact: true })
     ).toBeVisible();
     await expect(
       page
-        .getByLabel('Resume file courriel')
-        .getByText('Echecs', { exact: true })
+        .getByLabel('Résumé de la file de courriels')
+        .getByText('Échecs', { exact: true })
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Derniers courriels' })
+      page.getByRole('heading', { name: 'Messages de la file' })
     ).toBeVisible();
   });
 
@@ -46,7 +46,7 @@ test.describe('Docker admin email queue', () => {
     const row = page.locator('tbody tr', {
       hasText: EMAIL_QUEUE_FIXTURE.recipientEmail
     });
-    const emptyState = page.getByText('Aucun courriel trouve.', {
+    const emptyState = page.getByText('Aucun courriel trouvé.', {
       exact: true
     });
 
@@ -55,7 +55,7 @@ test.describe('Docker admin email queue', () => {
       .fill(EMAIL_QUEUE_FIXTURE.recipientEmail);
     await expect(row).toBeVisible();
 
-    await page.getByLabel('Statut').selectOption({ label: 'Envoyes' });
+    await page.getByLabel('Statut').selectOption({ label: 'Envoyés' });
     await expect(emptyState).toBeVisible();
 
     await page.getByLabel('Statut').selectOption({ label: 'En file' });
@@ -90,14 +90,14 @@ test.describe('Docker admin email queue', () => {
     await page.locator('[data-og7="confirm-action"]').click();
 
     if (process.env.OPENG7_E2E_ISOLATED === '1') {
-      await expect(retryResult).toHaveText('Message envoye.');
-      await expect(statusCell).toHaveText('Envoye');
+      await expect(retryResult).toHaveText('Message envoyé.');
+      await expect(statusCell).toHaveText('Envoyé');
       await expect(retryButton).toBeDisabled();
     } else {
       await expect(retryResult).toHaveText(
-        'Relance tentee, le message reste en echec.'
+        'Après la relance, le message reste en échec.'
       );
-      await expect(statusCell).toHaveText('Echec');
+      await expect(statusCell).toHaveText('Échec');
       await expect(retryButton).toBeEnabled();
     }
   });
@@ -131,7 +131,7 @@ test.describe('Docker admin email queue', () => {
       })
     ).not.toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'File courriel' })
+      page.getByRole('heading', { name: 'File de courriels' })
     ).toBeVisible();
   });
 });

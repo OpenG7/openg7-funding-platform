@@ -501,10 +501,18 @@ test('admin shell preserves inclusive navigation and chrome breakpoints through 
         width <= 480 ? '100%' : '0%'
       );
       await expect(banner).toHaveCSS('flex-wrap', 'wrap');
-      await expect(guide).toHaveCSS(
-        'flex-basis',
-        width <= 480 ? '100%' : 'auto'
-      );
+      await expect(guide).toBeVisible();
+      const appearance = banner.locator('[data-og7="admin-shell-appearance"]');
+      await expect(appearance).toHaveAccessibleName('Apparence');
+      await expect(appearance).toBeVisible();
+      if (width <= 480) {
+        const rows = await tools.evaluate((element) =>
+          Array.from(element.querySelectorAll('button, a'))
+            .filter((control) => control.getClientRects().length)
+            .map((control) => Math.round(control.getBoundingClientRect().top))
+        );
+        expect(new Set(rows).size).toBeLessThanOrEqual(2);
+      }
       if (width <= 1200) await expect(identity).toBeHidden();
       else await expect(identity).toBeVisible();
       await expect(brandText).toBeVisible();
@@ -697,14 +705,16 @@ test('dashboard displays truthful metrics and preserves every navigation destina
   const nav = page.getByRole('navigation', {
     name: 'Navigation admin du fonds'
   });
-  for (const heading of ['Pilotage', 'Opérations', 'Finances', 'Système']) {
-    await expect(
-      nav.getByRole('heading', { name: heading, exact: true })
-    ).toBeVisible();
-  }
+  await expect(nav.getByRole('heading')).toHaveText([
+    'Intelligence',
+    'Registres et opérations',
+    'Sécurité et gouvernance'
+  ]);
   for (const [label, suffix] of [
     ['Vue d’ensemble', ''],
     ['Assistant', '/assistant'],
+    ['Salle des moteurs intelligents', '/engine-room'],
+    ['Console de décision', '/pilotage'],
     ['Contributions', '/contributions'],
     ['Commandites', '/sponsors'],
     ['Publications', '/publications'],
@@ -722,6 +732,9 @@ test('dashboard displays truthful metrics and preserves every navigation destina
   await expect(
     nav.getByRole('link', { name: 'Vue d’ensemble' })
   ).toHaveAttribute('aria-current', 'page');
+  // The legacy token fixture can use owner tools, but has no named identity.
+  await expect(nav.locator('a[href$="/sponsors/quality"]')).toHaveCount(1);
+  await expect(nav.locator('a[href$="/access"]')).toHaveCount(0);
   await expect(
     page
       .locator('[data-og7="cockpit-activity"]')

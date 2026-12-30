@@ -1396,9 +1396,8 @@ test('financial read errors preserve each endpoint message and currency-code pol
         const expectedCode =
           acceptsAnyCode || code === currencyCode ? code : undefined;
         await assert.rejects(service[name](explicitToken), (error) => {
-          const typedError = name !== 'getTransparency' || !!expectedCode;
-          assert.equal(error instanceof AdminDashboardRequestError, typedError);
-          assert.equal(error.status, typedError ? 409 : undefined);
+          assert.ok(error instanceof AdminDashboardRequestError);
+          assert.equal(error.status, 409);
           assert.equal(error.message, fallback);
           assert.equal(error.code, expectedCode);
           return true;
@@ -2184,6 +2183,15 @@ const operationalRequests = [
     fallback: 'Admin email queue could not be loaded.'
   },
   {
+    name: 'older messages in the same email status',
+    errorKind: 'status',
+    invoke: (service, token) =>
+      service.getEmailQueue(token, undefined, 'failed', 'synthetic_cursor'),
+    path: '/admin/email-queue?status=failed&cursor=synthetic_cursor',
+    method: 'GET',
+    fallback: 'Admin email queue could not be loaded.'
+  },
+  {
     name: 'email retry',
     errorKind: 'status',
     invoke: (service, token) =>
@@ -2520,7 +2528,8 @@ const remainingReadRequests = [
   [
     'getTransparency',
     '/transparency',
-    'Admin transparency could not be loaded.'
+    'Admin transparency could not be loaded.',
+    { cache: 'no-store', errorKind: 'status-fixed' }
   ],
   [
     'getPublicationDrafts',

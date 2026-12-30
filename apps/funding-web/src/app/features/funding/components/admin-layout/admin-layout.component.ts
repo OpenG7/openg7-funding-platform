@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   signal,
   TemplateRef,
   viewChild
@@ -22,7 +23,9 @@ import { PilotAppearanceService } from '../../services/pilot-appearance.service.
 import { AdminNavComponent } from '../admin-nav/admin-nav.component.js';
 import { AdminGuidanceComponent } from '../admin-guidance/admin-guidance.component.js';
 import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.component.js';
+import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import { PilotAppearanceComponent } from '../admin-ui/pilot-appearance.component.js';
 import { AdminInspectorComponent } from '../admin-inspector/admin-inspector.component.js';
 import { AdminConfirmationComponent } from '../admin-ui/admin-confirmation.component.js';
 import { ContributionActivityComponent } from '../contribution-activity/contribution-activity.component.js';
@@ -44,7 +47,9 @@ import {
     TranslatePipe,
     AdminNavComponent,
     AdminGuidanceComponent,
+    AdminDrawerComponent,
     AdminIconComponent,
+    PilotAppearanceComponent,
     AdminGlobalSearchComponent,
     AdminInspectorComponent,
     AdminConfirmationComponent,
@@ -66,6 +71,7 @@ import {
       [class.navigation-collapsed]="navigationCollapsed()"
       [class.pilotage-layout]="pilotage()"
       [class.immersive-layout]="immersive()"
+      [class.collapsible-tools]="canCollapseTools()"
       [class.concentrated]="concentrated()"
       [class.controller-shell]="controllerRadial() && controllerDeck()"
       [class.controller-shell-expanded]="controllerExpanded()"
@@ -80,7 +86,26 @@ import {
         [collapsible]="true"
       />
       <div class="workspace">
-        <header #topbar class="topbar">
+        <ng-template #languageSwitch>
+          <button
+            class="admin-button language-button"
+            type="button"
+            (click)="i18n.toggleLanguage()"
+            [attr.aria-label]="
+              (i18n.currentLanguage() === 'fr-CA'
+                ? 'admin.shell.toEnglish'
+                : 'admin.shell.toFrench'
+              ) | translate
+            "
+          >
+            {{ i18n.currentLanguage() === 'fr-CA' ? 'EN' : 'FR' }}
+          </button>
+        </ng-template>
+        <header
+          #topbar
+          class="topbar"
+          [class.direct-language]="collapsibleTools()"
+        >
           <button
             class="admin-button navigation-toggle"
             type="button"
@@ -100,13 +125,13 @@ import {
             <openg7-admin-icon name="menu" />
           </button>
           <openg7-admin-global-search />
-          @if (immersive()) {
+          @if (canCollapseTools()) {
             <button
               type="button"
-              class="admin-button immersive-tools-toggle"
-              [attr.aria-expanded]="immersiveToolsOpen()"
+              class="admin-button tools-toggle"
+              [attr.aria-expanded]="toolsOpen()"
               aria-controls="admin-shell-tools"
-              (click)="immersiveToolsOpen.set(!immersiveToolsOpen())"
+              (click)="toolsOpen.set(!toolsOpen())"
             >
               <openg7-admin-icon name="menu" />{{
                 'admin.shell.moreTools' | translate
@@ -116,7 +141,7 @@ import {
           <div
             class="tools"
             id="admin-shell-tools"
-            [class.immersive-tools-open]="immersiveToolsOpen()"
+            [class.tools-open]="toolsOpen()"
           >
             @if (guidance.guidance.available()) {
               <button
@@ -147,25 +172,39 @@ import {
                 'admin.nav.assistant' | translate
               }}
             </a>
-            <button
-              class="admin-button"
-              type="button"
-              (click)="i18n.toggleLanguage()"
-              [attr.aria-label]="
-                (i18n.currentLanguage() === 'fr-CA'
-                  ? 'admin.shell.toEnglish'
-                  : 'admin.shell.toFrench'
-                ) | translate
-              "
-            >
-              {{ i18n.currentLanguage() === 'fr-CA' ? 'EN' : 'FR' }}
-            </button>
+            @if (!immersive()) {
+              <button
+                #appearanceButton
+                class="admin-button appearance-button"
+                type="button"
+                data-og7="admin-shell-appearance"
+                aria-haspopup="dialog"
+                [disabled]="appearanceDisabled()"
+                [attr.aria-label]="'admin.pilotage.appearance' | translate"
+                [title]="
+                  ('admin.pilotage.appearance' | translate) +
+                  ' · ' +
+                  ('admin.appearance.themes.' + appearance.resolved()
+                    | translate)
+                "
+                (click)="showAppearance()"
+              >
+                <openg7-admin-icon name="palette" />
+                <span>{{ 'admin.pilotage.appearance' | translate }}</span>
+              </button>
+            }
+            @if (!collapsibleTools()) {
+              <ng-container [ngTemplateOutlet]="languageSwitch" />
+            }
             <span class="identity"
               ><openg7-admin-icon name="audit" /><span>{{
                 'admin.shell.identity' | translate
               }}</span></span
             >
           </div>
+          @if (collapsibleTools()) {
+            <ng-container [ngTemplateOutlet]="languageSwitch" />
+          }
         </header>
         <div class="guidance-tools" data-og7="admin-guidance-tools">
           <openg7-admin-guidance
@@ -208,6 +247,25 @@ import {
         ></aside>
       }
     </div>
+    @if (!immersive() && !pilotage()) {
+      <openg7-admin-drawer
+        [opened]="appearanceOpen()"
+        icon="palette"
+        [title]="'admin.pilotage.appearance' | translate"
+        [closeLabel]="'admin.pilotage.close' | translate"
+        [restoreFocusTo]="appearanceButton()?.nativeElement ?? null"
+        (closed)="appearanceOpen.set(false)"
+      >
+        @if (appearanceOpen()) {
+          <openg7-pilot-appearance
+            [settings]="appearance.settings()"
+            [resolved]="appearance.resolved()"
+            [storageUnavailable]="appearance.storageUnavailable()"
+            (changed)="appearance.update($event)"
+          />
+        }
+      </openg7-admin-drawer>
+    }
   `,
   styleUrls: [
     '../../../../../styles/admin-fonts.css',
@@ -221,8 +279,17 @@ export class AdminLayoutComponent {
   readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
   readonly sponsorshipId = input<string>();
   readonly pilotage = input(false);
+  readonly appearanceDisabled = input(false);
+  readonly appearanceRequested = output<void>();
+  readonly appearanceOpen = signal(false);
+  readonly appearanceButton =
+    viewChild<ElementRef<HTMLButtonElement>>('appearanceButton');
   readonly immersive = input(false);
-  readonly immersiveToolsOpen = signal(false);
+  readonly collapsibleTools = input(false);
+  readonly canCollapseTools = computed(
+    () => this.immersive() || this.collapsibleTools()
+  );
+  readonly toolsOpen = signal(false);
   readonly concentrated = input(false);
   readonly controllerRadial = input<TemplateRef<unknown> | null>(null);
   readonly controllerDeck = input<TemplateRef<unknown> | null>(null);
@@ -250,6 +317,12 @@ export class AdminLayoutComponent {
     const id = this.sponsorshipId();
     return id ? new AssistantDossierNavigation(id, 'shell') : undefined;
   });
+
+  showAppearance(): void {
+    // The control desk owns its panel stack, pending decisions and controller focus.
+    if (this.pilotage()) this.appearanceRequested.emit();
+    else this.appearanceOpen.set(true);
+  }
 
   assistantQueryParams(): { sponsorshipId?: string; returnTo?: string } {
     return assistantDossierQuery(

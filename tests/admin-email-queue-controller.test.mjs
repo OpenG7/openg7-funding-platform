@@ -88,6 +88,126 @@ const fixture = (t) => {
   return { controller, ports, calls };
 };
 
+test('older and newer queue pages keep only positions, not cached rows or local search data', async (t) => {
+  const { controller: c, ports, calls } = fixture(t);
+  const reads = [];
+  ports.admin.getEmailQueue = async (_token, id, status, cursor) => {
+    reads.push({ id, status, cursor });
+    const next = cursor === 'A' ? 'B' : cursor === 'B' ? undefined : 'A';
+    return snapshot(message({ subject: 'Read ' + reads.length }), {
+      next_cursor: next
+    });
+  };
+  c.setStatus('failed');
+  c.search.set('company');
+  await c.loadEmailQueue();
+  assert.equal(await c.changePage('newer'), false);
+  assert.equal(await c.changePage('older'), true);
+  assert.equal(c.page(), 2);
+  await c.loadEmailQueue();
+  assert.equal(await c.changePage('older'), true);
+  assert.equal(c.page(), 3);
+  assert.equal(await c.changePage('older'), false);
+  assert.equal(await c.changePage('newer'), true);
+  assert.equal(c.page(), 2);
+  assert.equal(c.messages()[0].subject, 'Read 5');
+  assert.deepEqual(
+    reads.map((x) => x.cursor),
+    [undefined, 'A', 'A', 'B', 'A']
+  );
+  assert.ok(reads.every((x) => x.status === 'failed' && x.id === undefined));
+  c.setStatus('sent');
+  await c.loadEmailQueue();
+  assert.equal(c.page(), 1);
+  assert.equal(c.search(), 'company');
+  assert.deepEqual(reads.at(-1), {
+    id: undefined,
+    status: 'sent',
+    cursor: undefined
+  });
+  c.setTarget(message().id);
+  await c.loadEmailQueue();
+  assert.equal(c.hasOlder(), false);
+  assert.equal(await c.changePage('older'), false);
+  assert.deepEqual(reads.at(-1), {
+    id: message().id,
+    status: undefined,
+    cursor: undefined
+  });
+  assert.deepEqual(calls.retries, []);
+});
+
+test('a pending page cannot supersede a new queue filter or advance twice', async (t) => {
+  const { controller: c, ports } = fixture(t);
+  const late = deferred();
+  ports.admin.getEmailQueue = async (_token, _id, status, cursor) =>
+    cursor
+      ? late.promise
+      : snapshot(message({ status: status ?? 'failed' }), {
+          next_cursor: 'older'
+        });
+  await c.loadEmailQueue();
+  const older = c.changePage('older');
+  assert.equal(c.canRetry(message()), false);
+  assert.equal(c.canReconcile(message({ status: 'uncertain' })), false);
+  assert.equal(await c.changePage('older'), false);
+  c.setStatus('sent');
+  await c.loadEmailQueue();
+  late.resolve(snapshot());
+  assert.equal(await older, false);
+  assert.equal(c.page(), 1);
+  assert.equal(c.messages()[0].status, 'sent');
+});
+
+test('failed paging holds the last good position, then a refusal clears the history', async (t) => {
+  const { controller: c, ports } = fixture(t);
+  const reads = [];
+  let failure;
+  ports.admin.getEmailQueue = async (_token, _id, _status, cursor) => {
+    reads.push(cursor);
+    if (failure) throw new AdminDashboardRequestError(failure);
+    return snapshot(message(), { next_cursor: cursor ? 'B' : 'A' });
+  };
+  await c.loadEmailQueue();
+  await c.changePage('older');
+  c.search.set('private');
+  failure = 503;
+  assert.equal(await c.changePage('older'), false);
+  assert.equal(c.stale(), true);
+  assert.equal(c.page(), 2);
+  assert.equal(c.canPage(), false);
+  assert.equal(c.canRetry(message()), false);
+  failure = undefined;
+  await c.loadEmailQueue();
+  assert.equal(reads.at(-1), 'A');
+  failure = 403;
+  await c.changePage('newer');
+  assert.equal(c.page(), 1);
+  assert.equal(c.queue(), null);
+  assert.equal(c.search(), '');
+  failure = undefined;
+  await c.loadEmailQueue();
+  assert.equal(reads.at(-1), undefined);
+});
+
+test('consulting an uncertain receipt preserves the next page and does not repeat an accepted send', async (t) => {
+  const { controller: c, ports, calls } = fixture(t);
+  ports.admin.getEmailQueue = async (_token, id) =>
+    id
+      ? snapshot(message({ status: 'sent' }))
+      : snapshot(message(), { next_cursor: 'A' });
+  ports.admin.retryEmailQueueMessage = async () => {
+    throw new TypeError('Synthetic loss');
+  };
+  await c.loadEmailQueue();
+  await c.retryMessage(message());
+  await c.retryMessage(message());
+  assert.equal(calls.confirmations.length, 1);
+  assert.equal(c.messages()[0].status, 'sent');
+  assert.equal(c.hasOlder(), true);
+  assert.equal(await c.changePage('older'), true);
+});
+
 for (const status of [401, 403]) {
   test(`HTTP ${status} erases private queue, filters and pending confirmations without late restoration`, async (t) => {
     const { controller: c, ports, calls } = fixture(t);

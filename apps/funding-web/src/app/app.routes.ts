@@ -126,6 +126,13 @@ const englishPublicRoutes: Routes = publicRoutes.map((route) => ({
 
 export const appRoutes: Routes = [
   {
+    path: 'demo/batisseurs',
+    loadComponent: () =>
+      import('./features/funding/builders-demo/builders-demo.component.js').then(
+        (m) => m.BuildersDemoComponent
+      )
+  },
+  {
     path: 'demo/actualites',
     loadComponent: () =>
       import('./features/funding/activity-hub/index.js').then(

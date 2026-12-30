@@ -11,7 +11,7 @@ import type {
   PilotTheme
 } from '../../services/pilot-appearance.service.js';
 
-/** Admin presentation molecule: local appearance choices; no business commands. */
+/** Shared by the administration header and the control desk. The parent owns persistence. */
 @Component({
   selector: 'openg7-pilot-appearance',
   standalone: true,
@@ -27,12 +27,35 @@ import type {
             class="theme-card"
             [class.selected]="!settings().system && settings().theme === theme"
           >
-            <div class="miniature" [attr.data-theme]="theme" aria-hidden="true">
+            <span
+              class="miniature"
+              [attr.data-theme]="theme"
+              aria-hidden="true"
+            >
               <span class="mini-sidebar"></span
               ><span class="mini-header"></span>
-              <span class="mini-decision"><i></i><b></b><b></b><em></em></span>
+              <span class="mini-decision">
+                <svg
+                  viewBox="0 0 88 34"
+                  preserveAspectRatio="none"
+                  focusable="false"
+                >
+                  <path
+                    d="M0 29 14 21 25 24 40 10 55 16 65 13 76 4 88 8V34H0Z"
+                    fill="currentColor"
+                    opacity=".15"
+                  />
+                  <path
+                    d="M0 29 14 21 25 24 40 10 55 16 65 13 76 4 88 8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                  />
+                </svg>
+                <em></em>
+              </span>
               <span class="mini-queue"><i></i><i></i><i></i></span>
-            </div>
+            </span>
             <span class="choice">
               <input
                 type="radio"
@@ -56,7 +79,8 @@ import type {
         <input
           type="checkbox"
           [checked]="settings().system"
-          (change)="changed.emit({ system: $any($event.target).checked })"
+          #system
+          (change)="changed.emit({ system: system.checked })"
           data-og7="pilot-theme-system"
         />
         <span

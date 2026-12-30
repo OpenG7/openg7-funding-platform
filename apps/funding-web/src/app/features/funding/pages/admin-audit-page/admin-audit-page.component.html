@@ -40,12 +40,21 @@
         <input
           #searchInput
           type="search"
+          [attr.aria-describedby]="response() ? 'audit-scope' : null"
           [placeholder]="'admin.audit.searchPlaceholder' | translate"
           [value]="search()"
           (input)="setSearch($event)"
         />
       </label>
     </header>
+    @if (response()) {
+      <p class="audit-scope" id="audit-scope" data-og7="audit-scope">
+        {{
+          (exactId ? 'admin.audit.exactScope' : 'admin.audit.searchScope')
+            | translate
+        }}
+      </p>
+    }
 
     @if (state() === 'loading') {
       <p class="state" role="status">

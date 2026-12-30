@@ -105,7 +105,10 @@ export class SiteMusicService implements OnDestroy {
   }
 
   private syncRouteState(): void {
-    if (this.isAdminRoute()) {
+    if (
+      this.isAdminRoute() ||
+      this.normalizedPath(window.location.pathname) === '/demo/batisseurs'
+    ) {
       this.isAvailable.set(false);
       this.removeUnlockHandlers?.();
       this.removeUnlockHandlers = null;

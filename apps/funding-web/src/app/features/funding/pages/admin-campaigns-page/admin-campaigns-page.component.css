@@ -484,9 +484,35 @@ small {
   }
 }
 @media (max-width: 640px) {
+  .page-header {
+    gap: 0.5rem;
+  }
+  .page-header > div {
+    flex: 1 1 14rem;
+  }
+  .page-header > button {
+    min-width: 2.75rem;
+    padding-inline: 0.5rem;
+  }
+  .page-header > button span {
+    @apply tw:sr-only;
+  }
+  .scope-note,
+  .filters {
+    padding: 0.75rem;
+  }
   .filters,
   .advanced-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  @container services (min-width: 21rem) {
+    .filters {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .filters .search-field,
+    .filters .workflow-state-field {
+      grid-column: 1 / -1;
+    }
   }
   .campaign-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -494,7 +520,6 @@ small {
   .group-heading small {
     margin-left: 0;
   }
-  .page-header > button,
   .detail-header .detail-navigation,
   .detail-navigation > .admin-button {
     width: 100%;

@@ -17,14 +17,16 @@
     </div>
     <div class="systems-tools">
       @if (snapshot(); as snapshot) {
-        <span class="count">{{
-          'admin.setup.observedCount'
-            | translate
-              : {
-                  count: operationalCount(),
-                  total: snapshot.systems.length
-                }
-        }}</span>
+        @if (snapshot.systems.length) {
+          <span class="count">{{
+            'admin.setup.observedCount'
+              | translate
+                : {
+                    count: operationalCount(),
+                    total: snapshot.systems.length
+                  }
+          }}</span>
+        }
       }
       <openg7-admin-cockpit-status
         [state]="state()"
@@ -34,13 +36,47 @@
       />
     </div>
   </header>
+  <details class="shortcuts" data-og7="integration-links">
+    <summary>{{ 'admin.citadel.integrationLinks' | translate }}</summary>
+    <div>
+      @for (id of configurationTargets; track id) {
+        <button
+          type="button"
+          class="admin-button"
+          (click)="inspect.emit(id)"
+          data-og7="integration-target"
+          [attr.data-og7-id]="id"
+        >
+          {{
+            (id === 'identity'
+              ? 'admin.identitySetup.nav'
+              : 'admin.cockpit.system.' + id
+            ) | translate
+          }}
+        </button>
+      }
+      <a
+        routerLink="/admin/fundraiser/publications/automation"
+        class="admin-button"
+        data-og7="integration-target"
+        data-og7-id="publications"
+        >{{ 'admin.citadel.publicationLinks' | translate }}</a
+      >
+    </div>
+  </details>
   @if (snapshot(); as snapshot) {
-    <openg7-admin-system-cards
-      [systems]="snapshot.systems"
-      [now]="now()"
-      [failed]="failed()"
-      (inspect)="inspect.emit($event)"
-    />
+    @if (snapshot.systems.length) {
+      <openg7-admin-system-cards
+        [systems]="snapshot.systems"
+        [now]="now()"
+        [failed]="failed()"
+        (inspect)="inspect.emit($event)"
+      />
+    } @else {
+      <p class="scope" role="status">
+        {{ 'admin.citadel.noObservations' | translate }}
+      </p>
+    }
   }
   <p class="scope">{{ 'admin.cockpit.healthScope' | translate }}</p>
 </section>

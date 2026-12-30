@@ -240,6 +240,24 @@ for (const language of ['fr-CA', 'en'])
           () => document.documentElement.scrollWidth <= innerWidth + 1
         )
       ).toBe(true);
+      if (width === 390) {
+        const label = page.locator(
+          '[data-og7="pilot-accept"] .controller-action-label'
+        );
+        await expect(label).toHaveText(
+          language === 'en' ? 'Approve all' : 'Approuver tout'
+        );
+        // The two words can wrap, but the approval verb must remain intact.
+        const lines = await label.evaluate(async (element) => {
+          await document.fonts.ready;
+          const text = element.firstChild!;
+          const range = document.createRange();
+          range.setStart(text, 0);
+          range.setEnd(text, text.textContent!.indexOf(' '));
+          return range.getClientRects().length;
+        });
+        expect(lines).toBe(1);
+      }
       await page.screenshot({
         path: info.outputPath('decision-three-photos.png'),
         fullPage: true

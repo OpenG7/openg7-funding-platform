@@ -12,6 +12,10 @@ import type {
 } from '@openg7/funding-core';
 
 import { AdminEmailRetryError } from './admin-email-retry.service.js';
+import {
+  parseEmailQueueCursor,
+  type EmailQueuePosition
+} from './admin-email-queue-cursor.js';
 import { createRouteMatcher, isJsonContentType } from './http-routing.js';
 import type { createHttpTransport } from './http-transport.js';
 
@@ -57,6 +61,7 @@ export interface AdminEmailHttpDependencies {
   readonly listAdminEmailQueue: (scope: {
     readonly id: string | undefined;
     readonly status?: AdminEmailQueueMessageStatus;
+    readonly before?: EmailQueuePosition;
   }) => Promise<AdminEmailQueueResponse>;
   readonly getAdminEmailQueueMessageById: (
     messageId: string
@@ -252,8 +257,20 @@ export const createAdminEmailHttpHandler = ({
           });
           return true;
         }
+        const cursors = params.getAll('cursor');
+        const before =
+          cursors.length === 1 && id === undefined
+            ? parseEmailQueueCursor(cursors[0], status ?? undefined)
+            : null;
+        if (cursors.length && !before) {
+          writeJson(request, response, 400, {
+            code: 'INVALID_EMAIL_QUEUE_CURSOR'
+          });
+          return true;
+        }
         const result = await listAdminEmailQueue({
           id,
+          ...(before ? { before } : {}),
           ...(status ? { status } : {})
         });
         writeJson(request, response, 200, result);

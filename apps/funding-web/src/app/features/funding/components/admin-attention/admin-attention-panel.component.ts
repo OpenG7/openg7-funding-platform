@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnChanges,
   OnInit,
   PLATFORM_ID,
@@ -11,7 +12,8 @@ import {
   inject,
   input,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -65,6 +67,8 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
   readonly returnTo = signal('/admin/fundraiser/attention');
   readonly types = WORK_QUEUE_TYPES;
   readonly priorities = WORK_QUEUE_PRIORITIES;
+  private readonly prioritySelect =
+    viewChild<ElementRef<HTMLSelectElement>>('prioritySelect');
   readonly actionPriorities = this.priorities.filter(
     (priority) => priority !== 'informational'
   );
@@ -175,6 +179,12 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
     } finally {
       if (background) this.backgroundLoading = false;
     }
+  }
+  togglePriority(priority: (typeof this.actionPriorities)[number]): void {
+    if (this.query().itemId) return;
+    // The summary is removed while the new page loads. Keep keyboard focus on its filter.
+    this.prioritySelect()?.nativeElement.focus({ preventScroll: true });
+    this.filter('priority', this.query().priority === priority ? '' : priority);
   }
   filter(key: string, value: string): void {
     void this.router.navigate([], {

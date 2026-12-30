@@ -44,6 +44,7 @@ import { AdminPublicationChainComponent } from '../../components/admin-sponsors/
 import { AdminPublicationDraftsPanelComponent } from './panels/admin-publication-drafts-panel.component.js';
 import { AdminPublicationSlotsPanelComponent } from './panels/admin-publication-slots-panel.component.js';
 import { AdminPublicationBatchesPanelComponent } from './panels/admin-publication-batches-panel.component.js';
+import { AdminPublicationRegisterComponent } from './panels/admin-publication-register.component.js';
 import type {
   PublicationAutomationTarget,
   PublicationLoadState
@@ -60,6 +61,7 @@ type PublicationView = 'overview' | 'drafts' | 'batches' | 'calendar';
     AdminPublicationChainComponent,
     AdminIconComponent,
     AdminPublicationQueueComponent,
+    AdminPublicationRegisterComponent,
     AdminAutomaticPreparationDirective,
     AdminPublicationDraftsPanelComponent,
     AdminPublicationSlotsPanelComponent,

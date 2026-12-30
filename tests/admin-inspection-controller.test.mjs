@@ -52,10 +52,16 @@ const stripeContext = {
   fullUrl: '/admin/fundraiser/attention'
 };
 const localContext = {
+  kind: 'proof',
+  id: 'proof-synthetic',
+  fullUrl: '/admin/fundraiser/expenses',
+  fields: [{ label: 'project', value: 'Synthetic project' }]
+};
+const emailContext = {
   kind: 'email',
   id: 'email-synthetic',
   fullUrl: '/admin/fundraiser/email-queue',
-  fields: [{ label: 'recipient', value: 'fixture@example.invalid' }]
+  delivery: () => assert.fail('Only the open drawer may read the current row')
 };
 
 const fixture = (t) => {
@@ -138,6 +144,15 @@ test('inspection has no constructor effects and preserves Stripe facts and local
   await f.controller.load(null);
   assertCleared(f);
   assert.deepEqual(f.created, []);
+});
+
+test('email inspection clears earlier fields without copying the row or requesting another resource', async (t) => {
+  const f = fixture(t);
+  await f.controller.load(localContext);
+  await f.controller.load(emailContext);
+  assert.equal(f.controller.state(), 'ready');
+  assert.deepEqual(f.controller.fields(), []);
+  assert.deepEqual(f.calls, []);
 });
 
 test('invoice selection uses the invoice ID and supports its contribution fallback', async (t) => {
@@ -267,10 +282,11 @@ test('an absent token expires before any protected read or local field is expose
   const f = fixture(t);
   f.setToken('');
   await f.controller.load(localContext);
+  await f.controller.load(emailContext);
   await f.controller.load(invoiceContext);
   assertCleared(f);
   assert.deepEqual(f.calls, []);
-  assert.equal(f.expired(), 2);
+  assert.equal(f.expired(), 3);
 });
 
 for (const outcome of ['resolve', 'reject']) {

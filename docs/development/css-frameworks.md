@@ -89,6 +89,9 @@ Les fondations ont un propriétaire précis :
   sémantiques et variantes Nuit OpenG7/Graphite. L'identifiant enregistré
   `mineral` désigne toujours le thème clair, désormais nommé Premium Light;
   aucun effacement des préférences du navigateur n'est nécessaire.
+  Les miniatures du [sélecteur partagé](../../apps/funding-web/src/app/features/funding/components/admin-ui/pilot-appearance.component.ts)
+  lisent les mêmes variables de couleur dans leur propre portée `data-theme`.
+  Chaque aperçu reste fidèle à sa palette quand le thème actif change.
 - [Typographie](../../apps/funding-web/src/styles/admin-typography.css) : règles
   communes du corps, des légendes, de la navigation, des titres et des contrôles.
   Les [valeurs](../../apps/funding-web/src/styles/admin-type-tokens.css) sont
@@ -97,7 +100,10 @@ Les fondations ont un propriétaire précis :
   26 à 30 px au réglage de texte par défaut. Les tailles en rem suivent ce réglage.
 - [Contrat admin](../../apps/funding-web/src/app/features/funding/components/admin-ui/admin-theme.css) :
   espacements de page, section et carte, rayons, ombres, bordure des contrôles et
-  durée des interactions. La bordure des champs est plus contrastée que celle
+  durée des interactions. Le cadre partage les couleurs d’action
+  (`--admin-primary`, `--admin-on-primary`), le filet de navigation
+  (`--admin-shell-rule`) et l’épaisseur du focus (`--admin-focus-width`).
+  La bordure des champs est plus contrastée que celle
   des cartes. La préférence de mouvement réduit ramène cette durée à zéro.
 - [Alias Tailwind](../../apps/funding-web/src/styles/tailwind.css) : accès aux
   tokens par `@theme inline`, par exemple `tw:p-admin-card`,
@@ -259,7 +265,7 @@ leurs panneaux et seuils de 1080, 860 et 620 px. La transparence garde son seuil
 de 900 px et son tableau de 58 rem; la file courriel conserve ses seuils de
 1080, 860 et 620 px et son tableau de 78 rem. Les recettes
 [Audit](../../tests/playwright/admin-audit-ui.spec.ts),
-[Factures](../../tests/playwright/admin-document-resend-ui.spec.ts),
+[Factures](../../tests/playwright/admin-invoice-register.spec.ts),
 [Transparence](../../tests/playwright/admin-transparency-ui.spec.ts) et
 [Courriels](../../tests/playwright/admin-email-recovery-ui.spec.ts) utilisent les
 API interceptées pour vérifier palettes, responsive et interactions. Ces lots

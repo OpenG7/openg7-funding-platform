@@ -10,6 +10,23 @@
   border: 1px solid var(--admin-border);
 }
 
+.invoice-list-panel header {
+  @apply tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2;
+}
+
+.invoice-filters {
+  @apply tw:grid tw:min-w-0 tw:gap-3;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.invoice-filters label {
+  @apply tw:grid tw:min-w-0 tw:gap-1 tw:text-admin-caption;
+}
+
+.invoice-filters :is(input, select) {
+  @apply tw:w-full tw:text-admin-navigation;
+}
+
 .invoice-list-panel header span {
   @apply tw:text-admin-muted tw:text-admin-caption;
 }

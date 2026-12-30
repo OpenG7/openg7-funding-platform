@@ -3,13 +3,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  afterRenderEffect,
+  viewChild,
   effect,
   untracked,
   PLATFORM_ID,
   inject,
   signal
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { AdminDashboardOverview } from '@openg7/funding-core';
 
@@ -55,6 +59,12 @@ export class AdminDashboardPageComponent {
   private readonly destroy = inject(DestroyRef);
   private readonly admin = inject(FundingAdminService);
   private readonly router = inject(Router);
+  private readonly fragment = toSignal(inject(ActivatedRoute).fragment, {
+    requireSync: true
+  });
+  private readonly supervision =
+    viewChild.required<ElementRef<HTMLDetailsElement>>('supervision');
+  readonly canConfigure = this.admin.canUseOwnerActions;
   private readonly platformId = inject(PLATFORM_ID);
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
@@ -65,6 +75,13 @@ export class AdminDashboardPageComponent {
   >('idle');
 
   constructor() {
+    afterRenderEffect(() => {
+      if (this.fragment() !== 'systems') return;
+      const section = this.supervision().nativeElement;
+      section.open = true;
+      section.querySelector('summary')?.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
     let previous = '';
     effect(() => {
       const key = fundingAdminIdentityKey(this.admin);
@@ -80,6 +97,16 @@ export class AdminDashboardPageComponent {
           void this.loadDashboard();
       });
     });
+  }
+
+  onSupervisionToggle(open: boolean): void {
+    if (!open && this.fragment() === 'systems') {
+      void this.router.navigate([], {
+        queryParamsHandling: 'preserve',
+        replaceUrl: true,
+        scroll: 'manual'
+      });
+    }
   }
 
   async loadDashboard(): Promise<void> {

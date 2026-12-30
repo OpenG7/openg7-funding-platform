@@ -8,85 +8,16 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { expectAdminPageFits } from './support/admin-design-review.js';
 import {
-  blockAdminReviewWrites,
-  captureAdminDesign,
-  expectAdminPageFits,
-  prepareAdminDesignReview
-} from './support/admin-design-review.js';
-
-const id = '10000000-0000-4000-8000-000000000711';
-const creditId = '10000000-0000-4000-8000-000000000712';
-const date = '2026-09-23T12:00:00Z';
-const shared = {
-  contribution_id: id,
-  public_reference: 'OG7-SYNTHETIC',
-  stripe_payment_intent_id: null,
-  issued_at: date,
-  currency: 'CAD',
-  subtotal: 500,
-  tax: 0,
-  total: 500,
-  tax_label: '',
-  issuer_name: 'OpenG7',
-  issuer_email: null,
-  issuer_address: null,
-  issuer_tax_id: null,
-  sponsor_name: 'Entreprise synthétique',
-  sponsor_contact_name: 'Contact synthétique',
-  sponsor_contact_email: 'original@example.test',
-  sponsor_website_url: null,
-  line_items: [
-    { description: 'Commandite', quantity: 1, unit_amount: 500, total: 500 }
-  ],
-  notes: null,
-  last_email_status: 'sent',
-  last_email_recipient: 'original@example.test',
-  last_email_sent_at: date,
-  last_email_error: null
-};
-const invoice: AdminSponsorshipInvoiceRecord = {
-  ...shared,
   id,
-  invoice_number: 'INV-SYNTHETIC',
-  stripe_session_id: 'cs_test_document',
-  paid_at: date,
-  credit_notes: [
-    {
-      ...shared,
-      id: creditId,
-      invoice_id: id,
-      invoice_number: 'INV-SYNTHETIC',
-      credit_note_number: 'CN-SYNTHETIC',
-      stripe_refund_id: 're_test_document'
-    }
-  ]
-};
-const secondInvoice: AdminSponsorshipInvoiceRecord = {
-  ...invoice,
-  id: '10000000-0000-4000-8000-000000000713',
-  contribution_id: '10000000-0000-4000-8000-000000000713',
-  public_reference: 'OG7-SYNTHETIC-B',
-  invoice_number: 'INV-SYNTHETIC-B',
-  stripe_session_id: 'cs_test_document_b',
-  sponsor_name: 'Entreprise synthétique B',
-  sponsor_contact_email: 'other@example.test',
-  last_email_recipient: 'other@example.test',
-  credit_notes: []
-};
-const twoInvoiceListing = {
-  data_source: 'database',
-  invoices: [invoice, secondInvoice],
-  last_updated_at: date,
-  summary: {
-    total_count: 2,
-    total_amount: 1000,
-    credit_note_count: 1,
-    total_credited: 500,
-    failed_email_count: 0,
-    currency: 'CAD'
-  }
-};
+  creditId,
+  date,
+  invoice,
+  secondInvoice,
+  twoInvoiceListing,
+  seedSession
+} from './support/admin-invoice-fixtures.js';
 
 function recordDelivery(
   invoices: AdminSponsorshipInvoiceRecord[],
@@ -110,60 +41,6 @@ function recordDelivery(
         : creditNote
     )
   }));
-}
-
-function seedSession(language: string): void {
-  localStorage.setItem('openg7.language', language);
-  sessionStorage.setItem(
-    'openg7-admin-session-token',
-    'openg7-admin-session.document-fixture'
-  );
-  sessionStorage.setItem(
-    'openg7-admin-session-expires-at',
-    '2099-01-01T00:00:00Z'
-  );
-}
-
-async function documentStyleFixtures(
-  page: Page,
-  language: string,
-  theme: string
-) {
-  await page.addInitScript(seedSession, language);
-  await page.addInitScript((theme) => {
-    localStorage.setItem(
-      'openg7.pilotage.appearance.v1',
-      JSON.stringify({ theme, system: false, density: 'comfortable' })
-    );
-  }, theme);
-  const writes: string[] = [];
-  await page.route('**/api/**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (request.method() !== 'GET') {
-      writes.push(path);
-      return route.fulfill({ status: 503, json: {} });
-    }
-    if (path.endsWith('/sponsorship-invoices'))
-      return route.fulfill({
-        json: {
-          ...twoInvoiceListing,
-          summary: { ...twoInvoiceListing.summary, failed_email_count: 1 },
-          invoices: [
-            {
-              ...invoice,
-              credit_notes: invoice.credit_notes.map((credit) => ({
-                ...credit,
-                last_email_status: 'queued'
-              }))
-            },
-            { ...secondInvoice, last_email_status: 'failed' }
-          ]
-        }
-      });
-    return route.fulfill({ status: 503, json: {} });
-  });
-  return writes;
 }
 
 type ReceiptStatus = Extract<
@@ -317,218 +194,6 @@ const storedDocumentRequests = (page: Page) =>
       .filter(([key]) => key.startsWith('openg7-admin-document-resend:'))
       .map(([, requestId]) => requestId)
   );
-
-const documentPalettes = {
-  mineral: {
-    panel: 'rgb(255, 255, 255)',
-    selected: 'rgb(237, 243, 250)',
-    text: 'rgb(23, 43, 80)',
-    success: 'rgb(35, 99, 66)',
-    warning: 'rgb(128, 84, 17)',
-    danger: 'rgb(165, 45, 62)'
-  },
-  night: {
-    panel: 'rgb(20, 35, 56)',
-    selected: 'rgb(36, 61, 83)',
-    text: 'rgb(241, 245, 252)',
-    success: 'rgb(161, 231, 177)',
-    warning: 'rgb(255, 218, 133)',
-    danger: 'rgb(255, 181, 188)'
-  },
-  graphite: {
-    panel: 'rgb(37, 41, 47)',
-    selected: 'rgb(56, 67, 79)',
-    text: 'rgb(243, 244, 246)',
-    success: 'rgb(167, 223, 188)',
-    warning: 'rgb(245, 212, 148)',
-    danger: 'rgb(255, 188, 201)'
-  }
-} as const;
-
-for (const language of ['fr-CA', 'en'] as const)
-  for (const width of [390, 1536]) {
-    test(`invoice composition keeps document selection and amounts accessible in ${language} at ${width}px`, async ({
-      page
-    }, testInfo) => {
-      await prepareAdminDesignReview(page);
-      await documentStyleFixtures(page, language, 'mineral');
-      const writes = await blockAdminReviewWrites(page);
-      await page.setViewportSize({
-        width,
-        height: width === 1536 ? 864 : 1000
-      });
-      await page.goto('/admin/fundraiser/invoices');
-      const summary = page.getByRole('region', {
-        name: language === 'en' ? 'Invoice summary' : 'Resume factures',
-        exact: true
-      });
-      const detail = page.getByRole('region', {
-        name: language === 'en' ? 'Invoice details' : 'Detail facture',
-        exact: true
-      });
-      const selections = page.locator('[data-og7="invoice-selection"]');
-      await expect(selections).toHaveCount(2);
-      await expect(summary.getByRole('article')).toHaveCount(5);
-      await expect(detail).toContainText('INV-SYNTHETIC');
-      await expect(detail).toContainText('CAD');
-      await captureAdminDesign(page, testInfo, `invoices-${width}`);
-      if (width === 1536) {
-        for (const metric of await summary.getByRole('article').all())
-          await expect(metric).toBeInViewport({ ratio: 1 });
-        await expect(selections.first()).toBeInViewport({ ratio: 1 });
-        await captureAdminDesign(page, testInfo, 'invoices-detail-1536', true);
-      }
-      await selections.last().focus();
-      await page.keyboard.press('Enter');
-      await expect(detail).toContainText('INV-SYNTHETIC-B');
-      await expect(selections.last()).toHaveAttribute('aria-pressed', 'true');
-      await expect(selections.last()).toBeFocused();
-      if (language === 'en') {
-        await page.evaluate(() => {
-          document.documentElement.style.fontSize = '200%';
-        });
-        await expectAdminPageFits(page);
-        const recipient = detail.getByLabel('Recipient', { exact: true });
-        await recipient.scrollIntoViewIfNeeded();
-        await recipient.focus();
-        await expect(recipient).toBeInViewport({ ratio: 1 });
-        await expect(recipient).toHaveValue('other@example.test');
-      }
-      expect(writes).toEqual([]);
-    });
-  }
-
-for (const theme of ['mineral', 'night', 'graphite'] as const) {
-  for (const { language, width } of [
-    { language: 'fr-CA', width: 390 },
-    { language: 'en', width: 1280 }
-  ]) {
-    test(`invoice and credit-note surfaces keep delivery states readable with ${theme} in ${language} at ${width}px`, async ({
-      page
-    }) => {
-      const palette = documentPalettes[theme];
-      const english = language === 'en';
-      await page.setViewportSize({ width, height: 950 });
-      const writes = await documentStyleFixtures(page, language, theme);
-      await page.goto('/admin/fundraiser/invoices');
-      const summary = page.getByRole('region', {
-        name: english ? 'Invoice summary' : 'Resume factures',
-        exact: true
-      });
-      const detail = page.getByRole('region', {
-        name: english ? 'Invoice details' : 'Detail facture',
-        exact: true
-      });
-      const selections = page.locator('[data-og7="invoice-selection"]');
-      await expect(selections).toHaveCount(2);
-      await expect(summary.getByRole('article')).toHaveCount(5);
-      await expect(detail).toHaveCSS('background-color', palette.panel);
-      await expect(summary).toHaveCSS('background-color', palette.panel);
-      await expect(selections.first()).toHaveCSS(
-        'background-color',
-        palette.selected
-      );
-      await expect(selections.first()).toHaveCSS('color', palette.text);
-      const invoiceEmail = selections
-        .first()
-        .locator('openg7-admin-document-email-status span');
-      const otherInvoiceEmail = selections
-        .last()
-        .locator('openg7-admin-document-email-status span');
-      const creditNote = page.locator('[data-og7="credit-note"]');
-      const creditEmail = creditNote.locator(
-        'openg7-admin-document-email-status span'
-      );
-      await expect(invoiceEmail).toHaveText(
-        english ? 'Email · Sent' : 'Courriel · Envoye'
-      );
-      await expect(otherInvoiceEmail).toHaveText(
-        english ? 'Email · Failed' : 'Courriel · Echec'
-      );
-      await expect(creditEmail).toHaveText(
-        english ? 'Email · Queued' : 'Courriel · En file'
-      );
-      await expect(invoiceEmail).toHaveCSS('color', palette.success);
-      await expect(otherInvoiceEmail).toHaveCSS('color', palette.danger);
-      await expect(creditEmail).toHaveCSS('color', palette.warning);
-      await expect(detail).toContainText('INV-SYNTHETIC');
-      await expect(creditNote).toContainText('CN-SYNTHETIC');
-
-      const recipient = page.getByLabel(
-        english ? 'Recipient' : 'Destinataire',
-        {
-          exact: true
-        }
-      );
-      await expect(recipient).toHaveValue('original@example.test');
-      await expect(recipient).toHaveCSS('background-color', palette.panel);
-      await expect(recipient).toHaveCSS('color', palette.text);
-      const bounds = await recipient.boundingBox();
-      expect(bounds).not.toBeNull();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
-
-      const resend = detail.getByRole('button', {
-        name: english ? 'Resend' : 'Renvoyer',
-        exact: true
-      });
-      await resend.focus();
-      await page.keyboard.press('Enter');
-      const dialog = page.getByRole('dialog');
-      await expect(dialog).toContainText('INV-SYNTHETIC');
-      await dialog
-        .getByRole('button', {
-          name: english ? 'Cancel' : 'Annuler',
-          exact: true
-        })
-        .last()
-        .click();
-      await expect(resend).toBeFocused();
-      expect(writes).toEqual([]);
-    });
-  }
-}
-
-test('invoice identities, summary and delivery controls fit resized viewports with accessible document selection', async ({
-  page
-}) => {
-  await documentStyleFixtures(page, 'fr-CA', 'mineral');
-  await page.goto('/admin/fundraiser/invoices');
-  const summary = page.getByRole('region', {
-    name: 'Resume factures',
-    exact: true
-  });
-  const board = page.getByRole('region', {
-    name: 'Factures admin',
-    exact: true
-  });
-  const identity = page.getByRole('region', {
-    name: 'Identite facture',
-    exact: true
-  });
-  const selected = page.locator('[data-og7="invoice-selection"]').first();
-  await expect(selected).toHaveAttribute('aria-pressed', 'true');
-  for (const width of [
-    390, 619, 620, 621, 859, 860, 861, 1079, 1080, 1081, 1536
-  ]) {
-    await page.setViewportSize({ width, height: 950 });
-    await expect(summary.getByRole('article')).toHaveCount(5);
-    await expect(selected).toHaveAttribute('aria-pressed', 'true');
-    for (const surface of [board, identity, selected]) {
-      const bounds = (await surface.boundingBox())!;
-      expect(bounds.x).toBeGreaterThanOrEqual(-1);
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
-    }
-    await expect(selected).toContainText('INV-SYNTHETIC');
-    const recipient = page.getByLabel('Destinataire', { exact: true });
-    expect((await recipient.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1
-      )
-    ).toBe(true);
-  }
-});
 
 for (const { language, width } of [
   { language: 'fr-CA', width: 390 },
@@ -1122,7 +787,7 @@ for (const language of ['fr-CA', 'en'])
       await expect.poll(() => calls.length).toBe(1);
       await expect(
         page.getByRole('button', {
-          name: english ? 'Generating…' : 'Generation...',
+          name: english ? 'Generating…' : 'Génération en cours…',
           exact: true
         })
       ).toBeDisabled();
@@ -1214,14 +879,14 @@ for (const language of ['fr-CA', 'en'])
       await page.locator('[data-og7="confirm-action"]').click();
       await expect.poll(() => releaseResend !== undefined).toBe(true);
       const detail = page.getByRole('region', {
-        name: english ? 'Invoice details' : 'Detail facture',
+        name: english ? 'Invoice details' : 'Détail de la facture',
         exact: true
       });
       await detail
         .locator('header')
         .first()
         .getByRole('button', {
-          name: english ? 'Download PDF' : 'Telecharger PDF',
+          name: english ? 'Download PDF' : 'Télécharger le PDF',
           exact: true
         })
         .click();
@@ -1319,12 +984,12 @@ for (const language of ['fr-CA', 'en'])
       const select = (number: string) =>
         page.getByRole('button', { name: new RegExp(`^${number}\\s`) }).click();
       const detail = page.getByRole('region', {
-        name: english ? 'Invoice details' : 'Detail facture',
+        name: english ? 'Invoice details' : 'Détail de la facture',
         exact: true
       });
       const invoiceHeader = detail.locator('header').first();
-      const downloadName = english ? 'Download PDF' : 'Telecharger PDF';
-      const loadingName = english ? 'Preparing…' : 'Preparation...';
+      const downloadName = english ? 'Download PDF' : 'Télécharger le PDF';
+      const loadingName = english ? 'Preparing…' : 'Préparation…';
       const checkDownload = async (
         pending: Promise<Download>,
         docId: string,

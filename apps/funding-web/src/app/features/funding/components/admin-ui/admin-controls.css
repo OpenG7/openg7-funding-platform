@@ -51,8 +51,8 @@
   box-shadow: none;
 }
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--admin-focus, #356a9f);
-  outline-offset: 3px;
+  outline: var(--admin-focus-width, 3px) solid var(--admin-focus, #356a9f);
+  outline-offset: var(--admin-focus-width, 3px);
 }
 .admin-link {
   color: var(--admin-accent, var(--admin-gold));

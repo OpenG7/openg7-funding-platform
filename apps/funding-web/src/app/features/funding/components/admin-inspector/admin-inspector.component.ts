@@ -17,15 +17,22 @@ import {
 } from '../../services/admin-inspection.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
+import { auditCorrelation } from '../../models/admin-audit-correlation.js';
 import { AdminDrawerComponent } from '../admin-ui/admin-drawer.component.js';
 
 import { AdminInspectionController } from './admin-inspection-controller.js';
+import { AdminEmailDeliveryComponent } from './admin-email-delivery.component.js';
 
 /** Funding organism: reads protected resources and presents minimal inspection facts. */
 @Component({
   selector: 'openg7-admin-inspector',
   standalone: true,
-  imports: [AdminDrawerComponent, RouterLink, TranslatePipe],
+  imports: [
+    AdminDrawerComponent,
+    AdminEmailDeliveryComponent,
+    RouterLink,
+    TranslatePipe
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-inspector.component.html',
   styleUrls: [
@@ -36,6 +43,7 @@ import { AdminInspectionController } from './admin-inspection-controller.js';
   ]
 })
 export class AdminInspectorComponent {
+  readonly auditCorrelation = auditCorrelation;
   readonly inspection = inject(AdminInspectionService);
   private readonly admin = inject(FundingAdminService);
   readonly i18n = inject(FundingI18nService);

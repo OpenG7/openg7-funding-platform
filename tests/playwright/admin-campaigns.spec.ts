@@ -484,7 +484,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expect(hook(page, 'campaign-row')).toHaveCount(3);
       const stateFilter = hook(page, 'campaigns-state');
       await expect(stateFilter).toHaveAccessibleName(
-        language === 'en' ? 'Workflow state' : 'État du suivi'
+        language === 'en' ? 'Service status' : 'État de la prestation'
       );
       await expect(stateFilter.locator('option[value="complete"]')).toHaveText(
         language === 'en'
@@ -546,6 +546,18 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expect(waivedRow).toContainText(
         language === 'en' ? 'Ready for approval' : 'Prête à approuver'
       );
+      if (width === 390) {
+        await expect(
+          waivedRow.getByText(
+            language === 'en' ? 'Dossier preparation' : 'Préparation du dossier'
+          )
+        ).toBeVisible();
+        await expect(
+          waivedRow.getByText(
+            language === 'en' ? 'Service status' : 'État de la prestation'
+          )
+        ).toBeVisible();
+      }
       await expect(
         page.locator(
           '[data-og7="campaign-row"][data-og7-id="pending-facebook"]'

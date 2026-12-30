@@ -268,6 +268,74 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
   }
 }
 
+for (const [language, width, title] of [
+  ['fr', 390, 'Apparence'],
+  ['en', 1536, 'Appearance']
+] as const) {
+  test(`shell appearance preserves the unsaved access form in ${language} at ${width}px`, async ({
+    page
+  }) => {
+    const state = await accessFixture(page);
+    await page.setViewportSize({ width, height: 844 });
+    await openAccess(page, language);
+    await page
+      .locator('[data-og7="admin-account"][data-og7-id="operator"]')
+      .getByRole('button')
+      .click();
+    const form = page.locator('openg7-admin-access-editor form');
+    const name = form.locator('input[name="name"]');
+    await expect(name).toHaveValue('Operator fixture');
+    const draftName = 'Synthetic unsaved draft';
+    await name.fill(draftName);
+    await expect(name).toHaveValue(draftName);
+    const reads = state.reads;
+    const trigger = page.locator('[data-og7="admin-shell-appearance"]');
+    if (width === 390) {
+      const tools = page.locator('[aria-controls="admin-shell-tools"]');
+      await expect(trigger).toBeHidden();
+      await tools.press('Enter');
+      await expect(tools).toHaveAttribute('aria-expanded', 'true');
+    }
+    await expect(trigger).toHaveAccessibleName(title);
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.getByRole('dialog', { name: title });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).not.toContainText('admin.');
+    await expect(drawer.getByRole('radio')).toHaveCount(5);
+    for (const theme of ['night', 'mineral', 'graphite'] as const) {
+      await drawer.locator(`[data-og7="pilot-theme-${theme}"]`).check();
+      await expect(form).toHaveCSS(
+        'background-color',
+        accessPalettes[theme].panel
+      );
+      expect(
+        await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)
+      ).toBeLessThanOrEqual(1);
+    }
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(name).toHaveValue(draftName);
+    await expect(form.locator('input[name="confirmed"]')).not.toBeChecked();
+    expect(state.reads).toBe(reads);
+    expect(state.changes).toEqual([]);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-og7-pilot-theme',
+      'graphite'
+    );
+    const saved = await page.evaluate(() =>
+      localStorage.getItem('openg7.pilotage.appearance.v1')
+    );
+    expect(JSON.parse(saved!)).toEqual({
+      theme: 'graphite',
+      system: false,
+      density: 'comfortable'
+    });
+  });
+}
+
 test('access fits its available content width and keeps its width limit', async ({
   page
 }) => {

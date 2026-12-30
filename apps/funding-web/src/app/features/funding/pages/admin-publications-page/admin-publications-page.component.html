@@ -1,4 +1,4 @@
-<openg7-admin-layout>
+<openg7-admin-layout [collapsibleTools]="true">
   <section
     class="admin-content"
     data-og7="publications-page"
@@ -106,10 +106,14 @@
           type="button"
           class="admin-button"
           (click)="load()"
+          [attr.aria-label]="'admin.legacy.actualiser' | translate"
+          [title]="'admin.legacy.actualiser' | translate"
           [disabled]="state() === 'loading'"
         >
           <openg7-admin-icon name="refresh" />
-          {{ 'admin.legacy.actualiser' | translate }}
+          <span class="refresh-label">{{
+            'admin.legacy.actualiser' | translate
+          }}</span>
         </button>
       </div>
     </header>
@@ -140,14 +144,19 @@
       [hidden]="activeView() !== 'overview'"
     >
       @if (activeView() === 'overview') {
-        <openg7-admin-publication-queue
-          [batches]="batches()"
-          [drafts]="drafts()"
-          [slots]="slots()"
-          [state]="state()"
-          (openBatch)="focusBatch($event)"
-          (retry)="load()"
-        />
+        <div class="publication-reading">
+          <openg7-admin-publication-queue
+            [batches]="batches()"
+            [drafts]="drafts()"
+            [slots]="slots()"
+            [state]="state()"
+            (openBatch)="focusBatch($event)"
+            (retry)="load()"
+          />
+          @if (state() === 'ready') {
+            <openg7-admin-publication-register [batches]="batches()" />
+          }
+        </div>
         <nav
           class="publication-spaces"
           [attr.aria-label]="'admin.publications.navigation' | translate"

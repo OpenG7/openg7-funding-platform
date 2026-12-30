@@ -1,8 +1,13 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import type { AdminEmailQueueMessageRecord } from '@openg7/funding-core';
+import type {
+  AdminEmailQueueMessageRecord,
+  AdminEmailQueueResponse
+} from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { registerEmailPaginationTests } from './admin-email-pagination.ui.js';
+import { registerEmailDetailTests } from './admin-email-detail.ui.js';
 import { installAdminTokenSession } from './support/setup-fixtures.js';
 import {
   captureAdminDesign,
@@ -40,7 +45,7 @@ const sentMessage: AdminEmailQueueMessageRecord = {
 };
 
 // The scoped row is only one message; these server totals include the whole queue.
-const queueSnapshot = (sent: boolean) => ({
+const queueSnapshot = (sent: boolean): AdminEmailQueueResponse => ({
   data_source: 'database',
   messages: [sent ? sentMessage : failedMessage],
   last_updated_at: sent ? refreshedDate : date,
@@ -63,6 +68,9 @@ async function preparePage(page: Page, language: string, width: number) {
     language
   );
 }
+
+registerEmailPaginationTests({ preparePage, queueSnapshot });
+registerEmailDetailTests(preparePage, queueSnapshot(false));
 
 const emailPalettes = {
   mineral: {
@@ -156,12 +164,16 @@ for (const language of ['fr-CA', 'en'] as const)
       await page.goto('/admin/fundraiser/email-queue');
       const summary = page.getByRole('region', {
         name:
-          language === 'en' ? 'Email queue summary' : 'Resume file courriel',
+          language === 'en'
+            ? 'Email queue summary'
+            : 'Résumé de la file de courriels',
         exact: true
       });
       const filters = page.getByRole('region', {
         name:
-          language === 'en' ? 'Email queue filters' : 'Filtres file courriel',
+          language === 'en'
+            ? 'Email queue filters'
+            : 'Filtres de la file de courriels',
         exact: true
       });
       const messages = page.getByRole('region', {
@@ -194,6 +206,23 @@ for (const language of ['fr-CA', 'en'] as const)
       );
       await page.keyboard.press('Escape');
       await expect(inspect).toBeFocused();
+      const sentRow = messages
+        .getByRole('row')
+        .filter({ hasText: 'style-sent@example.test' });
+      await expect(sentRow.getByRole('cell').nth(6)).toHaveText(
+        language === 'en' ? 'Missing' : 'Absent'
+      );
+      await sentRow
+        .getByRole('button', { name: 'style-sent@example.test' })
+        .click();
+      const preview = page.getByRole('dialog');
+      await expect(preview).toContainText(
+        language === 'en' ? 'Sent at' : 'Envoyé le'
+      );
+      await expect(preview).not.toContainText(
+        language === 'en' ? 'Next attempt' : 'Prochaine tentative'
+      );
+      await page.keyboard.press('Escape');
       if (language === 'en') {
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '200%';
@@ -234,11 +263,15 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       const { options, mutations } = await styleQueueFixture(page);
       await page.goto('/admin/fundraiser/email-queue');
       const summary = page.getByRole('region', {
-        name: english ? 'Email queue summary' : 'Resume file courriel',
+        name: english
+          ? 'Email queue summary'
+          : 'Résumé de la file de courriels',
         exact: true
       });
       const filters = page.getByRole('region', {
-        name: english ? 'Email queue filters' : 'Filtres file courriel',
+        name: english
+          ? 'Email queue filters'
+          : 'Filtres de la file de courriels',
         exact: true
       });
       const messages = page.getByRole('region', {
@@ -281,6 +314,20 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         const pill = row.getByRole('cell').nth(1).locator('span');
         await expect(pill).toHaveCSS('color', color);
         await expect(pill).toHaveCSS('background-color', background);
+        if (status === 'failed' || status === 'sent') {
+          const inspect = row.getByRole('button', {
+            name: `style-${status}@example.test`,
+            exact: true
+          });
+          await inspect.click();
+          const detail = page
+            .getByRole('dialog')
+            .locator('[data-og7="email-delivery-status"]');
+          await expect(detail).toHaveCSS('color', color);
+          await expect(detail).toHaveCSS('background-color', background);
+          await page.keyboard.press('Escape');
+          await expect(inspect).toBeFocused();
+        }
         const retry = row.getByRole('button', {
           name: english ? 'Retry' : 'Relancer',
           exact: true
@@ -357,14 +404,16 @@ test('queue status deep links and selector refresh the server scope, keeping sea
       }
     });
   });
-  await page.goto('/admin/fundraiser/email-queue?status=uncertain');
+  await page.goto(
+    '/admin/fundraiser/email-queue?status=uncertain&returnTo=%2Fadmin%2Ffundraiser%2Fattention'
+  );
   const select = page
-    .getByRole('region', { name: 'Filtres file courriel' })
+    .getByRole('region', { name: 'Filtres de la file de courriels' })
     .getByRole('combobox');
   await expect(select).toHaveValue('uncertain');
   await expect(page.getByText('Old delivery', { exact: true })).toBeVisible();
   const search = page
-    .getByRole('region', { name: 'Filtres file courriel' })
+    .getByRole('region', { name: 'Filtres de la file de courriels' })
     .getByRole('searchbox');
   await search.fill('company');
   await select.selectOption('failed');
@@ -375,6 +424,24 @@ test('queue status deep links and selector refresh the server scope, keeping sea
   await select.selectOption('all');
   await expect.poll(() => scopes).toEqual(['uncertain', 'failed', null]);
   expect(new URL(page.url()).searchParams.has('status')).toBe(false);
+  const shortcut = page.locator(
+    '[data-og7="metric-filter"][data-og7-id="uncertain"]'
+  );
+  await shortcut.focus();
+  await shortcut.press('Enter');
+  await expect(shortcut).toHaveAttribute('aria-pressed', 'true');
+  await expect(select).toHaveValue('uncertain');
+  await expect(page.getByText('Old delivery', { exact: true })).toBeVisible();
+  await expect(shortcut).toBeFocused();
+  await shortcut.press('Space');
+  await expect(select).toHaveValue('all');
+  await expect(search).toHaveValue('company');
+  await expect
+    .poll(() => scopes)
+    .toEqual(['uncertain', 'failed', null, 'uncertain', null]);
+  expect(new URL(page.url()).searchParams.get('returnTo')).toBe(
+    '/admin/fundraiser/attention'
+  );
 });
 
 test('email queue metrics, filters and local register fit resized viewports', async ({
@@ -384,11 +451,11 @@ test('email queue metrics, filters and local register fit resized viewports', as
   await styleQueueFixture(page);
   await page.goto('/admin/fundraiser/email-queue');
   const summary = page.getByRole('region', {
-    name: 'Resume file courriel',
+    name: 'Résumé de la file de courriels',
     exact: true
   });
   const filters = page.getByRole('region', {
-    name: 'Filtres file courriel',
+    name: 'Filtres de la file de courriels',
     exact: true
   });
   const messages = page.getByRole('region', {
@@ -420,10 +487,10 @@ async function expectSentQueue(page: Page, english: boolean) {
     .getByRole('row')
     .filter({ hasText: failedMessage.recipient_email });
   await expect(
-    row.getByRole('cell', { name: english ? 'Sent' : 'Envoye', exact: true })
+    row.getByRole('cell', { name: english ? 'Sent' : 'Envoyé', exact: true })
   ).toBeVisible();
   await expect(row.locator('[data-og7="email-retry-result"]')).toHaveText(
-    english ? 'Message sent.' : 'Message envoye.'
+    english ? 'Message sent.' : 'Message envoyé.'
   );
   await expect(
     row.getByRole('button', {
@@ -438,14 +505,14 @@ async function expectSentQueue(page: Page, english: boolean) {
 
 async function expectReconciledTotals(page: Page, english: boolean) {
   const summary = page.getByRole('region', {
-    name: english ? 'Email queue summary' : 'Resume file courriel',
+    name: english ? 'Email queue summary' : 'Résumé de la file de courriels',
     exact: true
   });
   for (const [label, total] of [
     [english ? 'Queued' : 'En file', '11'],
     [english ? 'Sending' : 'Envoi', '3'],
-    [english ? 'Sent' : 'Envoyes', '41'],
-    [english ? 'Failures' : 'Echecs', '6']
+    [english ? 'Sent' : 'Envoyés', '41'],
+    [english ? 'Failures' : 'Échecs', '6']
   ]) {
     await expect(
       summary
@@ -455,9 +522,12 @@ async function expectReconciledTotals(page: Page, english: boolean) {
     ).toHaveText(total);
   }
   await expect(
-    summary.getByText(english ? '20 eligible for retry' : '20 relancable(s)', {
-      exact: true
-    })
+    summary.getByText(
+      english ? 'Queued or failed (20)' : 'En file ou en échec (20)',
+      {
+        exact: true
+      }
+    )
   ).toBeVisible();
   await expect(snapshotDate(page, english)).toContainText('24');
 }
@@ -465,7 +535,7 @@ async function expectReconciledTotals(page: Page, english: boolean) {
 function snapshotDate(page: Page, english: boolean) {
   return page
     .getByRole('region', {
-      name: english ? 'Email queue summary' : 'Resume file courriel',
+      name: english ? 'Email queue summary' : 'Résumé de la file de courriels',
       exact: true
     })
     .locator('[data-og7="email-queue-updated"]');
@@ -561,7 +631,7 @@ for (const language of ['fr-CA', 'en']) {
           .toBe(['sending', 'failed', 'sent'].indexOf(outcome) + 1);
         await expect(
           row.getByRole('button', {
-            name: english ? 'Retrying…' : 'Relance...',
+            name: english ? 'Retrying…' : 'Relance en cours…',
             exact: true
           })
         ).toBeDisabled();
@@ -574,10 +644,10 @@ for (const language of ['fr-CA', 'en']) {
             : outcome === 'failed'
               ? english
                 ? 'the message is still failing'
-                : 'le message reste en echec'
+                : 'le message reste en échec'
               : english
                 ? 'Message sent.'
-                : 'Message envoye.';
+                : 'Message envoyé.';
         await expect(result).toContainText(expected);
         await expect(result).toHaveAttribute('role', 'status');
         if (outcome === 'sending') {
@@ -951,6 +1021,7 @@ test('reader keeps the exact email target through a refusal and cannot retry or 
   const refresh = page.getByRole('button', { name: 'Actualiser', exact: true });
   await page.goto(target);
   await expect(retry).toBeEnabled();
+  await expect(page.locator('[data-og7="metric-filter"]')).toHaveCount(0);
   const search = page.getByRole('searchbox', {
     name: 'Recherche',
     exact: true
@@ -992,5 +1063,21 @@ test('reader keeps the exact email target through a refusal and cannot retry or 
   await expect(page.locator('a[href="/admin/fundraiser/setup"]')).toHaveCount(
     0
   );
+  expect(ids).toEqual(Array(5).fill(failedMessage.id));
+  const opener = page.getByRole('button', {
+    name: failedMessage.recipient_email,
+    exact: true
+  });
+  await opener.click();
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.locator('[data-og7="email-delivery-status"]')
+  ).toContainText('Les relances sont suspendues');
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(dialog.locator('[data-og7="email-delivery-next"]')).toHaveCount(
+    0
+  );
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
   expect(ids).toEqual(Array(5).fill(failedMessage.id));
 });

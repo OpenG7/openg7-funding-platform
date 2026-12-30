@@ -11,6 +11,11 @@
   @apply tw:hidden;
 }
 
+.publication-reading {
+  @apply tw:grid tw:min-w-0 tw:gap-4;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .admin-content {
   container: publication-workspace / inline-size;
 }
@@ -164,6 +169,19 @@
 }
 
 @media (max-width: 700px) {
+  [data-og7-view='overview'] .header-actions {
+    @apply tw:gap-2;
+  }
+
+  [data-og7-view='overview'] .header-actions button {
+    min-width: 2.75rem;
+    padding-inline: 0.5rem;
+  }
+
+  [data-og7-view='overview'] .refresh-label {
+    @apply tw:sr-only;
+  }
+
   .publication-spaces a {
     gap: 0.65rem 1rem;
     @apply tw:p-4;

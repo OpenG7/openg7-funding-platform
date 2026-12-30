@@ -12,7 +12,12 @@
     <strong>{{ summary().paid_count }}</strong>
   </article>
   <article>
-    <span>{{ 'admin.legacy.commandites' | translate }}</span>
+    <openg7-admin-metric-filter
+      filterId="sponsorship_interest"
+      [label]="'admin.legacy.commandites' | translate"
+      [active]="sponsorshipsOnly()"
+      (toggled)="sponsorshipsChanged.emit($event)"
+    />
     <strong>{{ summary().sponsorship_count }}</strong>
   </article>
   <article>
