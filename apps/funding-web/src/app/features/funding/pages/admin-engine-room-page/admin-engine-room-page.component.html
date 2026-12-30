@@ -153,11 +153,45 @@
     </p>
     <div class="cockpit">
       @if (data(); as snapshot) {
+        <ng-template #inspectionOptions>
+          <option value="preflight">{{ t('preflightTitle') }}</option>
+          <option value="calendar">{{ ct('calendarAi.title') }}</option>
+          <option value="validation">{{ ct('assembly.validation') }}</option>
+          <option value="publications">{{ ct('assembly.individual') }}</option>
+          <option value="groups">{{ ct('assembly.collective') }}</option>
+          @if (
+            snapshot.publications.available &&
+            snapshot.publications.feeds.length
+          ) {
+            <optgroup [label]="t('destinationModules')">
+              @for (feed of snapshot.publications.feeds; track feed.id) {
+                <option [value]="feed.id">
+                  {{ feedName(feed) }} · {{ pt('modes.' + feed.mode) }}
+                </option>
+              }
+            </optgroup>
+          }
+        </ng-template>
         <section
           class="industrial-scene"
           data-og7="engine-scene"
           aria-labelledby="production-title"
         >
+          <div class="engine-jump" data-og7="engine-jump">
+            <label for="engine-jump-select">{{ t('directAccess') }}</label>
+            <select #choice id="engine-jump-select">
+              <ng-container [ngTemplateOutlet]="inspectionOptions" />
+            </select>
+            <button
+              #openChoice
+              type="button"
+              aria-controls="room-inspector"
+              data-og7="engine-jump-open"
+              (click)="openChoice.focus(); inspectChoice(choice.value)"
+            >
+              {{ t('inspectChoice') }}
+            </button>
+          </div>
           <header class="mission-fronton" data-og7="engine-paths">
             <span class="eyebrow">{{ ct('assembly.production') }}</span>
             <h2 id="production-title">
@@ -485,22 +519,12 @@
           <label class="inspection-choice" [hidden]="!!previewLane()"
             >{{ t('chooseEngine') }}
             <select
+              #inspectorChoice
               [value]="inspectionKey()"
-              (change)="inspectChoice($event)"
+              (change)="inspectChoice(inspectorChoice.value)"
               data-og7="engine-inspection-choice"
             >
-              <option value="preflight">{{ t('preflightTitle') }}</option>
-              <option value="calendar">{{ ct('calendarAi.title') }}</option>
-              <option value="validation">
-                {{ ct('assembly.validation') }}
-              </option>
-              <option value="publications">
-                {{ ct('assembly.individual') }}
-              </option>
-              <option value="groups">{{ ct('assembly.collective') }}</option>
-              @for (feed of snapshot.publications.feeds; track feed.id) {
-                <option [value]="feed.id">{{ feedName(feed) }}</option>
-              }
+              <ng-container [ngTemplateOutlet]="inspectionOptions" />
             </select>
           </label>
           @if (inspection() === 'preflight') {

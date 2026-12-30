@@ -1,6 +1,6 @@
 {
   "title": "Service fulfilment",
-  "subtitle": "Filter services by status, channel or destination. Open a service to review preparation, take action or check fulfilment.",
+  "subtitle": "Select a service to check fulfilment or take action.",
   "refresh": "Refresh",
   "scope": "Current approved preparations appear first by default. Approving the dossier does not authorize publication.",
   "listTitle": "Services to track",
@@ -40,7 +40,7 @@
     "searchPlaceholder": "Sponsor or reference",
     "channel": "Channel",
     "target": "Destination",
-    "state": "Workflow state",
+    "state": "Service status",
     "completed": "Completed — delivered or waived",
     "sort": "Sort by",
     "direction": "Order",
@@ -83,7 +83,7 @@
   },
   "columns": {
     "promise": "Promised service",
-    "preparation": "Preparation",
+    "preparation": "Dossier preparation",
     "due": "Due date",
     "proof": "Fulfilment evidence"
   },

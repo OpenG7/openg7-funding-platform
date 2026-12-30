@@ -71,6 +71,7 @@ import {
       [class.navigation-collapsed]="navigationCollapsed()"
       [class.pilotage-layout]="pilotage()"
       [class.immersive-layout]="immersive()"
+      [class.collapsible-tools]="canCollapseTools()"
       [class.concentrated]="concentrated()"
       [class.controller-shell]="controllerRadial() && controllerDeck()"
       [class.controller-shell-expanded]="controllerExpanded()"
@@ -85,7 +86,26 @@ import {
         [collapsible]="true"
       />
       <div class="workspace">
-        <header #topbar class="topbar">
+        <ng-template #languageSwitch>
+          <button
+            class="admin-button language-button"
+            type="button"
+            (click)="i18n.toggleLanguage()"
+            [attr.aria-label]="
+              (i18n.currentLanguage() === 'fr-CA'
+                ? 'admin.shell.toEnglish'
+                : 'admin.shell.toFrench'
+              ) | translate
+            "
+          >
+            {{ i18n.currentLanguage() === 'fr-CA' ? 'EN' : 'FR' }}
+          </button>
+        </ng-template>
+        <header
+          #topbar
+          class="topbar"
+          [class.direct-language]="collapsibleTools()"
+        >
           <button
             class="admin-button navigation-toggle"
             type="button"
@@ -105,13 +125,13 @@ import {
             <openg7-admin-icon name="menu" />
           </button>
           <openg7-admin-global-search />
-          @if (immersive()) {
+          @if (canCollapseTools()) {
             <button
               type="button"
-              class="admin-button immersive-tools-toggle"
-              [attr.aria-expanded]="immersiveToolsOpen()"
+              class="admin-button tools-toggle"
+              [attr.aria-expanded]="toolsOpen()"
               aria-controls="admin-shell-tools"
-              (click)="immersiveToolsOpen.set(!immersiveToolsOpen())"
+              (click)="toolsOpen.set(!toolsOpen())"
             >
               <openg7-admin-icon name="menu" />{{
                 'admin.shell.moreTools' | translate
@@ -121,7 +141,7 @@ import {
           <div
             class="tools"
             id="admin-shell-tools"
-            [class.immersive-tools-open]="immersiveToolsOpen()"
+            [class.tools-open]="toolsOpen()"
           >
             @if (guidance.guidance.available()) {
               <button
@@ -173,25 +193,18 @@ import {
                 <span>{{ 'admin.pilotage.appearance' | translate }}</span>
               </button>
             }
-            <button
-              class="admin-button"
-              type="button"
-              (click)="i18n.toggleLanguage()"
-              [attr.aria-label]="
-                (i18n.currentLanguage() === 'fr-CA'
-                  ? 'admin.shell.toEnglish'
-                  : 'admin.shell.toFrench'
-                ) | translate
-              "
-            >
-              {{ i18n.currentLanguage() === 'fr-CA' ? 'EN' : 'FR' }}
-            </button>
+            @if (!collapsibleTools()) {
+              <ng-container [ngTemplateOutlet]="languageSwitch" />
+            }
             <span class="identity"
               ><openg7-admin-icon name="audit" /><span>{{
                 'admin.shell.identity' | translate
               }}</span></span
             >
           </div>
+          @if (collapsibleTools()) {
+            <ng-container [ngTemplateOutlet]="languageSwitch" />
+          }
         </header>
         <div class="guidance-tools" data-og7="admin-guidance-tools">
           <openg7-admin-guidance
@@ -272,7 +285,11 @@ export class AdminLayoutComponent {
   readonly appearanceButton =
     viewChild<ElementRef<HTMLButtonElement>>('appearanceButton');
   readonly immersive = input(false);
-  readonly immersiveToolsOpen = signal(false);
+  readonly collapsibleTools = input(false);
+  readonly canCollapseTools = computed(
+    () => this.immersive() || this.collapsibleTools()
+  );
+  readonly toolsOpen = signal(false);
   readonly concentrated = input(false);
   readonly controllerRadial = input<TemplateRef<unknown> | null>(null);
   readonly controllerDeck = input<TemplateRef<unknown> | null>(null);

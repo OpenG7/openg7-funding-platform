@@ -1,0 +1,98 @@
+@reference '../../../../../../styles/tailwind.css';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+details {
+  @apply tw:rounded-admin-card tw:wrap-anywhere;
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-border);
+  container-type: inline-size;
+}
+summary {
+  cursor: pointer;
+  padding: 1rem;
+  font-weight: var(--admin-label-weight, 600);
+  color: var(--admin-accent);
+}
+summary span {
+  padding: 0.25rem 0.6rem;
+  margin-inline-start: 0.5rem;
+  background: var(--admin-selected);
+  border-radius: 1rem;
+}
+p,
+label,
+li span,
+code {
+  @apply tw:text-admin-caption tw:text-admin-muted;
+}
+p {
+  margin: 0 1rem 1rem;
+}
+.filters,
+li {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-top: 1px solid var(--admin-border);
+}
+label,
+li div {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+input,
+select {
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--admin-control-border);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-panel);
+  color: var(--admin-text);
+}
+:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+summary:focus-visible,
+ul:focus-visible {
+  outline-offset: -3px;
+}
+ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  max-height: 25rem;
+  overflow: auto;
+}
+li {
+  align-items: center;
+  font-size: var(--admin-secondary-size, 0.875rem);
+}
+@container (min-width: 18rem) and (max-width: 34.99rem) {
+  li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+  li div:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+  }
+}
+@container (min-width: 35rem) {
+  .filters {
+    grid-template-columns: 3fr 2fr;
+  }
+  li {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}

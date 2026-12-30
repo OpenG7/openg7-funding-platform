@@ -109,6 +109,8 @@
       "backDossier": "Back to the dossier",
       "allEngines": "View the complete room",
       "chooseEngine": "Choose an engine",
+      "directAccess": "Jump to an engine or destination",
+      "inspectChoice": "Inspect",
       "publicationsTitle": "Sponsor publications",
       "publicationsMission": "Prepare recognitions and deliver approved publications according to each destination’s settings.",
       "fundingOwner": "Mission and authority · Funding",
@@ -845,6 +847,18 @@
         "connexion": "Delivery service connection",
         "autre": "Cause to investigate"
       }
+    },
+    "publicationRegister": {
+      "title": "Published or cancelled batches",
+      "scope": "History is limited to the {{count}} loaded batches. Most recent updates first, in Toronto time.",
+      "search": "Batch ID or network",
+      "status": "Batch status",
+      "all": "All statuses",
+      "results": "{{count}} of {{total}}",
+      "publishedAt": "Publication",
+      "updatedAt": "Last updated",
+      "noMatch": "No batches match these filters.",
+      "empty": "No published or cancelled batches among those loaded."
     },
     "publicationQueue": {
       "eyebrow": "Publication order",
@@ -1665,6 +1679,8 @@
     "attention": {
       "title": "Needs attention",
       "queueTitle": "Active interventions",
+      "countsBeforeFilters": "Entire queue before filtering",
+      "filterPriority": "Filter by priority · {{label}} ({{count}})",
       "globalCountsHelp": "Entire queue · counts before filters. The menu badge counts required actions. The total also includes informational items. One case can have several actions.",
       "examineDecision": "Review decision",
       "todayTitle": "To do today",

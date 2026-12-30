@@ -1,0 +1,87 @@
+<details
+  #register
+  data-og7="publication-register"
+  (toggle)="expanded.set(register.open)"
+>
+  <summary>
+    {{ 'admin.publicationRegister.title' | translate }}
+    <span>{{ records().length }}</span>
+  </summary>
+  @if (expanded()) {
+    <p>
+      {{
+        'admin.publicationRegister.scope'
+          | translate: { count: batches().length }
+      }}
+    </p>
+    @if (records().length) {
+      <div class="filters">
+        <label>
+          {{ 'admin.publicationRegister.search' | translate }}
+          <input
+            type="search"
+            #term
+            [value]="query()"
+            (input)="query.set(term.value)"
+            autocomplete="off"
+          />
+        </label>
+        <label>
+          {{ 'admin.publicationRegister.status' | translate }}
+          <select #filter (change)="status.set(filter.value)">
+            <option value="" [selected]="!status()">
+              {{ 'admin.publicationRegister.all' | translate }}
+            </option>
+            @for (value of statuses; track value) {
+              <option [value]="value" [selected]="status() === value">
+                {{ statusLabel(value) }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
+      <p role="status">
+        {{
+          'admin.publicationRegister.results'
+            | translate: { count: matches().length, total: records().length }
+        }}
+      </p>
+      <ul
+        role="list"
+        tabindex="0"
+        [attr.aria-label]="'admin.publicationRegister.title' | translate"
+      >
+        @for (row of matches(); track row.id) {
+          <li data-og7="publication-record" [attr.data-og7-id]="row.id">
+            <div>
+              <strong>{{ row.channel }}</strong>
+              <code>{{ row.id }}</code>
+            </div>
+            <openg7-admin-badge
+              [tone]="row.status === 'published' ? 'success' : 'neutral'"
+            >
+              {{ statusLabel(row.status) }}
+            </openg7-admin-badge>
+            <div>
+              <span>{{
+                (row.status === 'published'
+                  ? 'admin.publicationRegister.publishedAt'
+                  : 'admin.publicationRegister.updatedAt'
+                ) | translate
+              }}</span>
+              @if (row.date; as date) {
+                <time [attr.datetime]="date">{{ dateLabel(date) }}</time>
+              } @else {
+                {{ 'admin.dashboard.notAvailable' | translate }}
+              }
+            </div>
+          </li>
+        } @empty {
+          <li>{{ 'admin.publicationRegister.noMatch' | translate }}</li>
+        }
+      </ul>
+    } @else {
+      <p>{{ 'admin.publicationRegister.empty' | translate }}</p>
+    }
+  }
+</details>

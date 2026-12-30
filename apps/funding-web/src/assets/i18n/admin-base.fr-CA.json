@@ -109,6 +109,8 @@
       "backDossier": "Retour au dossier",
       "allEngines": "Voir la salle complète",
       "chooseEngine": "Choisir un moteur",
+      "directAccess": "Accès direct aux moteurs et destinations",
+      "inspectChoice": "Examiner",
       "publicationsTitle": "Publications des commanditaires",
       "publicationsMission": "Préparer les reconnaissances et diffuser les publications approuvées selon les réglages de chaque destination.",
       "fundingOwner": "Mission et autorité · Funding",
@@ -845,6 +847,18 @@
         "connexion": "Connexion au service d’envoi",
         "autre": "Cause à examiner"
       }
+    },
+    "publicationRegister": {
+      "title": "Lots publiés ou annulés",
+      "scope": "Historique limité aux {{count}} lots chargés. Dernières mises à jour en premier, heure de Toronto.",
+      "search": "Identifiant du lot ou réseau",
+      "status": "État du lot",
+      "all": "Tous les états",
+      "results": "{{count}} sur {{total}}",
+      "publishedAt": "Publication",
+      "updatedAt": "Dernière mise à jour",
+      "noMatch": "Aucun lot ne correspond à ces filtres.",
+      "empty": "Aucun lot publié ou annulé parmi les lots chargés."
     },
     "publicationQueue": {
       "eyebrow": "Ordre de passage",
@@ -1665,6 +1679,8 @@
     "attention": {
       "title": "À traiter",
       "queueTitle": "Interventions actives",
+      "countsBeforeFilters": "Toute la file avant filtrage",
+      "filterPriority": "Filtrer par priorité · {{label}} ({{count}})",
       "globalCountsHelp": "Ensemble de la file · compteurs avant filtres. Le badge du menu compte les actions requises. Le total inclut aussi les informations. Un dossier peut avoir plusieurs actions.",
       "examineDecision": "Examiner la décision",
       "todayTitle": "À traiter aujourd’hui",
@@ -1678,7 +1694,7 @@
       "type": "Type",
       "allTypes": "Tous les types",
       "priorityLabel": "Priorité",
-      "allPriorities": "Toutes les priorités",
+      "allPriorities": "Toutes",
       "dueFilter": "Échéance",
       "dueLabel": "Échéance :",
       "receivedAt": "Reçu le :",
@@ -1714,10 +1730,10 @@
         "informational": "Information"
       },
       "due": {
-        "all": "Toutes les échéances",
-        "today": "À traiter aujourd’hui",
+        "all": "Toutes",
+        "today": "Aujourd’hui",
         "overdue": "En retard",
-        "this_week": "Dans les 7 prochains jours",
+        "this_week": "7 prochains jours",
         "undated": "Sans échéance"
       },
       "types": {
@@ -2762,9 +2778,9 @@
       "facture_envoyee": "Facture envoyee.",
       "annulee": "Annulee",
       "planifiee": "Planifiee",
-      "annule": "Annule",
-      "publie": "Publie",
-      "planifie": "Planifie",
+      "annule": "Annulé",
+      "publie": "Publié",
+      "planifie": "Planifié",
       "facebook": "Facebook",
       "echec_api": "Echec API",
       "publie_via_api": "Publie via API",

@@ -246,6 +246,25 @@ for (const language of ['fr-CA', 'en'] as const)
         '126'
       );
       await captureAdminDesign(page, testInfo, `attention-${width}`);
+      const guide = panel.locator('[data-og7="attention-count-guide"]');
+      const help = panel.locator('[data-og7="attention-global-counts-help"]');
+      await expect(help).toBeHidden();
+      if (width === 390) {
+        expect((await task.boundingBox())!.y).toBeLessThan(750);
+        const tools = page.locator('[aria-controls="admin-shell-tools"]');
+        await expect(
+          page.locator('.topbar > .language-button')
+        ).toBeInViewport();
+        await expect(page.locator('#admin-shell-tools')).toBeHidden();
+        await tools.press('Enter');
+        await expect(page.locator('#admin-shell-tools')).toBeVisible();
+        await tools.press('Enter');
+        await expect(tools).toHaveAttribute('aria-expanded', 'false');
+      }
+      await guide.press('Enter');
+      await expect(help).toBeVisible();
+      await guide.press('Enter');
+      await expect(help).toBeHidden();
       if (width === 1536) {
         await expect(type).toBeInViewport({ ratio: 1 });
         await expect(task).toBeInViewport({ ratio: 1 });
@@ -257,6 +276,11 @@ for (const language of ['fr-CA', 'en'] as const)
       await expect(panel.locator('[data-og7-id="task-1"]')).toBeVisible();
       await expect(task).toHaveCount(0);
       await expect(page).toHaveURL(/type=invoice_missing/);
+      if (width === 390) {
+        expect((await type.boundingBox())!.width).toBeGreaterThan(
+          (await priority.boundingBox())!.width
+        );
+      }
       await page.reload();
       await expect(type).toHaveValue('invoice_missing');
       if (language === 'en') {
@@ -271,6 +295,34 @@ for (const language of ['fr-CA', 'en'] as const)
       expect(mutations).toEqual([]);
     });
   }
+
+test('attention priority shortcuts keep filters, reset pagination and respect exact links', async ({
+  page
+}) => {
+  await fixtures(page);
+  const path = '/admin/fundraiser/attention';
+  await page.goto(path + '?type=email_delivery_failed&due=today&page=2');
+  await expect(page.locator('[data-og7-id="task-125"]')).toBeVisible();
+  const shortcuts = page.locator('[data-og7="attention-priority-shortcut"]');
+  const today = shortcuts.and(page.locator('[data-og7-id="today"]'));
+  const priority = page.locator('[data-og7="attention-priority"]');
+  await today.press('Enter');
+  await expect(today).toHaveAttribute('aria-pressed', 'true');
+  await expect(priority).toBeFocused();
+  await expect(priority).toHaveValue('today');
+  await expect(page.locator('[data-og7-id="task-0"]')).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
+    type: 'email_delivery_failed',
+    due: 'today',
+    priority: 'today'
+  });
+  await today.click();
+  await expect(today).toHaveAttribute('aria-pressed', 'false');
+  await expect(priority).toHaveValue('');
+  await page.goto(path + '?itemId=task-0');
+  await expect(page.locator('[data-og7-id="task-0"]')).toBeVisible();
+  await expect(shortcuts).toHaveCount(0);
+});
 
 for (const theme of ['mineral', 'night', 'graphite'] as const) {
   for (const { language, width } of [

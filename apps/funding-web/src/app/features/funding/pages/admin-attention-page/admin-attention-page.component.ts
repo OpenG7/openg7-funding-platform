@@ -13,7 +13,7 @@ import { AdminDecisionConsoleComponent } from '../../components/admin-pilotage/a
     AdminAttentionPanelComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<openg7-admin-layout
+  template: `<openg7-admin-layout [collapsibleTools]="true"
     ><div class="queue-page">
       <openg7-admin-decision-console
         mode="prioritize"

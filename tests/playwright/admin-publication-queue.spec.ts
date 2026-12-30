@@ -19,6 +19,106 @@ registerDraftPanelTests();
 registerSlotPanelTests();
 registerBatchPanelTests();
 
+for (const language of ['fr-CA', 'en'] as const) {
+  test(`publication register reads closed batches locally and clears on failure in ${language}`, async ({
+    page
+  }, info) => {
+    const scheduled = '2030-06-01T12:00:00Z';
+    const updated = '2030-06-03T17:00:00Z';
+    const mutations = await fixtures(page, [
+      batch('next', '2030-06-10T12:00:00Z'),
+      batch('waiting', null, 'open'),
+      {
+        ...batch('LOT-042', scheduled, 'published'),
+        notes: 'synthetic-private-field',
+        channel: 'linkedin'
+      },
+      { ...batch('LOT-043', scheduled, 'cancelled'), updatedAt: updated },
+      { ...batch('LOT-041', scheduled, 'published'), publishedAt: null }
+    ]);
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.includes('/api/admin/publication-'))
+        reads.push(request.url());
+    });
+    await page.addInitScript(
+      (locale) => localStorage.setItem('openg7.language', locale),
+      language
+    );
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await page.goto('/admin/fundraiser/publications');
+    const selector = '[data-og7="publication-register"]';
+    const register = page.locator(selector);
+    const records = register.locator('[data-og7="publication-record"]');
+    const toggle = register.locator('summary');
+    await expect(toggle).toContainText('3');
+    await expect(records).toHaveCount(0);
+    await toggle.press('Enter');
+    await expect(records).toHaveCount(3);
+    await expect(records.first()).toHaveAttribute('data-og7-id', 'LOT-043');
+    await expect(records.first().locator('time')).toHaveAttribute(
+      'datetime',
+      updated
+    );
+    await expect(
+      records.filter({ hasText: 'LOT-041' }).locator('time')
+    ).toHaveCount(0);
+    await expect(
+      records.filter({ hasText: 'LOT-042' }).locator('time')
+    ).toHaveAttribute('datetime', '2030-06-01T14:00:00Z');
+    await expect(register).not.toContainText('synthetic-private-field');
+    await expect(register.locator('button,a')).toHaveCount(0);
+    await expect(register).toContainText(
+      language === 'en' ? '5 loaded batches' : '5 lots chargés'
+    );
+    await expectAdminFontsReady(page);
+    const count = reads.length;
+    for (const width of [390, 1536]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await register.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' })
+      );
+      await page.screenshot({ path: info.outputPath(`register-${width}.png`) });
+      expect(
+        (await new AxeBuilder({ page }).include(selector).analyze()).violations
+      ).toEqual([]);
+    }
+    const status = register.getByRole('combobox');
+    const search = register.getByRole('searchbox');
+    await search.fill(' LINKEDIN ');
+    await expect(records).toHaveCount(1);
+    await status.selectOption('cancelled');
+    await expect(records).toHaveCount(0);
+    await expect(register.getByRole('status')).toContainText('0');
+    await search.fill('lot-043');
+    await expect(records).toHaveCount(1);
+    await status.selectOption('published');
+    await search.clear();
+    await expect(records).toHaveCount(2);
+    await toggle.press('Enter');
+    await expect(records).toHaveCount(0);
+    await toggle.press('Enter');
+    await expect(status).toHaveValue('published');
+    await expect(records).toHaveCount(2);
+    await expect(
+      page.locator('[data-og7="publication-queue-card"]')
+    ).toHaveCount(2);
+    expect(reads).toHaveLength(count);
+    await page.route('**/api/admin/publication-batches', (route) =>
+      route.fulfill({ status: 503, json: {} })
+    );
+    await page
+      .locator('[data-og7="publication-header-actions"] button')
+      .click();
+    await expect(register).toHaveCount(0);
+    await expect(
+      page.locator('[data-og7="publication-header-actions"] button')
+    ).toBeEnabled();
+    await expect(page.locator('body')).not.toContainText('LOT-043');
+    expect(mutations).toEqual([]);
+  });
+}
+
 const publicationPalettes = {
   mineral: {
     panel: 'rgb(255, 255, 255)',

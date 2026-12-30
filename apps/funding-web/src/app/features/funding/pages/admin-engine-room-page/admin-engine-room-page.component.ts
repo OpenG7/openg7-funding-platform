@@ -202,8 +202,7 @@ export class AdminEngineRoomPageComponent {
   readonly inspectionKey = computed(
     () => this.selectedFeedId() ?? this.inspection() ?? ''
   );
-  inspectChoice(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
+  inspectChoice(value: string): void {
     if (value === 'calendar' || value === 'validation' || value === 'groups')
       this.selectStage(value);
     else if (value === 'preflight' || value === 'publications')

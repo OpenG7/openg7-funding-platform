@@ -19,12 +19,9 @@
           }}</span>
         }
       </h2>
-      <p>
-        {{
-          (compact() ? 'admin.attention.todayHelp' : 'admin.attention.help')
-            | translate
-        }}
-      </p>
+      @if (compact()) {
+        <p>{{ 'admin.attention.todayHelp' | translate }}</p>
+      }
     </div>
     @if (compact()) {
       <a
@@ -43,30 +40,65 @@
     >
       <openg7-admin-icon name="refresh" />
       @if (!compact()) {
-        {{ 'admin.attention.refresh' | translate }}
+        <span class="refresh-label">{{
+          'admin.attention.refresh' | translate
+        }}</span>
       }
     </button>
   </header>
   @if (!compact()) {
     @if (data(); as response) {
-      <p class="notice" data-og7="attention-global-counts-help">
-        {{ 'admin.attention.globalCountsHelp' | translate }}
-      </p>
+      <details class="count-guide">
+        <summary data-og7="attention-count-guide">
+          {{ 'admin.attention.countsBeforeFilters' | translate }}
+          <span data-og7="attention-information-count">
+            {{ 'admin.attention.priority.informational' | translate }} :
+            {{ response.counts.informational }}
+          </span>
+        </summary>
+        <p class="notice" data-og7="attention-global-counts-help">
+          {{ 'admin.attention.globalCountsHelp' | translate }}
+          {{ 'admin.attention.help' | translate }}
+        </p>
+      </details>
       <dl class="attention-summary" data-og7="attention-summary">
         @for (priority of actionPriorities; track priority) {
           <div [attr.data-priority]="priority">
-            <dt>{{ 'admin.attention.priority.' + priority | translate }}</dt>
+            <dt>
+              @if (query().itemId) {
+                {{ 'admin.attention.priority.' + priority | translate }}
+              } @else {
+                <button
+                  type="button"
+                  data-og7="attention-priority-shortcut"
+                  [attr.data-og7-id]="priority"
+                  [attr.aria-pressed]="query().priority === priority"
+                  [attr.aria-label]="
+                    'admin.attention.filterPriority'
+                      | translate
+                        : {
+                            label:
+                              ('admin.attention.priority.' + priority
+                              | translate),
+                            count: response.counts[priority]
+                          }
+                  "
+                  (click)="togglePriority(priority)"
+                >
+                  {{ 'admin.attention.priority.' + priority | translate }}
+                  <openg7-admin-icon
+                    [name]="query().priority === priority ? 'check' : 'filter'"
+                  />
+                </button>
+              }
+            </dt>
             <dd>{{ response.counts[priority] }}</dd>
           </div>
         }
       </dl>
-      <p class="notice" data-og7="attention-information-count">
-        {{ 'admin.attention.priority.informational' | translate }} :
-        {{ response.counts.informational }}
-      </p>
     }
     <div class="filters">
-      <label
+      <label [class.selected-type]="!!query().type"
         >{{ 'admin.attention.type' | translate
         }}<select
           [ngModel]="query().type || ''"
@@ -86,6 +118,7 @@
         }}<select
           [ngModel]="query().priority || ''"
           (ngModelChange)="filter('priority', $event)"
+          #prioritySelect
           data-og7="attention-priority"
         >
           <option value="">

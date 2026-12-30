@@ -132,6 +132,22 @@ peuvent donc différer du badge. Dans **Décider**, les compteurs proviennent de
 manque, la valeur est nulle et le menu masque les compteurs. La page partage le
 rafraîchissement de la file toutes les 30 secondes au premier plan.
 
+Sur petit écran, **Outils** regroupe les raccourcis de la barre supérieure
+dans la Console, la Salle des moteurs et Publications. La recherche reste visible.
+Dans **À traiter**, les compteurs indiquent les totaux avant filtrage. Choisir
+une priorité conserve le type et l’échéance et revient à la première page.
+Choisir la même priorité retire ce filtre. Les compteurs restent consultatifs
+quand un lien cible une intervention précise.
+
+Dans **Prestations**, la préparation concerne le dossier entier. L’état de
+la prestation concerne uniquement la ligne sélectionnée. Une prestation peut
+donc être dispensée alors que la préparation du dossier attend une approbation.
+Une dispense ne constitue pas une preuve de livraison.
+
+Pour examiner un moteur ou une destination, utiliser **Accès direct aux moteurs
+et destinations**, puis **Examiner**. Le sélecteur reprend les destinations du
+périmètre observé. Échap referme l’inspection et ramène au bouton d’ouverture.
+
 Dans la **Salle des moteurs intelligents**, sélectionner **Préparation Preflight**
 pour consulter l’état du service et le diagnostic. La turbine donne accès à
 **Mon comptoir**, **Recette locale**, **Propositions (toutes)** et **Parcours et
@@ -164,6 +180,13 @@ les décisions traitées pendant la visite. Ce dernier compteur est local et rep
 Les ouvertures de dossiers restent consultables dans le menu secondaire.
 Les espaces disposent de repères colorés et nommés.
 Les transitions et animations respectent la préférence de mouvement réduit.
+
+Dans **Publications**, ouvrir **Lots publiés ou annulés** sous les prochains
+lots pour consulter les mises à jour les plus récentes en premier. La recherche
+par identifiant ou réseau et le filtre d’état portent uniquement sur les lots
+chargés. Le registre est partiel et en lecture seule. Un lot annulé indique sa
+dernière mise à jour. Pour un lot publié, une date de publication manquante
+reste inconnue, même si une date avait été planifiée.
 
 **Ma semaine**, dans **Publications** à `/admin/fundraiser/publications/programme`,
 regroupe briefing, session de cinq minutes, calendrier proposé,

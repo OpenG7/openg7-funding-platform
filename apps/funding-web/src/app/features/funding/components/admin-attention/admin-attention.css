@@ -73,7 +73,55 @@ p {
 
 .attention-summary > div {
   @apply tw:grid tw:gap-2 tw:min-w-0 tw:p-admin-card;
+  position: relative;
   align-content: start;
+}
+
+.count-guide summary {
+  @apply tw:text-admin-muted tw:text-admin-caption tw:wrap-anywhere;
+  padding: 0.75rem 1.25rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.count-guide summary span {
+  display: inline-block;
+  margin-inline-start: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.count-guide summary:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: -3px;
+}
+.attention-summary button {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.attention-summary button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.attention-summary openg7-admin-icon {
+  vertical-align: middle;
+  width: 1em;
+  height: 1em;
+}
+.attention-summary > div:has([aria-pressed='true']) {
+  background: var(--admin-selected);
+  box-shadow: inset 0 -3px var(--admin-accent);
+}
+.attention-summary button:hover {
+  text-decoration: underline;
+}
+.attention-summary button:focus-visible::after {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: -3px;
 }
 
 .attention-summary dt {
@@ -232,13 +280,61 @@ footer small {
 
 @container attention-panel (min-width: 18rem) {
   .attention-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container attention-panel (min-width: 42rem) {
-  .attention-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@container attention-panel (max-width: 44rem) {
+  :host(:not(.dashboard-attention)) .attention-heading {
+    padding: 0.75rem;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  :host(:not(.dashboard-attention)) .attention-heading > div {
+    flex-basis: 12rem;
+  }
+  :host(:not(.dashboard-attention)) .heading-symbol,
+  .refresh-label {
+    display: none;
+  }
+  .attention-heading > button {
+    width: 2.75rem;
+    padding-inline: 0;
+  }
+  .attention-summary > div {
+    gap: 0.2rem;
+    padding: 0.65rem;
+    grid-template-rows: 1fr auto;
+  }
+  .attention-summary openg7-admin-icon {
+    position: absolute;
+    right: 0.7rem;
+    bottom: 1.1rem;
+  }
+  .attention-summary dd {
+    padding-inline-end: 1rem;
+  }
+  .count-guide summary,
+  .notice {
+    padding: 0.625rem 0.75rem;
+  }
+  .filters {
+    padding: 0.75rem;
+    gap: 0.5rem 0.75rem;
+  }
+  .filters select {
+    padding-inline: 0.375rem;
+  }
+  label {
+    gap: 0.25rem;
+  }
+}
+@container attention-panel (min-width: 17rem) and (max-width: 43.99rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters .selected-type {
+    grid-column: 1 / -1;
   }
 }
 

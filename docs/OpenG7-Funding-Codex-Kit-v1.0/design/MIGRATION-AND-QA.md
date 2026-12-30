@@ -11,7 +11,7 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 | 5 | P09–P14 gouvernance, diagnostics et accès. | Métriques distinctes des mutations owner; inconnus, OIDC, liens directs, jamais assouplir politique pour contourner panne. |
 | 6 | P15–P24 compte, support, pages institutionnelles. | IdP confirmé, textes/version, FR/EN, aide unique, SSR public sans données privées; retirer entrées nouvelles sans altérer accords ou preuves. |
 | 7 | P01/P16 carte, six thèmes et mouvement. | Accord sur thèmes/IDs, liste équivalente, clavier, mouvement réduit, mesures bundle et perf; revenir aux trois thèmes historiques si besoin. |
-| 8 | Stabilisation, compatibilité, références et dette. | Retirer uniquement usages prouvés morts, garder alias/adaptateurs jusqu'à validation explicite. |
+| 8 | Stabilisation, compatibilité, références, dette et [revue de la charge cognitive](#charge-cognitive). | Retirer uniquement usages prouvés morts, garder alias/adaptateurs jusqu'à validation explicite. |
 
 ## Règles non négociables
 1. Paiement : Stripe webhook comme source financière, idempotence et réconciliation; aucune validation depuis retour navigateur.
@@ -42,6 +42,22 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 | P21 | Chiffres fictifs : barres (4 000/3 000/1 500) et lignes (2 000/3 000/3 500) totalisent tous deux 8 500, mais catégories/lignes ne sont pas cohérentes. Calculer depuis une même projection publique, identifier CAD, période et fraîcheur; allocations non additionnées aux dépenses. |
 | P22–P24 | Sommaires et impression/historique illustratifs; vrai document intégral, version/date approuvées, contenu officiel; ne pas présenter les placeholders comme politiques. |
 | Toutes | Le footer admin ne montre pas toujours les six entrées cibles. Les images contiennent noms, dates, compteurs et détails fictifs; ne jamais les embarquer comme données. Responsive et contrastes à valider en rendu. |
+
+<a id="charge-cognitive"></a>
+
+## Lot 8 — Revue finale de la charge cognitive
+
+Constats du lot 4, le 30 décembre 2026. Les niveaux indiquent le risque observé
+avant les ajustements. Compléter cette liste au fil des lots puis reprendre chaque
+parcours sur téléphone et ordinateur, en français et en anglais, après le lot 7.
+
+- [ ] **Prestations — élevée, à traiter en premier.** Lorsque la préparation, les contrôles et les preuves sont dépliés, la prochaine action se perd dans les détails. Vérifier qu’on distingue la préparation du dossier de l’état de chaque prestation, notamment pour une dispense.
+- [ ] **À traiter — élevée.** À 390 px de large, la première tâche commençait au-delà de 1 000 px, puis vers 703 px après ajustement. Vérifier qu’on repère la première tâche sans défiler et qu’on distingue les compteurs globaux des résultats filtrés.
+- [ ] **Salle des moteurs — élevée.** Les destinations se trouvaient à environ 2 400 px du haut sur téléphone. Vérifier qu’on atteint directement la bonne destination et qu’on identifie son mode réel ou simulé avant toute action.
+- [ ] **Décider — modérée.** Le mot « Approuver » se coupait sur téléphone. Vérifier la lisibilité des commandes et la portée de la confirmation sur un dossier avec plusieurs photos.
+- [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot sous le premier écran. Vérifier qu’on repère le prochain lot et qu’on distingue la file active du registre partiel des lots publiés ou annulés.
+
+Pour chaque point, noter la difficulté restante, la décision retenue et le résultat de la vérification avant de le cocher.
 
 ## Tests et preuves minimales
 - Au HEAD, identifier scripts et fixtures existantes. Les points d'appui de l'audit sont `tests/admin-campaigns-store.test.mjs`, `tests/playwright/admin-campaigns.spec.ts`, `admin-attention.spec.ts`, `admin-pilotage.spec.ts`, `admin-engine-room.spec.ts`, `admin-access-ui.spec.ts`, `admin-premium-light.spec.ts`, `admin-dashboard-layout.spec.ts` (dossier tests/playwright). Vérifier aussi tests d'assistant et couverture sponsorship, public journeys et identity si pile adaptée. Ne pas supposer que ces suites sont exécutées ou complètes.

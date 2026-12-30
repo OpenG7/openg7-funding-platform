@@ -291,6 +291,7 @@
 </ng-template>
 <openg7-admin-layout
   [pilotage]="true"
+  [collapsibleTools]="true"
   [appearanceDisabled]="busy() || guideActive()"
   (appearanceRequested)="open('appearance')"
   [pilotageCounts]="state()?.attentionActionCounts ?? null"

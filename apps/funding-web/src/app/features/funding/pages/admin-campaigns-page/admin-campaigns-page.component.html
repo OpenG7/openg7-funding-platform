@@ -1,4 +1,4 @@
-<openg7-admin-layout>
+<openg7-admin-layout [collapsibleTools]="true">
   <section class="campaigns" data-og7="campaigns-page">
     <header class="page-header">
       <div>
@@ -12,6 +12,8 @@
         type="button"
         class="admin-button"
         data-og7="campaigns-refresh"
+        [attr.aria-label]="t('refresh')"
+        [title]="t('refresh')"
         [disabled]="
           destination().kind === 'invalid' ||
           c.state() === 'loading' ||
@@ -19,7 +21,7 @@
         "
         (click)="c.load()"
       >
-        <openg7-admin-icon name="refresh" />{{ t('refresh') }}
+        <openg7-admin-icon name="refresh" /><span>{{ t('refresh') }}</span>
       </button>
     </header>
 
