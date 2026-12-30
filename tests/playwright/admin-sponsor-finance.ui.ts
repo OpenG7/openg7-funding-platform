@@ -7,6 +7,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { checkInvoiceLink } from './support/admin-invoice-fixtures.js';
 
 interface SponsorFinanceTestContext {
   readonly fixtures: (
@@ -61,6 +62,27 @@ export function registerSponsorFinanceTests({
   fixtures,
   path
 }: SponsorFinanceTestContext): void {
+  for (const [tab, fragment, section] of [
+    ['publication', 'dossier-agreement', '[data-og7="admin-commitments"]'],
+    [
+      'publication',
+      'dossier-publication',
+      '[data-og7="dossier-facts"][data-og7-id="publication"]'
+    ],
+    ['audit', 'dossier-audit', '[data-og7="dossier-audit-history"]']
+  ] as const) {
+    test(`invoice link opens ${fragment} on the invoiced dossier before returning`, async ({
+      page
+    }) => {
+      await fixtures(page, 'reader');
+      await checkInvoiceLink(page, id, path(tab) + '#' + fragment, async () => {
+        const dossier = page.locator('[data-og7="sponsorship-dossier"]');
+        await expect(dossier).toHaveAttribute('data-og7-id', id);
+        await expect(dossier.locator(section)).toBeVisible();
+      });
+    });
+  }
+
   for (const [locale, width] of [
     ['fr-CA', 1280],
     ['en', 390]

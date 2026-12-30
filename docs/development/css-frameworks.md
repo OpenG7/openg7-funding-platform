@@ -265,7 +265,7 @@ leurs panneaux et seuils de 1080, 860 et 620 px. La transparence garde son seuil
 de 900 px et son tableau de 58 rem; la file courriel conserve ses seuils de
 1080, 860 et 620 px et son tableau de 78 rem. Les recettes
 [Audit](../../tests/playwright/admin-audit-ui.spec.ts),
-[Factures](../../tests/playwright/admin-document-resend-ui.spec.ts),
+[Factures](../../tests/playwright/admin-invoice-register.spec.ts),
 [Transparence](../../tests/playwright/admin-transparency-ui.spec.ts) et
 [Courriels](../../tests/playwright/admin-email-recovery-ui.spec.ts) utilisent les
 API interceptées pour vérifier palettes, responsive et interactions. Ces lots

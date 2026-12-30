@@ -47,6 +47,7 @@
         [attr.aria-label]="'admin.registers.invoiceTrail' | translate"
       >
         <a
+          [info]="trail()"
           routerLink="/admin/fundraiser/contributions"
           [queryParams]="{ contributionId: id }"
         >
@@ -54,6 +55,7 @@
           {{ 'admin.registers.payment' | translate }}
         </a>
         <a
+          [info]="trail()"
           routerLink="/admin/fundraiser/sponsors"
           [queryParams]="{ sponsorshipId: id, tab: 'publication' }"
           fragment="dossier-agreement"
@@ -62,6 +64,7 @@
           {{ 'admin.registers.agreement' | translate }}
         </a>
         <a
+          [info]="trail()"
           routerLink="/admin/fundraiser/sponsors"
           [queryParams]="{ sponsorshipId: id, tab: 'publication' }"
           fragment="dossier-publication"
@@ -70,6 +73,7 @@
           {{ 'admin.registers.services' | translate }}
         </a>
         <a
+          [info]="trail()"
           routerLink="/admin/fundraiser/sponsors"
           [queryParams]="{ sponsorshipId: id, tab: 'audit' }"
           fragment="dossier-audit"
@@ -157,7 +161,11 @@
           </dd>
         </div>
         <div>
-          <dt>{{ invoice.tax_label }}</dt>
+          <dt>
+            {{
+              invoice.tax_label || ('admin.registers.invoiceTax' | translate)
+            }}
+          </dt>
           <dd>{{ detail.taxLabel }}</dd>
         </div>
         <div>

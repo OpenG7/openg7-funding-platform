@@ -112,6 +112,7 @@ async function fixtures(page: Page, role: Role, language = 'en') {
     );
   }, language);
   const options = {
+    sessionId: 'synthetic-finance-session',
     invoiceStatus: 200,
     expenseStatus: 200,
     emailStatus: 'sent'
@@ -135,7 +136,7 @@ async function fixtures(page: Page, role: Role, language = 'en') {
       return route.fulfill({
         json: {
           id: 'synthetic-finance-' + role,
-          sessionId: 'synthetic-finance-session',
+          sessionId: options.sessionId,
           displayName: 'Synthetic ' + role,
           role,
           expiresAt: '2099-01-01T00:00:00Z'
@@ -252,7 +253,7 @@ for (const { width, language } of [
       const download = page.waitForEvent('download');
       await invoiceDetail(page)
         .getByRole('button', {
-          name: english ? 'Download PDF' : 'Telecharger PDF',
+          name: english ? 'Download PDF' : 'Télécharger le PDF',
           exact: true
         })
         .click();
@@ -339,6 +340,24 @@ test('uncertain SMTP status is explicit and leads to reconciliation without renq
   await expect(link).toHaveAttribute('href', '/admin/fundraiser/email-queue');
   await link.focus();
   await expect(link).toBeFocused();
+  expect(f.writes()).toEqual([]);
+});
+
+test('invoice register drops the previous search when the session changes on a linked record', async ({
+  page
+}) => {
+  const f = await fixtures(page, 'reader');
+  await page.goto('/admin/fundraiser/invoices');
+  const search = page.getByRole('searchbox', { name: 'Search invoices' });
+  await search.fill('private sponsor');
+  const trail = invoiceDetail(page).locator('[data-og7="invoice-trail"]');
+  await trail.getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/contributions\?/);
+  await expect(trail).toHaveCount(0);
+  f.options.sessionId = 'synthetic-replacement-session';
+  await page.goBack();
+  await expect(search).toHaveValue('');
+  await expect(invoiceDetail(page)).toContainText(invoice.invoice_number);
   expect(f.writes()).toEqual([]);
 });
 

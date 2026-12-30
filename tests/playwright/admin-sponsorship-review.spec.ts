@@ -232,7 +232,7 @@ test.describe('Docker admin sponsorship review', () => {
     await page.goto('/admin/fundraiser/invoices');
 
     await page
-      .getByRole('button', { name: /Generer factures manquantes/i })
+      .getByRole('button', { name: /Générer les factures manquantes/i })
       .click();
     await page.locator('[data-og7="confirm-action"]').click();
 
@@ -244,7 +244,7 @@ test.describe('Docker admin sponsorship review', () => {
     const downloadPromise = page.waitForEvent('download');
     await page
       .locator('.detail-header')
-      .getByRole('button', { name: /Telecharger PDF/i })
+      .getByRole('button', { name: /Télécharger le PDF/i })
       .click();
     const download = await downloadPromise;
 
@@ -288,7 +288,7 @@ test.describe('Docker admin sponsorship review', () => {
     const downloadPromise = page.waitForEvent('download');
     await page
       .locator('.credit-note-card')
-      .getByRole('button', { name: /Telecharger PDF/i })
+      .getByRole('button', { name: /Télécharger le PDF/i })
       .click();
     const download = await downloadPromise;
 

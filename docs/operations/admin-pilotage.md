@@ -86,6 +86,17 @@ Sur une facture de commandite, les liens vers la contribution, l’accord,
 les prestations et l’historique utilisent l’identifiant de la contribution
 facturée. Ouvrir ces pièces ne déclenche aucune décision.
 
+Dans **Factures**, la recherche porte sur les numéros de facture et d’avoir,
+le nom du commanditaire et la référence publique. Elle se combine avec le filtre
+des factures avec avoir ou dont le dernier envoi a échoué. Les totaux restent
+ceux du registre chargé. **Réinitialiser** efface ces deux critères.
+
+Le bouton **Précédent** du navigateur, utilisé directement depuis une pièce liée
+dans le même onglet et la même session, retrouve les critères et la sélection
+après une nouvelle lecture autorisée. La recherche reste en mémoire, hors de
+l’URL et du stockage du navigateur. Si la facture n’est plus associée à la même
+contribution ou a disparu, le détail reste vide jusqu’à une nouvelle sélection.
+
 En cas de panne temporaire, **Transparence** signale que les derniers chiffres
 affichés peuvent être périmés. Un refus d’accès ou un conflit de devises retire
 ce bilan. Après expiration de session, la connexion conserve le chemin de retour.

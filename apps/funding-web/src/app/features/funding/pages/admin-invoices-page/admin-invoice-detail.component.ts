@@ -17,6 +17,7 @@ import { AdminIconComponent } from '../../components/admin-ui/admin-icon.compone
 
 import { AdminDocumentDeliveryComponent } from './admin-document-delivery.component.js';
 import { AdminDocumentEmailStatusComponent } from './admin-document-email-status.component.js';
+import type { InvoiceTrail } from './admin-invoice-register.js';
 import type {
   AdminCreditNoteView,
   AdminDocumentRecipientChange,
@@ -46,6 +47,7 @@ import type {
   ]
 })
 export class AdminInvoiceDetailComponent {
+  readonly trail = input.required<InvoiceTrail | null>();
   readonly canManage = input(true);
   readonly view = input.required<AdminInvoiceDetailView | null>();
   readonly invoiceDownload = output<AdminSponsorshipInvoiceRecord>();

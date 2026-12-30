@@ -10,6 +10,7 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { checkInvoiceLink } from './support/admin-invoice-fixtures.js';
 import {
   blockAdminReviewWrites,
   captureAdminDesign,
@@ -170,6 +171,25 @@ async function fixtures(
   });
   return { options, exports };
 }
+
+test('invoice link opens the paid contribution before returning to the selected invoice', async ({
+  page
+}) => {
+  await fixtures(page, 'fr-CA', 'reader');
+  await checkInvoiceLink(
+    page,
+    sponsor.id,
+    '/admin/fundraiser/contributions?contributionId=' + sponsor.id,
+    async () => {
+      const detail = page.getByRole('region', {
+        name: 'Détail de la contribution',
+        exact: true
+      });
+      await expect(detail).toContainText(sponsor.public_reference!);
+      await expect(detail).toContainText(sponsor.sponsor_company_name!);
+    }
+  );
+});
 
 async function reloadLocalContributions(page: Page, refreshLabel: string) {
   await page.getByRole('button', { name: refreshLabel, exact: true }).click();

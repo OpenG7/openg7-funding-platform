@@ -31,6 +31,7 @@ export default defineBuiltWebSuite({
     'admin-pilotage.spec.ts',
     'admin-inspection.spec.ts',
     'admin-email-recovery-ui.spec.ts',
+    'admin-invoice-register.spec.ts',
     'admin-document-resend-ui.spec.ts',
     'admin-financial-capabilities.ui.spec.ts',
     'admin-shell-layers.ui.spec.ts',
