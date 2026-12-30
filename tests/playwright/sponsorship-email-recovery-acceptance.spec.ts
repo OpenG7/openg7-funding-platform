@@ -266,7 +266,7 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
       expect(await recoveryMessages()).toHaveLength(1);
       await admin.goto('/admin/fundraiser/email-queue?messageId=' + message.id);
       const row = admin.getByRole('row').filter({ hasText: paymentEmail });
-      await expect(row).toContainText('Echec');
+      await expect(row).toContainText('Échec');
       await row.getByRole('button', { name: 'Relancer', exact: true }).click();
       await expect(admin.getByRole('dialog')).toContainText(paymentEmail);
       await admin
@@ -348,7 +348,7 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
     await test.step('Two concurrent admin retries and the worker leave one accepted email', async () => {
       await admin.goto('/admin/fundraiser/email-queue?messageId=' + message.id);
       const row = admin.getByRole('row').filter({ hasText: paymentEmail });
-      await expect(row).toContainText('Echec');
+      await expect(row).toContainText('Échec');
       expect(
         (
           await request.post(queueUrl + '/retry', {
@@ -385,14 +385,14 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
         }
         expect((await smtp()).connections).toBe(before.connections + 1);
         await expect(
-          row.getByRole('button', { name: 'Relance...', exact: true })
+          row.getByRole('button', { name: 'Relance en cours…', exact: true })
         ).toBeDisabled();
       } finally {
         await gate('allow');
       }
       expect((await completed).ok()).toBe(true);
       await expect(row.locator('[data-og7="email-retry-result"]')).toHaveText(
-        'Message envoye.'
+        'Message envoyé.'
       );
       await expect(
         row.getByRole('button', { name: 'Relancer', exact: true })

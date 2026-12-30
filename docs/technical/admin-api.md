@@ -141,28 +141,31 @@ Owners use `/admin/fundraiser/setup` for cockpit checks and [SMTP tests](../emai
 No secrets, subjects, claims or MFA/health guarantees. Missing means unknown.
 Existing owners need no [bootstrap](../operations/admin-setup.md#guidage-oidc).
 
-Setup `email.failed_count` excludes uncertain deliveries if `email.uncertain_count` exists.
+Setup excludes uncertainty from `email.failed_count` if `email.uncertain_count` exists.
 `/admin/fundraiser/email-queue` uses `GET /api/admin/email-queue`.
-It filters by `messageId` or `status` (queued, sending,
-sent, failed, uncertain) before limiting to 150 recent rows. Totals stay global.
-Invalid, repeated or combined status filters return 400.
-Uncertain delivery (migration 033) blocks automatic and manual retries
+Use `messageId` alone or filter by `status` (queued, sending, sent, failed,
+uncertain) before paging (150 rows, updated/created/ID descending).
+Totals stay global. Pass optional `next_cursor` as `cursor` with unchanged
+status. Invalid, repeated or incompatible filters return 400
+(`INVALID_EMAIL_QUEUE_CURSOR` for cursors).
+
+Uncertain delivery (migration 033) blocks all retries
 (`409 EMAIL_DELIVERY_RECONCILIATION_REQUIRED`).
 Retry `{messageId, requestId?}` returns `requestId` and `replayed`.
 Reuse the UUID after a lost response. Intent and claim commit before SMTP.
 Replay never resends. Changed actor/target yields `409 EMAIL_RETRY_REQUEST_CONFLICT`.
 Failed finalization preserves intent for [recovery](../email-smtp.md)
 (`503 EMAIL_RETRY_RESULT_UNAVAILABLE`).
-Operators/owners reconcile evidence through `POST /api/admin/email-queue/reconcile`
-(also `/admin`): JSON `messageId` (UUID), `expectedUpdatedAt` (exact GET version),
+Operators/owners use `POST /api/admin/email-queue/reconcile` (also `/admin`).
+Send JSON with `messageId` (UUID), `expectedUpdatedAt` (exact GET version),
 `confirmation=messageId`, `outcome=sent|not_sent` and non-secret `evidenceReference`
-matching `^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$`. Decision and audit commit atomically.
-`sent` records delivery without sending; `not_sent` leaves `failed` at the automatic
-attempt limit, allowing only a separate confirmed manual retry. Success is
-`200 {updated:true,message}`; stale/non-uncertain state returns
+matching `^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$`. Decision and audit commit together.
+`sent` records delivery without sending. `not_sent` sets `failed` at the automatic
+attempt limit. Only a confirmed manual retry can resend.
+Success returns `200 {updated:true,message}`. Stale or certain states return
 `409 EMAIL_RECONCILIATION_CONFLICT`, invalid JSON/fields `400 INVALID_EMAIL_RECONCILIATION`,
 wrong content type `415` with that code, no DB `503 EMAIL_QUEUE_UNAVAILABLE`,
-failure `502 EMAIL_RECONCILIATION_FAILED`. Ordinary manual retries remain audited.
+failure `502 EMAIL_RECONCILIATION_FAILED`. Manual retries are audited.
 
 At `/admin/fundraiser/invoices`, admins inspect invoices/credit notes, Stripe
 references and email status, download PDFs and resend to a corrected contact.

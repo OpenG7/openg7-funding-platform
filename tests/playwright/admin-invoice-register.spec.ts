@@ -345,10 +345,10 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         'openg7-admin-document-email-status span'
       );
       await expect(invoiceEmail).toHaveText(
-        english ? 'Email · Sent' : 'Courriel · Envoye'
+        english ? 'Email · Sent' : 'Courriel · Envoyé'
       );
       await expect(otherInvoiceEmail).toHaveText(
-        english ? 'Email · Failed' : 'Courriel · Echec'
+        english ? 'Email · Failed' : 'Courriel · Échec'
       );
       await expect(creditEmail).toHaveText(
         english ? 'Email · Queued' : 'Courriel · En file'

@@ -317,7 +317,7 @@ test('confirmed invoice and credit-note resends recover from SMTP failure and lo
           });
           await expect(
             row.locator('[data-og7="email-retry-result"]')
-          ).toContainText('Message envoye.');
+          ).toContainText('Message envoyé.');
           await expect
             .poll(async () => (await targeted())[0]?.status)
             .toBe('sent');

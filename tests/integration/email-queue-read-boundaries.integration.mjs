@@ -8,6 +8,7 @@ import {
   listEmailFailuresForAttention
 } from '../../dist/apps/funding-api/src/email-queue.repository.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
+import { parseEmailQueueCursor } from '../../dist/apps/funding-api/src/admin-email-queue-cursor.js';
 
 const missingId = '00000000-0000-4000-8000-000000000000';
 const emptySummary = {
@@ -113,7 +114,17 @@ test(
           Array.from({ length: 150 }, (_, index) => bySequence.get(156 - index))
         );
         assertGlobalSummary(limited);
+        const before = parseEmailQueueCursor(limited.next_cursor);
+        assert.equal(before.id, bySequence.get(7));
+        const older = await listAdminEmailQueue(db.pool, { before });
+        assert.deepEqual(
+          older.messages.map((row) => row.id),
+          Array.from({ length: 6 }, (_, i) => bySequence.get(6 - i))
+        );
+        assert.equal(older.next_cursor, undefined);
+        assertGlobalSummary(older);
         const all = await listAdminEmailQueue(db.pool, { all: true });
+        assert.equal(all.next_cursor, undefined);
         assert.equal(all.messages.length, 156);
         assert.deepEqual(
           all.messages.map((row) => row.id),
@@ -231,6 +242,43 @@ test(
         );
         assert.equal(filtered.summary.uncertain_count, 1);
         assert.deepEqual(filtered.summary, recent.summary);
+      }
+    );
+
+    await t.test(
+      'equal timestamps and a newer insertion do not duplicate or skip messages across a filtered boundary',
+      async () => {
+        const insert = (count, instant) =>
+          db.pool.query(
+            `
+        INSERT INTO email_messages(template_key, recipient_email, from_email, subject,
+          text_body, html_body, status, created_at, updated_at)
+        SELECT 'synthetic_page', 'page@example.test', 'sender@example.test',
+          'Synthetic page', 'Test', '<p>Test</p>', 'failed', $2::timestamptz, $2::timestamptz
+        FROM generate_series(1, $1::int)`,
+            [count, instant]
+          );
+        await insert(152, '2026-12-01T01:02:03.456789Z');
+        await insert(1, '2026-12-01T01:02:03.456788Z');
+        const status = 'failed';
+        const all = await listAdminEmailQueue(db.pool, { all: true, status });
+        const first = await listAdminEmailQueue(db.pool, { status });
+        const before = parseEmailQueueCursor(first.next_cursor, status);
+        assert.equal(before.updatedAt, '2026-12-01T01:02:03.456789Z');
+        assert.equal(before.createdAt, before.updatedAt);
+        assert.equal(before.id, first.messages.at(-1).id);
+        assert.equal(parseEmailQueueCursor(first.next_cursor, 'sent'), null);
+        await insert(1, '2026-12-01T01:02:03.456790Z');
+        const second = await listAdminEmailQueue(db.pool, { status, before });
+        assert.deepEqual(
+          [...first.messages, ...second.messages].map((m) => m.id),
+          all.messages.map((m) => m.id)
+        );
+        assert.equal(
+          second.summary.failed_count,
+          first.summary.failed_count + 1
+        );
+        assert.equal(second.next_cursor, undefined);
       }
     );
 

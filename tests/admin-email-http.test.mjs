@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 
 import { createAdminEmailHttpHandler } from '../dist/apps/funding-api/src/admin-email.http.js';
+import { emailQueueCursor } from '../dist/apps/funding-api/src/admin-email-queue-cursor.js';
 import { AdminEmailRetryError } from '../dist/apps/funding-api/src/admin-email-retry.service.js';
 import { readBody } from '../dist/apps/funding-api/src/http-transport.js';
 
@@ -514,6 +515,47 @@ test('queue GET accepts a single known status and rejects ambiguous scopes befor
     assert.equal(response.status, 400);
     assert.deepEqual(h.names(), ['access', 'respond']);
   }
+});
+
+test('queue GET accepts only canonical cursors issued for the requested status after authorization', async () => {
+  const before = {
+    updatedAt: '2026-12-21T16:17:18.012345Z',
+    createdAt: '2026-12-20T16:17:18.999999Z',
+    id: '10000000-0000-4000-8000-000000000703'
+  };
+  const cursor = emailQueueCursor(before, 'failed');
+  const url = '/api/admin/email-queue?status=failed&cursor=' + cursor;
+  const h = fixture();
+  assert.equal((await h.run({ method: 'GET', url })).response.status, 200);
+  assert.deepEqual(h.values('list'), [
+    { id: undefined, status: 'failed', before }
+  ]);
+  for (const query of [
+    'cursor=',
+    'cursor=!',
+    'cursor=' + cursor,
+    'cursor=' + 'x'.repeat(161),
+    'status=failed&cursor=' + cursor + '&cursor=' + cursor,
+    'status=sent&cursor=' + cursor,
+    'messageId=x&cursor=' + emailQueueCursor(before),
+    'cursor=' + emailQueueCursor({ ...before, id: 'invalid' }),
+    'cursor=' +
+      emailQueueCursor({ ...before, createdAt: '2026-02-29T10:00:00.000000Z' })
+  ]) {
+    const invalid = fixture();
+    const { response } = await invalid.run({
+      method: 'GET',
+      url: '/admin/email-queue?' + query
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(invalid.names(), ['access', 'respond']);
+  }
+  const refused = fixture({ accessStatus: 403 });
+  assert.equal(
+    (await refused.run({ method: 'GET', url })).response.status,
+    403
+  );
+  assert.deepEqual(refused.values('list'), []);
 });
 
 test('email queue GET reports a failed database read without exposing the diagnostic', async () => {

@@ -140,12 +140,16 @@ export class FundingAdminOperationsClient {
   async getEmailQueue(
     token: string,
     id?: string,
-    status?: AdminEmailQueueMessageStatus
+    status?: AdminEmailQueueMessageStatus,
+    cursor?: string
   ): Promise<AdminEmailQueueResponse> {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (cursor) params.set('cursor', cursor);
     const query = id
       ? '?messageId=' + encodeURIComponent(id)
-      : status
-        ? '?status=' + status
+      : params.size
+        ? '?' + params.toString()
         : '';
     const response = await this.session.requestAdminJson(
       `/admin/email-queue${query}`,

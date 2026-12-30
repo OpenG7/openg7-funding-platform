@@ -63,7 +63,7 @@ const adminPages: {
   },
   {
     path: '/admin/fundraiser/email-queue',
-    title: { 'fr-CA': 'File courriel', en: 'Email queue' }
+    title: { 'fr-CA': 'File de courriels', en: 'Email queue' }
   },
   {
     path: '/admin/fundraiser/setup',

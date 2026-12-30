@@ -7,6 +7,10 @@ import type {
 
 import { hasEmailMessagesTable } from './email-queue.persistence.js';
 import {
+  emailQueueCursor,
+  type EmailQueuePosition
+} from './admin-email-queue-cursor.js';
+import {
   revealPrivateText,
   revealEmailMetadata
 } from './private-data-protection.js';
@@ -182,7 +186,7 @@ export const listEmailFailuresForAttention = async (
   if (!pool || !(await hasEmailMessagesTable(pool))) return { messages: [] };
   const columns =
     'id::text, template_key, recipient_email, status, attempts, max_attempts, last_error';
-  const order = 'ORDER BY updated_at DESC, created_at DESC';
+  const order = 'ORDER BY updated_at DESC, created_at DESC, id DESC';
   const source = options.all
     ? 'email_messages'
     : `(SELECT ${columns}, updated_at, created_at FROM email_messages ${order} LIMIT 150) AS recent`;
@@ -192,29 +196,45 @@ export const listEmailFailuresForAttention = async (
   return { messages: result.rows };
 };
 
+const pageSize = 150;
+
 export const listAdminEmailQueue = async (
   pool: Pool | null,
   options: {
     readonly all?: boolean;
     readonly id?: string;
     readonly status?: AdminEmailQueueMessageRecord['status'];
+    readonly before?: EmailQueuePosition;
   } = {}
 ): Promise<AdminEmailQueueResponse> => {
   if (!pool || !(await hasEmailMessagesTable(pool))) {
     return emptyAdminEmailQueueResponse();
   }
 
+  const paged = !options.all && options.id === undefined;
+  const before = paged ? options.before : undefined;
   const [messageResult, summaryRow] = await Promise.all([
-    pool.query<AdminEmailQueueMessageRow>(
+    pool.query<AdminEmailQueueMessageRow & EmailQueuePosition>(
       `
-      SELECT ${adminEmailQueueMessageSelect}
-      FROM email_messages
+      SELECT ${adminEmailQueueMessageSelect},
+        to_char(q.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedAt",
+        to_char(q.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
+      FROM email_messages q
       WHERE ($1::text IS NULL OR id::text = $1)
         AND ($3::text IS NULL OR status = $3)
-      ORDER BY updated_at DESC, created_at DESC
+        AND ($4::timestamptz IS NULL OR (q.updated_at, q.created_at, q.id)
+             < ($4::timestamptz, $5::timestamptz, $6::uuid))
+      ORDER BY q.updated_at DESC, q.created_at DESC, q.id DESC
       LIMIT $2
     `,
-      [options.id ?? null, options.all ? null : 150, options.status ?? null]
+      [
+        options.id ?? null,
+        options.all ? null : paged ? pageSize + 1 : 1,
+        options.status ?? null,
+        before?.updatedAt ?? null,
+        before?.createdAt ?? null,
+        before?.id ?? null
+      ]
     ),
     readEmailQueueSummary(pool)
   ]);
@@ -231,9 +251,16 @@ export const listAdminEmailQueue = async (
     last_error: summaryRow?.last_error ?? null
   };
 
+  const hasMore = paged && messageResult.rows.length > pageSize;
+  const rows = hasMore
+    ? messageResult.rows.slice(0, pageSize)
+    : messageResult.rows;
   return {
     data_source: 'database',
-    messages: messageResult.rows.map(mapAdminEmailQueueMessageRow),
+    messages: rows.map(mapAdminEmailQueueMessageRow),
+    ...(hasMore
+      ? { next_cursor: emailQueueCursor(rows[pageSize - 1], options.status) }
+      : {}),
     summary,
     last_updated_at: summaryRow?.last_updated_at ?? new Date().toISOString()
   };

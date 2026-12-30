@@ -5,11 +5,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import {
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   OnInit,
   computed,
-  inject
+  inject,
+  viewChild
 } from '@angular/core';
 import type {
   AdminEmailQueueMessageRecord,
@@ -99,8 +103,40 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
           (statusChange)="selectStatus($event)"
           (searchChange)="search.set($event)"
         />
+        @if (paginated()) {
+          <div class="queue-pages" data-og7="email-pages">
+            <div>
+              <p
+                #pagePosition
+                tabindex="-1"
+                role="status"
+                data-og7="email-page-position"
+              >
+                {{
+                  'admin.registers.emailPage'
+                    | translate
+                      : {
+                          page: controller.page(),
+                          count: messageViews().length,
+                          total: messages().length
+                        }
+                }}
+              </p>
+              <small>{{
+                'admin.registers.emailSearchScope' | translate
+              }}</small>
+            </div>
+            <ng-container *ngTemplateOutlet="paging" />
+          </div>
+        }
         <openg7-admin-email-queue-messages
           [messages]="messageViews()"
+          [filtered]="
+            !!search().trim() ||
+            statusFilter() !== 'all' ||
+            paginated() ||
+            !!targetId
+          "
           [canOperate]="canOperate()"
           [state]="state()"
           [lastFailedAtLabel]="dateLabel(response.summary.last_failed_at)"
@@ -114,6 +150,35 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
             )
           "
         />
+        @if (paginated() && messageViews().length > 10) {
+          <div class="queue-pages queue-pages-end" data-og7="email-pages-end">
+            <ng-container *ngTemplateOutlet="paging" />
+          </div>
+        }
+        <ng-template #paging>
+          <nav
+            [attr.aria-label]="'admin.registers.emailNavigation' | translate"
+          >
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="email-newer"
+              [disabled]="!controller.canPage() || controller.page() === 1"
+              (click)="changePage('newer')"
+            >
+              {{ 'admin.registers.newerEmails' | translate }}
+            </button>
+            <button
+              type="button"
+              class="admin-button"
+              data-og7="email-older"
+              [disabled]="!controller.canPage() || !controller.hasOlder()"
+              (click)="changePage('older')"
+            >
+              {{ 'admin.registers.olderEmails' | translate }}
+            </button>
+          </nav>
+        </ng-template>
       </ng-container>
     </section>
   `,
@@ -127,6 +192,9 @@ import { AdminEmailQueueSummaryComponent } from './admin-email-queue-summary.com
 class AdminEmailQueueWorkspaceComponent implements OnInit {
   readonly i18n = inject(FundingI18nService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly pagePosition =
+    viewChild<ElementRef<HTMLElement>>('pagePosition');
 
   private readonly confirmation = inject(AdminConfirmationService);
   readonly inspection = inject(AdminInspectionService);
@@ -157,6 +225,9 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
   readonly statusFilter = this.controller.statusFilter;
   readonly search = this.controller.search;
   readonly messages = this.controller.messages;
+  readonly paginated = computed(
+    () => this.controller.page() > 1 || this.controller.hasOlder()
+  );
   readonly messageViews = computed<readonly EmailQueueMessageView[]>(() =>
     this.controller.filteredMessages().map((message) => ({
       message,
@@ -188,7 +259,7 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
       )
       .subscribe(({ id, status }) => {
         if (id !== this.targetId) this.controller.setTarget(id);
-        if (!id) this.statusFilter.set(status);
+        if (!id) this.controller.setStatus(status);
         void this.loadEmailQueue();
       });
   }
@@ -196,7 +267,7 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
   selectStatus(status: EmailQueueStatusFilter): void {
     // A deep link always reads its exact message, even if its status has changed.
     if (this.targetId) {
-      this.statusFilter.set(status);
+      this.controller.setStatus(status);
       return;
     }
     void this.router.navigate([], {
@@ -209,6 +280,22 @@ class AdminEmailQueueWorkspaceComponent implements OnInit {
 
   loadEmailQueue(): Promise<void> {
     return this.controller.loadEmailQueue();
+  }
+
+  async changePage(direction: 'older' | 'newer'): Promise<void> {
+    if (
+      !(await this.controller.changePage(direction)) ||
+      this.destroyRef.destroyed
+    )
+      return;
+    afterNextRender(
+      () => {
+        const label = this.pagePosition()?.nativeElement;
+        label?.focus({ preventScroll: true });
+        label?.scrollIntoView({ block: 'center' });
+      },
+      { injector: this.injector }
+    );
   }
 
   retryMessage(message: AdminEmailQueueMessageRecord): Promise<void> {

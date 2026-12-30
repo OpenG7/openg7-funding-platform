@@ -2183,6 +2183,15 @@ const operationalRequests = [
     fallback: 'Admin email queue could not be loaded.'
   },
   {
+    name: 'older messages in the same email status',
+    errorKind: 'status',
+    invoke: (service, token) =>
+      service.getEmailQueue(token, undefined, 'failed', 'synthetic_cursor'),
+    path: '/admin/email-queue?status=failed&cursor=synthetic_cursor',
+    method: 'GET',
+    fallback: 'Admin email queue could not be loaded.'
+  },
+  {
     name: 'email retry',
     errorKind: 'status',
     invoke: (service, token) =>

@@ -82,6 +82,19 @@ Les compteurs de commandites décrivent la page affichée. Les compteurs de
 courriels couvrent toute la file et restent informatifs sur un lien vers un
 message précis. Le total « En file ou en échec » ne garantit aucune relance.
 
+Dans **Courriels**, le statut s’applique à toute la file avant la lecture de
+150 messages au maximum. **Plus anciens** et **Plus récents** relisent les
+pages sur le serveur. La recherche reste locale à la page affichée. Même si
+elle ne trouve rien, on peut changer de page. Un changement de statut ramène
+à la première page et conserve la recherche. Un lien vers un message précis
+reste limité à ce message.
+
+**Actualiser** relit la page courante. Pour voir les dernières arrivées ou
+les changements d’état récents, revenir à la première page. Si la lecture
+échoue, la position reste inchangée. Un refus d’accès efface les résultats,
+la recherche et les positions mémorisées. Parcourir les pages ne relance
+aucun courriel.
+
 Sur une facture de commandite, les liens vers la contribution, l’accord,
 les prestations et l’historique utilisent l’identifiant de la contribution
 facturée. Ouvrir ces pièces ne déclenche aucune décision.

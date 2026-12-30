@@ -36,6 +36,20 @@ export class AdminEmailQueueController {
   readonly queue = signal<AdminEmailQueueResponse | null>(null);
   readonly statusFilter = signal<EmailQueueStatusFilter>('all');
   readonly search = signal('');
+  private readonly cursors = signal<readonly string[]>([]);
+  private readonly changingPage = signal(false);
+  readonly page = computed(() => this.cursors().length + 1);
+  readonly hasOlder = computed(
+    () => !this.targetId() && !!this.queue()?.next_cursor
+  );
+  readonly canPage = computed(
+    () =>
+      this.state() === 'ready' &&
+      !this.targetId() &&
+      !Object.values(this.retryStates()).some(
+        (state) => state === 'confirming' || state === 'sending'
+      )
+  );
   readonly retryStates = signal<Record<string, EmailQueueRetryState>>({});
   readonly retryMessages = signal<Record<string, string>>({});
   readonly messages = computed(() => this.queue()?.messages ?? []);
@@ -59,6 +73,7 @@ export class AdminEmailQueueController {
     // An interrupted POST must first be checked with an exact GET, even if that check previously failed.
     return (
       this.ports.canRecover() &&
+      !this.changingPage() &&
       (message.status === 'queued' || message.status === 'failed') &&
       (!this.stale() || this.uncertainRetries.has(message.id))
     );
@@ -66,7 +81,10 @@ export class AdminEmailQueueController {
 
   canReconcile(message: AdminEmailQueueMessageRecord): boolean {
     return (
-      this.ports.canRecover() && message.status === 'uncertain' && !this.stale()
+      this.ports.canRecover() &&
+      !this.changingPage() &&
+      message.status === 'uncertain' &&
+      !this.stale()
     );
   }
 
@@ -75,6 +93,8 @@ export class AdminEmailQueueController {
     this.scope++;
     this.requestGeneration++;
     this.targetId.set(messageId);
+    this.changingPage.set(false);
+    this.cursors.set([]);
     this.errorMessage.set('');
     this.queue.set(null);
     this.state.set('idle');
@@ -90,26 +110,54 @@ export class AdminEmailQueueController {
     this.requestGeneration++;
   }
 
+  setStatus(status: EmailQueueStatusFilter): void {
+    if (status !== this.statusFilter()) this.cursors.set([]);
+    this.statusFilter.set(status);
+  }
+
   async loadEmailQueue(): Promise<void> {
-    if (this.disposed || !this.ports.current()) return;
+    await this.readPage(this.cursors());
+  }
+
+  async changePage(direction: 'older' | 'newer'): Promise<boolean> {
+    if (!this.canPage()) return false;
+    const history = this.cursors();
+    if (direction === 'newer') {
+      return history.length > 0 && this.readPage(history.slice(0, -1));
+    }
+    const next = this.queue()?.next_cursor;
+    if (!next || history.includes(next)) return false;
+    return this.readPage([...history, next]);
+  }
+
+  // Retain positions only. Commit the visible page and its history together after a successful read.
+  private async readPage(history: readonly string[]): Promise<boolean> {
+    if (this.disposed || !this.ports.current()) return false;
     const generation = ++this.requestGeneration;
+    this.changingPage.set(history.at(-1) !== this.cursors().at(-1));
     this.state.set('loading');
     const status = this.statusFilter();
     try {
       const result = await this.ports.admin.getEmailQueue(
         this.ports.token(),
         this.targetId(),
-        this.targetId() || status === 'all' ? undefined : status
+        this.targetId() || status === 'all' ? undefined : status,
+        history.at(-1)
       );
-      if (!this.currentRequest(generation)) return;
+      if (!this.currentRequest(generation)) return false;
+      this.cursors.set(history);
       this.queue.set(result);
       this.state.set('ready');
       this.errorMessage.set('');
+      return true;
     } catch (error) {
-      if (!this.currentRequest(generation)) return;
-      if (this.handleAccessError(error)) return;
+      if (!this.currentRequest(generation) || this.handleAccessError(error))
+        return false;
       this.state.set('error');
       this.errorMessage.set(this.messageFromError(error));
+      return false;
+    } finally {
+      if (this.currentRequest(generation)) this.changingPage.set(false);
     }
   }
 
@@ -321,6 +369,10 @@ export class AdminEmailQueueController {
           ? result
           : {
               ...result,
+              // An exact receipt has no continuation for the list currently on screen.
+              ...(previous.next_cursor
+                ? { next_cursor: previous.next_cursor }
+                : {}),
               messages: previous.messages.map((item) =>
                 item.id === id && message ? message : item
               )

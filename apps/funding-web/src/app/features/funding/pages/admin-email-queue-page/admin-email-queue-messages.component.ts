@@ -37,6 +37,7 @@ import type {
 })
 export class AdminEmailQueueMessagesComponent {
   readonly messages = input.required<readonly EmailQueueMessageView[]>();
+  readonly filtered = input.required<boolean>();
   readonly canOperate = input.required<boolean>();
   readonly state = input.required<EmailQueueLoadState>();
   readonly lastFailedAtLabel = input.required<string>();
