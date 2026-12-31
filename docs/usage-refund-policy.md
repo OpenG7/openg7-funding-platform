@@ -40,8 +40,9 @@ date de consultation Stripe du 19 septembre reste une référence historique.
 
 La page propose un résumé, une procédure en trois étapes, un sommaire avec ancres
 stables, sept sections et un contact. Les liens internes conservent la langue.
-La navigation au clavier place le focus sur le titre ciblé ; les liens avec
-touches modificatrices conservent le comportement normal du navigateur.
+Un lien direct ou un raccourci au clavier place le focus sur le titre ciblé.
+Ce titre reste visible après le repli du menu mobile et le changement de langue.
+Les liens avec touches modificatrices conservent le comportement du navigateur.
 
 Le bandeau utilise les WebP 960 et 1920 px existants de la page support, sans
 dupliquer les images. Ces fichiers pèsent environ 68 et 195 Ko, contre 2,27 Mo
@@ -64,10 +65,11 @@ Après construction Angular, exécuter :
 yarn exec playwright test --config tests/playwright-public-journeys.config.mjs --grep "refund policy"
 ```
 
-`refund-policy.spec.ts` couvre FR/EN, les ancres au clavier, les liens vers le
-support et la récupération de référence, le changement de langue, le courriel
-prérempli, les contrastes axe, 320 px, les polices à 200 %, l’impression et le
-prérendu sans JavaScript. Les APIs sont interceptées : aucun courriel, paiement
+`refund-policy.spec.ts` couvre les liens directs et les ancres au clavier en
+français et en anglais, les liens vers le support, la récupération de référence
+et le changement de langue. Il vérifie aussi le courriel prérempli, les contrastes
+avec axe, le rendu à 320 px, les polices à 200 %, l’impression et le prérendu
+sans JavaScript. Les tests interceptent les appels API. Aucun courriel, paiement
 ou remboursement réel. Les moteurs ciblés sont Chromium, Firefox, WebKit et
 WebKit sur iPhone émulé. Les contrôles axe et l’agrandissement CSS ne remplacent
 pas un lecteur d’écran humain, le zoom natif ou un appareil physique.

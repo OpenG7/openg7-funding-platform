@@ -59,7 +59,78 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('ecosystem history restores the reading position after leaving a bookmark', async ({
+  page
+}) => {
+  await page.goto('/ecosystem#platforms', { waitUntil: 'domcontentloaded' });
+  const title = page.locator('#platforms-title');
+  await expect(title).toBeFocused();
+  const support = page.locator('footer a[href="/support"]');
+  await support.click();
+  await expect(page.locator('#support-title')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL('/ecosystem#platforms');
+  await expect(support).toBeInViewport();
+  await expect(title).not.toBeFocused();
+});
+
 for (const prefix of ['', '/en']) {
+  for (const fragment of ['platforms', 'connections']) {
+    test(`ecosystem bookmark #${fragment} reaches its heading in ${prefix || 'fr'}`, async ({
+      page
+    }) => {
+      await page.goto(prefix + '/ecosystem#' + fragment, {
+        waitUntil: 'domcontentloaded'
+      });
+      const filter = page.locator('[data-og7="atlas-filter"]');
+      await expect(filter).toBeEnabled();
+      const heading = page
+        .locator('#' + fragment)
+        .getByRole('heading', { level: 2 })
+        .first();
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      if (fragment === 'platforms') {
+        await page.keyboard.press('Tab');
+        await expect(filter).toBeFocused();
+      }
+    });
+  }
+
+  test(`ecosystem shortcuts preserve a filter when opening a separate tab in ${prefix || 'fr'}`, async ({
+    page
+  }) => {
+    const path = prefix + '/ecosystem';
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const filter = page.locator('[data-og7="atlas-filter"]');
+    await expect(filter).toBeEnabled();
+    const [family] = await filter.selectOption({ index: 1 });
+    const platforms = page.locator(`a[href="${path}#platforms"]`).first();
+    await platforms.focus();
+    await platforms.evaluate((link) => {
+      link.addEventListener('click', (event) => event.preventDefault(), {
+        once: true
+      });
+      link.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true
+        })
+      );
+    });
+    await expect(filter).toHaveValue(family);
+    await expect(platforms).toBeFocused();
+    await expect(page).toHaveURL(path);
+    await platforms.press('Enter');
+    await expect(filter).toHaveValue('');
+    await expect(page.locator('#platforms-title')).toBeFocused();
+    await page.locator(`a[href="${path}#connections"]`).first().press('Enter');
+    await expect(page).toHaveURL(path + '#connections');
+    await expect(page.locator('#connections h2')).toBeFocused();
+    await expect(page.locator('#connections h2')).toBeInViewport({ ratio: 1 });
+  });
+
   test(`support prioritizes contributor help and preserves recovery ${prefix || 'fr'}`, async ({
     page
   }) => {

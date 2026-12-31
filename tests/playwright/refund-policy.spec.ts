@@ -42,6 +42,33 @@ for (const locale of locales) {
   const route = `${locale.prefix}/politique-utilisation-remboursement`;
   const english = locale.language === 'en';
 
+  for (const section of ['privacy', 'sponsorships']) {
+    test(`refund policy bookmark #${section} survives the language switch in ${locale.language}`, async ({
+      page
+    }) => {
+      await page.goto(route + '?reference=OG7-SYNTHETIC#' + section, {
+        waitUntil: 'domcontentloaded'
+      });
+      const changeLanguage = page.getByRole('button', {
+        name: english
+          ? 'Changer la langue du site vers le français'
+          : 'Switch site language to English'
+      });
+      await expect(changeLanguage).toBeEnabled();
+      const heading = page.locator('#' + section);
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await changeLanguage.press('Enter');
+      await expect(page).toHaveURL(
+        (english ? '' : '/en') +
+          '/politique-utilisation-remboursement#' +
+          section
+      );
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   test(`refund policy presents the request, independent review and bank timing ${locale.language}`, async ({
     page
   }) => {

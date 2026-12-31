@@ -14,12 +14,15 @@
           class="primary"
           [routerLink]="ecosystemPath()"
           fragment="platforms"
-          (click)="selectFamily('')"
+          (click)="focusSection($event, platformTitle, true)"
           >{{ 'funding.ecosystemPage.actions.explorePlatforms' | translate }}</a
         >
-        <a [routerLink]="ecosystemPath()" fragment="connections">{{
-          'funding.ecosystemPage.actions.viewConnections' | translate
-        }}</a>
+        <a
+          [routerLink]="ecosystemPath()"
+          fragment="connections"
+          (click)="focusSection($event, connectionsTitle)"
+          >{{ 'funding.ecosystemPage.actions.viewConnections' | translate }}</a
+        >
       </div>
     </div>
     <div
@@ -200,8 +203,14 @@
         </div>
       </article>
 
-      <article id="connections" class="connections-panel">
-        <h2>{{ 'funding.ecosystemPage.connections.title' | translate }}</h2>
+      <article
+        id="connections"
+        class="connections-panel"
+        aria-labelledby="connections-title"
+      >
+        <h2 #connectionsTitle id="connections-title" tabindex="-1">
+          {{ 'funding.ecosystemPage.connections.title' | translate }}
+        </h2>
         <ul>
           <li *ngFor="let example of connections">
             <span aria-hidden="true">{{ example.icon }}</span>

@@ -4,12 +4,11 @@ import {
   Component,
   DestroyRef,
   Injector,
-  afterNextRender,
   computed,
   inject,
   signal
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   normalizeContributionPublicReference,
@@ -25,6 +24,10 @@ import { SponsorshipAccessRecoveryComponent } from '../../components/sponsorship
 import { FundingService } from '../../services/funding.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingSeoService } from '../../services/funding-seo.service.js';
+import {
+  bindPublicSectionFocus,
+  isUnmodifiedLinkClick
+} from '../../services/public-section-navigation.js';
 
 type ReferenceLookupState =
   'idle' | 'submitting' | 'found' | 'not_found' | 'error';
@@ -38,10 +41,6 @@ const helpTargets: Record<HelpSection, string> = {
   resources: 'resources-title',
   'technical-participation': 'technical-title'
 };
-
-function isHelpSection(fragment: string | null): fragment is HelpSection {
-  return fragment !== null && Object.hasOwn(helpTargets, fragment);
-}
 
 /** Routed help page: contributor lookup, private recovery, contact and technical entry points. */
 @Component({
@@ -95,15 +94,7 @@ export class SupportPageComponent {
     this.focusHelp(helpTargets[section], event);
   }
   focusHelp(id: string, event?: MouseEvent): void {
-    if (
-      event &&
-      (event.button !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey)
-    )
-      return;
+    if (event && !isUnmodifiedLinkClick(event)) return;
     this.document.getElementById(id)?.focus();
   }
   openReferenceRecovery(): void {
@@ -134,23 +125,7 @@ export class SupportPageComponent {
   readonly currentYear = new Date().getFullYear();
 
   constructor() {
-    const route = inject(ActivatedRoute);
-    const { fragment } = route.snapshot;
-    // Keep the router's saved scroll position on Back and Forward.
-    if (
-      isHelpSection(fragment) &&
-      inject(Router).currentNavigation()?.trigger !== 'popstate'
-    ) {
-      afterNextRender(() => {
-        const browser = this.document.defaultView;
-        if (!browser) return;
-        // The mobile header collapses on hydration, moving the native anchor.
-        const frame = browser.requestAnimationFrame(() => {
-          if (route.snapshot.fragment === fragment) this.focusArrival(fragment);
-        });
-        this.destroyRef.onDestroy(() => browser.cancelAnimationFrame(frame));
-      });
-    }
+    bindPublicSectionFocus(helpTargets);
     this.destroyRef.onDestroy(() => {
       for (const controller of this.requests) controller.abort();
     });
@@ -164,16 +139,6 @@ export class SupportPageComponent {
       },
       this.injector
     );
-  }
-
-  private focusArrival(fragment: HelpSection): void {
-    const target = this.document.getElementById(helpTargets[fragment]);
-    const active = this.document.activeElement;
-    if (active && active !== this.document.body && active !== target) return;
-    this.document
-      .getElementById(fragment)
-      ?.scrollIntoView({ behavior: 'instant' });
-    target?.focus({ preventScroll: true });
   }
 
   setReferenceLookupValue(event: Event): void {

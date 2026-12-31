@@ -15,6 +15,10 @@ import { getSponsorMediaUsageTerms } from '@openg7/funding-core';
 import { FundingHeaderComponent } from '../../components/funding-header/funding-header.component.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingSeoService } from '../../services/funding-seo.service.js';
+import {
+  bindPublicSectionFocus,
+  isUnmodifiedLinkClick
+} from '../../services/public-section-navigation.js';
 import { SponsorshipCharterService } from '../../services/sponsorship-charter.service.js';
 
 import { USAGE_REFUND_POLICY_REVISION } from './usage-refund-policy-page.metadata.js';
@@ -145,6 +149,13 @@ export class UsageRefundPolicyPageComponent {
   ];
 
   constructor() {
+    bindPublicSectionFocus({
+      'policy-title': 'policy-title',
+      'refund-request': 'refund-request',
+      ...Object.fromEntries(this.sections.map(({ id }) => [id, id])),
+      'media-usage-terms': 'media-usage-terms',
+      'policy-contact': 'policy-contact'
+    });
     afterNextRender(() => {
       this.canPrint.set(typeof this.document.defaultView?.print === 'function');
     });
@@ -170,14 +181,7 @@ export class UsageRefundPolicyPageComponent {
   }
 
   focusSection(event: MouseEvent, id: string): void {
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
+    if (!isUnmodifiedLinkClick(event)) return;
     this.document.getElementById(id)?.focus({ preventScroll: true });
   }
 

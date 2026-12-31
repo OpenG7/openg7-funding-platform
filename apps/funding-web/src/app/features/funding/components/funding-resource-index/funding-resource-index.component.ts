@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { isUnmodifiedLinkClick } from '../../services/public-section-navigation.js';
 
 const policy = '/politique-utilisation-remboursement';
 export type SupportSection =
@@ -58,11 +59,7 @@ export class FundingResourceIndexComponent {
     if (
       entry.path === '/support' &&
       !this.newTab() &&
-      event.button === 0 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      !event.shiftKey
+      isUnmodifiedLinkClick(event)
     ) {
       this.supportRequested.emit(entry.fragment);
     }

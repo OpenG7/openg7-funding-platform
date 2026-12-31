@@ -47,6 +47,12 @@ du dépôt de financement. Elles n'envoient aucun message automatiquement.
 Un lien de contact par courriel reste disponible dans cette section pour les
 personnes sans compte GitHub ou sans droit de créer une issue.
 
+Dans le catalogue, les liens directs vers `#platforms` et `#connections` placent
+le focus sur le titre correspondant en français et en anglais, même après le
+repli du menu mobile. Le raccourci vers toutes les plateformes réinitialise le
+filtre dans l’onglet courant. L’ouvrir dans un autre onglet préserve le filtre
+et le focus de l’onglet de départ.
+
 La [politique d’utilisation et de remboursement](usage-refund-policy.md) décrit
 la revue au cas par cas, les démarches, les délais bancaires indicatifs et les
 conditions de visibilité. Elle renvoie vers la recherche de référence et le
