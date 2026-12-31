@@ -299,7 +299,9 @@ primitives sont décrites dans le [design system](../development/css-frameworks.
 
 Ces préférences sont locales au navigateur (`openg7.pilotage.appearance.v1`),
 communes aux comptes sur cet appareil et synchronisées entre ses onglets,
-même hors du pilotage.
+même hors du pilotage. Chaque onglet relit le choix enregistré à réception
+d’une notification, même tardive. Effacer le stockage de session ne change
+pas ce choix. Retirer la préférence locale rétablit les valeurs par défaut.
 Elles ne contiennent aucun dossier ni secret. Un script chargé avant Angular
 applique la palette enregistrée avant le rendu de la page. Un stockage bloqué
 est signalé dans le panneau; le choix reste utilisable pendant la visite.

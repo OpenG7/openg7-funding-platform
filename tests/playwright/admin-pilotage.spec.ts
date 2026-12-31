@@ -13,6 +13,16 @@ import type {
 import { defaultControllerProfile } from '../../apps/funding-web/src/app/features/funding/components/admin-pilotage/controller-input.js';
 
 import { test, expect } from './support/test.js';
+import {
+  adminThemes,
+  palettes,
+  rgb,
+  premiumAppearanceKey,
+  prepareAppearanceBeforeAngular,
+  setAppearanceInOtherTab,
+  startupAppearances,
+  type PilotTheme
+} from './support/admin-appearance.js';
 import { moderationFixture, completeModeration } from './support/moderation.js';
 import {
   blockAdminReviewWrites,
@@ -85,15 +95,6 @@ async function expectControllerControlUncovered(control: Locator) {
     .toBe(true);
 }
 
-const adminPalettes = {
-  night: { background: 'rgb(11, 23, 39)', sidebar: 'rgb(13, 27, 44)' },
-  mineral: { background: 'rgb(245, 247, 251)', sidebar: 'rgb(247, 249, 252)' },
-  graphite: { background: 'rgb(25, 27, 31)', sidebar: 'rgb(30, 33, 38)' },
-  builders: { background: 'rgb(6, 24, 39)', sidebar: 'rgb(7, 31, 52)' },
-  samara: { background: 'rgb(40, 28, 53)', sidebar: 'rgb(50, 31, 61)' },
-  kingdom: { background: 'rgb(16, 46, 40)', sidebar: 'rgb(11, 36, 31)' }
-};
-
 test('moderation fixtures reject undeclared subjects and unsupported methods without granting a decision', async ({
   page
 }) => {
@@ -137,23 +138,18 @@ test('moderation fixtures reject undeclared subjects and unsupported methods wit
   expect(responses).toEqual([200, 404, 404, 405, 405, 405, 400, 404]);
 });
 
-async function expectAdminPalette(
-  page: Page,
-  theme: keyof typeof adminPalettes
-) {
+async function expectAdminPalette(page: Page, theme: PilotTheme) {
   await expect(page.locator('openg7-admin-layout')).toHaveCSS(
     'background-color',
-    adminPalettes[theme].background
+    rgb(palettes[theme].background)
   );
   await expect(page.locator('openg7-admin-nav aside')).toHaveCSS(
     'background-color',
-    adminPalettes[theme].sidebar
+    rgb(palettes[theme].sidebar)
   );
 }
 
-for (const theme of Object.keys(
-  adminPalettes
-) as (keyof typeof adminPalettes)[]) {
+for (const theme of adminThemes) {
   test(`shared admin appearance ${theme} survives navigation, reload and direct entry`, async ({
     page
   }) => {
@@ -206,10 +202,10 @@ test('shell appearance opens the existing decision panel and returns keyboard fo
   await expect(page.getByRole('dialog')).toHaveCount(1);
   const panel = page.locator('[data-og7="pilot-panel-appearance"]');
   await panel.locator('[data-og7="pilot-theme-graphite"]').check();
-  for (const [theme, palette] of Object.entries(adminPalettes)) {
+  for (const [theme, palette] of Object.entries(palettes)) {
     await expect(panel.locator(`[data-theme="${theme}"]`)).toHaveCSS(
       'background-color',
-      palette.background
+      rgb(palette.background)
     );
   }
   await page.keyboard.press('Escape');
@@ -259,7 +255,7 @@ test('shared admin appearance follows system changes outside pilotage', async ({
   expect(commands).toEqual([]);
 });
 
-for (const theme of ['night', 'mineral', 'graphite'] as const) {
+for (const theme of adminThemes) {
   for (const language of ['fr-CA', 'en']) {
     for (const width of [390, 1536]) {
       test(`appearance ${theme} stays readable in ${language} at ${width}px`, async ({
@@ -295,7 +291,7 @@ for (const theme of ['night', 'mineral', 'graphite'] as const) {
         await expect(page.getByRole('dialog')).toHaveCSS('position', 'fixed');
         await expect(page.getByRole('dialog')).toHaveCSS(
           'background-color',
-          adminPalettes[theme].background
+          rgb(palettes[theme].background)
         );
         const themeCard = page
           .locator(`[data-og7="pilot-theme-${theme}"]`)
@@ -498,19 +494,10 @@ test('system appearance preserves an unfinished edit and synchronizes other tabs
     'night'
   );
   await expect(draft).toHaveValue('Brouillon non enregistré');
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'openg7.pilotage.appearance.v1',
-        newValue: JSON.stringify({
-          theme: 'graphite',
-          system: false,
-          density: 'compact'
-        }),
-        storageArea: localStorage
-      })
-    )
-  );
+  await setAppearanceInOtherTab(page, {
+    theme: 'graphite',
+    density: 'compact'
+  });
   await expect(page.locator('html')).toHaveAttribute(
     'data-og7-pilot-theme',
     'graphite'
@@ -521,6 +508,48 @@ test('system appearance preserves an unfinished edit and synchronizes other tabs
     'data-og7-id',
     state.decisions[0]!.id
   );
+  expect(commands).toEqual([]);
+});
+
+test('appearance ignores unrelated storage and late notifications, and resets after removal', async ({
+  page
+}) => {
+  const { commands } = await fixtures(page);
+  await page.goto('/admin/fundraiser/pilotage');
+  await openAppearance(page);
+  await setAppearanceInOtherTab(page, {
+    theme: 'kingdom',
+    density: 'compact',
+    reduceMotion: true
+  });
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+  // A frame can clear session storage. A queued local event can also predate
+  // a more recent change to the same key.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new StorageEvent('storage', { storageArea: sessionStorage, key: null })
+    )
+  );
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+  await page.evaluate(
+    (key) =>
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          storageArea: localStorage,
+          key,
+          newValue: '{"theme":"night"}'
+        })
+      ),
+    premiumAppearanceKey
+  );
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+  await expect(root).toHaveAttribute('data-og7-pilot-density', 'compact');
+  await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
+  await setAppearanceInOtherTab(page, null);
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'mineral');
+  await expect(root).toHaveAttribute('data-og7-pilot-density', 'comfortable');
+  await expect(root).not.toHaveAttribute('data-og7-reduce-motion', '');
   expect(commands).toEqual([]);
 });
 
@@ -557,47 +586,17 @@ test('appearance handles invalid and blocked storage without blocking decisions'
   expect(commands).toEqual([]);
 });
 
-for (const appearance of [
-  ...['builders', 'samara', 'kingdom'].map((theme) => ({
-    name: theme,
-    stored: JSON.stringify({ theme, reduceMotion: true }),
-    theme,
-    density: 'comfortable'
-  })),
-  {
-    name: 'fresh browser',
-    stored: null,
-    theme: 'mineral',
-    density: 'comfortable'
-  },
-  {
-    name: 'invalid storage',
-    stored: '{invalid',
-    theme: 'mineral',
-    density: 'comfortable'
-  },
-  {
-    name: 'saved choice',
-    stored: JSON.stringify({ theme: 'graphite', density: 'compact' }),
-    theme: 'graphite',
-    density: 'compact'
-  }
-]) {
+for (const appearance of startupAppearances) {
   test(`appearance is applied before Angular starts: ${appearance.name}`, async ({
     page
   }) => {
-    await page.addInitScript((stored) => {
-      if (stored === null)
-        localStorage.removeItem('openg7.pilotage.appearance.v1');
-      else localStorage.setItem('openg7.pilotage.appearance.v1', stored);
-    }, appearance.stored);
-    await page.route('**/main-*.js', (route) => route.abort());
+    await prepareAppearanceBeforeAngular(page, appearance.stored);
     await page.goto('/admin/fundraiser/pilotage');
     expect(
       await page
         .locator('html')
         .evaluate((el) => el.hasAttribute('data-og7-reduce-motion'))
-    ).toBe(['builders', 'samara', 'kingdom'].includes(appearance.theme));
+    ).toBe(appearance.reduceMotion);
     await expect(page.locator('html')).toHaveAttribute(
       'data-og7-pilot-theme',
       appearance.theme

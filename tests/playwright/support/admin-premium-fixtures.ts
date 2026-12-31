@@ -2,32 +2,26 @@ import type { AdminDashboardResponse } from '@openg7/funding-core';
 import type { Page } from '@playwright/test';
 
 import { cockpitFixtures } from './cockpit-fixtures.js';
+import {
+  premiumAppearanceKey,
+  seedAdminTheme,
+  type PilotTheme
+} from './admin-appearance.js';
 import { controllerJourneysFixtures } from './controller-journeys.fixtures.js';
 
-export const premiumAppearanceKey = 'openg7.pilotage.appearance.v1';
+export { premiumAppearanceKey };
 
 /** Complete synthetic admin surfaces; every attempted write is refused and recorded. */
 export async function premiumFixtures(
   page: Page,
   language: string,
-  dashboardResponse?: AdminDashboardResponse
+  dashboardResponse?: AdminDashboardResponse,
+  theme: PilotTheme = 'mineral'
 ) {
   const state = await controllerJourneysFixtures(page, 'owner', language, {
     hardware: 'native'
   });
-  await page.addInitScript((key) => {
-    if (!sessionStorage.getItem('premium-appearance-seeded')) {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          theme: 'mineral',
-          system: false,
-          density: 'comfortable'
-        })
-      );
-      sessionStorage.setItem('premium-appearance-seeded', 'true');
-    }
-  }, premiumAppearanceKey);
+  await seedAdminTheme(page, theme);
   const cockpit = cockpitFixtures();
   const dashboard: AdminDashboardResponse = dashboardResponse ?? {
     data_source: 'database',

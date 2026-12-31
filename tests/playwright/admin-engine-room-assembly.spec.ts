@@ -1,6 +1,10 @@
 import { AxeBuilder } from '@axe-core/playwright';
 
 import { expect, test } from './support/test.js';
+import {
+  captureAdminDesign,
+  expectAdminPageFits
+} from './support/admin-design-review.js';
 import { engineRoomFixture, engineSponsorId } from './support/engine-room.js';
 
 const path = '/admin/fundraiser/engine-room';
@@ -487,11 +491,7 @@ for (const language of ['fr-CA', 'en']) {
       await expect(
         page.locator('[data-og7="engine-secondary-supervision"]')
       ).not.toHaveAttribute('open', '');
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1
-        )
-      ).toBe(true);
+      await expectAdminPageFits(page);
       const boxes = await line.locator(':scope > li').evaluateAll((items) =>
         items.map((item) => {
           const box = item.getBoundingClientRect();
@@ -514,10 +514,7 @@ for (const language of ['fr-CA', 'en']) {
           .analyze()
       ).violations;
       expect(violations).toEqual([]);
-      await page.screenshot({
-        path: info.outputPath('assembly-room.png'),
-        fullPage: true
-      });
+      await captureAdminDesign(page, info, 'assembly-room', true);
       const readCount = reads.length;
       const jump = page.locator('#engine-jump-select');
       const inspect = page.locator('[data-og7="engine-jump-open"]');
@@ -576,10 +573,7 @@ for (const language of ['fr-CA', 'en']) {
         (await new AxeBuilder({ page }).include('#room-inspector').analyze())
           .violations
       ).toEqual([]);
-      await page.screenshot({
-        path: info.outputPath('assembly-inspection.png'),
-        fullPage: true
-      });
+      await captureAdminDesign(page, info, 'assembly-inspection', true);
       await page.keyboard.press('Escape');
       await expect(inspector).toBeHidden();
       await expect(preflight).toBeFocused();

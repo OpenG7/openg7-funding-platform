@@ -3,6 +3,12 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { CockpitSystem } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import {
+  adminThemes,
+  palettes,
+  rgb,
+  seedAdminTheme
+} from './support/admin-appearance.js';
 import { cockpitFixtures } from './support/cockpit-fixtures.js';
 import {
   blockAdminReviewWrites,
@@ -82,27 +88,6 @@ const recommendation = (page: Page) =>
   page.locator('[data-og7="setup-recommendation"]');
 const card = (page: Page, id: string) =>
   page.locator(`[data-og7="setup-system"][data-og7-id="${id}"]`);
-
-const setupPalettes = {
-  mineral: {
-    panel: 'rgb(255, 255, 255)',
-    raised: 'rgb(240, 244, 249)',
-    border: 'rgb(216, 224, 236)',
-    text: 'rgb(23, 43, 80)'
-  },
-  night: {
-    panel: 'rgb(20, 35, 56)',
-    raised: 'rgb(27, 45, 68)',
-    border: 'rgb(64, 86, 111)',
-    text: 'rgb(241, 245, 252)'
-  },
-  graphite: {
-    panel: 'rgb(37, 41, 47)',
-    raised: 'rgb(50, 56, 65)',
-    border: 'rgb(86, 97, 110)',
-    text: 'rgb(243, 244, 246)'
-  }
-} as const;
 
 for (const language of ['fr-CA', 'en'] as const)
   for (const width of [390, 1536]) {
@@ -198,25 +183,16 @@ for (const language of ['fr-CA', 'en'] as const)
     });
   }
 
-for (const theme of ['mineral', 'night', 'graphite'] as const) {
+for (const theme of adminThemes) {
   test(`setup CSS preserves ${theme} panels and keyboard configuration disclosure on French mobile and English desktop`, async ({
     page
   }) => {
     const data = await installFixtures(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript((theme) => {
-      localStorage.setItem(
-        'openg7.pilotage.appearance.v1',
-        JSON.stringify({
-          theme,
-          system: false,
-          density: 'comfortable'
-        })
-      );
-    }, theme);
+    await seedAdminTheme(page, theme);
     await page.setViewportSize({ width: 390, height: 1000 });
     await page.goto('/admin/fundraiser/setup');
-    const palette = setupPalettes[theme];
+    const palette = palettes[theme];
     const readiness = root(page).locator('#setup-readiness');
     const checklist = root(page).locator('[data-og7="setup-checklist"]');
     const environment = root(page).locator('#setup-env');
@@ -240,8 +216,14 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
             theme
           );
           for (const panel of [readiness, checklist, environment, email]) {
-            await expect(panel).toHaveCSS('background-color', palette.panel);
-            await expect(panel).toHaveCSS('border-top-color', palette.border);
+            await expect(panel).toHaveCSS(
+              'background-color',
+              rgb(palette.panel)
+            );
+            await expect(panel).toHaveCSS(
+              'border-top-color',
+              rgb(palette.border)
+            );
           }
           const next = recommendation(page);
           await expect(next).toBeVisible();
@@ -250,7 +232,7 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
               .height
           ).toBeGreaterThanOrEqual(44);
           const input = email.getByRole('textbox');
-          await expect(input).toHaveCSS('color', palette.text);
+          await expect(input).toHaveCSS('color', rgb(palette.text));
           expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(
             44
           );
@@ -278,11 +260,7 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
           await disclosure.focus();
           await page.keyboard.press('Space');
           await expect(scrolling).toBeHidden();
-          expect(
-            await page.evaluate(
-              () => document.documentElement.scrollWidth <= innerWidth + 1
-            )
-          ).toBe(true);
+          await expectAdminPageFits(page);
           expect(data.writes).toBe(0);
         }
       );

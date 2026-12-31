@@ -7,40 +7,17 @@ import type {
 
 import { cockpitFixtures } from './support/cockpit-fixtures.js';
 import { expect, test } from './support/test.js';
+import {
+  adminThemes,
+  palettes,
+  rgb,
+  seedAdminTheme,
+  setAppearanceInOtherTab,
+  type PilotTheme
+} from './support/admin-appearance.js';
+import { expectAdminPageFits } from './support/admin-design-review.js';
 
-const palettes = {
-  mineral: {
-    neutral: ['#52627b', '#f5f7fb'],
-    success: ['#236342', '#eaf6ee'],
-    warning: ['#805411', '#fff4d6'],
-    danger: ['#a52d3e', '#fcecef'],
-    blue: ['#365d88', '#edf3fa']
-  },
-  night: {
-    neutral: ['#bdcbe0', '#102033'],
-    success: ['#a1e7b1', '#163c2e'],
-    warning: ['#ffda85', '#3b3020'],
-    danger: ['#ffb5bc', '#402630'],
-    blue: ['#9edaff', '#243d53']
-  },
-  graphite: {
-    neutral: ['#c4cbd5', '#202429'],
-    success: ['#a7dfbc', '#263c32'],
-    warning: ['#f5d494', '#413725'],
-    danger: ['#ffbcc9', '#462c35'],
-    blue: ['#b0d2eb', '#38434f']
-  }
-} as const;
-
-type Theme = keyof typeof palettes;
 type Language = 'fr-CA' | 'en';
-
-function rgb(hex: string): string {
-  const channels = [1, 3, 5].map((start) =>
-    Number.parseInt(hex.slice(start, start + 2), 16)
-  );
-  return `rgb(${channels.join(', ')})`;
-}
 
 async function expectPalette(
   element: Locator,
@@ -50,32 +27,7 @@ async function expectPalette(
   await expect(element).toHaveCSS('background-color', rgb(background));
 }
 
-async function switchTheme(page: Page, theme: Theme) {
-  await page.evaluate((nextTheme) => {
-    const key = 'openg7.pilotage.appearance.v1';
-    const oldValue = localStorage.getItem(key);
-    const newValue = JSON.stringify({
-      theme: nextTheme,
-      system: false,
-      density: 'comfortable'
-    });
-    localStorage.setItem(key, newValue);
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key,
-        oldValue,
-        newValue,
-        storageArea: localStorage
-      })
-    );
-  }, theme);
-  await expect(page.locator('html')).toHaveAttribute(
-    'data-og7-pilot-theme',
-    theme
-  );
-}
-
-async function fixtures(page: Page, theme: Theme, language: Language) {
+async function fixtures(page: Page, theme: PilotTheme, language: Language) {
   const data = cockpitFixtures();
   const date = data.metrics.generatedAt;
   const contribution: AdminContributionRecord = {
@@ -154,16 +106,7 @@ async function fixtures(page: Page, theme: Theme, language: Language) {
     last_updated_at: date
   };
   const mutations: string[] = [];
-  await page.addInitScript(
-    ({ theme, language }) => {
-      localStorage.setItem('openg7.language', language);
-      localStorage.setItem(
-        'openg7.pilotage.appearance.v1',
-        JSON.stringify({ theme, system: false, density: 'comfortable' })
-      );
-    },
-    { theme, language }
-  );
+  await seedAdminTheme(page, theme, language);
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -197,7 +140,7 @@ async function fixtures(page: Page, theme: Theme, language: Language) {
   return mutations;
 }
 
-for (const theme of ['mineral', 'night', 'graphite'] as const) {
+for (const [index, theme] of adminThemes.entries()) {
   for (const { language, width, sponsors } of [
     { language: 'fr-CA', width: 390, sponsors: 'Commandites' },
     { language: 'en', width: 1280, sponsors: 'Sponsorships' }
@@ -269,19 +212,22 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       }
 
       // A different tab can change the inherited tokens after CSS compilation.
-      const nextTheme = {
-        mineral: 'night',
-        night: 'graphite',
-        graphite: 'mineral'
-      }[theme] as Theme;
-      await switchTheme(page, nextTheme);
+      const nextTheme = adminThemes[(index + 1) % adminThemes.length]!;
+      await setAppearanceInOtherTab(page, { theme: nextTheme });
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-og7-pilot-theme',
+        nextTheme
+      );
       await expectPalette(
         metrics.locator('[data-tone="green"]').first(),
         palettes[nextTheme].success
       );
       await expect(sponsorships).toContainText('48');
       await page.goto('/admin/fundraiser/contributions');
-      await switchTheme(page, nextTheme);
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-og7-pilot-theme',
+        nextTheme
+      );
       for (const tone of ['neutral', 'success', 'warning', 'danger'] as const)
         await expectPalette(
           contributionList
@@ -289,11 +235,7 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
             .first(),
           palettes[nextTheme][tone]
         );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1
-        )
-      ).toBe(true);
+      await expectAdminPageFits(page);
       expect(mutations).toEqual([]);
     });
   }
