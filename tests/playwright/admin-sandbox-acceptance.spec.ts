@@ -51,7 +51,7 @@ test('isolated mouse controller: ordinary Checkout, signed confirmation, unique 
   );
   await hook(page, 'identity-sign-in').click();
   await page.locator('input[name="subject"][value="owner"]').check();
-  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page).toHaveURL(origin + '/admin/fundraiser/contributions');
   const current = await page.request.get('/api/admin/auth/current');
   expect(current.status()).toBe(200);

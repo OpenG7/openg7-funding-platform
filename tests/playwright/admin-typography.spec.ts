@@ -106,7 +106,7 @@ const adminPages: {
   },
   {
     path: '/admin/login',
-    title: { 'fr-CA': 'Acces admin', en: 'Admin access' }
+    title: { 'fr-CA': 'Accès administrateur', en: 'Administrator access' }
   }
 ];
 

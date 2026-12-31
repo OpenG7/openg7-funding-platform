@@ -32,7 +32,7 @@ test('private CSV: filtered confirmation, concurrent change, audit failure, down
     );
     await page.locator('[data-og7="identity-sign-in"]').click();
     await page.locator(`input[name="subject"][value="${subject}"]`).check();
-    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions/);
     return page;
   };

@@ -78,7 +78,7 @@ async function login(page: Page, account: 'owner' | 'operator'): Promise<void> {
   );
   await page.locator('[data-og7="identity-sign-in"]').click();
   await page.locator(`input[name="subject"][value="${account}"]`).check();
-  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/sponsors/);
 }
 

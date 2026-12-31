@@ -239,14 +239,14 @@ for (const locale of ['fr-CA', 'en']) {
 for (const locale of [
   {
     language: 'fr-CA',
-    title: 'Acces admin',
-    other: 'Admin access',
+    title: 'Accès administrateur',
+    other: 'Administrator access',
     switchLabel: 'Switch administration language to English'
   },
   {
     language: 'en',
-    title: 'Admin access',
-    other: 'Acces admin',
+    title: 'Administrator access',
+    other: 'Accès administrateur',
     switchLabel: 'Passer l’administration en français'
   }
 ]) {
@@ -281,8 +281,20 @@ for (const locale of [
 
     // Keep this navigation in the same application: a partial EN admin store
     // must not prevent the public EN catalog from loading on a later switch.
-    await page.locator('a[href="/fonds-des-batisseurs"]').click();
+    await page
+      .locator(
+        `a[href="${locale.language === 'en' ? '/en' : ''}/fonds-des-batisseurs"]`
+      )
+      .click();
     await expect(page).toHaveURL(/\/fonds-des-batisseurs$/);
+    if (locale.language === 'en') {
+      await page
+        .getByRole('button', {
+          name: 'Changer la langue du site vers le français'
+        })
+        .click();
+      await expect(page).toHaveURL(/\/fonds-des-batisseurs$/);
+    }
     await page
       .getByRole('button', { name: 'Switch site language to English' })
       .click();
@@ -573,13 +585,13 @@ test('administration remains usable when persistent browser storage is unavailab
   });
   await page.goto('/admin/login');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Acces admin'
+    'Accès administrateur'
   );
   await page
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Admin access'
+    'Administrator access'
   );
   await page.locator('input[type="password"]').fill('synthetic-root-token');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

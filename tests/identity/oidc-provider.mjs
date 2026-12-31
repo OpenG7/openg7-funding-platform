@@ -12,11 +12,31 @@ import {
 import { renderIdentityPage } from './identity-page.mjs';
 
 const identityAssets = new Map([
-  ['identity.css', 'text/css; charset=utf-8'],
-  ['generic.svg', 'image/svg+xml'],
+  [
+    'identity.css',
+    { contentType: 'text/css; charset=utf-8', path: './assets/identity.css' }
+  ],
+  [
+    'generic.svg',
+    { contentType: 'image/svg+xml', path: './assets/generic.svg' }
+  ],
   ...['owner', 'admin', 'operator', 'viewer'].map((name) => [
     `${name}.webp`,
-    'image/webp'
+    { contentType: 'image/webp', path: `./assets/${name}.webp` }
+  ]),
+  ...[960, 1920].map((width) => [
+    `admin-login-nordic-${width}.webp`,
+    {
+      contentType: 'image/webp',
+      path: `../../apps/funding-web/src/assets/admin-login-nordic-${width}.webp`
+    }
+  ]),
+  ...['inter', 'sora'].map((font) => [
+    `${font}-latin-variable.woff2`,
+    {
+      contentType: 'font/woff2',
+      path: `../../apps/funding-web/src/styles/fonts/${font}-latin-variable.woff2`
+    }
   ])
 ]);
 
@@ -86,10 +106,9 @@ export async function startIdentityProvider(origin, options = {}) {
         const name = url.pathname.slice('/assets/identity/'.length);
         if (req.method !== 'GET' || !identityAssets.has(name))
           return res.writeHead(404).end('{}');
-        const asset = await readFile(
-          new URL(`./assets/${name}`, import.meta.url)
-        );
-        res.setHeader('Content-Type', identityAssets.get(name));
+        const { contentType, path } = identityAssets.get(name);
+        const asset = await readFile(new URL(path, import.meta.url));
+        res.setHeader('Content-Type', contentType);
         return res.end(asset);
       }
       if (url.pathname === '/token' && !tokenAvailable)
@@ -122,7 +141,7 @@ export async function startIdentityProvider(origin, options = {}) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader(
           'Content-Security-Policy',
-          `default-src 'none'; img-src 'self'; style-src 'self'; form-action 'self' ${new URL(origin).origin}; base-uri 'none'; frame-ancestors 'none'`
+          `default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; form-action 'self' ${new URL(origin).origin}; base-uri 'none'; frame-ancestors 'none'`
         );
         return res.end(renderIdentityPage(ticket, subjects));
       }
