@@ -14,6 +14,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { FundingHeaderComponent } from '../../components/funding-header/funding-header.component.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { FundingSeoService } from '../../services/funding-seo.service.js';
+import {
+  bindPublicSectionFocus,
+  isUnmodifiedLinkClick
+} from '../../services/public-section-navigation.js';
 
 interface EcosystemPlatform {
   readonly id: number;
@@ -77,6 +81,10 @@ export class EcosystemPageComponent {
 
   readonly interactive = signal(false);
   constructor() {
+    bindPublicSectionFocus({
+      platforms: 'platforms-title',
+      connections: 'connections-title'
+    });
     afterNextRender(() => this.interactive.set(true));
     this.seo.bind(
       {
@@ -346,6 +354,16 @@ export class EcosystemPageComponent {
       sourceKey: 'funding.ecosystemPage.development.source.internalRoadmap'
     }
   ];
+
+  focusSection(
+    event: MouseEvent,
+    title: HTMLElement,
+    resetFamily = false
+  ): void {
+    if (!isUnmodifiedLinkClick(event)) return;
+    if (resetFamily) this.selectFamily('');
+    title.focus({ preventScroll: true });
+  }
 
   showFamily(key: string, title: HTMLElement): void {
     this.selectFamily(key);

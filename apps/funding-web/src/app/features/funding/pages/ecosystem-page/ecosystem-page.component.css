@@ -1,3 +1,11 @@
+#platforms,
+#connections {
+  scroll-margin-block-start: 1.5rem;
+}
+h2[tabindex='-1']:focus {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
 .atlas {
   position: relative;
   overflow: hidden;
