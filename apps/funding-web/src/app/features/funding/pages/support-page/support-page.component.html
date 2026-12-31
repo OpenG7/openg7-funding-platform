@@ -32,26 +32,26 @@
           class="primary"
           [routerLink]="supportPath()"
           fragment="contribution-help"
-          (click)="focusSection('contribution-help')"
+          (click)="focusSection('contribution-help', $event)"
           >{{ 'funding.supportPage.help.contribution' | translate }}</a
         >
         <a
           [routerLink]="supportPath()"
           fragment="sponsorship-help"
-          (click)="focusSection('sponsorship-help')"
+          (click)="focusSection('sponsorship-help', $event)"
           >{{ 'funding.supportPage.help.sponsorship' | translate }}</a
         >
         <a
           [routerLink]="supportPath()"
           fragment="contact-help"
-          (click)="focusSection('contact-help')"
+          (click)="focusSection('contact-help', $event)"
           >{{ 'funding.supportPage.help.contact' | translate }}</a
         >
         <a
           data-og7="support-resources-shortcut"
           [routerLink]="supportPath()"
           fragment="resources"
-          (click)="focusHelp('resources-title')"
+          (click)="focusSection('resources', $event)"
           >{{ 'funding.resources.title' | translate }}</a
         >
       </nav>
@@ -201,7 +201,7 @@
             <a
               [routerLink]="supportPath()"
               fragment="sponsorship-help"
-              (click)="focusHelp('followup-recovery-email')"
+              (click)="focusHelp('followup-recovery-email', $event)"
               >{{ 'funding.supportPage.help.sponsorship' | translate }}</a
             >
           }
@@ -211,7 +211,7 @@
             <a
               [routerLink]="supportPath()"
               fragment="contact-help"
-              (click)="focusHelp('contact-help')"
+              (click)="focusSection('contact-help', $event)"
               >{{ 'funding.supportPage.help.contact' | translate }}</a
             >
           }
@@ -287,7 +287,7 @@
         aria-labelledby="sponsorship-help-title"
         data-og7="sponsorship-help"
       >
-        <h3 id="sponsorship-help-title">
+        <h3 id="sponsorship-help-title" tabindex="-1">
           {{ 'funding.supportPage.help.sponsorshipTitle' | translate }}
         </h3>
         <p>{{ 'funding.supportPage.help.sponsorshipCopy' | translate }}</p>
@@ -301,6 +301,7 @@
     <article
       class="help-card contact-card"
       id="contact-help"
+      tabindex="-1"
       data-og7="contact-help"
       aria-labelledby="contact-help-title"
     >
@@ -339,7 +340,7 @@
       <a
         [routerLink]="supportPath()"
         fragment="contribution-help"
-        (click)="focusHelp('reference-lookup-input')"
+        (click)="focusSection('contribution-help', $event)"
         >{{ 'funding.supportPage.help.contribution' | translate }}</a
       >
     </details>
@@ -364,7 +365,7 @@
       <a
         [routerLink]="supportPath()"
         fragment="contact-help"
-        (click)="focusHelp('contact-help')"
+        (click)="focusSection('contact-help', $event)"
         >{{ 'funding.supportPage.help.contactTitle' | translate }}</a
       >
     </details>
@@ -395,7 +396,7 @@
     class="support-section support-technical"
     aria-labelledby="technical-title"
   >
-    <h2 id="technical-title">
+    <h2 id="technical-title" tabindex="-1">
       {{ 'funding.supportPage.help.technicalTitle' | translate }}
     </h2>
     <p>{{ 'funding.supportPage.help.technicalCopy' | translate }}</p>
@@ -466,7 +467,7 @@
       <a
         [routerLink]="supportPath()"
         fragment="resources"
-        (click)="focusHelp('resources-title')"
+        (click)="focusSection('resources', $event)"
         >{{ 'funding.resources.title' | translate }}</a
       >
       <a [routerLink]="aboutPath()">{{ 'funding.nav.about' | translate }}</a>
@@ -476,7 +477,7 @@
       <a
         [routerLink]="supportPath()"
         fragment="contact-help"
-        (click)="focusHelp('contact-help')"
+        (click)="focusSection('contact-help', $event)"
         >{{ 'funding.nav.contact' | translate }}</a
       >
     </nav>

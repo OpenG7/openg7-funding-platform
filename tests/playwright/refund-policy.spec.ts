@@ -177,7 +177,8 @@ for (const locale of locales) {
       })
       .click();
     await expect(page).toHaveURL(`${locale.prefix}/support#contribution-help`);
-    await expect(page.locator('#reference-lookup-input')).toBeVisible();
+    await expect(page.locator('#reference-lookup-input')).toBeFocused();
+    await expect(page.locator('#reference-lookup-input')).toBeInViewport();
     await expect(page.locator('#reference-recovery')).toBeAttached();
     await page.goBack();
     await page
