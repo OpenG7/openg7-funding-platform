@@ -72,8 +72,19 @@ import {
         />
         <span
           ><strong>{{ 'admin.appearance.system' | translate }}</strong
-          ><small>{{ 'admin.appearance.systemHint' | translate }}</small></span
-        >
+          ><small>{{ 'admin.appearance.systemHint' | translate }}</small>
+          @if (settings().system) {
+            <small data-og7="pilot-theme-restore">{{
+              'admin.appearance.restore'
+                | translate
+                  : {
+                      theme:
+                        ('admin.appearance.themes.' + settings().theme
+                        | translate)
+                    }
+            }}</small>
+          }
+        </span>
       </label>
       <p class="current" role="status">
         {{ 'admin.appearance.current' | translate }}

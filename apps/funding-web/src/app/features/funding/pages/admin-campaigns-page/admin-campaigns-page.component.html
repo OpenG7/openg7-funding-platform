@@ -469,7 +469,7 @@
           >
             <div>
               <p class="eyebrow">{{ t('detail.summary') }}</p>
-              <h3 data-og7="campaign-status-summary">
+              <h3 #nextAction tabindex="-1" data-og7="campaign-status-summary">
                 {{ workflowReason(row) }}
               </h3>
               <p class="muted">
@@ -509,6 +509,7 @@
                   class="admin-button"
                   data-og7="campaign-read-proof"
                   aria-controls="campaign-proof-details"
+                  [attr.aria-expanded]="proofExpanded()"
                   (click)="openDetail(proofDetails, row)"
                 >
                   {{
@@ -691,7 +692,13 @@
                 [attr.aria-label]="t('columns.preparation')"
               >
                 <p class="preparation-scope">
-                  {{ t('detail.preparationScope') }}
+                  {{
+                    t(
+                      row.obligationState === 'adjusted'
+                        ? 'detail.waiverScope'
+                        : 'detail.preparationScope'
+                    )
+                  }}
                 </p>
                 <openg7-admin-sponsorship-preparation
                   #preparationPanel
@@ -749,6 +756,18 @@
               </section>
             </details>
           </div>
+          @if (contentExpanded() || preparationExpanded() || proofExpanded()) {
+            <div class="return-action">
+              <button
+                class="admin-button"
+                type="button"
+                data-og7="campaign-collapse-details"
+                (click)="collapseDetails(nextAction)"
+              >
+                {{ t('detail.collapseDetails') }}
+              </button>
+            </div>
+          }
           <footer class="detail-footer">
             <a
               routerLink="/admin/fundraiser/engine-room"

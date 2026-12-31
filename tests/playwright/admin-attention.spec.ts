@@ -250,7 +250,9 @@ for (const language of ['fr-CA', 'en'] as const)
       const help = panel.locator('[data-og7="attention-global-counts-help"]');
       await expect(help).toBeHidden();
       if (width === 390) {
-        expect((await task.boundingBox())!.y).toBeLessThan(750);
+        expect((await task.boundingBox())!.y).toBeLessThan(620);
+        await expect(type).toBeHidden();
+        await expect(task).toBeInViewport({ ratio: 1 });
         const tools = page.locator('[aria-controls="admin-shell-tools"]');
         await expect(
           page.locator('.topbar > .language-button')
@@ -268,6 +270,12 @@ for (const language of ['fr-CA', 'en'] as const)
       if (width === 1536) {
         await expect(type).toBeInViewport({ ratio: 1 });
         await expect(task).toBeInViewport({ ratio: 1 });
+      } else {
+        const toggle = panel.locator('[data-og7="attention-filters-toggle"]');
+        await toggle.press('Enter');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Tab');
+        await expect(type).toBeFocused();
       }
       await type.focus();
       await page.keyboard.press('Tab');
@@ -282,6 +290,7 @@ for (const language of ['fr-CA', 'en'] as const)
         );
       }
       await page.reload();
+      await expect(type).toBeVisible();
       await expect(type).toHaveValue('invoice_missing');
       if (language === 'en') {
         await page.evaluate(() => {
@@ -366,6 +375,10 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         'anywhere'
       );
       const type = panel.locator('[data-og7="attention-type"]');
+      if (width === 390)
+        await panel
+          .locator('[data-og7="attention-filters-toggle"]')
+          .press('Enter');
       for (const select of [
         type,
         panel.locator('[data-og7="attention-priority"]'),
@@ -403,6 +416,10 @@ test('attention keeps its filters and task actions within resized content', asyn
   for (const width of [1536, 1100, 700, 601, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 941 });
     const bounds = (await panel.boundingBox())!;
+    if (await panel.locator('[data-og7="attention-type"]').isHidden())
+      await panel
+        .locator('[data-og7="attention-filters-toggle"]')
+        .press('Enter');
     for (const control of [
       panel.locator('[data-og7="attention-type"]'),
       panel.locator('[data-og7="attention-priority"]'),
@@ -968,6 +985,7 @@ test('queue is translated, keyboard usable and fits desktop and narrow mobile', 
       () => document.documentElement.scrollWidth <= innerWidth
     )
   ).toBe(true);
+  await page.locator('[data-og7="attention-filters-toggle"]').press('Enter');
   await page.locator('[data-og7="attention-type"]').focus();
   await page.keyboard.press('Tab');
   await expect(page.locator('[data-og7="attention-priority"]')).toBeFocused();

@@ -139,11 +139,22 @@ Dans **À traiter**, les compteurs indiquent les totaux avant filtrage. Choisir
 une priorité conserve le type et l’échéance et revient à la première page.
 Choisir la même priorité retire ce filtre. Les compteurs restent consultatifs
 quand un lien cible une intervention précise.
+Sur petit écran, **Filtres** déplie le type, la priorité et l’échéance. Une
+adresse déjà filtrée présente les critères à l’arrivée. Les replier ne change
+pas les résultats. Le nombre près du bouton indique les critères actifs.
 
 Dans **Prestations**, la préparation concerne le dossier entier. L’état de
 la prestation concerne uniquement la ligne sélectionnée. Une prestation peut
 donc être dispensée alors que la préparation du dossier attend une approbation.
 Une dispense ne constitue pas une preuve de livraison.
+Après consultation du contenu, des contrôles ou des preuves, **Replier les
+détails et revenir à la prochaine action** ramène le focus au résumé de la
+prestation sélectionnée et conserve la liste filtrée.
+
+Dans **Décider**, la confirmation **Approuver tout** présente le nombre de
+médias puis une ligne par candidat avec sa miniature, son nom, son statut et
+les droits ou restrictions disponibles. Relire l’ensemble avant de confirmer.
+Échap permet de quitter la confirmation sans envoyer de commande.
 
 Pour examiner un moteur ou une destination, utiliser **Accès direct aux moteurs
 et destinations**, puis **Examiner**. Le sélecteur reprend les destinations du
@@ -205,6 +216,8 @@ liste s’ouvre en premier. Le navigateur ne demande l’illustration de l’arc
 qu’en vue carte. Utiliser les boutons pour régler le zoom de 100 à 200 %,
 le pourcentage pour revenir au départ, les flèches dans la carte pour se
 déplacer et Tab pour passer d’un lieu à l’autre.
+**Revenir à l’état des parcours** ferme la carte ou la liste et place le
+focus sur le titre des voyants.
 
 Les compteurs reprennent les actions du menu sans autre appel à l’API.
 La Console de décision présente le total de la file. Les autres compteurs
@@ -273,7 +286,8 @@ un changement de page ou un rechargement. Les densités Confort et Compact
 s’appliquent uniquement au pilotage.
 **Suivre le thème du système** alterne entre Premium Light et Nuit OpenG7 selon
 la préférence de l'appareil, y compris lorsqu'elle change hors du pilotage.
-Désactiver cette option rétablit la palette manuelle.
+Quand cette option est active, le panneau nomme la palette manuelle
+qui sera rétablie en la désactivant.
 
 **Réduire les animations** se trouve sous la densité, avant les palettes.
 L’option réduit aussi les transitions et les effets du guide et de la Salle

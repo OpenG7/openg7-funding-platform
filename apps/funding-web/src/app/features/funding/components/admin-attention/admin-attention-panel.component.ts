@@ -5,9 +5,12 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnChanges,
   OnInit,
   PLATFORM_ID,
+  afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -64,6 +67,12 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
     'loading' | 'ready' | 'error' | 'forbidden' | 'unavailable'
   >('loading');
   readonly query = signal<AdminWorkQueueQuery>({});
+  readonly filtersOpen = signal(false);
+  readonly activeFilters = computed(() => {
+    const { type, priority, due } = this.query();
+    return [type, priority, due !== 'all' && due].filter(Boolean).length;
+  });
+  private readonly injector = inject(Injector);
   readonly returnTo = signal('/admin/fundraiser/attention');
   readonly types = WORK_QUEUE_TYPES;
   readonly priorities = WORK_QUEUE_PRIORITIES;
@@ -126,6 +135,7 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
           pageSize: 25,
           itemId: params.get('itemId') || undefined
         });
+        if (this.activeFilters()) this.filtersOpen.set(true);
         this.returnTo.set(workQueueReturn(this.router, 'attention', params));
         this.data.set(null);
         void this.load();
@@ -183,7 +193,11 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
   togglePriority(priority: (typeof this.actionPriorities)[number]): void {
     if (this.query().itemId) return;
     // The summary is removed while the new page loads. Keep keyboard focus on its filter.
-    this.prioritySelect()?.nativeElement.focus({ preventScroll: true });
+    this.filtersOpen.set(true);
+    afterNextRender(
+      () => this.prioritySelect()?.nativeElement.focus({ preventScroll: true }),
+      { injector: this.injector }
+    );
     this.filter('priority', this.query().priority === priority ? '' : priority);
   }
   filter(key: string, value: string): void {

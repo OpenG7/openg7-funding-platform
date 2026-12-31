@@ -781,7 +781,7 @@
           <p data-og7="pilot-approve-all-scope">
             {{ t('approveAllScope') }} {{ plan.summary.total }}
           </p>
-          <ul>
+          <ul class="approval-media" data-og7="pilot-confirmation-media">
             @for (candidate of plan.candidates; track candidate.asset.id) {
               <li>
                 <openg7-media-review-thumbnail
@@ -792,18 +792,24 @@
                   "
                   [collection]="approvalPreviews"
                 />
-                <strong>{{ candidate.asset.originalFilename }}</strong> :
-                {{ t('mediaClassification.' + candidate.classification) }}
-                <p>{{ candidate.asset.altText }}</p>
-                @if (candidate.asset.usage; as usage) {
+                <div>
+                  <strong>{{ candidate.asset.originalFilename }}</strong>
                   <p>
-                    {{ t('mediaRights') }} : {{ usage.channels.join(', ') }} ·
-                    {{ usage.targets.join(', ') }}
+                    {{ t('mediaClassification.' + candidate.classification) }}
                   </p>
-                  @if (usage.restrictions) {
-                    <p>{{ usage.restrictions }}</p>
+                  @if (candidate.asset.altText) {
+                    <p>{{ candidate.asset.altText }}</p>
                   }
-                }
+                  @if (candidate.asset.usage; as usage) {
+                    <p>
+                      {{ t('mediaRights') }} : {{ usage.channels.join(', ') }} ·
+                      {{ usage.targets.join(', ') }}
+                    </p>
+                    @if (usage.restrictions) {
+                      <p>{{ usage.restrictions }}</p>
+                    }
+                  }
+                </div>
               </li>
             }
           </ul>

@@ -168,7 +168,7 @@ for (const language of ['fr-CA', 'en'])
     test(`decision-first layout keeps three photos and drawers accessible in ${language} at ${width}`, async ({
       page
     }, info) => {
-      await fixtures(page);
+      const { commands } = await fixtures(page);
       await page.addInitScript(
         (locale) => localStorage.setItem('openg7.language', locale),
         language
@@ -266,6 +266,55 @@ for (const language of ['fr-CA', 'en'])
         .include('[data-og7="pilot-decision"]')
         .analyze();
       expect(axe.violations).toEqual([]);
+      await page.locator('[data-og7="pilot-accept"]').press('Enter');
+      await expect(
+        page.locator('[data-og7="pilot-approve-all-scope"]')
+      ).toContainText('3');
+      const media = page.locator('[data-og7="pilot-confirmation-media"]');
+      await expect(media.getByRole('listitem')).toHaveCount(3);
+      await expect(media.locator('img')).toHaveCount(3);
+      await media
+        .locator('img')
+        .evaluateAll((photos) =>
+          Promise.all(
+            photos.map((photo) => (photo as HTMLImageElement).decode())
+          )
+        );
+      await expect(media).toBeInViewport({ ratio: 1 });
+      for (const image of await media.locator('img').all()) {
+        expect(
+          await image.evaluate((el) => {
+            const thumbnail = el.getBoundingClientRect();
+            const row = el.closest('li')!.getBoundingClientRect();
+            return (
+              thumbnail.height > 0 &&
+              thumbnail.width > 0 &&
+              thumbnail.top >= row.top &&
+              thumbnail.bottom <= row.bottom &&
+              thumbnail.left >= row.left &&
+              thumbnail.right <= row.right
+            );
+          })
+        ).toBe(true);
+        await expect(image).toBeInViewport({ ratio: 1 });
+      }
+      await expect(media.locator('strong')).toHaveText([
+        'Photo 1.webp',
+        'Photo 2.webp',
+        'Photo 3.webp'
+      ]);
+      await expect(page.locator('[data-og7="pilot-confirm"]')).toBeInViewport({
+        ratio: 1
+      });
+      await page.screenshot({
+        path: info.outputPath('confirmation-' + width + '.png'),
+        animations: 'disabled'
+      });
+      await page.keyboard.press('Escape');
+      await expect(
+        page.locator('[data-og7="pilot-panel-confirm"]')
+      ).toBeHidden();
+      expect(commands).toEqual([]);
     });
   }
 

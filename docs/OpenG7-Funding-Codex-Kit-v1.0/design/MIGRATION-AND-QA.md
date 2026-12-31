@@ -11,7 +11,7 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 | 5 | P09–P14 gouvernance, diagnostics et accès. | Métriques distinctes des mutations owner; inconnus, OIDC, liens directs, jamais assouplir politique pour contourner panne. |
 | 6 | P15–P24 compte, support, pages institutionnelles. | IdP confirmé, textes/version, FR/EN, aide unique, SSR public sans données privées; retirer entrées nouvelles sans altérer accords ou preuves. |
 | 7 | P01/P16 carte, six thèmes et mouvement. | Accord sur thèmes/IDs, liste équivalente, clavier, mouvement réduit, mesures bundle et perf; revenir aux trois thèmes historiques si besoin. |
-| 8 | Stabilisation, compatibilité, références, dette et [revue de la charge cognitive](#charge-cognitive). | Retirer uniquement usages prouvés morts, garder alias/adaptateurs jusqu'à validation explicite. |
+| 8 | Stabilisation, compatibilité, références, dette et [suivi de la charge cognitive](#charge-cognitive). | Retirer uniquement usages prouvés morts, garder alias/adaptateurs jusqu'à validation explicite. |
 
 ## Règles non négociables
 1. Paiement : Stripe webhook comme source financière, idempotence et réconciliation; aucune validation depuis retour navigateur.
@@ -45,23 +45,34 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 
 <a id="charge-cognitive"></a>
 
-## Lot 8 — Revue finale de la charge cognitive
+## Registre de la charge cognitive
 
-Constats des lots 4 à 7, le 30 décembre 2026. Les niveaux indiquent le risque observé
-avant les ajustements. Compléter cette liste au fil des lots puis reprendre chaque
-parcours sur téléphone et ordinateur, en français et en anglais, après le lot 7.
+**Collecte en cours. Traitement en attente.** À chaque lot, noter ici toute surcharge
+observée et la signaler dans le bilan. Préciser le lot, le parcours, le contexte,
+l’obstacle, son impact et le niveau de priorité. Compléter les entrées existantes
+si le même obstacle réapparaît.
 
-- [ ] **Prestations — élevée, à traiter en premier.** Lorsque la préparation, les contrôles et les preuves sont dépliés, la prochaine action se perd dans les détails. Vérifier qu’on distingue la préparation du dossier de l’état de chaque prestation, notamment pour une dispense.
-- [ ] **À traiter — élevée.** À 390 px de large, la première tâche commençait au-delà de 1 000 px, puis vers 703 px après ajustement. Vérifier qu’on repère la première tâche sans défiler et qu’on distingue les compteurs globaux des résultats filtrés.
-- [ ] **Salle des moteurs — élevée.** Les destinations se trouvaient à environ 2 400 px du haut sur téléphone. Vérifier qu’on atteint directement la bonne destination et qu’on identifie son mode réel ou simulé avant toute action.
-- [ ] **Décider — modérée.** Le mot « Approuver » se coupait sur téléphone. Vérifier la lisibilité des commandes et la portée de la confirmation sur un dossier avec plusieurs photos.
-- [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot sous le premier écran. Vérifier qu’on repère le prochain lot et qu’on distingue la file active du registre partiel des lots publiés ou annulés.
-- [ ] **Configuration et état du système — élevée (lot 5).** À 390 px, deux boutons « Guide » et six raccourcis précédaient le premier diagnostic. Le guide général est désormais dans « Outils » sur mobile. Vérifier qu’on trouve rapidement le contrôle en cause et qu’on distingue un service configuré d’un service vérifié.
-- [ ] **Soutien — modérée (lot 6).** À 390 px, l’index complet ajoutait 924 px de défilement entre la FAQ et la participation technique. La section repliée en occupe 184. Vérifier que le raccourci vers les ressources aide à retrouver une politique sans ralentir la recherche d’une contribution ou d’une commandite.
-- [ ] **Mes préférences — modérée (lots 6 et 7).** À 390 px, la densité se trouvait sous trois aperçus. La densité et la réduction des animations sont maintenant visibles avant les six palettes. Les nouvelles palettes restent en bas du panneau. Vérifier qu’on trouve Le Royaume et qu’on comprend comment revenir au choix manuel après avoir suivi le thème du système.
-- [ ] **Vue d’ensemble — modérée (lot 7).** À 390 px, ouvrir la liste des six destinations repousse les voyants sous les liens. La carte reste repliée à l’arrivée. Vérifier qu’on revient facilement aux alertes et qu’on distingue le total de la Console de décision des compteurs par espace.
+Commencer les corrections de charge cognitive uniquement après la fin de tous les
+lots et sur signal explicite de l’utilisateur pour ce chantier. Une demande de
+continuer le lot suivant, de faire un commit ou d’ouvrir une PR ne déclenche pas
+ce travail. Après le signal, reprendre chaque point, consigner la décision et
+le résultat de la vérification avant de cocher la case.
 
-Pour chaque point, noter la difficulté restante, la décision retenue et le résultat de la vérification avant de le cocher.
+### Constats des lots 4 à 7 et essais locaux du lot 8
+
+Les niveaux indiquent le risque initial. Les notes du 31 décembre 2026 décrivent
+les ajustements déjà essayés en français et en anglais sur téléphone et ordinateur
+simulés. Les neuf points restent ouverts pour la revue finale.
+
+- [ ] **Prestations — élevée.** La préparation du dossier pouvait sembler contredire une dispense. Le panneau rappelle la portée des contrôles dans ce cas. Une commande replie les détails et remet le focus sur l’état de la prestation sélectionnée. Le test distingue dispense et preuve de livraison et conserve la sélection.
+- [ ] **À traiter — élevée.** À 390 px, la première tâche commençait au-delà de 1 000 px, puis vers 703 px. Avec les filtres repliés, elle commence désormais avant 620 px. Un lien filtré montre ses critères à l’arrivée. Les compteurs globaux restent distincts des résultats filtrés.
+- [ ] **Salle des moteurs — élevée.** Les destinations se trouvaient à environ 2 400 px du haut. Conserver le sélecteur visible à l’arrivée. Le contrôle vérifie les modes Réel et Simulation, l’ouverture au clavier et le retour par Échap, sans écriture.
+- [ ] **Décider — modérée.** Le mot « Approuver » ne se coupe plus. La confirmation étalait les trois médias sur plusieurs écrans. Les miniatures sont alignées avec les noms et statuts. Le scénario à trois photos vérifie la portée de la confirmation puis l’annulation sans commande. Des restrictions longues peuvent demander un défilement.
+- [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot. Conserver la file en premier et le registre replié. Le registre indique sa limite aux lots chargés. Les tests vérifient l’ordre, les filtres locaux et le retrait des données en cas d’échec.
+- [ ] **Configuration et état du système — élevée.** Même avec le guide global dans « Outils », il fallait parcourir plusieurs cartes pour retrouver le service signalé. Le raccourci sous le titre donne le focus à la carte concernée. La lecture distingue configuration, observation datée et contrôle périmé.
+- [ ] **Soutien — modérée.** À 390 px, le repli de l’index ramenait sa hauteur de 924 à 184 px. Conserver la recherche et le raccourci. La recherche sans accents mène à la section Confidentialité. Les liens de contribution et de commandite et le dépliage sans JavaScript restent accessibles.
+- [ ] **Mes préférences — modérée.** La densité et la réduction des animations précèdent les six palettes. Le Royaume reste en bas de liste. Le suivi du système nomme maintenant la palette restaurée à la désactivation. Le scénario retrouve Le Royaume et atteint la densité à 200 % de taille de texte.
+- [ ] **Vue d’ensemble — modérée.** La liste des six destinations repousse les voyants sur téléphone. Elle reste repliée à l’arrivée. La commande de retour ferme la vue et remet le focus sur l’état des parcours. La Console indique le total des actions. Les compteurs disparaissent si la source est incomplète.
 
 ## Tests et preuves minimales
 - Au HEAD, identifier scripts et fixtures existantes. Les points d'appui de l'audit sont `tests/admin-campaigns-store.test.mjs`, `tests/playwright/admin-campaigns.spec.ts`, `admin-attention.spec.ts`, `admin-pilotage.spec.ts`, `admin-engine-room.spec.ts`, `admin-access-ui.spec.ts`, `admin-premium-light.spec.ts`, `admin-dashboard-layout.spec.ts` (dossier tests/playwright). Vérifier aussi tests d'assistant et couverture sponsorship, public journeys et identity si pile adaptée. Ne pas supposer que ces suites sont exécutées ou complètes.

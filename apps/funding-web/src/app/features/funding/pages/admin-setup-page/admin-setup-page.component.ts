@@ -158,6 +158,12 @@ class AdminSetupWorkspaceComponent implements OnInit {
       failed: this.systems.failed()
     })
   );
+  readonly recommendedService = computed(() => {
+    const { key, section } = this.recommendation();
+    return key === 'service'
+      ? this.systems.data()?.systems.find((system) => system.id === section)?.id
+      : undefined;
+  });
   readonly checklist = computed(() => projectChecklist(this.setup()));
   readonly checklistCount = computed(
     () => this.checklist().filter((item) => item.ready).length
@@ -357,6 +363,14 @@ class AdminSetupWorkspaceComponent implements OnInit {
           ? 'smooth'
           : 'instant'
     });
+  }
+
+  focusObservation(id: CockpitSystem['id']): void {
+    if (!this.browser || this.destroyed || this.recommendedService() !== id)
+      return;
+    const card = document.getElementById('setup-observation-' + id);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: 'center', behavior: 'instant' });
   }
 
   inspectSystem(id: CockpitSystem['id']): void {

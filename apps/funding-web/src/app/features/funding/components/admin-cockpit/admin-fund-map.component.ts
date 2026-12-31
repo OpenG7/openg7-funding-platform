@@ -6,6 +6,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  output,
   signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -49,6 +50,7 @@ const locations = sites.flatMap((site) => {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminFundMapComponent {
+  readonly returnToJourneys = output<void>();
   private readonly admin = inject(FundingAdminService);
   private readonly injector = inject(Injector);
   readonly map = signal(

@@ -139,6 +139,13 @@ for (const theme of [
           .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
           .analyze();
         expect(scan.violations).toEqual([]);
+        if (width === 390) {
+          await control(page, 'return').press('Enter');
+          await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+          const title = page.locator('#platform-journeys-title');
+          await expect(title).toBeFocused();
+          await expect(title).toBeInViewport({ ratio: 1 });
+        }
       }
       await control(page, 'list').press('Enter');
       expect(await sites(page)).toEqual(list);
@@ -194,12 +201,23 @@ test('English keyboard navigation, bounded zoom and fallback without artwork or 
   expect(writes).toEqual([]);
 });
 
-for (const width of [390, 1536]) {
+for (const [language, width] of [
+  ['fr-CA', 390],
+  ['fr-CA', 1536],
+  ['en', 390],
+  ['en', 1536]
+] as const) {
   test(
-    'appearance persists reduced motion and the manual palette at ' + width,
+    'appearance persists reduced motion and the manual palette in ' +
+      language +
+      ' at ' +
+      width,
     async ({ page }, info) => {
-      const { writes } = await premiumFixtures(page, 'fr-CA');
-      await page.setViewportSize({ width, height: width === 390 ? 910 : 1030 });
+      const { writes } = await premiumFixtures(page, language);
+      await page.setViewportSize({
+        width,
+        height: width === 390 ? 910 : 1030
+      });
       await page.emulateMedia({
         reducedMotion: 'no-preference',
         colorScheme: 'light'
@@ -240,10 +258,19 @@ for (const width of [390, 1536]) {
       await captureAdminDesign(page, info, 'palettes-' + width);
       const system = page.locator('[data-og7="pilot-theme-system"]');
       await system.check();
+      const hint = page.locator('[data-og7="pilot-theme-restore"]');
+      await expect(hint).toContainText(
+        language === 'en' ? 'The Kingdom' : 'Le Royaume'
+      );
+      await hint.evaluate((el) =>
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      );
+      await captureAdminDesign(page, info, 'restore-' + width);
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'mineral');
       await page.emulateMedia({ colorScheme: 'dark' });
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'night');
       await system.uncheck();
+      await expect(hint).toHaveCount(0);
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
       await root.evaluate((el) => (el.style.fontSize = '200%'));
       const compact = page.locator('[data-og7="pilot-density-compact"]');
@@ -279,6 +306,12 @@ for (const width of [390, 1536]) {
       await expect(control(page, 'toggle')).toHaveAttribute(
         'aria-expanded',
         'true'
+      );
+      await control(page, 'return').press('Enter');
+      await expect(page.locator('#platform-journeys-title')).toBeFocused();
+      await expect(control(page, 'toggle')).toHaveAttribute(
+        'aria-expanded',
+        'false'
       );
       expect(writes).toEqual([]);
     }

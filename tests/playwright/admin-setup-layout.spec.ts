@@ -128,6 +128,13 @@ for (const language of ['fr-CA', 'en'] as const)
           : 'Les contrôles OIDC ne valident ni la connexion du client ni le MFA'
       );
       await captureAdminDesign(page, testInfo, `configuration-${width}`);
+      const shortcut = page.locator('[data-og7="setup-observation-shortcut"]');
+      await expect(shortcut).toHaveAttribute('data-og7-id', 'email');
+      await expect(shortcut).toContainText(
+        language === 'en' ? 'Email' : 'Courriels'
+      );
+      await expect(shortcut).toBeInViewport({ ratio: 1 });
+      await expect(shortcut).not.toContainText('admin.');
       if (width === 1536) {
         await expect(page.locator('#setup-readiness > header')).toBeInViewport({
           ratio: 1
@@ -142,6 +149,14 @@ for (const language of ['fr-CA', 'en'] as const)
           true
         );
       }
+      await shortcut.press('Enter');
+      await expect(card(page, 'email')).toBeFocused();
+      await expect(card(page, 'email')).toHaveAttribute(
+        'data-state',
+        'degraded'
+      );
+      await expect(card(page, 'email')).toBeInViewport();
+      await captureAdminDesign(page, testInfo, `diagnostic-${width}`);
       const guide = root(page).getByRole('button', {
         name: 'Guide',
         exact: true
@@ -484,6 +499,9 @@ test('identity freshness expires independently and its recommendation opens the 
   await expect(recommendation(page)).toHaveAttribute('data-tone', 'success');
   await page.clock.runFor(31_000);
   await expect(card(page, 'identity')).toHaveAttribute('data-state', 'unknown');
+  await expect(
+    page.locator('[data-og7="setup-observation-shortcut"]')
+  ).toHaveCount(0);
   await expect(card(page, 'identity')).toContainText('Observation périmée');
   await expect(card(page, 'database')).toHaveAttribute(
     'data-state',
@@ -592,6 +610,9 @@ test('a failed service refresh stays unconfirmed throughout a pending retry, the
     })
     .click();
   await expect(card(page, 'database')).toHaveAttribute('data-state', 'unknown');
+  await expect(
+    page.locator('[data-og7="setup-observation-shortcut"]')
+  ).toHaveCount(0);
   await expect(
     page.getByRole('textbox', { name: 'Courriel de test', exact: true })
   ).toBeVisible();

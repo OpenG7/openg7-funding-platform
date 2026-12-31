@@ -97,7 +97,22 @@
         }
       </dl>
     }
-    <div class="filters">
+    <button
+      type="button"
+      class="admin-button filter-toggle"
+      data-og7="attention-filters-toggle"
+      aria-controls="attention-filters"
+      [attr.aria-expanded]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+    >
+      <openg7-admin-icon name="filter" />
+      {{ 'admin.attention.filters' | translate }}
+      @if (activeFilters()) {
+        <span class="count">{{ activeFilters() }}</span>
+      }
+      <span aria-hidden="true">{{ filtersOpen() ? '−' : '+' }}</span>
+    </button>
+    <div id="attention-filters" class="filters">
       <label [class.selected-type]="!!query().type"
         >{{ 'admin.attention.type' | translate
         }}<select

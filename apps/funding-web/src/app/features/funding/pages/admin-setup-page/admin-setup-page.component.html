@@ -8,7 +8,24 @@
   >
     <div>
       <h1>{{ 'admin.setup.title' | translate }}</h1>
-      <p class="subtitle">{{ 'admin.setup.subtitle' | translate }}</p>
+      @if (recommendedService(); as service) {
+        <button
+          class="admin-button service-shortcut"
+          type="button"
+          data-og7="setup-observation-shortcut"
+          [attr.data-og7-id]="service"
+          (click)="focusObservation(service)"
+        >
+          <openg7-admin-icon name="warning" />
+          {{
+            'admin.setup.reviewObservation'
+              | translate
+                : { service: ('admin.cockpit.system.' + service | translate) }
+          }}
+        </button>
+      } @else {
+        <p class="subtitle">{{ 'admin.setup.subtitle' | translate }}</p>
+      }
     </div>
     <div class="topbar-actions">
       <button
