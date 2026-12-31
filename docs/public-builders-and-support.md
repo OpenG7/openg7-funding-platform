@@ -30,8 +30,14 @@ le suivi de commandite et le contact déjà utilisé par les courriels du projet
 (`contact@openg7.org`). La récupération par courriel se déplie directement sous
 la recherche, via « Je ne connais pas ma référence ». Les formulaires partagent
 la même présentation sombre; le composant de récupération commanditaire conserve
-sa présentation habituelle sur les autres pages. Les liens internes conservent
-la langue et le focus.
+sa présentation habituelle sur les autres pages.
+
+Sur `/support` et `/en/support`, les liens directs et le changement de langue
+reprennent la section demandée. Le clavier arrive dans le champ de référence
+pour `#contribution-help`, sur le titre pour `#sponsorship-help`, `#resources`
+et `#technical-participation`, et sur la carte pour `#contact-help`.
+Ouvrir un raccourci dans un autre onglet laisse le focus dans l’onglet de départ.
+Un lien ne lance aucune recherche et n’envoie aucun courriel.
 
 Une FAQ propose les étapes suivantes pour un paiement en attente, un courriel
 non reçu, une facture de commandite et une demande de remboursement. Les quatre
