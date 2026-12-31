@@ -1,5 +1,39 @@
 {
   "admin": {
+    "personal": {
+      "profile": "Mon profil",
+      "preferences": "Mes préférences",
+      "security": "Sécurité de mon compte",
+      "help": "Aide et documentation",
+      "about": "À propos de l’application",
+      "hints": {
+        "preferences": "Langue, apparence et densité",
+        "security": "Session et options de connexion",
+        "help": "Guide et ressources publiques",
+        "about": "Mission et version Web"
+      },
+      "token": "Session par jeton",
+      "unnamed": "Aucun profil nominatif associé.",
+      "language": "Langue de l’administration",
+      "languages": {
+        "fr-CA": "Français",
+        "en": "English"
+      },
+      "motion": "Les animations suivent les préférences de mouvement de votre appareil.",
+      "reduced": "La réduction des animations est activée sur votre appareil.",
+      "session": "Session en cours",
+      "expires": "Expiration prévue le",
+      "noExpiry": "Échéance non disponible pour ce profil.",
+      "credentials": "Mot de passe et authentification multifacteur",
+      "provider": "Pour gérer votre mot de passe ou vos facteurs de connexion, utilisez le service d’identité de votre organisation.",
+      "noProvider": "Une session par jeton ne permet pas de gérer un compte nominatif.",
+      "mfaUnknown": "L’état de l’authentification multifacteur n’est pas fourni à cette page.",
+      "guide": "Ouvrir le guide administratif",
+      "guideDetail": "Explorer les parcours depuis la page en cours.",
+      "product": "OpenG7 Funding",
+      "version": "Version du logiciel Web {{version}}",
+      "mission": "OpenG7 Funding permet de contribuer au Fonds des bâtisseurs, de suivre les engagements de commandite et de consulter les données financières publiées."
+    },
     "registers": {
       "filterBy": "Filtrer par {{label}}",
       "emailScope": "Ensemble de la file",

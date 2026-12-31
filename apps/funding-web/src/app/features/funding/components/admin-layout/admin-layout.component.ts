@@ -81,6 +81,8 @@ import {
       data-og7="admin-layout"
     >
       <openg7-admin-nav
+        [guideAvailable]="guidance.guidance.available()"
+        (guideRequested)="guidance.openDiscovery()"
         [pilotageCounts]="pilotageCounts()"
         id="admin-sidebar"
         [collapsible]="true"

@@ -32,20 +32,27 @@
           class="primary"
           [routerLink]="supportPath()"
           fragment="contribution-help"
-          (click)="focusHelp('reference-lookup-input')"
+          (click)="focusSection('contribution-help')"
           >{{ 'funding.supportPage.help.contribution' | translate }}</a
         >
         <a
           [routerLink]="supportPath()"
           fragment="sponsorship-help"
-          (click)="focusHelp('sponsorship-help-title')"
+          (click)="focusSection('sponsorship-help')"
           >{{ 'funding.supportPage.help.sponsorship' | translate }}</a
         >
         <a
           [routerLink]="supportPath()"
           fragment="contact-help"
-          (click)="focusHelp('contact-help')"
+          (click)="focusSection('contact-help')"
           >{{ 'funding.supportPage.help.contact' | translate }}</a
+        >
+        <a
+          data-og7="support-resources-shortcut"
+          [routerLink]="supportPath()"
+          fragment="resources"
+          (click)="focusHelp('resources-title')"
+          >{{ 'funding.resources.title' | translate }}</a
         >
       </nav>
     </div>
@@ -373,6 +380,17 @@
   </section>
 
   <section
+    class="support-section"
+    id="resources"
+    aria-labelledby="resources-title"
+  >
+    <h2 id="resources-title" tabindex="-1">
+      {{ 'funding.resources.title' | translate }}
+    </h2>
+    <openg7-funding-resource-index (supportRequested)="focusSection($event)" />
+  </section>
+
+  <section
     id="technical-participation"
     class="support-section support-technical"
     aria-labelledby="technical-title"
@@ -445,6 +463,12 @@
       >OpenG7</a
     >
     <nav [attr.aria-label]="'funding.supportPage.footer.linksAria' | translate">
+      <a
+        [routerLink]="supportPath()"
+        fragment="resources"
+        (click)="focusHelp('resources-title')"
+        >{{ 'funding.resources.title' | translate }}</a
+      >
       <a [routerLink]="aboutPath()">{{ 'funding.nav.about' | translate }}</a>
       <a [routerLink]="ecosystemPath()">{{
         'funding.ecosystemPage.footer.documentation' | translate

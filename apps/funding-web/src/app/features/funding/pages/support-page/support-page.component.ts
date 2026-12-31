@@ -16,6 +16,10 @@ import {
 } from '@openg7/funding-core';
 
 import { FundingHeaderComponent } from '../../components/funding-header/funding-header.component.js';
+import {
+  FundingResourceIndexComponent,
+  type SupportSection
+} from '../../components/funding-resource-index/funding-resource-index.component.js';
 import { SponsorshipAccessRecoveryComponent } from '../../components/sponsorship-followup/sponsorship-access-recovery.component.js';
 import { FundingService } from '../../services/funding.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -24,6 +28,12 @@ import { FundingSeoService } from '../../services/funding-seo.service.js';
 type ReferenceLookupState =
   'idle' | 'submitting' | 'found' | 'not_found' | 'error';
 type ReferenceRecoveryState = 'idle' | 'submitting' | 'sent' | 'error';
+
+const helpTargets: Record<SupportSection, string> = {
+  'contribution-help': 'reference-lookup-input',
+  'sponsorship-help': 'sponsorship-help-title',
+  'contact-help': 'contact-help'
+};
 
 /** Routed help page: contributor lookup, private recovery, contact and technical entry points. */
 @Component({
@@ -34,6 +44,7 @@ type ReferenceRecoveryState = 'idle' | 'submitting' | 'sent' | 'error';
     RouterLink,
     TranslatePipe,
     FundingHeaderComponent,
+    FundingResourceIndexComponent,
     SponsorshipAccessRecoveryComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +83,9 @@ export class SupportPageComponent {
   readonly policyPath = computed(() =>
     this.i18n.localizedPath('/politique-utilisation-remboursement')
   );
+  focusSection(section: SupportSection): void {
+    this.focusHelp(helpTargets[section]);
+  }
   focusHelp(id: string): void {
     const target = this.document.getElementById(id);
     if (target && !target.matches('input'))

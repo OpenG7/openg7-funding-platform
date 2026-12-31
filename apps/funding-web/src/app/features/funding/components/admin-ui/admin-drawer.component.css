@@ -189,6 +189,25 @@ dialog[data-og7-appearance='default'] .with-icon openg7-admin-icon {
   color: var(--admin-accent);
   background: var(--admin-selected);
 }
+/* The fixed header must leave room for the scrollable content at large text sizes. */
+dialog.fixed-footer[data-og7-appearance='default']:has(
+    > header > h2.with-icon
+  ) {
+  container: drawer / inline-size;
+}
+@container drawer (max-width: 16rem) {
+  dialog.fixed-footer > header {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+  h2.with-icon {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  h2.with-icon openg7-admin-icon {
+    display: none;
+  }
+}
 .industrial .with-icon openg7-admin-icon {
   padding: 0.3rem;
   width: 2.8rem;

@@ -9,6 +9,7 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
   viewChild
 } from '@angular/core';
@@ -25,6 +26,7 @@ import { AdminGlobalSearchComponent } from '../admin-search/admin-global-search.
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
 import { AdminCitadelComponent } from './admin-citadel.component.js';
+import { AdminPersonalSpaceComponent } from './admin-personal-space.component.js';
 import {
   adminNavigation,
   governanceDestinations,
@@ -37,6 +39,7 @@ import {
   standalone: true,
   imports: [
     AdminCitadelComponent,
+    AdminPersonalSpaceComponent,
     RouterLink,
     TranslatePipe,
     AdminIconComponent,
@@ -173,15 +176,39 @@ import {
           }
         </nav>
         <footer>
-          @if (admin.identity(); as identity) {
-            <p>
-              {{ identity.displayName }} ·
-              {{ 'admin.access.roles.' + identity.role | translate }}
-            </p>
-            @if (identity.role === 'reader') {
-              <p role="status">{{ 'admin.access.readOnly' | translate }}</p>
-            }
+          <button
+            class="personal-trigger"
+            #profileButton
+            type="button"
+            data-og7="profile-open"
+            aria-haspopup="dialog"
+            (click)="openPersonal('profile', profileButton)"
+          >
+            <openg7-admin-icon name="person" />
+            <span
+              ><strong>{{ 'admin.personal.profile' | translate }}</strong>
+              @if (admin.identity(); as identity) {
+                <small>
+                  {{ identity.displayName }} ·
+                  {{ 'admin.access.roles.' + identity.role | translate }}
+                </small>
+              }
+            </span>
+          </button>
+          @if (admin.identity()?.role === 'reader') {
+            <p role="status">{{ 'admin.access.readOnly' | translate }}</p>
           }
+          <button
+            #helpButton
+            type="button"
+            data-og7="help-open"
+            aria-haspopup="dialog"
+            (click)="openPersonal('help', helpButton)"
+          >
+            <openg7-admin-icon name="info" />{{
+              'admin.personal.help' | translate
+            }}
+          </button>
           @if (logoutFailed()) {
             <p role="alert">{{ 'admin.access.logoutFailed' | translate }}</p>
           }
@@ -189,7 +216,11 @@ import {
             <openg7-admin-icon name="mountain" />
             <p>{{ 'admin.nav.motto' | translate }}</p>
           </div>
-          <button type="button" (click)="clearSession()">
+          <button
+            type="button"
+            [disabled]="signingOut()"
+            (click)="clearSession()"
+          >
             <openg7-admin-icon name="logout" />{{
               'admin.nav.signOut' | translate
             }}
@@ -202,6 +233,21 @@ import {
         </footer>
       </div>
     </aside>
+    @if (personal(); as space) {
+      @if (space.key === admin.identityKey()) {
+        <openg7-admin-personal-space
+          [start]="space.start"
+          [guideAvailable]="guideAvailable()"
+          [signingOut]="signingOut()"
+          [logoutFailed]="logoutFailed()"
+          (closed)="closePersonal(space.trigger)"
+          (signOut)="clearSession()"
+          (openGuide)="
+            personal.set(null); closeMenu(toggle); guideRequested.emit()
+          "
+        />
+      }
+    }
     @if (
       citadelSession() !== null && citadelSession() === admin.identityKey()
     ) {
@@ -223,6 +269,26 @@ export class AdminNavComponent implements OnInit {
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
   readonly logoutFailed = signal(false);
+  readonly signingOut = signal(false);
+  readonly guideAvailable = input(false);
+  readonly guideRequested = output<void>();
+  readonly personal = signal<{
+    start: 'profile' | 'help';
+    key: string;
+    trigger: HTMLButtonElement;
+  } | null>(null);
+
+  openPersonal(start: 'profile' | 'help', trigger: HTMLButtonElement): void {
+    if (!this.admin.hasValidAdminSession()) {
+      void this.router.navigateByUrl('/admin/login');
+      return;
+    }
+    this.personal.set({ start, key: this.admin.identityKey(), trigger });
+  }
+  closePersonal(trigger: HTMLButtonElement): void {
+    this.personal.set(null);
+    afterNextRender(() => trigger.focus(), { injector: this.injector });
+  }
   private readonly router = inject(Router);
   private readonly queryParams = toSignal(inject(ActivatedRoute).queryParamMap);
   readonly queueReturn = computed(() => {
@@ -340,11 +406,16 @@ export class AdminNavComponent implements OnInit {
   }
 
   async clearSession(): Promise<void> {
+    if (this.signingOut()) return;
+    this.signingOut.set(true);
+    this.logoutFailed.set(false);
     try {
       await this.admin.signOut();
       await this.router.navigateByUrl('/admin/login');
     } catch {
       this.logoutFailed.set(true);
+    } finally {
+      this.signingOut.set(false);
     }
   }
 }

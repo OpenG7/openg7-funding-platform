@@ -47,7 +47,7 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 
 ## Lot 8 — Revue finale de la charge cognitive
 
-Constats des lots 4 et 5, le 30 décembre 2026. Les niveaux indiquent le risque observé
+Constats des lots 4 à 6, le 30 décembre 2026. Les niveaux indiquent le risque observé
 avant les ajustements. Compléter cette liste au fil des lots puis reprendre chaque
 parcours sur téléphone et ordinateur, en français et en anglais, après le lot 7.
 
@@ -57,6 +57,8 @@ parcours sur téléphone et ordinateur, en français et en anglais, après le lo
 - [ ] **Décider — modérée.** Le mot « Approuver » se coupait sur téléphone. Vérifier la lisibilité des commandes et la portée de la confirmation sur un dossier avec plusieurs photos.
 - [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot sous le premier écran. Vérifier qu’on repère le prochain lot et qu’on distingue la file active du registre partiel des lots publiés ou annulés.
 - [ ] **Configuration et état du système — élevée (lot 5).** À 390 px, deux boutons « Guide » et six raccourcis précédaient le premier diagnostic. Le guide général est désormais dans « Outils » sur mobile. Vérifier qu’on trouve rapidement le contrôle en cause et qu’on distingue un service configuré d’un service vérifié.
+- [ ] **Soutien — modérée (lot 6).** À 390 px, l’index complet ajoutait 924 px de défilement entre la FAQ et la participation technique. La section repliée en occupe 184. Vérifier que le raccourci vers les ressources aide à retrouver une politique sans ralentir la recherche d’une contribution ou d’une commandite.
+- [ ] **Mes préférences — modérée (lot 6).** À 390 × 930 px, le réglage de densité se trouve sous les trois aperçus et le choix du thème système. Vérifier au lot 7 qu’on le repère facilement avec six palettes, y compris avec un zoom de 200 %.
 
 Pour chaque point, noter la difficulté restante, la décision retenue et le résultat de la vérification avant de le cocher.
 
