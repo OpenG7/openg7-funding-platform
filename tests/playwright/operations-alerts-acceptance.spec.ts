@@ -103,9 +103,8 @@ test('operations alert: signed delivery, refusal, lost response, restart, recurr
     await expect(page).toHaveURL(adminUrl);
     await expect(page.locator('[data-og7="attention-panel"]')).toBeVisible();
 
-    await page
-      .locator('[data-og7="attention-type"]')
-      .selectOption('stripe_event_failed');
+    const type = page.locator('[data-og7="attention-type"]');
+    await type.selectOption('stripe_event_failed');
     const stripe = page.locator(
       `[data-og7="attention-items"] [data-og7-id="stripe_event_failed:${failedId}"]`
     );
@@ -131,15 +130,15 @@ test('operations alert: signed delivery, refusal, lost response, restart, recurr
       .click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(adminUrl);
-    await page
-      .locator('[data-og7="attention-type"]')
-      .selectOption('stripe_event_stalled');
+    const filters = page.locator('[data-og7="attention-filters-toggle"]');
+    await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    await filters.press('Enter');
+    await expect(filters).toHaveAttribute('aria-expanded', 'true');
+    await type.selectOption('stripe_event_stalled');
     await expect(
       page.locator(`[data-og7-id="stripe_event_stalled:${stalledId}"]`)
     ).toBeVisible();
-    await page
-      .locator('[data-og7="attention-type"]')
-      .selectOption('email_delivery_failed');
+    await type.selectOption('email_delivery_failed');
     const email = page
       .locator('[data-og7="attention-items"] li')
       .filter({ hasText: emailId });
