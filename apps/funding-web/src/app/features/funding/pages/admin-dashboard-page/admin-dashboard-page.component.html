@@ -13,6 +13,18 @@
       <div class="page-actions">
         <button
           class="admin-button"
+          type="button"
+          data-og7="fund-map-toggle"
+          [attr.aria-expanded]="mapOpen()"
+          [attr.aria-controls]="mapOpen() ? 'fund-map' : null"
+          (click)="mapOpen.set(!mapOpen())"
+        >
+          <openg7-admin-icon name="mountain" />{{
+            'admin.fundMap.title' | translate
+          }}
+        </button>
+        <button
+          class="admin-button"
           data-og7="dashboard-refresh"
           type="button"
           (click)="loadDashboard()"
@@ -33,6 +45,19 @@
       </div>
     </header>
 
+    @if (mapOpen()) {
+      <div id="fund-map">
+        @defer (on immediate) {
+          <openg7-admin-fund-map />
+        } @loading (after 200ms) {
+          <p role="status">{{ 'admin.fundMap.loading' | translate }}</p>
+        } @error {
+          <p class="notice notice-error" role="alert">
+            {{ 'admin.fundMap.error' | translate }}
+          </p>
+        }
+      </div>
+    }
     <openg7-admin-platform-journeys [refreshKey]="attentionRefresh()" />
 
     @if (state() === 'loading') {

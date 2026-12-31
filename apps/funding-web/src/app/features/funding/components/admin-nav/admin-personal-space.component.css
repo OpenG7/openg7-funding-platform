@@ -133,14 +133,3 @@ button:focus-visible {
   background: var(--admin-selected);
   border-color: var(--admin-accent);
 }
-.reduced {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .normal {
-    display: none;
-  }
-  .reduced {
-    display: inline;
-  }
-}

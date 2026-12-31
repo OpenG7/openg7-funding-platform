@@ -89,7 +89,7 @@ for (const [language, width, role] of [
         await expect(current.locator('input, a')).toHaveCount(0);
       }
       if (id === 'preferences') {
-        await expect(current.getByRole('radio')).toHaveCount(5);
+        await expect(current.getByRole('radio')).toHaveCount(8);
         await expect(
           current.locator('[data-og7="personal-reduced-motion"]')
         ).toBeVisible();
@@ -276,6 +276,10 @@ test('failed logout keeps the current profile until a confirmed sign out', async
     hardware: 'native'
   });
   let attempts = 0;
+  // The login page checks the cookie again. Only the successful retry ends the session.
+  await page.route('**/api/admin/auth/current', (route) =>
+    attempts < 2 ? route.fallback() : route.fulfill({ status: 401, json: {} })
+  );
   await page.route('**/api/admin/auth/logout', (route) =>
     route.fulfill({ status: ++attempts === 1 ? 503 : 204 })
   );
@@ -286,8 +290,16 @@ test('failed logout keeps the current profile until a confirmed sign out', async
   await exit.click();
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(panel(page)).toContainText('Synthetic controller');
+  expect(attempts).toBe(1);
+  const signedOut = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/admin/auth/current' &&
+      response.status() === 401
+  );
   await exit.click();
+  await signedOut;
   await expect(page).toHaveURL(/\/admin\/login/);
+  await expect(page.locator('[data-og7="identity-sign-in"]')).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   expect(attempts).toBe(2);
 });

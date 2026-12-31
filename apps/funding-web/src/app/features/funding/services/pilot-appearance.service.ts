@@ -8,11 +8,20 @@ import {
   signal
 } from '@angular/core';
 
-export type PilotTheme = 'night' | 'mineral' | 'graphite';
+export const pilotThemes = [
+  'night',
+  'mineral',
+  'graphite',
+  'builders',
+  'samara',
+  'kingdom'
+] as const;
+export type PilotTheme = (typeof pilotThemes)[number];
 export interface PilotAppearance {
   theme: PilotTheme;
   system: boolean;
   density: 'comfortable' | 'compact';
+  reduceMotion: boolean;
 }
 
 /** Shared local admin palette and pilotage density; no dossier or API state. */
@@ -24,7 +33,8 @@ export class PilotAppearanceService {
   readonly settings = signal<PilotAppearance>({
     theme: 'mineral',
     system: false,
-    density: 'comfortable'
+    density: 'comfortable',
+    reduceMotion: false
   });
   readonly storageUnavailable = signal(false);
   private readonly dark = signal(true);
@@ -81,17 +91,17 @@ export class PilotAppearanceService {
     try {
       const value = JSON.parse(raw || '{}');
       this.settings.set({
-        theme: ['night', 'mineral', 'graphite'].includes(value?.theme)
-          ? value.theme
-          : 'mineral',
+        theme: pilotThemes.includes(value?.theme) ? value.theme : 'mineral',
         system: value?.system === true,
-        density: value?.density === 'compact' ? 'compact' : 'comfortable'
+        density: value?.density === 'compact' ? 'compact' : 'comfortable',
+        reduceMotion: value?.reduceMotion === true
       });
     } catch {
       this.settings.set({
         theme: 'mineral',
         system: false,
-        density: 'comfortable'
+        density: 'comfortable',
+        reduceMotion: false
       });
     }
   }
@@ -99,5 +109,9 @@ export class PilotAppearanceService {
     this.document.documentElement.dataset['og7PilotTheme'] = this.resolved();
     this.document.documentElement.dataset['og7PilotDensity'] =
       this.settings().density;
+    this.document.documentElement.toggleAttribute(
+      'data-og7-reduce-motion',
+      this.settings().reduceMotion
+    );
   }
 }

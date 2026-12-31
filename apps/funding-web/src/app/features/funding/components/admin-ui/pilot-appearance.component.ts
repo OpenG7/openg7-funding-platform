@@ -6,9 +6,10 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
-import type {
-  PilotAppearance,
-  PilotTheme
+import {
+  pilotThemes,
+  type PilotAppearance,
+  type PilotTheme
 } from '../../services/pilot-appearance.service.js';
 
 /** Shared by the administration header and the control desk. The parent owns persistence. */
@@ -20,7 +21,64 @@ import type {
   template: `
     <p class="intro">{{ 'admin.appearance.intro' | translate }}</p>
     <fieldset>
+      <legend>{{ 'admin.appearance.density' | translate }}</legend>
+      <div class="densities">
+        @for (density of densities; track density) {
+          <label [class.selected]="settings().density === density">
+            <input
+              type="radio"
+              name="pilot-density"
+              [checked]="settings().density === density"
+              (change)="changed.emit({ density })"
+              [attr.data-og7]="'pilot-density-' + density"
+            />
+            <span
+              ><strong>{{ 'admin.appearance.' + density | translate }}</strong
+              ><small>{{
+                'admin.appearance.' + density + 'Hint' | translate
+              }}</small></span
+            >
+          </label>
+        }
+      </div>
+    </fieldset>
+    <label class="system">
+      <input
+        type="checkbox"
+        [checked]="settings().reduceMotion"
+        #motion
+        (change)="changed.emit({ reduceMotion: motion.checked })"
+        data-og7="pilot-reduce-motion"
+      />
+      <span
+        ><strong>{{ 'admin.appearance.reduceMotion' | translate }}</strong>
+        <small class="motion-default">{{
+          'admin.personal.motion' | translate
+        }}</small>
+        <small class="motion-system" data-og7="personal-reduced-motion">{{
+          'admin.personal.reduced' | translate
+        }}</small></span
+      >
+    </label>
+    <fieldset>
       <legend>{{ 'admin.appearance.palette' | translate }}</legend>
+      <label class="system">
+        <input
+          type="checkbox"
+          [checked]="settings().system"
+          #system
+          (change)="changed.emit({ system: system.checked })"
+          data-og7="pilot-theme-system"
+        />
+        <span
+          ><strong>{{ 'admin.appearance.system' | translate }}</strong
+          ><small>{{ 'admin.appearance.systemHint' | translate }}</small></span
+        >
+      </label>
+      <p class="current" role="status">
+        {{ 'admin.appearance.current' | translate }}
+        {{ 'admin.appearance.themes.' + resolved() | translate }}
+      </p>
       <div class="themes">
         @for (theme of themes; track theme) {
           <label
@@ -75,45 +133,6 @@ import type {
           </label>
         }
       </div>
-      <label class="system">
-        <input
-          type="checkbox"
-          [checked]="settings().system"
-          #system
-          (change)="changed.emit({ system: system.checked })"
-          data-og7="pilot-theme-system"
-        />
-        <span
-          ><strong>{{ 'admin.appearance.system' | translate }}</strong
-          ><small>{{ 'admin.appearance.systemHint' | translate }}</small></span
-        >
-      </label>
-      <p class="current" role="status">
-        {{ 'admin.appearance.current' | translate }}
-        {{ 'admin.appearance.themes.' + resolved() | translate }}
-      </p>
-    </fieldset>
-    <fieldset>
-      <legend>{{ 'admin.appearance.density' | translate }}</legend>
-      <div class="densities">
-        @for (density of densities; track density) {
-          <label [class.selected]="settings().density === density">
-            <input
-              type="radio"
-              name="pilot-density"
-              [checked]="settings().density === density"
-              (change)="changed.emit({ density })"
-              [attr.data-og7]="'pilot-density-' + density"
-            />
-            <span
-              ><strong>{{ 'admin.appearance.' + density | translate }}</strong
-              ><small>{{
-                'admin.appearance.' + density + 'Hint' | translate
-              }}</small></span
-            >
-          </label>
-        }
-      </div>
     </fieldset>
     <p class="note" [attr.role]="storageUnavailable() ? 'status' : null">
       {{
@@ -131,6 +150,6 @@ export class PilotAppearanceComponent {
   readonly resolved = input.required<PilotTheme>();
   readonly storageUnavailable = input(false);
   readonly changed = output<Partial<PilotAppearance>>();
-  readonly themes = ['night', 'mineral', 'graphite'] as const;
+  readonly themes = pilotThemes;
   readonly densities = ['comfortable', 'compact'] as const;
 }

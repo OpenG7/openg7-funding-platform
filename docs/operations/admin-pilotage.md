@@ -198,6 +198,21 @@ le [runbook éditorial](editorial-programme.md).
 La Vue d’ensemble conserve indicateurs, aperçu de quatre tâches du jour, activité récente
 et santé globale. Les diagnostics systèmes et Stripe se déplient à la demande;
 le dossier individuel et sa préparation restent dans leurs écrans propriétaires.
+
+**Carte du Fonds** se déplie dans la Vue d’ensemble. La carte et la liste
+partagent six liens du menu et le même ordre de tabulation. Sous 66 rem, la
+liste s’ouvre en premier. Le navigateur ne demande l’illustration de l’archipel
+qu’en vue carte. Utiliser les boutons pour régler le zoom de 100 à 200 %,
+le pourcentage pour revenir au départ, les flèches dans la carte pour se
+déplacer et Tab pour passer d’un lieu à l’autre.
+
+Les compteurs reprennent les actions du menu sans autre appel à l’API.
+La Console de décision présente le total de la file. Les autres compteurs
+peuvent se recouper. Ne pas les additionner. Si la file est incomplète ou
+indisponible, les liens restent utilisables et les compteurs sont masqués.
+La carte ne détermine aucun droit de diffusion. Vérifier l’autorisation
+humaine sur la version concernée dans le dossier.
+
 **À traiter** conserve l'ensemble des interventions. Ses liens de revue de
 commandite et de reprise de courriel ouvrent la décision exacte dans le pilotage,
 avec retour à la file filtrée. Les autres liens rejoignent leur écran métier.
@@ -226,7 +241,7 @@ Pour un compte nominatif, ces opérations relèvent du fournisseur d’identité
 La gestion des accès reste dans la [Citadelle](admin-setup.md#citadelle).
 
 **Mes préférences** réutilise le choix de langue et les réglages d’apparence
-décrits ci-dessous. La réduction des animations suit le réglage de l’appareil.
+décrits ci-dessous.
 **À propos de l’application** indique la version du paquet Web. Lors d’un
 changement de version, maintenir la valeur affichée en accord avec
 [`apps/funding-web/package.json`](../../apps/funding-web/package.json).
@@ -250,13 +265,20 @@ le panneau de l’espace de suivi et conserve les commandes de la manette.
 La touche Échap ramène le focus au bouton d’ouverture. La Salle des moteurs
 intelligents garde sa palette immersive et masque ce raccourci.
 
-Les trois aperçus permettent de choisir OpenG7 Premium Light (perle, bleu marine
-et or, par défaut), Nuit OpenG7 ou Graphite. La palette s’applique au cadre et au
+Les six aperçus permettent de choisir OpenG7 Premium Light (par défaut),
+Nuit OpenG7, Graphite, Fonds des Bâtisseurs (`builders`), Princesse Samara
+(`samara`) ou Le Royaume (`kingdom`). La palette s’applique au cadre et au
 contenu des pages qui partagent la présentation admin. Elle est conservée après
 un changement de page ou un rechargement. Les densités Confort et Compact
 s’appliquent uniquement au pilotage.
 **Suivre le thème du système** alterne entre Premium Light et Nuit OpenG7 selon
 la préférence de l'appareil, y compris lorsqu'elle change hors du pilotage.
+Désactiver cette option rétablit la palette manuelle.
+
+**Réduire les animations** se trouve sous la densité, avant les palettes.
+L’option réduit aussi les transitions et les effets du guide et de la Salle
+des moteurs. Si l’appareil demande déjà une réduction, elle reste active
+même quand la case est décochée.
 
 L'identifiant clair enregistré `mineral` est conservé. Les fondations et les
 primitives sont décrites dans le [design system](../development/css-frameworks.md#openg7-premium-light--design-system-v1).

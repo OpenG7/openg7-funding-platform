@@ -1,0 +1,220 @@
+@reference '../../../../../styles/tailwind.css';
+
+:host {
+  display: block;
+  min-width: 0;
+}
+section {
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-card);
+  background: var(--admin-panel);
+  box-shadow: var(--admin-shadow);
+}
+header,
+footer,
+.switch,
+.zoom,
+button,
+a,
+footer span {
+  @apply tw:flex tw:items-center tw:gap-2;
+}
+header,
+footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.switch,
+.zoom {
+  flex-wrap: wrap;
+  background: var(--admin-subtle);
+  border: 1px solid var(--admin-border);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--admin-radius-control);
+}
+button,
+a {
+  background: transparent;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  color: var(--admin-text);
+  border: 1px solid transparent;
+  border-radius: var(--admin-radius-control);
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+  padding: 0.5rem 0.85rem;
+  transition:
+    background-color var(--admin-motion-duration),
+    border-color var(--admin-motion-duration);
+}
+button {
+  justify-content: center;
+}
+.zoom button {
+  padding: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+button:disabled {
+  color: var(--admin-muted);
+  cursor: default;
+}
+button:enabled:hover,
+a:hover {
+  background: var(--admin-hover);
+  border-color: var(--admin-accent);
+}
+button[aria-pressed='true'] {
+  background: var(--admin-primary);
+  color: var(--admin-on-primary);
+  border-color: var(--admin-gold);
+}
+button:focus-visible,
+a:focus-visible,
+nav:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+nav:focus-visible {
+  outline-offset: -4px;
+}
+ol {
+  @apply tw:grid tw:gap-3 tw:m-0 tw:px-4;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  list-style: none;
+}
+li {
+  min-width: 0;
+}
+a {
+  background: var(--admin-subtle);
+  border-color: var(--admin-border);
+  text-decoration: none;
+  height: 100%;
+  gap: 0.625rem;
+}
+a openg7-admin-icon,
+footer openg7-admin-icon {
+  color: var(--admin-accent);
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  background: var(--admin-primary);
+  color: var(--admin-on-primary);
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.5rem;
+  min-width: 1.75rem;
+  text-align: center;
+}
+.landscape {
+  overflow: auto;
+  max-height: 70dvh;
+  scroll-padding: 0.75rem;
+  background: var(--admin-sidebar);
+  isolation: isolate;
+}
+.landscape ol {
+  position: relative;
+  width: calc(max(62rem, 100%) * var(--scale));
+  aspect-ratio: 2.08;
+  padding: 0;
+  display: block;
+  background:
+    linear-gradient(to top, #03172e99, transparent 42%),
+    url('/assets/builders-archipelago.webp') center/100% 100% no-repeat,
+    linear-gradient(145deg, #092a49, #1b525e);
+}
+.landscape ol::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    160deg,
+    var(--admin-accent),
+    transparent 45%,
+    var(--admin-bg)
+  );
+  mix-blend-mode: color;
+  opacity: 0.46;
+}
+.landscape li {
+  position: absolute;
+  transform: translate(-50%, 1.25rem);
+  width: max-content;
+  max-width: 13rem;
+}
+.landscape li::before,
+.landscape li::after {
+  position: absolute;
+  content: '';
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--admin-primary);
+  width: 2px;
+  height: 1.25rem;
+  box-shadow: 0 0 4px #001528;
+}
+.landscape li::after {
+  bottom: calc(100% + 1rem);
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  border: 2px solid #112438;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 12px #03101e;
+}
+.landscape a {
+  border: 1px solid var(--admin-accent);
+  background: var(--admin-panel);
+  box-shadow:
+    0 3px 12px #01091299,
+    0 0 0 2px #061427ad;
+  padding: 0.65rem 0.8rem;
+  transition:
+    box-shadow var(--admin-motion-duration),
+    background-color var(--admin-motion-duration);
+}
+.landscape a:is(:hover, :focus-visible) {
+  color: var(--admin-on-primary);
+  background: var(--admin-primary);
+  border-color: var(--admin-on-primary);
+  box-shadow:
+    0 0 0 2px var(--admin-panel),
+    0 5px 17px #000b;
+}
+.landscape a:is(:hover, :focus-visible) openg7-admin-icon {
+  color: inherit;
+}
+.landscape a:is(:hover, :focus-visible) strong {
+  color: var(--admin-text);
+  background: var(--admin-panel);
+}
+footer {
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sr {
+  @apply tw:sr-only;
+}
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    border: 3px solid Highlight;
+  }
+  .landscape a {
+    border-color: LinkText;
+  }
+}

@@ -23,6 +23,7 @@ import { AdminSandboxService } from '../../services/admin-sandbox.service.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { EngineMotorComponent } from '../admin-ui/engine-motor.component.js';
+import { adminMotionQuery } from '../admin-ui/admin-motion.js';
 import { AdminPublicationChainComponent } from '../admin-sponsors/admin-publication-chain.component.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 import { calendarDestination } from '../admin-sponsors/publication-calendar-cards.js';
@@ -387,7 +388,8 @@ export class EngineCollectivePlansComponent {
   leave(event: AnimationCallbackEvent, id: string) {
     if (
       !this.removed.delete(id) ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
+      adminMotionQuery(event.target.ownerDocument.defaultView)?.matches !==
+        false
     ) {
       event.animationComplete();
       return;

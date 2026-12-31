@@ -20,6 +20,7 @@ import {
   type AdminIconName
 } from '../admin-ui/admin-icon.component.js';
 import type { AdminStatusLightTone } from '../admin-ui/admin-status-light.component.js';
+import { adminMotionQuery } from '../admin-ui/admin-motion.js';
 import type { PreflightConfigurationSection } from '../engine-configuration-ring/engine-configuration-ring.component.js';
 
 import {
@@ -156,9 +157,7 @@ export class EnginePreflightDiagnosticsComponent {
     afterRenderEffect((onCleanup) => {
       const text = this.displayedSummary();
       const panel = this.summaryPanel()?.nativeElement;
-      const reduced = panel?.ownerDocument.defaultView?.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      );
+      const reduced = adminMotionQuery(panel?.ownerDocument.defaultView);
       this.typedSummary.set('');
       if (!text || !panel) return;
       let timer: ReturnType<typeof setInterval> | undefined;
@@ -207,9 +206,7 @@ export class EnginePreflightDiagnosticsComponent {
         typeof pulse.animate !== 'function'
       )
         return;
-      const reduced = pulse.ownerDocument.defaultView?.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      );
+      const reduced = adminMotionQuery(pulse.ownerDocument.defaultView);
       if (!reduced || reduced.matches) return;
       const animation = pulse.animate(
         [

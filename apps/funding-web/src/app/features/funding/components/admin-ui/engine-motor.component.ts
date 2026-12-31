@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 
 import { AdminStatusLightComponent } from './admin-status-light.component.js';
+import { adminMotionQuery } from './admin-motion.js';
 
 @Injectable({ providedIn: 'root' })
 class MotorSvgIds {
@@ -47,9 +48,7 @@ export class EngineMotorComponent {
       const revision = this.selectionRevision();
       const rotor = this.rotor()?.nativeElement;
       if (!revision || !rotor || typeof rotor.animate !== 'function') return;
-      const reduced = rotor.ownerDocument.defaultView?.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      );
+      const reduced = adminMotionQuery(rotor.ownerDocument.defaultView);
       if (!reduced || reduced.matches) return;
       const animation = rotor.animate(
         [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],

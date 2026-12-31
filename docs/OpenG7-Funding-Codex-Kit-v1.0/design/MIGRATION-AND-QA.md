@@ -47,7 +47,7 @@ Base documentaire : f18d82c0130b031968b4ec85ef7576e58fc8d008. Les prescriptions 
 
 ## Lot 8 — Revue finale de la charge cognitive
 
-Constats des lots 4 à 6, le 30 décembre 2026. Les niveaux indiquent le risque observé
+Constats des lots 4 à 7, le 30 décembre 2026. Les niveaux indiquent le risque observé
 avant les ajustements. Compléter cette liste au fil des lots puis reprendre chaque
 parcours sur téléphone et ordinateur, en français et en anglais, après le lot 7.
 
@@ -58,7 +58,8 @@ parcours sur téléphone et ordinateur, en français et en anglais, après le lo
 - [ ] **Publications — modérée.** Les commandes repoussaient le prochain lot sous le premier écran. Vérifier qu’on repère le prochain lot et qu’on distingue la file active du registre partiel des lots publiés ou annulés.
 - [ ] **Configuration et état du système — élevée (lot 5).** À 390 px, deux boutons « Guide » et six raccourcis précédaient le premier diagnostic. Le guide général est désormais dans « Outils » sur mobile. Vérifier qu’on trouve rapidement le contrôle en cause et qu’on distingue un service configuré d’un service vérifié.
 - [ ] **Soutien — modérée (lot 6).** À 390 px, l’index complet ajoutait 924 px de défilement entre la FAQ et la participation technique. La section repliée en occupe 184. Vérifier que le raccourci vers les ressources aide à retrouver une politique sans ralentir la recherche d’une contribution ou d’une commandite.
-- [ ] **Mes préférences — modérée (lot 6).** À 390 × 930 px, le réglage de densité se trouve sous les trois aperçus et le choix du thème système. Vérifier au lot 7 qu’on le repère facilement avec six palettes, y compris avec un zoom de 200 %.
+- [ ] **Mes préférences — modérée (lots 6 et 7).** À 390 px, la densité se trouvait sous trois aperçus. La densité et la réduction des animations sont maintenant visibles avant les six palettes. Les nouvelles palettes restent en bas du panneau. Vérifier qu’on trouve Le Royaume et qu’on comprend comment revenir au choix manuel après avoir suivi le thème du système.
+- [ ] **Vue d’ensemble — modérée (lot 7).** À 390 px, ouvrir la liste des six destinations repousse les voyants sous les liens. La carte reste repliée à l’arrivée. Vérifier qu’on revient facilement aux alertes et qu’on distingue le total de la Console de décision des compteurs par espace.
 
 Pour chaque point, noter la difficulté restante, la décision retenue et le résultat de la vérification avant de le cocher.
 

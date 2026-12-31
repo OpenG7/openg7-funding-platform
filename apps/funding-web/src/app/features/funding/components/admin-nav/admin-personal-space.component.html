@@ -84,12 +84,6 @@
           [storageUnavailable]="appearance.storageUnavailable()"
           (changed)="appearance.update($event)"
         />
-        <p class="note">
-          <span class="normal">{{ 'admin.personal.motion' | translate }}</span>
-          <span class="reduced" data-og7="personal-reduced-motion">{{
-            'admin.personal.reduced' | translate
-          }}</span>
-        </p>
       }
       @case ('security') {
         <div class="panel" data-og7="personal-session">

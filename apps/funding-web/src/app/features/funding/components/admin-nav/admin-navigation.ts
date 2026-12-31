@@ -1,3 +1,5 @@
+import type { AdminWorkQueueResponse } from '@openg7/funding-core';
+
 import type en from '../../../../../assets/i18n/admin-base.en.json';
 import type fr from '../../../../../assets/i18n/admin-base.fr-CA.json';
 import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
@@ -12,7 +14,7 @@ export type NavigationBadge =
 export type NavigationVisibility =
   'session' | 'ownerActions' | 'identifiedOwner';
 
-interface AdminNavigationLink {
+export interface AdminNavigationLink {
   readonly key: NavLabel | 'engineRoom' | 'sponsorsQuality' | 'access';
   readonly url: AdminPath;
   readonly icon: AdminIconName;
@@ -29,6 +31,40 @@ interface AdminNavigationLink {
 interface AdminNavigationGroup {
   readonly key: NavLabel;
   readonly links: readonly AdminNavigationLink[];
+}
+
+export function navigationCount(
+  key: NavigationBadge,
+  counts: AdminWorkQueueResponse['actionCounts'] | null
+): number {
+  if (!counts) return 0;
+  if (key === 'attention')
+    return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
+  if (key === 'sponsors')
+    return (
+      (counts.sponsorship_needs_info ?? 0) +
+      (counts.sponsorship_needs_commitment ?? 0) +
+      (counts.sponsorship_needs_review ?? 0) +
+      (counts.sponsorship_media_review ?? 0) +
+      (counts.sponsorship_needs_fulfilment ?? 0) +
+      (counts.sponsorship_refund_followup ?? 0) +
+      (counts.sponsorship_credit_missing ?? 0) +
+      (counts.sponsorship_timing_review ?? 0)
+    );
+  if (key === 'email') return counts.email_delivery_failed ?? 0;
+  if (key === 'invoices')
+    return (
+      (counts.invoice_missing ?? 0) + (counts.sponsorship_credit_missing ?? 0)
+    );
+  if (key === 'publications')
+    return (
+      (counts.publication_needs_preparation ?? 0) +
+      (counts.publication_late ?? 0) +
+      (counts.publication_ready ?? 0) +
+      (counts.publication_slot_upcoming ?? 0) +
+      (counts.publication_reliability_incident ?? 0)
+    );
+  return 0;
 }
 
 const dashboard = {

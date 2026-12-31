@@ -92,6 +92,118 @@ html[data-og7-pilot-theme='graphite']
   --og7-admin-color-scheme: dark;
   color-scheme: var(--og7-admin-color-scheme);
 }
+openg7-pilot-appearance [data-theme='builders'],
+html[data-og7-pilot-theme='builders']
+  :is(
+    openg7-admin-layout,
+    openg7-admin-pilotage-page,
+    openg7-admin-login-page
+  ) {
+  --og7-admin-bg: #061827;
+  --og7-admin-sidebar: #071f34;
+  --og7-admin-panel: #082b47;
+  --og7-admin-raised: #113956;
+  --og7-admin-subtle: #06213a;
+  --og7-admin-border: #6791ad;
+  --og7-admin-text: #f8f5e9;
+  --og7-admin-muted: #b9ccdd;
+  --og7-admin-gold: #f1c64b;
+  --og7-admin-primary: #f1c64b;
+  --og7-admin-on-primary: #082b47;
+  --og7-admin-accent: #50e1ef;
+  --og7-admin-focus: #ffdc73;
+  --og7-admin-selected: #12415b;
+  --og7-admin-success: #82edbb;
+  --og7-admin-success-bg: #103f37;
+  --og7-admin-warning: #ffda84;
+  --og7-admin-warning-bg: #3d3119;
+  --og7-admin-danger: #ffb3b6;
+  --og7-admin-danger-bg: #472338;
+  --og7-admin-purple: #d4baff;
+  --og7-admin-orange: #ffc78f;
+  --og7-admin-color-scheme: dark;
+  color-scheme: var(--og7-admin-color-scheme);
+}
+openg7-pilot-appearance [data-theme='samara'],
+html[data-og7-pilot-theme='samara']
+  :is(
+    openg7-admin-layout,
+    openg7-admin-pilotage-page,
+    openg7-admin-login-page
+  ) {
+  --og7-admin-bg: #281c35;
+  --og7-admin-sidebar: #321f3d;
+  --og7-admin-panel: #422b4b;
+  --og7-admin-raised: #503556;
+  --og7-admin-subtle: #382442;
+  --og7-admin-border: #ae8ac4;
+  --og7-admin-text: #fff4ef;
+  --og7-admin-muted: #e7d1ef;
+  --og7-admin-gold: #ffd585;
+  --og7-admin-primary: #ffd585;
+  --og7-admin-on-primary: #422b4b;
+  --og7-admin-accent: #efbcff;
+  --og7-admin-focus: #ffe1a4;
+  --og7-admin-selected: #5c3862;
+  --og7-admin-success: #a7edca;
+  --og7-admin-success-bg: #254336;
+  --og7-admin-warning: #ffda91;
+  --og7-admin-warning-bg: #49341c;
+  --og7-admin-danger: #ffb8bf;
+  --og7-admin-danger-bg: #542435;
+  --og7-admin-purple: #ecb8ff;
+  --og7-admin-orange: #ffc8a8;
+  --og7-admin-color-scheme: dark;
+  color-scheme: var(--og7-admin-color-scheme);
+}
+openg7-pilot-appearance [data-theme='kingdom'],
+html[data-og7-pilot-theme='kingdom']
+  :is(
+    openg7-admin-layout,
+    openg7-admin-pilotage-page,
+    openg7-admin-login-page
+  ) {
+  --og7-admin-bg: #102e28;
+  --og7-admin-sidebar: #0b241f;
+  --og7-admin-panel: #173e34;
+  --og7-admin-raised: #214c40;
+  --og7-admin-subtle: #14362e;
+  --og7-admin-border: #76ab92;
+  --og7-admin-text: #fff4da;
+  --og7-admin-muted: #d0e6ce;
+  --og7-admin-gold: #efc878;
+  --og7-admin-primary: #e6bc67;
+  --og7-admin-on-primary: #173128;
+  --og7-admin-accent: #9becc4;
+  --og7-admin-focus: #ffda87;
+  --og7-admin-selected: #265646;
+  --og7-admin-success: #b2f9bc;
+  --og7-admin-success-bg: #174834;
+  --og7-admin-warning: #ffe09b;
+  --og7-admin-warning-bg: #45351f;
+  --og7-admin-danger: #ffc0b5;
+  --og7-admin-danger-bg: #492732;
+  --og7-admin-purple: #dbc9ff;
+  --og7-admin-orange: #ffd19b;
+  --og7-admin-color-scheme: dark;
+  color-scheme: var(--og7-admin-color-scheme);
+}
+html[data-og7-reduce-motion]
+  :is(
+    openg7-admin-layout,
+    openg7-admin-pilotage-page,
+    openg7-admin-login-page
+  ) {
+  --og7-admin-motion-duration: 0ms;
+  &,
+  & *,
+  & *::before,
+  & *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+  }
+}
 html[data-og7-pilot-density='compact'] openg7-admin-pilotage-page {
   --pilot-spacing: 0.75rem;
   --pilot-preview-height: 10rem;
