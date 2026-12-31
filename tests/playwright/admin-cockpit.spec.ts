@@ -195,7 +195,7 @@ test('dashboard and cockpit queries follow the same resized container rather tha
     .locator('[data-og7="cockpit-metric"][data-og7-id="sponsorships"]')
     .locator('..');
   for (const width of [
-    607, 608, 609, 959, 960, 992, 993, 1023, 1024, 1343, 1344
+    607, 608, 609, 879, 880, 881, 959, 960, 992, 993, 1023, 1024, 1343, 1344
   ]) {
     await test.step(`${width}px container in a 2000px viewport`, async () => {
       await dashboard.evaluate((node, width) => {
@@ -217,9 +217,10 @@ test('dashboard and cockpit queries follow the same resized container rather tha
           )
         )
         .toBe(width < 1024 ? 1 : 2);
+      // The page heading stacks through 55rem, independently of the metric grid.
       await expect(dashboard.locator(':scope > header')).toHaveCSS(
         'flex-direction',
-        width <= 608 ? 'column' : 'row'
+        width <= 880 ? 'column' : 'row'
       );
       await expect(
         supervision.locator('[data-og7="cockpit-systems"]')
