@@ -1,5 +1,39 @@
 {
   "admin": {
+    "personal": {
+      "profile": "My profile",
+      "preferences": "My preferences",
+      "security": "Account security",
+      "help": "Help and documentation",
+      "about": "About the application",
+      "hints": {
+        "preferences": "Language, appearance and density",
+        "security": "Session and sign-in options",
+        "help": "Guide and public resources",
+        "about": "Purpose and web version"
+      },
+      "token": "Token session",
+      "unnamed": "No named profile is associated with this session.",
+      "language": "Administration language",
+      "languages": {
+        "fr-CA": "Français",
+        "en": "English"
+      },
+      "motion": "Animations follow your device’s motion preferences.",
+      "reduced": "Your device has reduced motion enabled.",
+      "session": "Current session",
+      "expires": "Scheduled expiry",
+      "noExpiry": "Expiry information is unavailable for this profile.",
+      "credentials": "Password and multifactor authentication",
+      "provider": "Use your organization’s identity provider to manage your password or sign-in factors.",
+      "noProvider": "Token sessions cannot manage a named account.",
+      "mfaUnknown": "Multifactor authentication status is unavailable on this page.",
+      "guide": "Open the administrative guide",
+      "guideDetail": "Explore workflows from the current page.",
+      "product": "OpenG7 Funding",
+      "version": "Web software version {{version}}",
+      "mission": "OpenG7 Funding lets people contribute to the Builders Fund, track sponsorship commitments and consult published financial information."
+    },
     "registers": {
       "filterBy": "Filter by {{label}}",
       "emailScope": "Entire queue",

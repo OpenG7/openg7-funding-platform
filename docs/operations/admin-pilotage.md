@@ -212,6 +212,36 @@ La file centrale du pilotage conserve les décisions dotées d'actions, y compri
 leurs blocages. Les alertes d'investigation restent dans À traiter et les dossiers;
 une incertitude de livraison y conserve son lien exact, sans relance proposée.
 
+## Mon profil et aide
+
+En bas du menu, **Mon profil** permet de consulter la session et de régler
+l’affichage sans quitter le dossier. **Échap** revient au bouton d’ouverture.
+Le nom, le rôle et l’échéance proviennent de la session nominative courante.
+Une session par jeton n’affiche aucune identité supposée. Le changement de
+session ferme le panneau. **Déconnexion** utilise le même parcours que le menu.
+
+**Sécurité de mon compte** ne donne aucun accès aux autres comptes. La réponse
+de session ne fournit ni état MFA individuel ni lien de gestion du mot de passe.
+Pour un compte nominatif, ces opérations relèvent du fournisseur d’identité.
+La gestion des accès reste dans la [Citadelle](admin-setup.md#citadelle).
+
+**Mes préférences** réutilise le choix de langue et les réglages d’apparence
+décrits ci-dessous. La réduction des animations suit le réglage de l’appareil.
+**À propos de l’application** indique la version du paquet Web. Lors d’un
+changement de version, maintenir la valeur affichée en accord avec
+[`apps/funding-web/package.json`](../../apps/funding-web/package.json).
+Le test du profil compare le numéro affiché à celui du paquet.
+
+**Aide et documentation** ouvre le même panneau depuis le menu et le profil.
+Le guide administratif reste dans le dossier courant lorsqu’il est disponible.
+L’index public de `/support#resources` et `/en/support#resources` filtre les
+titres et descriptions dans le navigateur. Sur la page de soutien, la recherche
+affiche directement les résultats. La liste complète peut aussi se déplier sans
+JavaScript. Depuis l’administration, les liens
+ouvrent un autre onglet sans référence de dossier ni URL de retour. Les liens
+de confidentialité et de commandite pointent vers les sections de la politique
+en vigueur. L’index n’enregistre aucun consentement.
+
 ## Apparence et concentration
 
 Le bouton **Apparence** (icône de palette, près du choix de langue) ouvre les

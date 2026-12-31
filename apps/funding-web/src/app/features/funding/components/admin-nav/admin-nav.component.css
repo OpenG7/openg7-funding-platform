@@ -117,6 +117,17 @@ footer button {
   background: transparent;
   font-family: inherit;
 }
+.personal-trigger span {
+  @apply tw:grid tw:min-w-0 tw:gap-1;
+}
+.personal-trigger small {
+  color: var(--admin-muted);
+  font-size: var(--admin-secondary-size, 0.875rem);
+}
+footer button:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
 .signature {
   @apply tw:text-admin-muted tw:py-3 tw:px-2 tw:text-center;
   font-size: var(--admin-secondary-size, 0.875rem);

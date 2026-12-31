@@ -1,0 +1,67 @@
+<div class="directory" data-og7="resource-index">
+  <label>
+    {{ 'funding.resources.find' | translate }}
+    <input
+      type="search"
+      #query
+      [value]="search()"
+      (input)="search.set(query.value)"
+      autocomplete="off"
+      [placeholder]="'funding.resources.example' | translate"
+    />
+  </label>
+  <p role="status">
+    @if (!matches().length) {
+      {{ 'funding.resources.empty' | translate }}
+    } @else if (newTab() || search().trim()) {
+      {{ 'funding.resources.count' | translate: { count: matches().length } }}
+      @if (newTab()) {
+        {{ 'funding.resources.external' | translate }}
+      }
+    }
+  </p>
+  @if (search().length && !matches().length) {
+    <button type="button" (click)="search.set(''); query.focus()">
+      {{ 'funding.resources.reset' | translate }}
+    </button>
+  }
+  @if (newTab() || search().trim()) {
+    <ng-container *ngTemplateOutlet="links" />
+  } @else {
+    <details>
+      <summary>
+        {{
+          'funding.resources.browse' | translate: { count: matches().length }
+        }}
+      </summary>
+      <ng-container *ngTemplateOutlet="links" />
+    </details>
+  }
+  <ng-template #links>
+    <ul>
+      @for (entry of matches(); track entry.id) {
+        <li>
+          <a
+            [routerLink]="i18n.localizedPath(entry.path)"
+            [fragment]="entry.fragment"
+            (click)="requestSupport($event, entry)"
+            [target]="newTab() ? '_blank' : '_self'"
+            rel="noopener noreferrer"
+            data-og7="resource-link"
+            [attr.data-og7-id]="entry.id"
+          >
+            <strong>{{
+              'funding.resources.' + entry.id + '.title' | translate
+            }}</strong>
+            <span>{{
+              'funding.resources.' + entry.id + '.detail' | translate
+            }}</span>
+            <span aria-hidden="true" class="arrow">{{
+              newTab() ? '↗' : '→'
+            }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </ng-template>
+</div>

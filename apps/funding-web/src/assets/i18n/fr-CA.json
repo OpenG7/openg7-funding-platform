@@ -1,5 +1,47 @@
 {
   "funding": {
+    "resources": {
+      "title": "Ressources publiques",
+      "find": "Rechercher dans les ressources",
+      "example": "Ex. confidentialité, remboursement",
+      "empty": "Aucune ressource trouvée. Essayez un autre mot.",
+      "reset": "Effacer la recherche",
+      "browse": "Parcourir les {{count}} ressources",
+      "count": "Résultats — {{count}}.",
+      "external": "Les liens ouvrent un nouvel onglet.",
+      "contribution": {
+        "title": "Retrouver une contribution",
+        "detail": "Retrouver une référence ou vérifier un paiement."
+      },
+      "followup": {
+        "title": "Suivre une commandite",
+        "detail": "Récupérer un accès au dossier de commandite."
+      },
+      "mission": {
+        "title": "À propos d’OpenG7",
+        "detail": "Découvrir la mission du Fonds des bâtisseurs."
+      },
+      "transparency": {
+        "title": "Transparence financière",
+        "detail": "Consulter les montants et les allocations publiés."
+      },
+      "terms": {
+        "title": "Utilisation et remboursement",
+        "detail": "Lire les conditions et la procédure de demande."
+      },
+      "privacy": {
+        "title": "Confidentialité",
+        "detail": "Distinguer les données privées et les données publiques."
+      },
+      "sponsorships": {
+        "title": "Conditions de commandite",
+        "detail": "Comprendre la revue et la publication des commandites."
+      },
+      "contact": {
+        "title": "Contacter OpenG7",
+        "detail": "Trouver le bon canal pour demander de l’aide."
+      }
+    },
     "offer": {
       "title": "Offre de commandite à confirmer",
       "loading": "Chargement de l’offre applicable…",

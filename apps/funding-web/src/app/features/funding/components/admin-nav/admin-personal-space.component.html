@@ -1,0 +1,182 @@
+<openg7-admin-drawer
+  [opened]="true"
+  [fixedFooter]="true"
+  [icon]="icons[view()]"
+  [title]="'admin.personal.' + view() | translate"
+  [closeLabel]="'admin.pilotage.close' | translate"
+  (closed)="closed.emit()"
+>
+  <section
+    tabindex="-1"
+    #content
+    data-og7="personal-space"
+    [attr.data-og7-id]="view()"
+    [attr.aria-label]="'admin.personal.' + view() | translate"
+  >
+    @if (view() !== 'profile') {
+      <button
+        type="button"
+        class="back"
+        data-og7="personal-back"
+        (click)="show('profile')"
+      >
+        <span aria-hidden="true">←</span>
+        {{ 'admin.personal.profile' | translate }}
+      </button>
+    }
+    @switch (view()) {
+      @case ('profile') {
+        <header class="identity" data-og7="personal-identity">
+          <span class="portrait"><openg7-admin-icon name="person" /></span>
+          <div>
+            @if (identity(); as account) {
+              <h3>{{ account.displayName }}</h3>
+              <p>{{ 'admin.access.roles.' + account.role | translate }}</p>
+            } @else {
+              <h3>{{ 'admin.personal.token' | translate }}</h3>
+              <p>{{ 'admin.personal.unnamed' | translate }}</p>
+            }
+          </div>
+        </header>
+        <div class="rows">
+          @for (item of destinations; track item) {
+            <button
+              type="button"
+              class="route"
+              data-og7="personal-view"
+              [attr.data-og7-id]="item"
+              (click)="show(item)"
+            >
+              <openg7-admin-icon [name]="icons[item]" />
+              <span
+                ><strong>{{ 'admin.personal.' + item | translate }}</strong
+                ><small>{{
+                  'admin.personal.hints.' + item | translate
+                }}</small></span
+              >
+              <openg7-admin-icon name="arrow" />
+            </button>
+          }
+        </div>
+      }
+      @case ('preferences') {
+        <fieldset class="language">
+          <legend>{{ 'admin.personal.language' | translate }}</legend>
+          @for (language of languages; track language) {
+            <button
+              type="button"
+              [attr.lang]="language"
+              [attr.aria-pressed]="i18n.currentLanguage() === language"
+              data-og7="personal-language"
+              [attr.data-og7-id]="language"
+              (click)="
+                i18n.currentLanguage() !== language &&
+                  i18n.setLanguage(language)
+              "
+            >
+              {{ 'admin.personal.languages.' + language | translate }}
+            </button>
+          }
+        </fieldset>
+        <openg7-pilot-appearance
+          [settings]="appearance.settings()"
+          [resolved]="appearance.resolved()"
+          [storageUnavailable]="appearance.storageUnavailable()"
+          (changed)="appearance.update($event)"
+        />
+        <p class="note">
+          <span class="normal">{{ 'admin.personal.motion' | translate }}</span>
+          <span class="reduced" data-og7="personal-reduced-motion">{{
+            'admin.personal.reduced' | translate
+          }}</span>
+        </p>
+      }
+      @case ('security') {
+        <div class="panel" data-og7="personal-session">
+          <h3>{{ 'admin.personal.session' | translate }}</h3>
+          @if (identity(); as account) {
+            <p>
+              {{ account.displayName }} ·
+              {{ 'admin.access.roles.' + account.role | translate }}
+            </p>
+            @if (expiry(); as date) {
+              <p>
+                {{ 'admin.personal.expires' | translate }}
+                <time [attr.datetime]="account.expiresAt">{{ date }}</time>
+              </p>
+            } @else {
+              <p>{{ 'admin.personal.noExpiry' | translate }}</p>
+            }
+          } @else {
+            <p>{{ 'admin.personal.token' | translate }}</p>
+            <p>{{ 'admin.personal.noExpiry' | translate }}</p>
+          }
+        </div>
+        <div class="guidance">
+          <h3>{{ 'admin.personal.credentials' | translate }}</h3>
+          <p>
+            {{
+              (identity()
+                ? 'admin.personal.provider'
+                : 'admin.personal.noProvider'
+              ) | translate
+            }}
+          </p>
+          <p>{{ 'admin.personal.mfaUnknown' | translate }}</p>
+        </div>
+      }
+      @case ('help') {
+        @if (guideAvailable()) {
+          <button
+            type="button"
+            class="route panel"
+            data-og7="personal-guide"
+            (click)="openGuide.emit()"
+          >
+            <openg7-admin-icon name="grid" />
+            <span
+              ><strong>{{ 'admin.personal.guide' | translate }}</strong
+              ><small>{{
+                'admin.personal.guideDetail' | translate
+              }}</small></span
+            >
+            <openg7-admin-icon name="arrow" />
+          </button>
+        }
+        <openg7-funding-resource-index [newTab]="true" />
+      }
+      @case ('about') {
+        <header class="identity">
+          <span class="portrait"><openg7-admin-icon name="mountain" /></span>
+          <div>
+            <h3>{{ 'admin.personal.product' | translate }}</h3>
+            <p data-og7="web-version">
+              {{ 'admin.personal.version' | translate: { version } }}
+            </p>
+          </div>
+        </header>
+        <p>{{ 'admin.personal.mission' | translate }}</p>
+        <button type="button" class="route panel" (click)="show('help')">
+          <openg7-admin-icon name="info" /><strong>{{
+            'admin.personal.help' | translate
+          }}</strong
+          ><openg7-admin-icon name="arrow" />
+        </button>
+      }
+    }
+    @if (view() === 'security' || view() === 'profile') {
+      <button
+        class="admin-button"
+        type="button"
+        data-og7="personal-logout"
+        [disabled]="signingOut()"
+        (click)="signOut.emit()"
+      >
+        <openg7-admin-icon name="logout" />{{ 'admin.nav.signOut' | translate }}
+      </button>
+      @if (logoutFailed()) {
+        <p role="alert">{{ 'admin.access.logoutFailed' | translate }}</p>
+      }
+    }
+  </section>
+</openg7-admin-drawer>

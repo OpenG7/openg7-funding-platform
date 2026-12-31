@@ -1,5 +1,47 @@
 {
   "funding": {
+    "resources": {
+      "title": "Public resources",
+      "find": "Search resources",
+      "example": "E.g. privacy, refund",
+      "empty": "No matching resources. Try another word.",
+      "reset": "Clear search",
+      "browse": "Browse all {{count}} resources",
+      "count": "Results — {{count}}.",
+      "external": "Links open in a new tab.",
+      "contribution": {
+        "title": "Find a contribution",
+        "detail": "Recover a reference or check a payment."
+      },
+      "followup": {
+        "title": "Track a sponsorship",
+        "detail": "Recover access to a sponsorship file."
+      },
+      "mission": {
+        "title": "About OpenG7",
+        "detail": "Discover the purpose of the Builders Fund."
+      },
+      "transparency": {
+        "title": "Financial transparency",
+        "detail": "View published amounts and allocations."
+      },
+      "terms": {
+        "title": "Usage and refunds",
+        "detail": "Read the terms and how to request a refund."
+      },
+      "privacy": {
+        "title": "Privacy",
+        "detail": "See which data stays private and which is public."
+      },
+      "sponsorships": {
+        "title": "Sponsorship terms",
+        "detail": "Learn how sponsorships are reviewed and published."
+      },
+      "contact": {
+        "title": "Contact OpenG7",
+        "detail": "Find the right channel to request help."
+      }
+    },
     "offer": {
       "title": "Confirm the sponsorship offer",
       "loading": "Loading the applicable offer…",

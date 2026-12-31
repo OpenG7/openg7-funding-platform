@@ -1,0 +1,146 @@
+@reference '../../../../../styles/tailwind.css';
+
+section {
+  @apply tw:grid tw:min-w-0 tw:gap-5 tw:text-admin-text;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+h3,
+p {
+  margin: 0;
+}
+h3 {
+  font-size: 1.125rem;
+}
+p + p,
+h3 + p {
+  margin-top: 0.35rem;
+}
+p,
+small {
+  color: var(--admin-muted);
+}
+small,
+.note {
+  font-size: 0.9rem;
+}
+section:focus-visible {
+  outline: 2px solid var(--admin-focus);
+  outline-offset: 3px;
+}
+button {
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  min-height: 44px;
+  border: 0;
+}
+button:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--admin-accent);
+  font-weight: 600;
+  padding: 0.25rem;
+  justify-self: start;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.identity,
+.panel,
+.rows {
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-card, 1rem);
+  background: var(--admin-panel);
+}
+.identity,
+.panel {
+  padding: 1rem;
+}
+.identity {
+  @apply tw:flex tw:items-center tw:gap-4;
+  background: var(--admin-panel-raised);
+  border-inline-start: 0.25rem solid var(--admin-primary);
+}
+.portrait {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  aspect-ratio: 1;
+  color: var(--admin-on-primary);
+  background: var(--admin-primary);
+  border-radius: 50%;
+  font-size: 1.65rem;
+  flex-shrink: 0;
+}
+.rows {
+  padding: 0.35rem;
+}
+.route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.875rem;
+  align-items: center;
+  padding: 1rem 0.75rem;
+  width: 100%;
+  border-radius: var(--admin-radius-control);
+}
+.route + .route {
+  border-top: 1px solid var(--admin-border);
+}
+.route:hover,
+.language button:hover {
+  background: var(--admin-hover);
+}
+.route small {
+  display: block;
+  margin-top: 0.15rem;
+}
+.route openg7-admin-icon {
+  color: var(--admin-accent);
+  font-size: 1.25rem;
+}
+.admin-button {
+  justify-self: start;
+}
+.language {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.language legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.language button {
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--admin-radius-control);
+  border: 1px solid var(--admin-border);
+  margin-right: 0.5rem;
+}
+.language button[aria-pressed='true'] {
+  font-weight: 600;
+  cursor: default;
+  background: var(--admin-selected);
+  border-color: var(--admin-accent);
+}
+.reduced {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .normal {
+    display: none;
+  }
+  .reduced {
+    display: inline;
+  }
+}
