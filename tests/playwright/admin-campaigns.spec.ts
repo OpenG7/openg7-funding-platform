@@ -8,6 +8,11 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import { seedAdminTheme } from './support/admin-appearance.js';
+import {
+  captureAdminDesign,
+  expectAdminPageFits
+} from './support/admin-design-review.js';
 import { openInterventionQueue } from './support/pilotage-workspace.js';
 
 const path = '/admin/fundraiser/campaigns';
@@ -626,17 +631,12 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expect(preparationDetails).toContainText(
         currentPreparation.version
       );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth + 1
-        )
-      ).toBe(true);
-      await page.screenshot({
-        path: testInfo.outputPath(
-          `campaigns-workflow-complete-${language}-${width}.png`
-        ),
-        fullPage: true
-      });
+      await captureAdminDesign(
+        page,
+        testInfo,
+        `campaigns-workflow-complete-${language}-${width}`,
+        true
+      );
       const collapse = hook(page, 'campaign-collapse-details');
       await collapse.press('Enter');
       await expect(hook(page, 'campaign-status-summary')).toBeFocused();
@@ -1460,12 +1460,12 @@ for (const { language, width, title } of [
       )
     ).toBeVisible();
     await expect.poll(() => fixture.preparations).toContain(approvedId);
-    await page.screenshot({
-      path: test
-        .info()
-        .outputPath(`campaigns-compact-${language}-${width}.png`),
-      fullPage: true
-    });
+    await captureAdminDesign(
+      page,
+      test.info(),
+      `campaigns-compact-${language}-${width}`,
+      true
+    );
     for (const name of disclosures) {
       const summary = hook(page, name).locator(':scope > summary');
       await summary.focus();
@@ -1489,10 +1489,12 @@ for (const { language, width, title } of [
     await page.keyboard.press('Enter');
     await expect(agreement).toHaveJSProperty('open', true);
     await expect(agreement).toContainText('synthetic-preparation-v1');
-    await page.screenshot({
-      path: test.info().outputPath(`campaigns-${language}-${width}.png`),
-      fullPage: true
-    });
+    await captureAdminDesign(
+      page,
+      test.info(),
+      `campaigns-${language}-${width}`,
+      true
+    );
     const accessibility = await new AxeBuilder({ page })
       .include('[data-og7="campaigns-page"]')
       .analyze();
@@ -1513,11 +1515,7 @@ for (const { language, width, title } of [
       await expect(hook(page, name)).toHaveJSProperty('open', false);
     }
     await expect(hook(page, 'campaign-content-preview')).toBeHidden();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth + 1
-      )
-    ).toBe(true);
+    await expectAdminPageFits(page);
     expect(fixture.mutations).toEqual([]);
   });
 }
@@ -1647,6 +1645,8 @@ for (const language of ['fr-CA', 'en'] as const) {
         'href',
         `/admin/fundraiser/publications/automation?sponsorshipId=${approvedId}&obligationId=${fixture.rows[0]!.id}&deliveryId=synthetic-current-delivery`
       );
+      // Opening the disclosure can scroll a button under the pointer on mobile.
+      await page.mouse.move(0, 0);
       const secondaryColor = await hook(page, 'campaign-return-list').evaluate(
         (element) => getComputedStyle(element).backgroundColor
       );
@@ -1668,11 +1668,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       expect(fixture.mutations).toEqual([]);
       await page.keyboard.press('Enter');
       await expect(hook(page, 'campaign-detail-heading')).toBeFocused();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth + 1
-        )
-      ).toBe(true);
+      await expectAdminPageFits(page);
       await detail.screenshot({
         path: testInfo.outputPath(
           `service-detail-${language}-${viewport.width}.png`
@@ -1908,16 +1904,7 @@ test('compact service evidence stays readable in graphite at 320px without openi
       }
     }
   ];
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'openg7.pilotage.appearance.v1',
-      JSON.stringify({
-        theme: 'graphite',
-        system: false,
-        density: 'comfortable'
-      })
-    );
-  });
+  await seedAdminTheme(page, 'graphite');
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto(path);
   await hook(page, 'campaign-row').click();
@@ -1932,11 +1919,7 @@ test('compact service evidence stays readable in graphite at 320px without openi
   );
   await expect(hook(page, 'campaign-proof-observed-at')).toBeVisible();
   await expect(hook(page, 'campaign-proof-reference')).toBeHidden();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth + 1
-    )
-  ).toBe(true);
+  await expectAdminPageFits(page);
   await hook(page, 'campaign-detail').screenshot({
     path: testInfo.outputPath('campaigns-compact-graphite-320.png'),
     animations: 'disabled'

@@ -5,8 +5,16 @@ import type {
 } from '@openg7/funding-core';
 
 import { expect, test } from './support/test.js';
+import {
+  adminThemes,
+  palettes,
+  rgb,
+  seedAdminTheme,
+  type PilotTheme
+} from './support/admin-appearance.js';
 import { dismissContributionToasts } from './support/contribution-toasts.js';
 import {
+  blockAdminReviewWrites,
   captureAdminDesign,
   expectAdminPageFits,
   prepareAdminDesignReview
@@ -150,62 +158,16 @@ async function fixtures(page: Page): Promise<void> {
   });
 }
 
-const attentionPalettes = {
-  mineral: {
-    panel: 'rgb(255, 255, 255)',
-    border: 'rgb(216, 224, 236)',
-    text: 'rgb(23, 43, 80)',
-    muted: 'rgb(82, 98, 123)',
-    selected: 'rgb(237, 243, 250)',
-    accent: 'rgb(54, 93, 136)',
-    focus: 'rgb(53, 106, 159)'
-  },
-  night: {
-    panel: 'rgb(20, 35, 56)',
-    border: 'rgb(64, 86, 111)',
-    text: 'rgb(241, 245, 252)',
-    muted: 'rgb(189, 203, 224)',
-    selected: 'rgb(36, 61, 83)',
-    accent: 'rgb(158, 218, 255)',
-    focus: 'rgb(158, 218, 255)'
-  },
-  graphite: {
-    panel: 'rgb(37, 41, 47)',
-    border: 'rgb(86, 97, 110)',
-    text: 'rgb(243, 244, 246)',
-    muted: 'rgb(196, 203, 213)',
-    selected: 'rgb(56, 67, 79)',
-    accent: 'rgb(176, 210, 235)',
-    focus: 'rgb(194, 227, 255)'
-  }
-} as const;
-type AttentionTheme = keyof typeof attentionPalettes;
-
 async function styleFixtures(
   page: Page,
   language: string,
   width: number,
-  theme: AttentionTheme
+  theme: PilotTheme
 ) {
   await fixtures(page);
   await page.setViewportSize({ width, height: 941 });
-  await page.addInitScript(
-    ({ language, theme }) => {
-      localStorage.setItem('openg7.language', language);
-      localStorage.setItem(
-        'openg7.pilotage.appearance.v1',
-        JSON.stringify({ theme, system: false, density: 'comfortable' })
-      );
-    },
-    { language, theme }
-  );
-  const mutations: string[] = [];
-  await page.route('**/api/**', (route) => {
-    const request = route.request();
-    if (request.method() === 'GET') return route.fallback();
-    mutations.push(`${request.method()} ${new URL(request.url()).pathname}`);
-    return route.fulfill({ status: 405, json: {} });
-  });
+  await seedAdminTheme(page, theme, language);
+  const mutations = await blockAdminReviewWrites(page);
   await page.goto('/admin/fundraiser/attention');
   const panel = page.locator('[data-og7="attention-panel"]');
   await expect(panel.locator('[data-og7-id="task-0"]')).toBeVisible();
@@ -333,7 +295,7 @@ test('attention priority shortcuts keep filters, reset pagination and respect ex
   await expect(shortcuts).toHaveCount(0);
 });
 
-for (const theme of ['mineral', 'night', 'graphite'] as const) {
+for (const theme of adminThemes) {
   for (const { language, width } of [
     { language: 'fr-CA', width: 390 },
     { language: 'en', width: 1280 }
@@ -347,28 +309,30 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         width,
         theme
       );
-      const palette = attentionPalettes[theme];
+      const palette = palettes[theme];
+      const [accent, selected] = palette.blue;
+      const [muted] = palette.neutral;
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page.locator('html')).toHaveAttribute(
         'data-og7-pilot-theme',
         theme
       );
-      await expect(panel).toHaveCSS('background-color', palette.panel);
+      await expect(panel).toHaveCSS('background-color', rgb(palette.panel));
       await expect(panel).toHaveCSS('background-image', 'none');
-      await expect(panel).toHaveCSS('color', palette.text);
-      await expect(panel).toHaveCSS('border-top-color', palette.border);
+      await expect(panel).toHaveCSS('color', rgb(palette.text));
+      await expect(panel).toHaveCSS('border-top-color', rgb(palette.border));
       await expect(panel).toHaveCSS('border-top-width', '1px');
       const heading = panel.locator('header');
       const count = heading
         .getByRole('heading', { level: 2 })
         .getByText('126', { exact: true });
-      await expect(count).toHaveCSS('background-color', palette.selected);
-      await expect(count).toHaveCSS('color', palette.accent);
+      await expect(count).toHaveCSS('background-color', rgb(selected));
+      await expect(count).toHaveCSS('color', rgb(accent));
       const task = panel.locator('[data-og7-id="task-0"]');
-      await expect(task.locator('p')).toHaveCSS('color', palette.muted);
+      await expect(task.locator('p')).toHaveCSS('color', rgb(muted));
       await expect(task.locator('small').first()).toHaveCSS(
         'color',
-        palette.muted
+        rgb(muted)
       );
       await expect(task.locator('small').first()).toHaveCSS(
         'overflow-wrap',
@@ -384,25 +348,21 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         panel.locator('[data-og7="attention-priority"]'),
         panel.locator('[data-og7="attention-due"]')
       ]) {
-        await expect(select).toHaveCSS('background-color', palette.panel);
-        await expect(select).toHaveCSS('color', palette.text);
+        await expect(select).toHaveCSS('background-color', rgb(palette.panel));
+        await expect(select).toHaveCSS('color', rgb(palette.text));
         expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       await type.focus();
       await expect(type).toHaveCSS('outline-style', 'solid');
       await expect(type).toHaveCSS('outline-width', '3px');
-      await expect(type).toHaveCSS('outline-color', palette.focus);
+      await expect(type).toHaveCSS('outline-color', rgb(palette.focus));
       await page.keyboard.press('Tab');
       await expect(
         panel.locator('[data-og7="attention-priority"]')
       ).toBeFocused();
       const title = page.getByRole('main').getByRole('heading', { level: 1 });
-      await expect(title).toHaveCSS('color', palette.text);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1
-        )
-      ).toBe(true);
+      await expect(title).toHaveCSS('color', rgb(palette.text));
+      await expectAdminPageFits(page);
       expect(mutations).toEqual([]);
     });
   }
@@ -999,7 +959,11 @@ test('queue rejects an expired backend session and preserves return filters at l
   await page.route('**/api/admin/attention?**', (route) =>
     route.fulfill({ status: 401, json: {} })
   );
-  await page.goto('/admin/fundraiser/attention?type=invoice_missing');
+  const [refusal] = await Promise.all([
+    page.waitForResponse('**/api/admin/attention?**'),
+    page.goto('/admin/fundraiser/attention?type=invoice_missing')
+  ]);
+  expect(refusal.status()).toBe(401);
   await expect(page).toHaveURL(/admin\/login\?returnUrl=/);
   expect(new URL(page.url()).searchParams.get('returnUrl')).toContain(
     'type=invoice_missing'

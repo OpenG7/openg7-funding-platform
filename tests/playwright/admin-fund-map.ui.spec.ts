@@ -1,15 +1,16 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from './support/test.js';
 import {
   captureAdminDesign,
   expectAdminPageFits
 } from './support/admin-design-review.js';
+import { premiumFixtures } from './support/admin-premium-fixtures.js';
 import {
-  premiumAppearanceKey,
-  premiumFixtures
-} from './support/admin-premium-fixtures.js';
+  adminThemes,
+  setAppearanceInOtherTab
+} from './support/admin-appearance.js';
 
 const home = '/admin/fundraiser';
 const image = '/assets/builders-archipelago.webp';
@@ -58,29 +59,12 @@ async function queue(page: Page, coverage: 'complete' | 'partial') {
   });
 }
 
-for (const theme of [
-  'kingdom',
-  'samara',
-  'builders',
-  'night',
-  'graphite',
-  'mineral'
-]) {
+for (const theme of adminThemes) {
   test(
     'French fund map and equivalent mobile list in ' + theme,
     async ({ page }, info) => {
-      const { writes } = await premiumFixtures(page, 'fr-CA');
+      const { writes } = await premiumFixtures(page, 'fr-CA', undefined, theme);
       await queue(page, 'complete');
-      await page.addInitScript(
-        ({ key, theme }) => {
-          sessionStorage.setItem('premium-appearance-seeded', 'true');
-          localStorage.setItem(
-            key,
-            JSON.stringify({ theme, system: false, density: 'comfortable' })
-          );
-        },
-        { key: premiumAppearanceKey, theme }
-      );
       const images: string[] = [];
       page.on('request', (request) => {
         if (request.url().endsWith(image)) images.push(request.url());
@@ -201,6 +185,44 @@ test('English keyboard navigation, bounded zoom and fallback without artwork or 
   expect(writes).toEqual([]);
 });
 
+async function verifySystemPalette(
+  page: Page,
+  info: TestInfo,
+  language: string,
+  width: number
+) {
+  const root = page.locator('html');
+  await page.locator('[data-og7="pilot-theme-kingdom"]').check();
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+  await page
+    .locator('[data-og7="pilot-theme-kingdom"]')
+    .evaluate((el) =>
+      el
+        .closest('fieldset')
+        ?.scrollIntoView({ block: 'end', behavior: 'instant' })
+    );
+  await expect(page.locator('[data-og7="pilot-theme-kingdom"]')).toBeInViewport(
+    { ratio: 1 }
+  );
+  await captureAdminDesign(page, info, 'palettes-' + width);
+  const system = page.locator('[data-og7="pilot-theme-system"]');
+  await system.check();
+  const hint = page.locator('[data-og7="pilot-theme-restore"]');
+  await expect(hint).toContainText(
+    language === 'en' ? 'The Kingdom' : 'Le Royaume'
+  );
+  await hint.evaluate((el) =>
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
+  );
+  await captureAdminDesign(page, info, 'restore-' + width);
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'mineral');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'night');
+  await system.uncheck();
+  await expect(hint).toHaveCount(0);
+  await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+}
+
 for (const [language, width] of [
   ['fr-CA', 390],
   ['fr-CA', 1536],
@@ -243,35 +265,7 @@ for (const [language, width] of [
       await motion.check();
       await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
       await captureAdminDesign(page, info, 'themes-' + width);
-      await page.locator('[data-og7="pilot-theme-kingdom"]').check();
-      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
-      await page
-        .locator('[data-og7="pilot-theme-kingdom"]')
-        .evaluate((el) =>
-          el
-            .closest('fieldset')
-            ?.scrollIntoView({ block: 'end', behavior: 'instant' })
-        );
-      await expect(
-        page.locator('[data-og7="pilot-theme-kingdom"]')
-      ).toBeInViewport({ ratio: 1 });
-      await captureAdminDesign(page, info, 'palettes-' + width);
-      const system = page.locator('[data-og7="pilot-theme-system"]');
-      await system.check();
-      const hint = page.locator('[data-og7="pilot-theme-restore"]');
-      await expect(hint).toContainText(
-        language === 'en' ? 'The Kingdom' : 'Le Royaume'
-      );
-      await hint.evaluate((el) =>
-        el.scrollIntoView({ block: 'center', behavior: 'instant' })
-      );
-      await captureAdminDesign(page, info, 'restore-' + width);
-      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'mineral');
-      await page.emulateMedia({ colorScheme: 'dark' });
-      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'night');
-      await system.uncheck();
-      await expect(hint).toHaveCount(0);
-      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+      await verifySystemPalette(page, info, language, width);
       await root.evaluate((el) => (el.style.fontSize = '200%'));
       const compact = page.locator('[data-og7="pilot-density-compact"]');
       await compact.check();
@@ -287,20 +281,10 @@ for (const [language, width] of [
       await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
       await expectReducedMotion(page);
-      await page.evaluate(
-        (key) =>
-          window.dispatchEvent(
-            new StorageEvent('storage', {
-              key,
-              newValue: JSON.stringify({
-                theme: 'samara',
-                system: false,
-                reduceMotion: false
-              })
-            })
-          ),
-        premiumAppearanceKey
-      );
+      await setAppearanceInOtherTab(page, {
+        theme: 'samara',
+        reduceMotion: false
+      });
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'samara');
       await expect(root).not.toHaveAttribute('data-og7-reduce-motion', '');
       await expect(control(page, 'toggle')).toHaveAttribute(

@@ -51,19 +51,22 @@ export class PilotAppearanceService {
       const browser = this.document.defaultView!;
       const media = browser.matchMedia('(prefers-color-scheme: dark)');
       this.dark.set(media.matches);
-      try {
-        this.read(browser.localStorage.getItem(this.storageKey));
-      } catch {
-        this.storageUnavailable.set(true);
-      }
-      this.apply();
-      const changed = () => {
-        this.dark.set(media.matches);
+      const synchronized = (event?: StorageEvent) => {
+        if (event && event.key !== this.storageKey && event.key !== null)
+          return;
+        try {
+          const storage = browser.localStorage;
+          if (event && event.storageArea !== storage) return;
+          // A queued event may predate a newer choice made in another tab.
+          this.read(storage.getItem(this.storageKey));
+        } catch {
+          this.storageUnavailable.set(true);
+        }
         this.apply();
       };
-      const synchronized = (event: StorageEvent) => {
-        if (event.key !== this.storageKey && event.key !== null) return;
-        this.read(event.newValue);
+      synchronized();
+      const changed = () => {
+        this.dark.set(media.matches);
         this.apply();
       };
       media.addEventListener('change', changed);
