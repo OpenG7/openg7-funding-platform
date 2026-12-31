@@ -183,8 +183,8 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
           () => document.documentElement.scrollWidth <= innerWidth + 1
         )
       ).toBe(true);
-      // A real session-expiration navigation keeps the appearance service and
-      // its inherited palette alive on the login page.
+      // Session-expiration navigation keeps the Nordic login readable across
+      // all inherited administration appearance preferences.
       state.authenticated = false;
       await page
         .getByRole('heading', { level: 1 })
@@ -195,15 +195,16 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       await expect(page).toHaveURL(/\/admin\/login\?/);
       await expect(card).toHaveCount(0);
       const login = page.getByRole('region', {
-        name: english ? 'Admin access' : 'Acces admin',
+        name: english ? 'Administrator access' : 'Accès administrateur',
         exact: true
       });
       const token = login.locator('input[type="password"]');
       await expect(token).toBeVisible();
-      await expect(login).toHaveCSS('display', 'grid');
-      await expect(login).toHaveCSS('gap', '16px');
-      await expect(login).toHaveCSS('max-width', '448px');
-      await expect(login).toHaveCSS('background-color', palettes[theme].panel);
+      const loginBounds = (await login.boundingBox())!;
+      expect(loginBounds.x).toBeGreaterThanOrEqual(0);
+      expect(loginBounds.x + loginBounds.width).toBeLessThanOrEqual(
+        page.viewportSize()!.width
+      );
       await expect(token).toHaveCSS('font-weight', '400');
       await token.fill('synthetic-invalid-token');
       await page.keyboard.press('Tab');
@@ -211,10 +212,9 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       await expect(submit).toBeFocused();
       await expect(submit).toHaveCSS('outline-width', '3px');
       await page.keyboard.press('Enter');
-      await expect(login.getByRole('alert')).toHaveCSS(
-        'background-color',
-        palettes[theme].raised
-      );
+      await expect(login.getByRole('alert')).toBeVisible();
+      await expect(token).toHaveAttribute('aria-invalid', 'true');
+      await expect(token).toHaveAttribute('aria-errormessage', 'login-error');
       expect(state.signIns).toBe(1);
       expect(state.writes).toEqual([]);
     });

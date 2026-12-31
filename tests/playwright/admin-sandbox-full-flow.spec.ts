@@ -27,7 +27,7 @@ test('guided sandbox recipe follows the order after one schedule approval for tw
   );
   await page.locator('[data-og7="identity-sign-in"]').click();
   await page.locator('input[name="subject"][value="owner"]').check();
-  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room$/);
   const runtime = await page.request.get(
     '/api/admin/engine-room/preflight-runtime'

@@ -46,7 +46,7 @@ test('editorial variants: exact review, distinct observations and explicit prefe
     await page.goto('/admin/login?returnUrl=%2Fadmin%2Ffundraiser%2Fpilotage');
     await page.locator('[data-og7="identity-sign-in"]').click();
     await page.locator(`input[name="subject"][value="${role}"]`).check();
-    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page).toHaveURL(/\/admin\/fundraiser\/pilotage/);
     return page;
   };

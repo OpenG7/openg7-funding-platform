@@ -262,7 +262,13 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
 
   assertIncludesAll(
     loginPage,
-    ['Acces admin', 'signIn()', 'restoreSession', 'navigateByUrl', 'returnUrl'],
+    [
+      'admin.login.title',
+      'signIn()',
+      'restoreSession',
+      'navigateByUrl',
+      'returnUrl'
+    ],
     'admin login page'
   );
 

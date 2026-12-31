@@ -665,7 +665,7 @@ test('OIDC refuses missing MFA, invalid signature, unknown member and provider o
     await page.locator('input[name="subject"][value="owner"]').check();
     // The provider still authorizes the browser, but its token endpoint fails.
     stack.provider.setTokenAvailable(false);
-    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page).toHaveURL(/identityError=1/);
     expect(
       (

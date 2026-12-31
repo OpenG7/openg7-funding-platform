@@ -1,51 +1,197 @@
-@reference '../../../../../styles/tailwind.css';
+﻿:host {
+  --admin-panel: #101f37;
+  --admin-panel-raised: #20344e;
+  --admin-text: #f7f8ff;
+  --admin-muted: #d6e1ef;
+  --admin-accent: #ffe0a0;
+  --admin-focus: #a5e5ff;
+  --admin-control-border: #9daec5;
+  --admin-border: #778ca7;
+  --admin-danger: #ffbdc7;
+  --admin-hover: #233b58;
+  color-scheme: dark;
+}
 
 .admin-login-shell {
-  @apply tw:items-center;
-  background: var(--admin-bg);
-  @apply tw:text-admin-text tw:grid;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(1.5rem, 5vh, 4rem) clamp(1.5rem, 6.5vw, 8rem);
+  background: #07172b;
+  color: var(--admin-text);
   font-family: inherit;
-  @apply tw:min-h-screen tw:p-4 tw:min-w-0;
-  grid-template-columns: minmax(0, 1fr);
+}
+
+.login-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+.login-landscape img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 38% center;
+}
+
+.admin-login-shell::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent 35%, #07172b33);
+  content: '';
 }
 
 .admin-login-panel {
-  background: var(--admin-panel);
-  border: 1px solid var(--admin-border);
-  @apply tw:rounded-admin-card;
-  box-shadow: var(--admin-shadow-raised);
-  @apply tw:grid tw:gap-4;
-  margin: 0 auto;
-  max-width: 28rem;
-  @apply tw:p-admin-card tw:w-full tw:min-w-0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.login-brand {
-  @apply tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3;
+  width: min(42rem, 48vw);
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  border: 1px solid #daefff;
+  border-radius: 1.75rem;
+  background: linear-gradient(135deg, #19334cf5, #0b1930f5 45%, #25283aef);
+  box-shadow:
+    0 0 0 1px #bfeaff3d,
+    inset 0 0 25px #bbe8ff1f,
+    0 20px 70px #020d2799,
+    0 0 30px #96d9ff24;
 }
 
-.admin-login-panel span {
-  @apply tw:text-admin-muted;
-  font-size: 0.875rem;
-  font-weight: var(--admin-label-weight);
-  letter-spacing: 0;
+.login-header {
+  padding: 1.75rem 2.25rem 0;
+  text-align: center;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.login-wordmark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.login-wordmark > div {
+  min-width: 0;
+}
+
+.login-wordmark > svg {
+  width: clamp(3.5rem, 6vw, 6rem);
+  flex-shrink: 0;
+}
+
+.login-wordmark strong {
+  display: block;
+  font-family: var(--admin-heading-font-family);
+  font-size: clamp(1.75rem, 2.7vw, 2.625rem);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.login-wordmark span {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--admin-text);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-login-panel .login-language {
+  flex-shrink: 0;
+  padding: 0.5rem 0.7rem;
+  border-color: #e7c695;
+  background: #0c1b30;
+}
+
+.login-language > svg {
+  width: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 .admin-login-panel h1 {
-  margin: 0.35rem 0 0.65rem;
-  @apply tw:wrap-anywhere;
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 .admin-login-panel p {
-  @apply tw:text-admin-muted;
+  margin: 0;
+  color: var(--admin-muted);
   line-height: 1.55;
-  @apply tw:m-0 tw:wrap-anywhere;
+}
+
+.admin-login-panel .login-subtitle {
+  color: var(--admin-text);
+  font-size: 1.0625rem;
+}
+
+.login-mountains {
+  display: block;
+  width: min(65%, 20rem);
+  height: 3rem;
+  margin: 1rem auto 0.5rem;
+  fill: none;
+  stroke: #ffd38c;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px #f7af49);
+}
+
+.login-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0 2.75rem 1.25rem;
+}
+
+.login-introduction {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.login-introduction > openg7-admin-icon {
+  width: 3rem;
+  height: 3rem;
+}
+
+.login-introduction > div {
+  min-width: 0;
+}
+
+.login-introduction h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.login-introduction p {
+  font-size: 0.875rem;
 }
 
 .admin-login-panel form,
 .admin-login-panel label {
-  @apply tw:grid tw:min-w-0 tw:gap-3;
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.75rem;
 }
 
 .admin-login-panel label {
@@ -54,25 +200,194 @@
 }
 
 .admin-login-panel input {
-  @apply tw:w-full;
-  font-weight: 400;
+  width: 100%;
 }
+
 .admin-login-panel .admin-button {
-  @apply tw:max-w-full tw:min-w-0;
+  min-width: 0;
+  max-width: 100%;
   white-space: normal;
   text-align: center;
 }
+
+:host .admin-login-panel .login-primary:not(:disabled) {
+  min-height: 3.25rem;
+  border: 1px solid #fff0c2;
+  background: linear-gradient(180deg, #ffd78a, #f3b44d 55%, #eaa437);
+  color: #10213c;
+  box-shadow:
+    inset 0 0 10px #fff0c2a6,
+    0 0 7px #ffd786,
+    0 0 22px #eea63a52;
+}
+
+:host .admin-login-panel .login-primary:not(:disabled):hover {
+  background: linear-gradient(180deg, #ffe5ac, #ffc86c 55%, #f5b64f);
+  border-color: #fff8e1;
+}
+
+.admin-login-panel .login-provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+}
+
+.login-divider::before,
+.login-divider::after {
+  height: 1px;
+  flex: 1;
+  background: #a6b4ca80;
+  content: '';
+}
+
+.admin-login-panel .login-demo {
+  min-height: 3rem;
+  background: #b494e012;
+  border-color: #c9a5ee;
+}
+
+.login-demo openg7-admin-icon {
+  color: #e2baff;
+}
+
 .login-links {
-  @apply tw:grid tw:gap-2 tw:pt-3;
-  border-top: 1px solid var(--admin-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
 }
+
 .login-links a {
-  @apply tw:inline-flex tw:items-center tw:min-h-admin-control tw:wrap-anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  color: var(--admin-text);
+  font-size: 0.875rem;
 }
-.admin-login-panel .state-error {
-  background: var(--admin-panel-raised);
-  border: 1px solid var(--admin-border);
-  @apply tw:rounded-admin-control tw:text-admin-danger;
-  font-weight: 500;
+
+.login-values {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  background: linear-gradient(180deg, #ffffff05, transparent);
+}
+
+.login-values::before {
+  position: absolute;
+  inset: 0 1rem auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #ffc46b,
+    #fff3c4,
+    #ffc46b,
+    transparent
+  );
+  box-shadow: 0 0 12px #efb55f;
+  content: '';
+}
+
+.login-values > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.5rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.login-values openg7-admin-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: #ffdc98;
+  filter: drop-shadow(0 0 4px #edb05c55);
+}
+
+.admin-login-panel .state-error,
+.admin-login-panel .login-notice {
   padding: 0.75rem 0.85rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-control);
+  background: var(--admin-panel);
+}
+
+.admin-login-panel .state-error {
+  color: var(--admin-danger);
+  border-color: #e496a3;
+}
+
+@media (max-width: 60rem) {
+  .admin-login-shell {
+    padding: 2rem 1rem;
+  }
+
+  .admin-login-panel {
+    width: min(38rem, 100%);
+    margin-inline: auto;
+  }
+
+  .admin-login-shell::before {
+    background: #07172b59;
+  }
+
+  .login-landscape img {
+    object-position: 32% center;
+  }
+}
+
+@media (max-width: 32rem) {
+  .admin-login-shell {
+    padding: 1rem 0.75rem;
+  }
+
+  .admin-login-panel {
+    border-radius: 1.25rem;
+  }
+
+  .login-header {
+    padding: 1.5rem 1.25rem 0;
+  }
+
+  .login-brand {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .login-content {
+    padding-inline: 1.25rem;
+  }
+
+  .login-introduction {
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .login-introduction > openg7-admin-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .login-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
 }

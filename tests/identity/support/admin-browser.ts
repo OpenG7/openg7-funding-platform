@@ -126,8 +126,13 @@ export async function signInAdminIdentity(
     page.off('requestfailed', recordScriptFailure);
   }
   await signIn.click();
-  await page.locator(`input[name="subject"][value="${role}"]`).check();
-  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+  const identity = page.locator(`input[name="subject"][value="${role}"]`);
+  await identity.waitFor({ state: 'attached' });
+  if (!(await identity.isVisible())) {
+    await page.locator('[data-og7="identity-test-scenarios"] summary').click();
+  }
+  await identity.check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
 }
 
 /** Real OIDC login against the identity stack owned by the calling recipe. */

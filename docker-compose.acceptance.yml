@@ -101,6 +101,9 @@ services:
       - ./tests/identity/oidc-provider.mjs:/app/tests/identity/oidc-provider.mjs:ro
       - ./tests/identity/identity-page.mjs:/app/tests/identity/identity-page.mjs:ro
       - ./tests/identity/assets:/app/tests/identity/assets:ro
+      - ./apps/funding-web/src/assets/admin-login-nordic-960.webp:/app/apps/funding-web/src/assets/admin-login-nordic-960.webp:ro
+      - ./apps/funding-web/src/assets/admin-login-nordic-1920.webp:/app/apps/funding-web/src/assets/admin-login-nordic-1920.webp:ro
+      - ./apps/funding-web/src/styles/fonts:/app/apps/funding-web/src/styles/fonts:ro
       - ./tests/identity/docker-moderation-config.mjs:/app/tests/identity/docker-moderation-config.mjs:ro
       - ./tests/identity/docker-moderation-server.mjs:/app/tests/identity/docker-moderation-server.mjs:ro
     ports:

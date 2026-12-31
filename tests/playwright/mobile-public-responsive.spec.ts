@@ -127,7 +127,7 @@ test.describe('Mobile public responsive', { tag: '@mobile' }, () => {
 
     await expect(page).toHaveURL(/\/admin\/login/);
     await expect(
-      page.getByRole('heading', { name: /Acces admin/i })
+      page.getByRole('heading', { name: /Accès administrateur/i })
     ).toBeVisible();
     await expect(page.locator('body')).not.toContainText(
       /Commanditaires \/ partenaires/i

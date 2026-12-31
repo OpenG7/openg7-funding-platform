@@ -131,6 +131,26 @@ for (const language of ['fr-CA', 'en'] as const) {
       });
       const writes = await blockAdminReviewWrites(page);
       await page.goto('/admin/login?returnUrl=%2Fadmin%2Ffundraiser%2Fsetup');
+      const heading = page.getByRole('heading', { level: 1 });
+      await expect(heading).toHaveText(
+        language === 'en' ? 'Administrator access' : 'Accès administrateur'
+      );
+      const landscape = page
+        .locator('[data-og7="admin-login-panel"]')
+        .locator('..')
+        .locator('picture img');
+      await expect
+        .poll(() =>
+          landscape.evaluate(
+            (image: HTMLImageElement) =>
+              image.complete && image.naturalWidth > 0
+          )
+        )
+        .toBe(true);
+      await expect(landscape).toHaveJSProperty(
+        'currentSrc',
+        `http://127.0.0.1:4179/assets/admin-login-nordic-${width < 768 ? 960 : 1920}.webp`
+      );
       const signIn = page.locator('[data-og7="identity-sign-in"]');
       await expect(signIn).toHaveAttribute(
         'href',
@@ -142,6 +162,37 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expect(signIn).toBeFocused();
       expect((await signIn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await captureAdminDesign(page, testInfo, `login-oidc-${width}`);
+      if (width === 1536) {
+        expect(
+          await page.evaluate(() => document.documentElement.scrollHeight)
+        ).toBeLessThanOrEqual(page.viewportSize()!.height);
+      }
+      const accessibility = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(accessibility.violations).toEqual([]);
+      const languageToggle = page.locator('[data-og7="login-language"]');
+      await languageToggle.click();
+      await expect(heading).toHaveText(
+        language === 'en' ? 'Accès administrateur' : 'Administrator access'
+      );
+      await expect(page.locator('html')).toHaveAttribute(
+        'lang',
+        language === 'en' ? 'fr-CA' : 'en'
+      );
+      await expect(
+        page.getByRole('link', {
+          name: language === 'en' ? 'Retour au fonds' : 'Return to the fund',
+          exact: true
+        })
+      ).toHaveAttribute(
+        'href',
+        language === 'en' ? '/fonds-des-batisseurs' : '/en/fonds-des-batisseurs'
+      );
+      await languageToggle.click();
+      await expect(heading).toHaveText(
+        language === 'en' ? 'Administrator access' : 'Accès administrateur'
+      );
       mode = 'token';
       await page.goto('/admin/login?sessionExpired=1');
       const token = page.locator('input[type="password"]');
@@ -162,6 +213,15 @@ for (const language of ['fr-CA', 'en'] as const) {
           () => (document.documentElement.style.fontSize = '32px')
         );
       await expectAdminPageFits(page);
+      const panel = page.locator('[data-og7="admin-login-panel"]');
+      const panelBounds = (await panel.boundingBox())!;
+      for (const text of await panel.locator('strong, span, h1, h2').all()) {
+        const bounds = (await text.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(panelBounds.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(
+          panelBounds.x + panelBounds.width + 1
+        );
+      }
       for (const control of [
         token,
         submit,
@@ -568,6 +628,10 @@ test('login links to the guide even when the authentication API is unavailable',
     route.fulfill({ status: 503, json: {} })
   );
   await page.goto('/admin/login');
+  await expect(page.getByRole('alert')).toContainText('Connexion impossible');
+  await expect(page.locator('[data-og7="identity-sign-in"]')).toHaveCount(0);
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.locator('[data-og7="open-service-demo"]')).toBeVisible();
   await page.locator('[data-og7="identity-setup-link"]').click();
   await expect(page).toHaveURL(/\/admin\/oidc-setup$/);
   await expect(guide(page)).toBeVisible();

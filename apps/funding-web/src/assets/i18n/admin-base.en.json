@@ -1,5 +1,16 @@
 {
   "admin": {
+    "login": {
+      "title": "Administrator access",
+      "platform": "Funding Platform",
+      "oidc": "Secure sign-in with OIDC",
+      "or": "or",
+      "links": "Helpful sign-in links",
+      "produce": "Produce",
+      "decide": "Decide",
+      "measure": "Measure",
+      "buildTogether": "Build together"
+    },
     "personal": {
       "profile": "My profile",
       "preferences": "My preferences",

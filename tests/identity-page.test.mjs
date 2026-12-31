@@ -38,6 +38,10 @@ test('illustrated provider serves local assets and preserves validation, callbac
     response.headers.get('content-security-policy'),
     /form-action 'self'/
   );
+  assert.match(
+    response.headers.get('content-security-policy'),
+    /font-src 'self'/
+  );
   const html = await response.text();
   assert.equal((html.match(/type="radio"/g) ?? []).length, 6);
   assert.match(html, /action="\/approve" method="post"/);
@@ -48,11 +52,18 @@ test('illustrated provider serves local assets and preserves validation, callbac
     'operator.webp',
     'viewer.webp',
     'generic.svg',
-    'identity.css'
+    'identity.css',
+    'admin-login-nordic-960.webp',
+    'admin-login-nordic-1920.webp',
+    'inter-latin-variable.woff2',
+    'sora-latin-variable.woff2'
   ]) {
     const resource = await fetch(`${provider.issuer}/assets/identity/${asset}`);
     assert.equal(resource.status, 200);
     assert.equal(resource.headers.get('x-content-type-options'), 'nosniff');
+    if (asset.endsWith('.woff2')) {
+      assert.equal(resource.headers.get('content-type'), 'font/woff2');
+    }
     assert.ok((await resource.arrayBuffer()).byteLength > 0);
   }
   for (const path of [

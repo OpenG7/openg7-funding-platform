@@ -26,7 +26,7 @@ test('sandbox fixture preserves human fields and media, reconciles a lost respon
   );
   await page.locator('[data-og7="identity-sign-in"]').click();
   await page.locator('input[name="subject"][value="owner"]').check();
-  await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser\/engine-room$/);
   await page.locator('[data-og7="engine-simulation"]').click();
   const record = async (id: string): Promise<AdminSponsorshipRecord> => {

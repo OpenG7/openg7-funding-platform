@@ -76,7 +76,7 @@ test('social connections: missing access, wrong account, expiry and provider den
     await page.goto('/admin/login?returnUrl=' + encodeURIComponent(cockpit));
     await page.locator('[data-og7="identity-sign-in"]').click();
     await page.locator(`input[name="subject"][value="${role}"]`).check();
-    await page.getByRole('button', { name: 'Accéder à la raffinerie' }).click();
+    await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page).toHaveURL(cockpit);
     return page;
   };
