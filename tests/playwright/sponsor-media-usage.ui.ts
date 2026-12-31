@@ -198,21 +198,32 @@ export function registerPrivateMediaUsageTests(): void {
     await selected.scrollIntoViewIfNeeded();
     const offset = await grid.evaluate((el) => el.scrollTop);
     expect(offset).toBeGreaterThan(0);
-    await selected.press('Enter');
     const correction = panel.locator('[data-og7="media-correction"] textarea');
+    const close = panel.locator('[data-og7="close-image"]');
     const summary = panel
       .locator('details')
       .filter({ has: page.locator('[data-og7="media-correction"]') })
       .locator('summary');
-    await summary.press('Enter');
+    async function openCorrection(index: number) {
+      const card = cards.nth(index);
+      await card.press('Enter');
+      // A change of image replaces the editor and transfers focus to Close.
+      await expect(card).toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        panel.locator('[data-og7="media-usage-filename"]')
+      ).toHaveText('photo-' + index + '.png');
+      await expect(close).toBeFocused();
+      await summary.press('Enter');
+      await expect(correction).toBeVisible();
+    }
+    await openCorrection(12);
     await correction.fill('Correction for the twelfth image');
-    await cards.nth(13).press('Enter');
-    await summary.press('Enter');
+    await openCorrection(13);
     await expect(correction).toHaveValue('');
-    await selected.press('Enter');
-    await summary.press('Enter');
+    await openCorrection(12);
     await expect(correction).toHaveValue('Correction for the twelfth image');
-    await panel.locator('[data-og7="close-image"]').click();
+    await close.click();
+    await expect(panel).toBeHidden();
     await expect(selected).toBeFocused();
     expect(
       Math.abs((await grid.evaluate((el) => el.scrollTop)) - offset)
