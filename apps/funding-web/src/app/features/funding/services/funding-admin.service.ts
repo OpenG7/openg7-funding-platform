@@ -1003,6 +1003,7 @@ export class FundingAdminService {
     return this.publicationsClient.assignDraftToPublicationSlot(token, payload);
   }
 
+  /** @deprecated Use the final publication review and authorization flow. */
   publishPublicationSlot(
     token: string,
     payload: AdminPublicationSlotLifecycleRequest
@@ -1038,6 +1039,7 @@ export class FundingAdminService {
     return this.publicationsClient.schedulePublicationBatch(token, payload);
   }
 
+  /** @deprecated Use the final publication review and authorization flow. */
   publishPublicationBatch(
     token: string,
     payload: AdminPublicationBatchLifecycleRequest
@@ -1052,6 +1054,7 @@ export class FundingAdminService {
     return this.publicationsClient.getSocialPublicationJobs(token, signal);
   }
 
+  /** @deprecated Use the final publication review and authorization flow. */
   publishSocialPublicationBatch(
     token: string,
     payload: AdminSocialPublicationBatchPublishRequest
