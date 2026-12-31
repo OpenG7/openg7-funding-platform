@@ -335,6 +335,21 @@ They cannot create an operational success declaration. Use the exact final
 publication's review and authorization drawer; existing historical declarations
 are preserved and do not establish qualified fulfilment.
 
+The Web facade and its publications client retain three deprecated methods
+for compatibility. Keep them out of new UI actions. A `409` from these routes
+requires review of the final publication. Retrying the same request cannot
+grant approval.
+
+| Web method                      | Legacy POST route                           |
+| ------------------------------- | ------------------------------------------- |
+| `publishPublicationSlot`        | `/admin/publication-slots/publish`          |
+| `publishPublicationBatch`       | `/admin/publication-batches/publish`        |
+| `publishSocialPublicationBatch` | `/admin/publication-batches/publish-social` |
+
+The [HTTP tests](../../tests/admin-publication-http.test.mjs) check the refusal
+with and without the `/api` prefix. The [Web transport tests](../../tests/funding-admin-transport.test.mjs)
+check the request path and that the client propagates the conflict without retrying.
+
 Dossier progress reads the matching automatic delivery by batch and destination,
 with legacy job fallback. It exposes its identifier, state, mode, safe error code,
 feed pause, date and public result link; it never exposes draft text or credentials.

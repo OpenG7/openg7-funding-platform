@@ -418,6 +418,7 @@ export class FundingAdminPublicationsClient {
     return (await response.json()) as AdminPublicationSlotMutationResult;
   }
 
+  /** @deprecated Compatibility only. Direct publication returns 409 FINAL_APPROVAL_REQUIRED. */
   async publishPublicationSlot(
     token: string,
     payload: AdminPublicationSlotLifecycleRequest
@@ -538,6 +539,7 @@ export class FundingAdminPublicationsClient {
     return (await response.json()) as AdminPublicationBatchMutationResult;
   }
 
+  /** @deprecated Compatibility only. Direct publication returns 409 FINAL_APPROVAL_REQUIRED. */
   async publishPublicationBatch(
     token: string,
     payload: AdminPublicationBatchLifecycleRequest
@@ -585,6 +587,7 @@ export class FundingAdminPublicationsClient {
     return (await response.json()) as AdminSocialPublicationJobsResponse;
   }
 
+  /** @deprecated Compatibility only. Direct publication returns 409 FINAL_APPROVAL_REQUIRED. */
   async publishSocialPublicationBatch(
     token: string,
     payload: AdminSocialPublicationBatchPublishRequest
