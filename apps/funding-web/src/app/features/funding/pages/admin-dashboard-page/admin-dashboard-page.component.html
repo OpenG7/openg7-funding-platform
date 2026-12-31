@@ -48,7 +48,9 @@
     @if (mapOpen()) {
       <div id="fund-map">
         @defer (on immediate) {
-          <openg7-admin-fund-map />
+          <openg7-admin-fund-map
+            (returnToJourneys)="mapOpen.set(false); journeys.focusHeading()"
+          />
         } @loading (after 200ms) {
           <p role="status">{{ 'admin.fundMap.loading' | translate }}</p>
         } @error {
@@ -58,7 +60,10 @@
         }
       </div>
     }
-    <openg7-admin-platform-journeys [refreshKey]="attentionRefresh()" />
+    <openg7-admin-platform-journeys
+      #journeys
+      [refreshKey]="attentionRefresh()"
+    />
 
     @if (state() === 'loading') {
       <p class="notice" role="status">

@@ -524,9 +524,16 @@ for (const language of ['fr-CA', 'en']) {
       const choice = inspector.locator('[data-og7="engine-inspection-choice"]');
       await expect(jump).toBeInViewport();
       await expect(jump).toHaveValue('preflight');
-      await expect(jump.locator('optgroup option')).toHaveCount(4);
+      const live = language === 'en' ? 'Live' : 'Réel';
+      await expect(jump.locator('optgroup option')).toHaveText([
+        'Facebook · OPENG7 · Simulation',
+        `LinkedIn · OPENG7 · ${live}`,
+        'Facebook · OPENG20 · Simulation',
+        `LinkedIn · OPENG20 · ${live}`
+      ]);
       const destination = options.snapshot.publications.feeds[3]!.id;
       await jump.selectOption(destination);
+      await expect(jump.locator('option:checked')).toContainText(live);
       await expect(inspector).toBeHidden();
       await inspect.press('Enter');
       await expect(inspector.locator('header h2')).toBeFocused();

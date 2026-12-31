@@ -207,6 +207,11 @@ footer {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+footer .back {
+  margin-inline-start: auto;
+  border-color: var(--admin-control-border);
+  color: var(--admin-accent);
+}
 .sr {
   @apply tw:sr-only;
 }

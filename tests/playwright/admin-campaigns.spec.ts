@@ -614,6 +614,11 @@ for (const language of ['fr-CA', 'en'] as const) {
       );
       await expect.poll(() => fixture.preparations).toContain(deliveredId);
       await openDetailDisclosure(page, 'campaign-preparation-details');
+      await expect(hook(page, 'campaign-preparation')).toContainText(
+        language === 'en'
+          ? 'This service was waived.'
+          : 'Cette prestation est dispensée.'
+      );
       const preparationDetails = hook(page, 'campaign-preparation').locator(
         '[data-og7="preparation-receipt-details"]'
       );
@@ -631,6 +636,23 @@ for (const language of ['fr-CA', 'en'] as const) {
           `campaigns-workflow-complete-${language}-${width}.png`
         ),
         fullPage: true
+      });
+      const collapse = hook(page, 'campaign-collapse-details');
+      await collapse.press('Enter');
+      await expect(hook(page, 'campaign-status-summary')).toBeFocused();
+      await expect(hook(page, 'campaign-next-step')).toBeInViewport({
+        ratio: 1
+      });
+      await expect(collapse).toHaveCount(0);
+      await expect(readProof).toHaveAttribute('aria-expanded', 'false');
+      await expect(hook(page, 'campaign-preparation-details')).toHaveJSProperty(
+        'open',
+        false
+      );
+      await expect(waivedRow).toHaveAttribute('aria-pressed', 'true');
+      await page.screenshot({
+        path: testInfo.outputPath(`summary-${width}.png`),
+        animations: 'disabled'
       });
       expect(fixture.approvals).toEqual([]);
       expect(fixture.mutations).toEqual([]);
@@ -1475,6 +1497,10 @@ for (const { language, width, title } of [
       .include('[data-og7="campaigns-page"]')
       .analyze();
     expect(accessibility.violations).toEqual([]);
+    await hook(page, 'campaign-collapse-details').press('Enter');
+    await expect(hook(page, 'campaign-status-summary')).toBeFocused();
+    for (const name of disclosures)
+      await expect(hook(page, name)).toHaveJSProperty('open', false);
     const otherPassage = hook(page, 'campaign-row').nth(1);
     await otherPassage.focus();
     await page.keyboard.press('Enter');

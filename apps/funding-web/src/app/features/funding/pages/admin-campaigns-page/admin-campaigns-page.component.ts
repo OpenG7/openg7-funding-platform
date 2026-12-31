@@ -175,9 +175,7 @@ export class AdminCampaignsPageComponent {
     effect(() => {
       this.c.sessionKey();
       this.c.selectedId();
-      this.preparationExpanded.set(false);
-      this.contentExpanded.set(false);
-      this.proofExpanded.set(false);
+      this.collapseDetails();
     });
     effect(() => {
       const rendered = this.rendered();
@@ -338,6 +336,13 @@ export class AdminCampaignsPageComponent {
       )
     ).find((item) => item.getAttribute('data-og7-id') === selectedId);
     if (row) revealControllerFocus(row);
+  }
+
+  collapseDetails(summary?: HTMLElement): void {
+    this.preparationExpanded.set(false);
+    this.contentExpanded.set(false);
+    this.proofExpanded.set(false);
+    if (summary) revealControllerFocus(summary);
   }
 
   openDetail(details: HTMLDetailsElement, row: AdminCampaignItem): void {

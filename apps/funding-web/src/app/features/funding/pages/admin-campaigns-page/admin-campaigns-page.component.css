@@ -337,7 +337,8 @@ small {
   max-width: 100%;
   white-space: normal;
 }
-.detail-header h2:focus {
+.detail-header h2:focus,
+.next-step h3:focus {
   outline: 3px solid var(--admin-focus);
   outline-offset: 4px;
 }
@@ -404,6 +405,15 @@ small {
 }
 .preparation-scope {
   font-weight: 600;
+}
+.return-action {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--admin-border);
+}
+.return-action button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .preview-scope {
   color: var(--admin-muted);

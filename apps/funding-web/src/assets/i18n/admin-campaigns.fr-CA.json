@@ -104,6 +104,8 @@
     "title": "Détail de la prestation",
     "choose": "Sélectionne une prestation pour retrouver sa préparation, son contenu et sa preuve de réalisation.",
     "backToList": "Retour à la liste",
+    "collapseDetails": "Replier les détails et revenir à la prochaine action",
+    "waiverScope": "Cette prestation est dispensée. Les contrôles ci-dessous concernent le dossier entier.",
     "summary": "État et prochaine action",
     "preparationScope": "Cette préparation concerne l’ensemble du dossier et ses prestations.",
     "openPreparation": "Examiner la préparation du dossier",

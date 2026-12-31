@@ -134,6 +134,13 @@ réponse réussie valide à nouveau les observations. La présence de paramètre
 ne prouve pas une connexion.
 Les contrôles de lecture ne prouvent ni l'écriture du stockage ni la réception
 du courriel. Une absence d'activité récente ne prouve pas une panne.
+
+Lorsqu’un service est le sujet de l’action recommandée, le raccourci
+**Voir le contrôle à examiner** le nomme sous le titre et place le focus
+sur sa carte d’observation. On peut alors lire la date, la portée et le
+résultat avant d’ouvrir ses réglages. Le raccourci utilise la recommandation
+en cours et disparaît si elle ne désigne plus un service.
+
 L’heure de compilation du bilan provient de `generatedAt`. Chaque contrôle
 conserve sa propre date. Si la liste est vide, l’état des services est inconnu.
 

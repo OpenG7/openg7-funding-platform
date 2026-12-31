@@ -51,6 +51,14 @@
   border-radius: 50%;
   background: var(--admin-accent);
 }
+.service-shortcut {
+  max-width: 100%;
+  margin-top: 0.5rem;
+  background: var(--admin-warning-bg);
+  color: var(--admin-warning);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .section-nav {
   @apply tw:flex tw:gap-2 tw:flex-wrap;
   padding-bottom: 1rem;

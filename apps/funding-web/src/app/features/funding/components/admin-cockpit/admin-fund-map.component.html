@@ -105,5 +105,14 @@
         'admin.fundMap.gate' | translate
       }}</span
     >
+    <button
+      type="button"
+      class="back"
+      data-og7="fund-map-return"
+      (click)="returnToJourneys.emit()"
+    >
+      {{ 'admin.fundMap.back' | translate }}
+      <openg7-admin-icon name="arrow" />
+    </button>
   </footer>
 </section>

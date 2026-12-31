@@ -31,6 +31,7 @@ import { AdminStripeStatusComponent } from './admin-stripe-status.component.js';
           type="button"
           [attr.data-state]="state(system)"
           data-og7="setup-system"
+          [id]="'setup-observation-' + system.id"
           [attr.data-og7-id]="system.id"
           (click)="inspect.emit(system.id)"
         >

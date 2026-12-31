@@ -104,6 +104,8 @@
     "title": "Promised service details",
     "choose": "Select a promised service to see its preparation, content and fulfilment evidence.",
     "backToList": "Back to the list",
+    "collapseDetails": "Collapse details and return to the next action",
+    "waiverScope": "This service was waived. The checks below cover the whole dossier.",
     "summary": "Status and next action",
     "preparationScope": "This preparation covers the whole dossier and its promised services.",
     "openPreparation": "Review dossier preparation",
