@@ -1,3 +1,5 @@
+import { adminMotionQuery } from '../admin-ui/admin-motion.js';
+
 const gold = 'var(--admin-gold, #f4c957)';
 const halo = `0 0 0 6px color-mix(in srgb, ${gold} 18%, transparent), 0 0 22px color-mix(in srgb, ${gold} 18%, transparent)`;
 const crest = `0 0 0 11px color-mix(in srgb, ${gold} 28%, transparent), 0 0 30px color-mix(in srgb, ${gold} 28%, transparent)`;
@@ -16,7 +18,7 @@ export function highlightGuidanceRegions(
   view: Window | null,
   options: { persistent?: boolean } = {}
 ): () => void {
-  const motion = view?.matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = adminMotionQuery(view);
   const animations: Animation[] = [];
   const restore = regions.map((region) => {
     const marker = region.getAttribute('data-og7-guidance-highlight');
@@ -30,7 +32,7 @@ export function highlightGuidanceRegions(
     region.style.setProperty('outline', `3px solid ${gold}`, 'important');
     region.style.setProperty('outline-offset', '4px', 'important');
     region.style.setProperty('box-shadow', halo);
-    if (!motion?.matches && typeof region.animate === 'function')
+    if (motion?.matches === false && typeof region.animate === 'function')
       animations.push(
         region.animate(
           [{ boxShadow: halo }, { boxShadow: crest }, { boxShadow: halo }],

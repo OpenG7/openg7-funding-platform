@@ -22,6 +22,7 @@ import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout
 import { AdminAutomaticPreparationDirective } from '../../components/admin-automatic/admin-automatic-preparation.directive.js';
 import { AdminBackupsComponent } from '../../components/admin-backups/admin-backups.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
+import { adminMotionQuery } from '../../components/admin-ui/admin-motion.js';
 import { AdminDrawerComponent } from '../../components/admin-ui/admin-drawer.component.js';
 import { AdminCockpitActivityComponent } from '../../components/admin-cockpit/admin-cockpit-activity.component.js';
 import { AdminIdentitySetupComponent } from '../../components/admin-identity-setup/admin-identity-setup.component.js';
@@ -351,9 +352,10 @@ class AdminSetupWorkspaceComponent implements OnInit {
     target.focus({ preventScroll: true });
     target.scrollIntoView({
       block: 'start',
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth'
+      behavior:
+        adminMotionQuery(target.ownerDocument.defaultView)?.matches === false
+          ? 'smooth'
+          : 'instant'
     });
   }
 

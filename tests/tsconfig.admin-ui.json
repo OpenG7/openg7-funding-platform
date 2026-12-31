@@ -12,6 +12,7 @@
     "playwright/service-demo.ui.spec.ts",
     "playwright/admin-audit-ui.spec.ts",
     "playwright/admin-personal-space.ui.spec.ts",
+    "playwright/admin-fund-map.ui.spec.ts",
     "playwright/admin-transparency-ui.spec.ts",
     "playwright/admin-allocation-create-ui.spec.ts",
     "playwright/admin-allocation-edit-ui.spec.ts",

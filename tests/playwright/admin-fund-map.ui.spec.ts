@@ -1,0 +1,286 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './support/test.js';
+import {
+  captureAdminDesign,
+  expectAdminPageFits
+} from './support/admin-design-review.js';
+import {
+  premiumAppearanceKey,
+  premiumFixtures
+} from './support/admin-premium-fixtures.js';
+
+const home = '/admin/fundraiser';
+const image = '/assets/builders-archipelago.webp';
+test.describe.configure({ mode: 'parallel' });
+async function expectReducedMotion(page: Page) {
+  const duration = await control(page, 'site')
+    .first()
+    .evaluate((el) => getComputedStyle(el).transitionDuration);
+  // The shared OS override uses 0.01 ms so transition completion still fires.
+  expect(
+    duration.split(',').every((value) => Number.parseFloat(value) <= 0.00001)
+  ).toBe(true);
+}
+const control = (page: Page, name: string) =>
+  page.locator('[data-og7="fund-map-' + name + '"]');
+const sites = (page: Page) =>
+  control(page, 'site').evaluateAll((links) =>
+    links.map((link) => [link.getAttribute('href'), link.textContent?.trim()])
+  );
+
+async function queue(page: Page, coverage: 'complete' | 'partial') {
+  await page.route('**/api/admin/attention**', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      json: {
+        available: true,
+        coverage,
+        missingSources: coverage === 'complete' ? [] : ['invoices'],
+        generatedAt: '2026-12-30T12:00:00Z',
+        timezone: 'America/Toronto',
+        total: 4,
+        filteredTotal: 0,
+        todayTotal: 0,
+        counts: { urgent: 0, today: 0, this_week: 4, informational: 0 },
+        typeCounts: {},
+        actionCounts: {
+          sponsorship_needs_review: 2,
+          invoice_missing: 1,
+          publication_ready: 1
+        },
+        page: 1,
+        pageSize: 25,
+        items: []
+      }
+    });
+  });
+}
+
+for (const theme of [
+  'kingdom',
+  'samara',
+  'builders',
+  'night',
+  'graphite',
+  'mineral'
+]) {
+  test(
+    'French fund map and equivalent mobile list in ' + theme,
+    async ({ page }, info) => {
+      const { writes } = await premiumFixtures(page, 'fr-CA');
+      await queue(page, 'complete');
+      await page.addInitScript(
+        ({ key, theme }) => {
+          sessionStorage.setItem('premium-appearance-seeded', 'true');
+          localStorage.setItem(
+            key,
+            JSON.stringify({ theme, system: false, density: 'comfortable' })
+          );
+        },
+        { key: premiumAppearanceKey, theme }
+      );
+      const images: string[] = [];
+      page.on('request', (request) => {
+        if (request.url().endsWith(image)) images.push(request.url());
+      });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const toggle = control(page, 'toggle');
+      const map = page.locator('[data-og7="fund-map"]');
+      let list: Awaited<ReturnType<typeof sites>> | undefined;
+      for (const width of [390, 1536]) {
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 910 : 1030
+        });
+        await page.goto(home);
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-og7-pilot-theme',
+          theme
+        );
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(map).toHaveCount(0);
+        expect(images).toHaveLength(0);
+        await toggle.press('Enter');
+        await expect(
+          control(page, width === 390 ? 'list' : 'view')
+        ).toHaveAttribute('aria-pressed', 'true');
+        await expect(control(page, 'site')).toHaveCount(6);
+        await expect(control(page, 'count')).toHaveText([
+          /1$/,
+          /2$/,
+          /4$/,
+          /1$/
+        ]);
+        await expect(map).not.toContainText('admin.');
+        if (width === 390) {
+          expect(images).toHaveLength(0);
+          list = await sites(page);
+        } else {
+          expect(await sites(page)).toEqual(list);
+          await expect.poll(() => images.length).toBe(1);
+          await page.evaluate(async (src) => {
+            const asset = new Image();
+            asset.src = src;
+            await asset.decode();
+          }, image);
+          await expectReducedMotion(page);
+        }
+        if (width === 390)
+          await page.locator('[data-og7="admin-dashboard"]').evaluate((el) => {
+            el.scrollIntoView({ block: 'start', behavior: 'instant' });
+            window.scrollBy({ top: -24, behavior: 'instant' });
+          });
+        await expect(control(page, 'site').last()).toBeInViewport({ ratio: 1 });
+        await captureAdminDesign(page, info, 'map-' + theme + '-' + width);
+        const scan = await new AxeBuilder({ page })
+          .include('[data-og7="fund-map"]')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze();
+        expect(scan.violations).toEqual([]);
+      }
+      await control(page, 'list').press('Enter');
+      expect(await sites(page)).toEqual(list);
+      await expect(control(page, 'plus')).toHaveCount(0);
+      await page.keyboard.press('Tab');
+      await expect(control(page, 'site').first()).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions$/);
+      expect(writes).toEqual([]);
+    }
+  );
+}
+
+test('English keyboard navigation, bounded zoom and fallback without artwork or complete counts', async ({
+  page
+}) => {
+  const { writes } = await premiumFixtures(page, 'en');
+  await queue(page, 'partial');
+  await page.route('**' + image, (route) => route.abort());
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(home);
+  await control(page, 'toggle').press('Enter');
+  await expect(control(page, 'source')).toContainText(/unavailable/i);
+  await expect(control(page, 'count')).toHaveCount(0);
+  const list = await sites(page);
+  await control(page, 'view').press('Enter');
+  const viewport = control(page, 'viewport');
+  const reset = control(page, 'reset');
+  await expectAdminPageFits(page);
+  await expect(control(page, 'minus')).toBeDisabled();
+  for (let i = 0; i < 4; i++) await control(page, 'plus').press('Enter');
+  await expect(control(page, 'plus')).toBeDisabled();
+  await expect(reset).toHaveText('200 %');
+  await control(page, 'minus').press('Enter');
+  await expect(reset).toHaveText('175 %');
+  await reset.press('Enter');
+  await expect(reset).toHaveText('100 %');
+  await viewport.focus();
+  const left = () => viewport.evaluate((el) => el.scrollLeft);
+  await expect.poll(left).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(left).toBeGreaterThan(0);
+  await page.emulateMedia({ forcedColors: 'active' });
+  for (const link of await control(page, 'site').all()) {
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport({ ratio: 0.95 });
+  }
+  expect(await sites(page)).toEqual(list);
+  await expectAdminPageFits(page);
+  await control(page, 'toggle').press('Enter');
+  await expect(viewport).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+for (const width of [390, 1536]) {
+  test(
+    'appearance persists reduced motion and the manual palette at ' + width,
+    async ({ page }, info) => {
+      const { writes } = await premiumFixtures(page, 'fr-CA');
+      await page.setViewportSize({ width, height: width === 390 ? 910 : 1030 });
+      await page.emulateMedia({
+        reducedMotion: 'no-preference',
+        colorScheme: 'light'
+      });
+      await page.goto(home);
+      const menu = page.locator('[aria-controls="admin-navigation-content"]');
+      await menu.waitFor({ state: 'attached' });
+      if (
+        (await menu.isVisible()) &&
+        (await menu.getAttribute('aria-expanded')) === 'false'
+      )
+        await menu.press('Enter');
+      await page.locator('[data-og7="profile-open"]').press('Enter');
+      await page
+        .locator('[data-og7="personal-view"][data-og7-id="preferences"]')
+        .press('Enter');
+      const root = page.locator('html');
+      const motion = page.locator('[data-og7="pilot-reduce-motion"]');
+      await expect(
+        page.locator('[data-og7="pilot-density-compact"]')
+      ).toBeInViewport();
+      await expect(motion).toBeInViewport();
+      await motion.check();
+      await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
+      await captureAdminDesign(page, info, 'themes-' + width);
+      await page.locator('[data-og7="pilot-theme-kingdom"]').check();
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+      await page
+        .locator('[data-og7="pilot-theme-kingdom"]')
+        .evaluate((el) =>
+          el
+            .closest('fieldset')
+            ?.scrollIntoView({ block: 'end', behavior: 'instant' })
+        );
+      await expect(
+        page.locator('[data-og7="pilot-theme-kingdom"]')
+      ).toBeInViewport({ ratio: 1 });
+      await captureAdminDesign(page, info, 'palettes-' + width);
+      const system = page.locator('[data-og7="pilot-theme-system"]');
+      await system.check();
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'mineral');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'night');
+      await system.uncheck();
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+      await root.evaluate((el) => (el.style.fontSize = '200%'));
+      const compact = page.locator('[data-og7="pilot-density-compact"]');
+      await compact.check();
+      await expect(compact).toBeChecked();
+      await expect(compact).toBeInViewport();
+      expect(
+        await page
+          .getByRole('dialog')
+          .evaluate((el) => el.scrollWidth - el.clientWidth)
+      ).toBeLessThanOrEqual(1);
+      await page.reload();
+      await control(page, 'toggle').press('Enter');
+      await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
+      await expectReducedMotion(page);
+      await page.evaluate(
+        (key) =>
+          window.dispatchEvent(
+            new StorageEvent('storage', {
+              key,
+              newValue: JSON.stringify({
+                theme: 'samara',
+                system: false,
+                reduceMotion: false
+              })
+            })
+          ),
+        premiumAppearanceKey
+      );
+      await expect(root).toHaveAttribute('data-og7-pilot-theme', 'samara');
+      await expect(root).not.toHaveAttribute('data-og7-reduce-motion', '');
+      await expect(control(page, 'toggle')).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+      expect(writes).toEqual([]);
+    }
+  );
+}

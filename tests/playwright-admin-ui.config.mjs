@@ -42,6 +42,7 @@ export default defineBuiltWebSuite({
     'admin-navigation.ui.spec.ts',
     'admin-governance.ui.spec.ts',
     'admin-personal-space.ui.spec.ts',
+    'admin-fund-map.ui.spec.ts',
     'admin-typography.spec.ts',
     'admin-style-primitives.spec.ts',
     'admin-premium-light.spec.ts',

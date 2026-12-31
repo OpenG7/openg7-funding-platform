@@ -19,7 +19,7 @@
         "fr-CA": "Français",
         "en": "English"
       },
-      "motion": "Les animations suivent les préférences de mouvement de votre appareil.",
+      "motion": "Le réglage de réduction de votre appareil reste prioritaire.",
       "reduced": "La réduction des animations est activée sur votre appareil.",
       "session": "Session en cours",
       "expires": "Expiration prévue le",
@@ -472,20 +472,42 @@
         "pending_independent_review": "Revue indépendante requise"
       }
     },
+    "fundMap": {
+      "title": "Carte du Fonds",
+      "loading": "Chargement de la carte…",
+      "error": "Carte indisponible. Les mêmes destinations se trouvent dans le menu.",
+      "map": "Carte",
+      "list": "Liste",
+      "zoomIn": "Agrandir la carte",
+      "zoomOut": "Réduire la carte",
+      "reset": "Rétablir le zoom",
+      "help": "Utilisez les flèches pour déplacer la carte et Tab pour parcourir les lieux.",
+      "source": "La Console de décision indique le total des actions à traiter.",
+      "unknown": "Compteurs indisponibles",
+      "count": "Actions à traiter",
+      "gate": "Chaque diffusion exige une autorisation humaine. Vérifiez-la dans le dossier concerné."
+    },
     "appearance": {
       "intro": "Choisissez votre ambiance et votre confort de lecture. Le dossier en cours reste ouvert.",
       "palette": "Palette de l’administration",
       "themes": {
         "night": "Nuit OpenG7",
         "mineral": "OpenG7 Premium Light",
-        "graphite": "Graphite"
+        "graphite": "Graphite",
+        "builders": "Fonds des Bâtisseurs",
+        "samara": "Princesse Samara",
+        "kingdom": "Le Royaume"
       },
       "descriptions": {
         "night": "Bleu nuit et accents d’or.",
         "mineral": "Blanc perle, bleu marine et accents dorés.",
-        "graphite": "Gris neutres et or discret."
+        "graphite": "Gris neutres et or discret.",
+        "builders": "Bleu profond, cyan et or.",
+        "samara": "Prune, lavande et or rose.",
+        "kingdom": "Forêt émeraude, bronze et crème."
       },
       "system": "Suivre le thème du système",
+      "reduceMotion": "Réduire les animations",
       "systemHint": "Premium Light le jour, Nuit OpenG7 en mode sombre, selon votre appareil.",
       "current": "Apparence affichée :",
       "density": "Densité du pilotage",
@@ -493,7 +515,7 @@
       "comfortableHint": "Des aperçus généreux et une lecture aérée.",
       "compact": "Compact",
       "compactHint": "Davantage de dossiers visibles sur grand écran.",
-      "saved": "Préférences enregistrées sur cet appareil : palette pour l’administration et densité pour le pilotage. Aucun contenu de dossier n’est conservé.",
+      "saved": "Ces préférences sont enregistrées sur cet appareil. Aucun contenu de dossier n’est conservé.",
       "storageUnavailable": "Le navigateur ne permet pas d’enregistrer ce choix. Il reste appliqué pendant cette visite."
     },
     "backups": {

@@ -88,7 +88,10 @@ async function expectControllerControlUncovered(control: Locator) {
 const adminPalettes = {
   night: { background: 'rgb(11, 23, 39)', sidebar: 'rgb(13, 27, 44)' },
   mineral: { background: 'rgb(245, 247, 251)', sidebar: 'rgb(247, 249, 252)' },
-  graphite: { background: 'rgb(25, 27, 31)', sidebar: 'rgb(30, 33, 38)' }
+  graphite: { background: 'rgb(25, 27, 31)', sidebar: 'rgb(30, 33, 38)' },
+  builders: { background: 'rgb(6, 24, 39)', sidebar: 'rgb(7, 31, 52)' },
+  samara: { background: 'rgb(40, 28, 53)', sidebar: 'rgb(50, 31, 61)' },
+  kingdom: { background: 'rgb(16, 46, 40)', sidebar: 'rgb(11, 36, 31)' }
 };
 
 test('moderation fixtures reject undeclared subjects and unsupported methods without granting a decision', async ({
@@ -148,7 +151,9 @@ async function expectAdminPalette(
   );
 }
 
-for (const theme of ['night', 'mineral', 'graphite'] as const) {
+for (const theme of Object.keys(
+  adminPalettes
+) as (keyof typeof adminPalettes)[]) {
   test(`shared admin appearance ${theme} survives navigation, reload and direct entry`, async ({
     page
   }) => {
@@ -553,6 +558,12 @@ test('appearance handles invalid and blocked storage without blocking decisions'
 });
 
 for (const appearance of [
+  ...['builders', 'samara', 'kingdom'].map((theme) => ({
+    name: theme,
+    stored: JSON.stringify({ theme, reduceMotion: true }),
+    theme,
+    density: 'comfortable'
+  })),
   {
     name: 'fresh browser',
     stored: null,
@@ -582,6 +593,11 @@ for (const appearance of [
     }, appearance.stored);
     await page.route('**/main-*.js', (route) => route.abort());
     await page.goto('/admin/fundraiser/pilotage');
+    expect(
+      await page
+        .locator('html')
+        .evaluate((el) => el.hasAttribute('data-og7-reduce-motion'))
+    ).toBe(['builders', 'samara', 'kingdom'].includes(appearance.theme));
     await expect(page.locator('html')).toHaveAttribute(
       'data-og7-pilot-theme',
       appearance.theme

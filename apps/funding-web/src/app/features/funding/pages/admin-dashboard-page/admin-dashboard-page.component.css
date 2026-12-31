@@ -9,7 +9,7 @@
 }
 .page-actions {
   @apply tw:flex tw:items-center tw:flex-wrap tw:gap-3;
-  flex: 0 0 auto;
+  min-width: 0;
 }
 .page-heading,
 .panel-heading {
@@ -114,7 +114,7 @@ dd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container admin-dashboard (max-width: 38rem) {
+@container admin-dashboard (max-width: 55rem) {
   .page-heading {
     align-items: start;
     @apply tw:flex-col;

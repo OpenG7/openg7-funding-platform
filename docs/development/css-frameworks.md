@@ -86,7 +86,8 @@ conservent leur sens. La palette publique reste indépendante.
 Les fondations ont un propriétaire précis :
 
 - [Apparence](../../apps/funding-web/src/styles/admin-appearance.css) : couleurs
-  sémantiques et variantes Nuit OpenG7/Graphite. L'identifiant enregistré
+  sémantiques et variantes Nuit OpenG7, Graphite, Fonds des Bâtisseurs,
+  Princesse Samara et Le Royaume. L'identifiant enregistré
   `mineral` désigne toujours le thème clair, désormais nommé Premium Light;
   aucun effacement des préférences du navigateur n'est nécessaire.
   Les miniatures du [sélecteur partagé](../../apps/funding-web/src/app/features/funding/components/admin-ui/pilot-appearance.component.ts)

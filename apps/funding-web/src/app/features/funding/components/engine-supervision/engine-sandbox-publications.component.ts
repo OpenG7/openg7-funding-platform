@@ -58,6 +58,7 @@ import { AdminDashboardRequestError } from '../../services/funding-admin-session
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+import { adminMotionQuery } from '../admin-ui/admin-motion.js';
 import { expiredCalendarProposal } from '../admin-sponsors/publication-calendar-cards.js';
 import {
   AdminPublicationChainComponent,
@@ -256,9 +257,7 @@ export class EngineSandboxPublicationsComponent {
         this.selectors()[this.selectedIndex()]?.nativeElement.focus();
       element.inert = true;
       if (
-        element.ownerDocument.defaultView?.matchMedia(
-          '(prefers-reduced-motion: reduce)'
-        ).matches
+        adminMotionQuery(element.ownerDocument.defaultView)?.matches !== false
       )
         return;
       await element

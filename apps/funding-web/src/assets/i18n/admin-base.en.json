@@ -19,7 +19,7 @@
         "fr-CA": "Français",
         "en": "English"
       },
-      "motion": "Animations follow your device’s motion preferences.",
+      "motion": "Your device’s reduced motion setting always takes priority.",
       "reduced": "Your device has reduced motion enabled.",
       "session": "Current session",
       "expires": "Scheduled expiry",
@@ -472,20 +472,42 @@
         "pending_independent_review": "Independent review required"
       }
     },
+    "fundMap": {
+      "title": "Fund map",
+      "loading": "Loading the map…",
+      "error": "Map unavailable. The same destinations are in the menu.",
+      "map": "Map",
+      "list": "List",
+      "zoomIn": "Zoom in on map",
+      "zoomOut": "Zoom out of map",
+      "reset": "Reset zoom",
+      "help": "Use the arrow keys to move the map and Tab to browse locations.",
+      "source": "The Decision console shows the total number of actions needing attention.",
+      "unknown": "Counts unavailable",
+      "count": "Actions needing attention",
+      "gate": "Publishing requires human authorization. Check it in the relevant dossier."
+    },
     "appearance": {
       "intro": "Choose your palette and reading comfort. Your current dossier stays open.",
       "palette": "Administration palette",
       "themes": {
         "night": "OpenG7 Night",
         "mineral": "OpenG7 Premium Light",
-        "graphite": "Graphite"
+        "graphite": "Graphite",
+        "builders": "Builders Fund",
+        "samara": "Princess Samara",
+        "kingdom": "The Kingdom"
       },
       "descriptions": {
         "night": "Midnight blue with gold accents.",
         "mineral": "Pearl white, navy blue and gold accents.",
-        "graphite": "Neutral greys and subtle gold."
+        "graphite": "Neutral greys and subtle gold.",
+        "builders": "Deep blue, cyan and gold.",
+        "samara": "Plum, lavender and rose gold.",
+        "kingdom": "Emerald forest, bronze and cream."
       },
       "system": "Follow the system theme",
+      "reduceMotion": "Reduce motion",
       "systemHint": "Premium Light in light mode and OpenG7 Night in dark mode, following your device.",
       "current": "Current appearance:",
       "density": "Control desk density",
@@ -493,7 +515,7 @@
       "comfortableHint": "Generous previews and room to read.",
       "compact": "Compact",
       "compactHint": "More dossiers visible on larger screens.",
-      "saved": "Preferences saved on this device: palette for the administration and density for the control desk. No dossier content is stored.",
+      "saved": "These preferences are saved on this device. No dossier content is stored.",
       "storageUnavailable": "Your browser cannot save this choice. It stays applied during this visit."
     },
     "backups": {

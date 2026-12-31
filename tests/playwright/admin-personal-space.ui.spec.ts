@@ -89,7 +89,7 @@ for (const [language, width, role] of [
         await expect(current.locator('input, a')).toHaveCount(0);
       }
       if (id === 'preferences') {
-        await expect(current.getByRole('radio')).toHaveCount(5);
+        await expect(current.getByRole('radio')).toHaveCount(8);
         await expect(
           current.locator('[data-og7="personal-reduced-motion"]')
         ).toBeVisible();

@@ -1,0 +1,109 @@
+<section
+  data-og7="fund-map"
+  [attr.aria-label]="'admin.fundMap.title' | translate"
+>
+  <header>
+    <div
+      class="switch"
+      role="group"
+      [attr.aria-label]="'admin.fundMap.title' | translate"
+    >
+      <button
+        type="button"
+        data-og7="fund-map-view"
+        [attr.aria-pressed]="map()"
+        (click)="map.set(true)"
+      >
+        <openg7-admin-icon name="mountain" />{{
+          'admin.fundMap.map' | translate
+        }}
+      </button>
+      <button
+        type="button"
+        data-og7="fund-map-list"
+        [attr.aria-pressed]="!map()"
+        (click)="map.set(false)"
+      >
+        <openg7-admin-icon name="grid" />{{ 'admin.fundMap.list' | translate }}
+      </button>
+    </div>
+    @if (map()) {
+      <div class="zoom">
+        <button
+          type="button"
+          data-og7="fund-map-minus"
+          [disabled]="zoom() === 100"
+          (click)="setZoom(zoom() - 25, viewport)"
+          [attr.aria-label]="'admin.fundMap.zoomOut' | translate"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          data-og7="fund-map-reset"
+          (click)="setZoom(100, viewport)"
+          [attr.aria-label]="
+            ('admin.fundMap.reset' | translate) + ' · ' + zoom() + ' %'
+          "
+        >
+          {{ zoom() }} %
+        </button>
+        <button
+          type="button"
+          data-og7="fund-map-plus"
+          [disabled]="zoom() === 200"
+          (click)="setZoom(zoom() + 25, viewport)"
+          [attr.aria-label]="'admin.fundMap.zoomIn' | translate"
+        >
+          +
+        </button>
+      </div>
+      <span class="sr" id="fund-map-help">{{
+        'admin.fundMap.help' | translate
+      }}</span>
+    }
+  </header>
+  <nav
+    #viewport
+    data-og7="fund-map-viewport"
+    [class.landscape]="map()"
+    [attr.aria-label]="'admin.fundMap.title' | translate"
+    [attr.tabindex]="map() ? 0 : null"
+    [attr.aria-describedby]="map() ? 'fund-map-help' : null"
+  >
+    <ol [style.--scale]="zoom() / 100">
+      @for (place of places(); track place.key) {
+        <li [style.left.%]="place.x" [style.top.%]="place.y">
+          <a
+            #link
+            [routerLink]="place.link.url"
+            (focus)="reveal(link)"
+            data-og7="fund-map-site"
+            [attr.data-og7-id]="place.key"
+          >
+            <openg7-admin-icon [name]="place.link.icon" />
+            <span>{{
+              place.link.labelKey ?? 'admin.nav.' + place.key | translate
+            }}</span>
+            @if (place.count !== null) {
+              <strong data-og7="fund-map-count"
+                ><span class="sr">{{ 'admin.fundMap.count' | translate }} </span
+                >{{ place.count }}</strong
+              >
+            }
+          </a>
+        </li>
+      }
+    </ol>
+  </nav>
+  <footer>
+    <span data-og7="fund-map-source">{{
+      (counts() ? 'admin.fundMap.source' : 'admin.fundMap.unknown') | translate
+    }}</span>
+    <span
+      ><openg7-admin-icon name="shieldCheck" />{{
+        'admin.fundMap.gate' | translate
+      }}</span
+    >
+  </footer>
+</section>

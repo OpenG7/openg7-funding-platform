@@ -41,7 +41,7 @@
   --admin-radius-control: 0.625rem;
   --admin-shadow: 0 4px 16px rgb(23 43 80 / 4%);
   --admin-shadow-raised: 0 12px 32px rgb(23 43 80 / 9%);
-  --admin-motion-duration: 160ms;
+  --admin-motion-duration: var(--og7-admin-motion-duration, 160ms);
   --admin-motion-easing: cubic-bezier(0.2, 0.7, 0.2, 1);
   --admin-success-border: color-mix(
     in srgb,

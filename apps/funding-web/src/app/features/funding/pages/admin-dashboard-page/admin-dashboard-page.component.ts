@@ -22,6 +22,7 @@ import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout
 import { AdminBadgeComponent } from '../../components/admin-ui/admin-badge.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminCockpitMetricsComponent } from '../../components/admin-cockpit/admin-cockpit-metrics.component.js';
+import { AdminFundMapComponent } from '../../components/admin-cockpit/admin-fund-map.component.js';
 import { AdminCockpitActivityComponent } from '../../components/admin-cockpit/admin-cockpit-activity.component.js';
 import { AdminCockpitSystemsComponent } from '../../components/admin-cockpit/admin-cockpit-systems.component.js';
 import { AdminPlatformJourneysComponent } from '../../components/admin-cockpit/admin-platform-journeys.component.js';
@@ -43,6 +44,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     AdminBadgeComponent,
     AdminIconComponent,
     AdminCockpitMetricsComponent,
+    AdminFundMapComponent,
     AdminCockpitActivityComponent,
     AdminCockpitSystemsComponent,
     AdminPlatformJourneysComponent
@@ -68,6 +70,7 @@ export class AdminDashboardPageComponent {
   private readonly platformId = inject(PLATFORM_ID);
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
+  readonly mapOpen = signal(false);
   readonly dashboard = signal<AdminDashboardOverview | null>(null);
   readonly readError = signal('');
   readonly state = signal<
