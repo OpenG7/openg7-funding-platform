@@ -4,6 +4,13 @@ import type { AdminAccessResponse } from '../../apps/funding-web/src/app/feature
 
 import { test, expect } from './support/test.js';
 import {
+  adminThemes,
+  palettes,
+  premiumAppearanceKey,
+  rgb,
+  seedAdminTheme
+} from './support/admin-appearance.js';
+import {
   blockAdminReviewWrites,
   captureAdminDesign,
   expectAdminPageFits,
@@ -167,31 +174,7 @@ for (const language of ['fr-CA', 'en'] as const) {
   }
 }
 
-const accessPalettes = {
-  mineral: {
-    panel: 'rgb(255, 255, 255)',
-    raised: 'rgb(240, 244, 249)',
-    text: 'rgb(23, 43, 80)',
-    border: 'rgb(216, 224, 236)',
-    focus: 'rgb(53, 106, 159)'
-  },
-  night: {
-    panel: 'rgb(20, 35, 56)',
-    raised: 'rgb(27, 45, 68)',
-    text: 'rgb(241, 245, 252)',
-    border: 'rgb(64, 86, 111)',
-    focus: 'rgb(158, 218, 255)'
-  },
-  graphite: {
-    panel: 'rgb(37, 41, 47)',
-    raised: 'rgb(50, 56, 65)',
-    text: 'rgb(243, 244, 246)',
-    border: 'rgb(86, 97, 110)',
-    focus: 'rgb(194, 227, 255)'
-  }
-} as const;
-
-for (const theme of ['mineral', 'night', 'graphite'] as const) {
+for (const theme of adminThemes) {
   for (const { language, width } of [
     { language: 'fr', width: 390 },
     { language: 'en', width: 1536 }
@@ -200,15 +183,10 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       page
     }) => {
       const state = await accessFixture(page);
-      await page.addInitScript((theme) => {
-        localStorage.setItem(
-          'openg7.pilotage.appearance.v1',
-          JSON.stringify({ theme, system: false, density: 'comfortable' })
-        );
-      }, theme);
+      await seedAdminTheme(page, theme);
       await page.setViewportSize({ width, height: 1000 });
       await openAccess(page, language);
-      const palette = accessPalettes[theme];
+      const palette = palettes[theme];
       const operator = page.locator(
         '[data-og7="admin-account"][data-og7-id="operator"]'
       );
@@ -216,21 +194,21 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       const form = page.locator('openg7-admin-access-editor form');
       const name = form.locator('input[name="name"]');
       await expect(name).toHaveValue('Operator fixture');
-      await expect(form).toHaveCSS('background-color', palette.panel);
-      await expect(form).toHaveCSS('border-color', palette.border);
+      await expect(form).toHaveCSS('background-color', rgb(palette.panel));
+      await expect(form).toHaveCSS('border-color', rgb(palette.border));
       await expect(form).toHaveCSS('border-radius', '14px');
       await expect(form).toHaveCSS('gap', '16px');
       await expect(form).toHaveCSS('padding', '20px');
       for (const field of [name, form.getByRole('combobox')]) {
-        await expect(field).toHaveCSS('background-color', palette.panel);
-        await expect(field).toHaveCSS('color', palette.text);
+        await expect(field).toHaveCSS('background-color', rgb(palette.panel));
+        await expect(field).toHaveCSS('color', rgb(palette.text));
         await expect(field).toHaveCSS('padding', '10px 12px');
         await expect(field).toHaveCSS('border-radius', '10px');
         await expect(field).toHaveCSS('min-height', '44px');
       }
       await name.focus();
       await expect(name).toHaveCSS('outline-width', '3px');
-      await expect(name).toHaveCSS('outline-color', palette.focus);
+      await expect(name).toHaveCSS('outline-color', rgb(palette.focus));
       await name.fill('Synthetic unsaved access draft');
       const confirmation = form.locator('input[name="confirmed"]');
       const save = form.getByRole('button', {
@@ -244,8 +222,8 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       const revoke = page.locator(
         '[data-og7="admin-session"][data-og7-id="operator-session"] button'
       );
-      await expect(revoke).toHaveCSS('background-color', palette.panel);
-      await expect(revoke).toHaveCSS('color', palette.text);
+      await expect(revoke).toHaveCSS('background-color', rgb(palette.panel));
+      await expect(revoke).toHaveCSS('color', rgb(palette.text));
       await expect(revoke).toHaveCSS('min-height', '44px');
       await revoke.focus();
       await page.keyboard.press('Enter');
@@ -302,17 +280,24 @@ for (const [language, width, title] of [
     const drawer = page.getByRole('dialog', { name: title });
     await expect(drawer).toBeVisible();
     await expect(drawer).not.toContainText('admin.');
-    await expect(drawer.getByRole('radio')).toHaveCount(5);
-    for (const theme of ['night', 'mineral', 'graphite'] as const) {
+    const radios = drawer.getByRole('radio');
+    await expect(
+      radios.and(drawer.locator('[name="pilot-density"]'))
+    ).toHaveCount(2);
+    await expect(
+      radios.and(drawer.locator('[name="pilot-theme"]'))
+    ).toHaveCount(adminThemes.length);
+    for (const theme of adminThemes) {
       await drawer.locator(`[data-og7="pilot-theme-${theme}"]`).check();
       await expect(form).toHaveCSS(
         'background-color',
-        accessPalettes[theme].panel
+        rgb(palettes[theme].panel)
       );
       expect(
         await drawer.evaluate((el) => el.scrollWidth - el.clientWidth)
       ).toBeLessThanOrEqual(1);
     }
+    await drawer.locator('[data-og7="pilot-theme-graphite"]').check();
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -325,13 +310,15 @@ for (const [language, width, title] of [
       'data-og7-pilot-theme',
       'graphite'
     );
-    const saved = await page.evaluate(() =>
-      localStorage.getItem('openg7.pilotage.appearance.v1')
+    const saved = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      premiumAppearanceKey
     );
     expect(JSON.parse(saved!)).toEqual({
       theme: 'graphite',
       system: false,
-      density: 'comfortable'
+      density: 'comfortable',
+      reduceMotion: false
     });
   });
 }
