@@ -196,6 +196,6 @@ test('the assistant ships disabled by default and never exposes the API key', ()
   const provider = read('apps/funding-api/src/admin-assistant/provider.ts');
   assert.ok(
     !provider.includes('ADMIN_AI_API_KEY'),
-    'no provider should read the API key while no live provider is wired'
+    'provider selection must use the private credential from validated configuration'
   );
 });

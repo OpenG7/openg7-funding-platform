@@ -38,6 +38,7 @@ import {
   assertSandboxBuilder,
   sandboxBuildDefinition,
   listenForSandboxStop,
+  sandboxAssistantEnvironment,
   sandboxComposeArgs,
   sandboxEnvironment,
   withSandboxCohereKey,
@@ -85,7 +86,7 @@ function parseOptionalPrice(value, name) {
 }
 if (args.includes('--help')) {
   console.log(
-    'yarn 6 utilise Cohere pour Preflight et Calendrier AI. Appels externes potentiellement facturés. Par défaut, seule COHERE_API_KEY est utilisée depuis le .env de Preflight. Priorité à --cohere-key-file puis SANDBOX_PREFLIGHT_COHERE_KEY_FILE. Simulation sans clé avec yarn 6 --preflight-mock. Vérification et nettoyage utilisent la simulation.'
+    'yarn 6 utilise Cohere pour Preflight et Calendrier AI. Appels externes potentiellement facturés. Preflight lit COHERE_API_KEY dans son .env. Funding lit les quatre variables de conversation ADMIN_AI dans son propre .env si Cohere y est activé. Priorité à --cohere-key-file puis SANDBOX_PREFLIGHT_COHERE_KEY_FILE. Simulation sans clé avec yarn 6 --preflight-mock. Vérification et nettoyage utilisent la simulation.'
   );
   console.log(
     'yarn sandbox:admin [--verify] [--preflight-root <local checkout>] [--preflight-cohere | --preflight-mock] [--cohere-key-file <absolute file>] [--cohere-model <id>] [--cohere-input-price-per-million <usd>] [--cohere-output-price-per-million <usd>] [--cleanup-only] [--cleanup-stopped] [--reset] [--reassign-ports]\nInteractive launches reuse the healthy sandbox for this checkout. Ctrl+C, EOF or the line stop release its containers and networks. Simulation databases and media survive. --reassign-ports replaces occupied ports while keeping simulation data. --reset deletes this workspace simulation and starts fresh. --cleanup-only previews old stopped projects; add --cleanup-stopped to remove up to three projects stopped for more than seven days. Relative checkout paths are resolved from Funding. --verify runs a separate disposable browser recipe and cannot use the Cohere profile. The opt-in Cohere profile makes real, potentially billable inference calls when enabled calendar work is processed. Prices are optional; without both prices, USD cost is reported as unknown and no USD budget check is possible.'
@@ -456,7 +457,8 @@ async function main({
         cohereModel,
         cohereInputPricePerMillion,
         cohereOutputPricePerMillion
-      })
+      }),
+      preflightCohere ? await sandboxAssistantEnvironment(root) : {}
     );
     composeArgs = sandboxComposeArgs({
       root,

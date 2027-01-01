@@ -2,9 +2,13 @@
 
 La sandbox ouvre une seconde installation locale : vraie API OpenG7, PostgreSQL
 privé, Checkout Stripe simulé, courriels capturés et publications
-sociales simulées. Elle ignore le `.env` de Funding et reste séparée de
-l’installation habituelle. Seul le profil Cohere peut utiliser la clé du
-`.env` de Preflight. Les paiements et justificatifs sont uniquement synthétiques.
+sociales simulées. Avec le profil Cohere (`yarn 6`), si le `.env` de Funding
+définit `ADMIN_AI_ASSISTANT_ENABLED=true` et `ADMIN_AI_PROVIDER=cohere`,
+l’API de la sandbox reçoit ces réglages ainsi que `ADMIN_AI_MODEL` et
+`ADMIN_AI_API_KEY`. Une question à l’assistant peut alors entraîner un appel
+facturé à Cohere. Relancer `yarn 6` après modification du fichier.
+Preflight utilise sa propre clé. Le mode simulé et la recette automatisée
+gardent la conversation désactivée.
 
 ## Démarrer et se connecter
 

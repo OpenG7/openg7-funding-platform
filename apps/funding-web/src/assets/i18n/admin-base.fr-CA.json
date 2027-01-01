@@ -892,6 +892,14 @@
       }
     },
     "assistantOverview": {
+      "cohereNotice": "Cohere recevra le texte de votre question et un résumé limité des résultats de consultation. Omettez les coordonnées personnelles et les secrets.",
+      "subtitle": "Comprendre, s’orienter et préparer.",
+      "workspace": "Contexte de travail",
+      "generalScope": "Vue générale en lecture seule",
+      "history": "Questions récentes",
+      "emptyHistory": "Vos questions apparaîtront ici pendant cette visite.",
+      "newQuestion": "Nouvelle question",
+      "conversation": "Conversation",
       "mock": "Conversation de démonstration sur les données administratives. Une question n’exécute aucune action.",
       "eyebrow": "Votre prochaine action",
       "intro": "Posez une question, consultez une synthèse ou préparez la suite depuis un dossier.",

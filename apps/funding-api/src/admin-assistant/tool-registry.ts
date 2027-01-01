@@ -28,6 +28,8 @@ export interface ToolResult {
   readonly resultCount: number;
   readonly truncated: boolean;
   readonly data: unknown;
+  /** Explicit projection for an external model. Raw records and links stay local. */
+  readonly modelFacts?: Readonly<Record<string, string | number | boolean>>;
 }
 
 export interface ToolContext {
@@ -40,6 +42,13 @@ export interface AssistantTool {
   readonly description: string;
   readonly dataClassification: ToolDataClassification;
   readonly resultLimit: number;
+  readonly parameters: {
+    readonly type: 'object';
+    readonly properties: Readonly<
+      Record<string, { type: 'string' | 'integer' }>
+    >;
+    readonly required?: readonly string[];
+  };
   parseInput(input: unknown): Record<string, unknown>;
   execute(context: ToolContext, input: Record<string, unknown>): ToolResult;
 }
@@ -111,6 +120,7 @@ const listTool = (
   description,
   dataClassification: classification,
   resultLimit,
+  parameters: { type: 'object', properties: { limit: { type: 'integer' } } },
   parseInput(input) {
     const parsed = asObject(input);
     rejectUnknownKeys(parsed, ['limit']);
@@ -131,6 +141,7 @@ const listTool = (
 
 const summaryTool: AssistantTool = {
   name: 'get_admin_attention_summary',
+  parameters: { type: 'object', properties: {} },
   description:
     'Retourne le résumé administratif global : compteurs par priorité, ' +
     'compteurs commandites/publications/courriels, résumé financier prudent ' +
@@ -148,13 +159,19 @@ const summaryTool: AssistantTool = {
       dataClassification: this.dataClassification,
       resultCount: 1,
       truncated: false,
-      data: context.summary
+      data: context.summary,
+      modelFacts: {
+        urgent: context.summary.counts.urgent,
+        today: context.summary.counts.today,
+        thisWeek: context.summary.counts.thisWeek
+      }
     };
   }
 };
 
 const financialTool: AssistantTool = {
   name: 'get_fund_financial_summary',
+  parameters: { type: 'object', properties: {} },
   description:
     'Retourne le résumé financier prudent : montant brut payé, frais connus, ' +
     'remboursements, montant net estimé et limitations. Ne présente jamais un ' +
@@ -179,6 +196,11 @@ const financialTool: AssistantTool = {
 
 const explainSponsorshipTool: AssistantTool = {
   name: 'explain_sponsorship_state',
+  parameters: {
+    type: 'object',
+    properties: { reference: { type: 'string' } },
+    required: ['reference']
+  },
   description:
     "Explique l'état opérationnel d'une commandite identifiée par sa " +
     'référence publique ou son identifiant. Retourne uniquement des données ' +
@@ -223,6 +245,10 @@ const explainSponsorshipTool: AssistantTool = {
       dataClassification: this.dataClassification,
       resultCount: 1,
       truncated: false,
+      modelFacts: {
+        ficheComplete: hasCompleteFiche(record),
+        awaitingReview: record.reviewStatus === 'pending_review'
+      },
       data: {
         found: true,
         reference: sponsorshipRef(record),

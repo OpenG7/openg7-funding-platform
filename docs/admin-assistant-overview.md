@@ -37,7 +37,7 @@ un compteur nul interprété comme une absence de travail.
   français ou en anglais ; cette préparation ne crée aucun créneau.
 - **Poser une question** et **Résumé financier prudent** sont repliés et chargés
   à l'ouverture. Le premier vérifie le mode conversationnel, indique sa désactivation
-  ou sa simulation, et n'envoie pas de question automatiquement. Le second affiche
+  ou sa simulation, ou annonce le transfert à Cohere avant la saisie. Le second affiche
   les limites financières et la date de son propre relevé.
 
 La détection, la préparation et le contexte utilisent la même
@@ -182,6 +182,35 @@ d'attention existants) et `overview.emailGroups` (`template`, `error`, `count`).
 Les filtres de courriel excluent les autres types d'intervention. Les groupes ne
 contiennent ni destinataire complet ni erreur brute. Les contrôles API, limites de
 pagination et réponses privées `no-store` restent ceux de la file.
+
+## Conversation avec Cohere
+
+Le mode simulé se sélectionne avec `ADMIN_AI_PROVIDER=mock`. Pour utiliser
+Cohere, configurer `ADMIN_AI_ASSISTANT_ENABLED=true` et `ADMIN_AI_PROVIDER=cohere`
+sur le service API. Renseigner dans `ADMIN_AI_MODEL` un modèle Chat V2 avec
+prise en charge des appels d’outils, par exemple `command-a-plus-05-2026` si le compte
+y a accès. Injecter une clé dédiée dans le secret serveur `ADMIN_AI_API_KEY`.
+Compose transmet ces variables à l’API. Recréer le conteneur API de
+l’environnement choisi pour prendre en compte une modification de ses variables.
+Un modèle ou une clé manquants laissent la conversation désactivée.
+
+Une question soumise déclenche au plus deux requêtes facturables à
+[Cohere Chat V2](https://docs.cohere.com/v2/reference/chat). La première transmet
+la question et les définitions des lectures autorisées. Funding valide les outils
+et leurs arguments, puis exécute les lectures dans le contexte courant. Pour
+l’interprétation, la seconde transmet les compteurs, les indicateurs de
+troncature et, selon l’outil, les priorités ou l’état de complétude et de revue.
+Les montants, les liens, les coordonnées des dossiers et l’historique de visite
+restent dans Funding. Le texte saisi est transmis tel quel après suppression
+des espaces de début et de fin. Utiliser des questions sans secret ni coordonnées.
+
+Les faits et les liens affichés proviennent des outils locaux. L’interprétation
+est générée par le modèle. Le délai `ADMIN_AI_TIMEOUT_MS` couvre les deux appels.
+Une erreur ou une expiration s’affiche dans l’Assistant. La relance est manuelle
+et peut entraîner un nouvel appel facturé. L’audit conserve le fournisseur,
+le modèle, le statut, la durée et le nombre de lectures. Pour désactiver
+la conversation, remettre `ADMIN_AI_ASSISTANT_ENABLED=false` et appliquer cette
+configuration au service API.
 
 ## Vérifications
 

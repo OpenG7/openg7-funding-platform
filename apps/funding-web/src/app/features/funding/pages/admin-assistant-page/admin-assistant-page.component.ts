@@ -39,6 +39,7 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { AdminAssistantContextComponent } from '../../components/admin-assistant/admin-assistant-context.component.js';
 import { AdminAssistantDraftComponent } from '../../components/admin-assistant/admin-assistant-draft.component.js';
 import { AdminDrawerComponent } from '../../components/admin-ui/admin-drawer.component.js';
+import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminOperationalQueueComponent } from '../../components/admin-operational-queue/admin-operational-queue.component.js';
 import { AdminSponsorshipProgressComponent } from '../../components/admin-sponsors/admin-sponsorship-progress.component.js';
@@ -55,7 +56,10 @@ import {
 import { AdminAssistantQuestionComponent } from './admin-assistant-question.component.js';
 import { AdminAssistantSummaryComponent } from './admin-assistant-summary.component.js';
 import { AdminAssistantLabels } from './admin-assistant-labels.js';
-import { AdminAssistantController } from './admin-assistant-controller.js';
+import {
+  AdminAssistantController,
+  type AssistantExchange
+} from './admin-assistant-controller.js';
 
 /** Questions, summaries and contextual preparation; interventions belong to Attention. */
 @Component({
@@ -69,6 +73,7 @@ import { AdminAssistantController } from './admin-assistant-controller.js';
     AdminAssistantQuestionComponent,
     AdminAssistantSummaryComponent,
     AdminDrawerComponent,
+    AdminIconComponent,
     AdminLayoutComponent,
     AdminOperationalQueueComponent,
     AdminSponsorshipProgressComponent,
@@ -148,7 +153,8 @@ export class AdminAssistantPageComponent {
   readonly conversationMode = this.controller.conversationMode;
   readonly conversationState = this.controller.conversationState;
   readonly question = this.controller.question;
-  readonly answer = this.controller.answer;
+  readonly exchange = this.controller.exchange;
+  readonly history = this.controller.history;
   readonly answerState = this.controller.answerState;
   readonly prepared = this.controller.prepared;
   readonly draftState = this.controller.draftState;
@@ -277,5 +283,13 @@ export class AdminAssistantPageComponent {
 
   ask(): Promise<void> {
     return this.controller.ask();
+  }
+
+  selectExchange(
+    exchange: AssistantExchange | null,
+    composer: AdminAssistantQuestionComponent
+  ): void {
+    this.controller.selectExchange(exchange);
+    composer.open(exchange ? 'answer' : 'question');
   }
 }

@@ -245,6 +245,11 @@
         @if (result.conversationMode === 'disabled') {
           <p class="muted">{{ 'admin.context.disabled' | translate }}</p>
         } @else {
+          @if (result.conversationMode === 'live') {
+            <p class="muted">
+              {{ 'admin.assistantOverview.cohereNotice' | translate }}
+            </p>
+          }
           <form class="question" (ngSubmit)="ask()">
             <label
               >{{ 'admin.context.question' | translate
@@ -264,7 +269,9 @@
               {{ 'admin.context.ask' | translate }}
             </button>
           </form>
-          <p class="muted">{{ 'admin.context.mock' | translate }}</p>
+          @if (result.conversationMode === 'mock') {
+            <p class="muted">{{ 'admin.context.mock' | translate }}</p>
+          }
         }
         @if (answer(); as reply) {
           <openg7-admin-assistant-answer [answer]="reply" />

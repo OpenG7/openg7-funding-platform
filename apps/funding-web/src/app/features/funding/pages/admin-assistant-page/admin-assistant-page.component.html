@@ -33,8 +33,13 @@
         <aside
           class="assistant-dossier-guide"
           data-og7="assistant-dossier-guide"
-          [attr.aria-label]="'admin.dossierAssistance.help' | translate"
+          aria-labelledby="dossier-work-context"
         >
+          <h2 id="dossier-work-context">
+            <openg7-admin-icon name="transparency" />{{
+              'admin.assistantOverview.workspace' | translate
+            }}
+          </h2>
           <openg7-admin-sponsorship-progress
             [sponsorshipId]="id"
             [streamlined]="true"
@@ -67,7 +72,7 @@
             <strong data-og7="admin-workspace-mode" data-og7-id="prepare">{{
               'admin.modes.prepare' | translate
             }}</strong>
-            · {{ 'admin.assistantOverview.intro' | translate }}
+            · {{ 'admin.assistantOverview.subtitle' | translate }}
           </p>
         </div>
       </header>
@@ -76,35 +81,131 @@
         <p role="status">{{ 'admin.dashboard.forbiddenHelp' | translate }}</p>
       }
 
-      <openg7-admin-assistant-question
-        [conversationState]="conversationState()"
-        [conversationMode]="conversationMode()"
-        [question]="question()"
-        [answerState]="answerState()"
-        [answer]="answer()"
-        [returnTo]="returnTo()"
-        (opened)="loadConversation($event)"
-        (questionChanged)="question.set($event)"
-        (submitted)="ask()"
-      />
+      <div class="assistant-workspace">
+        <section
+          class="history-panel workspace-panel"
+          aria-labelledby="assistant-history"
+        >
+          <button
+            type="button"
+            class="admin-button admin-button--primary"
+            [disabled]="answerState() === 'loading'"
+            (click)="selectExchange(null, composer)"
+          >
+            <span aria-hidden="true">＋</span
+            >{{ 'admin.assistantOverview.newQuestion' | translate }}
+          </button>
+          <h2 id="assistant-history">
+            {{ 'admin.assistantOverview.history' | translate }}
+          </h2>
+          @for (turn of history(); track turn) {
+            <button
+              type="button"
+              class="history-entry"
+              [title]="turn.message"
+              [attr.aria-current]="exchange() === turn ? 'true' : null"
+              [disabled]="answerState() === 'loading'"
+              (click)="selectExchange(turn, composer)"
+            >
+              <openg7-admin-icon name="clock" /><span>{{ turn.message }}</span>
+            </button>
+          } @empty {
+            <p class="muted">
+              {{ 'admin.assistantOverview.emptyHistory' | translate }}
+            </p>
+          }
+        </section>
+        <section
+          class="conversation-panel workspace-panel"
+          aria-labelledby="assistant-conversation"
+        >
+          <header class="conversation-heading">
+            <span class="assistant-emblem"
+              ><openg7-admin-icon name="globe"
+            /></span>
+            <div>
+              <h2 id="assistant-conversation">
+                {{ 'admin.assistantOverview.conversation' | translate }}
+              </h2>
+              <p class="muted">
+                {{ 'admin.assistantOverview.intro' | translate }}
+              </p>
+            </div>
+          </header>
+          <nav
+            class="workspace-links"
+            [attr.aria-label]="'admin.pilotage.navigation' | translate"
+          >
+            <a routerLink="/admin/fundraiser/pilotage"
+              ><openg7-admin-icon name="audit" />{{
+                'admin.fundMap.open.pilotage' | translate
+              }}</a
+            >
+            <a routerLink="/admin/fundraiser/sponsors"
+              ><openg7-admin-icon name="publications" />{{
+                'admin.fundMap.open.sponsors' | translate
+              }}</a
+            >
+            <a routerLink="/admin/fundraiser/engine-room"
+              ><openg7-admin-icon name="settings" />{{
+                'admin.fundMap.open.engineRoom' | translate
+              }}</a
+            >
+          </nav>
+          <openg7-admin-assistant-question
+            #composer
+            [conversationState]="conversationState()"
+            [conversationMode]="conversationMode()"
+            [question]="question()"
+            [answerState]="answerState()"
+            [exchange]="exchange()"
+            [returnTo]="returnTo()"
+            (opened)="loadConversation($event)"
+            (questionChanged)="question.set($event)"
+            (submitted)="ask()"
+          />
+        </section>
+        <aside
+          class="context-panel workspace-panel"
+          aria-labelledby="assistant-work-context"
+        >
+          <h2 id="assistant-work-context">
+            <openg7-admin-icon name="transparency" />{{
+              'admin.assistantOverview.workspace' | translate
+            }}
+          </h2>
+          <p class="context-scope">
+            <openg7-admin-icon name="shieldCheck" />{{
+              'admin.assistantOverview.generalScope' | translate
+            }}
+          </p>
+          <a
+            class="admin-link"
+            data-og7="assistant-full-queue"
+            routerLink="/admin/fundraiser/attention"
+          >
+            {{ 'admin.assistantOverview.fullQueue' | translate }}
+          </a>
 
-      <a
-        class="admin-link"
-        data-og7="assistant-full-queue"
-        routerLink="/admin/fundraiser/attention"
-      >
-        {{ 'admin.assistantOverview.fullQueue' | translate }}
-      </a>
-
-      <button
-        type="button"
-        class="admin-button"
-        data-og7="assistant-load-interventions"
-        [disabled]="state() === 'loading'"
-        (click)="loadInterventions()"
-      >
-        {{ 'admin.operationalQueue.load' | translate }}
-      </button>
+          <button
+            type="button"
+            class="admin-button"
+            data-og7="assistant-load-interventions"
+            [disabled]="state() === 'loading'"
+            (click)="loadInterventions()"
+          >
+            {{ 'admin.assistantOverview.browse' | translate }}
+          </button>
+          <openg7-admin-assistant-summary
+            [summaryState]="summaryState()"
+            [summary]="summary()"
+            [generatedAtLabel]="
+              summary() ? labels.dateLabel(summary()!.generatedAt) : ''
+            "
+            (opened)="loadSummary($event)"
+          />
+        </aside>
+      </div>
       @if (state() !== 'idle' && state() !== 'forbidden') {
         <openg7-admin-operational-queue
           [returnTo]="returnTo()"
@@ -112,14 +213,6 @@
           [loading]="state() === 'loading'"
         />
       }
-      <openg7-admin-assistant-summary
-        [summaryState]="summaryState()"
-        [summary]="summary()"
-        [generatedAtLabel]="
-          summary() ? labels.dateLabel(summary()!.generatedAt) : ''
-        "
-        (opened)="loadSummary($event)"
-      />
     </div>
 
     <openg7-admin-drawer

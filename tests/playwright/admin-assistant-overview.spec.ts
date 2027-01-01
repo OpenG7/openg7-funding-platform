@@ -358,6 +358,26 @@ for (const language of ['fr-CA', 'en'] as const) {
       const link = page.locator('[data-og7="assistant-full-queue"]');
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', '/admin/fundraiser/attention');
+      await expect(
+        page.locator('[data-og7="assistant-load-interventions"]')
+      ).not.toContainText('admin.');
+      const overview = page.locator('[data-og7="assistant-overview"]');
+      const panels = await overview
+        .locator('section[aria-labelledby], aside[aria-labelledby]')
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { x, y, right, bottom } = element.getBoundingClientRect();
+            return { x, y, right, bottom };
+          })
+        );
+      const [history, conversation, context] = panels;
+      if (width === 1536) {
+        expect(history!.right).toBeLessThanOrEqual(conversation!.x);
+        expect(conversation!.right).toBeLessThanOrEqual(context!.x);
+      } else {
+        expect(history!.bottom).toBeLessThanOrEqual(conversation!.y);
+        expect(conversation!.bottom).toBeLessThanOrEqual(context!.y);
+      }
       await expect(page.locator('[data-og7="assistant-items"]')).toHaveCount(0);
       await expect(
         page.locator('[data-og7="assistant-recommendations"]')
@@ -439,6 +459,19 @@ test('an exact intervention link still opens its preparation without a general q
   await expect(page.locator('[data-og7="assistant-full-queue"]')).toBeFocused();
 });
 
+test('live questions disclose Cohere before sending the first question', async ({
+  page
+}) => {
+  const { options, calls } = await fixtures(page);
+  options.mode = 'live';
+  await page.goto(base);
+  const question = page.locator('[data-og7="assistant-question"]');
+  await question.locator('summary').click();
+  await expect(question.getByText(/Cohere recevra/)).toBeVisible();
+  await expect(question.getByRole('textbox')).toBeVisible();
+  expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+});
+
 test('general questions remain available without browsing interventions', async ({
   page
 }) => {
@@ -458,6 +491,35 @@ test('general questions remain available without browsing interventions', async 
       (call) => call.method === 'POST' && !call.path.endsWith('/query')
     )
   ).toEqual([]);
+});
+
+test('reopens a question from this visit without resubmitting it', async ({
+  page
+}) => {
+  const { options, calls } = await fixtures(page);
+  options.mode = 'mock';
+  await page.goto(base);
+  const history = page.getByRole('region', { name: 'Questions récentes' });
+  const start = history.getByRole('button', { name: 'Nouvelle question' });
+  await start.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.locator('[data-og7="assistant-question"]');
+  await panel.getByRole('textbox').fill('Quels dossiers consulter ?');
+  await panel.getByRole('textbox').press('Enter');
+  await expect(panel).toContainText('Réponse privée de démonstration.');
+  const previous = history.getByRole('button', {
+    name: 'Quels dossiers consulter ?'
+  });
+  await expect(previous).toHaveAttribute('aria-current', 'true');
+  await start.click();
+  await expect(panel.getByRole('textbox')).toBeFocused();
+  await expect(panel).not.toContainText('Réponse privée de démonstration.');
+  await previous.click();
+  await expect(panel).toContainText('Quels dossiers consulter ?');
+  await expect(panel).toContainText('Réponse privée de démonstration.');
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  await page.reload();
+  await expect(previous).toHaveCount(0);
 });
 
 for (const status of [403, 503]) {

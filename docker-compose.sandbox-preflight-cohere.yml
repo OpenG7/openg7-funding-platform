@@ -1,5 +1,11 @@
 # Explicit opt-in for billable Cohere inference in the isolated admin sandbox.
 services:
+  api:
+    environment:
+      ADMIN_AI_ASSISTANT_ENABLED: '${ADMIN_AI_ASSISTANT_ENABLED:-false}'
+      ADMIN_AI_PROVIDER: '${ADMIN_AI_PROVIDER:-}'
+      ADMIN_AI_MODEL: '${ADMIN_AI_MODEL:-}'
+      ADMIN_AI_API_KEY: '${ADMIN_AI_API_KEY:-}'
   preflight-worker:
     environment:
       AI_PROVIDER: cohere

@@ -16,7 +16,11 @@ import {
   createAssistantToolRegistry
 } from '../dist/apps/funding-api/src/admin-assistant/tool-registry.js';
 import { resolveAdminAssistantProvider } from '../dist/apps/funding-api/src/admin-assistant/provider.js';
-import { loadAdminAssistantConfig } from '../dist/apps/funding-api/src/admin-assistant/config.js';
+import {
+  assistantConversationMode,
+  loadAdminAssistantConfig
+} from '../dist/apps/funding-api/src/admin-assistant/config.js';
+import { createCohereAssistantProvider } from '../dist/apps/funding-api/src/admin-assistant/cohere-provider.js';
 import { runAdminAssistantQuery } from '../dist/apps/funding-api/src/admin-assistant/orchestrator.js';
 import { prepareDraftFromDataset } from '../dist/apps/funding-api/src/admin-assistant/preparation.service.js';
 import { buildSponsorshipAssistantContext } from '../dist/apps/funding-api/src/admin-assistant/context.service.js';
@@ -846,6 +850,195 @@ test('the mock provider honours the tool-call budget', async () => {
 });
 
 // --- Orchestrator ----------------------------------------------------------
+
+const cohereSettings = {
+  ADMIN_AI_ASSISTANT_ENABLED: 'true',
+  ADMIN_AI_PROVIDER: 'cohere',
+  ADMIN_AI_MODEL: 'synthetic-command',
+  ADMIN_AI_API_KEY: 'synthetic-assistant-key'
+};
+
+const toolCall = (name, args = '{}', id = 'fixture_call') => ({
+  id,
+  type: 'function',
+  function: { name, arguments: args }
+});
+const planReply = (...calls) =>
+  Response.json({
+    finish_reason: 'TOOL_CALL',
+    message: { role: 'assistant', tool_calls: calls }
+  });
+const cohereInput = () => ({
+  registry: createAssistantToolRegistry(),
+  context: mockContext(),
+  message: 'Quels dossiers sont à réviser ?',
+  systemPrompt: 'Instructions de test.',
+  maxToolCalls: 2,
+  signal: new AbortController().signal
+});
+
+test('Cohere readiness requires explicit configuration and keeps its credential out of public data', () => {
+  for (const override of [
+    { ADMIN_AI_MODEL: '' },
+    { ADMIN_AI_API_KEY: ' ' },
+    { ADMIN_AI_MODEL: 'invalid model' },
+    { ADMIN_AI_ASSISTANT_ENABLED: 'false' },
+    { ADMIN_AI_PROVIDER: 'unknown' }
+  ]) {
+    const config = loadAdminAssistantConfig({ ...cohereSettings, ...override });
+    assert.equal(assistantConversationMode(config), 'disabled');
+    assert.equal(resolveAdminAssistantProvider(config), null);
+  }
+  const config = loadAdminAssistantConfig(cohereSettings);
+  assert.equal(assistantConversationMode(config), 'live');
+  assert.equal(resolveAdminAssistantProvider(config).name, 'cohere');
+  assert.ok(!JSON.stringify(config).includes(cohereSettings.ADMIN_AI_API_KEY));
+});
+
+test('Cohere selects scoped tools, receives only projected results and supplies only the interpretation', async () => {
+  const requests = [];
+  const input = cohereInput();
+  input.registry.delete('get_fund_financial_summary');
+  const provider = createCohereAssistantProvider(
+    'synthetic-command',
+    'synthetic-assistant-key',
+    async (url, init) => {
+      assert.equal(url, 'https://api.cohere.com/v2/chat');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.signal, input.signal);
+      assert.equal(
+        init.headers.Authorization,
+        'Bearer synthetic-assistant-key'
+      );
+      assert.doesNotMatch(
+        init.body,
+        /OG7-CMD|sponsorshipId=|synthetic-assistant-key/
+      );
+      requests.push(JSON.parse(init.body));
+      return requests.length === 1
+        ? planReply(toolCall('list_sponsorships_needing_review', '{"limit":1}'))
+        : Response.json({
+            finish_reason: 'COMPLETE',
+            message: {
+              role: 'assistant',
+              content: [
+                { type: 'thinking', thinking: 'synthetic private block' },
+                { type: 'text', text: 'Une revue humaine est suggérée.' }
+              ]
+            }
+          });
+    }
+  );
+  const output = await provider.generateResponse(input);
+  assert.ok(requests.every((request) => !('tool_choice' in request)));
+  assert.ok(!('tools' in requests[1]));
+  assert.equal(requests[0].tools.length, input.registry.size);
+  assert.ok(
+    !requests[0].tools.some(
+      (tool) => tool.function.name === 'get_fund_financial_summary'
+    )
+  );
+  assert.equal(requests[0].messages[1].content, input.message);
+  const projection = requests[1].messages.at(-1);
+  assert.equal(projection.tool_call_id, 'fixture_call');
+  assert.deepEqual(JSON.parse(projection.content[0].document.data), {
+    resultCount: 1,
+    truncated: true
+  });
+  assert.equal(
+    output.links[0].adminUrl,
+    '/admin/fundraiser/sponsors?sponsorshipId=c-1'
+  );
+  assert.deepEqual(output.toolInvocations, [
+    { tool: 'list_sponsorships_needing_review', resultCount: 1 }
+  ]);
+  assert.deepEqual(
+    output.answer.find((block) => block.kind === 'interpretation').lines,
+    ['Une revue humaine est suggérée.']
+  );
+});
+
+test('a completed reply without a tool offers guidance without presenting unverified facts', async () => {
+  const provider = createCohereAssistantProvider(
+    'fixture',
+    'synthetic',
+    async () =>
+      Response.json({
+        finish_reason: 'COMPLETE',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'unverified reply' }]
+        }
+      })
+  );
+  const output = await provider.generateResponse(cohereInput());
+  assert.deepEqual(output.toolInvocations, []);
+  assert.equal(output.answer[0].kind, 'recommendation');
+  assert.doesNotMatch(JSON.stringify(output), /unverified reply/);
+});
+
+test('Cohere refuses malformed, over-budget and out-of-scope requests before transmitting any results', async () => {
+  const input = cohereInput();
+  input.registry.delete('get_fund_financial_summary');
+  const valid = toolCall('get_admin_attention_summary');
+  for (const calls of [
+    [],
+    [toolCall('get_fund_financial_summary')],
+    [toolCall('publish')],
+    [toolCall('get_admin_attention_summary', '{"unexpected":true}')],
+    [toolCall('explain_sponsorship_state', 'null')],
+    [toolCall('list_sponsorships_needing_review', '{')],
+    [valid, valid],
+    [valid, valid, valid]
+  ]) {
+    let sent = 0;
+    const provider = createCohereAssistantProvider(
+      'fixture',
+      'synthetic',
+      async () => {
+        sent++;
+        return planReply(...calls);
+      }
+    );
+    await assert.rejects(provider.generateResponse(input));
+    assert.equal(sent, 1);
+  }
+});
+
+test('Cohere returns local empty results, bounds responses and does not retry failed requests', async () => {
+  const input = cohereInput();
+  const empty = createCohereAssistantProvider(
+    'fixture',
+    'synthetic',
+    async () => planReply(toolCall('list_failed_transactional_emails'))
+  );
+  assert.deepEqual((await empty.generateResponse(input)).toolInvocations, [
+    { tool: 'list_failed_transactional_emails', resultCount: 0 }
+  ]);
+  for (const reply of [
+    new Response('private provider detail', { status: 429 }),
+    new Response('{'),
+    new Response('x'.repeat(65537)),
+    Response.json({
+      finish_reason: 'MAX_TOKENS',
+      message: { role: 'assistant', content: [] }
+    })
+  ]) {
+    let sent = 0;
+    const provider = createCohereAssistantProvider(
+      'fixture',
+      'synthetic',
+      async () => {
+        sent++;
+        return sent === 1
+          ? planReply(toolCall('get_admin_attention_summary'))
+          : reply;
+      }
+    );
+    await assert.rejects(provider.generateResponse(input));
+    assert.equal(sent, 2);
+  }
+});
 
 test('the orchestrator returns a clean disabled response', async () => {
   const result = await runAdminAssistantQuery({

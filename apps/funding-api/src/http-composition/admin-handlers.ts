@@ -15,6 +15,7 @@ import {
   buildAdminAssistantSummary
 } from '../admin-assistant/attention.service.js';
 import { getAdminAssistantContext } from '../admin-assistant/context.service.js';
+import { assistantConversationMode } from '../admin-assistant/config.js';
 import { runAdminAssistantQuery } from '../admin-assistant/orchestrator.js';
 import { prepareAdminAssistantDraft } from '../admin-assistant/preparation.service.js';
 import { getCockpitActivity } from '../admin-cockpit/activity.js';
@@ -399,10 +400,7 @@ export const createAdminHttpHandlers = (
 
   const { handleAdminSponsorshipMediaRequest, handleSandboxFixture } =
     createAdminSponsorshipMediaComposition(context);
-  const conversationMode =
-    adminAssistantConfig.enabled && adminAssistantConfig.providerConfigured
-      ? adminAssistantConfig.provider
-      : 'disabled';
+  const conversationMode = assistantConversationMode(adminAssistantConfig);
   const handleAdminAssistantRequest = createAdminAssistantHttpHandler({
     publicBaseOrigin,
     ensureAdminAuthorization,

@@ -14,6 +14,7 @@ import {
   cleanupSandboxResources,
   finishSandboxSession,
   listenForSandboxStop,
+  sandboxAssistantEnvironment,
   sandboxComposeArgs,
   sandboxCohereKeyFile,
   sandboxEnvironment,
@@ -27,6 +28,24 @@ import {
 } from '../scripts/lib/admin-sandbox.mjs';
 
 const root = resolve('.');
+
+test('sandbox selects only explicitly enabled Funding Cohere settings', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'sandbox-assistant-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, '.env');
+  assert.deepEqual(await sandboxAssistantEnvironment(directory), {});
+  const settings =
+    'ADMIN_AI_PROVIDER=cohere\nADMIN_AI_MODEL=fixture\nADMIN_AI_API_KEY=test-only\nOTHER_PRIVATE=omit';
+  await writeFile(file, settings);
+  assert.deepEqual(await sandboxAssistantEnvironment(directory), {});
+  await writeFile(file, 'ADMIN_AI_ASSISTANT_ENABLED=true\n' + settings);
+  assert.deepEqual(await sandboxAssistantEnvironment(directory), {
+    ADMIN_AI_ASSISTANT_ENABLED: 'true',
+    ADMIN_AI_PROVIDER: 'cohere',
+    ADMIN_AI_MODEL: 'fixture',
+    ADMIN_AI_API_KEY: 'test-only'
+  });
+});
 
 test('sandbox teardown runs after a runtime shutdown error and preserves that failure', async () => {
   const calls = [];

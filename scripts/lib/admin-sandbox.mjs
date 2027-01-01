@@ -245,7 +245,30 @@ export async function withSandboxCohereKey(
   }
 }
 
-/** Reuse the sanitized acceptance environment, never a local application's .env. */
+/** Select only Funding assistant settings for the interactive Cohere profile. */
+export async function sandboxAssistantEnvironment(root) {
+  let source;
+  try {
+    source = await readFile(join(root, '.env'), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+  const values = parseEnv(source);
+  if (
+    values.ADMIN_AI_ASSISTANT_ENABLED?.trim().toLowerCase() !== 'true' ||
+    values.ADMIN_AI_PROVIDER?.trim().toLowerCase() !== 'cohere'
+  )
+    return {};
+  return {
+    ADMIN_AI_ASSISTANT_ENABLED: 'true',
+    ADMIN_AI_PROVIDER: 'cohere',
+    ADMIN_AI_MODEL: values.ADMIN_AI_MODEL ?? '',
+    ADMIN_AI_API_KEY: values.ADMIN_AI_API_KEY ?? ''
+  };
+}
+
+/** Reuse the sanitized acceptance environment. */
 export function sandboxEnvironment(options) {
   const {
     manifestFile,

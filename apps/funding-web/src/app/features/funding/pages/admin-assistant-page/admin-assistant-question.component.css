@@ -33,3 +33,13 @@ summary::marker {
 .question-form input {
   @apply tw:w-full tw:min-w-0 tw:min-h-11;
 }
+.disclosure[open] > .question-bubble {
+  margin-inline-start: auto;
+  width: fit-content;
+  max-width: calc(100% - 2.5rem);
+  padding: 0.7rem 1rem;
+  background: var(--admin-selected);
+  border: 1px solid var(--admin-accent);
+  border-radius: var(--admin-radius-card) var(--admin-radius-card) 0
+    var(--admin-radius-card);
+}

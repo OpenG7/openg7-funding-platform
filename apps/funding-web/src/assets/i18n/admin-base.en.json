@@ -892,6 +892,14 @@
       }
     },
     "assistantOverview": {
+      "cohereNotice": "Cohere will receive your question and a limited summary of the lookup results. Leave out personal contact details and secrets.",
+      "subtitle": "Understand, find your way and prepare.",
+      "workspace": "Work context",
+      "generalScope": "Read-only overview",
+      "history": "Recent questions",
+      "emptyHistory": "Questions you ask during this visit will appear here.",
+      "newQuestion": "New question",
+      "conversation": "Conversation",
       "mock": "Demo conversation about administrative data. Asking a question does not execute an action.",
       "eyebrow": "Your next step",
       "intro": "Ask a question, review a summary or prepare the next step from a dossier.",
