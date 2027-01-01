@@ -71,10 +71,12 @@ test('email reconciliation shares retry permissions for both aliases and rejects
   }
 });
 
-test('platform journey observations are readable by administrative roles without granting mutations', () => {
+test('journey observations and obligation totals are readable by administrative roles without granting mutations', () => {
   for (const path of [
     '/admin/cockpit/journeys',
-    '/api/admin/cockpit/journeys'
+    '/api/admin/cockpit/journeys',
+    '/admin/cockpit/obligations',
+    '/api/admin/cockpit/obligations'
   ]) {
     for (const role of ['reader', 'operator', 'owner']) {
       assert.equal(adminRoleAllows(role, 'GET', path), true);

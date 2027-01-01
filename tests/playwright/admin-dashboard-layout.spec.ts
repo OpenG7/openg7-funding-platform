@@ -83,14 +83,13 @@ const dashboardAttention = {
   filteredTotal: 4,
   todayTotal: 4,
   page: 1,
-  pageSize: 4,
+  pageSize: 3,
   counts: { urgent: 1, today: 3, this_week: 0, informational: 0 },
   typeCounts: {},
   items: [
     'stripe_event_failed',
     'sponsorship_needs_review',
-    'email_delivery_failed',
-    'invoice_missing'
+    'email_delivery_failed'
   ].map((type, index) => ({
     id: 'dashboard-task-' + index,
     type,
@@ -199,7 +198,7 @@ for (const language of ['fr-CA', 'en'] as const)
     // 1920x1080 at 125% supplies 1536x864 CSS pixels.
     { width: 1536, height: 864 }
   ]) {
-    test(`dashboard composition starts with journey status and keeps the work queue accessible in ${language} at ${viewport.width}px`, async ({
+    test(`dashboard prioritizes the watchlist and keeps indicators accessible in ${language} at ${viewport.width}px`, async ({
       page
     }, testInfo) => {
       const { state, writes } = await premiumFixtures(
@@ -226,7 +225,11 @@ for (const language of ['fr-CA', 'en'] as const)
         exact: true
       });
       const metrics = root.locator('[data-og7="cockpit-metrics"]');
-      const journeys = root.locator('[data-og7="platform-journeys"]');
+      const finances = metrics.getByRole('region', {
+        name:
+          language === 'en' ? 'Financial resources' : 'Ressources financières'
+      });
+      const obligations = root.locator('[data-og7="cockpit-obligations"]');
       const cards = metrics.getByRole('article');
       const workflow = root.locator('[data-og7="dashboard-workflow"]');
       const queue = workflow.locator('[data-og7="attention-panel"]');
@@ -241,6 +244,29 @@ for (const language of ['fr-CA', 'en'] as const)
       await expect(
         root.locator('[data-og7="dashboard-refresh"]')
       ).toBeEnabled();
+      await expect(firstTask).toBeInViewport();
+      if (language === 'fr-CA') {
+        await expectAdminFontsReady(page);
+        await page.screenshot({
+          path: testInfo.outputPath('overview-' + viewport.width + '.png'),
+          animations: 'disabled'
+        });
+      }
+      if (viewport.width === 390) {
+        const rows = queue.getByRole('listitem');
+        await expect(rows).toHaveCount(1);
+        const more = queue.getByRole('button', {
+          name: /Afficher les autres|Show more/
+        });
+        await more.press('Enter');
+        await expect(rows).toHaveCount(3);
+        await queue
+          .getByRole('button', { name: /Replier les suivis|Show less/ })
+          .press('Enter');
+        await expect(rows).toHaveCount(1);
+        await expect(metrics).toBeHidden();
+        await root.locator('[data-og7="metrics-toggle"]').press('Enter');
+      }
       await expect(cards).toHaveCount(4);
       await expect(
         root.locator('[data-og7="sponsorship-progress"]')
@@ -258,37 +284,24 @@ for (const language of ['fr-CA', 'en'] as const)
       await expectAdminFontsReady(page);
 
       async function expectComposition(stacked: boolean) {
-        const cardBoxes = await cards.evaluateAll((elements) =>
-          elements.map((element) => {
-            const box = element.getBoundingClientRect();
-            return { x: box.x, y: box.y, width: box.width, height: box.height };
-          })
-        );
-        for (let index = 1; index < cardBoxes.length; index++) {
-          const previous = cardBoxes[index - 1]!;
-          const current = cardBoxes[index]!;
-          if (stacked) {
-            expect(current.x).toBeCloseTo(previous.x, 0);
-            expect(current.y).toBeGreaterThanOrEqual(
-              previous.y + previous.height - 1
-            );
-          } else {
-            expect(current.y).toBeCloseTo(previous.y, 0);
-            expect(current.x).toBeGreaterThanOrEqual(
-              previous.x + previous.width - 1
-            );
-          }
+        const financeBox = (await finances.boundingBox())!;
+        const obligationsBox = (await obligations.boundingBox())!;
+        if (stacked) {
+          expect(obligationsBox.y).toBeGreaterThanOrEqual(
+            financeBox.y + financeBox.height - 1
+          );
+        } else {
+          expect(obligationsBox.y).toBeCloseTo(financeBox.y, 0);
+          expect(obligationsBox.x).toBeGreaterThanOrEqual(
+            financeBox.x + financeBox.width - 1
+          );
         }
         const queueBox = (await queue.boundingBox())!;
         const workflowBox = (await workflow.boundingBox())!;
         expect(queueBox.width).toBeCloseTo(workflowBox.width, 0);
         const metricsBox = (await metrics.boundingBox())!;
-        const journeysBox = (await journeys.boundingBox())!;
         expect(metricsBox.y).toBeGreaterThanOrEqual(
-          journeysBox.y + journeysBox.height - 1
-        );
-        expect(workflowBox.y).toBeGreaterThanOrEqual(
-          metricsBox.y + metricsBox.height - 1
+          workflowBox.y + workflowBox.height - 1
         );
         for (const element of [metrics, workflow, secondary, supervision]) {
           const box = (await element.boundingBox())!;
@@ -302,14 +315,26 @@ for (const language of ['fr-CA', 'en'] as const)
         ).toBe(true);
       }
 
-      await test.step('journey status leads the metrics and work queue before secondary information', async () => {
+      await test.step('watchlist leads the financial and service panels before optional diagnostics', async () => {
         await expectComposition(viewport.width === 390);
         await expect(
           secondary.locator('[data-og7="cockpit-activity"]')
         ).toHaveCount(1);
         await expect(
           supervision.locator('[data-og7="cockpit-systems"]')
-        ).toHaveCount(1);
+        ).toHaveCount(0);
+        await expect(
+          root.locator('[data-og7="platform-journeys"]')
+        ).toHaveCount(0);
+        await expect(obligations.getByRole('definition')).toHaveText([
+          '24',
+          '12'
+        ]);
+        await expect(
+          obligations.getByText(
+            language === 'en' ? /Overdue among open/ : /En retard parmi/
+          )
+        ).toContainText('3');
         const secondaryBox = (await secondary.boundingBox())!;
         const supervisionBox = (await supervision.boundingBox())!;
         expect(supervisionBox.y).toBeGreaterThanOrEqual(
@@ -328,21 +353,18 @@ for (const language of ['fr-CA', 'en'] as const)
             fullPage: true
           });
         if (viewport.width === 1536) {
-          // No earlier focus, click or scroll may reveal these first-screen targets.
           expect(await page.evaluate(() => scrollY)).toBe(0);
           await expect(
-            journeys.getByRole('heading', { level: 2 })
-          ).toBeInViewport({ ratio: 1 });
-          await expect(
-            journeys.locator('[data-og7="platform-journey"]').first()
-          ).toBeInViewport({ ratio: 1 });
+            finances.getByRole('heading', { level: 2 }).first()
+          ).toBeInViewport();
+          await expect(obligations.getByRole('heading')).toBeInViewport();
         }
       });
 
       await test.step('the primary control-desk link and the exact attention destination remain keyboard accessible', async () => {
         const primary = root.locator('[data-og7="dashboard-pilotage"]');
         await expect(primary).toHaveAccessibleName(
-          language === 'en' ? 'Decision console' : 'Console de décision'
+          language === 'en' ? 'Open the console' : 'Ouvrir la console'
         );
         await expect(primary).toHaveAttribute(
           'href',
@@ -352,10 +374,11 @@ for (const language of ['fr-CA', 'en'] as const)
         await primary.focus();
         await expect(primary).toBeFocused();
         await expect(primary).toHaveCSS('outline-style', 'solid');
-        await expect(queue.getByRole('link').first()).toHaveAttribute(
-          'href',
-          '/admin/fundraiser/attention?due=today'
-        );
+        await expect(
+          queue.getByRole('link', {
+            name: /Voir toutes les tâches|View all.*today/i
+          })
+        ).toHaveAttribute('href', '/admin/fundraiser/attention?due=today');
       });
 
       if (language === 'en' && viewport.width === 390)
@@ -586,7 +609,7 @@ test('default Premium Light palette keeps dashboard readable at 125% display sca
   );
   await expect(page.getByRole('heading', { name: 'Vue d’ensemble' })).toHaveCSS(
     'color',
-    'rgb(23, 43, 80)'
+    'rgb(255, 255, 255)'
   );
   await page.screenshot({
     path: testInfo.outputPath('mineral-dashboard.png'),

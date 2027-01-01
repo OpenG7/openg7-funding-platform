@@ -146,18 +146,20 @@ for (const width of [390, 1536]) {
     });
     await page.goto(base);
     const panel = page.locator('[data-og7="dashboard-supervision"]');
-    await expect(
-      panel.locator('[data-og7="systems-source"] time')
-    ).toHaveAttribute('datetime', data.systems.generatedAt);
+    await expect(panel.locator('[data-og7="systems-source"]')).toHaveCount(0);
+    expect(checks).toBe(0);
     await expect(panel).toHaveJSProperty('open', false);
     await openCitadel(page);
     await target(page, 'health').click();
     await expect(page).toHaveURL(shortcuts.health);
     await expect(panel).toHaveJSProperty('open', true);
     await expect(panel.locator(':scope > summary')).toBeFocused();
-    await expect(panel.locator(':scope > summary')).toHaveText(
-      'Santé du système'
+    await expect(panel.locator(':scope > summary')).toContainText(
+      'Supervision technique'
     );
+    await expect(
+      panel.locator('[data-og7="systems-source"] time')
+    ).toHaveAttribute('datetime', data.systems.generatedAt);
     await expect(panel.locator('#cockpit-systems-title')).toHaveText(
       'Contrôles des services'
     );

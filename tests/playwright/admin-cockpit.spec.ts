@@ -109,6 +109,8 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
       );
       await renderedDashboardFixtures(page);
       await page.goto('/admin/fundraiser');
+      if (width === 390)
+        await page.locator('[data-og7="metrics-toggle"]').click();
       await openDiagnostics(page);
       await expect(metrics(page).getByRole('article')).toHaveCount(4);
       await expect(page.locator('html')).toHaveAttribute('lang', language);
@@ -147,7 +149,7 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         .locator('..');
       await expect
         .poll(() => gridColumns(metricGrid))
-        .toBe(width === 390 ? 1 : 4);
+        .toBe(width === 390 ? 1 : 3);
       await expect(metricGrid).toHaveCSS('gap', '0px');
       const chart = metrics(page)
         .locator('[data-og7="cockpit-trend-chart"]')
@@ -205,10 +207,16 @@ test('dashboard and cockpit queries follow the same resized container rather tha
         await dashboard.evaluate((node) => node.getBoundingClientRect().width)
       ).toBe(width);
       await expect.poll(() => gridColumns(summary)).toBe(width < 960 ? 1 : 2);
+      const indicators = dashboard.locator('[data-og7="metrics-toggle"]');
+      if (
+        (await indicators.isVisible()) &&
+        (await indicators.getAttribute('aria-expanded')) === 'false'
+      )
+        await indicators.click();
       // At exactly 38rem both cockpit queries match; the later max query wins.
       await expect
         .poll(() => gridColumns(metricGrid))
-        .toBe(width <= 608 ? 1 : width < 1024 ? 2 : 4);
+        .toBe(width <= 608 ? 1 : width < 1024 ? 2 : 3);
       await expect.poll(() => gridColumns(workflow)).toBe(1);
       await expect
         .poll(() =>
@@ -323,6 +331,8 @@ for (const language of ['fr-CA', 'en']) {
           })
           .click();
       }
+      if (width === 390)
+        await page.locator('[data-og7="metrics-toggle"]').press('Enter');
       const card = page.locator(
         '[data-og7="cockpit-metric"][data-og7-id="sponsorships"]'
       );
@@ -427,7 +437,10 @@ test('trend distinguishes empty periods, missing daily values and unavailable co
       { day: '2026-09-30', value: null }
     ]
   };
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(card).toContainText('Comparaison indisponible');
   await expect(card).not.toContainText('Totaux à zéro');
   await expect(card.getByRole('definition')).toHaveText([
@@ -441,7 +454,10 @@ test('trend distinguishes empty periods, missing daily values and unavailable co
   await expect(card.getByRole('row').nth(2).getByRole('cell')).toHaveText('0');
 
   trend = { ...trend, series: [] };
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(card.locator('summary')).toBeVisible();
   await expect(card.getByRole('table')).toHaveCount(0);
   await expect(card.getByRole('definition')).toHaveText([
@@ -478,10 +494,16 @@ test('trend shows server comparisons for increases, decreases and unchanged peri
   );
   await expect(card.getByText(/\+100\s*%/)).toBeVisible();
   percent = -50;
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(card.getByText(/-50\s*%/)).toBeVisible();
   percent = 0;
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(card.locator('[data-direction="flat"]')).toHaveText(
     /^\s*↔\s*\+?0\s*%\s*$/
   );
@@ -601,7 +623,10 @@ test('block retry retains a labelled snapshot and forbidden access removes it', 
   await page.route('**/api/admin/cockpit/metrics', (route) =>
     route.fulfill({ status: 503, json: {} })
   );
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(
     metrics(page).getByText(/Dernière lecture conservée/)
   ).toBeVisible();
@@ -609,13 +634,19 @@ test('block retry retains a labelled snapshot and forbidden access removes it', 
   await page.route('**/api/admin/cockpit/metrics', (route) =>
     route.fulfill({ status: 403, json: {} })
   );
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(metrics(page).getByRole('alert')).toContainText('Accès refusé');
   await expect(metrics(page).getByRole('article')).toHaveCount(0);
   await page.route('**/api/admin/cockpit/metrics', (route) =>
     route.fulfill({ json: data.metrics })
   );
-  await metrics(page).getByRole('button', { name: 'Actualiser' }).click();
+  await page
+    .getByRole('region', { name: 'Ressources financières' })
+    .getByRole('button', { name: 'Actualiser', exact: true })
+    .click();
   await expect(metrics(page).getByRole('article')).toHaveCount(4);
 });
 
@@ -744,6 +775,7 @@ test('English cockpit supports keyboard currency selection and mobile width', as
   await page
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
+  await page.locator('[data-og7="metrics-toggle"]').press('Enter');
   const currency = metrics(page).getByLabel('Amount currency');
   await currency.focus();
   await page.keyboard.press('ArrowDown');
@@ -761,4 +793,41 @@ test('English cockpit supports keyboard currency selection and mobile width', as
     path: testInfo.outputPath('cockpit-en-mobile.png'),
     fullPage: true
   });
+});
+
+test('missing service evidence clears portfolio totals without hiding financial resources', async ({
+  page
+}) => {
+  const data = await fixtures(page);
+  let available = true;
+  await page.route('**/api/admin/cockpit/obligations', (route) =>
+    route.fulfill({
+      json: available
+        ? data.obligations
+        : {
+            generatedAt: data.obligations.generatedAt,
+            available: false,
+            totals: null,
+            excludedDossiers: null
+          }
+    })
+  );
+  await page.goto('/admin/fundraiser');
+  const services = page.locator('[data-og7="cockpit-obligations"]');
+  await expect(services.getByRole('definition')).toHaveText(['24', '12']);
+  await expect(services.getByText(/Sans échéance connue/)).toContainText('2');
+  await expect(services.getByText(/Dossiers exclus/)).toContainText('1');
+  await expect(services.getByRole('link')).toHaveAttribute(
+    'href',
+    '/admin/fundraiser/campaigns'
+  );
+  available = false;
+  await services
+    .getByRole('button', { name: 'Actualiser les prestations' })
+    .click();
+  await expect(services.getByRole('alert')).toBeVisible();
+  await expect(services.getByRole('definition')).toHaveCount(0);
+  await expect(
+    metrics(page).getByRole('article', { name: 'Montants encaissés' })
+  ).toBeVisible();
 });

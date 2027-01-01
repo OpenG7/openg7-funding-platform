@@ -2,10 +2,7 @@ import type {
   AdminSearchRequest,
   AdminSearchResponse,
   AdminStripeEventResponse,
-  AdminCockpitMetrics,
-  AdminCockpitActivity,
-  AdminCockpitSystems,
-  AdminPlatformJourneys,
+  AdminCockpitBlocks,
   AdminAuditLogResponse,
   AdminDashboardOverview
 } from '@openg7/funding-core';
@@ -40,20 +37,14 @@ export class FundingAdminDiagnosticsClient {
     return response.json();
   }
 
-  async getCockpit<T extends 'metrics' | 'activity' | 'systems' | 'journeys'>(
+  async getCockpit<T extends keyof AdminCockpitBlocks>(
     block: T,
     token: string
-  ): Promise<
-    {
-      metrics: AdminCockpitMetrics;
-      activity: AdminCockpitActivity;
-      systems: AdminCockpitSystems;
-      journeys: AdminPlatformJourneys;
-    }[T]
-  > {
+  ): Promise<AdminCockpitBlocks[T]> {
     return this.session.requestAdminData(`/admin/cockpit/${block}`, {
       auth: { token },
-      cache: block === 'journeys' ? 'no-store' : undefined
+      cache:
+        block === 'journeys' || block === 'obligations' ? 'no-store' : undefined
     });
   }
 

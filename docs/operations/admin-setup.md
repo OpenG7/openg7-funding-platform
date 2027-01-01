@@ -75,9 +75,11 @@ droits, de MFA ou de secrets n'est proposé par cette page.
 
 ### État des parcours
 
-Le tableau de bord `/admin/fundraiser` présente une grille responsive de six voyants
-lumineux : contribution, facturation, commandite, publication, transparence et
-administration. Les couleurs et libellés proviennent de
+Dans la Vue d’ensemble, ouvrir **Supervision technique** pour consulter les six
+diagnostics de contribution, facturation, commandite, publication, transparence et
+administration. L’accès direct `/admin/fundraiser#systems` ouvre cette section.
+Les registres Contributions, Factures, Commandites et Publications proposent **Diagnostic
+du parcours** et ouvrent le détail correspondant. Les couleurs et libellés proviennent de
 `GET /api/admin/cockpit/journeys`. Chaque voyant ouvre ses étapes,
 son diagnostic, la portée des preuves, les dates d'observation et d'expiration,
 ainsi qu'un accès à la vue administrative concernée. Les détails restent
@@ -93,6 +95,12 @@ courriel, fichier de test ou approbation. Les succès d'opérations différentes
 forment pas une chaîne complète. Une revue ou autorisation humaine en attente
 reste une attente normale, sans signaler une panne. Une opération récente réussie
 ne masque pas un incident non résolu dans le périmètre surveillé.
+
+Dans **À surveiller**, une tâche identifie un webhook en échec ou un courriel de
+facture en échec. Si l’envoi du courriel reste incertain, ouvrir **Facturation**.
+Une livraison bloquée peut rester visible uniquement dans **Publication**. Une
+interruption de visibilité Web reste consultable dans **Commandite**, même après
+un contrôle ponctuel favorable de la même période.
 
 Un vert atteste une exécution récente, sans garantir tous les dossiers ou toutes
 les destinations. Les destinations de publication volontairement en pause sont
@@ -110,7 +118,9 @@ l'accès API courant, sans qualifier une nouvelle connexion OIDC/MFA.
 Le mode **Test**, **Production** ou **Environnement non déterminé** vient de la provenance observée;
 une lecture PostgreSQL réussie ne suffit pas à attribuer le mode réel.
 
-Les observations se relisent toutes les 45 secondes lorsque l'onglet est visible.
+Tant que la supervision est ouverte et l’onglet visible, le bloc relit les
+observations toutes les 45 secondes ou sur notification du flux sandbox actif.
+Replier la supervision arrête les relectures de ce bloc.
 Une observation terminée doit dater de moins de quinze minutes; sa validité de
 lecture est au plus d'une minute. Une preuve périmée ou une actualisation échouée
 retire les couleurs favorables, y compris pendant une nouvelle tentative. Le

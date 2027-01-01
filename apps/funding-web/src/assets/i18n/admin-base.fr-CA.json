@@ -484,8 +484,8 @@
       }
     },
     "fundMap": {
-      "title": "Carte du Fonds",
-      "back": "Revenir à l’état des parcours",
+      "title": "Explorer la carte du Fonds",
+      "back": "Fermer la carte du Fonds",
       "loading": "Chargement de la carte…",
       "error": "Carte indisponible. Les mêmes destinations se trouvent dans le menu.",
       "map": "Carte",
@@ -497,7 +497,31 @@
       "source": "La Console de décision indique le total des actions à traiter.",
       "unknown": "Compteurs indisponibles",
       "count": "Actions à traiter",
-      "gate": "Chaque diffusion exige une autorisation humaine. Vérifiez-la dans le dossier concerné."
+      "gate": "Chaque diffusion exige une autorisation humaine. Vérifiez-la dans le dossier concerné.",
+      "names": {
+        "contributions": "Contributions",
+        "invoices": "Factures",
+        "sponsors": "Dossiers",
+        "engineRoom": "Turbines",
+        "pilotage": "Console de décisions",
+        "publications": "Publications"
+      },
+      "descriptions": {
+        "contributions": "Consulter les contributions reçues",
+        "invoices": "Retrouver une facture",
+        "sponsors": "Consulter les pièces et les engagements",
+        "engineRoom": "Suivre la préparation et la planification",
+        "pilotage": "Examiner les décisions en attente",
+        "publications": "Consulter le registre des publications"
+      },
+      "open": {
+        "contributions": "Voir les contributions",
+        "invoices": "Voir les factures",
+        "sponsors": "Voir les dossiers",
+        "engineRoom": "Ouvrir les turbines",
+        "pilotage": "Ouvrir la console",
+        "publications": "Voir les publications"
+      }
     },
     "appearance": {
       "intro": "Choisissez votre ambiance et votre confort de lecture. Le dossier en cours reste ouvert.",
@@ -2304,6 +2328,20 @@
       "toFrench": "Passer l’administration en français"
     },
     "dashboard": {
+      "resources": "Ressources financières",
+      "supervision": "Supervision technique",
+      "diagnostics": "Consulter les diagnostics",
+      "registryDiagnostic": "Diagnostic du parcours",
+      "obligations": {
+        "title": "Prestations de commandite",
+        "refresh": "Actualiser les prestations",
+        "qualified": "Réalisées avec preuve",
+        "open": "Restant à livrer",
+        "overdue": "En retard parmi les prestations ouvertes : {{count}}",
+        "undated": "Sans échéance connue : {{count}}",
+        "excluded": "Dossiers exclus faute d’accord actif avec offre : {{count}}",
+        "view": "Voir les prestations"
+      },
       "title": "Vue d’ensemble",
       "subtitle": "Vue d’ensemble du fonds et de vos opérations.",
       "refresh": "Actualiser",
@@ -4794,6 +4832,13 @@
           }
         }
       }
+    },
+    "overview": {
+      "watch": "À surveiller",
+      "partial": "Certaines sources sont indisponibles.",
+      "console": "Ouvrir la console",
+      "more": "Afficher les autres suivis ({{count}})",
+      "less": "Replier les suivis"
     }
   }
 }

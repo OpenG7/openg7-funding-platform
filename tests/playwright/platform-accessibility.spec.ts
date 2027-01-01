@@ -535,6 +535,9 @@ test('admin cockpit is accessible at desktop and narrow widths, including its er
     return route.fulfill({ status: 503, json: {} });
   });
   await page.goto('/admin/fundraiser');
+  const indicators = page.locator('[data-og7="metrics-toggle"]');
+  await indicators.waitFor({ state: 'attached' });
+  if (await indicators.isVisible()) await indicators.click();
   await expect(page.locator('[data-og7="cockpit-metrics"]')).toBeVisible();
   expect(
     (
@@ -596,6 +599,9 @@ test('administration remains usable when persistent browser storage is unavailab
   await page.locator('input[type="password"]').fill('synthetic-root-token');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/fundraiser$/);
+  const indicators = page.locator('[data-og7="metrics-toggle"]');
+  await indicators.waitFor({ state: 'attached' });
+  if (await indicators.isVisible()) await indicators.click();
   await expect(page.locator('[data-og7="cockpit-metrics"]')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(errors).toEqual([]);

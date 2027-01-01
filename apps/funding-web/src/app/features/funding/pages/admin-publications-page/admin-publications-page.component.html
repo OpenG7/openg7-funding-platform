@@ -45,6 +45,12 @@
       </div>
       <div class="header-actions" data-og7="publication-header-actions">
         <a
+          class="admin-link"
+          routerLink="/admin/fundraiser"
+          fragment="journey-publication"
+          >{{ 'admin.dashboard.registryDiagnostic' | translate }}</a
+        >
+        <a
           [routerLink]="publicationPath + '/programme'"
           class="admin-button"
           data-og7="open-programme"

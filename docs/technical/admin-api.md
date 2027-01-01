@@ -58,15 +58,14 @@ confirmation and UUID. Recover lost responses by receipt.
 [automatic runs](admin-automatic-runs.md);
 [preparation receipts](admin-automatic-runs.md#versioned-preparation-receipts).
 
-`POST /api/admin/sponsorship-commitments/timing`: owner-only commands with UUID,
-current timing version, reason and exact obligation confirmation. Duration
-closure also requires its start observation and confirmed continuity evidence.
-Commitment reads expose timing. Scope, schema, interruptions and retries:
-[timing contract](sponsorship-obligation-timing.md).
-Protected `/api/admin/cockpit/{metrics,activity,systems,journeys}` reads use
-minor units per currency. Missing fees leave net unavailable. Checks expire
-and send nothing. Stripe `connection` is independent of webhooks.
-Six dated journeys have [evidence and states](../operations/admin-setup.md#état-des-parcours).
+Owner-only `POST /api/admin/sponsorship-commitments/timing` requires a UUID, timing
+version, reason and exact obligation confirmation. Duration closure needs start and
+continuity evidence. Commitments expose [timing and retries](sponsorship-obligation-timing.md).
+Protected `GET /api/admin/cockpit/{metrics,obligations,activity,systems,journeys}`:
+metrics use minor units per currency. Missing fees leave net unavailable.
+Obligations return qualified/open/overdue/undated totals or null, plus excluded dossiers.
+Checks expire and send nothing. Stripe connection is independent of webhooks.
+[Journey evidence and states](../operations/admin-setup.md#état-des-parcours).
 `POST /api/admin/search` uses private JSON, grouped results and bounded pagination;
 terms stay out of URLs/storage. Exact IDs precede list limits;
 invoice/publication pages reload on target changes. Drawers protect private

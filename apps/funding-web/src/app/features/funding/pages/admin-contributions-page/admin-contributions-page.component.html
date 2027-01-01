@@ -3,6 +3,12 @@
     <header class="admin-topbar">
       <div>
         <h1>{{ 'admin.legacy.contributions' | translate }}</h1>
+        <a
+          class="admin-link"
+          routerLink="/admin/fundraiser"
+          fragment="journey-contribution"
+          >{{ 'admin.dashboard.registryDiagnostic' | translate }}</a
+        >
       </div>
       <nav [attr.aria-label]="'admin.legacy.contributions' | translate">
         <button

@@ -13,7 +13,7 @@ import {
 } from './support/admin-appearance.js';
 
 const home = '/admin/fundraiser';
-const image = '/assets/builders-archipelago.webp';
+const image = '/assets/fund-territory.webp';
 test.describe.configure({ mode: 'parallel' });
 async function expectReducedMotion(page: Page) {
   const duration = await control(page, 'site')
@@ -28,7 +28,10 @@ const control = (page: Page, name: string) =>
   page.locator('[data-og7="fund-map-' + name + '"]');
 const sites = (page: Page) =>
   control(page, 'site').evaluateAll((links) =>
-    links.map((link) => [link.getAttribute('href'), link.textContent?.trim()])
+    links.map((link) => [
+      link.getAttribute('data-og7-id'),
+      link.querySelector('span')?.textContent?.trim()
+    ])
   );
 
 async function queue(page: Page, coverage: 'complete' | 'partial') {
@@ -111,11 +114,15 @@ for (const theme of adminThemes) {
           }, image);
           await expectReducedMotion(page);
         }
-        if (width === 390)
-          await page.locator('[data-og7="admin-dashboard"]').evaluate((el) => {
-            el.scrollIntoView({ block: 'start', behavior: 'instant' });
-            window.scrollBy({ top: -24, behavior: 'instant' });
-          });
+        await control(page, 'site')
+          .last()
+          .evaluate((el) =>
+            el.scrollIntoView({
+              block: 'center',
+              inline: 'nearest',
+              behavior: 'instant'
+            })
+          );
         await expect(control(page, 'site').last()).toBeInViewport({ ratio: 1 });
         await captureAdminDesign(page, info, 'map-' + theme + '-' + width);
         const scan = await new AxeBuilder({ page })
@@ -126,17 +133,36 @@ for (const theme of adminThemes) {
         if (width === 390) {
           await control(page, 'return').press('Enter');
           await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-          const title = page.locator('#platform-journeys-title');
-          await expect(title).toBeFocused();
-          await expect(title).toBeInViewport({ ratio: 1 });
+          await expect(toggle).toBeFocused();
+          await expect(toggle).toBeInViewport({ ratio: 1 });
         }
       }
+      for (const [key, path] of [
+        ['publications', 'publications'],
+        ['pilotage', 'pilotage'],
+        ['engineRoom', 'engine-room'],
+        ['sponsors', 'sponsors'],
+        ['invoices', 'invoices'],
+        ['contributions', 'contributions']
+      ]) {
+        await control(page, 'site')
+          .and(page.locator('[data-og7-id="' + key + '"]'))
+          .press('Enter');
+        await expect(control(page, 'open')).toHaveAttribute(
+          'href',
+          home + '/' + path
+        );
+      }
       await control(page, 'list').press('Enter');
+      await expect(control(page, 'site').first()).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
       expect(await sites(page)).toEqual(list);
       await expect(control(page, 'plus')).toHaveCount(0);
       await page.keyboard.press('Tab');
       await expect(control(page, 'site').first()).toBeFocused();
-      await page.keyboard.press('Enter');
+      await control(page, 'open').press('Enter');
       await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions$/);
       expect(writes).toEqual([]);
     }
@@ -292,7 +318,7 @@ for (const [language, width] of [
         'true'
       );
       await control(page, 'return').press('Enter');
-      await expect(page.locator('#platform-journeys-title')).toBeFocused();
+      await expect(control(page, 'toggle')).toBeFocused();
       await expect(control(page, 'toggle')).toHaveAttribute(
         'aria-expanded',
         'false'

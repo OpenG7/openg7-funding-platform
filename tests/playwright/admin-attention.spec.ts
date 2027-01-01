@@ -888,9 +888,9 @@ test('today summary remains usable when dashboard metrics fail', async ({
   await fixtures(page);
   await page.goto('/admin/fundraiser');
   await expect(
-    page.getByRole('heading', { name: /À traiter aujourd’hui/ })
+    page.getByRole('heading', { name: /À surveiller/ })
   ).toBeVisible();
-  await expect(page.locator('[data-og7="attention-items"] li')).toHaveCount(4);
+  await expect(page.locator('[data-og7="attention-items"] li')).toHaveCount(3);
   await page
     .getByRole('link', { name: 'Voir toutes les tâches du jour' })
     .click();

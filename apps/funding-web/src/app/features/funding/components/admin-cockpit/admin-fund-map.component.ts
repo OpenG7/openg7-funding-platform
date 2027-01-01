@@ -21,12 +21,12 @@ import {
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
 const sites = [
-  { key: 'contributions', x: 14, y: 65 },
-  { key: 'invoices', x: 14, y: 15 },
-  { key: 'sponsors', x: 33, y: 36 },
-  { key: 'engineRoom', x: 51, y: 66 },
-  { key: 'pilotage', x: 71, y: 31 },
-  { key: 'publications', x: 87, y: 57 }
+  { key: 'contributions', x: 8, y: 60 },
+  { key: 'invoices', x: 23, y: 68 },
+  { key: 'sponsors', x: 39, y: 59 },
+  { key: 'engineRoom', x: 55, y: 66 },
+  { key: 'pilotage', x: 71, y: 55 },
+  { key: 'publications', x: 89, y: 66 }
 ] as const satisfies ReadonlyArray<{
   key: AdminNavigationLink['key'];
   x: number;
@@ -50,12 +50,16 @@ const locations = sites.flatMap((site) => {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminFundMapComponent {
-  readonly returnToJourneys = output<void>();
+  readonly closeMap = output<void>();
   private readonly admin = inject(FundingAdminService);
   private readonly injector = inject(Injector);
   readonly map = signal(
     inject(DOCUMENT).defaultView?.matchMedia('(min-width: 66rem)').matches ??
       false
+  );
+  readonly selection = signal<(typeof sites)[number]['key']>('sponsors');
+  readonly selectedPlace = computed(() =>
+    this.places().find((place) => place.key === this.selection())
   );
   readonly zoom = signal(100);
   readonly counts = computed(() => {
@@ -74,7 +78,7 @@ export class AdminFundMapComponent {
           : null
     }));
   });
-  reveal(link: HTMLAnchorElement): void {
+  reveal(link: HTMLElement): void {
     if (this.map() && link.matches(':focus-visible'))
       link.scrollIntoView({
         block: 'nearest',

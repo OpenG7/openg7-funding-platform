@@ -484,8 +484,8 @@
       }
     },
     "fundMap": {
-      "title": "Fund map",
-      "back": "Back to journey status",
+      "title": "Explore the Fund map",
+      "back": "Close the fund map",
       "loading": "Loading the map…",
       "error": "Map unavailable. The same destinations are in the menu.",
       "map": "Map",
@@ -497,7 +497,31 @@
       "source": "The Decision console shows the total number of actions needing attention.",
       "unknown": "Counts unavailable",
       "count": "Actions needing attention",
-      "gate": "Publishing requires human authorization. Check it in the relevant dossier."
+      "gate": "Publishing requires human authorization. Check it in the relevant dossier.",
+      "names": {
+        "contributions": "Contributions",
+        "invoices": "Invoices",
+        "sponsors": "Files",
+        "engineRoom": "Turbines",
+        "pilotage": "Decision console",
+        "publications": "Publications"
+      },
+      "descriptions": {
+        "contributions": "Review received contributions",
+        "invoices": "Find an invoice",
+        "sponsors": "Review documents and commitments",
+        "engineRoom": "Track preparation and scheduling",
+        "pilotage": "Review pending decisions",
+        "publications": "Consult the publication register"
+      },
+      "open": {
+        "contributions": "View contributions",
+        "invoices": "View invoices",
+        "sponsors": "View files",
+        "engineRoom": "Open turbines",
+        "pilotage": "Open the console",
+        "publications": "View publications"
+      }
     },
     "appearance": {
       "intro": "Choose your palette and reading comfort. Your current dossier stays open.",
@@ -2304,6 +2328,20 @@
       "toFrench": "Passer l’administration en français"
     },
     "dashboard": {
+      "resources": "Financial resources",
+      "supervision": "Technical supervision",
+      "diagnostics": "View diagnostics",
+      "registryDiagnostic": "Journey diagnostics",
+      "obligations": {
+        "title": "Sponsorship services",
+        "refresh": "Refresh sponsorship services",
+        "qualified": "Delivered with evidence",
+        "open": "Remaining to deliver",
+        "overdue": "Overdue among open services: {{count}}",
+        "undated": "Without a known deadline: {{count}}",
+        "excluded": "Dossiers excluded without an active agreement and offer: {{count}}",
+        "view": "View services"
+      },
       "title": "Overview",
       "subtitle": "An overview of the fund and your operations.",
       "refresh": "Refresh",
@@ -4798,6 +4836,13 @@
           }
         }
       }
+    },
+    "overview": {
+      "watch": "Watchlist",
+      "partial": "Some sources are unavailable.",
+      "console": "Open the console",
+      "more": "Show more ({{count}})",
+      "less": "Show less"
     }
   }
 }

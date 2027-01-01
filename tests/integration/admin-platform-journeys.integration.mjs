@@ -4,6 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 import { getCockpitJourneys } from '../../dist/apps/funding-api/src/admin-cockpit/journeys.js';
+import { loadAdminWorkQueue } from '../../dist/apps/funding-api/src/admin-work-queue.service.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 
 const now = new Date('2026-10-17T14:00:00Z');
@@ -191,6 +192,11 @@ test(
         (SELECT count(*) FROM admin_audit_log)::integer AS audit,(SELECT count(*) FROM fund_transactions)::integer AS ledger,
         (SELECT count(*) FROM sponsorship_public_visibility_observations)::integer AS observations`)
         ).rows[0];
+      const workItems = async () => {
+        const snapshot = await loadAdminWorkQueue(pool, now);
+        assert.deepEqual(snapshot.missingSources, []);
+        return snapshot.items;
+      };
       const before = await counts();
       let readOnlyVerified = false;
       const readOnlyPool = {
@@ -244,6 +250,11 @@ test(
       result = await getCockpitJourneys(pool, now);
       assert.equal(journey(result, 'contribution').state, 'unavailable');
       assert.equal(journey(result, 'contribution').environment, 'live');
+      assert.ok(
+        (await workItems()).some(
+          (item) => item.id === 'stripe_event_failed:evt_journey_failed'
+        )
+      );
       assert.equal(
         journey(result, 'contribution').steps.find(
           (step) => step.id === 'confirmation'
@@ -320,6 +331,11 @@ test(
         journey(result, 'invoicing').diagnostic,
         'delivery_uncertain'
       );
+      const failedEmailId = 'email_delivery_failed:' + message;
+      assert.equal(
+        (await workItems()).some((item) => item.id === failedEmailId),
+        false
+      );
       await pool.query(
         "UPDATE email_messages SET status='failed' WHERE id=$1",
         [message]
@@ -328,6 +344,7 @@ test(
         journey(await getCockpitJourneys(pool, now), 'invoicing').state,
         'unavailable'
       );
+      assert.ok((await workItems()).some((item) => item.id === failedEmailId));
       await pool.query("UPDATE email_messages SET status='sent' WHERE id=$1", [
         message
       ]);
@@ -369,6 +386,15 @@ test(
           journey(result, 'publication').state,
           state,
           'a successful delivery must not hide another incident'
+        );
+        const deliveryItems = (await workItems()).filter(
+          (item) => item.publicationId === blockedDelivery
+        );
+        assert.equal(
+          deliveryItems.some(
+            (item) => item.type === 'publication_reliability_incident'
+          ),
+          status === 'uncertain'
         );
         assert.equal(journey(result, 'publication').diagnostic, diagnostic);
         assert.equal(journey(result, 'publication').environment, 'live');
@@ -435,6 +461,16 @@ test(
         ['visible', '2026-10-17T13:58:20Z']
       ]) {
         await observeWebsite(pool, interrupted, interruptedStart, status, at);
+        const obligationIncidents = (await workItems()).filter(
+          (item) =>
+            item.type === 'publication_reliability_incident' &&
+            item.facts.subjectId === interrupted.obligation
+        );
+        assert.equal(
+          obligationIncidents.length,
+          0,
+          'an interrupted visibility period needs its journey diagnostic'
+        );
         result = await getCockpitJourneys(pool, now);
         assert.equal(
           journey(result, 'sponsorship').state,

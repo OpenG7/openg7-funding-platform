@@ -1,3 +1,24 @@
+import type { AdminFlowCounters } from './admin-flow-measurement.js';
+import type { AdminPlatformJourneys } from './admin-platform-journeys.js';
+
+export interface AdminCockpitBlocks {
+  metrics: AdminCockpitMetrics;
+  activity: AdminCockpitActivity;
+  systems: AdminCockpitSystems;
+  journeys: AdminPlatformJourneys;
+  obligations: AdminCockpitObligations;
+}
+
+export interface AdminCockpitObligations {
+  readonly generatedAt: string;
+  readonly available: boolean;
+  readonly totals: Pick<
+    AdminFlowCounters,
+    'qualified' | 'open' | 'overdue' | 'undated'
+  > | null;
+  readonly excludedDossiers: number | null;
+}
+
 /** Additive admin read models. All monetary values are integer minor units. */
 export interface CockpitPeriod {
   readonly start: string;

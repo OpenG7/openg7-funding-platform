@@ -2,17 +2,13 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  Injector,
   PLATFORM_ID,
-  afterNextRender,
   computed,
   effect,
   inject,
   input,
-  signal,
-  untracked,
-  viewChild
+  linkedSignal,
+  untracked
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -55,25 +51,12 @@ import { journeyExpired, journeyState } from './platform-journey-state.js';
   ]
 })
 export class AdminPlatformJourneysComponent {
-  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
-  private readonly injector = inject(Injector);
-
-  focusHeading(): void {
-    afterNextRender(
-      () => {
-        const heading = this.title().nativeElement;
-        heading.focus({ preventScroll: true });
-        heading.scrollIntoView({ behavior: 'instant', block: 'start' });
-      },
-      { injector: this.injector }
-    );
-  }
-
   readonly refreshKey = input(0);
   readonly block = createCockpitBlock('journeys', this.refreshKey, () => true, {
     autoRefreshMs: 45_000
   });
-  readonly selected = signal<AdminPlatformJourneyId | null>(null);
+  readonly initialJourney = input<AdminPlatformJourneyId | null>(null);
+  readonly selected = linkedSignal(() => this.initialJourney());
   readonly router = inject(Router);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly i18n = inject(FundingI18nService);

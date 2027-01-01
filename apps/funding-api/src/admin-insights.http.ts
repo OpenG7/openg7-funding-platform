@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   AdminCockpitActivity,
   AdminCockpitMetrics,
+  AdminCockpitObligations,
   AdminCockpitSystems,
   AdminPlatformJourneys,
   AdminDashboardOverview,
@@ -47,6 +48,7 @@ export interface AdminInsightsHttpDependencies {
     query: AdminWorkQueueQuery
   ) => Promise<AdminWorkQueueResponse>;
   readonly getCockpitMetrics: () => Promise<AdminCockpitMetrics>;
+  readonly getCockpitObligations: () => Promise<AdminCockpitObligations>;
   readonly getCockpitActivity: () => Promise<AdminCockpitActivity>;
   readonly readCockpitSystems: () => Promise<AdminCockpitSystems>;
   readonly getCockpitJourneys: () => Promise<AdminPlatformJourneys>;
@@ -69,6 +71,7 @@ export const createAdminInsightsHttpHandler = ({
   parseWorkQueueQuery,
   getAdminWorkQueue,
   getCockpitMetrics,
+  getCockpitObligations,
   getCockpitActivity,
   readCockpitSystems,
   getCockpitJourneys,
@@ -205,6 +208,8 @@ export const createAdminInsightsHttpHandler = ({
       request.method === 'GET' &&
       routeMatches(
         request.url,
+        '/admin/cockpit/obligations',
+        '/api/admin/cockpit/obligations',
         '/admin/cockpit/metrics',
         '/api/admin/cockpit/metrics',
         '/admin/cockpit/activity',
@@ -220,11 +225,13 @@ export const createAdminInsightsHttpHandler = ({
       try {
         const result = path.endsWith('/metrics')
           ? await getCockpitMetrics()
-          : path.endsWith('/activity')
-            ? await getCockpitActivity()
-            : path.endsWith('/journeys')
-              ? await getCockpitJourneys()
-              : await readCockpitSystems();
+          : path.endsWith('/obligations')
+            ? await getCockpitObligations()
+            : path.endsWith('/activity')
+              ? await getCockpitActivity()
+              : path.endsWith('/journeys')
+                ? await getCockpitJourneys()
+                : await readCockpitSystems();
         writeJson(request, response, 200, result, {
           'Cache-Control': 'private, no-store'
         });

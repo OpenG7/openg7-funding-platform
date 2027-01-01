@@ -63,7 +63,8 @@
       }}</span>
     }
   </header>
-  <nav
+  <div
+    role="group"
     #viewport
     data-og7="fund-map-viewport"
     [class.landscape]="map()"
@@ -74,28 +75,46 @@
     <ol [style.--scale]="zoom() / 100">
       @for (place of places(); track place.key) {
         <li [style.left.%]="place.x" [style.top.%]="place.y">
-          <a
+          <button
+            type="button"
+            class="place"
             #link
-            [routerLink]="place.link.url"
+            (click)="selection.set(place.key)"
+            [attr.aria-pressed]="selection() === place.key"
             (focus)="reveal(link)"
             data-og7="fund-map-site"
             [attr.data-og7-id]="place.key"
           >
             <openg7-admin-icon [name]="place.link.icon" />
-            <span>{{
-              place.link.labelKey ?? 'admin.nav.' + place.key | translate
-            }}</span>
+            <span>{{ 'admin.fundMap.names.' + place.key | translate }}</span>
+            @if (!map()) {
+              <span class="site-description">{{
+                'admin.fundMap.descriptions.' + place.key | translate
+              }}</span>
+            }
             @if (place.count !== null) {
               <strong data-og7="fund-map-count"
                 ><span class="sr">{{ 'admin.fundMap.count' | translate }} </span
                 >{{ place.count }}</strong
               >
             }
-          </a>
+          </button>
         </li>
       }
     </ol>
-  </nav>
+  </div>
+  @if (selectedPlace(); as place) {
+    <div class="place-detail" data-og7="fund-map-detail">
+      <div aria-live="polite">
+        <b>{{ 'admin.fundMap.names.' + place.key | translate }}</b>
+        <p>{{ 'admin.fundMap.descriptions.' + place.key | translate }}</p>
+      </div>
+      <a [routerLink]="place.link.url" data-og7="fund-map-open"
+        >{{ 'admin.fundMap.open.' + place.key | translate }}
+        <openg7-admin-icon name="arrow"
+      /></a>
+    </div>
+  }
   <footer>
     <span data-og7="fund-map-source">{{
       (counts() ? 'admin.fundMap.source' : 'admin.fundMap.unknown') | translate
@@ -109,7 +128,7 @@
       type="button"
       class="back"
       data-og7="fund-map-return"
-      (click)="returnToJourneys.emit()"
+      (click)="closeMap.emit()"
     >
       {{ 'admin.fundMap.back' | translate }}
       <openg7-admin-icon name="arrow" />

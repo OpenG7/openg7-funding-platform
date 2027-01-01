@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import type { AdminContributionRecord } from '@openg7/funding-core';
 
@@ -45,6 +45,7 @@ import type {
   selector: 'openg7-admin-contributions-page',
   standalone: true,
   imports: [
+    RouterLink,
     TranslatePipe,
     CommonModule,
     AdminLayoutComponent,

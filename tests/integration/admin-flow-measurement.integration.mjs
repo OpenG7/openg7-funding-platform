@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFlowMeasurement } from '../../dist/apps/funding-api/src/admin-flow-measurement.repository.js';
+import {
+  readFlowMeasurement,
+  readCockpitObligations
+} from '../../dist/apps/funding-api/src/admin-flow-measurement.repository.js';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 import { recordFixtureSponsorshipAgreement } from './support/sponsorship-agreement-fixture.mjs';
 
@@ -79,6 +82,12 @@ test(
     assert.equal(global.totals.open, 3);
     assert.equal(global.totals.qualifiedExits, 0);
     assert.equal(global.excludedDossiers, 1);
+    const overview = await readCockpitObligations(readPool);
+    assert.equal(overview.available, true);
+    assert.equal(overview.excludedDossiers, global.excludedDossiers);
+    const { qualified, open, overdue, undated } = global.totals;
+    assert.deepEqual(overview.totals, { qualified, open, overdue, undated });
+    assert.equal((await readCockpitObligations(null)).totals, null);
     assert.equal(
       global.cohorts.reduce((sum, c) => sum + c.population, 0),
       3

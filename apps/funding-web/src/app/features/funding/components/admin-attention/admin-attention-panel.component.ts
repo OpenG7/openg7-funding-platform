@@ -168,7 +168,7 @@ export class AdminAttentionPanelComponent implements OnInit, OnChanges {
         throw new AdminDashboardRequestError(401);
       const response = await this.admin.getWorkQueue(
         this.admin.getSavedAdminToken(),
-        this.compact() ? { due: 'today', pageSize: 4 } : this.query()
+        this.compact() ? { due: 'today', pageSize: 3 } : this.query()
       );
       if (!current()) return;
       this.data.set(response.available ? response : null);

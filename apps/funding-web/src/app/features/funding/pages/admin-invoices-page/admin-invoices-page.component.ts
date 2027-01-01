@@ -1,4 +1,4 @@
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CommonModule } from '@angular/common';
@@ -50,6 +50,7 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
   selector: 'openg7-admin-invoices-page',
   standalone: true,
   imports: [
+    RouterLink,
     CommonModule,
     AdminLayoutComponent,
     AdminAutomaticPreparationDirective,
@@ -64,6 +65,12 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'error';
         <header class="admin-topbar">
           <div>
             <h1>{{ 'admin.legacy.factures_commandite' | translate }}</h1>
+            <a
+              class="admin-link"
+              routerLink="/admin/fundraiser"
+              fragment="journey-invoicing"
+              >{{ 'admin.dashboard.registryDiagnostic' | translate }}</a
+            >
           </div>
           <nav>
             <button
