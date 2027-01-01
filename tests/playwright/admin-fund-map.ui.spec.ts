@@ -73,10 +73,10 @@ for (const theme of adminThemes) {
         if (request.url().endsWith(image)) images.push(request.url());
       });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      const toggle = control(page, 'toggle');
       const map = page.locator('[data-og7="fund-map"]');
       let list: Awaited<ReturnType<typeof sites>> | undefined;
       for (const width of [390, 1536]) {
+        await page.goto('about:blank');
         await page.setViewportSize({
           width,
           height: width === 390 ? 910 : 1030
@@ -86,10 +86,6 @@ for (const theme of adminThemes) {
           'data-og7-pilot-theme',
           theme
         );
-        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-        await expect(map).toHaveCount(0);
-        expect(images).toHaveLength(0);
-        await toggle.press('Enter');
         await expect(
           control(page, width === 390 ? 'list' : 'view')
         ).toHaveAttribute('aria-pressed', 'true');
@@ -130,12 +126,6 @@ for (const theme of adminThemes) {
           .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
           .analyze();
         expect(scan.violations).toEqual([]);
-        if (width === 390) {
-          await control(page, 'return').press('Enter');
-          await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-          await expect(toggle).toBeFocused();
-          await expect(toggle).toBeInViewport({ ratio: 1 });
-        }
       }
       for (const [key, path] of [
         ['publications', 'publications'],
@@ -152,7 +142,25 @@ for (const theme of adminThemes) {
           'href',
           home + '/' + path
         );
+        const detail = control(page, 'detail');
+        if (key === 'engineRoom') {
+          await expect(
+            detail.getByRole('link', { name: 'Préparation Preflight' })
+          ).toHaveAttribute('href', home + '/preflight');
+          await expect(
+            detail.getByRole('link', { name: 'Calendrier éditorial' })
+          ).toHaveAttribute('href', home + '/publications/programme');
+        }
+        if (key === 'publications') {
+          await expect(
+            detail.getByRole('link', { name: 'Voir les prestations' })
+          ).toHaveAttribute('href', home + '/campaigns');
+        }
       }
+      await expect(control(page, 'open')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(control(page, 'site').first()).toBeFocused();
+      await control(page, 'site').first().press('Enter');
       await control(page, 'list').press('Enter');
       await expect(control(page, 'site').first()).toHaveAttribute(
         'aria-pressed',
@@ -177,7 +185,6 @@ test('English keyboard navigation, bounded zoom and fallback without artwork or 
   await page.route('**' + image, (route) => route.abort());
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(home);
-  await control(page, 'toggle').press('Enter');
   await expect(control(page, 'source')).toContainText(/unavailable/i);
   await expect(control(page, 'count')).toHaveCount(0);
   const list = await sites(page);
@@ -206,8 +213,8 @@ test('English keyboard navigation, bounded zoom and fallback without artwork or 
   }
   expect(await sites(page)).toEqual(list);
   await expectAdminPageFits(page);
-  await control(page, 'toggle').press('Enter');
-  await expect(viewport).toHaveCount(0);
+  await control(page, 'list').press('Enter');
+  await expect(control(page, 'plus')).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
@@ -303,7 +310,7 @@ for (const [language, width] of [
           .evaluate((el) => el.scrollWidth - el.clientWidth)
       ).toBeLessThanOrEqual(1);
       await page.reload();
-      await control(page, 'toggle').press('Enter');
+      await control(page, 'view').press('Enter');
       await expect(root).toHaveAttribute('data-og7-reduce-motion', '');
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'kingdom');
       await expectReducedMotion(page);
@@ -313,16 +320,12 @@ for (const [language, width] of [
       });
       await expect(root).toHaveAttribute('data-og7-pilot-theme', 'samara');
       await expect(root).not.toHaveAttribute('data-og7-reduce-motion', '');
-      await expect(control(page, 'toggle')).toHaveAttribute(
-        'aria-expanded',
+      await expect(control(page, 'view')).toHaveAttribute(
+        'aria-pressed',
         'true'
       );
-      await control(page, 'return').press('Enter');
-      await expect(control(page, 'toggle')).toBeFocused();
-      await expect(control(page, 'toggle')).toHaveAttribute(
-        'aria-expanded',
-        'false'
-      );
+      await control(page, 'list').press('Enter');
+      await expect(control(page, 'list')).toBeFocused();
       expect(writes).toEqual([]);
     }
   );

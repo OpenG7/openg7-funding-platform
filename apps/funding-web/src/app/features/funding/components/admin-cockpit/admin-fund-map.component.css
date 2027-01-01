@@ -1,289 +1,302 @@
-@reference '../../../../../styles/tailwind.css';
-
 :host {
   display: block;
   min-width: 0;
+  height: 100%;
 }
 section {
-  border: 1px solid var(--admin-border);
-  border-radius: var(--admin-radius-card);
-  background: var(--admin-panel);
-  box-shadow: var(--admin-shadow);
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  color: #f0f7fc;
+  background: #092536;
 }
+.overlays {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%);
+  gap: 1.2rem;
+  padding: clamp(0.75rem, 1.5vw, 1.65rem);
+  position: relative;
+  pointer-events: none;
+  z-index: 1;
+}
+
 header,
 footer,
 .switch,
 .zoom,
-button,
-a,
-footer span {
-  @apply tw:flex tw:items-center tw:gap-2;
-}
-header,
-footer {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-}
-.switch,
-.zoom {
-  flex-wrap: wrap;
-  background: var(--admin-subtle);
-  border: 1px solid var(--admin-border);
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: var(--admin-radius-control);
-}
-button,
-a {
-  background: transparent;
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  color: var(--admin-text);
-  border: 1px solid transparent;
-  border-radius: var(--admin-radius-control);
-  min-height: 44px;
-  min-width: 44px;
-  cursor: pointer;
-  padding: 0.5rem 0.85rem;
-  transition:
-    background-color var(--admin-motion-duration),
-    border-color var(--admin-motion-duration);
-}
-button {
-  justify-content: center;
-}
-.zoom button {
-  padding: 0.4rem;
-  font-variant-numeric: tabular-nums;
-}
-button:disabled {
-  color: var(--admin-muted);
-  cursor: default;
-}
-button:enabled:hover,
-a:hover {
-  background: var(--admin-hover);
-  border-color: var(--admin-accent);
-}
-button[aria-pressed='true'] {
-  background: var(--admin-primary);
-  color: var(--admin-on-primary);
-  border-color: var(--admin-gold);
-}
-button:focus-visible,
-a:focus-visible,
-.landscape:focus-visible {
-  outline: 3px solid var(--admin-focus);
-  outline-offset: 2px;
-}
-.landscape:focus-visible {
-  outline-offset: -4px;
-}
-ol {
-  @apply tw:grid tw:gap-1 tw:m-0 tw:px-4;
-  grid-template-columns: minmax(0, 1fr);
-  list-style: none;
-}
-li {
-  min-width: 0;
-}
-.place {
-  background: var(--admin-subtle);
-  border-color: var(--admin-border);
-  text-decoration: none;
-  height: 100%;
-  gap: 0.625rem;
-}
-.place openg7-admin-icon,
-footer openg7-admin-icon {
-  color: var(--admin-accent);
-  font-size: 1.25rem;
-  flex-shrink: 0;
-}
-strong {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-  background: var(--admin-primary);
-  color: var(--admin-on-primary);
-  padding: 0.2rem 0.45rem;
-  border-radius: 0.5rem;
-  min-width: 1.75rem;
-  text-align: center;
-}
-.landscape {
-  overflow: auto;
-  max-height: 70dvh;
-  scroll-padding: 0.75rem;
-  background: var(--admin-sidebar);
-  isolation: isolate;
-}
-.landscape ol {
-  position: relative;
-  width: calc(max(62rem, 100%) * var(--scale));
-  aspect-ratio: 2.08;
-  padding: 0;
-  display: block;
-  background:
-    linear-gradient(to top, #03172e99, transparent 42%),
-    url('/assets/fund-territory.webp') center/cover no-repeat,
-    linear-gradient(145deg, #092a49, #1b525e);
-}
-.landscape ol::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    160deg,
-    var(--admin-accent),
-    transparent 45%,
-    var(--admin-bg)
-  );
-  mix-blend-mode: color;
-  opacity: 0.46;
-}
-.landscape li {
-  position: absolute;
-  transform: translate(-50%, 1.25rem);
-  width: max-content;
-  max-width: 10.5rem;
-}
-.landscape li::before,
-.landscape li::after {
-  position: absolute;
-  content: '';
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--admin-primary);
-  width: 2px;
-  height: 1.25rem;
-  box-shadow: 0 0 4px #001528;
-}
-.landscape li::after {
-  bottom: calc(100% + 1rem);
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  border: 2px solid #112438;
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 12px #03101e;
-}
-.landscape .place {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
-  text-align: center;
-  gap: 0.3rem 0.45rem;
-  overflow-wrap: normal;
-  border: 1px solid var(--admin-accent);
-  background: var(--admin-panel);
-  box-shadow:
-    0 3px 12px #01091299,
-    0 0 0 2px #061427ad;
-  padding: 0.65rem 0.8rem;
-  transition:
-    box-shadow var(--admin-motion-duration),
-    background-color var(--admin-motion-duration);
-}
-.landscape .place > openg7-admin-icon {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
-.landscape .place > span {
-  min-width: min-content;
-}
-.landscape .place:is(:hover, :focus-visible) {
-  color: var(--admin-on-primary);
-  background: var(--admin-primary);
-  border-color: var(--admin-on-primary);
-  box-shadow:
-    0 0 0 2px var(--admin-panel),
-    0 5px 17px #000b;
-}
-.landscape .place:is(:hover, :focus-visible) openg7-admin-icon {
-  color: inherit;
-}
-.landscape .place:is(:hover, :focus-visible) strong {
-  color: var(--admin-text);
-  background: var(--admin-panel);
-}
-footer {
-  color: var(--admin-muted);
-  font-size: 0.875rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-footer .back {
-  margin-inline-start: auto;
-  border-color: var(--admin-control-border);
-  color: var(--admin-accent);
-}
-.sr {
-  @apply tw:sr-only;
-}
-@media (forced-colors: active) {
-  button[aria-pressed='true'] {
-    border: 3px solid Highlight;
-  }
-  .landscape .place {
-    border-color: LinkText;
-  }
-}
-
-.place {
-  width: 100%;
-  justify-content: start;
-  text-align: start;
-}
-.site-description {
-  font-weight: 400;
-  color: var(--admin-muted);
-  margin-inline-start: auto;
-}
-.place[aria-pressed='true'] {
-  background: var(--admin-selected);
-  color: var(--admin-text);
-  border-color: var(--admin-gold);
-  box-shadow: inset 3px 0 var(--admin-gold);
-}
-.landscape .place[aria-pressed='true'] {
-  outline: 2px solid var(--admin-gold);
-}
-.place[aria-pressed='true']:focus-visible {
-  outline: 3px solid var(--admin-focus);
-}
 .place-detail {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.4rem;
+}
+header {
+  align-self: flex-end;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 1rem;
-  border-inline-start: 3px solid var(--admin-gold);
-  padding-inline-start: 0.8rem;
-  color: var(--admin-text);
+  padding: 0 1rem 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+.switch,
+.zoom {
+  gap: 0;
+  border: 1px solid #7399a8;
+  border-radius: 0.55rem;
+  background: #082334;
+  padding: 0.15rem;
+}
+button,
+.place-detail a {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+}
+header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 44px;
+}
+button:enabled:hover,
+.place-detail a:hover {
+  background: #1b455a;
+}
+button[aria-pressed='true'] {
+  border-color: #eeb95d;
+  background: #493c28;
+  color: white;
+}
+button:disabled {
+  color: #a1b6c2;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+.viewport:focus-visible {
+  outline: 3px solid #ffd179;
+  outline-offset: 2px;
+}
+.viewport:focus-visible {
+  outline-offset: -4px;
+}
+.viewport {
+  flex: 1;
+  scroll-padding: 0.75rem;
+  overflow: auto;
+  min-height: 0;
+}
+ol {
+  margin: 0;
+  list-style: none;
+  padding: 0 1rem 1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.place {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: start;
+  background: #0e3043;
+  border-color: #547589;
+}
+.place openg7-admin-icon {
+  color: #ffd384;
+}
+.site-description {
+  color: #cedde7;
+  font-size: 0.875rem;
+}
+.place strong {
+  margin-inline-start: auto;
+  border-radius: 0.35rem;
+  background: #1e5262;
+  padding: 0.1rem 0.4rem;
+}
+.place strong.stale {
+  background: #56422c;
+}
+.map-mode {
+  justify-content: space-between;
+}
+.map-mode .landscape {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.landscape ol {
+  position: relative;
+  display: block;
+  padding: 0;
+  width: calc(100% * var(--scale));
+  height: calc(100% * var(--scale));
+  background:
+    linear-gradient(
+      180deg,
+      #03152891,
+      transparent 48%,
+      transparent 78%,
+      #031528a8
+    ),
+    url('/assets/fund-territory.webp') center/100% 100% no-repeat;
+}
+.landscape li {
+  position: absolute;
+  transform: translate(-50%, 0);
+  width: max-content;
+  max-width: 15%;
+}
+.landscape .place {
+  background: #071f2ff5;
+  box-shadow: 0 3px 12px #001421ab;
+  border-color: #e3b660;
+  justify-content: center;
+  text-align: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+  line-height: 1.16;
+  font-weight: 600;
+}
+.landscape .place:hover,
+.landscape .place[aria-pressed='true'] {
+  background: #174654;
+  border-color: #96f0f4;
+}
+.landscape li::before {
+  content: '';
+  display: block;
+  height: 0.85rem;
+  width: 2px;
+  background: #e7c37c;
+  margin: auto;
+}
+.map-mode header {
+  margin-top: auto;
+}
+.place-detail {
+  position: relative;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  max-width: min(32rem, calc(100% - 2rem));
+  border: 1px solid #78929d;
+  border-left: 3px solid #edc070;
+  border-radius: 0.65rem;
+  background: #092638;
+  padding: 0.65rem 0.9rem;
+  margin: 0.4rem 1rem;
+  z-index: 2;
 }
 .place-detail p {
-  margin: 0.25rem 0 0;
-  color: var(--admin-muted);
+  margin: 0.15rem 0;
 }
 .place-detail a {
-  color: var(--admin-on-primary);
-  background: var(--admin-primary);
+  color: #9deaf2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
-@container admin-dashboard (max-width: 38rem) {
+.dismiss {
+  margin-inline-start: auto;
+  align-self: start;
+}
+footer {
+  position: relative;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0.35rem 1rem;
+  font-size: 0.8rem;
+  color: #d3e3ec;
+  background: #071f2feb;
+}
+.gate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (min-width: 861px) and (min-height: 36rem) {
+  section {
+    container-type: size;
+  }
+  .map-mode .overlays {
+    max-height: 50%;
+    min-height: 0;
+  }
+  .overlays {
+    max-height: 48%;
+  }
+  .map-mode .place-detail {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 2rem;
+    max-width: min(45%, 32rem);
+    max-height: 38%;
+    overflow: auto;
+  }
+}
+@container admin-dashboard (max-width:51rem) {
+  .site-description {
+    flex-basis: 100%;
+  }
   .place {
     flex-wrap: wrap;
   }
-  .site-description {
-    flex-basis: 100%;
-    margin: 0;
+}
+@media (max-width: 860px), (max-height: 35.999rem) {
+  .overlays {
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+    gap: 0.75rem;
   }
+  :host,
+  section {
+    height: auto;
+  }
+  .landscape ol {
+    min-width: calc(44rem * var(--scale));
+  }
+  .map-mode .landscape {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    flex: auto;
+    height: 22rem;
+  }
+  .map-mode .overlays {
+    background: #0a283a;
+  }
+  .viewport:not(.landscape) {
+    max-height: 60dvh;
+    flex: auto;
+  }
+}
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+  .landscape .place {
+    border-color: ButtonText;
+  }
+}
+
+.landscape .place::before {
+  content: '';
+  position: absolute;
+  inset: auto 10% 98%;
+  height: 2.8rem;
 }

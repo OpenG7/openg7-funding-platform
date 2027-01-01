@@ -538,7 +538,9 @@ test('admin cockpit is accessible at desktop and narrow widths, including its er
   const indicators = page.locator('[data-og7="metrics-toggle"]');
   await indicators.waitFor({ state: 'attached' });
   if (await indicators.isVisible()) await indicators.click();
-  await expect(page.locator('[data-og7="cockpit-metrics"]')).toBeVisible();
+  await expect(
+    page.locator('[data-og7="cockpit-finance-details"]')
+  ).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page })
@@ -602,7 +604,9 @@ test('administration remains usable when persistent browser storage is unavailab
   const indicators = page.locator('[data-og7="metrics-toggle"]');
   await indicators.waitFor({ state: 'attached' });
   if (await indicators.isVisible()) await indicators.click();
-  await expect(page.locator('[data-og7="cockpit-metrics"]')).toBeVisible();
+  await expect(
+    page.locator('[data-og7="cockpit-finance-details"]')
+  ).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(errors).toEqual([]);
 });

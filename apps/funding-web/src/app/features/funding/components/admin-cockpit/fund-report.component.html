@@ -1,0 +1,188 @@
+<div class="report" (keydown.escape)="closeSources($event)">
+  <div role="tablist" [attr.aria-label]="'admin.dashboard.metrics' | translate">
+    @for (item of tabs; track item) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'report-tab-' + item"
+        [attr.aria-selected]="item === tab()"
+        [attr.aria-controls]="'report-view-' + item"
+        [tabIndex]="item === tab() ? 0 : -1"
+        (click)="selectTab(item)"
+        (keydown)="moveTab($event, item)"
+      >
+        {{ 'admin.fundReport.tabs.' + item | translate }}
+      </button>
+    }
+  </div>
+  <div #content class="content" data-og7="report-content">
+    <div class="context">
+      <div>
+        <small>{{ 'admin.fundReport.period' | translate }}</small>
+        @switch (tab()) {
+          @case ('activity') {
+            <strong>{{
+              activityDay() ?? ('admin.dashboard.notAvailable' | translate)
+            }}</strong>
+          }
+          @case ('operations') {
+            <strong>{{ 'admin.fundReport.snapshot' | translate }}</strong>
+          }
+          @default {
+            <strong>{{ 'admin.fundReport.since' | translate }}</strong>
+          }
+        }
+      </div>
+      <div>
+        <small>{{ 'admin.fundReport.scope' | translate }}</small
+        ><strong
+          >{{ 'admin.fundReport.portfolio' | translate }}
+          @if (tab() === 'activity') {
+            · America/Toronto
+          }
+        </strong>
+      </div>
+      <button
+        class="admin-button"
+        type="button"
+        [disabled]="loading()"
+        (click)="refreshActive()"
+      >
+        <openg7-admin-icon name="refresh" />{{
+          'admin.fundReport.refresh' | translate
+        }}
+      </button>
+    </div>
+    @if (sourcesOpen()) {
+      <section
+        id="report-source-details"
+        aria-labelledby="report-source-heading"
+        data-og7="report-sources"
+      >
+        <h3 #sourcesTitle tabindex="-1" id="report-source-heading">
+          {{ 'admin.fundReport.sources' | translate }}
+        </h3>
+        <ul class="sources">
+          @for (source of sources(); track source.id) {
+            <li [attr.data-og7-id]="source.id">
+              <div>
+                <strong>{{ source.label | translate }}</strong>
+                @if (source.readAt) {
+                  <small
+                    >{{ 'admin.cockpit.asOf' | translate }}
+                    <time [attr.datetime]="source.readAt">{{
+                      source.dateLabel
+                    }}</time></small
+                  >
+                } @else {
+                  <small>{{ 'admin.fundReport.noRead' | translate }}</small>
+                }
+                @if (source.recordTime) {
+                  <small
+                    >{{ 'admin.fundReport.recordTime' | translate }}
+                    <time [attr.datetime]="source.recordTime">{{
+                      source.recordDateLabel
+                    }}</time></small
+                  >
+                }
+              </div>
+              <div class="source-state">
+                @if (source.state !== 'ready' || !source.stale) {
+                  <span>{{
+                    source.error || 'admin.cockpit.state.' + source.state
+                      | translate
+                  }}</span>
+                }
+                @if (source.stale) {
+                  <span class="warn">{{
+                    'admin.overview.stale' | translate
+                  }}</span>
+                }
+                @if (source.partial) {
+                  <span class="warn">{{
+                    'admin.fundReport.partialCoverage' | translate
+                  }}</span>
+                }
+              </div>
+              <button
+                class="admin-button retry"
+                type="button"
+                [disabled]="source.state === 'loading'"
+                [attr.aria-label]="
+                  ('admin.dashboard.refresh' | translate) +
+                  ' · ' +
+                  (source.label | translate)
+                "
+                (click)="source.refresh()"
+              >
+                <openg7-admin-icon name="refresh" />
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    <section
+      role="tabpanel"
+      id="report-view-indicators"
+      aria-labelledby="report-tab-indicators"
+      [hidden]="tab() !== 'indicators'"
+      tabindex="0"
+    >
+      <ng-content select="[reportIndicators]" />
+    </section>
+    <section
+      role="tabpanel"
+      id="report-view-operations"
+      aria-labelledby="report-tab-operations"
+      [hidden]="tab() !== 'operations'"
+      tabindex="0"
+    >
+      <ng-content select="[reportOperations]" />
+    </section>
+    <section
+      role="tabpanel"
+      id="report-view-activity"
+      aria-labelledby="report-tab-activity"
+      [hidden]="tab() !== 'activity'"
+      tabindex="0"
+      data-og7="dashboard-secondary"
+    >
+      <ng-content select="[reportActivity]" />
+    </section>
+  </div>
+  <footer>
+    <button
+      #sourcesButton
+      type="button"
+      class="sources-toggle"
+      [attr.aria-expanded]="sourcesOpen()"
+      [attr.aria-controls]="sourcesOpen() ? 'report-source-details' : null"
+      (click)="toggleSources()"
+    >
+      <openg7-admin-icon name="database" />{{
+        'admin.fundReport.sourceCount' | translate: { count: sources().length }
+      }}
+    </button>
+    <div role="status" data-og7="report-freshness">
+      @if (loading()) {
+        <span>{{ 'admin.cockpit.state.loading' | translate }}</span>
+      }
+      @if (unavailable()) {
+        <span class="warn">{{
+          'admin.dashboard.notAvailable' | translate
+        }}</span>
+      } @else if (partial()) {
+        <span class="warn">{{
+          'admin.fundReport.partialCoverage' | translate
+        }}</span>
+      }
+      @if (stale()) {
+        <span class="warn">{{ 'admin.overview.stale' | translate }}</span>
+      }
+      @if (!partial() && !stale() && !loading()) {
+        <span>{{ 'admin.fundReport.fresh' | translate }}</span>
+      }
+    </div>
+  </footer>
+</div>

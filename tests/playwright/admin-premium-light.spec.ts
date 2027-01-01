@@ -71,6 +71,10 @@ for (const language of ['fr-CA', 'en'] as const) {
       expect(title.size).toBeGreaterThanOrEqual(26);
       expect(title.size).toBeLessThanOrEqual(30);
       expect(title.tracking).toBeCloseTo(title.size * -0.02, 3);
+      await page.locator('[data-og7="metrics-toggle"]').click();
+      await page
+        .getByRole('tab', { name: /^(Opérations|Operations)$/ })
+        .click();
       const summaries = dashboard.getByRole('region', {
         name:
           language === 'en' ? 'Operations summary' : 'Synthèse des opérations'
@@ -80,7 +84,8 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expect(panel).toHaveCSS('background-image', 'none');
       await expect(panel).toHaveCSS('border-color', 'rgb(216, 224, 236)');
       await expect(panel).toHaveCSS('border-radius', '14px');
-      await expect(panel.locator('header')).toHaveCSS('padding', '20px');
+      await expect(panel).toHaveCSS('padding-inline-start', '20px');
+      await page.keyboard.press('Escape');
       await expect(refresh).toHaveCSS('border-radius', '10px');
       await expect(refresh).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       if (viewport.width === 1536) {

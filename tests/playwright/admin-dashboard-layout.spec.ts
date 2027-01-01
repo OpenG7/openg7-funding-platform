@@ -224,7 +224,7 @@ for (const language of ['fr-CA', 'en'] as const)
         name: language === 'en' ? 'Overview' : 'Vue d’ensemble',
         exact: true
       });
-      const metrics = root.locator('[data-og7="cockpit-metrics"]');
+      const metrics = root.locator('[data-og7="cockpit-finance-details"]');
       const finances = metrics.getByRole('region', {
         name:
           language === 'en' ? 'Financial resources' : 'Ressources financières'
@@ -264,103 +264,51 @@ for (const language of ['fr-CA', 'en'] as const)
           .getByRole('button', { name: /Replier les suivis|Show less/ })
           .press('Enter');
         await expect(rows).toHaveCount(1);
-        await expect(metrics).toBeHidden();
-        await root.locator('[data-og7="metrics-toggle"]').press('Enter');
       }
-      await expect(cards).toHaveCount(4);
-      await expect(
-        root.locator('[data-og7="sponsorship-progress"]')
-      ).toHaveCount(0);
-      await expect(root.locator('[data-og7="assistant-context"]')).toHaveCount(
-        0
-      );
-      await expect(root.locator('[data-og7="admin-celebrations"]')).toHaveCount(
-        0
-      );
-      await expect(root.locator('[data-og7="open-service-demo"]')).toHaveCount(
-        0
-      );
-      await expect(firstTask).toContainText('DEMO-2026-000');
-      await expectAdminFontsReady(page);
-
-      async function expectComposition(stacked: boolean) {
-        const financeBox = (await finances.boundingBox())!;
-        const obligationsBox = (await obligations.boundingBox())!;
-        if (stacked) {
-          expect(obligationsBox.y).toBeGreaterThanOrEqual(
-            financeBox.y + financeBox.height - 1
-          );
-        } else {
-          expect(obligationsBox.y).toBeCloseTo(financeBox.y, 0);
-          expect(obligationsBox.x).toBeGreaterThanOrEqual(
-            financeBox.x + financeBox.width - 1
-          );
-        }
-        const queueBox = (await queue.boundingBox())!;
-        const workflowBox = (await workflow.boundingBox())!;
-        expect(queueBox.width).toBeCloseTo(workflowBox.width, 0);
-        const metricsBox = (await metrics.boundingBox())!;
-        expect(metricsBox.y).toBeGreaterThanOrEqual(
-          workflowBox.y + workflowBox.height - 1
-        );
-        for (const element of [metrics, workflow, secondary, supervision]) {
-          const box = (await element.boundingBox())!;
-          expect(box.x).toBeGreaterThanOrEqual(-1);
-          expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-        }
+      for (const hook of [
+        'sponsorship-progress',
+        'assistant-context',
+        'admin-celebrations',
+        'open-service-demo',
+        'platform-journeys'
+      ]) {
+        await expect(root.locator('[data-og7="' + hook + '"]')).toHaveCount(0);
+      }
+      await expect(metrics).toBeHidden();
+      const nodes = root.locator('[data-og7="fund-map-site"]');
+      await expect(nodes).toHaveCount(6);
+      if (viewport.width === 1536) {
+        for (const node of await nodes.all())
+          await expect(node).toBeInViewport({ ratio: 1 });
         expect(
           await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth + 1
+            () => document.documentElement.scrollHeight - innerHeight
           )
-        ).toBe(true);
+        ).toBeLessThanOrEqual(1);
       }
-
-      await test.step('watchlist leads the financial and service panels before optional diagnostics', async () => {
-        await expectComposition(viewport.width === 390);
-        await expect(
-          secondary.locator('[data-og7="cockpit-activity"]')
-        ).toHaveCount(1);
-        await expect(
-          supervision.locator('[data-og7="cockpit-systems"]')
-        ).toHaveCount(0);
-        await expect(
-          root.locator('[data-og7="platform-journeys"]')
-        ).toHaveCount(0);
-        await expect(obligations.getByRole('definition')).toHaveText([
-          '24',
-          '12'
-        ]);
-        await expect(
-          obligations.getByText(
-            language === 'en' ? /Overdue among open/ : /En retard parmi/
-          )
-        ).toContainText('3');
-        const secondaryBox = (await secondary.boundingBox())!;
-        const supervisionBox = (await supervision.boundingBox())!;
-        expect(supervisionBox.y).toBeGreaterThanOrEqual(
-          secondaryBox.y + secondaryBox.height - 1
-        );
-        await page.screenshot({
-          path: testInfo.outputPath(
-            `dashboard-composition-${viewport.width}.png`
-          ),
-          animations: 'disabled'
-        });
-        if (language === 'fr-CA' && viewport.width === 1536)
-          await page.screenshot({
-            path: testInfo.outputPath('dashboard-composition-full.png'),
-            animations: 'disabled',
-            fullPage: true
-          });
-        if (viewport.width === 1536) {
-          expect(await page.evaluate(() => scrollY)).toBe(0);
-          await expect(
-            finances.getByRole('heading', { level: 2 }).first()
-          ).toBeInViewport();
-          await expect(obligations.getByRole('heading')).toBeInViewport();
-        }
-      });
-
+      const toggle = root.locator('[data-og7="metrics-toggle"]');
+      await toggle.press('Enter');
+      await expect(finances).toBeVisible();
+      await expect(cards).toHaveCount(4);
+      await expect(obligations.getByRole('definition')).toHaveText([
+        '24',
+        '12'
+      ]);
+      await expect(
+        obligations.getByText(
+          language === 'en' ? /Overdue among open/ : /En retard parmi/
+        )
+      ).toContainText('3');
+      await root.getByRole('tab', { name: /^(Activité|Activity)$/ }).click();
+      await expect(
+        secondary.locator('[data-og7="cockpit-activity-feed"]')
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(toggle).toBeFocused();
+      await expect(
+        supervision.locator('[data-og7="cockpit-systems"]')
+      ).toHaveCount(0);
+      await expect(firstTask).toContainText('DEMO-2026-000');
       await test.step('the primary control-desk link and the exact attention destination remain keyboard accessible', async () => {
         const primary = root.locator('[data-og7="dashboard-pilotage"]');
         await expect(primary).toHaveAccessibleName(
@@ -387,7 +335,11 @@ for (const language of ['fr-CA', 'en'] as const)
             document.documentElement.style.fontSize = '200%';
           });
           await expect(page.locator('html')).toHaveCSS('font-size', '32px');
-          await expectComposition(true);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1
+            )
+          ).toBe(true);
           const open = firstTask.getByRole('link');
           await open.focus();
           await expect(open).toBeFocused();
@@ -513,12 +465,7 @@ test('admin shell preserves inclusive navigation and chrome breakpoints through 
         'padding',
         width <= 860 ? '12.8px 16px' : `12px ${Math.min(32, width * 0.02)}px`
       );
-      await expect(main).toHaveCSS(
-        'padding',
-        width <= 860
-          ? '20px 16px 32px'
-          : `20px ${Math.min(32, width * 0.02)}px 32px`
-      );
+      await expect(main).toHaveCSS('padding', '0px');
       await expect(search).toHaveCSS(
         'flex-basis',
         width <= 480 ? '100%' : '0%'
@@ -595,9 +542,11 @@ test('default Premium Light palette keeps dashboard readable at 125% display sca
   await fixtures(page);
   await page.setViewportSize({ width: 1536, height: 760 });
   await page.goto('/admin/fundraiser');
+  await page.locator('[data-og7="metrics-toggle"]').click();
   await expect(
     page.getByRole('article', { name: 'Commandites', exact: true })
   ).toContainText('48');
+  await page.keyboard.press('Escape');
   await expect(page.locator('[data-og7="dashboard-refresh"]')).toBeEnabled();
   await expect(page.locator('html')).toHaveAttribute(
     'data-og7-pilot-theme',
@@ -714,9 +663,17 @@ test('dashboard displays truthful metrics and preserves every navigation destina
   await expect(
     page.getByRole('heading', { name: 'Vue d’ensemble' })
   ).toBeVisible();
+  await page.keyboard.press('Tab');
   await expect(
-    page.getByRole('article', { name: 'Net des encaissements' })
-  ).toContainText('Brut moins frais confirmés');
+    page.getByRole('link', { name: 'Aller au contenu principal' })
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await page.locator('[data-og7="metrics-toggle"]').click();
+  await page
+    .getByText('Comprendre les montants et leur couverture', { exact: true })
+    .click();
+  await expect(page.getByText(/Brut moins frais confirmés/)).toBeVisible();
   await expect(
     page.getByRole('article', { name: 'Commandites', exact: true })
   ).toContainText('48');
@@ -725,6 +682,7 @@ test('dashboard displays truthful metrics and preserves every navigation destina
   ).toContainText('12');
   await expect(page.getByText('private@example.invalid')).toHaveCount(0);
   await expect(page.getByLabel(/Jeton admin/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
   const nav = page.getByRole('navigation', {
     name: 'Navigation admin du fonds'
   });
@@ -758,21 +716,18 @@ test('dashboard displays truthful metrics and preserves every navigation destina
   // The legacy token fixture can use owner tools, but has no named identity.
   await expect(nav.locator('a[href$="/sponsors/quality"]')).toHaveCount(1);
   await expect(nav.locator('a[href$="/access"]')).toHaveCount(0);
+  await page.locator('[data-og7="metrics-toggle"]').click();
+  await page.getByRole('tab', { name: /^(Activité|Activity)$/ }).click();
   await expect(
     page
-      .locator('[data-og7="cockpit-activity"]')
+      .locator('[data-og7="cockpit-activity-feed"]')
       .getByRole('link', { name: 'Contributions', exact: true })
   ).toHaveAttribute('href', '/admin/fundraiser/contributions');
   await expect(page.getByRole('link', { name: /FAC-COCKPIT/ })).toHaveAttribute(
     'href',
     '/admin/fundraiser/invoices?contributionId=11111111-1111-4111-8111-111111111111'
   );
-  await page.keyboard.press('Tab');
-  await expect(
-    page.getByRole('link', { name: 'Aller au contenu principal' })
-  ).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('main')).toBeFocused();
+  await page.keyboard.press('Escape');
 });
 
 test('language persists across admin navigation and reload without changing public locales', async ({
@@ -833,7 +788,7 @@ test('loading prevents duplicate refreshes; failures preserve and label the last
   await expect(page.locator('[data-og7=dashboard-refresh]')).toBeDisabled();
   release?.();
   await expect(
-    page.getByRole('article', { name: 'Montants encaissés' })
+    page.locator('[data-og7="cockpit-metrics"] [data-og7-id="finance"]')
   ).toBeVisible();
   await page.unroute('**/api/admin/dashboard?view=overview');
   await page.route('**/api/admin/dashboard?view=overview', (route) =>
@@ -844,7 +799,7 @@ test('loading prevents duplicate refreshes; failures preserve and label the last
     page.getByRole('alert').filter({ hasText: 'périmées' })
   ).toContainText('périmées');
   await expect(
-    page.getByRole('article', { name: 'Montants encaissés' })
+    page.locator('[data-og7="cockpit-metrics"] [data-og7-id="finance"]')
   ).toBeVisible();
   await page.unroute('**/api/admin/dashboard?view=overview');
   await page.locator('[data-og7=dashboard-refresh]').click();
@@ -900,6 +855,7 @@ test('unavailable storage is distinct from an empty fund', async ({ page }) => {
     })
   );
   await page.locator('[data-og7=dashboard-refresh]').click();
+  await page.locator('[data-og7="metrics-toggle"]').click();
   await expect(
     page.getByText('Aucun encaissement confirmé enregistré.')
   ).toBeVisible();
@@ -913,9 +869,12 @@ test('a forbidden response removes previously displayed operation summaries', as
 }) => {
   await fixtures(page);
   await page.goto('/admin/fundraiser');
+  await page.locator('[data-og7="metrics-toggle"]').click();
+  await page.getByRole('tab', { name: /^(Opérations|Operations)$/ }).click();
   await expect(
     page.getByRole('region', { name: 'Synthèse des opérations' })
   ).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 403, json: {} })
   );
@@ -923,6 +882,8 @@ test('a forbidden response removes previously displayed operation summaries', as
   await expect(
     page.getByRole('alert').filter({ hasText: 'Accès refusé' })
   ).toContainText('Accès refusé');
+  await page.locator('[data-og7="metrics-toggle"]').click();
+  await page.getByRole('tab', { name: 'Opérations' }).click();
   await expect(
     page.getByRole('region', { name: 'Synthèse des opérations' })
   ).toHaveCount(0);
@@ -1103,13 +1064,37 @@ test('desktop, tablet and mobile views fit their viewport with translated long c
   await expect(
     page.getByRole('heading', { name: 'Vue d’ensemble' })
   ).toBeVisible();
-  for (const width of [1672, 1024, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: width > 800 ? 941 : 844 });
+  for (const width of [1672, 1366, 1280, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: width > 800 ? 720 : 844 });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth
       )
     ).toBe(true);
+    if (width >= 1024) {
+      await page.locator('[data-og7="fund-map-view"]').click();
+      for (const site of await page
+        .locator('[data-og7="fund-map-site"]')
+        .all()) {
+        await expect(site).toBeInViewport({ ratio: 1 });
+        expect(
+          await site.evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            return node.contains(
+              document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2
+              )
+            );
+          })
+        ).toBe(true);
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight - innerHeight
+        )
+      ).toBeLessThanOrEqual(1);
+    }
     await page.screenshot({
       path: testInfo.outputPath('dashboard-fr-' + width + '.png'),
       fullPage: true

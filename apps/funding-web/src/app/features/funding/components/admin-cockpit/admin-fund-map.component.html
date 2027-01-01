@@ -1,7 +1,13 @@
 <section
+  #scene
+  (keydown.escape)="dismiss($event, scene)"
+  [class.map-mode]="map()"
   data-og7="fund-map"
   [attr.aria-label]="'admin.fundMap.title' | translate"
 >
+  <div class="overlays">
+    <ng-content select="[mapIntro]" /><ng-content select="[mapWatch]" />
+  </div>
   <header>
     <div
       class="switch"
@@ -64,6 +70,7 @@
     }
   </header>
   <div
+    class="viewport"
     role="group"
     #viewport
     data-og7="fund-map-viewport"
@@ -79,7 +86,10 @@
             type="button"
             class="place"
             #link
-            (click)="selection.set(place.key)"
+            (click)="select(place.key)"
+            [attr.aria-controls]="
+              selection() === place.key ? 'place-detail' : null
+            "
             [attr.aria-pressed]="selection() === place.key"
             (focus)="reveal(link)"
             data-og7="fund-map-site"
@@ -93,7 +103,7 @@
               }}</span>
             }
             @if (place.count !== null) {
-              <strong data-og7="fund-map-count"
+              <strong data-og7="fund-map-count" [class.stale]="stale()"
                 ><span class="sr">{{ 'admin.fundMap.count' | translate }} </span
                 >{{ place.count }}</strong
               >
@@ -104,34 +114,58 @@
     </ol>
   </div>
   @if (selectedPlace(); as place) {
-    <div class="place-detail" data-og7="fund-map-detail">
+    <div id="place-detail" class="place-detail" data-og7="fund-map-detail">
       <div aria-live="polite">
         <b>{{ 'admin.fundMap.names.' + place.key | translate }}</b>
-        <p>{{ 'admin.fundMap.descriptions.' + place.key | translate }}</p>
+        <p id="place-description">
+          {{ 'admin.fundMap.descriptions.' + place.key | translate }}
+        </p>
       </div>
-      <a [routerLink]="place.link.url" data-og7="fund-map-open"
+      <button
+        type="button"
+        class="dismiss"
+        [attr.aria-label]="'admin.pilotage.close' | translate"
+        (click)="dismiss($event, scene)"
+      >
+        ×
+      </button>
+      <a
+        #detailLink
+        aria-describedby="place-description"
+        [routerLink]="place.link.url"
+        data-og7="fund-map-open"
         >{{ 'admin.fundMap.open.' + place.key | translate }}
         <openg7-admin-icon name="arrow"
       /></a>
+      @if (place.key === 'engineRoom') {
+        <a [routerLink]="preflightPath">{{
+          'admin.engineRoom.preflightTitle' | translate
+        }}</a>
+        <a routerLink="/admin/fundraiser/publications/programme">{{
+          'admin.overview.editorial' | translate
+        }}</a>
+      }
+      @if (place.key === 'publications') {
+        <a [routerLink]="campaignsPath">{{
+          'admin.dashboard.obligations.view' | translate
+        }}</a>
+      }
     </div>
   }
   <footer>
-    <span data-og7="fund-map-source">{{
-      (counts() ? 'admin.fundMap.source' : 'admin.fundMap.unknown') | translate
-    }}</span>
-    <span
+    <span data-og7="fund-map-source"
+      >{{
+        (counts() ? 'admin.fundMap.source' : 'admin.fundMap.unknown')
+          | translate
+      }}
+      @if (counts() && stale()) {
+        · {{ 'admin.overview.stale' | translate }}
+      }
+    </span>
+    <span class="gate"
       ><openg7-admin-icon name="shieldCheck" />{{
         'admin.fundMap.gate' | translate
       }}</span
     >
-    <button
-      type="button"
-      class="back"
-      data-og7="fund-map-return"
-      (click)="closeMap.emit()"
-    >
-      {{ 'admin.fundMap.back' | translate }}
-      <openg7-admin-icon name="arrow" />
-    </button>
   </footer>
 </section>

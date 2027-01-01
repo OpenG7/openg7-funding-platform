@@ -275,8 +275,7 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
   assertIncludesAll(
     dashboardPage,
     [
-      'sponsorship_review.pending',
-      'feed_publication.active',
+      'openg7-fund-report-operations',
       'stripe_events.failed',
       'openg7-admin-cockpit-activity',
       '[showContributionsLink]="true"',
@@ -288,6 +287,13 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
     (dashboardPage.match(/<openg7-admin-cockpit-activity\b/g) ?? []).length,
     1,
     'the cockpit exposes one recent activity feed'
+  );
+  assertIncludesAll(
+    read(
+      'apps/funding-web/src/app/features/funding/components/admin-cockpit/fund-report-operations.component.ts'
+    ),
+    ['data.sponsorship_review', 'review.pending', 'publication.active'],
+    'report operation sources'
   );
   assertIncludesAll(
     cockpitActivity,

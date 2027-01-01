@@ -36,6 +36,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
   const document = inject(DOCUMENT);
   const destroy = inject(DestroyRef);
   const data = signal<AdminCockpitBlocks[K] | null>(null);
+  const lastReadAt = signal<string | null>(null);
   const state = signal<CockpitBlockState>('loading');
   // Loading a retry must not validate the snapshot kept after a failed read.
   const failed = signal(false);
@@ -82,6 +83,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
           : Date.now()
       );
       failed.set(false);
+      lastReadAt.set(result.generatedAt);
       if ('available' in result && !result.available) {
         data.set(null);
         state.set('unavailable');
@@ -98,6 +100,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
         return;
       if (error instanceof AdminDashboardRequestError && error.status === 401) {
         data.set(null);
+        lastReadAt.set(null);
         failed.set(false);
         admin.clearAdminSession();
         await router.navigate(['/admin/login'], {
@@ -108,6 +111,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
         error.status === 403
       ) {
         data.set(null);
+        lastReadAt.set(null);
         failed.set(false);
         state.set('forbidden');
       } else {
@@ -127,6 +131,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
       generation++;
       pending = false;
       data.set(null);
+      lastReadAt.set(null);
       failed.set(false);
     }
     if (
@@ -136,6 +141,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
       generation++;
       pending = false;
       data.set(null);
+      lastReadAt.set(null);
       failed.set(false);
       state.set('loading');
       return;
@@ -181,6 +187,7 @@ export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
     );
   return {
     data,
+    lastReadAt: lastReadAt.asReadonly(),
     state,
     clock,
     now,

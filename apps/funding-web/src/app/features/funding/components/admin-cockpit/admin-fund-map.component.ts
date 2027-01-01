@@ -3,15 +3,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   Injector,
+  ElementRef,
+  viewChild,
   afterNextRender,
   computed,
   inject,
-  output,
+  input,
+  DestroyRef,
   signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
+import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
 import { FundingAdminService } from '../../services/funding-admin.service.js';
 import {
   type AdminNavigationLink,
@@ -21,12 +26,12 @@ import {
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
 const sites = [
-  { key: 'contributions', x: 8, y: 60 },
-  { key: 'invoices', x: 23, y: 68 },
-  { key: 'sponsors', x: 39, y: 59 },
-  { key: 'engineRoom', x: 55, y: 66 },
-  { key: 'pilotage', x: 71, y: 55 },
-  { key: 'publications', x: 89, y: 66 }
+  { key: 'contributions', x: 8, y: 57 },
+  { key: 'invoices', x: 25, y: 59 },
+  { key: 'sponsors', x: 41, y: 65 },
+  { key: 'engineRoom', x: 57, y: 62 },
+  { key: 'pilotage', x: 74, y: 61 },
+  { key: 'publications', x: 91, y: 64 }
 ] as const satisfies ReadonlyArray<{
   key: AdminNavigationLink['key'];
   x: number;
@@ -50,14 +55,35 @@ const locations = sites.flatMap((site) => {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminFundMapComponent {
-  readonly closeMap = output<void>();
+  readonly clock = input.required<number>();
   private readonly admin = inject(FundingAdminService);
   private readonly injector = inject(Injector);
-  readonly map = signal(
-    inject(DOCUMENT).defaultView?.matchMedia('(min-width: 66rem)').matches ??
-      false
-  );
-  readonly selection = signal<(typeof sites)[number]['key']>('sponsors');
+  private readonly viewportQuery =
+    inject(DOCUMENT).defaultView?.matchMedia('(min-width: 66rem)');
+  readonly map = signal(false);
+  constructor() {
+    const media = this.viewportQuery;
+    if (!media) return;
+    const onResize = () => this.map.set(media.matches);
+    afterNextRender(onResize);
+    media.addEventListener('change', onResize);
+    inject(DestroyRef).onDestroy(() =>
+      media.removeEventListener('change', onResize)
+    );
+  }
+  readonly campaignsPath = campaignsPath;
+  readonly preflightPath = preflightWorkspacePath;
+  private readonly detailLink =
+    viewChild<ElementRef<HTMLAnchorElement>>('detailLink');
+  readonly stale = computed(() => {
+    const queue = this.admin.workQueue();
+    return (
+      !!this.counts() &&
+      !!queue &&
+      this.clock() - Date.parse(queue.generatedAt) > 300_000
+    );
+  });
+  readonly selection = signal<(typeof sites)[number]['key'] | null>(null);
   readonly selectedPlace = computed(() =>
     this.places().find((place) => place.key === this.selection())
   );
@@ -67,6 +93,10 @@ export class AdminFundMapComponent {
     return queue?.available && queue.coverage === 'complete'
       ? queue.actionCounts
       : undefined;
+  });
+  readonly actionTotal = computed(() => {
+    const counts = this.counts();
+    return counts ? navigationCount('attention', counts) : null;
   });
   readonly places = computed(() => {
     const counts = this.counts();
@@ -78,11 +108,27 @@ export class AdminFundMapComponent {
           : null
     }));
   });
+  select(key: (typeof sites)[number]['key']): void {
+    this.selection.update((current) => (current === key ? null : key));
+    if (this.selection()) {
+      afterNextRender(() => this.detailLink()?.nativeElement.focus(), {
+        injector: this.injector
+      });
+    }
+  }
+
+  dismiss(event: Event, root: HTMLElement): void {
+    if (!this.selection()) return;
+    event.stopPropagation();
+    root.querySelector<HTMLElement>('.place[aria-pressed="true"]')?.focus();
+    this.selection.set(null);
+  }
+
   reveal(link: HTMLElement): void {
     if (this.map() && link.matches(':focus-visible'))
       link.scrollIntoView({
         block: 'nearest',
-        inline: 'nearest',
+        inline: 'center',
         behavior: 'instant'
       });
   }

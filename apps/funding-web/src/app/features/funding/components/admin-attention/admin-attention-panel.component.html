@@ -262,7 +262,8 @@
       <a
         routerLink="/admin/fundraiser/attention"
         [queryParams]="{ due: 'today' }"
-        >{{ 'admin.attention.viewAll' | translate }}</a
+        [attr.aria-label]="'admin.attention.viewAll' | translate"
+        >{{ 'admin.overview.todayTasks' | translate }}</a
       >
       <a routerLink="/admin/fundraiser/pilotage" data-og7="dashboard-pilotage"
         >{{ 'admin.overview.console' | translate }}

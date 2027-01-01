@@ -120,7 +120,8 @@ test('cockpit displays confirmed amounts, late fees and a real partial refund se
       ).rows.map((row) => row.status)
     ).toEqual(['paid', 'paid']);
 
-    const metrics = page.locator('[data-og7="cockpit-metrics"]');
+    await page.locator('[data-og7="metrics-toggle"]').click();
+    const metrics = page.locator('[data-og7="cockpit-finance-details"]');
     const metric = (label: string) =>
       metrics
         .getByRole('article', { name: label, exact: true })
@@ -221,6 +222,7 @@ test('cockpit displays confirmed amounts, late fees and a real partial refund se
     await deliver('charge.refunded', refundedCharge, refundEventId);
 
     await page.goto('/admin/fundraiser');
+    await page.locator('[data-og7="metrics-toggle"]').click();
     await currency.selectOption('USD');
     await expect(metric('Montants encaissés')).toHaveText(money(1000, 'USD'));
     await expect(metric('Net des encaissements')).toHaveText(money(955, 'USD'));
@@ -239,6 +241,7 @@ test('cockpit displays confirmed amounts, late fees and a real partial refund se
       money(2400, 'CAD')
     );
     await page.reload();
+    await page.locator('[data-og7="metrics-toggle"]').click();
     await expect(metric('Montants encaissés')).toHaveText(money(2500, 'CAD'));
     const beforeRead = (
       await pool.query(

@@ -178,6 +178,7 @@ for (const [index, theme] of adminThemes.entries()) {
       // Dashboard metrics use the compact embedded presentation on real components.
       await page.goto('/admin/fundraiser');
       const dashboard = page.locator('[data-og7="admin-dashboard"]');
+      await page.locator('[data-og7="metrics-toggle"]').click();
       const metrics = dashboard.locator('[data-og7="admin-metric"]');
       await expect(metrics).toHaveCount(4);
       const sponsorships = dashboard.getByRole('article', {
@@ -185,31 +186,28 @@ for (const [index, theme] of adminThemes.entries()) {
         exact: true
       });
       await expect(sponsorships).toContainText('48');
-      for (const metric of await metrics.all()) {
-        await expect(metric).toHaveCSS('display', 'grid');
-        await expect(metric).toHaveCSS('gap', '8px');
-        await expect(metric).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-        await expect(metric).toHaveCSS('background-image', 'none');
-        await expect(metric).toHaveCSS('border-top-width', '0px');
-        await expect(metric).toHaveCSS('border-radius', '0px');
-        await expect(metric).toHaveCSS('padding-top', '16px');
-        await expect(metric).toHaveCSS('padding-bottom', '12px');
-        const value = metric.locator('strong');
-        await expect(value).toHaveCSS('font-variant-numeric', 'tabular-nums');
-        await expect(value).toHaveCSS('grid-column', '1 / -1');
+      const cards = dashboard
+        .getByRole('tabpanel')
+        .locator('openg7-fund-report-card');
+      await expect(cards).toHaveCount(4);
+      for (const card of await cards.all()) {
+        await expect(card).toHaveCSS('display', 'flex');
+        await expect(card).toHaveCSS('padding-left', '20px');
+        await expect(card).toHaveCSS('border-top-width', '1px');
+        await expect(card.getByRole('heading').first()).toBeVisible();
+        await expect(card.getByRole('link')).toBeVisible();
       }
-      for (const [tone, palette] of [
-        ['blue', palettes[theme].blue],
-        ['green', palettes[theme].success],
-        ['gold', palettes[theme].warning]
-      ] as const) {
-        const icon = metrics.locator(`[data-tone="${tone}"]`).first();
-        await expectPalette(icon, palette);
-        // A direct grid item blockifies its authored inline-flex display.
-        await expect(icon).toHaveCSS('display', 'flex');
-        await expect(icon).toHaveCSS('width', '28px');
-        await expect(icon).toHaveCSS('height', '28px');
-      }
+      const qualified = dashboard
+        .locator('[data-og7="cockpit-obligations"] dd')
+        .first();
+      await expect(qualified).toHaveCSS(
+        'color',
+        rgb(palettes[theme].success[0])
+      );
+      await expect(sponsorships.locator('strong')).toHaveCSS(
+        'font-variant-numeric',
+        'tabular-nums'
+      );
 
       // A different tab can change the inherited tokens after CSS compilation.
       const nextTheme = adminThemes[(index + 1) % adminThemes.length]!;
@@ -218,9 +216,9 @@ for (const [index, theme] of adminThemes.entries()) {
         'data-og7-pilot-theme',
         nextTheme
       );
-      await expectPalette(
-        metrics.locator('[data-tone="green"]').first(),
-        palettes[nextTheme].success
+      await expect(qualified).toHaveCSS(
+        'color',
+        rgb(palettes[nextTheme].success[0])
       );
       await expect(sponsorships).toContainText('48');
       await page.goto('/admin/fundraiser/contributions');

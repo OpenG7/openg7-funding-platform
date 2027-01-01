@@ -1,107 +1,100 @@
 @reference '../../../../../styles/tailwind.css';
-
-.business-overview {
+:host {
+  display: block;
+  container: fund-measures / inline-size;
+}
+.analytic-grid {
   display: grid;
-  gap: var(--admin-card-gap, 1rem);
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: stretch;
 }
-@container admin-cockpit (min-width: 50rem) {
-  .business-overview {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.analytic-grid:has(details[open]) {
+  align-items: start;
+}
+@container fund-measures (max-width: 40rem) {
+  .analytic-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-.heading {
-  @apply tw:items-center tw:flex-wrap;
-  margin-bottom: 0.5rem;
-}
-.heading-tools {
-  @apply tw:flex tw:items-center tw:flex-wrap tw:gap-3 tw:min-w-0;
-}
-.currency,
-.currency-code {
-  @apply tw:text-admin-muted tw:text-admin-caption;
 }
 .currency {
-  @apply tw:flex-wrap;
-  gap: 0.4rem;
-}
-.currency select {
-  border-color: var(--admin-control-border);
-}
-.metrics-context {
-  @apply tw:flex tw:flex-wrap tw:items-center;
-  gap: 0.25rem 1rem;
-}
-.metrics-context > .meta {
-  flex: 1 1 28rem;
-  margin: 0;
-}
-.method {
-  flex: 0 1 auto;
-  margin: 0;
-}
-.method[open] {
-  flex-basis: 100%;
-}
-.method summary {
-  @apply tw:min-h-11 tw:content-center;
-}
-.metrics {
-  gap: 0;
-  align-items: stretch;
-  margin-top: 0.75rem;
-  border: 1px solid var(--admin-border);
-  border-radius: var(--admin-radius-card);
-  background: var(--admin-panel);
-}
-.metric {
-  @apply tw:flex tw:flex-col;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.metric + .metric {
-  border-top: 1px solid var(--admin-border);
-}
-.metric > openg7-admin-cockpit-trend {
-  margin-top: auto;
-}
-.metric > .notice {
-  padding-inline: 1rem;
-  margin: 0.25rem 0 1rem;
-  line-height: 1.4;
-}
-.metric-context {
-  margin-top: auto;
-  padding: 0 1rem 0.5rem;
   color: var(--admin-muted);
-  font-size: var(--admin-caption-size);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
-.metric-context summary {
-  min-height: var(--admin-control-height);
-  align-content: center;
+select {
+  border: 1px solid var(--admin-control-border);
+  color: var(--admin-text);
+  background: var(--admin-panel);
+  border-radius: 0.35rem;
+  padding: 0.25rem;
 }
-.metric-context .notice {
-  margin: 0.5rem 0;
+article,
+p,
+details,
+small {
+  font-size: 0.85rem;
+  color: var(--admin-muted);
 }
-.metric-context summary:focus-visible {
-  outline: 3px solid var(--admin-focus);
+p,
+h4 {
+  margin: 0;
+}
+.value {
+  display: block;
+  color: var(--admin-text);
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.financial {
+  color: var(--admin-gold);
+}
+.secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  margin-top: 0.5rem;
+}
+.secondary strong {
+  color: var(--admin-text);
+}
+details {
+  margin-top: 0.35rem;
+}
+summary {
+  width: fit-content;
+  min-height: 1.65rem;
+  cursor: pointer;
+  color: var(--admin-accent);
+}
+details p,
+h4 {
+  margin-block: 0.5rem;
+}
+summary:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--admin-focus);
   outline-offset: 2px;
 }
-@container admin-cockpit (width > 38rem) {
-  .metrics > .metric:nth-child(2n) {
-    border-left: 1px solid var(--admin-border);
-  }
-  .metrics > .metric:nth-child(2) {
-    border-top: 0;
-  }
+.facts {
+  display: grid;
+  gap: 0.25rem;
 }
-@container admin-cockpit (min-width: 64rem) {
-  .metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .metric + .metric {
-    border-top: 0;
-    border-left: 1px solid var(--admin-border);
-  }
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+dd {
+  margin: 0;
+  font-weight: 600;
+}
+.warning,
+small {
+  color: var(--admin-warning);
 }
