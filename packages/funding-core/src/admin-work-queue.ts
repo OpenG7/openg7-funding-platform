@@ -54,7 +54,7 @@ export interface AdminWorkQueueQuery {
   readonly deliveryId?: string;
   readonly page?: number;
   readonly pageSize?: number;
-  readonly type?: AdminAttentionItemType;
+  readonly type?: AdminAttentionItemType | 'awaiting_sponsor_form';
   readonly priority?: AdminAttentionSeverity;
   readonly due?: AdminAttentionDueFilter;
   readonly itemId?: string;
@@ -74,7 +74,26 @@ export interface AdminWorkQueueOverview {
   }[];
 }
 
+export interface SponsorshipStageTiming {
+  readonly waiting: number;
+  readonly oldestDays: number | null;
+  readonly unknownAge: number;
+  readonly medianCompletedDays: number | null;
+  readonly completedSamples: number;
+}
+
 export interface AdminWorkQueueResponse {
+  /** Portfolio-wide, before filters or pagination. Absent when unavailable. */
+  readonly sponsorshipStages?: {
+    readonly form: SponsorshipStageTiming;
+    readonly review: SponsorshipStageTiming;
+  };
+  /** Global register sizes and decisions visible in unfiltered Pilotage. Missing means unknown. */
+  readonly navigationCounts?: {
+    readonly sponsors: number | null;
+    readonly invoices: number | null;
+    readonly decisions: number | null;
+  };
   readonly available: boolean;
   readonly coverage: 'complete' | 'unavailable';
   readonly missingSources: readonly string[];

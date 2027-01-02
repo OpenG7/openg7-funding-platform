@@ -1,3 +1,4 @@
+import type { SponsorshipBenefitId } from './sponsorship-benefits.js';
 import type { PublicationAutomationFilter } from './publication-automation.js';
 
 /** Current qualified snapshot, not an immutable historical throughput series. */
@@ -41,6 +42,10 @@ export interface AdminFlowMeasurement {
   readonly status: 'available' | 'unavailable';
   readonly sources: readonly string[];
   readonly excludedDossiers: number | null;
+  /** Open obligations without a due date, by promised benefit. Missing on older reads. */
+  readonly undatedByBenefit?: Readonly<
+    Partial<Record<SponsorshipBenefitId, number>>
+  >;
   readonly totals: AdminFlowCounters | null;
   readonly cohorts: readonly AdminFlowCohort[];
   /** Absence of instrumentation is never a zero or an inferred autonomy score. */

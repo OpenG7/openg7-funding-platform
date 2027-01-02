@@ -197,7 +197,14 @@ aucun courriel. Les autres rôles disposent de l’explication pour solliciter u
 propriétaire. Les deux étapes s’empilent sur mobile et conservent l’ordre de
 lecture et l’accès clavier.
 
-La progression expose `identity_missing` / `blocked` lorsque le nom ou le courriel
+Après un paiement confirmé, une fiche qui attend sa première transmission
+ou sa complétion administrative porte le motif `sponsor_form_awaited` et
+l’état `pending` pendant la revue initiale. La fiche reste visible dans le
+registre. Le suivi est informatif durant les deux premiers jours, puis reprend
+les seuils de relance habituels. Une fiche transmise et complète entre en revue.
+Les incidents financiers conservent leur propre suivi.
+
+Dans les autres cas, la progression expose `identity_missing` / `blocked` lorsque le nom ou le courriel
 manque, `identity_submission_pending` / `pending` sans transmission ni complétude
 administrative explicite, `identity_admin_completed` / `complete` pour la
 complétude administrative seule, et `identity_complete` / `complete` lorsque les

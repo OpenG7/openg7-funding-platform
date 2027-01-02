@@ -503,9 +503,9 @@
         "publications": "Consulter les diffusions et les preuves des prestations promises."
       },
       "actions": {
-        "invoices": "Actions sur les factures et avoirs",
-        "sponsors": "Actions sur les dossiers",
-        "pilotage": "Actions à traiter",
+        "invoices": "Factures émises",
+        "sponsors": "Dossiers de commandite",
+        "pilotage": "Décisions à prendre",
         "publications": "Actions sur les publications"
       },
       "turbines": {
@@ -546,9 +546,9 @@
       "zoomOut": "Réduire la carte",
       "reset": "Rétablir le zoom",
       "help": "Utilisez les flèches pour déplacer la carte et Tab pour parcourir les lieux.",
-      "source": "La Console de décision indique le total des actions à traiter.",
+      "source": "La console compte les décisions disponibles dans le pilotage.",
       "unknown": "Compteurs indisponibles",
-      "count": "Actions à traiter",
+      "count": "Décisions à prendre",
       "gate": "Chaque diffusion exige une autorisation humaine. Vérifiez-la dans le dossier concerné.",
       "names": {
         "contributions": "Contributions",
@@ -1305,7 +1305,7 @@
       "subtitle": "Retrouvez vos organisations et suivez chaque commandite.",
       "publicSite": "Voir le site public",
       "pageScope": "Sur cette page",
-      "pendingReview": "À réviser",
+      "pendingReview": "Sans décision de revue",
       "active": "Actifs",
       "activeHelp": "Paiement confirmé et commandite non refusée.",
       "records": "Dossiers commanditaires",
@@ -1545,6 +1545,7 @@
         "identity_complete": "Identité transmise et coordonnées présentes.",
         "identity_admin_completed": "Identité complétée par l’admin. La transmission du commanditaire reste en attente, sans bloquer cette étape.",
         "identity_missing": "Coordonnées à compléter : nom de l’entreprise ou courriel du contact manquant. Utilisez « Modifier l’identité et les coordonnées » dans l’onglet Identité.",
+        "sponsor_form_awaited": "Paiement confirmé · En attente de la fiche du commanditaire.",
         "identity_submission_pending": "Coordonnées renseignées. Le commanditaire peut transmettre son formulaire depuis son lien privé de suivi, ou l’administration peut enregistrer les coordonnées pour terminer l’étape Identité.",
         "media_approved": "Image de présentation approuvée; aucune revue de média en attente.",
         "media_review": "Examiner les images reçues. La revue d’une image privée ne bloque pas le texte autorisé.",
@@ -1838,7 +1839,8 @@
       "countsBeforeFilters": "Toute la file avant filtrage",
       "filters": "Filtres",
       "filterPriority": "Filtrer par priorité · {{label}} ({{count}})",
-      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres. Le badge du menu compte les actions requises. Le total inclut aussi les informations. Un dossier peut avoir plusieurs actions.",
+      "awaitingForm": "Fiche attendue du commanditaire",
+      "globalCountsHelp": "Ensemble de la file · compteurs avant filtres. Le total inclut aussi les informations. Un dossier peut avoir plusieurs actions.",
       "examineDecision": "Examiner la décision",
       "todayTitle": "À traiter aujourd’hui",
       "help": "Les interventions sont classées selon leur priorité. Une tâche disparaît lorsque sa condition est résolue.",
@@ -1976,6 +1978,11 @@
       }
     },
     "nav": {
+      "registerCount": {
+        "invoices": "Factures émises : {{count}}",
+        "sponsors": "Dossiers de commandite : {{count}}",
+        "pilotage": "Décisions à prendre : {{count}}"
+      },
       "attention": "À traiter",
       "label": "Navigation admin du fonds",
       "home": "Accueil de l’administration OpenG7",
@@ -4894,6 +4901,20 @@
       }
     },
     "fundReport": {
+      "undatedBenefits": {
+        "website_mention": "Mention sur le site",
+        "facebook_batch": "Mention collective",
+        "linkedin_batch": "Mention collective",
+        "facebook_individual": "Publication individuelle",
+        "linkedin_individual": "Publication individuelle"
+      },
+      "formWait": "Fiches attendues du commanditaire",
+      "reviewWait": "Revues à faire par l’administration",
+      "oldestWait": "Plus ancienne attente datée · {{days}} j",
+      "unknownAge": "Ancienneté inconnue pour {{count}} dossier(s)",
+      "completedMedian": "Délai médian des étapes terminées · {{days}} j ({{count}} dossiers datés)",
+      "overdueObligations": "Prestations en retard",
+      "undatedObligations": "Prestations ouvertes sans échéance",
       "emptyObservedDay": "Aucune activité enregistrée pour la journée du {{day}}.",
       "recordTime": "Horodatage du registre",
       "noDistribution": "Répartition indisponible pour ces statuts.",

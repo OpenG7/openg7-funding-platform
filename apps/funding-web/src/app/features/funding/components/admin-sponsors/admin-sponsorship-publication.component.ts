@@ -341,10 +341,12 @@ export class AdminSponsorshipPublicationComponent {
   );
   readonly summaryState = computed(() => {
     if (this.tracking.error() || this.scheduling.error()) return 'unavailable';
+    if (this.monitor().state === 'awaiting_form') return 'awaiting_form';
     if (this.contextBlockers().length) return 'exception';
     return this.monitor().state;
   });
   readonly issueCodes = computed(() => {
+    if (this.monitor().state === 'awaiting_form') return [];
     const codes = this.displayWarningCodes(
       [
         ...this.contextBlockers(),

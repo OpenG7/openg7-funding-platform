@@ -17,6 +17,16 @@ import { assertProductionDatabasePrivileges } from '../../dist/apps/funding-api/
 import { buildRuntimeRoleSql } from '../../scripts/lib/database-runtime-role.mjs';
 import { startDisposablePostgres } from './support/disposable-postgres.mjs';
 
+import { readCockpitObligations } from '../../dist/apps/funding-api/src/admin-flow-measurement.repository.js';
+import { getSponsorshipProgress } from '../../dist/apps/funding-api/src/sponsorship-progress.service.js';
+import { getAdminWorkQueue } from '../../dist/apps/funding-api/src/admin-work-queue.service.js';
+import {
+  countPilotDecisions,
+  loadAdminPilotageState
+} from '../../dist/apps/funding-api/src/admin-pilotage.read-model.js';
+import { listAdminSponsorshipInvoices } from '../../dist/apps/funding-api/src/sponsorship-invoices.repository.js';
+import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+
 const secret = 'whsec_disposable_activation_test';
 const deferred = () => {
   let resolve;
@@ -28,14 +38,20 @@ const deferred = () => {
 
 // Only the provider responses are synthetic. Offers, Checkout persistence,
 // signature verification, event recovery, journal and activation use real code.
-const checkoutFixture = (pool, label, onProvider = async () => {}) => {
+const checkoutFixture = (
+  pool,
+  label,
+  onProvider = async () => {},
+  amountMinor = 50000
+) => {
   const stripe = new Stripe('sk_test_disposable_fixture', {
     host: '127.0.0.1',
     port: 1,
     protocol: 'http',
     maxNetworkRetries: 0
   });
-  const quote = quoteSponsorshipOffer(50000, 'CAD');
+  const created = Math.floor(Date.now() / 1000);
+  const quote = quoteSponsorshipOffer(amountMinor, 'CAD');
   const { fingerprint, ...terms } = quote;
   const publicReference = `OG7-2026-${createHash('sha256').update(label).digest('hex').slice(0, 8).toUpperCase()}`;
   const sessionId = `cs_test_activation_${label}`;
@@ -62,9 +78,9 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
       object: 'checkout.session',
       url: 'https://checkout.example.invalid/activation',
       payment_intent: intentId,
-      amount_total: 50000,
+      amount_total: amountMinor,
       currency: 'cad',
-      created: 1735689600,
+      created,
       payment_status: 'paid',
       status: 'complete',
       metadata: params.metadata,
@@ -97,7 +113,7 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
         record: {
           publicReference,
           contributionType: 'sponsorship_interest',
-          amountCents: 50000,
+          amountCents: amountMinor,
           currency: 'CAD',
           metadata,
           publicDisplayConsent: true,
@@ -115,7 +131,7 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
     id: `evt_test_activation_${label}_${suffix}`,
     object: 'event',
     type,
-    created: 1735689600,
+    created,
     livemode: false,
     data: { object }
   });
@@ -125,7 +141,7 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
     sessionId,
     start: () => run(attempt),
     providerCalls: () => providerCalls,
-    success: (suffix, amount = 50000, latestCharge = null) =>
+    success: (suffix, amount = amountMinor, latestCharge = null) =>
       event(suffix, 'payment_intent.succeeded', {
         id: intentId,
         object: 'payment_intent',
@@ -133,7 +149,7 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
         amount_received: amount,
         currency: 'cad',
         status: 'succeeded',
-        created: 1735689600,
+        created,
         latest_charge: latestCharge,
         metadata: { project: 'openg7', publicReference }
       }),
@@ -141,13 +157,13 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
       event(suffix, 'payment_intent.payment_failed', {
         id: intentId,
         object: 'payment_intent',
-        amount: 50000,
+        amount: amountMinor,
         amount_received: 0,
         currency: 'cad',
         status: 'requires_payment_method',
         metadata: { project: 'openg7', publicReference }
       }),
-    completed: (suffix, amount = 50000) => {
+    completed: (suffix, amount = amountMinor) => {
       session = { ...session, amount_total: amount };
       return event(suffix, 'checkout.session.completed', session);
     },
@@ -158,7 +174,7 @@ const checkoutFixture = (pool, label, onProvider = async () => {}) => {
           payment_status: 'unpaid',
           payment_intent: {
             ...fixture.success('backfill', receivedAmount).data.object,
-            amount: 50000
+            amount: amountMinor
           }
         };
       };
@@ -643,3 +659,78 @@ test(
     );
   }
 );
+
+test('a paid CAD 15 sponsorship is counted once and enters Pilotage when its form is submitted', async (t) => {
+  const { pool, stop } = await startDisposablePostgres();
+  t.after(stop);
+  const publications = new PublicationAutomationService(
+    pool,
+    {},
+    { SOCIAL_PUBLICATION_MODE: 'mock' }
+  );
+  const queue = (query = {}) =>
+    getAdminWorkQueue(pool, query, new Date(), (snapshot) =>
+      countPilotDecisions(pool, publications, snapshot)
+    );
+  const fixture = checkoutFixture(pool, 'pending_form', undefined, 1500);
+  await fixture.start();
+  const payment = fixture.success('paid');
+  assert.equal((await fixture.deliver(payment)).statusCode, 200);
+  assert.equal((await fixture.deliver(payment)).payload.duplicate, true);
+  const { invoices, summary } = await listAdminSponsorshipInvoices(pool);
+  assert.equal(summary.total_count, 1);
+  const id = invoices[0].contribution_id;
+  const dossier = (await getSponsorshipProgress(pool, id)).dossier;
+  assert.equal(dossier.amountMinor, 1500);
+  const obligations = await readCockpitObligations(pool);
+  assert.equal(obligations.totals.undated, 5);
+  assert.deepEqual(obligations.undatedByBenefit, {
+    website_mention: 1,
+    facebook_batch: 1,
+    facebook_individual: 1,
+    linkedin_batch: 1,
+    linkedin_individual: 1
+  });
+  assert.equal(dossier.next.reason, 'sponsor_form_awaited');
+  assert.equal(
+    dossier.milestones.find((step) => step.id === 'publication').reason,
+    'sponsor_form_awaited',
+    JSON.stringify(dossier.publicationBlockers)
+  );
+  const waiting = await queue();
+  assert.deepEqual(waiting.navigationCounts, {
+    sponsors: 1,
+    invoices: 1,
+    decisions: 0
+  });
+  assert.equal(waiting.sponsorshipStages.form.waiting, 1);
+  assert.equal(waiting.sponsorshipStages.review.waiting, 0);
+  assert.equal(
+    (await queue({ type: 'awaiting_sponsor_form' })).items[0].sponsorshipId,
+    id
+  );
+  assert.equal(waiting.actionCounts.sponsorship_needs_info, 0);
+  assert.equal((await loadAdminPilotageState(pool, publications)).total, 0);
+  await pool.query(
+    `UPDATE fund_contributions SET sponsor_details_submitted_at=NOW(),
+    sponsor_company_name='Fixture', sponsor_contact_email='contact@example.invalid' WHERE id=$1`,
+    [id]
+  );
+  assert.deepEqual((await queue()).navigationCounts, {
+    sponsors: 1,
+    invoices: 1,
+    decisions: 1
+  });
+  const reviewQueue = await queue({ type: 'sponsorship_needs_review' });
+  assert.equal(reviewQueue.sponsorshipStages.form.waiting, 0);
+  assert.equal(reviewQueue.sponsorshipStages.review.waiting, 1);
+  assert.equal(reviewQueue.sponsorshipStages.form.completedSamples, 1);
+  assert.equal(reviewQueue.items[0].sponsorshipId, id);
+  assert.equal(
+    (await queue({ type: 'awaiting_sponsor_form' })).filteredTotal,
+    0
+  );
+  const ready = await loadAdminPilotageState(pool, publications);
+  assert.equal(ready.total, 1);
+  assert.equal(ready.decisions[0].targetId, id);
+});

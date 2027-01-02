@@ -64,6 +64,7 @@ import type { AdminSponsorDetailHeaderView } from '../../models/admin-sponsors-u
           role="group"
           [attr.aria-label]="'admin.dossier.review' | translate"
           [attr.data-review-state]="reviewStatus()"
+          [class.waiting-form]="detail().awaitingForm"
           [attr.id]="reviewAnchor() ? 'dossier-review' : null"
           [attr.tabindex]="reviewAnchor() ? -1 : null"
         >
@@ -71,7 +72,9 @@ import type { AdminSponsorDetailHeaderView } from '../../models/admin-sponsors-u
             'admin.dossier.review' | translate
           }}</span>
           <span class="review-state">{{
-            'admin.dossier.values.' + reviewStatus() | translate
+            detail().awaitingForm
+              ? detail().reviewStatusLabel
+              : ('admin.dossier.values.' + reviewStatus() | translate)
           }}</span>
         </div>
         <span

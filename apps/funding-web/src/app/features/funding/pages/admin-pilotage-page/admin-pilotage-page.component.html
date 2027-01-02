@@ -294,7 +294,7 @@
   [collapsibleTools]="true"
   [appearanceDisabled]="busy() || guideActive()"
   (appearanceRequested)="open('appearance')"
-  [pilotageCounts]="state()?.attentionActionCounts ?? null"
+  [pilotageState]="state()"
   [concentrated]="concentrated()"
   [controllerRadial]="radialController"
   [controllerDeck]="bottomController"

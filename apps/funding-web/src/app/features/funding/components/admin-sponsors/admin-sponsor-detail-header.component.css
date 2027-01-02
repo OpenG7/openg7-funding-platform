@@ -104,6 +104,9 @@
   background: transparent;
   box-shadow: none;
 }
+.review-capsule.waiting-form {
+  --review-accent: var(--admin-muted);
+}
 .review-capsule[data-review-state='approved'] {
   --review-accent: var(--admin-success);
 }

@@ -533,3 +533,31 @@ test('native Funding drafts remain reviewable while Preflight preparation is dis
   assert.equal(row.status, 'waiting');
   assert.equal(row.action, 'review');
 });
+
+test('fresh form prerequisites stay neutral with the preparation desk loaded and independent incidents remain visible', () => {
+  const dossier = {
+    ...base(),
+    milestones: [
+      { id: 'publication', reason: 'sponsor_form_awaited', state: 'pending' }
+    ],
+    publicationBlockers: ['review', 'identity']
+  };
+  const service = desk({
+    stage: 'to_prepare',
+    content: null,
+    blocked: true,
+    blockers: [
+      'sponsor_review_required',
+      'company_missing',
+      'publication_draft_missing'
+    ],
+    preparation: { serviceDecision: null }
+  });
+  const current = (services) =>
+    publicationMonitor(dossier, null, null, services);
+  assert.equal(current([service]).state, 'awaiting_form');
+  assert.equal(
+    current([{ ...service, blockers: ['prepared_media_stale'] }]).state,
+    'exception'
+  );
+});

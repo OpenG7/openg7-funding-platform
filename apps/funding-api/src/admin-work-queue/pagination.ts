@@ -77,7 +77,13 @@ export const paginateWorkQueue = (
       Boolean(item.dueAt && localDay(item.dueAt) <= today));
   const filtered = items.filter((item) => {
     if (query.itemId && item.id !== query.itemId) return false;
-    if (query.type && item.type !== query.type) return false;
+    if (query.type === 'awaiting_sponsor_form') {
+      if (
+        item.type !== 'sponsorship_needs_info' ||
+        item.facts['awaitingSponsorForm'] !== true
+      )
+        return false;
+    } else if (query.type && item.type !== query.type) return false;
     if (query.priority && item.severity !== query.priority) return false;
     if (
       (query.emailTemplate || query.emailError) &&

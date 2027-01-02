@@ -341,7 +341,13 @@ export const createAdminHttpHandlers = (
     parseAdminSearch,
     searchAdmin: (query) => searchAdmin(dbPool, query),
     parseWorkQueueQuery,
-    getAdminWorkQueue: (query) => getAdminWorkQueue(dbPool, query),
+    getAdminWorkQueue: (query) =>
+      getAdminWorkQueue(
+        dbPool,
+        query,
+        new Date(),
+        async (snapshot) => adminPilotage?.decisionCount(snapshot) ?? null
+      ),
     getCockpitMetrics: () => getCockpitMetrics(dbPool),
     getCockpitObligations: () => readCockpitObligations(dbPool),
     getCockpitActivity: () => getCockpitActivity(dbPool),

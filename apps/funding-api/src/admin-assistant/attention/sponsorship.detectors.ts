@@ -1,5 +1,7 @@
-import type { AdminAttentionItem } from '@openg7/funding-core';
-
+import {
+  isAwaitingSponsorForm,
+  type AdminAttentionItem
+} from '../../../../../packages/funding-core/src/index.js';
 import { elapsedDaysSince } from '../../elapsed-days.js';
 import {
   sponsorshipAdminUrl,
@@ -8,6 +10,7 @@ import {
 import {
   isActionableSponsorship,
   isSponsorshipAwaitingReview,
+  reviewReadyAt,
   missingFicheFields,
   needsSponsorshipInformation
 } from '../../sponsorship-review-policy.js';
@@ -95,15 +98,20 @@ export const detectSponsorshipInfoItems = (
   dataset.sponsorships.filter(needsSponsorshipInformation).map((record) => {
     const ageDays = elapsedDaysSince(dataset.now, record.paidAt);
     const missing = missingFicheFields(record);
+    const awaitingForm =
+      isAwaitingSponsorForm(record) && ageDays !== null && ageDays < 2;
     return {
       id: `sponsorship_needs_info:${record.contributionId}`,
       type: 'sponsorship_needs_info',
-      severity: severityForAge(ageDays, 7, 2),
-      title: `Commandite payée sans fiche complète (${sponsorshipRef(record)})`,
-      explanation:
-        `Une commandite de ${record.amount} ${record.currency} est payée ` +
-        `mais sa fiche commanditaire est incomplète. ` +
-        `Éléments manquants : ${missing.join(', ')}.`,
+      severity: awaitingForm ? 'informational' : severityForAge(ageDays, 7, 2),
+      title: awaitingForm
+        ? `Fiche attendue du commanditaire (${sponsorshipRef(record)})`
+        : `Commandite payée sans fiche complète (${sponsorshipRef(record)})`,
+      explanation: awaitingForm
+        ? 'Paiement confirmé. Le commanditaire peut maintenant transmettre sa fiche.'
+        : `Une commandite de ${record.amount} ${record.currency} est payée ` +
+          `mais sa fiche commanditaire est incomplète. ` +
+          `Éléments manquants : ${missing.join(', ')}.`,
       sponsorshipId: record.contributionId,
       contributionId: record.contributionId,
       detectedAt: dataset.now.toISOString(),
@@ -113,16 +121,21 @@ export const detectSponsorshipInfoItems = (
         amount: record.amount,
         currency: record.currency,
         paidAt: record.paidAt,
+        awaitingSponsorForm: isAwaitingSponsorForm(record),
         daysSincePaid: ageDays,
         detailsSubmitted: record.detailsSubmittedAt !== null,
         missingFields: missing.join(', ')
       },
       suggestedActions: [
-        {
-          actionType: 'prepare_reminder',
-          label: 'Préparer une relance',
-          executionMode: 'prepare'
-        },
+        ...(awaitingForm
+          ? []
+          : [
+              {
+                actionType: 'prepare_reminder' as const,
+                label: 'Préparer une relance',
+                executionMode: 'prepare' as const
+              }
+            ]),
         {
           actionType: 'open_sponsorship',
           label: 'Ouvrir la commandite',
@@ -139,10 +152,7 @@ export const detectSponsorshipReviewItems = (
   dataset: AttentionDataset
 ): AdminAttentionItem[] =>
   dataset.sponsorships.filter(isSponsorshipAwaitingReview).map((record) => {
-    const ageDays = elapsedDaysSince(
-      dataset.now,
-      record.detailsSubmittedAt ?? record.paidAt
-    );
+    const ageDays = elapsedDaysSince(dataset.now, reviewReadyAt(record));
     return {
       id: `sponsorship_needs_review:${record.contributionId}`,
       type: 'sponsorship_needs_review',

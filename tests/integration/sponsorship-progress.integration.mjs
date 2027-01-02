@@ -38,7 +38,7 @@ test(
       );
     assert.equal(
       identity(await getSponsorshipProgress(pool, id)).reason,
-      'identity_submission_pending'
+      'sponsor_form_awaited'
     );
 
     await updateAdminSponsorshipDetails(

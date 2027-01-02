@@ -87,8 +87,12 @@ export function registerSponsorResultsTests({
         );
         await expect(summary.locator('dt')).toHaveText(
           english
-            ? ['To review', 'Approved with consent', 'Active']
-            : ['À réviser', 'Approuvés avec consentement', 'Actifs']
+            ? ['Awaiting a review decision', 'Approved with consent', 'Active']
+            : [
+                'Sans décision de revue',
+                'Approuvés avec consentement',
+                'Actifs'
+              ]
         );
         await expect(summary.locator('dd')).toHaveText(['0', '0', '1']);
         const first = list.locator(

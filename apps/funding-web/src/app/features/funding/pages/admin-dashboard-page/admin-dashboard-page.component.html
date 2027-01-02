@@ -30,33 +30,86 @@
 
         <div class="indicators" data-og7="cockpit-metrics">
           @for (indicator of indicators(); track indicator.label) {
-            <button
-              type="button"
-              class="indicator"
-              #indicatorButton
-              [attr.aria-haspopup]="
-                indicator.target === 'pilotage' ? null : 'dialog'
-              "
-              (click)="openReport(indicator.target, indicatorButton)"
-              [attr.data-og7-id]="indicator.target"
-            >
-              <openg7-admin-icon [name]="indicator.icon" />
-              <span
-                >{{ indicator.label | translate }}
-                @if (
-                  indicator.target === 'finance' && finance.selected();
-                  as values
-                ) {
-                  <em>{{ values.currency }}</em>
+            <div class="indicator-card">
+              <button
+                type="button"
+                class="indicator"
+                #indicatorButton
+                [attr.aria-haspopup]="
+                  indicator.target === 'pilotage' ? null : 'dialog'
+                "
+                (click)="openReport(indicator.target, indicatorButton)"
+                [attr.data-og7-id]="indicator.target"
+              >
+                <openg7-admin-icon [name]="indicator.icon" />
+                <span
+                  >{{ indicator.label | translate }}
+                  @if (
+                    indicator.target === 'finance' && finance.selected();
+                    as values
+                  ) {
+                    <em>{{ values.currency }}</em>
+                  }
+                </span>
+                <strong>{{
+                  indicator.value ??
+                    ('admin.dashboard.notAvailable' | translate)
+                }}</strong>
+                @if (indicator.stale) {
+                  <small>{{ 'admin.overview.stale' | translate }}</small>
                 }
-              </span>
-              <strong>{{
-                indicator.value ?? ('admin.dashboard.notAvailable' | translate)
-              }}</strong>
-              @if (indicator.stale) {
-                <small>{{ 'admin.overview.stale' | translate }}</small>
+              </button>
+              @if (indicator.target === 'proof' && undatedChannels().length) {
+                <div class="channel-breakdown" data-og7="undated-channels">
+                  <div class="channel-buttons">
+                    @for (row of undatedChannels(); track row.channel) {
+                      @let label =
+                        'admin.commitments.channels.' + row.channel | translate;
+                      <button
+                        type="button"
+                        [attr.aria-label]="
+                          label + ' · ' + formatCount(row.count)
+                        "
+                        [attr.title]="label"
+                        [attr.aria-expanded]="selectedChannel() === row.channel"
+                        [attr.aria-controls]="'undated-detail-' + row.channel"
+                        (click)="toggleChannel(row.channel)"
+                      >
+                        <openg7-admin-icon
+                          [name]="
+                            row.channel === 'website' ? 'globe' : row.channel
+                          "
+                          [filled]="row.channel !== 'website'"
+                        />
+                        {{ formatCount(row.count) }}
+                      </button>
+                    }
+                  </div>
+                  @for (row of undatedChannels(); track row.channel) {
+                    <div
+                      class="channel-detail"
+                      [id]="'undated-detail-' + row.channel"
+                      [hidden]="selectedChannel() !== row.channel"
+                    >
+                      <b>{{
+                        'admin.commitments.channels.' + row.channel | translate
+                      }}</b>
+                      <ul>
+                        @for (benefit of row.benefits; track benefit.id) {
+                          <li>
+                            {{ formatCount(benefit.count) }} ·
+                            {{
+                              'admin.fundReport.undatedBenefits.' + benefit.id
+                                | translate
+                            }}
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </div>
               }
-            </button>
+            </div>
           }
         </div>
         @if (state() === 'loading') {
@@ -268,6 +321,11 @@
         <openg7-fund-report-operations
           reportOperations
           [data]="dashboard()"
+          [stages]="
+            watch.state() === 'ready'
+              ? watch.data()?.sponsorshipStages
+              : undefined
+          "
           [message]="operationsMessage()"
           [stale]="summaryStale()"
         />

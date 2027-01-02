@@ -10,9 +10,10 @@ import {
 
 import {
   loadAdminWorkQueue,
-  workQueueActionCounts
+  workQueueActionCounts,
+  type AdminWorkQueueSnapshot
 } from './admin-work-queue.service.js';
-import { listAdminExpenses } from './fund-admin.repository.js';
+import { listPilotExpenses } from './fund-expenses.repository.js';
 import { pilotageVersion as hash } from './admin-pilotage-version.js';
 import { revealPrivateText } from './private-data-protection.js';
 
@@ -26,21 +27,43 @@ const domains: PilotDomain[] = [
   'operations'
 ];
 
-/** Read existing sources independently and project decisions without executing commands. */
-export async function loadAdminPilotageState(
+type PublicationDecisionSources = {
+  deliveries: ReadonlyArray<
+    | PublicationAutomationState['deliveries'][number]
+    | {
+        id: string;
+        status: PublicationAutomationState['deliveries'][number]['status'];
+        sponsors: { id: string }[];
+      }
+  >;
+  summary: PublicationAutomationState['summary'];
+  feeds?: PublicationAutomationState['feeds'];
+  workerEnabled?: boolean;
+};
+
+type PublicationReader = {
+  state(): Promise<PublicationAutomationState>;
+  pilotageState?: import('./publication-automation/service.js').PublicationAutomationService['pilotageState'];
+  pilotageIndex?: import('./publication-automation/service.js').PublicationAutomationService['pilotageIndex'];
+};
+
+/** Select the same identities for the badge and the console. Only the console needs cards. */
+async function readPilotDecisions(
   pool: Pool,
-  publications: { state(): Promise<PublicationAutomationState> },
-  query: { page?: number; domain?: string; id?: string } = {},
-  writable = true,
-  owner = true
-): Promise<PilotState> {
+  publications: PublicationReader,
+  attention: AdminWorkQueueSnapshot | undefined,
+  includeDetails: boolean
+) {
+  const ids = new Set<string>();
   const missing: string[] = [];
   const decisions: PilotDecision[] = [];
   const [publicationResult, attentionResult, projectResult, receiptPresence] =
     await Promise.allSettled([
-      publications.state(),
-      loadAdminWorkQueue(pool),
-      listAdminExpenses(pool),
+      !includeDetails && publications.pilotageIndex
+        ? publications.pilotageIndex()
+        : (publications.pilotageState?.() ?? publications.state()),
+      attention ?? loadAdminWorkQueue(pool),
+      listPilotExpenses(pool, includeDetails),
       pool.query(
         "SELECT to_regclass('public.admin_command_receipts') IS NOT NULL AS present"
       )
@@ -50,9 +73,8 @@ export async function loadAdminPilotageState(
     !receiptPresence.value.rows[0]?.present
   ) {
     missing.push('commands');
-    writable = false;
   }
-  const publicationState =
+  const publicationState: PublicationDecisionSources | null =
     publicationResult.status === 'fulfilled' ? publicationResult.value : null;
   const representedSponsors = new Set<string>();
   if (!publicationState) missing.push('publications');
@@ -67,7 +89,9 @@ export async function loadAdminPilotageState(
       }
       // Uncertain deliveries require reconciliation in their owning dossier.
       if (!['draft', 'blocked'].includes(p.status)) continue;
-      const feed = publicationState.feeds.find((f) => f.id === p.feedId);
+      ids.add('publication:' + p.id);
+      if (!includeDetails || !('message' in p)) continue;
+      const feed = publicationState.feeds?.find((f) => f.id === p.feedId);
       const blocked =
         p.status !== 'draft'
           ? 'REVIEW_REQUIRED'
@@ -128,11 +152,15 @@ export async function loadAdminPilotageState(
     );
     const [sponsorResult, emailResult] = await Promise.allSettled([
       pool.query(
-        `SELECT c.id,c.sponsor_company_name,c.sponsor_review_status,c.status,c.updated_at::text AS version,(SELECT m.id FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.deleted_at IS NULL ORDER BY (m.review_status='approved') DESC,m.created_at LIMIT 1) AS media_id,EXISTS(SELECT 1 FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.review_status='approved' AND m.deleted_at IS NULL) AS photo FROM fund_contributions c WHERE c.id=ANY($1::uuid[])`,
+        includeDetails
+          ? `SELECT c.id,c.sponsor_company_name,c.sponsor_review_status,c.status,c.updated_at::text AS version,(SELECT m.id FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.deleted_at IS NULL ORDER BY (m.review_status='approved') DESC,m.created_at LIMIT 1) AS media_id,EXISTS(SELECT 1 FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.review_status='approved' AND m.deleted_at IS NULL) AS photo FROM fund_contributions c WHERE c.id=ANY($1::uuid[])`
+          : `SELECT id FROM fund_contributions WHERE id=ANY($1::uuid[])`,
         [sponsorIds]
       ),
       pool.query(
-        `SELECT id,subject,status,updated_at::text AS version FROM email_messages WHERE id=ANY($1::uuid[])`,
+        includeDetails
+          ? `SELECT id,subject,status,updated_at::text AS version FROM email_messages WHERE id=ANY($1::uuid[])`
+          : `SELECT id,status FROM email_messages WHERE id=ANY($1::uuid[])`,
         [emailIds]
       )
     ]);
@@ -142,6 +170,8 @@ export async function loadAdminPilotageState(
       sponsorResult.status === 'fulfilled' ? sponsorResult.value : { rows: [] };
     const emails =
       emailResult.status === 'fulfilled' ? emailResult.value : { rows: [] };
+    const sponsorById = new Map(sponsors.rows.map((row) => [row.id, row]));
+    const emailById = new Map(emails.rows.map((row) => [row.id, row]));
     for (const item of items) {
       if (
         item.type === 'sponsorship_needs_review' &&
@@ -150,8 +180,15 @@ export async function loadAdminPilotageState(
         continue;
       const domain: PilotDomain =
         item.type === 'sponsorship_needs_review' ? 'sponsors' : 'email';
-      const sponsor = sponsors.rows.find((s) => s.id === item.sponsorshipId);
-      const email = emails.rows.find((e) => e.id === item.emailQueueId);
+      const sponsor = sponsorById.get(item.sponsorshipId);
+      const email = emailById.get(item.emailQueueId);
+      const eligible =
+        domain === 'sponsors'
+          ? sponsor || sponsorResult.status === 'rejected'
+          : email?.status === 'failed' || emailResult.status === 'rejected';
+      if (!eligible) continue;
+      ids.add(item.id);
+      if (!includeDetails) continue;
       const card: PilotDecision = {
         id: item.id,
         domain,
@@ -183,10 +220,7 @@ export async function loadAdminPilotageState(
           presentationId: sponsor.media_id,
           presentationApproved: sponsor.photo
         };
-      if (
-        item.type === 'sponsorship_needs_review' &&
-        (sponsor || sponsorResult.status === 'rejected')
-      )
+      if (domain === 'sponsors')
         card.actions = [
           {
             id: 'sponsor.approve',
@@ -198,20 +232,17 @@ export async function loadAdminPilotageState(
           },
           { id: 'sponsor.reject', blocked: sponsor ? null : 'READ_ONLY' }
         ];
-      if (email && email.status === 'failed')
-        card.actions = [{ id: 'email.retry', blocked: null }];
-      else if (
-        item.type === 'email_delivery_failed' &&
-        emailResult.status === 'rejected'
-      )
-        card.actions = [{ id: 'email.retry', blocked: 'READ_ONLY' }];
-      if (card.actions.length) decisions.push(card);
+      else if (email) card.actions = [{ id: 'email.retry', blocked: null }];
+      else card.actions = [{ id: 'email.retry', blocked: 'READ_ONLY' }];
+      decisions.push(card);
     }
   } else missing.push('attention');
   if (projectResult.status === 'fulfilled')
-    for (const p of projectResult.value.expenses.filter((p) =>
+    for (const p of projectResult.value.filter((p) =>
       ['draft', 'private'].includes(p.status)
-    ))
+    )) {
+      ids.add('project:' + p.id);
+      if (!('project_name' in p)) continue;
       decisions.push({
         id: 'project:' + p.id,
         domain: 'projects',
@@ -234,7 +265,37 @@ export async function loadAdminPilotageState(
         ],
         project: p
       });
+    }
   else if (projectResult.status === 'rejected') missing.push('projects');
+  return {
+    count: missing.length ? null : ids.size,
+    missing,
+    decisions,
+    attentionResult,
+    publicationState
+  };
+}
+
+export async function countPilotDecisions(
+  pool: Pool,
+  publications: PublicationReader,
+  attention: AdminWorkQueueSnapshot
+) {
+  return (await readPilotDecisions(pool, publications, attention, false)).count;
+}
+
+/** Read existing sources independently and project decisions without executing commands. */
+export async function loadAdminPilotageState(
+  pool: Pool,
+  publications: PublicationReader,
+  query: { page?: number; domain?: string; id?: string } = {},
+  writable = true,
+  owner = true,
+  attention?: AdminWorkQueueSnapshot
+): Promise<PilotState> {
+  const { count, missing, decisions, attentionResult, publicationState } =
+    await readPilotDecisions(pool, publications, attention, true);
+  if (missing.includes('commands')) writable = false;
   const sorted = [...new Map(decisions.map((d) => [d.id, d])).values()].sort(
     compareAdminWorkQueueItems
   );
@@ -283,6 +344,17 @@ export async function loadAdminPilotageState(
   }
   return {
     generatedAt: new Date().toISOString(),
+    navigationCounts: {
+      sponsors:
+        attentionResult.status === 'fulfilled'
+          ? (attentionResult.value.registerCounts?.sponsors ?? null)
+          : null,
+      invoices:
+        attentionResult.status === 'fulfilled'
+          ? (attentionResult.value.registerCounts?.invoices ?? null)
+          : null,
+      decisions: count
+    },
     attentionActionCounts:
       attentionResult.status === 'fulfilled' &&
       !attentionResult.value.missingSources.length

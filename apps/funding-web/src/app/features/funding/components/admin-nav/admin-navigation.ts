@@ -35,27 +35,14 @@ interface AdminNavigationGroup {
 
 export function navigationCount(
   key: NavigationBadge,
-  counts: AdminWorkQueueResponse['actionCounts'] | null
-): number {
-  if (!counts) return 0;
-  if (key === 'attention')
-    return Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
-  if (key === 'sponsors')
-    return (
-      (counts.sponsorship_needs_info ?? 0) +
-      (counts.sponsorship_needs_commitment ?? 0) +
-      (counts.sponsorship_needs_review ?? 0) +
-      (counts.sponsorship_media_review ?? 0) +
-      (counts.sponsorship_needs_fulfilment ?? 0) +
-      (counts.sponsorship_refund_followup ?? 0) +
-      (counts.sponsorship_credit_missing ?? 0) +
-      (counts.sponsorship_timing_review ?? 0)
-    );
+  counts: AdminWorkQueueResponse['actionCounts'] | null,
+  navigation: AdminWorkQueueResponse['navigationCounts']
+): number | null {
+  if (key === 'attention') return navigation?.decisions ?? null;
+  if (key === 'sponsors' || key === 'invoices')
+    return navigation?.[key] ?? null;
+  if (!counts) return null;
   if (key === 'email') return counts.email_delivery_failed ?? 0;
-  if (key === 'invoices')
-    return (
-      (counts.invoice_missing ?? 0) + (counts.sponsorship_credit_missing ?? 0)
-    );
   if (key === 'publications')
     return (
       (counts.publication_needs_preparation ?? 0) +

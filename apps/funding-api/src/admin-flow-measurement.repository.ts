@@ -100,13 +100,12 @@ export async function loadFlowMeasurementOnClient(
 export async function readCockpitObligations(
   pool: Pool | null
 ): Promise<AdminCockpitObligations> {
-  const { observedAt, totals, excludedDossiers } = await readFlowMeasurement(
-    pool,
-    {}
-  );
+  const { observedAt, totals, undatedByBenefit, excludedDossiers } =
+    await readFlowMeasurement(pool, {});
   return {
     generatedAt: observedAt,
     available: totals !== null,
+    ...(undatedByBenefit && { undatedByBenefit }),
     totals: totals && {
       qualified: totals.qualified,
       open: totals.open,

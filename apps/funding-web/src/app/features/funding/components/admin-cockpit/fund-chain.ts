@@ -122,9 +122,7 @@ export function cockpitStationFacts(
       open
     ],
     engineRoom: [],
-    pilotage: [
-      dashboard('admin.chain.review', summary?.sponsorship_review?.pending)
-    ],
+    pilotage: [],
     publications: [
       dashboard('admin.chain.planned', summary?.feed_publication?.planned),
       dashboard('admin.chain.published', summary?.feed_publication?.published),
@@ -171,6 +169,7 @@ export function fundPlaces(
       )
     ],
     pilotage: [
+      queueFact('admin.chain.review', actions('sponsorship_needs_review')),
       queueFact('admin.chain.human', counts ? queue?.humanTotal : null)
     ],
     publications: [
@@ -180,7 +179,7 @@ export function fundPlaces(
   return stations.map((site) => {
     const count =
       site.link.badgeKey && counts
-        ? navigationCount(site.link.badgeKey, counts)
+        ? navigationCount(site.link.badgeKey, counts, queue?.navigationCounts)
         : null;
     const primary = site.link.badgeKey
       ? queueFact('admin.chain.actions.' + site.key, count)

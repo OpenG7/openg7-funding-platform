@@ -6,6 +6,8 @@ import type {
 } from '@openg7/funding-core';
 import type { Pool } from 'pg';
 
+import { isAwaitingSponsorForm } from '../../../packages/funding-core/src/index.js';
+
 import {
   sponsorshipAdminUrl,
   sponsorshipRef
@@ -42,6 +44,7 @@ export const buildSponsorshipProgress = (
   );
   const refundBlocksPublication =
     confirmedAmountMinor >= facts.amountMinor || refundInProgress;
+  const awaitingForm = isAwaitingSponsorForm(record);
   const coordinatesComplete = record.hasCompanyName && record.hasContactEmail;
   const identityComplete = Boolean(
     coordinatesComplete &&
@@ -170,6 +173,19 @@ export const buildSponsorshipProgress = (
     currentPublications.some(
       (d) => d.deliveryStatus === 'blocked' && !published(d)
     );
+  // These publication prerequisites are expected until the first form arrives.
+  // A recorded attempt, unqualified agreement or independent incident keeps its diagnosis.
+  const publicationAwaitsForm =
+    awaitingForm &&
+    qualified &&
+    !facts.publications.length &&
+    publicationBlockers.every((reason) =>
+      ['identity', 'review', 'consent', 'media'].includes(reason)
+    ) &&
+    publicationWorkflow.obligations.every(
+      (item) =>
+        item.state === 'blocked' && item.reason === 'publication_blocked'
+    );
   const milestones: SponsorshipMilestone[] = [
     {
       id: 'payment',
@@ -195,16 +211,18 @@ export const buildSponsorshipProgress = (
       id: 'identity',
       state: identityComplete
         ? 'complete'
-        : coordinatesComplete
+        : coordinatesComplete || awaitingForm
           ? 'pending'
           : 'blocked',
       reason: identityComplete
         ? record.detailsSubmittedAt
           ? 'identity_complete'
           : 'identity_admin_completed'
-        : coordinatesComplete
-          ? 'identity_submission_pending'
-          : 'identity_missing',
+        : awaitingForm
+          ? 'sponsor_form_awaited'
+          : coordinatesComplete
+            ? 'identity_submission_pending'
+            : 'identity_missing',
       tab: 'identity'
     },
     {
@@ -267,9 +285,10 @@ export const buildSponsorshipProgress = (
     },
     {
       id: 'publication',
-      state:
-        publicationUncertain ||
-        publicationWorkflow.reason === 'fulfilment_unverified'
+      state: publicationAwaitsForm
+        ? 'pending'
+        : publicationUncertain ||
+            publicationWorkflow.reason === 'fulfilment_unverified'
           ? 'error'
           : publicationComplete
             ? 'complete'
@@ -289,33 +308,35 @@ export const buildSponsorshipProgress = (
                           facts.publications.some(published)
                         ? 'partial'
                         : 'pending',
-      reason: publicationUncertain
-        ? 'publication_uncertain'
-        : publicationWorkflow.reason === 'fulfilment_unverified'
-          ? 'fulfilment_unverified'
-          : publicationComplete
-            ? 'publication_done'
-            : !qualified
-              ? 'commitment_needs_confirmation'
-              : publicationError
-                ? 'publication_failed'
-                : publicationCancelled
-                  ? 'publication_cancelled'
-                  : !consent
-                    ? 'consent_missing'
-                    : openWebsite &&
-                        facts.websiteVisible &&
-                        websiteBlockers.length === 0 &&
-                        requiredMediaMissing
-                      ? 'website_text_visible'
-                      : publicationBlocked
-                        ? 'publication_blocked'
-                        : [
-                              'publication_preparation_required',
-                              'website_publication_required'
-                            ].includes(publicationWorkflow.reason)
-                          ? 'publication_pending'
-                          : publicationWorkflow.reason,
+      reason: publicationAwaitsForm
+        ? 'sponsor_form_awaited'
+        : publicationUncertain
+          ? 'publication_uncertain'
+          : publicationWorkflow.reason === 'fulfilment_unverified'
+            ? 'fulfilment_unverified'
+            : publicationComplete
+              ? 'publication_done'
+              : !qualified
+                ? 'commitment_needs_confirmation'
+                : publicationError
+                  ? 'publication_failed'
+                  : publicationCancelled
+                    ? 'publication_cancelled'
+                    : !consent
+                      ? 'consent_missing'
+                      : openWebsite &&
+                          facts.websiteVisible &&
+                          websiteBlockers.length === 0 &&
+                          requiredMediaMissing
+                        ? 'website_text_visible'
+                        : publicationBlocked
+                          ? 'publication_blocked'
+                          : [
+                                'publication_preparation_required',
+                                'website_publication_required'
+                              ].includes(publicationWorkflow.reason)
+                            ? 'publication_pending'
+                            : publicationWorkflow.reason,
       tab: 'publication'
     }
   ];
@@ -347,21 +368,23 @@ export const buildSponsorshipProgress = (
         ? { reason: 'credit_missing', tab: 'billing' as const }
         : facts.failedStripeEvents.length
           ? { reason: 'stripe_failed', tab: 'overview' as const }
-          : emailIncident
-            ? {
-                reason:
-                  emailIncident.status === 'uncertain'
-                    ? 'email_uncertain'
-                    : 'email_failed',
-                tab: 'billing' as const
-              }
-            : record.reviewStatus === 'rejected'
-              ? { reason: 'review_rejected', tab: 'overview' as const }
-              : textWebsiteNext
-                ? textWebsiteNext
-                : outstanding
-                  ? { reason: outstanding.reason, tab: outstanding.tab }
-                  : { reason: 'complete', tab: 'overview' as const };
+          : awaitingForm && facts.requiresInvoice && !invoice
+            ? { reason: 'invoice_missing', tab: 'billing' as const }
+            : emailIncident
+              ? {
+                  reason:
+                    emailIncident.status === 'uncertain'
+                      ? 'email_uncertain'
+                      : 'email_failed',
+                  tab: 'billing' as const
+                }
+              : record.reviewStatus === 'rejected'
+                ? { reason: 'review_rejected', tab: 'overview' as const }
+                : textWebsiteNext
+                  ? textWebsiteNext
+                  : outstanding
+                    ? { reason: outstanding.reason, tab: outstanding.tab }
+                    : { reason: 'complete', tab: 'overview' as const };
   return {
     qualifiedFulfilmentEvidenceIds: facts.qualifiedFulfilmentEvidenceIds ?? [],
     publicationWorkflow,

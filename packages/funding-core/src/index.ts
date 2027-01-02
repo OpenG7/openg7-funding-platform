@@ -13,6 +13,7 @@ export {
 } from './contribution-amounts.js';
 
 export {
+  SPONSORSHIP_BENEFIT_DEFINITIONS,
   isValidSponsorshipAmount,
   resolveSponsorshipBenefits,
   resolveSponsorshipTierFromOffer,
@@ -42,6 +43,7 @@ export {
 } from './admin-work-queue.js';
 
 export type {
+  SponsorshipStageTiming,
   AdminAttentionDueFilter,
   AdminWorkQueueQuery,
   AdminWorkQueueResponse
@@ -86,6 +88,7 @@ export type {
   SponsorshipPublicationWorkflowState,
   SponsorshipPublicationWorkflowStep
 } from './sponsorship-progress.js';
+export { isAwaitingSponsorForm } from './sponsorship-progress.js';
 
 export { SPONSORSHIP_FOLLOWUP_DAYS } from './sponsorship-interventions.js';
 

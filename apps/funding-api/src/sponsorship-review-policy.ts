@@ -20,11 +20,16 @@ export const isEditableSponsorship = (record: {
   ['paid', 'refunded', 'disputed'].includes(record.paymentStatus) &&
   record.reviewStatus !== 'rejected';
 
+export const reviewReadyAt = (
+  record: SponsorshipAttentionRecord
+): string | null =>
+  record.detailsSubmittedAt ?? record.detailsAdminCompletedAt ?? null;
+
 export const missingFicheFields = (
   record: SponsorshipAttentionRecord
 ): readonly string[] => {
   const missing: string[] = [];
-  if (record.detailsSubmittedAt === null) {
+  if (reviewReadyAt(record) === null) {
     missing.push('formulaire_non_soumis');
   }
   if (!record.hasCompanyName) {

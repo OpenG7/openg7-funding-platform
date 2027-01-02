@@ -241,6 +241,54 @@ const getAdminExpenseById = async (
   return row ? mapAdminExpenseRow(row) : null;
 };
 
+const expenseRecordColumns = `id::text AS id,
+      project_name,
+      public_description,
+      expected_outcome,
+      progress_status,
+      proof_url,
+      proof_source,
+      proof_published_at::text AS proof_published_at,
+      amount_allocated::text AS amount_allocated,
+      currency,
+      status,
+      published_at::text AS published_at,
+      created_at::text AS created_at,
+      updated_at::text AS updated_at`;
+const expenseWindow = `ORDER BY
+      CASE status
+        WHEN 'draft' THEN 0
+        WHEN 'published' THEN 1
+        WHEN 'active' THEN 1
+        WHEN 'private' THEN 2
+        ELSE 3
+      END,
+      COALESCE(published_at, updated_at, created_at) DESC, id
+    LIMIT 250`;
+
+export async function listPilotExpenses(
+  pool: Pool,
+  details: boolean
+): Promise<
+  readonly (AdminExpenseRecord | Pick<AdminExpenseRecord, 'id' | 'status'>)[]
+> {
+  const presence = await getAdminBackofficePresence(pool);
+  if (!presence.has_fund_allocations) return [];
+  if (details) {
+    const result = await pool.query<AdminExpenseRow>(
+      `SELECT ${expenseRecordColumns} FROM fund_allocations ${expenseWindow}`
+    );
+    return result.rows.map(mapAdminExpenseRow);
+  }
+  const result = await pool.query<Pick<AdminExpenseRow, 'id' | 'status'>>(
+    `SELECT id::text AS id, status FROM fund_allocations ${expenseWindow}`
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    status: normalizeAdminExpenseStatus(row.status)
+  }));
+}
+
 export const listAdminExpenses = async (
   pool: Pool | null,
   expenseId?: string
@@ -269,33 +317,10 @@ export const listAdminExpenses = async (
 
   const query = await pool.query<AdminExpenseRow>(
     `
-    SELECT
-      id::text AS id,
-      project_name,
-      public_description,
-      expected_outcome,
-      progress_status,
-      proof_url,
-      proof_source,
-      proof_published_at::text AS proof_published_at,
-      amount_allocated::text AS amount_allocated,
-      currency,
-      status,
-      published_at::text AS published_at,
-      created_at::text AS created_at,
-      updated_at::text AS updated_at
+    SELECT ${expenseRecordColumns}
     FROM fund_allocations
     WHERE ($1::bigint IS NULL OR id = $1::bigint)
-    ORDER BY
-      CASE status
-        WHEN 'draft' THEN 0
-        WHEN 'published' THEN 1
-        WHEN 'active' THEN 1
-        WHEN 'private' THEN 2
-        ELSE 3
-      END,
-      COALESCE(published_at, updated_at, created_at) DESC
-    LIMIT 250
+    ${expenseWindow}
   `,
     [expenseId ?? null]
   );

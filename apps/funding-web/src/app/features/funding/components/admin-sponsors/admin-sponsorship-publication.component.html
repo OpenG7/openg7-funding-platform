@@ -405,7 +405,7 @@
           }
 
           @if (
-            !reviewPending() &&
+            (!reviewPending() || summaryState() === 'awaiting_form') &&
             !attentionCode() &&
             !tracking.error() &&
             !scheduling.error()

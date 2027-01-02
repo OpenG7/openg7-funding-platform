@@ -9,15 +9,22 @@
 >
   <div class="next-copy">
     <strong>{{
-      (nextSection()
-        ? workspace()
-          ? 'admin.dossier.actions.title'
-          : 'admin.dossier.next'
-        : 'admin.dossier.completed'
+      (d.next.reason === 'sponsor_form_awaited'
+        ? 'admin.dossier.steps.identity'
+        : nextSection()
+          ? workspace()
+            ? 'admin.dossier.actions.title'
+            : 'admin.dossier.next'
+          : 'admin.dossier.completed'
       ) | translate
     }}</strong>
     <p>{{ 'admin.dossier.reasons.' + d.next.reason | translate }}</p>
-    @if (workspace() && !compact() && nextSection()) {
+    @if (
+      workspace() &&
+      !compact() &&
+      nextSection() &&
+      d.next.reason !== 'sponsor_form_awaited'
+    ) {
       <p class="responsibility" data-og7="dossier-next-owner">
         <span>{{
           'admin.sponsorsCleanup.recommendation.owner' | translate
@@ -35,7 +42,7 @@
       </p>
     }
   </div>
-  @if (nextSection(); as section) {
+  @if (d.next.reason !== 'sponsor_form_awaited' && nextSection(); as section) {
     <a
       class="admin-button admin-button--primary"
       routerLink="/admin/fundraiser/sponsors"

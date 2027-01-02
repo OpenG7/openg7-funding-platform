@@ -5,7 +5,11 @@ import type {
   PilotState
 } from '../../../packages/funding-core/src/index.js';
 
-import { loadAdminPilotageState } from './admin-pilotage.read-model.js';
+import {
+  countPilotDecisions,
+  loadAdminPilotageState
+} from './admin-pilotage.read-model.js';
+import type { AdminWorkQueueSnapshot } from './admin-work-queue.service.js';
 import { AdminPilotageExecution } from './admin-pilotage/execution.js';
 import { AdminPilotageReceipts } from './admin-pilotage/receipts.js';
 import { EditorialProgrammeService } from './editorial-programme.service.js';
@@ -35,17 +39,23 @@ export class AdminPilotageService {
     );
   }
 
+  decisionCount(attention: AdminWorkQueueSnapshot): Promise<number | null> {
+    return countPilotDecisions(this.pool, this.publications, attention);
+  }
+
   async state(
     query: { page?: number; domain?: string; id?: string } = {},
     writable = true,
-    owner = true
+    owner = true,
+    attention?: AdminWorkQueueSnapshot
   ): Promise<PilotState> {
     return loadAdminPilotageState(
       this.pool,
       this.publications,
       query,
       writable,
-      owner
+      owner,
+      attention
     );
   }
 

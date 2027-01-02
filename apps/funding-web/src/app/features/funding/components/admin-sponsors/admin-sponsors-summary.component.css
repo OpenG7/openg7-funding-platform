@@ -35,10 +35,6 @@ dd {
   font-variant-numeric: tabular-nums;
 }
 
-.needs-review {
-  color: var(--admin-warning);
-}
-
 @media (max-width: 860px) {
   .sponsors-summary {
     @apply tw:items-start tw:flex-col tw:gap-2;

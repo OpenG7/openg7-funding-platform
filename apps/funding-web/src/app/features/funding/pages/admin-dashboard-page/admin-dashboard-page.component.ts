@@ -6,6 +6,7 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
+  linkedSignal,
   viewChild,
   effect,
   untracked,
@@ -16,9 +17,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type {
-  AdminDashboardOverview,
-  AdminPlatformJourneyId
+import {
+  SPONSORSHIP_BENEFIT_DEFINITIONS,
+  type SponsorshipObligationChannel,
+  type AdminDashboardOverview,
+  type AdminPlatformJourneyId
 } from '@openg7/funding-core';
 
 import { AdminAttentionPanelComponent } from '../../components/admin-attention/admin-attention-panel.component.js';
@@ -95,6 +98,7 @@ export class AdminDashboardPageComponent {
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
   private readonly finance = viewChild<AdminCockpitMetricsComponent>('finance');
+  private readonly watch = viewChild(AdminAttentionPanelComponent);
   private readonly map = viewChild(AdminFundMapComponent);
   private readonly obligations =
     viewChild<AdminCockpitObligationsComponent>('obligations');
@@ -180,11 +184,14 @@ export class AdminDashboardPageComponent {
         recordDateLabel: this.dateLabel(
           this.dashboard()?.last_updated_at ?? null
         ),
-        stale: this.summaryStale(),
-        partial: false,
+        stale: this.summaryStale() || !!this.map()?.stale(),
+        partial:
+          !this.watch()?.data()?.sponsorshipStages ||
+          this.watch()?.state() !== 'ready',
         error: this.readError(),
         refresh: () => {
           void this.loadDashboard(false);
+          void this.watch()?.load();
         }
       },
       source(
@@ -196,6 +203,45 @@ export class AdminDashboardPageComponent {
       )
     ];
   });
+
+  readonly undatedChannels = computed(() => {
+    const data = this.obligations()?.block.data();
+    const byBenefit = data?.undatedByBenefit;
+    if (!data?.available || !byBenefit || !data.totals?.undated) return [];
+    const rows = (['website', 'facebook', 'linkedin'] as const).map(
+      (channel) => {
+        const benefits = SPONSORSHIP_BENEFIT_DEFINITIONS.filter(
+          (benefit) => benefit.channel === channel
+        )
+          .map(({ id }) => ({ id, count: byBenefit[id] ?? 0 }))
+          .filter((benefit) => benefit.count > 0);
+        return {
+          channel,
+          benefits,
+          count: benefits.reduce((sum, benefit) => sum + benefit.count, 0)
+        };
+      }
+    );
+    return rows.reduce((sum, row) => sum + row.count, 0) === data.totals.undated
+      ? rows.filter((row) => row.count > 0)
+      : [];
+  });
+  readonly selectedChannel = linkedSignal<
+    ReturnType<typeof this.undatedChannels>,
+    SponsorshipObligationChannel | null
+  >({
+    source: this.undatedChannels,
+    computation: (channels, previous) =>
+      channels.some((row) => row.channel === previous?.value)
+        ? previous!.value
+        : null
+  });
+
+  toggleChannel(channel: SponsorshipObligationChannel): void {
+    this.selectedChannel.update((selected) =>
+      selected === channel ? null : channel
+    );
+  }
 
   readonly indicators = computed(() => {
     const finance = this.finance();
@@ -220,10 +266,10 @@ export class AdminDashboardPageComponent {
         stale: !!financeData && finance?.block.stale()
       },
       {
-        label: 'admin.dashboard.obligations.open',
+        label: 'admin.fundReport.overdueObligations',
         icon: 'sponsors',
         target: 'obligations',
-        value: count(totals?.open),
+        value: count(totals?.overdue),
         stale: !!totals && obligations?.block.stale()
       },
       {
@@ -234,10 +280,10 @@ export class AdminDashboardPageComponent {
         stale: map?.stale()
       },
       {
-        label: 'admin.dashboard.obligations.qualified',
+        label: 'admin.fundReport.undatedObligations',
         icon: 'publications',
         target: 'proof',
-        value: count(totals?.qualified),
+        value: count(totals?.undated),
         stale: !!totals && obligations?.block.stale()
       }
     ] as const satisfies ReadonlyArray<{

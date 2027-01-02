@@ -18,8 +18,10 @@ import {
   type DossierServiceSummary,
   type DossierServiceSummaryRow
 } from './admin-sponsorship-services-summary.js';
+import { publicationAwaitsSponsorForm } from './admin-sponsorship-workspace.js';
 
 export type PublicationMonitorStatus =
+  | 'awaiting_form'
   | 'exception'
   | 'delivered'
   | 'scheduled'
@@ -83,6 +85,19 @@ export interface PublicationMonitor {
   readonly checkedAt: string | null;
 }
 
+// The desk also lists prerequisites for preparing a brand-new service.
+const formPrerequisites = new Set([
+  'sponsor_review_required',
+  'moderation_review_required',
+  'company_missing',
+  'public_consent_missing',
+  'presentation_missing',
+  'required_media_missing',
+  'obligation_blocked',
+  'publication_blocked',
+  'publication_draft_missing',
+  'website_draft_missing'
+]);
 const runningStatuses = new Set([
   'pending',
   'planning',
@@ -98,6 +113,7 @@ const runningStatuses = new Set([
   'retrying'
 ]);
 const actions: Record<PublicationMonitorStatus, PublicationMonitorAction> = {
+  awaiting_form: 'details',
   exception: 'resolve',
   delivered: 'proof',
   scheduled: 'schedule',
@@ -126,6 +142,7 @@ const priority: Record<PublicationMonitorStatus, number> = {
   publishing: 8,
   unavailable: 9,
   preparing: 10,
+  awaiting_form: 11,
   waiting: 11,
   disabled: 12,
   simulated: 13,
@@ -157,6 +174,7 @@ export function publicationMonitor(
       dossier.commitment?.version
       ? scoped.proposal
       : null;
+  const awaitingForm = publicationAwaitsSponsorForm(dossier);
   const rows = services.rows
     .filter(
       (row) =>
@@ -265,6 +283,22 @@ export function publicationMonitor(
             ]
           : [];
       if (
+        awaitingForm &&
+        (!queueService ||
+          (queueService.stage === 'to_prepare' &&
+            !queueService.content &&
+            !queueService.preparation.serviceDecision &&
+            queueService.blockers.every((code) =>
+              formPrerequisites.has(code)
+            ))) &&
+        !delivery &&
+        !proposal &&
+        !scoped?.mission &&
+        !calendar?.job &&
+        !row.evidence
+      ) {
+        status = 'awaiting_form';
+      } else if (
         incident ||
         obligation.state === 'blocked' ||
         ['blocked', 'uncertain', 'failed', 'rejected'].includes(

@@ -668,6 +668,7 @@ for (const [language, width] of [
             informational: phase === 'waiting' ? 1 : 0
           },
           typeCounts: { sponsorship_media_review: source.length },
+          navigationCounts: { sponsors: 1, invoices: 0, decisions: 0 },
           actionCounts: { sponsorship_media_review: actionable ? 1 : 0 }
         }
       });
@@ -728,11 +729,12 @@ for (const [language, width] of [
     await expect(
       task.locator('[data-og7="attention-media-changed-at"]')
     ).toContainText(english ? 'Since:' : 'Depuis le :');
-    for (const owner of ['attention', 'sponsors']) {
-      await expect(
-        page.locator(`[data-og7="nav-count"][data-og7-id="${owner}"]`)
-      ).toHaveText('1');
-    }
+    await expect(
+      page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+    ).toHaveText('1');
+    await expect(
+      page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
+    ).toHaveCount(0);
     await expect(
       page.locator('[data-og7="attention-summary"] [data-priority="today"] dd')
     ).toHaveText('1');

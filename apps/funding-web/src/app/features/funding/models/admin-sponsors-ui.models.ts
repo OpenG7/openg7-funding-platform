@@ -57,6 +57,7 @@ export interface AdminSponsorAuditHistoryView {
 }
 
 export interface AdminSponsorDetailHeaderView {
+  readonly awaitingForm: boolean;
   readonly initials: string;
   readonly companyName: string;
   readonly amountLabel: string;

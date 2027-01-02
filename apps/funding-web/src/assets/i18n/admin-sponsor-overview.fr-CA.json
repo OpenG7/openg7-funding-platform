@@ -54,6 +54,8 @@
     "finance": "Finances"
   },
   "states": {
+    "awaitingForm": "Fiche attendue",
+    "afterSubmission": "Après réception de la fiche",
     "visualAwaited": "Visuel convenu attendu",
     "textVisible": "Texte visible · visuel à compléter",
     "unknown": "Indisponible",

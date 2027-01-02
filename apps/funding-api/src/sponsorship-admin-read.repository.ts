@@ -531,6 +531,7 @@ export interface SponsorshipAttentionRecord {
   readonly paymentStatus: string;
   readonly paidAt: string | null;
   readonly updatedAt: string;
+  readonly reviewedAt?: string | null;
   readonly detailsSubmittedAt: string | null;
   readonly detailsAdminCompletedAt?: string | null;
   readonly hasCompanyName: boolean;
@@ -560,6 +561,7 @@ interface SponsorshipAttentionRow {
   readonly payment_status: string;
   readonly paid_at: string | null;
   readonly updated_at: string;
+  readonly sponsor_reviewed_at: string | null;
   readonly sponsor_details_submitted_at: string | null;
   readonly sponsor_details_admin_completed_at: string | null;
   readonly has_company_name: boolean;
@@ -628,6 +630,7 @@ export const listSponsorshipsForAttention = async (
       status AS payment_status,
       paid_at::text AS paid_at,
       updated_at::text AS updated_at,
+      sponsor_reviewed_at::text AS sponsor_reviewed_at,
       sponsor_details_submitted_at::text AS sponsor_details_submitted_at,
       ${adminCompletionProjection} AS sponsor_details_admin_completed_at,
       (COALESCE(TRIM(sponsor_company_name), '') <> '') AS has_company_name,
@@ -662,6 +665,7 @@ export const listSponsorshipsForAttention = async (
     paymentStatus: row.payment_status,
     paidAt: row.paid_at,
     updatedAt: row.updated_at,
+    reviewedAt: row.sponsor_reviewed_at ?? null,
     detailsSubmittedAt: row.sponsor_details_submitted_at,
     detailsAdminCompletedAt: row.sponsor_details_admin_completed_at ?? null,
     hasCompanyName: row.has_company_name,

@@ -545,3 +545,44 @@ test('completed passages do not turn an intentional mask or confirmed refund int
     );
   }
 });
+
+test('the first sponsor form is a neutral dependency while a missing invoice stays actionable', () => {
+  const snapshot = dossier({
+    reviewStatus: 'pending_review',
+    publicConsent: false,
+    milestones: [
+      milestone('identity', 'pending', 'sponsor_form_awaited'),
+      milestone('review', 'pending', 'review_pending'),
+      milestone('publication', 'pending', 'sponsor_form_awaited')
+    ],
+    next: { reason: 'sponsor_form_awaited', tab: 'identity' },
+    website: { visible: false, blockers: ['identity', 'review', 'consent'] },
+    publicationBlockers: ['review', 'consent'],
+    publicationWorkflow: {
+      state: 'blocked',
+      reason: 'publication_blocked',
+      obligations: []
+    }
+  });
+  const view = projectSponsorOverview(input(snapshot));
+  assert.equal(view.priority.state, 'waiting');
+  assert.equal(view.priority.destination, null);
+  assert.equal(view.stats.blockers, 0);
+  assert.ok(
+    view.domains
+      .filter((d) => ['identity', 'review', 'publication'].includes(d.id))
+      .every((d) => d.tone === 'neutral')
+  );
+  const incident = projectSponsorOverview(
+    input({
+      ...snapshot,
+      next: { reason: 'invoice_missing', tab: 'billing' },
+      milestones: [
+        ...snapshot.milestones,
+        milestone('billing', 'blocked', 'invoice_missing')
+      ]
+    })
+  );
+  assert.equal(incident.stats.blockers, 1);
+  assert.equal(incident.priority.destination.tab, 'billing');
+});

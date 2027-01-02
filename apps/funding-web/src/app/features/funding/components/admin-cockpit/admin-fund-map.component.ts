@@ -129,6 +129,18 @@ export class AdminFundMapComponent {
     this.selection.set(null);
   }
 
+  pan(event: Event, viewport: HTMLElement, direction: -1 | 1): void {
+    if (
+      event.target !== viewport ||
+      !this.map() ||
+      viewport.scrollWidth <= viewport.clientWidth
+    )
+      return;
+    event.preventDefault();
+    // Finish the keyboard scroll before Tab moves focus to a station.
+    viewport.scrollBy({ left: direction * 40, behavior: 'instant' });
+  }
+
   reveal(link: HTMLElement): void {
     if (this.map() && link.matches(':focus-visible'))
       link.scrollIntoView({
