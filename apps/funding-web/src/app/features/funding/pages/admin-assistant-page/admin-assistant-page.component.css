@@ -36,10 +36,6 @@
 .page-heading p {
   color: white;
 }
-.page-heading h1 {
-  font-size: clamp(1.75rem, 3vw, 2.75rem);
-  line-height: 1.1;
-}
 .page-heading .admin-link {
   background: var(--admin-panel);
   border-radius: var(--admin-radius-control);
