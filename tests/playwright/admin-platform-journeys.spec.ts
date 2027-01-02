@@ -6,6 +6,10 @@ import {
   journeyState
 } from '../../apps/funding-web/src/app/features/funding/components/admin-cockpit/platform-journey-state.js';
 
+import {
+  adminController,
+  installAdminController
+} from './support/admin-controller.js';
 import { cockpitFixtures } from './support/cockpit-fixtures.js';
 import { expect, test } from './support/test.js';
 
@@ -141,19 +145,22 @@ for (const offset of [-300_000, 300_000]) {
   test(`server observations expire normally with a client clock offset of ${offset / 60_000} minutes`, async ({
     page
   }) => {
-    await page.clock.install({ time: new Date(Date.now() + offset) });
+    const clientStart = new Date(Date.now() + offset);
+    await page.clock.install({ time: clientStart });
     const { data, mutations } = await fixtures(page);
-    await page.goto('/admin/fundraiser');
+    await page.goto('/admin/fundraiser#systems');
     const contribution = journey(page, 'contribution');
     await expect(contribution).toHaveAttribute('data-state', 'operational');
 
     // A wall-clock adjustment must not age or renew the server evidence.
-    await page.clock.setSystemTime(new Date(Date.now() + offset + 3_600_000));
+    await page.clock.setSystemTime(new Date(clientStart.getTime() + 3_600_000));
     await refresh(page).click();
     await expect(contribution).toHaveAttribute('data-state', 'operational');
-    await page.clock.fastForward(59_000);
+    // Check on both sides of the server TTL, allowing for actual rendering
+    // and request time between assertions. The pure clock test covers 60s exactly.
+    await page.clock.fastForward(45_000);
     await expect(contribution).toHaveAttribute('data-state', 'operational');
-    await page.clock.fastForward(2_000);
+    await page.clock.fastForward(16_000);
     await expect(contribution).toHaveAttribute('data-state', 'unknown');
     // The poll and this retry return the same snapshot, without extending its TTL.
     await refresh(page).click();
@@ -175,7 +182,7 @@ for (const language of ['fr-CA', 'en'] as const) {
     }, testInfo) => {
       await page.setViewportSize({ width, height: 950 });
       const { data, mutations } = await fixtures(page, language);
-      await page.goto('/admin/fundraiser');
+      await page.goto('/admin/fundraiser#systems');
       await expect(
         panel(page).getByRole('heading', {
           name: language === 'en' ? 'Journey status' : 'État des parcours'
@@ -265,7 +272,7 @@ test('expired observations lose their green indicator without reloading or inven
 }) => {
   await page.clock.install();
   const { data, mutations } = await fixtures(page);
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   const contribution = journey(page, 'contribution');
   await expect(contribution).toHaveAttribute('data-state', 'operational');
   await contribution.click();
@@ -326,7 +333,7 @@ test('automatic GET refresh updates journey observations after 45 seconds withou
       active--;
     }
   });
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   const contribution = journey(page, 'contribution');
   await expect(contribution).toHaveAttribute('data-state', 'operational');
   await expect.poll(() => calls).toBe(1);
@@ -349,7 +356,7 @@ test('a failed refresh retains the snapshot while removing green until a success
   page
 }) => {
   const { data, mutations } = await fixtures(page);
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   const contribution = journey(page, 'contribution');
   await expect(contribution).toHaveAttribute('data-state', 'operational');
   await contribution.click();
@@ -398,7 +405,7 @@ test('an initial read failure is explicit and can be retried without a mutation'
   await page.route(journeyEndpoint, (route) =>
     route.fulfill({ status: 503, json: {} })
   );
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(cards(page)).toHaveCount(0);
   await page.route(journeyEndpoint, (route) =>
@@ -423,7 +430,7 @@ test('a forbidden read removes private observations even after an earlier succes
       ? route.fulfill({ json: data.journeys })
       : route.fulfill({ status: 403, json: {} })
   );
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   await expect(panel(page).getByRole('alert')).toBeVisible();
   await expect(cards(page)).toHaveCount(0);
   await expect(panel(page).locator('time')).toHaveCount(0);
@@ -449,7 +456,7 @@ test('an expired API session redirects to login and clears the saved token', asy
   await page.route(journeyEndpoint, (route) =>
     route.fulfill({ status: 401, json: {} })
   );
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   await expect(page).toHaveURL(/\/admin\/login/);
   expect(
     await page.evaluate(() =>
@@ -466,7 +473,7 @@ test('journey observations remain visible when the independent dashboard request
   await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 503, json: {} })
   );
-  await page.goto('/admin/fundraiser');
+  await page.goto('/admin/fundraiser#systems');
   await expect(cards(page)).toHaveCount(6);
   await expect(journey(page, 'contribution')).toHaveAttribute(
     'data-state',
@@ -477,4 +484,70 @@ test('journey observations remain visible when the independent dashboard request
     'data-state',
     'operational'
   );
+});
+
+test('the overview reads journey evidence only on demand and stops polling after closing supervision', async ({
+  page
+}) => {
+  const { data, mutations } = await fixtures(page);
+  await page.clock.install();
+  let reads = 0;
+  await page.route(journeyEndpoint, (route) => {
+    reads++;
+    return route.fulfill({ json: data.journeys });
+  });
+  await page.goto('/admin/fundraiser');
+  const summary = page.locator('[data-og7="dashboard-supervision"] > summary');
+  await expect(summary).toBeVisible();
+  await page.clock.fastForward(46_000);
+  expect(reads).toBe(0);
+  await summary.press('Enter');
+  await expect(cards(page)).toHaveCount(6);
+  await summary.press('Enter');
+  await expect(panel(page)).toHaveCount(0);
+  await page.clock.fastForward(91_000);
+  expect(reads).toBe(1);
+  expect(mutations).toEqual([]);
+});
+
+test('each registry opens its own journey evidence directly', async ({
+  page
+}) => {
+  const { mutations } = await fixtures(page);
+  for (const [registry, id] of [
+    ['contributions', 'contribution'],
+    ['invoices', 'invoicing'],
+    ['sponsors', 'sponsorship'],
+    ['publications', 'publication']
+  ]) {
+    await page.goto('/admin/fundraiser/' + registry);
+    const diagnostic = page.getByRole('link', {
+      name: 'Diagnostic du parcours'
+    });
+    await expect(diagnostic).toHaveAttribute(
+      'href',
+      '/admin/fundraiser#journey-' + id
+    );
+    await diagnostic.press('Enter');
+    await expect(journeyDetails(page, id)).toBeVisible();
+    await expect(journey(page, id)).toHaveAttribute('aria-expanded', 'true');
+  }
+  expect(mutations).toEqual([]);
+});
+
+test('a gamepad opens supervision, inspects a journey and returns to the overview', async ({
+  page
+}) => {
+  await fixtures(page);
+  await installAdminController(page);
+  const controller = adminController(page);
+  await page.goto('/admin/fundraiser');
+  const summary = page.locator('[data-og7="dashboard-supervision"] > summary');
+  await controller.activate(summary);
+  await expect(cards(page)).toHaveCount(6);
+  await controller.activate(journey(page, 'invoicing'));
+  await expect(journeyDetails(page, 'invoicing')).toBeVisible();
+  await controller.activate(summary);
+  await expect(panel(page)).toHaveCount(0);
+  await expect(summary).toBeFocused();
 });

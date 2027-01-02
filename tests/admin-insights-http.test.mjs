@@ -51,6 +51,7 @@ const fixture = ({
     parseWorkQueueQuery,
     getAdminWorkQueue: port('queue'),
     getCockpitMetrics: port('metrics'),
+    getCockpitObligations: port('obligations'),
     getCockpitActivity: port('activity'),
     readCockpitSystems: port('systems'),
     getCockpitJourneys: port('journeys'),
@@ -103,6 +104,7 @@ const routes = [
   ['search', 'search', 'POST'],
   ['attention?page=2&pageSize=7', 'queue'],
   ['cockpit/metrics', 'metrics'],
+  ['cockpit/obligations', 'obligations'],
   ['cockpit/activity', 'activity'],
   ['cockpit/systems', 'systems'],
   ['cockpit/journeys', 'journeys'],
@@ -239,26 +241,19 @@ test('invalid event identifiers and attention filters never reach read ports', a
 });
 
 test('unavailable read ports preserve status, public errors and log policy', async (t) => {
+  const cockpitError = [
+    503,
+    { error: 'Cockpit data unavailable.', code: 'COCKPIT_UNAVAILABLE' }
+  ];
   const errors = {
     event: [503, { error: 'Event unavailable.' }],
     search: [503, { error: 'Admin search unavailable.' }],
     queue: [502, { error: 'Admin attention queue could not be loaded.' }],
-    metrics: [
-      503,
-      { error: 'Cockpit data unavailable.', code: 'COCKPIT_UNAVAILABLE' }
-    ],
-    activity: [
-      503,
-      { error: 'Cockpit data unavailable.', code: 'COCKPIT_UNAVAILABLE' }
-    ],
-    systems: [
-      503,
-      { error: 'Cockpit data unavailable.', code: 'COCKPIT_UNAVAILABLE' }
-    ],
-    journeys: [
-      503,
-      { error: 'Cockpit data unavailable.', code: 'COCKPIT_UNAVAILABLE' }
-    ],
+    metrics: cockpitError,
+    obligations: cockpitError,
+    activity: cockpitError,
+    systems: cockpitError,
+    journeys: cockpitError,
     dashboard: [502, { error: 'Admin dashboard could not be loaded.' }]
   };
   for (const [path, name, method = 'GET'] of routes) {
@@ -288,6 +283,8 @@ test('unowned routes, trailing paths and unowned methods fall through without si
     ['/admin/attention/other', 'GET'],
     ['/admin/stripe-event', 'POST'],
     ['/admin/cockpit/systems', 'POST'],
+    ['/api/admin/cockpit/obligations', 'POST'],
+    ['/admin/cockpit/obligations/other', 'GET'],
     ['/api/admin/cockpit/journeys', 'POST'],
     ['/admin/cockpit/journeys/other', 'GET'],
     ['/admin/dashboard', 'HEAD'],

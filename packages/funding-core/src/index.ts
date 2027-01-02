@@ -107,6 +107,8 @@ export type {
 
 export type {
   AdminCockpitMetrics,
+  AdminCockpitBlocks,
+  AdminCockpitObligations,
   AdminCockpitActivity,
   AdminCockpitSystems,
   CockpitCurrencyMetrics,

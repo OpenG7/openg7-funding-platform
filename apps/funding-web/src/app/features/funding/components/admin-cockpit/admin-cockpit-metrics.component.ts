@@ -6,6 +6,7 @@ import {
   input,
   signal
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
@@ -21,6 +22,7 @@ import { createCockpitBlock } from './cockpit-block.js';
   standalone: true,
   imports: [
     TranslatePipe,
+    RouterLink,
     AdminMetricCardComponent,
     AdminCockpitStatusComponent,
     AdminCockpitTrendComponent

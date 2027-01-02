@@ -7,10 +7,6 @@
   container: admin-dashboard / inline-size;
   @apply tw:grid tw:gap-6;
 }
-.page-actions {
-  @apply tw:flex tw:items-center tw:flex-wrap tw:gap-3;
-  min-width: 0;
-}
 .page-heading,
 .panel-heading {
   @apply tw:items-center tw:flex tw:gap-4 tw:justify-between;
@@ -126,10 +122,6 @@ dd {
   @apply tw:gap-admin-card-gap;
   align-items: start;
 }
-.workflow-grid > openg7-admin-attention-panel {
-  border-top: 3px solid var(--admin-accent);
-  border-radius: var(--admin-radius-card);
-}
 .cockpit-supervision {
   @apply tw:min-w-0 tw:rounded-admin-card;
   border: 1px solid var(--admin-border);
@@ -145,6 +137,14 @@ dd {
   outline: 3px solid var(--admin-focus);
   outline-offset: 3px;
 }
+.cockpit-supervision > summary span {
+  margin-inline-start: 0.75rem;
+  color: var(--admin-accent);
+  font-size: var(--admin-secondary-size, 0.875rem);
+}
+.supervision-details > openg7-admin-platform-journeys {
+  grid-column: 1 / -1;
+}
 .supervision-details {
   @apply tw:grid tw:gap-admin-card-gap tw:p-admin-card;
   padding-top: 0;
@@ -154,5 +154,82 @@ dd {
 @container admin-dashboard (min-width: 64rem) {
   .supervision-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.overview-hero {
+  isolation: isolate;
+  position: relative;
+  align-items: flex-start;
+  padding: clamp(1rem, 2.3vw, 2rem);
+  min-height: 17rem;
+  border-radius: var(--admin-radius-card);
+  background:
+    linear-gradient(115deg, #021527d9, transparent 69%),
+    url('/assets/fund-overview-1600.webp') center / cover,
+    #061e32;
+}
+.hero-intro {
+  min-width: 0;
+  max-width: 35rem;
+  color: #fff;
+}
+.hero-intro h1 {
+  color: inherit;
+  border-inline-start: 4px solid #efbd56;
+  padding-inline-start: 0.75rem;
+}
+.hero-intro .subtitle {
+  color: #fff;
+  text-shadow: 0 1px 4px #00101c;
+}
+.hero-intro button {
+  margin-block-start: 0.75rem;
+}
+.workflow-grid {
+  width: min(100%, 30rem);
+  min-width: 0;
+  flex-shrink: 0;
+}
+.overview-disclosure {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  padding: 0.85rem 1rem;
+}
+.overview-disclosure > span:last-child {
+  margin-inline-start: auto;
+}
+.metrics-toggle {
+  display: none;
+}
+@container admin-dashboard (max-width: 55rem) {
+  .overview-hero {
+    align-items: stretch;
+    background: none;
+    padding: 0;
+    gap: 0;
+  }
+  .hero-intro {
+    max-width: none;
+    border-radius: var(--admin-radius-card);
+    padding: 1rem 1rem 2rem;
+    background:
+      linear-gradient(100deg, #021527e5, #061e3260),
+      url('/assets/fund-overview-800.webp') center / cover,
+      #061e32;
+  }
+  .workflow-grid {
+    width: auto;
+    margin: -1rem 0.5rem 0;
+    z-index: 1;
+  }
+}
+@container admin-dashboard (max-width: 38rem) {
+  .metrics-toggle {
+    display: flex;
+  }
+  #overview-metrics:not(.expanded) {
+    display: none;
   }
 }

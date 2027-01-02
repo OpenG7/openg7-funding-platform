@@ -276,5 +276,11 @@ export const cockpitFixtures = () => {
       }
     ]
   };
-  return { metrics, activity, systems, journeys };
+  const obligations = {
+    generatedAt,
+    available: true,
+    totals: { qualified: 24, open: 12, overdue: 3, undated: 2 },
+    excludedDossiers: 1
+  };
+  return { metrics, activity, systems, journeys, obligations };
 };

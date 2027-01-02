@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   afterRenderEffect,
+  computed,
   viewChild,
   effect,
   untracked,
@@ -15,13 +16,17 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { AdminDashboardOverview } from '@openg7/funding-core';
+import type {
+  AdminDashboardOverview,
+  AdminPlatformJourneyId
+} from '@openg7/funding-core';
 
 import { AdminAttentionPanelComponent } from '../../components/admin-attention/admin-attention-panel.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
 import { AdminBadgeComponent } from '../../components/admin-ui/admin-badge.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminCockpitMetricsComponent } from '../../components/admin-cockpit/admin-cockpit-metrics.component.js';
+import { AdminCockpitObligationsComponent } from '../../components/admin-cockpit/admin-cockpit-obligations.component.js';
 import { AdminFundMapComponent } from '../../components/admin-cockpit/admin-fund-map.component.js';
 import { AdminCockpitActivityComponent } from '../../components/admin-cockpit/admin-cockpit-activity.component.js';
 import { AdminCockpitSystemsComponent } from '../../components/admin-cockpit/admin-cockpit-systems.component.js';
@@ -32,6 +37,13 @@ import {
 } from '../../services/funding-admin.service.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+
+const registryDiagnostics = new Map<string, AdminPlatformJourneyId>([
+  ['journey-contribution', 'contribution'],
+  ['journey-invoicing', 'invoicing'],
+  ['journey-sponsorship', 'sponsorship'],
+  ['journey-publication', 'publication']
+]);
 
 @Component({
   selector: 'openg7-admin-dashboard-page',
@@ -44,6 +56,7 @@ import { FundingI18nService } from '../../services/funding-i18n.service.js';
     AdminBadgeComponent,
     AdminIconComponent,
     AdminCockpitMetricsComponent,
+    AdminCockpitObligationsComponent,
     AdminFundMapComponent,
     AdminCockpitActivityComponent,
     AdminCockpitSystemsComponent,
@@ -71,6 +84,11 @@ export class AdminDashboardPageComponent {
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
   readonly mapOpen = signal(false);
+  readonly supervisionOpen = signal(false);
+  readonly requestedJourney = computed(
+    () => registryDiagnostics.get(this.fragment() ?? '') ?? null
+  );
+  readonly metricsOpen = signal(false);
   readonly dashboard = signal<AdminDashboardOverview | null>(null);
   readonly readError = signal('');
   readonly state = signal<
@@ -79,7 +97,7 @@ export class AdminDashboardPageComponent {
 
   constructor() {
     afterRenderEffect(() => {
-      if (this.fragment() !== 'systems') return;
+      if (this.fragment() !== 'systems' && !this.requestedJourney()) return;
       const section = this.supervision().nativeElement;
       section.open = true;
       section.querySelector('summary')?.focus({ preventScroll: true });
@@ -103,7 +121,8 @@ export class AdminDashboardPageComponent {
   }
 
   onSupervisionToggle(open: boolean): void {
-    if (!open && this.fragment() === 'systems') {
+    this.supervisionOpen.set(open);
+    if (!open && (this.fragment() === 'systems' || this.requestedJourney())) {
       void this.router.navigate([], {
         queryParamsHandling: 'preserve',
         replaceUrl: true,

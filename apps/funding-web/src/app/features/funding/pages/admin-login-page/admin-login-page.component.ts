@@ -156,7 +156,7 @@ import { AdminIconComponent } from '../../components/admin-ui/admin-icon.compone
               </button>
             </form>
           }
-          @if (mode() === null && state() !== 'error') {
+          @if (!sessionExpired && mode() === null && state() !== 'error') {
             <p role="status" class="login-notice">
               {{ 'admin.access.loading' | translate }}
             </p>

@@ -888,9 +888,9 @@ test('today summary remains usable when dashboard metrics fail', async ({
   await fixtures(page);
   await page.goto('/admin/fundraiser');
   await expect(
-    page.getByRole('heading', { name: /À traiter aujourd’hui/ })
+    page.getByRole('heading', { name: /À surveiller/ })
   ).toBeVisible();
-  await expect(page.locator('[data-og7="attention-items"] li')).toHaveCount(4);
+  await expect(page.locator('[data-og7="attention-items"] li')).toHaveCount(3);
   await page
     .getByRole('link', { name: 'Voir toutes les tâches du jour' })
     .click();
@@ -946,8 +946,9 @@ test('queue is translated, keyboard usable and fits desktop and narrow mobile', 
     )
   ).toBe(true);
   await page.locator('[data-og7="attention-filters-toggle"]').press('Enter');
-  await page.locator('[data-og7="attention-type"]').focus();
-  await page.keyboard.press('Tab');
+  const type = page.locator('[data-og7="attention-type"]');
+  await expect(type).toBeVisible();
+  await type.press('Tab');
   await expect(page.locator('[data-og7="attention-priority"]')).toBeFocused();
   expect(errors).toEqual([]);
 });

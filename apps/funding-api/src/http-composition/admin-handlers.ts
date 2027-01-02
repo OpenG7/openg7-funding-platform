@@ -19,6 +19,7 @@ import { runAdminAssistantQuery } from '../admin-assistant/orchestrator.js';
 import { prepareAdminAssistantDraft } from '../admin-assistant/preparation.service.js';
 import { getCockpitActivity } from '../admin-cockpit/activity.js';
 import { getCockpitMetrics } from '../admin-cockpit/metrics.js';
+import { readCockpitObligations } from '../admin-flow-measurement.repository.js';
 import { getCockpitJourneys } from '../admin-cockpit/journeys.js';
 import {
   ContributionExportError,
@@ -341,6 +342,7 @@ export const createAdminHttpHandlers = (
     parseWorkQueueQuery,
     getAdminWorkQueue: (query) => getAdminWorkQueue(dbPool, query),
     getCockpitMetrics: () => getCockpitMetrics(dbPool),
+    getCockpitObligations: () => readCockpitObligations(dbPool),
     getCockpitActivity: () => getCockpitActivity(dbPool),
     getCockpitJourneys: () => getCockpitJourneys(dbPool, new Date(), true),
     readCockpitSystems,

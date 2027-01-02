@@ -1,5 +1,15 @@
 @reference '../../../../../styles/tailwind.css';
 
+.business-overview {
+  display: grid;
+  gap: var(--admin-card-gap, 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+@container admin-cockpit (min-width: 50rem) {
+  .business-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .heading {
   @apply tw:items-center tw:flex-wrap;
   margin-bottom: 0.5rem;
@@ -79,14 +89,17 @@
   outline-offset: 2px;
 }
 @container admin-cockpit (width > 38rem) {
-  .metric:nth-child(2n) {
+  .metrics > .metric:nth-child(2n) {
     border-left: 1px solid var(--admin-border);
   }
-  .metric:nth-child(2) {
+  .metrics > .metric:nth-child(2) {
     border-top: 0;
   }
 }
 @container admin-cockpit (min-width: 64rem) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .metric + .metric {
     border-top: 0;
     border-left: 1px solid var(--admin-border);

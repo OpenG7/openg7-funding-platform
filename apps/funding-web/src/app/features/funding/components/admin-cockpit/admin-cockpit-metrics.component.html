@@ -1,103 +1,118 @@
-<section data-og7="cockpit-metrics" aria-labelledby="cockpit-metrics-title">
-  <header class="heading">
-    <h2 id="cockpit-metrics-title">
-      {{ 'admin.dashboard.metrics' | translate }}
-    </h2>
-    <div class="heading-tools">
-      @if (block.data(); as data) {
-        @if (data.currencies.length > 1) {
-          <label class="currency"
-            >{{ 'admin.cockpit.currency' | translate }}
-            <select
-              [value]="selected()?.currency"
-              (change)="currency.set($any($event.target).value)"
-            >
-              @for (item of data.currencies; track item.currency) {
-                <option [value]="item.currency">{{ item.currency }}</option>
+<div data-og7="cockpit-metrics">
+  <div class="business-overview" data-og7="overview-balances">
+    <section
+      class="panel balance-panel"
+      aria-labelledby="cockpit-metrics-title"
+    >
+      <header class="heading">
+        <h2 id="cockpit-metrics-title">
+          {{ 'admin.dashboard.resources' | translate }}
+        </h2>
+        <div class="heading-tools">
+          @if (block.data(); as data) {
+            @if (data.currencies.length > 1) {
+              <label class="currency"
+                >{{ 'admin.cockpit.currency' | translate }}
+                <select
+                  [value]="selected()?.currency"
+                  (change)="currency.set($any($event.target).value)"
+                >
+                  @for (item of data.currencies; track item.currency) {
+                    <option [value]="item.currency">{{ item.currency }}</option>
+                  }
+                </select></label
+              >
+            } @else if (selected(); as values) {
+              <span class="currency-code"
+                >{{ 'admin.cockpit.currency' | translate }} &middot;
+                {{ values.currency }}</span
+              >
+            }
+            <details class="method">
+              <summary>{{ 'admin.cockpit.method' | translate }}</summary>
+              <p class="meta">
+                {{ 'admin.cockpit.periods' | translate }} :
+                {{ data.period.start }} &mdash; {{ data.period.end }} /
+                {{ data.previousPeriod.start }} &mdash;
+                {{ data.previousPeriod.end }} &middot; America/Toronto
+              </p>
+              @if (selected(); as values) {
+                <dl class="facts">
+                  <div>
+                    <dt>{{ 'admin.cockpit.fees' | translate }}</dt>
+                    <dd>{{ money(values.confirmedFeesMinor) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'admin.cockpit.refunds' | translate }}</dt>
+                    <dd>{{ money(values.refundedMinor) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'admin.cockpit.disputes' | translate }}</dt>
+                    <dd>{{ money(values.disputedMinor) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'admin.cockpit.afterRefunds' | translate }}</dt>
+                    <dd>{{ money(values.netAfterRefundsMinor) }}</dd>
+                  </div>
+                </dl>
+                <p>{{ 'admin.cockpit.availableHelp' | translate }}</p>
+                <p>{{ 'admin.cockpit.feeTiming' | translate }}</p>
               }
-            </select></label
-          >
-        } @else if (selected(); as values) {
-          <span class="currency-code"
-            >{{ 'admin.cockpit.currency' | translate }} &middot;
-            {{ values.currency }}</span
-          >
-        }
-        <details class="method">
-          <summary>{{ 'admin.cockpit.method' | translate }}</summary>
-          <p class="meta">
-            {{ 'admin.cockpit.periods' | translate }} :
-            {{ data.period.start }} &mdash; {{ data.period.end }} /
-            {{ data.previousPeriod.start }} &mdash;
-            {{ data.previousPeriod.end }} &middot; America/Toronto
-          </p>
-          @if (selected(); as values) {
-            <dl class="facts">
-              <div>
-                <dt>{{ 'admin.cockpit.fees' | translate }}</dt>
-                <dd>{{ money(values.confirmedFeesMinor) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'admin.cockpit.refunds' | translate }}</dt>
-                <dd>{{ money(values.refundedMinor) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'admin.cockpit.disputes' | translate }}</dt>
-                <dd>{{ money(values.disputedMinor) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'admin.cockpit.afterRefunds' | translate }}</dt>
-                <dd>{{ money(values.netAfterRefundsMinor) }}</dd>
-              </div>
-            </dl>
-            <p>{{ 'admin.cockpit.availableHelp' | translate }}</p>
-            <p>{{ 'admin.cockpit.feeTiming' | translate }}</p>
+            </details>
           }
-        </details>
-      }
-      <openg7-admin-cockpit-status
-        [state]="block.state()"
-        [stale]="block.stale()"
-        (refresh)="block.load()"
-      />
-    </div>
-  </header>
-  @if (block.data(); as data) {
-    <div class="metrics-context">
-      <p class="meta">
-        {{ 'admin.cockpit.source' | translate }} &middot;
-        {{ 'admin.cockpit.asOf' | translate }}
-        <time [attr.datetime]="data.generatedAt">{{
-          date(data.generatedAt)
-        }}</time>
-      </p>
-    </div>
-    @for (warning of data.warnings; track warning) {
-      <p class="notice" role="status">
-        {{ 'admin.cockpit.warning.' + warning | translate }}
-      </p>
-    }
-    @if (!data.currencies.length) {
-      <p class="notice">{{ 'admin.cockpit.noPayments' | translate }}</p>
-    }
-    <div class="metrics">
-      @if (selected(); as values) {
-        <div class="metric">
-          <openg7-admin-metric-card
-            [embedded]="true"
-            [compact]="true"
-            icon="contributions"
-            tone="green"
-            [label]="'admin.dashboard.received' | translate"
-            [value]="money(values.grossMinor)"
-            [detail]="'admin.cockpit.grossHelp' | translate"
-          />
-          <openg7-admin-cockpit-trend
-            [compact]="true"
-            [trend]="values.grossTrend"
-            [currency]="values.currency"
+          <openg7-admin-cockpit-status
+            [state]="block.state()"
+            [stale]="block.stale()"
+            (refresh)="block.load()"
           />
         </div>
+      </header>
+      @if (block.data(); as data) {
+        <div class="metrics-context">
+          <p class="meta">
+            {{ 'admin.cockpit.source' | translate }} &middot;
+            {{ 'admin.cockpit.asOf' | translate }}
+            <time [attr.datetime]="data.generatedAt">{{
+              date(data.generatedAt)
+            }}</time>
+          </p>
+        </div>
+        @for (warning of data.warnings; track warning) {
+          <p class="notice" role="status">
+            {{ 'admin.cockpit.warning.' + warning | translate }}
+          </p>
+        }
+        @if (!data.currencies.length) {
+          <p class="notice">{{ 'admin.cockpit.noPayments' | translate }}</p>
+        }
+        @if (selected(); as values) {
+          <div class="metric">
+            <openg7-admin-metric-card
+              [embedded]="true"
+              [compact]="true"
+              icon="contributions"
+              tone="green"
+              [label]="'admin.dashboard.received' | translate"
+              [value]="money(values.grossMinor)"
+              [detail]="'admin.cockpit.grossHelp' | translate"
+            />
+            <openg7-admin-cockpit-trend
+              [compact]="true"
+              [trend]="values.grossTrend"
+              [currency]="values.currency"
+            />
+          </div>
+        }
+      }
+      <a class="balance-link" routerLink="/admin/fundraiser/contributions"
+        >{{ 'admin.fundMap.open.contributions' | translate }} →</a
+      >
+    </section>
+    <ng-content />
+  </div>
+  @if (block.data(); as data) {
+    <div class="metrics">
+      @if (selected(); as values) {
         <div class="metric">
           <openg7-admin-metric-card
             [embedded]="true"
@@ -155,4 +170,4 @@
       </div>
     </div>
   }
-</section>
+</div>

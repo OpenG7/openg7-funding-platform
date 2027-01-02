@@ -9,12 +9,7 @@ import {
   type Signal
 } from '@angular/core';
 import { Router } from '@angular/router';
-import type {
-  AdminCockpitMetrics,
-  AdminCockpitActivity,
-  AdminCockpitSystems,
-  AdminPlatformJourneys
-} from '@openg7/funding-core';
+import type { AdminCockpitBlocks } from '@openg7/funding-core';
 
 import { adminLiveRead } from '../../services/admin-live-read.js';
 import {
@@ -26,16 +21,10 @@ import { createJourneyClock } from './platform-journey-state.js';
 
 export type CockpitBlockState =
   'loading' | 'ready' | 'error' | 'forbidden' | 'unavailable';
-type Blocks = {
-  metrics: AdminCockpitMetrics;
-  activity: AdminCockpitActivity;
-  systems: AdminCockpitSystems;
-  journeys: AdminPlatformJourneys;
-};
 
 /** Local state per block. A failed source does not hide the other cockpit blocks. */
 
-export const createCockpitBlock = <K extends keyof Blocks>(
+export const createCockpitBlock = <K extends keyof AdminCockpitBlocks>(
   kind: K,
   refresh: Signal<number>,
   enabled: () => boolean = () => true,
@@ -46,7 +35,7 @@ export const createCockpitBlock = <K extends keyof Blocks>(
   const browser = isPlatformBrowser(inject(PLATFORM_ID));
   const document = inject(DOCUMENT);
   const destroy = inject(DestroyRef);
-  const data = signal<Blocks[K] | null>(null);
+  const data = signal<AdminCockpitBlocks[K] | null>(null);
   const state = signal<CockpitBlockState>('loading');
   // Loading a retry must not validate the snapshot kept after a failed read.
   const failed = signal(false);

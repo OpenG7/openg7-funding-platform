@@ -77,29 +77,29 @@ button[aria-pressed='true'] {
 }
 button:focus-visible,
 a:focus-visible,
-nav:focus-visible {
+.landscape:focus-visible {
   outline: 3px solid var(--admin-focus);
   outline-offset: 2px;
 }
-nav:focus-visible {
+.landscape:focus-visible {
   outline-offset: -4px;
 }
 ol {
-  @apply tw:grid tw:gap-3 tw:m-0 tw:px-4;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  @apply tw:grid tw:gap-1 tw:m-0 tw:px-4;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
 }
 li {
   min-width: 0;
 }
-a {
+.place {
   background: var(--admin-subtle);
   border-color: var(--admin-border);
   text-decoration: none;
   height: 100%;
   gap: 0.625rem;
 }
-a openg7-admin-icon,
+.place openg7-admin-icon,
 footer openg7-admin-icon {
   color: var(--admin-accent);
   font-size: 1.25rem;
@@ -130,7 +130,7 @@ strong {
   display: block;
   background:
     linear-gradient(to top, #03172e99, transparent 42%),
-    url('/assets/builders-archipelago.webp') center/100% 100% no-repeat,
+    url('/assets/fund-territory.webp') center/cover no-repeat,
     linear-gradient(145deg, #092a49, #1b525e);
 }
 .landscape ol::before {
@@ -151,7 +151,7 @@ strong {
   position: absolute;
   transform: translate(-50%, 1.25rem);
   width: max-content;
-  max-width: 13rem;
+  max-width: 10.5rem;
 }
 .landscape li::before,
 .landscape li::after {
@@ -175,7 +175,13 @@ strong {
     0 0 0 2px #fff,
     0 0 12px #03101e;
 }
-.landscape a {
+.landscape .place {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  text-align: center;
+  gap: 0.3rem 0.45rem;
+  overflow-wrap: normal;
   border: 1px solid var(--admin-accent);
   background: var(--admin-panel);
   box-shadow:
@@ -186,7 +192,14 @@ strong {
     box-shadow var(--admin-motion-duration),
     background-color var(--admin-motion-duration);
 }
-.landscape a:is(:hover, :focus-visible) {
+.landscape .place > openg7-admin-icon {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.landscape .place > span {
+  min-width: min-content;
+}
+.landscape .place:is(:hover, :focus-visible) {
   color: var(--admin-on-primary);
   background: var(--admin-primary);
   border-color: var(--admin-on-primary);
@@ -194,10 +207,10 @@ strong {
     0 0 0 2px var(--admin-panel),
     0 5px 17px #000b;
 }
-.landscape a:is(:hover, :focus-visible) openg7-admin-icon {
+.landscape .place:is(:hover, :focus-visible) openg7-admin-icon {
   color: inherit;
 }
-.landscape a:is(:hover, :focus-visible) strong {
+.landscape .place:is(:hover, :focus-visible) strong {
   color: var(--admin-text);
   background: var(--admin-panel);
 }
@@ -219,7 +232,58 @@ footer .back {
   button[aria-pressed='true'] {
     border: 3px solid Highlight;
   }
-  .landscape a {
+  .landscape .place {
     border-color: LinkText;
+  }
+}
+
+.place {
+  width: 100%;
+  justify-content: start;
+  text-align: start;
+}
+.site-description {
+  font-weight: 400;
+  color: var(--admin-muted);
+  margin-inline-start: auto;
+}
+.place[aria-pressed='true'] {
+  background: var(--admin-selected);
+  color: var(--admin-text);
+  border-color: var(--admin-gold);
+  box-shadow: inset 3px 0 var(--admin-gold);
+}
+.landscape .place[aria-pressed='true'] {
+  outline: 2px solid var(--admin-gold);
+}
+.place[aria-pressed='true']:focus-visible {
+  outline: 3px solid var(--admin-focus);
+}
+.place-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem;
+  border-inline-start: 3px solid var(--admin-gold);
+  padding-inline-start: 0.8rem;
+  color: var(--admin-text);
+}
+.place-detail p {
+  margin: 0.25rem 0 0;
+  color: var(--admin-muted);
+}
+.place-detail a {
+  color: var(--admin-on-primary);
+  background: var(--admin-primary);
+}
+@container admin-dashboard (max-width: 38rem) {
+  .place {
+    flex-wrap: wrap;
+  }
+  .site-description {
+    flex-basis: 100%;
+    margin: 0;
   }
 }

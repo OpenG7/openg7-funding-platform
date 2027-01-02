@@ -206,18 +206,23 @@ répétition générale, variantes de texte, préférences éditoriales et solut
 aux incidents. Les contrats, la migration 025 et les limites sont décrits dans
 le [runbook éditorial](editorial-programme.md).
 
-La Vue d’ensemble conserve indicateurs, aperçu de quatre tâches du jour, activité récente
-et santé globale. Les diagnostics systèmes et Stripe se déplient à la demande;
-le dossier individuel et sa préparation restent dans leurs écrans propriétaires.
+La Vue d’ensemble commence par « À surveiller », puis présente les ressources
+financières par devise et les prestations du portefeuille. Les prestations réalisées
+exigent une preuve qualifiée. Les retards sont inclus dans les prestations à livrer.
+Le relevé indique aussi les échéances inconnues et les dossiers exclus. Sur téléphone,
+le premier suivi apparaît dès l’arrivée et les indicateurs se déplient à la demande.
+La supervision technique donne accès aux six diagnostics de parcours, aux contrôles des
+services et aux événements Stripe. Les registres permettent d’ouvrir le diagnostic
+du parcours correspondant.
 
 **Carte du Fonds** se déplie dans la Vue d’ensemble. La carte et la liste
-partagent six liens du menu et le même ordre de tabulation. Sous 66 rem, la
-liste s’ouvre en premier. Le navigateur ne demande l’illustration de l’archipel
+partagent six destinations du menu, la sélection et le même ordre de tabulation. Sélectionner un lieu puis utiliser le lien sous la vue pour ouvrir son espace. Sous 66 rem, la
+liste s’ouvre en premier. Le navigateur ne demande l’illustration du territoire
 qu’en vue carte. Utiliser les boutons pour régler le zoom de 100 à 200 %,
 le pourcentage pour revenir au départ, les flèches dans la carte pour se
 déplacer et Tab pour passer d’un lieu à l’autre.
-**Revenir à l’état des parcours** ferme la carte ou la liste et place le
-focus sur le titre des voyants.
+**Fermer la carte du Fonds** ferme la carte ou la liste et ramène le focus sur
+le bouton qui l’a ouverte.
 
 Les compteurs reprennent les actions du menu sans autre appel à l’API.
 La Console de décision présente le total de la file. Les autres compteurs

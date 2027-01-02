@@ -39,10 +39,7 @@ import type {
   AdminSponsorshipDetailsResult,
   AdminSearchResponse,
   AdminStripeEventResponse,
-  AdminCockpitMetrics,
-  AdminCockpitActivity,
-  AdminCockpitSystems,
-  AdminPlatformJourneys,
+  AdminCockpitBlocks,
   AdminAssistantContextResponse,
   AdminSponsorshipProgressResponse,
   AdminInformationRequest,
@@ -676,17 +673,10 @@ export class FundingAdminService {
     return this.diagnosticsClient.getDashboard(token);
   }
 
-  getCockpit<T extends 'metrics' | 'activity' | 'systems' | 'journeys'>(
+  getCockpit<T extends keyof AdminCockpitBlocks>(
     block: T,
     token: string
-  ): Promise<
-    {
-      metrics: AdminCockpitMetrics;
-      activity: AdminCockpitActivity;
-      systems: AdminCockpitSystems;
-      journeys: AdminPlatformJourneys;
-    }[T]
-  > {
+  ): Promise<AdminCockpitBlocks[T]> {
     return this.diagnosticsClient.getCockpit(block, token);
   }
 

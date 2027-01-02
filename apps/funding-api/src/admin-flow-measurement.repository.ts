@@ -1,5 +1,6 @@
 import type {
   AdminFlowMeasurement,
+  AdminCockpitObligations,
   EngineRoomScope,
   SponsorshipCommitmentRecord,
   AdminFlowCohort
@@ -94,6 +95,26 @@ export async function loadFlowMeasurementOnClient(
     }
   }
   return projectFlowMeasurement(facts, excluded, scope, now);
+}
+
+export async function readCockpitObligations(
+  pool: Pool | null
+): Promise<AdminCockpitObligations> {
+  const { observedAt, totals, excludedDossiers } = await readFlowMeasurement(
+    pool,
+    {}
+  );
+  return {
+    generatedAt: observedAt,
+    available: totals !== null,
+    totals: totals && {
+      qualified: totals.qualified,
+      open: totals.open,
+      overdue: totals.overdue,
+      undated: totals.undated
+    },
+    excludedDossiers
+  };
 }
 
 export async function readFlowMeasurement(

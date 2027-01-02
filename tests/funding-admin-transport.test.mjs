@@ -1217,6 +1217,12 @@ const explicitJsonRequests = [
     path: `/admin/cockpit/${block}`
   })),
   {
+    name: 'qualified sponsorship obligations',
+    invoke: (service, token) => service.getCockpit('obligations', token),
+    path: '/admin/cockpit/obligations',
+    cache: 'no-store'
+  },
+  {
     name: 'platform journey observations',
     invoke: (service, token) => service.getCockpit('journeys', token),
     path: '/admin/cockpit/journeys',

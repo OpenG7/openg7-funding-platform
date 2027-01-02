@@ -53,8 +53,13 @@ function loginPage({
     return { status: () => status };
   };
   page.locator = (selector) => ({
+    isVisible: async () => true,
     check: async () => page.actions.push(selector.match(/value="([^"]+)"/)[1]),
     waitFor: async ({ state }) => {
+      if (selector.startsWith('input')) {
+        assert.equal(state, 'attached');
+        return;
+      }
       assert.equal(state, 'visible');
       assert.equal(page.listenerCount('requestfailed'), 1);
       const attempt = page.navigations.length - 1;

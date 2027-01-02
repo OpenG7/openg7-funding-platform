@@ -1,36 +1,28 @@
 <section
   class="attention-panel"
+  [class.watch-panel]="compact()"
   data-og7="attention-panel"
   [attr.aria-busy]="state() === 'loading'"
 >
   <header class="attention-heading">
     <div>
       <h2>
-        <span class="heading-symbol"><openg7-admin-icon name="audit" /></span
+        <span class="heading-symbol"
+          ><openg7-admin-icon
+            [name]="compact() ? 'bellActive' : 'audit'" /></span
         >{{
-          (compact()
-            ? 'admin.attention.todayTitle'
-            : 'admin.attention.queueTitle'
-          ) | translate
+          (compact() ? 'admin.overview.watch' : 'admin.attention.queueTitle')
+            | translate
         }}
         @if (data(); as response) {
-          <span class="count">{{
-            compact() ? response.todayTotal : response.total
-          }}</span>
+          @if (!compact() || response.coverage === 'complete') {
+            <span class="count">{{
+              compact() ? response.todayTotal : response.total
+            }}</span>
+          }
         }
       </h2>
-      @if (compact()) {
-        <p>{{ 'admin.attention.todayHelp' | translate }}</p>
-      }
     </div>
-    @if (compact()) {
-      <a
-        class="admin-link"
-        routerLink="/admin/fundraiser/attention"
-        [queryParams]="{ due: 'today' }"
-        >{{ 'admin.attention.viewAll' | translate }} →</a
-      >
-    }
     <button
       class="admin-button"
       type="button"
@@ -203,7 +195,13 @@
           }}
         </p>
       }
-      @if (!response.items.length) {
+      @if (compact() && response.coverage === 'partial') {
+        <p class="notice">{{ 'admin.overview.partial' | translate }}</p>
+      }
+      @if (
+        !response.items.length &&
+        (!compact() || response.coverage !== 'partial')
+      ) {
         <p class="notice" data-og7="attention-empty">
           {{
             (query().itemId
@@ -218,6 +216,7 @@
   @if (data(); as response) {
     <openg7-admin-attention-list
       [class.compact-list]="compact()"
+      [preview]="compact()"
       [items]="response.items"
       [showLink]="!query().itemId"
       [returnTo]="returnTo()"
@@ -257,5 +256,18 @@
         </nav>
       }
     </footer>
+  }
+  @if (compact()) {
+    <div class="watch-links">
+      <a
+        routerLink="/admin/fundraiser/attention"
+        [queryParams]="{ due: 'today' }"
+        >{{ 'admin.attention.viewAll' | translate }}</a
+      >
+      <a routerLink="/admin/fundraiser/pilotage" data-og7="dashboard-pilotage"
+        >{{ 'admin.overview.console' | translate }}
+        <openg7-admin-icon name="arrow"
+      /></a>
+    </div>
   }
 </section>
