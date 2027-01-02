@@ -23,10 +23,17 @@ import type {
 
 import { AdminAttentionPanelComponent } from '../../components/admin-attention/admin-attention-panel.component.js';
 import { AdminLayoutComponent } from '../../components/admin-layout/admin-layout.component.js';
+import { AdminDrawerComponent } from '../../components/admin-ui/admin-drawer.component.js';
+import type { AdminIconName } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminBadgeComponent } from '../../components/admin-ui/admin-badge.component.js';
 import { AdminIconComponent } from '../../components/admin-ui/admin-icon.component.js';
 import { AdminCockpitMetricsComponent } from '../../components/admin-cockpit/admin-cockpit-metrics.component.js';
 import { AdminCockpitObligationsComponent } from '../../components/admin-cockpit/admin-cockpit-obligations.component.js';
+import {
+  FundReportComponent,
+  type FundReportSource
+} from '../../components/admin-cockpit/fund-report.component.js';
+import { FundReportOperationsComponent } from '../../components/admin-cockpit/fund-report-operations.component.js';
 import { AdminFundMapComponent } from '../../components/admin-cockpit/admin-fund-map.component.js';
 import { AdminCockpitActivityComponent } from '../../components/admin-cockpit/admin-cockpit-activity.component.js';
 import { AdminCockpitSystemsComponent } from '../../components/admin-cockpit/admin-cockpit-systems.component.js';
@@ -54,10 +61,13 @@ const registryDiagnostics = new Map<string, AdminPlatformJourneyId>([
     AdminLayoutComponent,
     AdminAttentionPanelComponent,
     AdminBadgeComponent,
+    AdminDrawerComponent,
     AdminIconComponent,
     AdminCockpitMetricsComponent,
     AdminCockpitObligationsComponent,
     AdminFundMapComponent,
+    FundReportComponent,
+    FundReportOperationsComponent,
     AdminCockpitActivityComponent,
     AdminCockpitSystemsComponent,
     AdminPlatformJourneysComponent
@@ -83,12 +93,163 @@ export class AdminDashboardPageComponent {
   private readonly platformId = inject(PLATFORM_ID);
   readonly i18n = inject(FundingI18nService);
   readonly attentionRefresh = signal(0);
-  readonly mapOpen = signal(false);
+  private readonly finance = viewChild<AdminCockpitMetricsComponent>('finance');
+  private readonly map = viewChild(AdminFundMapComponent);
+  private readonly obligations =
+    viewChild<AdminCockpitObligationsComponent>('obligations');
+  readonly reportOpen = signal(false);
+  readonly reportTrigger = signal<HTMLElement | null>(null);
+  private readonly activity = viewChild(AdminCockpitActivityComponent);
+  private readonly report = viewChild(FundReportComponent);
+  readonly operationsMessage = computed(() => {
+    const state = this.state();
+    if (state === 'ready') return '';
+    return (
+      this.readError() ||
+      (state === 'idle'
+        ? 'admin.dashboard.loading'
+        : 'admin.cockpit.state.' + state)
+    );
+  });
+  readonly reportSources = computed<FundReportSource[]>(() => {
+    const source = (
+      id: FundReportSource['id'],
+      tab: FundReportSource['tab'],
+      label: string,
+      block:
+        | AdminCockpitMetricsComponent['block']
+        | AdminCockpitObligationsComponent['block']
+        | AdminCockpitActivityComponent['block']
+        | undefined,
+      partial = false
+    ): FundReportSource => {
+      const readAt = block?.lastReadAt() ?? null;
+      return {
+        id,
+        tab,
+        label,
+        state: block?.state() ?? 'loading',
+        readAt,
+        dateLabel: this.dateLabel(readAt),
+        stale: !!block?.data() && block.stale(),
+        partial,
+        refresh: () => {
+          if (block && block.state() !== 'loading') void block.load();
+        }
+      };
+    };
+    const metrics = this.finance()?.block;
+    const activity = this.activity()?.block;
+    const state = this.state();
+    return [
+      source(
+        'metrics',
+        'indicators',
+        'admin.cockpit.source',
+        metrics,
+        !!metrics?.data()?.warnings.length
+      ),
+      source(
+        'obligations',
+        'indicators',
+        'admin.dashboard.obligations.title',
+        this.obligations()?.block
+      ),
+      {
+        id: 'dashboard',
+        tab: 'operations',
+        label: 'admin.dashboard.operations',
+        state: state === 'idle' ? 'loading' : state,
+        readAt: this.summaryReadAt(),
+        dateLabel: this.dateLabel(this.summaryReadAt()),
+        recordTime: this.dashboard()?.last_updated_at,
+        recordDateLabel: this.dateLabel(
+          this.dashboard()?.last_updated_at ?? null
+        ),
+        stale: this.summaryStale(),
+        partial: false,
+        error: this.readError(),
+        refresh: () => {
+          void this.loadDashboard(false);
+        }
+      },
+      source(
+        'activity',
+        'activity',
+        'admin.cockpit.activity',
+        activity,
+        !!activity?.data()?.missingSources.length
+      )
+    ];
+  });
+
+  readonly indicators = computed(() => {
+    const finance = this.finance();
+    const obligations = this.obligations();
+    const values = finance?.selected();
+    const totals = obligations?.block.data()?.totals;
+    const map = this.map();
+    const financeData = finance?.block.data();
+    const count = (value: number | null | undefined) =>
+      value == null ? null : this.formatCount(value);
+    return [
+      {
+        label: 'admin.dashboard.received',
+        icon: 'contributions',
+        target: 'finance',
+        value:
+          values && finance
+            ? finance.money(values.grossMinor)
+            : financeData && !financeData.currencies.length
+              ? this.i18n.t('admin.overview.noReceipts')
+              : null,
+        stale: !!financeData && finance?.block.stale()
+      },
+      {
+        label: 'admin.dashboard.obligations.open',
+        icon: 'sponsors',
+        target: 'obligations',
+        value: count(totals?.open),
+        stale: !!totals && obligations?.block.stale()
+      },
+      {
+        label: 'admin.fundMap.count',
+        icon: 'audit',
+        target: 'pilotage',
+        value: count(map?.actionTotal()),
+        stale: map?.stale()
+      },
+      {
+        label: 'admin.dashboard.obligations.qualified',
+        icon: 'publications',
+        target: 'proof',
+        value: count(totals?.qualified),
+        stale: !!totals && obligations?.block.stale()
+      }
+    ] as const satisfies ReadonlyArray<{
+      label: string;
+      icon: AdminIconName;
+      target: string;
+      value: string | null;
+      stale: boolean | null | undefined;
+    }>;
+  });
   readonly supervisionOpen = signal(false);
   readonly requestedJourney = computed(
     () => registryDiagnostics.get(this.fragment() ?? '') ?? null
   );
-  readonly metricsOpen = signal(false);
+
+  readonly summaryReadAt = signal<string | null>(null);
+  private readonly summaryReadFailed = signal(false);
+  readonly summaryStale = computed(() => {
+    const time = this.dashboard() ? this.summaryReadAt() : null;
+    const clock = this.finance()?.block.clock();
+    return (
+      !!time &&
+      (this.summaryReadFailed() ||
+        (clock !== undefined && clock - Date.parse(time) > 300_000))
+    );
+  });
   readonly dashboard = signal<AdminDashboardOverview | null>(null);
   readonly readError = signal('');
   readonly state = signal<
@@ -103,6 +264,16 @@ export class AdminDashboardPageComponent {
       section.querySelector('summary')?.focus({ preventScroll: true });
       section.scrollIntoView({ block: 'start', behavior: 'instant' });
     });
+    afterRenderEffect({
+      read: () => {
+        if (!this.reportOpen()) return;
+        const target = this.reportTarget();
+        if (target !== 'proof' && target !== 'obligations') return;
+        this.host.nativeElement
+          .querySelector('openg7-admin-cockpit-obligations')
+          ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
     let previous = '';
     effect(() => {
       const key = fundingAdminIdentityKey(this.admin);
@@ -110,6 +281,8 @@ export class AdminDashboardPageComponent {
       previous = key;
       untracked(() => {
         this.dashboard.set(null);
+        this.summaryReadAt.set(null);
+        this.summaryReadFailed.set(false);
         this.state.set('idle');
         if (
           isPlatformBrowser(this.platformId) &&
@@ -118,6 +291,31 @@ export class AdminDashboardPageComponent {
           void this.loadDashboard();
       });
     });
+  }
+
+  private readonly host = inject(ElementRef<HTMLElement>);
+  readonly reportTarget = signal('finance');
+
+  openReport(
+    target: 'finance' | 'obligations' | 'proof' | 'pilotage' | 'activity',
+    trigger: HTMLElement
+  ): void {
+    if (target === 'pilotage') {
+      void this.router.navigateByUrl('/admin/fundraiser/pilotage');
+      return;
+    }
+    this.report()?.selectTab(target === 'activity' ? 'activity' : 'indicators');
+    this.reportTrigger.set(trigger);
+    this.reportTarget.set(target);
+    this.reportOpen.set(true);
+  }
+
+  closeSupervision(event: Event): void {
+    const section = this.supervision().nativeElement;
+    if (!section.open) return;
+    event.stopPropagation();
+    section.open = false;
+    section.querySelector('summary')?.focus();
   }
 
   onSupervisionToggle(open: boolean): void {
@@ -131,7 +329,7 @@ export class AdminDashboardPageComponent {
     }
   }
 
-  async loadDashboard(): Promise<void> {
+  async loadDashboard(refreshCockpit = true): Promise<void> {
     if (this.state() === 'loading') return;
     const token = this.admin.getSavedAdminToken();
     if (!token) {
@@ -142,13 +340,16 @@ export class AdminDashboardPageComponent {
     const current = () =>
       !this.destroy.destroyed &&
       identity === fundingAdminIdentityKey(this.admin);
-    if (this.state() !== 'idle')
+    if (refreshCockpit && this.state() !== 'idle')
       this.attentionRefresh.update((value) => value + 1);
     this.state.set('loading');
     this.readError.set('');
     try {
       const dashboard = await this.admin.getDashboard(token);
       if (!current()) return;
+      // The API timestamp describes changes in the ledger. Record receipt separately.
+      this.summaryReadAt.set(new Date().toISOString());
+      this.summaryReadFailed.set(false);
       if (dashboard.data_available === false) {
         this.dashboard.set(null);
         this.state.set('unavailable');
@@ -158,6 +359,7 @@ export class AdminDashboardPageComponent {
       this.state.set('ready');
     } catch (error) {
       if (!current()) return;
+      this.summaryReadFailed.set(true);
       if (
         error instanceof AdminDashboardRequestError &&
         error.code === 'ADMIN_FINANCIAL_CURRENCY_CONFLICT'
@@ -174,6 +376,7 @@ export class AdminDashboardPageComponent {
         error.status === 403
       ) {
         this.dashboard.set(null);
+        this.summaryReadAt.set(null);
         this.state.set('forbidden');
       } else {
         // Keep the last successful snapshot, with a visible stale-data notice.

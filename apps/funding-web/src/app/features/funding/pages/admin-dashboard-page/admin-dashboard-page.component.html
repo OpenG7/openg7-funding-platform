@@ -1,299 +1,277 @@
-<openg7-admin-layout>
+<openg7-admin-layout class="overview-layout">
   <div class="dashboard" data-og7="admin-dashboard">
-    <header class="page-heading overview-hero">
-      <div class="hero-intro">
-        <h1>{{ 'admin.dashboard.title' | translate }}</h1>
+    <openg7-admin-fund-map [clock]="finance.block.clock()">
+      <div mapIntro class="intro">
+        <div class="title-line">
+          <h1>{{ 'admin.dashboard.title' | translate }}</h1>
+          <button
+            class="admin-button refresh"
+            data-og7="dashboard-refresh"
+            type="button"
+            (click)="loadDashboard()"
+            [disabled]="state() === 'loading'"
+          >
+            <openg7-admin-icon name="refresh" />{{
+              'admin.dashboard.refresh' | translate
+            }}
+          </button>
+        </div>
         <p class="subtitle">
           <strong data-og7="admin-workspace-mode" data-og7-id="observe">{{
             'admin.modes.observe' | translate
           }}</strong>
           · {{ 'admin.dashboard.subtitle' | translate }}
         </p>
-        <button
-          class="admin-button"
-          data-og7="dashboard-refresh"
-          type="button"
-          (click)="loadDashboard()"
-          [disabled]="state() === 'loading'"
-        >
-          <openg7-admin-icon name="refresh" />{{
-            'admin.dashboard.refresh' | translate
-          }}
-        </button>
+
+        <div class="indicators" data-og7="cockpit-metrics">
+          @for (indicator of indicators(); track indicator.label) {
+            <button
+              type="button"
+              class="indicator"
+              #indicatorButton
+              [attr.aria-haspopup]="
+                indicator.target === 'pilotage' ? null : 'dialog'
+              "
+              (click)="openReport(indicator.target, indicatorButton)"
+              [attr.data-og7-id]="indicator.target"
+            >
+              <openg7-admin-icon [name]="indicator.icon" />
+              <span
+                >{{ indicator.label | translate }}
+                @if (
+                  indicator.target === 'finance' && finance.selected();
+                  as values
+                ) {
+                  <em>{{ values.currency }}</em>
+                }
+              </span>
+              <strong>{{
+                indicator.value ?? ('admin.dashboard.notAvailable' | translate)
+              }}</strong>
+              @if (indicator.stale) {
+                <small>{{ 'admin.overview.stale' | translate }}</small>
+              }
+            </button>
+          }
+        </div>
+        @if (state() === 'loading') {
+          <p class="notice" role="status">
+            {{ 'admin.dashboard.loading' | translate }}
+          </p>
+        }
+        @if (state() === 'error') {
+          <div class="notice notice-error" role="alert">
+            <openg7-admin-icon name="warning" />
+            <div>
+              <strong>{{
+                readError() || 'admin.dashboard.error' | translate
+              }}</strong>
+              <p>
+                {{
+                  (dashboard()
+                    ? 'admin.dashboard.stale'
+                    : 'admin.dashboard.retry'
+                  ) | translate
+                }}
+              </p>
+            </div>
+          </div>
+        }
+        @if (state() === 'forbidden' || state() === 'unavailable') {
+          <section class="notice" role="alert">
+            <openg7-admin-icon name="warning" />
+            <div>
+              <h2>
+                {{
+                  (state() === 'forbidden'
+                    ? 'admin.dashboard.forbidden'
+                    : 'admin.dashboard.unavailable'
+                  ) | translate
+                }}
+              </h2>
+              <p>
+                {{
+                  (state() === 'forbidden'
+                    ? 'admin.dashboard.forbiddenHelp'
+                    : 'admin.dashboard.unavailableHelp'
+                  ) | translate
+                }}
+              </p>
+              @if (state() === 'unavailable' && canConfigure()) {
+                <a class="admin-link" routerLink="/admin/fundraiser/setup">{{
+                  'admin.nav.settings' | translate
+                }}</a>
+              }
+            </div>
+          </section>
+        }
       </div>
-      <div class="workflow-grid" data-og7="dashboard-workflow">
+      <div mapWatch class="workflow-grid" data-og7="dashboard-workflow">
         <openg7-admin-attention-panel
           class="dashboard-attention"
           [compact]="true"
           [refreshKey]="attentionRefresh()"
         />
       </div>
-    </header>
-
-    @if (state() === 'loading') {
-      <p class="notice" role="status">
-        {{ 'admin.dashboard.loading' | translate }}
-      </p>
-    }
-    @if (state() === 'error') {
-      <div class="notice notice-error" role="alert">
-        <openg7-admin-icon name="warning" />
-        <div>
-          <strong>{{
-            readError() || 'admin.dashboard.error' | translate
-          }}</strong>
-          <p>
-            {{
-              (dashboard() ? 'admin.dashboard.stale' : 'admin.dashboard.retry')
-                | translate
-            }}
-          </p>
-        </div>
-      </div>
-    }
-    @if (state() === 'forbidden' || state() === 'unavailable') {
-      <section class="notice" role="alert">
-        <openg7-admin-icon name="warning" />
-        <div>
-          <h2>
-            {{
-              (state() === 'forbidden'
-                ? 'admin.dashboard.forbidden'
-                : 'admin.dashboard.unavailable'
-              ) | translate
-            }}
-          </h2>
-          <p>
-            {{
-              (state() === 'forbidden'
-                ? 'admin.dashboard.forbiddenHelp'
-                : 'admin.dashboard.unavailableHelp'
-              ) | translate
-            }}
-          </p>
-          @if (state() === 'unavailable' && canConfigure()) {
-            <a class="admin-link" routerLink="/admin/fundraiser/setup">{{
-              'admin.nav.settings' | translate
-            }}</a>
-          }
-        </div>
-      </section>
-    }
-
-    <div class="overview-explorer">
-      <button
-        class="admin-button overview-disclosure"
-        type="button"
-        #mapToggle
-        data-og7="fund-map-toggle"
-        [attr.aria-expanded]="mapOpen()"
-        [attr.aria-controls]="mapOpen() ? 'fund-map' : null"
-        (click)="mapOpen.set(!mapOpen())"
-      >
-        <openg7-admin-icon name="mountain" />{{
-          'admin.fundMap.title' | translate
-        }}
-        <span aria-hidden="true">{{ mapOpen() ? '−' : '+' }}</span>
-      </button>
-      @if (mapOpen()) {
-        <div id="fund-map">
-          @defer (on immediate) {
-            <openg7-admin-fund-map
-              (closeMap)="mapOpen.set(false); mapToggle.focus()"
-            />
-          } @loading (after 200ms) {
-            <p role="status">{{ 'admin.fundMap.loading' | translate }}</p>
-          } @error {
-            <p class="notice notice-error" role="alert">
-              {{ 'admin.fundMap.error' | translate }}
-            </p>
-          }
-        </div>
-      }
-    </div>
-    <section class="overview-indicators">
+    </openg7-admin-fund-map>
+    <footer class="desk-bar">
       <button
         type="button"
-        class="admin-button overview-disclosure metrics-toggle"
+        class="admin-button"
         data-og7="metrics-toggle"
-        [attr.aria-expanded]="metricsOpen()"
-        aria-controls="overview-metrics"
-        (click)="metricsOpen.set(!metricsOpen())"
+        #metricsButton
+        aria-haspopup="dialog"
+        (click)="openReport('finance', metricsButton)"
       >
         <openg7-admin-icon name="expenses" />{{
           'admin.dashboard.metrics' | translate
-        }}<span aria-hidden="true">{{ metricsOpen() ? '−' : '+' }}</span>
+        }}
       </button>
-      <div id="overview-metrics" [class.expanded]="metricsOpen()">
-        <openg7-admin-cockpit-metrics [refreshKey]="attentionRefresh()">
-          <openg7-admin-cockpit-obligations [refreshKey]="attentionRefresh()" />
-        </openg7-admin-cockpit-metrics>
-      </div>
-    </section>
-    @if (dashboard(); as data) {
-      <div class="snapshot">
-        <span>{{ 'admin.dashboard.period' | translate }}</span>
-        <span
-          ><openg7-admin-icon name="clock" />
-          {{ 'admin.dashboard.updated' | translate }}
+      <button
+        type="button"
+        class="admin-button"
+        data-og7="cockpit-activity"
+        #activityButton
+        aria-haspopup="dialog"
+        (click)="openReport('activity', activityButton)"
+      >
+        <openg7-admin-icon name="clock" />{{
+          'admin.cockpit.activity' | translate
+        }}
+      </button>
+      <details
+        (keydown.escape)="closeSupervision($event)"
+        #supervision
+        id="systems"
+        class="cockpit-supervision"
+        data-og7="dashboard-supervision"
+        (toggle)="onSupervisionToggle(supervision.open)"
+      >
+        <summary>
+          <openg7-admin-icon name="audit" />{{
+            'admin.dashboard.supervision' | translate
+          }}
+        </summary>
+        @if (supervisionOpen()) {
+          <div
+            class="supervision-details"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'admin.dashboard.diagnostics' | translate"
+            data-og7="dashboard-supervision-details"
+          >
+            <openg7-admin-platform-journeys
+              [initialJourney]="requestedJourney()"
+              [refreshKey]="attentionRefresh()"
+            />
+            <openg7-admin-cockpit-systems [refreshKey]="attentionRefresh()" />
+            @if (dashboard(); as data) {
+              <section
+                class="panel stripe"
+                aria-labelledby="admin-stripe-title"
+              >
+                <header class="panel-heading">
+                  <h2 id="admin-stripe-title">
+                    <openg7-admin-icon name="audit" />{{
+                      'admin.dashboard.stripe' | translate
+                    }}
+                  </h2>
+                </header>
+                <dl class="status-list">
+                  <div>
+                    <dt>{{ 'admin.dashboard.failedEvents' | translate }}</dt>
+                    <dd>
+                      <openg7-admin-badge
+                        [tone]="
+                          data.stripe_events.failed > 0 ? 'danger' : 'neutral'
+                        "
+                        >{{
+                          formatCount(data.stripe_events.failed)
+                        }}</openg7-admin-badge
+                      >
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {{ 'admin.dashboard.processingEvents' | translate }}
+                    </dt>
+                    <dd>{{ formatCount(data.stripe_events.processing) }}</dd>
+                  </div>
+                </dl>
+                <p class="panel-note">
+                  {{ 'admin.dashboard.lastFailure' | translate }}<br />{{
+                    dateLabel(data.stripe_events.last_failed_at)
+                  }}
+                </p>
+                <p class="panel-note">
+                  {{ 'admin.dashboard.stripeHelp' | translate }}
+                </p>
+                @if (canConfigure()) {
+                  <a class="admin-button" routerLink="/admin/fundraiser/setup"
+                    ><openg7-admin-icon name="settings" />{{
+                      'admin.nav.settings' | translate
+                    }}</a
+                  >
+                }
+              </section>
+            }
+          </div>
+        }
+      </details>
+
+      @if (dashboard(); as data) {
+        <small class="as-of"
+          >{{ 'admin.dashboard.updated' | translate }}
           <time [attr.datetime]="data.last_updated_at">{{
             dateLabel(data.last_updated_at)
-          }}</time>
-        </span>
-      </div>
-      <section
-        class="summaries"
-        [attr.aria-label]="'admin.dashboard.operations' | translate"
-      >
-        <article class="panel">
-          <header class="panel-heading">
-            <h2>
-              <openg7-admin-icon name="sponsors" />{{
-                'admin.dashboard.review' | translate
-              }}
-            </h2>
-            <a class="admin-link" routerLink="/admin/fundraiser/sponsors"
-              >{{ 'admin.dashboard.viewFiles' | translate }}
-              <openg7-admin-icon name="arrow"
-            /></a>
-          </header>
-          <dl class="status-list">
-            <div>
-              <dt>{{ 'admin.dashboard.pendingReview' | translate }}</dt>
-              <dd>
-                <openg7-admin-badge
-                  [tone]="
-                    data.sponsorship_review.pending > 0 ? 'warning' : 'neutral'
-                  "
-                  >{{
-                    formatCount(data.sponsorship_review.pending)
-                  }}</openg7-admin-badge
-                >
-              </dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.dashboard.approved' | translate }}</dt>
-              <dd>{{ formatCount(data.sponsorship_review.approved) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.dashboard.rejected' | translate }}</dt>
-              <dd>{{ formatCount(data.sponsorship_review.rejected) }}</dd>
-            </div>
-          </dl>
-          <p class="panel-note">
-            {{ 'admin.dashboard.reviewHelp' | translate }}
-          </p>
-        </article>
-        <article class="panel">
-          <header class="panel-heading">
-            <h2>
-              <openg7-admin-icon name="publications" />{{
-                'admin.dashboard.publicationTitle' | translate
-              }}
-            </h2>
-            <a class="admin-link" routerLink="/admin/fundraiser/publications"
-              >{{ 'admin.dashboard.viewPublications' | translate }}
-              <openg7-admin-icon name="arrow"
-            /></a>
-          </header>
-          <dl class="status-list">
-            <div>
-              <dt>{{ 'admin.dashboard.plannedStatus' | translate }}</dt>
-              <dd>{{ formatCount(data.feed_publication.planned) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.dashboard.drafted' | translate }}</dt>
-              <dd>{{ formatCount(data.feed_publication.drafted) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'admin.dashboard.published' | translate }}</dt>
-              <dd>{{ formatCount(data.feed_publication.published) }}</dd>
-            </div>
-          </dl>
-          <p class="panel-note">
-            {{
-              'admin.dashboard.activePublications'
-                | translate
-                  : { count: formatCount(data.feed_publication.active) }
-            }}
-          </p>
-        </article>
-      </section>
-    }
-    <div data-og7="dashboard-secondary">
-      <openg7-admin-cockpit-activity
-        [refreshKey]="attentionRefresh()"
-        [showContributionsLink]="true"
-      />
-    </div>
-    <details
-      #supervision
-      id="systems"
-      class="cockpit-supervision"
-      data-og7="dashboard-supervision"
-      (toggle)="onSupervisionToggle(supervision.open)"
-    >
-      <summary>
-        {{ 'admin.dashboard.supervision' | translate }}
-        <span>{{ 'admin.dashboard.diagnostics' | translate }}</span>
-      </summary>
-      @if (supervisionOpen()) {
-        <div
-          class="supervision-details"
-          data-og7="dashboard-supervision-details"
+          }}</time></small
         >
-          <openg7-admin-platform-journeys
-            [initialJourney]="requestedJourney()"
+      }
+    </footer>
+    <openg7-admin-drawer
+      class="fund-report"
+      icon="expenses"
+      [subtitle]="'admin.fundReport.subtitle' | translate"
+      [opened]="reportOpen()"
+      [wide]="true"
+      [title]="'admin.dashboard.metrics' | translate"
+      [closeLabel]="'admin.pilotage.close' | translate"
+      [restoreFocusTo]="reportTrigger()"
+      (closed)="reportOpen.set(false)"
+    >
+      <openg7-fund-report
+        [sources]="reportSources()"
+        [activityDay]="activity.block.data()?.today"
+      >
+        <div reportIndicators>
+          <openg7-admin-cockpit-metrics
+            #finance
             [refreshKey]="attentionRefresh()"
-          />
-          <openg7-admin-cockpit-systems [refreshKey]="attentionRefresh()" />
-          @if (dashboard(); as data) {
-            <section class="panel stripe" aria-labelledby="admin-stripe-title">
-              <header class="panel-heading">
-                <h2 id="admin-stripe-title">
-                  <openg7-admin-icon name="audit" />{{
-                    'admin.dashboard.stripe' | translate
-                  }}
-                </h2>
-              </header>
-              <dl class="status-list">
-                <div>
-                  <dt>{{ 'admin.dashboard.failedEvents' | translate }}</dt>
-                  <dd>
-                    <openg7-admin-badge
-                      [tone]="
-                        data.stripe_events.failed > 0 ? 'danger' : 'neutral'
-                      "
-                      >{{
-                        formatCount(data.stripe_events.failed)
-                      }}</openg7-admin-badge
-                    >
-                  </dd>
-                </div>
-                <div>
-                  <dt>{{ 'admin.dashboard.processingEvents' | translate }}</dt>
-                  <dd>{{ formatCount(data.stripe_events.processing) }}</dd>
-                </div>
-              </dl>
-              <p class="panel-note">
-                {{ 'admin.dashboard.lastFailure' | translate }}<br />{{
-                  dateLabel(data.stripe_events.last_failed_at)
-                }}
-              </p>
-              <p class="panel-note">
-                {{ 'admin.dashboard.stripeHelp' | translate }}
-              </p>
-              @if (canConfigure()) {
-                <a class="admin-button" routerLink="/admin/fundraiser/setup"
-                  ><openg7-admin-icon name="settings" />{{
-                    'admin.nav.settings' | translate
-                  }}</a
-                >
-              }
-            </section>
+          >
+            <openg7-admin-cockpit-obligations
+              #obligations
+              [refreshKey]="attentionRefresh()"
+            />
+          </openg7-admin-cockpit-metrics>
+          @for (warning of finance.block.data()?.warnings; track warning) {
+            <p class="caution" role="status">
+              {{ 'admin.cockpit.warning.' + warning | translate }}
+            </p>
           }
         </div>
-      }
-    </details>
+        <openg7-fund-report-operations
+          reportOperations
+          [data]="dashboard()"
+          [message]="operationsMessage()"
+          [stale]="summaryStale()"
+        />
+        <openg7-admin-cockpit-activity
+          reportActivity
+          #activity
+          [refreshKey]="attentionRefresh()"
+          [showContributionsLink]="true"
+        />
+      </openg7-fund-report>
+    </openg7-admin-drawer>
   </div>
 </openg7-admin-layout>

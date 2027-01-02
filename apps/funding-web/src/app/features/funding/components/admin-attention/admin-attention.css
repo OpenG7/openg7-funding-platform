@@ -469,3 +469,27 @@ footer small {
     justify-self: start;
   }
 }
+
+@media (min-width: 861px) and (min-height: 36rem) {
+  :host(.dashboard-attention) .watch-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(50cqh - 2rem);
+    overflow: auto;
+  }
+  .watch-panel > :not(.compact-list) {
+    flex-shrink: 0;
+  }
+  .watch-panel > .compact-list {
+    overflow: auto;
+    min-height: 3rem;
+  }
+  .watch-panel .attention-heading {
+    padding-block: 0.35rem;
+  }
+  .watch-item {
+    padding-block: 0.35rem;
+    line-height: 1.25;
+    font-size: 0.9rem;
+  }
+}

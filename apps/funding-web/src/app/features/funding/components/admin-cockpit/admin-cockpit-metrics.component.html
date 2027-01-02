@@ -1,173 +1,174 @@
-<div data-og7="cockpit-metrics">
-  <div class="business-overview" data-og7="overview-balances">
-    <section
-      class="panel balance-panel"
-      aria-labelledby="cockpit-metrics-title"
+@let data = block.data();
+@let values = selected();
+<div data-og7="cockpit-finance-details">
+  <div class="analytic-grid" data-og7="overview-balances">
+    <openg7-fund-report-card
+      icon="contributions"
+      [heading]="'admin.dashboard.resources' | translate"
+      destination="/admin/fundraiser/contributions"
+      [linkLabel]="'admin.fundMap.open.contributions' | translate"
     >
-      <header class="heading">
-        <h2 id="cockpit-metrics-title">
-          {{ 'admin.dashboard.resources' | translate }}
-        </h2>
-        <div class="heading-tools">
-          @if (block.data(); as data) {
-            @if (data.currencies.length > 1) {
-              <label class="currency"
-                >{{ 'admin.cockpit.currency' | translate }}
-                <select
-                  [value]="selected()?.currency"
-                  (change)="currency.set($any($event.target).value)"
-                >
-                  @for (item of data.currencies; track item.currency) {
-                    <option [value]="item.currency">{{ item.currency }}</option>
-                  }
-                </select></label
-              >
-            } @else if (selected(); as values) {
-              <span class="currency-code"
-                >{{ 'admin.cockpit.currency' | translate }} &middot;
-                {{ values.currency }}</span
-              >
-            }
-            <details class="method">
-              <summary>{{ 'admin.cockpit.method' | translate }}</summary>
-              <p class="meta">
-                {{ 'admin.cockpit.periods' | translate }} :
-                {{ data.period.start }} &mdash; {{ data.period.end }} /
-                {{ data.previousPeriod.start }} &mdash;
-                {{ data.previousPeriod.end }} &middot; America/Toronto
-              </p>
-              @if (selected(); as values) {
-                <dl class="facts">
-                  <div>
-                    <dt>{{ 'admin.cockpit.fees' | translate }}</dt>
-                    <dd>{{ money(values.confirmedFeesMinor) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'admin.cockpit.refunds' | translate }}</dt>
-                    <dd>{{ money(values.refundedMinor) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'admin.cockpit.disputes' | translate }}</dt>
-                    <dd>{{ money(values.disputedMinor) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'admin.cockpit.afterRefunds' | translate }}</dt>
-                    <dd>{{ money(values.netAfterRefundsMinor) }}</dd>
-                  </div>
-                </dl>
-                <p>{{ 'admin.cockpit.availableHelp' | translate }}</p>
-                <p>{{ 'admin.cockpit.feeTiming' | translate }}</p>
-              }
-            </details>
+      @if (data && data.currencies.length > 1) {
+        <select
+          cardTools
+          class="currency"
+          [attr.aria-label]="'admin.cockpit.currency' | translate"
+          [value]="values?.currency"
+          (change)="currency.set($any($event.target).value)"
+        >
+          @for (item of data.currencies; track item.currency) {
+            <option [value]="item.currency">{{ item.currency }}</option>
           }
-          <openg7-admin-cockpit-status
-            [state]="block.state()"
-            [stale]="block.stale()"
-            (refresh)="block.load()"
-          />
-        </div>
-      </header>
-      @if (block.data(); as data) {
-        <div class="metrics-context">
-          <p class="meta">
-            {{ 'admin.cockpit.source' | translate }} &middot;
-            {{ 'admin.cockpit.asOf' | translate }}
-            <time [attr.datetime]="data.generatedAt">{{
-              date(data.generatedAt)
-            }}</time>
-          </p>
-        </div>
-        @for (warning of data.warnings; track warning) {
-          <p class="notice" role="status">
-            {{ 'admin.cockpit.warning.' + warning | translate }}
+        </select>
+      } @else if (values) {
+        <span cardTools class="currency">{{ values.currency }}</span>
+      }
+      @if (values) {
+        <article
+          [attr.aria-label]="'admin.dashboard.received' | translate"
+          data-og7="admin-metric"
+        >
+          <strong class="value financial">{{
+            money(values.grossMinor)
+          }}</strong>
+          <p>{{ 'admin.dashboard.received' | translate }}</p>
+        </article>
+        <article
+          class="secondary"
+          [attr.aria-label]="'admin.cockpit.net' | translate"
+          data-og7="admin-metric"
+        >
+          {{ 'admin.cockpit.net' | translate }}
+          <strong>{{ money(values.netReceivedMinor) }}</strong>
+        </article>
+        @if (values.missingFeeCount) {
+          <p class="warning" role="status">
+            {{
+              'admin.cockpit.missingFees'
+                | translate: { count: values.missingFeeCount }
+            }}
           </p>
         }
-        @if (!data.currencies.length) {
-          <p class="notice">{{ 'admin.cockpit.noPayments' | translate }}</p>
-        }
-        @if (selected(); as values) {
-          <div class="metric">
-            <openg7-admin-metric-card
-              [embedded]="true"
-              [compact]="true"
-              icon="contributions"
-              tone="green"
-              [label]="'admin.dashboard.received' | translate"
-              [value]="money(values.grossMinor)"
-              [detail]="'admin.cockpit.grossHelp' | translate"
-            />
+      } @else {
+        <p>
+          {{
+            (data ? 'admin.cockpit.noPayments' : 'admin.dashboard.notAvailable')
+              | translate
+          }}
+        </p>
+      }
+      @if (data) {
+        <details class="method">
+          <summary>{{ 'admin.cockpit.method' | translate }}</summary>
+          <p>
+            {{ 'admin.cockpit.periods' | translate }} ·
+            {{ data.period.start }} — {{ data.period.end }} /
+            {{ data.previousPeriod.start }} — {{ data.previousPeriod.end }} ·
+            America/Toronto
+          </p>
+          @if (values) {
+            <h4>{{ 'admin.dashboard.received' | translate }}</h4>
+            <p>{{ 'admin.cockpit.grossHelp' | translate }}</p>
             <openg7-admin-cockpit-trend
               [compact]="true"
               [trend]="values.grossTrend"
               [currency]="values.currency"
             />
-          </div>
-        }
-      }
-      <a class="balance-link" routerLink="/admin/fundraiser/contributions"
-        >{{ 'admin.fundMap.open.contributions' | translate }} →</a
-      >
-    </section>
-    <ng-content />
-  </div>
-  @if (block.data(); as data) {
-    <div class="metrics">
-      @if (selected(); as values) {
-        <div class="metric">
-          <openg7-admin-metric-card
-            [embedded]="true"
-            [compact]="true"
-            icon="expenses"
-            tone="gold"
-            [label]="'admin.cockpit.net' | translate"
-            [value]="money(values.netReceivedMinor)"
-            [detail]="'admin.cockpit.netHelp' | translate"
-          />
-          @if (values.missingFeeCount) {
-            <p class="notice" role="status">
-              {{
-                'admin.cockpit.missingFees'
-                  | translate: { count: values.missingFeeCount }
-              }}
-            </p>
+            <h4>{{ 'admin.cockpit.net' | translate }}</h4>
+            <p>{{ 'admin.cockpit.netHelp' | translate }}</p>
+            <openg7-admin-cockpit-trend
+              [compact]="true"
+              [trend]="values.netTrend"
+              [currency]="values.currency"
+            />
+            <dl class="facts">
+              <div>
+                <dt>{{ 'admin.cockpit.fees' | translate }}</dt>
+                <dd>{{ money(values.confirmedFeesMinor) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.cockpit.refunds' | translate }}</dt>
+                <dd>{{ money(values.refundedMinor) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.cockpit.disputes' | translate }}</dt>
+                <dd>{{ money(values.disputedMinor) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'admin.cockpit.afterRefunds' | translate }}</dt>
+                <dd>{{ money(values.netAfterRefundsMinor) }}</dd>
+              </div>
+            </dl>
+            <p>{{ 'admin.cockpit.availableHelp' | translate }}</p>
+            <p>{{ 'admin.cockpit.feeTiming' | translate }}</p>
           }
-          <openg7-admin-cockpit-trend
-            [compact]="true"
-            [trend]="values.netTrend"
-            [currency]="values.currency"
-          />
-        </div>
+        </details>
       }
-      <div class="metric" data-og7="cockpit-metric" data-og7-id="sponsorships">
-        <openg7-admin-metric-card
-          [embedded]="true"
-          [compact]="true"
-          icon="sponsors"
-          [label]="'admin.nav.sponsors' | translate"
-          [value]="count(data.sponsorshipCount)"
-          [detail]="'admin.cockpit.sponsorsHelp' | translate"
-        />
+      <openg7-admin-cockpit-status
+        [iconOnly]="true"
+        [refreshLabel]="'admin.dashboard.refresh' | translate"
+        [state]="block.state()"
+        [stale]="!!data && block.stale()"
+        (refresh)="block.load()"
+      />
+    </openg7-fund-report-card>
+    <ng-content />
+    <openg7-fund-report-card
+      data-og7="cockpit-metric"
+      data-og7-id="sponsorships"
+      icon="sponsors"
+      [heading]="'admin.nav.sponsors' | translate"
+      destination="/admin/fundraiser/sponsors"
+      [linkLabel]="'admin.dashboard.viewFiles' | translate"
+    >
+      @if (data) {
+        <article
+          [attr.aria-label]="'admin.nav.sponsors' | translate"
+          data-og7="admin-metric"
+        >
+          <strong class="value">{{ count(data.sponsorshipCount) }}</strong>
+          <p>{{ 'admin.fundReport.paidFiles' | translate }}</p>
+          <p>{{ 'admin.fundReport.perOrganisation' | translate }}</p>
+        </article>
         <openg7-admin-cockpit-trend
           [compact]="true"
           [trend]="data.sponsorshipTrend"
         />
-      </div>
-      <div class="metric">
-        <openg7-admin-metric-card
-          [embedded]="true"
-          [compact]="true"
-          icon="publications"
-          [label]="'admin.cockpit.planned' | translate"
-          [value]="count(data.plannedPublicationCount)"
-          [detail]="'admin.cockpit.publicationsHelp' | translate"
-        />
-        <details class="metric-context">
+      } @else {
+        <p>{{ 'admin.dashboard.notAvailable' | translate }}</p>
+      }
+      @if (data && block.stale()) {
+        <small>{{ 'admin.overview.stale' | translate }}</small>
+      }
+    </openg7-fund-report-card>
+    <openg7-fund-report-card
+      icon="publications"
+      [heading]="'admin.cockpit.planned' | translate"
+      destination="/admin/fundraiser/engine-room"
+      [queryParams]="{ engine: 'publications' }"
+      [linkLabel]="'admin.fundMap.open.engineRoom' | translate"
+    >
+      @if (data) {
+        <article
+          [attr.aria-label]="'admin.cockpit.planned' | translate"
+          data-og7="admin-metric"
+        >
+          <strong class="value">{{
+            count(data.plannedPublicationCount)
+          }}</strong>
+          <p>{{ 'admin.fundReport.activeFiles' | translate }}</p>
+        </article>
+        <details>
           <summary>{{ 'admin.cockpit.noComparison' | translate }}</summary>
-          <p class="notice">
-            {{ 'admin.cockpit.noPublicationHistory' | translate }}
-          </p>
+          <p>{{ 'admin.cockpit.noPublicationHistory' | translate }}</p>
+          <p>{{ 'admin.cockpit.publicationsHelp' | translate }}</p>
         </details>
-      </div>
-    </div>
-  }
+      } @else {
+        <p>{{ 'admin.dashboard.notAvailable' | translate }}</p>
+      }
+      @if (data && block.stale()) {
+        <small>{{ 'admin.overview.stale' | translate }}</small>
+      }
+    </openg7-fund-report-card>
+  </div>
 </div>

@@ -45,7 +45,12 @@ import {
           @if (icon(); as icon) {
             <openg7-admin-icon [name]="icon" />
           }
-          {{ title() }}
+          <span
+            >{{ title() }}
+            @if (subtitle()) {
+              <small>{{ subtitle() }}</small>
+            }
+          </span>
         </h2>
         <ng-content select="[adminDrawerHeaderActions]" />
         <button
@@ -81,6 +86,7 @@ import {
 export class AdminDrawerComponent {
   readonly opened = input(false);
   readonly title = input.required<string>();
+  readonly subtitle = input<string>();
   readonly descriptionId = input<string | null>(null);
   readonly icon = input<AdminIconName | null>(null);
   readonly closeLabel = input.required<string>();

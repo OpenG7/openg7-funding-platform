@@ -8,3 +8,14 @@
 p {
   margin: 0.5rem 0;
 }
+
+.source-refresh {
+  position: absolute;
+  inset-inline-end: 1rem;
+  bottom: 0.75rem;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem;
+  color: var(--admin-accent);
+  background: transparent;
+}

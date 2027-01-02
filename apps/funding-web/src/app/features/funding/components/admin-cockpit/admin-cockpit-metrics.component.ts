@@ -6,14 +6,12 @@ import {
   input,
   signal
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
-import { AdminMetricCardComponent } from '../admin-ui/admin-metric-card.component.js';
 
+import { FundReportCardComponent } from './fund-report-card.component.js';
 import { AdminCockpitStatusComponent } from './admin-cockpit-status.component.js';
-import { formatCockpitDateTime } from './admin-cockpit-date-time.js';
 import { AdminCockpitTrendComponent } from './admin-cockpit-trend.component.js';
 import { createCockpitBlock } from './cockpit-block.js';
 
@@ -22,14 +20,13 @@ import { createCockpitBlock } from './cockpit-block.js';
   standalone: true,
   imports: [
     TranslatePipe,
-    RouterLink,
-    AdminMetricCardComponent,
+    FundReportCardComponent,
     AdminCockpitStatusComponent,
     AdminCockpitTrendComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-cockpit-metrics.component.html',
-  styleUrls: ['./admin-cockpit.css', './admin-cockpit-metrics.component.css']
+  styleUrl: './admin-cockpit-metrics.component.css'
 })
 export class AdminCockpitMetricsComponent {
   readonly refreshKey = input(0);
@@ -60,8 +57,5 @@ export class AdminCockpitMetricsComponent {
     return value === null
       ? this.i18n.t('admin.dashboard.notAvailable')
       : new Intl.NumberFormat(this.i18n.currentLanguage()).format(value);
-  }
-  date(value: string): string {
-    return formatCockpitDateTime(value, this.i18n.currentLanguage());
   }
 }

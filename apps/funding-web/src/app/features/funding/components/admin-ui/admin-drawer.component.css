@@ -258,3 +258,29 @@ dialog.fixed-footer[data-og7-appearance='default']:has(
     @apply tw:p-4;
   }
 }
+
+:host(.fund-report) dialog.wide {
+  width: min(68.75rem, 100%);
+}
+:host(.fund-report) h2 {
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+:host(.fund-report) h2 small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--admin-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+:host(.fund-report) dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+:host(.fund-report) .body {
+  min-height: 0;
+  padding: 0;
+}

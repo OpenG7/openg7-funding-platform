@@ -16,12 +16,13 @@ test.describe('Docker admin dashboard', () => {
       page.getByRole('heading', { name: 'Vue d’ensemble' })
     ).toBeVisible();
     await expect(
-      page.getByText('Montants encaissés', { exact: true })
+      page.locator('[data-og7="cockpit-metrics"] [data-og7-id="finance"]')
     ).toBeVisible();
-    await expect(
-      page.getByText('En attente de revue', { exact: true })
-    ).toBeVisible();
-    const activity = page.locator('[data-og7="cockpit-activity"]');
+    await page.locator('[data-og7="metrics-toggle"]').click();
+    await page.getByRole('tab', { name: /^(Opérations|Operations)$/ }).click();
+    await expect(page.getByText('En attente', { exact: true })).toBeVisible();
+    await page.getByRole('tab', { name: /^(Activité|Activity)$/ }).click();
+    const activity = page.locator('[data-og7="cockpit-activity-feed"]');
     await expect(
       activity.getByRole('heading', { name: 'Activité récente' })
     ).toBeVisible();
@@ -45,20 +46,24 @@ test.describe('Docker admin dashboard', () => {
     await page.goto('/admin/fundraiser');
 
     await expect(
-      page.getByText(/Impossible de charger le tableau de bord/i)
+      page
+        .getByRole('alert')
+        .filter({ hasText: /Impossible de charger le tableau de bord/i })
     ).toBeVisible();
 
     await page.unroute('**/admin/dashboard?view=overview');
     await page.locator('[data-og7="dashboard-refresh"]').click();
 
     await expect(
-      page.getByText(/Impossible de charger le tableau de bord/i)
+      page
+        .getByRole('alert')
+        .filter({ hasText: /Impossible de charger le tableau de bord/i })
     ).not.toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Vue d’ensemble' })
     ).toBeVisible();
     await expect(
-      page.getByText('Montants encaissés', { exact: true })
+      page.locator('[data-og7="cockpit-metrics"] [data-og7-id="finance"]')
     ).toBeVisible();
   });
 });

@@ -206,30 +206,70 @@ répétition générale, variantes de texte, préférences éditoriales et solut
 aux incidents. Les contrats, la migration 025 et les limites sont décrits dans
 le [runbook éditorial](editorial-programme.md).
 
-La Vue d’ensemble commence par « À surveiller », puis présente les ressources
-financières par devise et les prestations du portefeuille. Les prestations réalisées
-exigent une preuve qualifiée. Les retards sont inclus dans les prestations à livrer.
-Le relevé indique aussi les échéances inconnues et les dossiers exclus. Sur téléphone,
-le premier suivi apparaît dès l’arrivée et les indicateurs se déplient à la demande.
-La supervision technique donne accès aux six diagnostics de parcours, aux contrôles des
-services et aux événements Stripe. Les registres permettent d’ouvrir le diagnostic
-du parcours correspondant.
+La [Vue d’ensemble P01](../OpenG7-Funding-Codex-Kit-v1.0/mockups/P01-overview.png)
+occupe l’espace entre la navigation, la barre supérieure et les outils de consultation.
+Sur ordinateur, les indicateurs et « À surveiller » se lisent directement sur le
+territoire. La liste présente les mêmes lieux, compteurs, liens et sélection.
+Elle s’ouvre en premier sous 66 rem. Sur ordinateur, les commandes de vue et de
+zoom occupent le bas de la carte pour dégager les stations. La navigation garde
+la palette choisie par la personne. Les boutons règlent le zoom de 100 à 200 %.
+Le pourcentage rétablit la vue initiale. Dans la carte, les flèches déplacent la
+vue agrandie et Tab parcourt les stations. Entrée ouvre la fiche du lieu et place
+le focus sur sa destination. Échap revient au lieu.
 
-**Carte du Fonds** se déplie dans la Vue d’ensemble. La carte et la liste
-partagent six destinations du menu, la sélection et le même ordre de tabulation. Sélectionner un lieu puis utiliser le lien sous la vue pour ouvrir son espace. Sous 66 rem, la
-liste s’ouvre en premier. Le navigateur ne demande l’illustration du territoire
-qu’en vue carte. Utiliser les boutons pour régler le zoom de 100 à 200 %,
-le pourcentage pour revenir au départ, les flèches dans la carte pour se
-déplacer et Tab pour passer d’un lieu à l’autre.
-**Fermer la carte du Fonds** ferme la carte ou la liste et ramène le focus sur
-le bouton qui l’a ouverte.
+Les six stations reprennent les espaces accessibles à toute session. Les canaux
+de diffusion de P01 sont regroupés dans les dossiers et le registre des
+publications. La station Turbines donne accès à Preflight et au calendrier
+éditorial. Les prestations et leurs preuves restent consultables depuis Publications.
+Le paysage et les conduites situent les étapes. Les compteurs proviennent de la
+file lue par l’administration. Une couverture incomplète masque les compteurs.
+Les lieux restent accessibles. Le total des actions de la console inclut les
+interventions de plusieurs types et les compteurs des lieux peuvent se recouper.
 
-Les compteurs reprennent les actions du menu sans autre appel à l’API.
-La Console de décision présente le total de la file. Les autres compteurs
-peuvent se recouper. Ne pas les additionner. Si la file est incomplète ou
-indisponible, les liens restent utilisables et les compteurs sont masqués.
-La carte ne détermine aucun droit de diffusion. Vérifier l’autorisation
-humaine sur la version concernée dans le dossier.
+Le bandeau affiche le brut encaissé dans la devise sélectionnée, les prestations
+restant à livrer, les actions à traiter et les prestations réalisées avec preuve
+qualifiée. Ces libellés précisent les mesures disponibles pour les engagements,
+décisions et livraisons de la maquette. Les lectures de plus de cinq minutes
+portent une mention de fraîcheur. Un compteur connu à zéro garde sa valeur.
+Les montants par devise, les tendances, les échéances, les dossiers exclus,
+les synthèses et l’activité se consultent dans le panneau des indicateurs.
+
+Le panneau **Indicateurs du fonds** regroupe quatre cartes sur deux colonnes
+et passe à une colonne lorsque sa largeur utile atteint 40 rem. Le brut et le net
+partagent un sélecteur de devise. La méthode de calcul donne accès aux frais,
+aux remboursements, aux litiges et aux séries. Le compteur de commandites porte
+sur les dossiers payés, toutes devises confondues. Le compteur de publications
+porte sur les fiches actives par commandite, cible et canal. Sa source ne fournit
+aucun historique de comparaison. Le lien Turbines ouvre le moteur de publications.
+
+La progression des prestations rapporte les réalisations avec preuve à la somme
+de ces réalisations et des prestations encore ouvertes. La barre apparaît si
+cette somme est positive. Les onglets **Indicateurs**, **Opérations** et **Activité** partagent
+le même tiroir. Les flèches parcourent les onglets, Début et Fin sélectionnent
+les extrémités. Le raccourci d’activité sur la carte ouvre directement le journal.
+
+**Actualiser l’onglet** relit les deux sources des indicateurs, la synthèse des
+opérations ou le journal, selon la sélection. Changer d’onglet réutilise les
+lectures en mémoire. Le pied donne accès à la date, à la couverture, à l’état et à
+la reprise de chaque source. Pour la synthèse, la date de réception dans le navigateur
+et l’horodatage du registre renvoyé par l’API sont affichés séparément. Les autres
+blocs fournissent leur date d’observation. Une erreur de lecture transitoire marque les valeurs
+conservées comme périmées. Un refus d’accès retire les données concernées.
+
+Les cartes d’opérations affichent la répartition lorsque la somme des trois
+statuts correspond au total positif renvoyé pour la revue ou les fiches actives.
+La Console de décision et les turbines restent les destinations des interventions.
+Les six compteurs du journal suivent la journée civile de Toronto. La chronologie
+affiche les huit derniers événements disponibles, y compris les jours précédents.
+Une demande d’informations mise en file témoigne de sa préparation. Seule une
+source de remise pourrait confirmer sa livraison. Un compteur inconnu reste
+indisponible. Le message de journée vide exige six zéros et une couverture complète.
+Les accents de la palette P01 concernent le thème Nuit.
+
+La supervision technique ouvre les diagnostics de parcours, les contrôles des
+services et les événements Stripe. Les liens des registres ouvrent directement
+le diagnostic correspondant. Les décisions humaines restent dans leurs espaces
+autorisés.
 
 **À traiter** conserve l'ensemble des interventions. Ses liens de revue de
 commandite et de reprise de courriel ouvrent la décision exacte dans le pilotage,

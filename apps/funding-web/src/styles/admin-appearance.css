@@ -209,3 +209,16 @@ html[data-og7-pilot-density='compact'] openg7-admin-pilotage-page {
   --pilot-preview-height: 10rem;
   --pilot-queue-height: 4.5rem;
 }
+
+/* P01 instrument palette. Other appearances inherit their administrative tokens. */
+html[data-og7-pilot-theme='night'] openg7-admin-drawer.fund-report {
+  --og7-fund-report-success: #5edda6;
+  --og7-fund-report-danger: #f28d92;
+  --og7-admin-bg: #081c2d;
+  --og7-admin-panel: #102c40;
+  --og7-admin-border: #326579;
+  --og7-admin-gold: #eac47a;
+  --og7-admin-accent: #68d8e3;
+  --og7-admin-muted: #a4bdce;
+  --og7-admin-text: #fff;
+}

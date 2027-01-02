@@ -631,3 +631,28 @@ main:focus {
     --admin-guidance-max-height: min(36rem, 45dvh, calc(100dvh - 1.5rem));
   }
 }
+
+:host(.overview-layout) main {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+@media (min-width: 861px) and (min-height: 36rem) {
+  :host(.overview-layout) .layout {
+    height: 100dvh;
+    min-height: 0;
+  }
+  :host(.overview-layout) .workspace {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  :host(.overview-layout) main {
+    flex: 1;
+    min-height: 0;
+  }
+  :host(.overview-layout) openg7-admin-nav {
+    overflow: auto;
+    min-height: 0;
+  }
+}
