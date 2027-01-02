@@ -394,8 +394,18 @@ export function registerPublicationWorkshopTests(context: Context): void {
       await expect(
         view.locator('[data-og7="workshop-technical-details"]')
       ).not.toHaveAttribute('open');
-      await view.locator('[data-og7="workshop-preview"]').click();
+      await next.locator('[data-og7="workshop-preview"]').press('Enter');
+      await expect(
+        view.locator('[data-og7="workshop-preview-content"]')
+      ).toBeFocused();
       await expect(next).toHaveAttribute('data-state', 'adopt');
+      await expect(
+        view.locator('[data-og7="workshop-adopt"]')
+      ).toHaveAccessibleName(
+        locale === 'en'
+          ? 'Adopt the proposal for all included destinations'
+          : 'Adopter la proposition pour toutes les destinations concernées'
+      );
       await expect(view.locator('[data-og7="workshop-variant"]')).toHaveCount(
         1
       );
@@ -466,6 +476,54 @@ export function registerPublicationWorkshopTests(context: Context): void {
       expect(writes).toEqual([]);
     });
   }
+  test('publication workshop links each missing item to its dossier section', async ({
+    page
+  }) => {
+    const { state, writes } = await fixtures(page, context);
+    const missing = [
+      'organization',
+      'contact_email',
+      'public_name',
+      'public_presentation',
+      'other_requirement'
+    ];
+    const current = state.value.proposal!;
+    state.value = {
+      ...state.value,
+      proposal: {
+        ...current,
+        editorialPreparation: {
+          ...current.editorialPreparation,
+          common: {
+            ...current.editorialPreparation.common,
+            missingInformation: missing
+          }
+        }
+      }
+    };
+    await page.goto(operationsPath());
+    const next = workshop(page).locator('[data-og7="workshop-next-action"]');
+    const links = next.locator('[data-og7="workshop-missing-link"]');
+    await expect(links).toHaveCount(missing.length);
+    for (const code of missing.slice(0, 3)) {
+      await expect(next.locator(`[data-og7-id="${code}"]`)).toHaveAttribute(
+        'href',
+        `/admin/fundraiser/sponsors?sponsorshipId=${id}&tab=identity#dossier-identity`
+      );
+    }
+    await expect(links.last()).toHaveAttribute(
+      'href',
+      operationsPath() + '&publicationPanel=controls#dossier-preparation'
+    );
+    await links.nth(3).press('Enter');
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('sponsorshipId') === id &&
+        url.hash === '#dossier-website-settings'
+    );
+    await expect(page.locator('#dossier-website-settings')).toBeVisible();
+    expect(writes).toEqual([]);
+  });
   test('publication workshop follows server capabilities and opens preparation controls without an approval', async ({
     page
   }) => {

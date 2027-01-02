@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface SponsorToolTestContext {
@@ -28,13 +29,7 @@ async function openDossierAssistance(
   const sponsorshipId = new URL(origin, page.url()).searchParams.get(
     'sponsorshipId'
   );
-  const tools = page.locator('[data-og7="dossier-global-tools"]');
-  if (
-    (await tools.isVisible()) &&
-    (await tools.getAttribute('open')) === null
-  ) {
-    await tools.locator(':scope > summary').click();
-  }
+  await openDossierActions(page);
   await assistance(page).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(
@@ -82,6 +77,16 @@ export function registerSponsorToolTests({
         page.locator('[data-og7="dossier-tool-panel"]:visible')
       ).toHaveCount(0);
       await expect(toggle(page, 'help')).toHaveCount(0);
+      const menuToggle = page.locator('[data-og7="dossier-actions-toggle"]');
+      await expect(menuToggle).toHaveAccessibleName(
+        language === 'en' ? 'Dossier actions' : 'Actions du dossier'
+      );
+      await expect(assistance(page)).toBeHidden();
+      await menuToggle.press('Enter');
+      await expect(assistance(page)).toBeVisible();
+      await assistance(page).press('Escape');
+      await expect(menuToggle).toBeFocused();
+      await expect(assistance(page)).toBeHidden();
       await openDossierAssistance(page, path('identity'));
       await returnToDossier(page, path('identity'));
 
@@ -199,6 +204,7 @@ export function registerSponsorToolTests({
     const { calls } = await fixtures(page, 'owner');
     await page.setViewportSize({ width: 1536, height: 900 });
     await page.goto(path());
+    await openDossierActions(page);
     await toggle(page, 'moderation').click();
     await expect(panel(page, 'moderation')).toBeVisible();
     await page
@@ -218,6 +224,7 @@ export function registerSponsorToolTests({
       .locator('[data-og7="sponsors-list"]')
       .getByRole('searchbox')
       .fill('');
+    await openDossierActions(page);
     await expect(
       page.getByRole('button', { name: 'Dossier suivant', exact: true })
     ).toBeEnabled();
@@ -282,6 +289,7 @@ export function registerSponsorToolTests({
         await route.fallback();
       });
       await page.goto(path());
+      await openDossierActions(page);
       await toggle(page, 'moderation').click();
       const actions = page.locator('[data-og7="moderation-actions"]');
       await expect(actions.getByRole('combobox')).toHaveValue('N1');
@@ -305,6 +313,7 @@ export function registerSponsorToolTests({
         'aria-expanded',
         'false'
       );
+      await openDossierActions(page);
       await toggle(page, 'moderation').click();
       await expect(actions.getByRole('combobox')).toHaveValue(
         replaceSession ? 'N1' : 'N4'
@@ -333,6 +342,7 @@ export function registerSponsorToolTests({
       }
     );
     await page.goto(path('identity'));
+    await openDossierActions(page);
     await toggle(page, 'access').click();
     const access = panel(page, 'access');
     await expect(
@@ -370,6 +380,7 @@ export function registerSponsorToolTests({
     const { calls } = await fixtures(page, 'owner');
     await page.goto(path('identity'));
     await expect(page.locator('[data-og7="dossier-identity"]')).toBeVisible();
+    await openDossierActions(page);
     await expect(page.locator('[data-og7="dossier-refresh"]')).toBeEnabled();
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
@@ -414,6 +425,7 @@ export function registerSponsorToolTests({
       }
     );
     await page.goto(path('identity'));
+    await openDossierActions(page);
     await toggle(page, 'access').click();
     const access = page.locator('[data-og7="admin-followup-access"]');
     await access.getByRole('button').click();
@@ -430,6 +442,7 @@ export function registerSponsorToolTests({
       .locator('[data-og7="dossier-tabs"]')
       .getByRole('button', { name: 'Finances', exact: true })
       .click();
+    await openDossierActions(page);
     await toggle(page, 'access').click();
     await expect(access).toContainText('Le lien n’a pas pu être mis en file');
     await access.getByRole('button').click();
@@ -446,6 +459,7 @@ export function registerSponsorToolTests({
   }) => {
     const { calls } = await fixtures(page, 'owner');
     await page.goto(path('identity'));
+    await openDossierActions(page);
     await toggle(page, 'access').click();
     const access = page.locator('[data-og7="admin-followup-access"]');
     await expect(access.getByRole('button')).toBeFocused();

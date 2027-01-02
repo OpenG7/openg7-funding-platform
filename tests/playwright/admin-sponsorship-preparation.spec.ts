@@ -8,7 +8,10 @@ import type {
   SponsorshipCommitmentRecord
 } from '@openg7/funding-core';
 
-import { openPublicationSection } from './support/sponsorship-dossier.js';
+import {
+  openDossierActions,
+  openPublicationSection
+} from './support/sponsorship-dossier.js';
 import { expect, sampledFrames, test } from './support/test.js';
 import {
   engineRoomFixture,
@@ -915,6 +918,7 @@ test('changing the current dossier only reads data and discards the previous dos
   await openPublicationSection(page, 'controls');
   await expect.poll(() => f.receiptReads).toContain(firstId);
   await page.locator('[data-og7="publication-return"]').first().click();
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Dossier suivant', exact: true })
     .click();

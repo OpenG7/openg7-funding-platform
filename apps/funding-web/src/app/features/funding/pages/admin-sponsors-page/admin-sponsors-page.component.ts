@@ -235,12 +235,28 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
     this.listController.openAdjacentDossier(direction);
   }
 
+  private readonly actionMenu =
+    viewChild<ElementRef<HTMLDetailsElement>>('actionMenu');
+
+  closeActionsMenu(
+    event: Event,
+    menu: HTMLDetailsElement,
+    toggle: HTMLElement
+  ): void {
+    if (!menu.open || (event.target as HTMLElement).closest('dialog')) return;
+    event.stopPropagation();
+    menu.open = false;
+    toggle.focus();
+  }
+
   openFollowupAccess(): void {
     this.openDossierTool('access', false);
   }
 
   openHistoryInterventions(): void {
-    if (!this.dossierToolBusy()) void this.sponsorInterventions()?.open();
+    if (this.dossierToolBusy()) return;
+    this.openActionsMenu();
+    void this.sponsorInterventions()?.open();
   }
 
   openPublicationTerms(fragment = 'dossier-agreement', focus = true): void {
@@ -390,8 +406,15 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
   }
 
   openIdentityEditor(): void {
-    if (this.dossierToolBusy()) return;
+    if (this.dossierToolBusy() || !this.canManage() || this.actionsDisabled())
+      return;
+    this.openActionsMenu();
     this.sponsorEdit()?.open();
+  }
+
+  private openActionsMenu(): void {
+    const menu = this.actionMenu()?.nativeElement;
+    if (menu) menu.open = true;
   }
 
   private revealDossierControl(target: HTMLElement | null | undefined): void {
@@ -419,14 +442,28 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
   }
 
   openOverviewDestination(destination: OverviewDestination): void {
+    const sponsorshipId = this.selectedSponsorshipId();
+    const fragment = 'dossier-' + (destination.section ?? destination.tab);
+    if (
+      sponsorshipId &&
+      this.activeTab() === destination.tab &&
+      this.routeFragment() === fragment
+    ) {
+      this.pendingSection.set({
+        sponsorshipId,
+        tab: destination.tab,
+        fragment
+      });
+      return;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        sponsorshipId: this.selectedSponsorshipId(),
+        sponsorshipId,
         tab: destination.tab
       },
       queryParamsHandling: 'merge',
-      fragment: 'dossier-' + (destination.section ?? destination.tab)
+      fragment
     });
   }
 
@@ -978,6 +1015,10 @@ class AdminSponsorsWorkspaceComponent implements OnInit {
       const selectedId = this.selectedSponsorshipId();
       const tab = this.activeTab();
       const resetTools = selectedId !== toolSelection;
+      if (resetTools || tab !== toolTab) {
+        const menu = this.actionMenu()?.nativeElement;
+        if (menu) menu.open = false;
+      }
       if (resetTools) {
         this.visitedDossierTools.set(new Set());
         this.publicationTermsOpen.set(false);

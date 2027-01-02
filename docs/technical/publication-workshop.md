@@ -87,8 +87,11 @@ La simulation guidée conserve sa composition existante.
 La prochaine intervention est une priorité de présentation issue des capacités
 serveur : attente, relecture après erreur, génération disponible, aperçu, adoption,
 contrôles ou examen du brouillon sélectionné. Elle n’invente aucune admissibilité.
-L’adoption concerne toujours la proposition entière, même lorsqu’une seule variante
-est affichée; sa confirmation et sa portée restent inchangées. Les détails de
+Les renseignements manquants figurent dans la prochaine intervention avec un lien
+vers la rubrique du dossier qui les traite. Un motif inconnu renvoie aux contrôles
+de préparation du même dossier. Le bouton d’aperçu amène le focus au contenu de
+la destination sélectionnée. Le bouton d’adoption précise que la confirmation
+porte sur toutes les destinations concernées. Les détails de
 mission, le contenu commun, les rappels de portée et la comparaison source sont
 repliés, tandis que simulation, obsolescence,
 informations manquantes et absence d’autorisation de publication restent visibles.

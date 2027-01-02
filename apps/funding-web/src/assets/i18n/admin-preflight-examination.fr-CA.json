@@ -221,7 +221,7 @@
     "prerequisites": "Voir les prérequis manquants ({{count}})",
     "checks": "Consulter les vérifications",
     "completeDossier": "Compléter le dossier",
-    "profileSubmissionHelp": "Pour retrouver le formulaire privé du commanditaire, ouvrez « Accès au suivi » dans la barre du dossier. Enregistrer le formulaire pour plus tard ou corriger les coordonnées dans l’administration ne remplace pas « Soumettre mes informations à l’équipe ».",
+    "profileSubmissionHelp": "Pour retrouver le formulaire privé du commanditaire, ouvrez « Actions du dossier », puis « Accès privé du commanditaire ». Enregistrer le formulaire pour plus tard ou corriger les coordonnées dans l’administration ne remplace pas « Soumettre mes informations à l’équipe ».",
     "preparePublication": "Préparer le brouillon social",
     "startNew": "Démarrer une nouvelle session",
     "localCopy": "Consulter mes saisies non enregistrées"

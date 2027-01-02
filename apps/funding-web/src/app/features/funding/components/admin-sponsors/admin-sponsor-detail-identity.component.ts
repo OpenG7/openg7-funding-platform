@@ -10,6 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { AdminSponsorshipRecord } from '@openg7/funding-core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { AdminAutomaticPreparationDirective } from '../admin-automatic/admin-automatic-preparation.directive.js';
 import {
   AdminIconComponent,
   type AdminIconName
@@ -17,6 +18,7 @@ import {
 
 type IdentityFacts = Pick<
   AdminSponsorshipRecord,
+  | 'id'
   | 'sponsor_company_name'
   | 'sponsor_contact_name'
   | 'sponsor_contact_email'
@@ -43,7 +45,11 @@ const identityText = (value: string | null | undefined): string | null =>
 @Component({
   selector: 'openg7-admin-sponsor-detail-identity',
   standalone: true,
-  imports: [TranslatePipe, AdminIconComponent],
+  imports: [
+    TranslatePipe,
+    AdminIconComponent,
+    AdminAutomaticPreparationDirective
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './admin-sponsor-detail-identity.component.html',
   styleUrls: [

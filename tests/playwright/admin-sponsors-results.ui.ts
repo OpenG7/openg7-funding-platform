@@ -2,6 +2,7 @@ import type { AdminSponsorshipRecord } from '@openg7/funding-core';
 import type { Locator, Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface SponsorResultsTestContext {
@@ -148,6 +149,7 @@ export function registerSponsorResultsTests({
             list.getByRole('searchbox', { includeHidden: true })
           ).toHaveValue('');
         }
+        await openDossierActions(page);
         const back = page.locator('[data-og7="dossier-back"]');
         await back.focus();
         await back.press('Enter');

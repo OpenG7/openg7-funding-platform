@@ -28,7 +28,10 @@ import { acceptDisplayedSponsorshipOffer } from './support/acceptance-offer.js';
 import { setAcceptanceSponsorshipAmount } from './support/acceptance-sponsorship-amount.js';
 import { confirmAcceptanceMediaUsage } from './support/acceptance-media-usage.js';
 import { approveAcceptanceMedia } from './support/acceptance-media-review.js';
-import { openPublicationReview } from './support/sponsorship-dossier.js';
+import {
+  openDossierActions,
+  openPublicationReview
+} from './support/sponsorship-dossier.js';
 
 const requestUrl = '/api/admin/sponsorships/request-information';
 const detailsUrl = '/api/admin/sponsorships/details';
@@ -153,6 +156,7 @@ test('incomplete paid dossier: confirmed contact correction, stale request refus
   };
   const correct = async (page: Page, email: string) => {
     await page.goto('/admin/fundraiser/sponsors?sponsorshipId=' + id);
+    await openDossierActions(page);
     await page.locator('[data-og7="edit-dossier"]').click();
     const form = page.locator('[data-og7="edit-dossier-form"]');
     await form.locator('[name="companyName"]').fill(name);

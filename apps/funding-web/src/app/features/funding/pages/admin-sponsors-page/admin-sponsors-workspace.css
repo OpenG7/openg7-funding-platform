@@ -40,27 +40,60 @@
   scrollbar-width: thin;
   @apply tw:rounded-admin-card;
 }
-.dossier-toolbar,
-.dossier-neighbours {
-  @apply tw:flex tw:items-center tw:justify-between tw:gap-3;
+.dossier-action-bar {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.65rem var(--admin-card-padding);
+  border-bottom: 1px solid var(--admin-border);
+}
+.dossier-global-tools {
+  min-width: 0;
+  max-width: 100%;
 }
 .dossier-global-tools > summary {
-  min-height: 2.5rem;
-  padding: 0.35rem var(--admin-card-padding);
-  color: var(--admin-accent);
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-control);
   cursor: pointer;
-  font-size: 0.8rem;
-  font-weight: var(--admin-label-weight);
-  border-bottom: 1px solid var(--admin-border);
+  font-weight: var(--admin-control-weight);
 }
 .dossier-global-tools > summary:focus-visible {
   outline: 3px solid var(--admin-focus);
-  outline-offset: -3px;
+  outline-offset: 2px;
 }
 .dossier-toolbar {
+  display: flex;
   flex-wrap: wrap;
-  padding: 0.35rem var(--admin-card-padding);
-  border-bottom: 1px solid var(--admin-border);
+  align-items: start;
+  gap: 1rem;
+  padding: 0.85rem;
+  margin-top: 0.35rem;
+  background: var(--admin-subtle);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-control);
+}
+.action-group {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.action-group strong {
+  font-size: var(--admin-caption-size);
+  color: var(--admin-muted);
+}
+.action-group openg7-admin-sponsor-edit {
+  padding: 0;
+}
+.dossier-neighbours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 .dossier-toolbar button {
   @apply tw:inline-flex tw:items-center tw:justify-center;
@@ -194,19 +227,7 @@
     @apply tw:rounded-admin-card;
   }
   .dossier-toolbar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: 0.25rem;
-    padding-inline: 0.85rem;
-  }
-  .dossier-toolbar > * {
-    min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .dossier-toolbar > openg7-admin-sponsor-edit {
-    padding: 0;
+    flex-direction: column;
   }
   .dossier-neighbours span {
     @apply tw:hidden;

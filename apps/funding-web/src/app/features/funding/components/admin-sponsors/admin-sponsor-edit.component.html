@@ -2,7 +2,9 @@
   type="button"
   class="admin-button"
   [disabled]="disabled() || busy() || readonlyAccess()"
-  [openg7AutomaticPrepare]="opened() ? '' : 'sponsor.identity.edit'"
+  [openg7AutomaticPrepare]="
+    registerPreparation() && !opened() ? 'sponsor.identity.edit' : ''
+  "
   [automaticFor]="sponsorship().id"
   (automaticPrepare)="open()"
   (click)="open()"

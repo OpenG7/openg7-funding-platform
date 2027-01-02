@@ -5,6 +5,7 @@ import type {
   AdminSponsorshipsResponse
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { openFollowupPanel } from './support/acceptance-followup-presentation.js';
 import { SPONSORSHIP_FIXTURES } from './fixtures/e2e-fixtures.mjs';
 import {
@@ -103,7 +104,8 @@ test('persistent drafts, public recovery and confirmed admin resend use the real
   }
   await signInAsAdmin(page);
   await openFixtureSponsorship(page, fixture.companyName);
-  await page.getByText('Accès au suivi', { exact: true }).click();
+  await openDossierActions(page);
+  await page.getByText('Accès privé du commanditaire', { exact: true }).click();
   const panel = page.locator('[data-og7="admin-followup-access"]');
   await panel.getByRole('button').click();
   await expect(page.getByRole('dialog')).toContainText(fixture.paymentEmail);

@@ -3,14 +3,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
-  untracked
+  untracked,
+  viewChild
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type {
@@ -31,6 +35,13 @@ import { FundingAdminService } from '../../services/funding-admin.service.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 import { AdminConfirmationService } from '../../services/admin-confirmation.service.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
+
+import {
+  publicationBlockerNavigation,
+  publicationDeskPath,
+  publicationWorkshopParams,
+  type PublicationBlockerNavigation
+} from './publication-monitor-navigation.js';
 
 /** Dossier organism: private proposals and adoption into Funding's existing drafts. */
 @Component({
@@ -114,6 +125,17 @@ export class AdminPublicationWorkshopComponent {
   readonly error = signal('');
   readonly notice = signal('');
   readonly previewOpen = signal(false);
+  private readonly injector = inject(Injector);
+  private readonly previewContent =
+    viewChild<ElementRef<HTMLElement>>('previewContent');
+  readonly controlsLink = computed<PublicationBlockerNavigation>(() => ({
+    path: publicationDeskPath,
+    queryParams: {
+      ...publicationWorkshopParams(this.dossier().contributionId),
+      publicationPanel: 'controls'
+    },
+    fragment: 'dossier-preparation'
+  }));
   readonly selectedProposalId = signal<string | null>(null);
   readonly selectedObligationId = signal<string | null>(null);
   readonly proposal = computed(() => {
@@ -214,9 +236,9 @@ export class AdminPublicationWorkshopComponent {
       return this.canPrepare() ? 'prepare' : 'inspect';
     if (proposal.adoptedAt && this.selectedVariant())
       return this.readOnly() ? 'readDraft' : 'examine';
-    if (this.readOnly()) return this.previewOpen() ? 'inspect' : 'preview';
     if (proposal.editorialPreparation.common.missingInformation.length)
       return 'controls';
+    if (this.readOnly()) return this.previewOpen() ? 'inspect' : 'preview';
     if (proposal.adoptedAt) return 'controls';
     if (!this.previewOpen()) return 'preview';
     return this.canAdopt() ? 'adopt' : 'controls';
@@ -296,6 +318,40 @@ export class AdminPublicationWorkshopComponent {
           timeStyle: 'short'
         }).format(parsed)
       : '—';
+  }
+
+  togglePreview(): void {
+    this.previewOpen.update((open) => !open);
+    if (this.previewOpen())
+      afterNextRender(() => this.previewContent()?.nativeElement.focus(), {
+        injector: this.injector
+      });
+  }
+
+  missingLink(code: string): PublicationBlockerNavigation {
+    switch (code) {
+      case 'organization':
+      case 'organization_name':
+      case 'company_name':
+      case 'contact_email':
+      case 'public_name':
+      case 'public_presentation':
+      case 'media_destination_authorization':
+        return publicationBlockerNavigation(
+          this.dossier().contributionId,
+          code,
+          null
+        );
+      case 'public_name_consent':
+      case 'public_consent':
+        if (this.consentService())
+          return publicationBlockerNavigation(
+            this.dossier().contributionId,
+            code,
+            this.consentService()
+          );
+    }
+    return this.controlsLink();
   }
 
   selectProposal(proposal: WorkshopProposal): void {

@@ -22,7 +22,11 @@ le [Guide administratif](admin-guide-blueprint.md) et Campagnes. L’**aide pas 
 inventoriée ici est un volet `<details>` sur la page **Assistant et aide** ; elle
 est distincte de la carte du Guide administratif et du dialogue « Guide pas à pas ».
 
-La barre du dossier propose une seule entrée **Assistant et aide** vers
+La barre présente la prochaine action accessible selon la progression du dossier.
+Le menu **Actions du dossier** regroupe les commandes secondaires. **Suivi et
+interventions** ouvre le journal interne. **Accès privé du commanditaire**
+permet au propriétaire de gérer le lien du commanditaire. **Détails du dossier**
+se déplie dans l’en-tête. Le menu propose **Assistant et aide** vers
 `/admin/fundraiser/assistant?sponsorshipId=<uuid>`, avec le retour au dossier
 d’origine. L’Assistant occupe les deux tiers gauches et l’aide le tiers droit ;
 ils sont empilés sous 1 100 px. Le guide quitte les outils locaux du dossier,

@@ -158,26 +158,190 @@
                 ? progress()?.website
                 : undefined
             "
-          >
-            @if (canManage()) {
+          />
+          @let priority = selectedSponsorOverview().priority;
+          <div class="dossier-action-bar">
+            @if (priority.destination; as destination) {
               <button
-                headerActions
                 type="button"
-                class="admin-button"
-                data-og7="dossier-tool-toggle"
-                data-og7-id="moderation"
-                [openg7AutomaticPrepare]="'sponsor.tool.moderation.open'"
-                [automaticFor]="selected.id"
-                (automaticPrepare)="openDossierTool('moderation', false)"
-                [attr.aria-expanded]="dossierTool() === 'moderation'"
-                aria-controls="dossier-tool-panel"
-                [disabled]="dossierToolBusy()"
-                (click)="openDossierTool('moderation')"
+                class="admin-button admin-button--primary"
+                [attr.data-og7]="
+                  activeTab() === 'overview'
+                    ? 'overview-priority-action'
+                    : 'dossier-priority-action'
+                "
+                [disabled]="actionsDisabled() || dossierToolBusy()"
+                (click)="openOverviewDestination(destination)"
               >
-                {{ 'admin.sponsorsCleanup.moderation' | translate }}
+                {{
+                  (progress()?.next?.reason === 'identity_missing'
+                    ? 'admin.sponsorsCleanup.menu.completeIdentity'
+                    : priority.actionKey!
+                  ) | translate
+                }}
               </button>
             }
-          </openg7-admin-sponsor-detail-header>
+            <details
+              class="dossier-global-tools"
+              data-og7="dossier-global-tools"
+              #actionMenu
+              (keydown.escape)="
+                closeActionsMenu($event, actionMenu, menuToggle)
+              "
+            >
+              <summary #menuToggle data-og7="dossier-actions-toggle">
+                {{ 'admin.sponsorsCleanup.menu.title' | translate }}
+              </summary>
+              <nav
+                class="dossier-toolbar"
+                [attr.aria-label]="
+                  'admin.dossier.workspace.navigation' | translate
+                "
+              >
+                <div
+                  class="action-group"
+                  role="group"
+                  aria-labelledby="dossier-menu-edit"
+                >
+                  <strong id="dossier-menu-edit">{{
+                    'admin.sponsorsCleanup.menu.edit' | translate
+                  }}</strong>
+                  <openg7-admin-sponsor-edit
+                    #sponsorEdit
+                    [sponsorship]="selected"
+                    [registerPreparation]="activeTab() !== 'identity'"
+                    [disabled]="actionsDisabled()"
+                    (saved)="listController.reloadAfterMutation()"
+                    (conflicted)="versionConflict.set(true)"
+                  />
+                  <button
+                    type="button"
+                    data-og7="dossier-note"
+                    (click)="openReviewNote()"
+                  >
+                    {{ 'admin.legacy.note_interne' | translate }}
+                  </button>
+                </div>
+                <div
+                  class="action-group"
+                  role="group"
+                  aria-labelledby="dossier-menu-consult"
+                >
+                  <strong id="dossier-menu-consult">{{
+                    'admin.sponsorsCleanup.menu.consult' | translate
+                  }}</strong>
+                  <openg7-admin-sponsorship-interventions
+                    [contributionId]="selected.id"
+                    [refreshKey]="assistantRefresh()"
+                    [canManage]="canManage()"
+                    [canResendAccess]="canUseOwnerActions()"
+                    [disabled]="actionsDisabled()"
+                    (accessRequested)="openFollowupAccess()"
+                    (saved)="listController.reloadAfterMutation()"
+                  />
+                  <a
+                    class="admin-button"
+                    data-og7="dossier-assistant"
+                    [routerLink]="
+                      dossierToolBusy() ? null : '/admin/fundraiser/assistant'
+                    "
+                    [attr.aria-disabled]="dossierToolBusy() ? 'true' : null"
+                    [queryParams]="assistantQueryParams()"
+                    [info]="assistantNavigation()"
+                    >{{ 'admin.dossierAssistance.assistant' | translate }}</a
+                  >
+                  @if (canUseOwnerActions()) {
+                    <button
+                      type="button"
+                      data-og7="dossier-tool-toggle"
+                      data-og7-id="access"
+                      [openg7AutomaticPrepare]="'sponsor.tool.access.open'"
+                      [automaticFor]="selected.id"
+                      (automaticPrepare)="openDossierTool('access', false)"
+                      [attr.aria-expanded]="dossierTool() === 'access'"
+                      aria-controls="dossier-tool-panel"
+                      [disabled]="dossierToolBusy()"
+                      (click)="openDossierTool('access')"
+                    >
+                      {{ 'admin.sponsorsCleanup.menu.access' | translate }}
+                    </button>
+                  }
+                  @if (canManage()) {
+                    <button
+                      type="button"
+                      class="admin-button"
+                      data-og7="dossier-tool-toggle"
+                      data-og7-id="moderation"
+                      [openg7AutomaticPrepare]="'sponsor.tool.moderation.open'"
+                      [automaticFor]="selected.id"
+                      (automaticPrepare)="openDossierTool('moderation', false)"
+                      [attr.aria-expanded]="dossierTool() === 'moderation'"
+                      aria-controls="dossier-tool-panel"
+                      [disabled]="dossierToolBusy()"
+                      (click)="openDossierTool('moderation')"
+                    >
+                      {{ 'admin.sponsorsCleanup.moderation' | translate }}
+                    </button>
+                  }
+                </div>
+                <div
+                  class="action-group"
+                  role="group"
+                  aria-labelledby="dossier-menu-navigate"
+                >
+                  <strong id="dossier-menu-navigate">{{
+                    'admin.sponsorsCleanup.menu.navigate' | translate
+                  }}</strong>
+                  <button
+                    type="button"
+                    class="workspace-back"
+                    data-og7="dossier-back"
+                    (click)="closeDetails()"
+                  >
+                    <span aria-hidden="true">←</span>
+                    {{ 'admin.dossier.workspace.back' | translate }}
+                  </button>
+                  <div class="dossier-neighbours">
+                    <button
+                      type="button"
+                      data-og7="dossier-refresh"
+                      [disabled]="
+                        state() === 'loading' || actionState() !== null
+                      "
+                      (click)="loadSponsorships(true)"
+                      [attr.aria-label]="'admin.dossier.refresh' | translate"
+                      [title]="'admin.dossier.refresh' | translate"
+                    >
+                      <openg7-admin-icon name="refresh" />
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="!adjacentDossier(-1)"
+                      (click)="openAdjacentDossier(-1)"
+                      [attr.aria-label]="
+                        'admin.dossier.workspace.previous' | translate
+                      "
+                    >
+                      ←
+                    </button>
+                    <span>{{
+                      'admin.dossier.workspace.dossier' | translate
+                    }}</span>
+                    <button
+                      type="button"
+                      [disabled]="!adjacentDossier(1)"
+                      (click)="openAdjacentDossier(1)"
+                      [attr.aria-label]="
+                        'admin.dossier.workspace.next' | translate
+                      "
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+              </nav>
+            </details>
+          </div>
           @if (selectedDossierAuthorizationNotice(); as authorization) {
             <section
               class="dossier-authorization-notice"
@@ -281,112 +445,6 @@
               </div>
             </section>
           }
-          <details
-            class="dossier-global-tools"
-            data-og7="dossier-global-tools"
-            [open]="activeTab() !== 'media'"
-          >
-            <summary [hidden]="activeTab() !== 'media'">
-              {{ 'admin.dossier.workspace.tools' | translate }}
-            </summary>
-            <nav
-              class="dossier-toolbar"
-              [attr.aria-label]="
-                'admin.dossier.workspace.navigation' | translate
-              "
-            >
-              <button
-                type="button"
-                class="workspace-back"
-                data-og7="dossier-back"
-                (click)="closeDetails()"
-              >
-                <span aria-hidden="true">←</span>
-                {{ 'admin.dossier.workspace.back' | translate }}
-              </button>
-              <button
-                type="button"
-                data-og7="dossier-note"
-                (click)="openReviewNote()"
-              >
-                {{ 'admin.legacy.note_interne' | translate }}
-              </button>
-              <openg7-admin-sponsorship-interventions
-                [contributionId]="selected.id"
-                [refreshKey]="assistantRefresh()"
-                [canManage]="canManage()"
-                [canResendAccess]="canUseOwnerActions()"
-                [disabled]="actionsDisabled()"
-                (accessRequested)="openFollowupAccess()"
-                (saved)="listController.reloadAfterMutation()"
-              />
-              <a
-                class="admin-button"
-                data-og7="dossier-assistant"
-                [routerLink]="
-                  dossierToolBusy() ? null : '/admin/fundraiser/assistant'
-                "
-                [attr.aria-disabled]="dossierToolBusy() ? 'true' : null"
-                [queryParams]="assistantQueryParams()"
-                [info]="assistantNavigation()"
-                >{{ 'admin.dossierAssistance.assistant' | translate }}</a
-              >
-              <openg7-admin-sponsor-edit
-                #sponsorEdit
-                [sponsorship]="selected"
-                [disabled]="actionsDisabled()"
-                (saved)="listController.reloadAfterMutation()"
-                (conflicted)="versionConflict.set(true)"
-              />
-              @if (canUseOwnerActions()) {
-                <button
-                  type="button"
-                  data-og7="dossier-tool-toggle"
-                  data-og7-id="access"
-                  [openg7AutomaticPrepare]="'sponsor.tool.access.open'"
-                  [automaticFor]="selected.id"
-                  (automaticPrepare)="openDossierTool('access', false)"
-                  [attr.aria-expanded]="dossierTool() === 'access'"
-                  aria-controls="dossier-tool-panel"
-                  [disabled]="dossierToolBusy()"
-                  (click)="openDossierTool('access')"
-                >
-                  {{ 'admin.sponsorsCleanup.access' | translate }}
-                </button>
-              }
-              <div class="dossier-neighbours">
-                <button
-                  type="button"
-                  data-og7="dossier-refresh"
-                  [disabled]="state() === 'loading' || actionState() !== null"
-                  (click)="loadSponsorships(true)"
-                  [attr.aria-label]="'admin.dossier.refresh' | translate"
-                  [title]="'admin.dossier.refresh' | translate"
-                >
-                  <openg7-admin-icon name="refresh" />
-                </button>
-                <button
-                  type="button"
-                  [disabled]="!adjacentDossier(-1)"
-                  (click)="openAdjacentDossier(-1)"
-                  [attr.aria-label]="
-                    'admin.dossier.workspace.previous' | translate
-                  "
-                >
-                  ←
-                </button>
-                <span>{{ 'admin.dossier.workspace.dossier' | translate }}</span>
-                <button
-                  type="button"
-                  [disabled]="!adjacentDossier(1)"
-                  (click)="openAdjacentDossier(1)"
-                  [attr.aria-label]="'admin.dossier.workspace.next' | translate"
-                >
-                  →
-                </button>
-              </div>
-            </nav>
-          </details>
 
           @if (selectedSponsorNote(); as note) {
             <openg7-admin-sponsor-note
@@ -632,6 +690,18 @@
               </ng-template>
               @if (activeTab() === 'publication' || publicationTermsVisited()) {
                 <ng-template #publicationDecision>
+                  @if (canManage()) {
+                    <button
+                      type="button"
+                      class="admin-button"
+                      [disabled]="dossierToolBusy()"
+                      (click)="openDossierTool('moderation', false)"
+                      aria-controls="dossier-tool-panel"
+                      data-og7="dossier-editorial-moderation"
+                    >
+                      {{ 'admin.sponsorsCleanup.moderation' | translate }}
+                    </button>
+                  }
                   <openg7-admin-sponsor-publication-decision
                     [sponsorship]="selected"
                     [canReview]="canManage()"
