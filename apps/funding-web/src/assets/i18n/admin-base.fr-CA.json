@@ -1044,7 +1044,7 @@
       "title": "Modifier le dossier",
       "history": "Coordonnées du dossier corrigées",
       "actor": "Acteur : {{actor}}",
-      "help": "Corrigez les coordonnées de ce dossier. Le nom de l’entreprise est obligatoire pour enregistrer ; le courriel du contact est aussi nécessaire pour compléter l’étape Identité. Cette correction ne remplace pas la transmission du formulaire par le commanditaire. Les modifications sont consignées dans l’historique administratif.",
+      "help": "Le nom de l’entreprise est obligatoire pour enregistrer. Choisissez « Mise à jour du contact » pour corriger le destinataire pendant que vous attendez la fiche. Avec les autres motifs, renseigner le nom et le courriel complète l’étape Identité. La transmission du formulaire par le commanditaire reste distincte. Les modifications sont consignées dans l’historique administratif.",
       "fields": {
         "companyName": "Nom de l’entreprise",
         "publicName": "Nom public",

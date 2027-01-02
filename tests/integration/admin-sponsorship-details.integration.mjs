@@ -331,7 +331,24 @@ test(
       null,
       'legacy corrections do not establish administrative completion'
     );
-    const input = correction(dossier, 'complete@example.invalid');
+    const contact = await updateAdminSponsorshipDetails(
+      pool,
+      {
+        ...correction(dossier, 'new@example.invalid'),
+        reason: 'contact_update'
+      },
+      'synthetic-admin'
+    );
+    assert.equal(contact.updated, true);
+    assert.equal(
+      (await getAdminSponsorshipById(pool, dossier.id))
+        .sponsor_details_admin_completed_at,
+      null
+    );
+    const input = correction(
+      { ...dossier, version: contact.version },
+      'new@example.invalid'
+    );
     const [first, replay] = await Promise.all([
       updateAdminSponsorshipDetails(pool, input, 'synthetic-admin'),
       updateAdminSponsorshipDetails(pool, input, 'synthetic-admin')

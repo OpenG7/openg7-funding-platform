@@ -8,7 +8,7 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
   normalizeContributionPublicReference,
@@ -65,6 +65,7 @@ const helpTargets: Record<HelpSection, string> = {
 export class SupportPageComponent {
   private readonly funding = inject(FundingService);
   private readonly document = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly requests = new Set<AbortController>();
   readonly fundingRepositoryUrl =
@@ -91,6 +92,13 @@ export class SupportPageComponent {
     this.i18n.localizedPath('/politique-utilisation-remboursement')
   );
   focusSection(section: HelpSection, event?: MouseEvent): void {
+    // The router focuses the fragment after it scrolls. Focusing the same
+    // element early would let the delayed scroll steal the next Tab press.
+    if (
+      helpTargets[section] === section &&
+      this.route.snapshot.fragment !== section
+    )
+      return;
     this.focusHelp(helpTargets[section], event);
   }
   focusHelp(id: string, event?: MouseEvent): void {

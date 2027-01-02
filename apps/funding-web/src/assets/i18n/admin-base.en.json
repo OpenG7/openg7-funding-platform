@@ -1044,7 +1044,7 @@
       "title": "Edit dossier",
       "history": "Dossier details corrected",
       "actor": "Actor: {{actor}}",
-      "help": "Correct this dossier’s contact details. The company name is required to save; the contact email is also needed to complete the Identity step. This correction does not replace the sponsor’s form submission. Changes are recorded in the administrative history.",
+      "help": "The company name is required to save. Choose “Update contact details” to correct the recipient while waiting for the sponsor’s form. With other reasons, providing the company name and contact email completes the Identity step. The sponsor’s form submission is recorded separately. Changes are recorded in the administrative history.",
       "fields": {
         "companyName": "Company name",
         "publicName": "Public name",

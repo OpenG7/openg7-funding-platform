@@ -133,6 +133,7 @@ export const updateAdminSponsorshipDetails = async (
       (field) => current[field] !== input[field]
     );
     const recordIdentityCompletion = Boolean(
+      input.reason !== 'contact_update' &&
       !current.detailsSubmittedAt &&
       !current.identityCompletedByAdmin &&
       input.companyName &&
