@@ -179,7 +179,11 @@ for (const [index, theme] of adminThemes.entries()) {
       await page.goto('/admin/fundraiser');
       const dashboard = page.locator('[data-og7="admin-dashboard"]');
       const toggle = dashboard.locator('[data-og7="metrics-toggle"]');
-      if (await toggle.isVisible()) await toggle.press('Enter');
+      if (width === 390) {
+        await expect(toggle).toBeVisible();
+        await toggle.press('Enter');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      }
       const metrics = dashboard.locator('[data-og7="admin-metric"]');
       await expect(metrics).toHaveCount(4);
       const sponsorships = dashboard.getByRole('article', {
