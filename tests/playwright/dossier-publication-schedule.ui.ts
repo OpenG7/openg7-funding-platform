@@ -13,7 +13,10 @@ import { expect, test } from './support/test.js';
 import { completeModeration, moderationFixture } from './support/moderation.js';
 import { registerPublicationNavigationTests } from './publication-navigation.ui.js';
 import { openPublicationAnalysis } from './publication-decision.ui.js';
-import { openPublicationServiceDetailSection } from './support/sponsorship-dossier.js';
+import {
+  openDossierActions,
+  openPublicationServiceDetailSection
+} from './support/sponsorship-dossier.js';
 
 interface Context {
   fixtures(
@@ -967,6 +970,7 @@ export function registerDossierPublicationScheduleTests(
         .getByRole('button', { name: 'Publication', exact: true })
         .click();
       await expect.poll(() => controls.reads.length).toBeGreaterThan(0);
+      await openDossierActions(page);
       await page
         .getByRole('button', { name: 'Dossier suivant', exact: true })
         .click();

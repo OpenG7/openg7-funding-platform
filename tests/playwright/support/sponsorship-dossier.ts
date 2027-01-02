@@ -3,6 +3,20 @@ import type { Locator, Page } from '@playwright/test';
 import type { AdminController } from './admin-controller.js';
 import { expect } from './test.js';
 
+/** Follow the dossier's disclosure before choosing a secondary action. */
+export async function openDossierActions(
+  page: Page,
+  controller?: AdminController
+): Promise<void> {
+  const menu = page.locator('[data-og7="dossier-global-tools"]');
+  await expect(menu).toBeVisible();
+  if ((await menu.getAttribute('open')) !== null) return;
+  const toggle = menu.locator('summary').first();
+  if (controller) await controller.activate(toggle);
+  else await toggle.click();
+  await expect(menu).toHaveJSProperty('open', true);
+}
+
 /** Reveal the recorded review before reaching its existing decision controls. */
 export async function openPublicationReview(
   page: Page,
@@ -197,6 +211,7 @@ export async function openSponsorshipModeration(
   page: Page,
   controller?: AdminController
 ): Promise<Locator> {
+  await openDossierActions(page, controller);
   const toggle = page.locator(
     '[data-og7="dossier-tool-toggle"][data-og7-id="moderation"]'
   );

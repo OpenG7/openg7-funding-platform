@@ -6,6 +6,7 @@ import type {
 
 import { expect, test } from './support/test.js';
 import {
+  openDossierActions,
   openPublicationServiceDetailSection,
   openSponsorshipWebsiteSettings
 } from './support/sponsorship-dossier.js';
@@ -72,6 +73,7 @@ test('Xbox inputs edit identity, cancel sensitive confirmation and save only aft
   const state = await controllerJourneysFixtures(page);
   const pad = adminController(page);
   await page.goto(path('identity'));
+  await openDossierActions(page, pad);
   await pad.activate(hook(page, 'edit-dossier'));
   const form = hook(page, 'edit-dossier-form');
   const company = form.locator('[name="companyName"]');
@@ -113,6 +115,7 @@ test('Xbox editor and select cancellation preserve identity and never submit the
   const state = await controllerJourneysFixtures(page);
   const pad = adminController(page);
   await page.goto(path('identity'));
+  await openDossierActions(page, pad);
   await pad.activate(hook(page, 'edit-dossier'));
   const form = hook(page, 'edit-dossier-form');
   const company = form.locator('[name="companyName"]');
@@ -153,6 +156,7 @@ test('Xbox refusal records a reason-bound moderation decision without authorizin
   const tool = page.locator(
     '[data-og7="dossier-tool-panel"][data-og7-id="moderation"]'
   );
+  await openDossierActions(page, pad);
   await pad.activate(
     page.locator('[data-og7="dossier-tool-toggle"][data-og7-id="moderation"]')
   );
@@ -196,6 +200,7 @@ test('Xbox reader opens shared dossier help and returns to its exact origin with
   await expect(
     page.locator('[data-og7="dossier-tool-toggle"][data-og7-id="access"]')
   ).toHaveCount(0);
+  await openDossierActions(page, pad);
   const help = hook(page, 'dossier-assistant');
   await pad.activate(help);
   await expect(page).toHaveURL(
@@ -718,6 +723,7 @@ test('Xbox French mobile editor preserves its draft on disconnection and does no
   const pad = adminController(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(path('identity'));
+  await openDossierActions(page, pad);
   await pad.activate(hook(page, 'edit-dossier'));
   const company = hook(page, 'edit-dossier-form').locator(
     '[name="companyName"]'
@@ -887,6 +893,7 @@ test('a same-route session expiry purges the Xbox editor before its private draf
     // Its late 401 must purge the editor before the session redirects to login.
     await pad.activate(hook(page, 'admin-guidance-toggle'));
     await expect(hook(page, 'admin-guidance-panel')).not.toBeVisible();
+    await openDossierActions(page, pad);
     await pad.activate(hook(page, 'edit-dossier'));
     await pad.activate(
       hook(page, 'edit-dossier-form').locator('[name="companyName"]')

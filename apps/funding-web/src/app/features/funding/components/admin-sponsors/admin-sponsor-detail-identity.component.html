@@ -95,6 +95,9 @@
               type="button"
               class="admin-button admin-button--primary identity-action"
               data-og7="identity-edit"
+              [openg7AutomaticPrepare]="'sponsor.identity.edit'"
+              [automaticFor]="sponsorship().id"
+              (automaticPrepare)="editRequested.emit()"
               [disabled]="disabled()"
               (click)="editRequested.emit()"
             >

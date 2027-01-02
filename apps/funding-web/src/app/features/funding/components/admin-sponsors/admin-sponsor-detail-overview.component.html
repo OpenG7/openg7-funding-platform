@@ -15,17 +15,6 @@
       </h3>
       <p role="status">{{ view().priority.labelKey | translate }}</p>
     </div>
-    @if (view().priority.destination; as destination) {
-      <button
-        type="button"
-        class="admin-button admin-button--primary"
-        data-og7="overview-priority-action"
-        (click)="navigate.emit(destination)"
-      >
-        <openg7-admin-icon name="arrow" />
-        {{ view().priority.actionKey! | translate }}
-      </button>
-    }
   </section>
   <section class="overview-stats" aria-labelledby="overview-stats-title">
     <h3 id="overview-stats-title">

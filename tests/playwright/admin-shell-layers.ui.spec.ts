@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 import {
   controllerJourneysFixtures,
@@ -37,6 +38,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       });
       await page.setViewportSize(viewport);
       await page.goto(controllerPath('identity'));
+      await openDossierActions(page);
       const opener = hook(page, 'edit-dossier');
       await opener.focus();
       await page.keyboard.press('Enter');
@@ -110,6 +112,7 @@ for (const { language, viewport } of [
     });
     await page.setViewportSize(viewport);
     await page.goto(controllerPath('identity'));
+    await openDossierActions(page);
     await hook(page, 'edit-dossier').click();
     const form = hook(page, 'edit-dossier-form');
     const company = form.locator('[name="companyName"]');
@@ -158,6 +161,7 @@ for (const { language, viewport, zoom } of [
     await page.evaluate((scale) => {
       document.documentElement.style.zoom = String(scale);
     }, zoom);
+    await openDossierActions(page);
     await hook(page, 'edit-dossier').click();
     const form = hook(page, 'edit-dossier-form');
     await form

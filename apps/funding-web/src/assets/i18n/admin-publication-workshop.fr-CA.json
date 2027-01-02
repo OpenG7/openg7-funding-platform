@@ -56,6 +56,7 @@
   "missingTitle": "À compléter pour la diffusion",
   "preview": "Aperçu du contenu",
   "adopt": "Utiliser dans les brouillons Funding",
+  "adoptAll": "Adopter la proposition pour toutes les destinations concernées",
   "adoptConfirm": "Remplacer le résumé Web courant par la proposition affichée et remplir les brouillons sociaux admissibles ? Toute modification de la source ou d’un brouillon depuis la préparation bloque l’adoption. Cette action n’approuve aucun contenu et n’autorise aucune publication.",
   "sourceSummary": "Résumé Web lors de la préparation",
   "proposedSummary": "Résumé Web proposé",

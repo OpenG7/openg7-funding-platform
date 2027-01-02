@@ -9,6 +9,7 @@ import type {
   SponsorshipPublicationWorkflowObligation
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface Context {
@@ -262,6 +263,7 @@ export function registerDossierServiceSummaryTests(context: Context): void {
           state: 'needs_confirmation'
         }
       };
+      await openDossierActions(page);
       await hook(page, 'dossier-refresh').click();
       await expect(services(page)).toContainText(/Indisponible|Unavailable/);
       options.progressOverrides = {
@@ -302,6 +304,7 @@ export function registerDossierServiceSummaryTests(context: Context): void {
           );
         });
         try {
+          await openDossierActions(page);
           await hook(page, 'dossier-refresh').click();
           await expect(progress).toHaveAttribute('aria-busy', 'true');
           await expect(services(page)).toContainText(
@@ -353,6 +356,7 @@ export function registerDossierServiceSummaryTests(context: Context): void {
         .click();
       await expect(services(page)).toContainText(/2\s*\/\s*6/);
       options.progressOverrides = {};
+      await openDossierActions(page);
       await page
         .getByRole('button', {
           name: language === 'en' ? 'Next dossier' : 'Dossier suivant',

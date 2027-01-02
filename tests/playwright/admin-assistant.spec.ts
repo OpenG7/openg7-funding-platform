@@ -1,3 +1,4 @@
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { signInAsAdmin } from './support/admin-auth.js';
 import { expect, test } from './support/test.js';
 
@@ -393,6 +394,7 @@ test.describe('assistant dossier links', () => {
           exact: true
         })
       ).toBeVisible();
+      await openDossierActions(page);
       await page.locator('[data-og7="dossier-back"]').click();
       await expect(detail).toBeHidden();
       await expect(

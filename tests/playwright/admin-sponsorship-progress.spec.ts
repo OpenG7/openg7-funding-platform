@@ -16,6 +16,7 @@ import { classifySponsorMedia } from '@openg7/funding-core';
 import { expect, test } from './support/test.js';
 import { expectAdminFontsReady } from './support/admin-fonts.js';
 import {
+  openDossierActions,
   openPublicationReview,
   openPublicationServiceDetailSection,
   openSponsorshipWebsiteSettings
@@ -882,8 +883,10 @@ const guide = (page: Page) => page.locator('[data-og7="dossier-guide"]');
 const toolToggle = (page: Page, tool: string) =>
   page.locator(`[data-og7="dossier-tool-toggle"][data-og7-id="${tool}"]`);
 async function openDossierHelp(page: Page): Promise<void> {
-  if (new URL(page.url()).pathname !== '/admin/fundraiser/assistant')
+  if (new URL(page.url()).pathname !== '/admin/fundraiser/assistant') {
+    await openDossierActions(page);
     await page.locator('[data-og7="dossier-assistant"]').click();
+  }
   await expect(guide(page)).toBeVisible();
   if ((await guide(page).getAttribute('open')) === null)
     await guide(page).locator('summary').click();
@@ -1186,6 +1189,7 @@ for (const language of ['fr-CA', 'en'] as const)
       }
 
       await test.step('the contextual moderation decision remains an explicit cancellable keyboard action', async () => {
+        await openDossierActions(page);
         await toolToggle(page, 'moderation').press('Enter');
         await expect(context).toBeVisible();
         const opener = context.locator('[data-og7="moderation-open"]');
@@ -1563,6 +1567,7 @@ test('dossier guide action URL outside its identity tab is discarded before late
     .locator('[data-og7="sponsors-list"]')
     .getByRole('searchbox')
     .fill('');
+  await openDossierActions(page);
   const next = page.getByRole('button', {
     name: 'Dossier suivant',
     exact: true
@@ -1713,6 +1718,7 @@ for (const alreadySubmitted of [false, true]) {
       sponsor_details_submitted_at: alreadySubmitted ? date : null
     });
     await page.goto(path());
+    await openDossierActions(page);
     await page
       .getByRole('button', { name: 'Modifier le dossier', exact: true })
       .click();
@@ -2288,6 +2294,7 @@ test('dossier controls respect reader and operator permissions', async ({
   await expect(page.locator('[data-og7="admin-followup-access"]')).toHaveCount(
     0
   );
+  await openDossierActions(page);
   await expect(
     page.getByRole('button', { name: 'Modifier le dossier', exact: true })
   ).toBeDisabled();
@@ -2745,6 +2752,7 @@ test('late approval feedback stays bound to its dossier after navigation and ret
   await approve.click();
   await completeModeration(page);
   await expect(approve).toHaveAttribute('data-state', 'pending');
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Dossier suivant', exact: true })
     .click();
@@ -2755,6 +2763,7 @@ test('late approval feedback stays bound to its dossier after navigation and ret
   release();
   await expect(approve).toBeEnabled();
   await expect(approve).toHaveAttribute('data-state', 'idle');
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Dossier précédent', exact: true })
     .click();
@@ -2801,6 +2810,7 @@ test('review controls disable redundant decisions and retain mandatory refusal c
     notifySponsor: false
   });
   options.edited.set(id, { sponsor_review_status: 'approved' });
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Actualiser le dossier', exact: true })
     .click();
@@ -2894,6 +2904,7 @@ for (const returnBeforeResponse of [false, true]) {
       'Atelier Rivage'
     );
     if (returnBeforeResponse) {
+      await openDossierActions(page);
       await page
         .getByRole('button', { name: 'Dossier précédent', exact: true })
         .click();
@@ -2904,6 +2915,7 @@ for (const returnBeforeResponse of [false, true]) {
     release();
     await expect(page.locator('[data-og7="dossier-refresh"]')).toBeEnabled();
     if (!returnBeforeResponse) {
+      await openDossierActions(page);
       await page
         .getByRole('button', { name: 'Dossier précédent', exact: true })
         .click();
@@ -3006,7 +3018,8 @@ test('private access resend confirms recipient and retry reuses the request iden
 }) => {
   const { calls, options } = await fixtures(page, 'owner');
   await page.goto(path());
-  await page.getByText('Accès au suivi', { exact: true }).click();
+  await openDossierActions(page);
+  await page.getByText('Accès privé du commanditaire', { exact: true }).click();
   const access = page.locator('[data-og7="admin-followup-access"]');
   await access.getByRole('button').click();
   await expect(page.locator('dialog[open]')).toContainText(
@@ -3054,10 +3067,11 @@ test('a late access recipient cannot open confirmation for another dossier', asy
   );
   await page.goto('/admin/fundraiser/sponsors');
   await page.locator('[data-og7="sponsor-row"]').first().click();
+  await openDossierActions(page);
   await expect(
     page.getByRole('button', { name: 'Dossier suivant', exact: true })
   ).toBeEnabled();
-  await page.getByText('Accès au suivi', { exact: true }).click();
+  await page.getByText('Accès privé du commanditaire', { exact: true }).click();
   const recipientResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -3085,6 +3099,7 @@ test('a late access recipient cannot open confirmation for another dossier', asy
     () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   );
   await expect(progress(page)).not.toHaveAttribute('aria-busy', 'true');
+  await openDossierActions(page);
   await toolToggle(page, 'access').click();
   await expect(
     page.locator('[data-og7="admin-followup-access"]').getByRole('button')
@@ -3221,6 +3236,7 @@ for (const width of [1440, 390]) {
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto(path());
+    await openDossierActions(page);
     const opener = page.getByRole('button', {
       name: 'Modifier le dossier',
       exact: true
@@ -3276,6 +3292,7 @@ test('switching dossiers prefills the selected company and clears absent optiona
   });
   await page.goto('/admin/fundraiser/sponsors');
   await page.locator('[data-og7="sponsor-row"]').first().click();
+  await openDossierActions(page);
   const opener = page.getByRole('button', {
     name: 'Modifier le dossier',
     exact: true
@@ -3295,6 +3312,7 @@ test('switching dossiers prefills the selected company and clears absent optiona
   await expect(page.locator('[data-og7="dossier-header"]')).toContainText(
     'DEMO-402'
   );
+  await openDossierActions(page);
   await opener.click();
   await expect(
     form.getByLabel('Nom de l’entreprise', { exact: true })
@@ -3318,6 +3336,7 @@ test('dossier identity correction requires confirmation and refreshes the saved 
 }) => {
   const { calls } = await fixtures(page);
   await page.goto(path());
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Modifier le dossier', exact: true })
     .click();
@@ -3387,6 +3406,7 @@ test('invalid dossier fields show associated errors and cancellation restores fo
 }) => {
   const { calls } = await fixtures(page);
   await page.goto(path());
+  await openDossierActions(page);
   const opener = page.getByRole('button', {
     name: 'Modifier le dossier',
     exact: true
@@ -3429,6 +3449,7 @@ test('dossier save failure preserves entries and retry reuses the same request w
   const { calls, options } = await fixtures(page);
   options.detailsStatus = 503;
   await page.goto(path());
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Modifier le dossier', exact: true })
     .click();
@@ -3472,6 +3493,7 @@ test('a conflicting dossier requires refresh before another correction', async (
   const { calls, options } = await fixtures(page);
   options.detailsStatus = 409;
   await page.goto(path());
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Modifier le dossier', exact: true })
     .click();
@@ -3498,6 +3520,7 @@ test('a conflicting dossier requires refresh before another correction', async (
   await expect(
     page.getByRole('alert').filter({ hasText: 'Le dossier a changé' })
   ).not.toBeVisible();
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Modifier le dossier', exact: true })
     .click();
@@ -3545,6 +3568,7 @@ test('English dossier editing works on mobile and cancelling confirmation keeps 
   await page
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
+  await openDossierActions(page);
   await page.getByRole('button', { name: 'Edit dossier', exact: true }).click();
   const form = editForm(page);
   await form.getByLabel('Company name', { exact: true }).fill('Corrected name');
@@ -3585,6 +3609,7 @@ for (const [width, localNote] of [
     await page
       .locator('[data-og7="sponsor-row"][data-og7-id="' + id + '"]')
       .click();
+    await openDossierActions(page);
     const opener = page.locator('[data-og7="dossier-note"]');
     const drawer = page.getByRole('dialog', {
       name: 'Note interne',
@@ -3631,6 +3656,7 @@ for (const [width, localNote] of [
     await tabs(page)
       .getByRole('button', { name: 'Aperçu', exact: true })
       .click();
+    await openDossierActions(page);
     await opener.click();
     await expect(drawer.getByRole('textbox')).toHaveValue(localNote);
     await expect(drawer.getByRole('status')).toHaveText(
@@ -3640,6 +3666,7 @@ for (const [width, localNote] of [
     await page
       .getByRole('button', { name: 'Dossier suivant', exact: true })
       .click();
+    await openDossierActions(page);
     await opener.click();
     await expect(drawer.getByRole('textbox')).toHaveValue(
       'Second dossier actualisé'
@@ -3649,6 +3676,7 @@ for (const [width, localNote] of [
     await page
       .getByRole('button', { name: 'Dossier précédent', exact: true })
       .click();
+    await openDossierActions(page);
     await opener.click();
     await expect(drawer.getByRole('textbox')).toHaveValue(localNote);
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
@@ -3673,6 +3701,7 @@ test('overview domains keep identity, finances and the global internal note reac
   await tabs(page).getByRole('button', { name: 'Aperçu', exact: true }).click();
   await domain('finance').click();
   await expect(page.locator('#dossier-billing')).toBeFocused();
+  await openDossierActions(page);
   const noteAccess = page.locator('[data-og7="dossier-note"]');
   await noteAccess.click();
   const drawer = page.getByRole('dialog', {
@@ -3710,6 +3739,7 @@ test('note drawer retains the draft after failure, blocks duplicate save and res
     release = resolve;
   });
   await page.goto(path());
+  await openDossierActions(page);
   const opener = page.locator('[data-og7="dossier-note"]');
   await opener.click();
   const drawer = page.locator('dialog[open]');
@@ -3804,6 +3834,7 @@ for (const [language, width] of [
           name: 'Switch administration language to English'
         })
         .click();
+    await openDossierActions(page);
     const opener = page.locator('[data-og7="dossier-note"]');
     await opener.click();
     const drawer = page.getByRole('dialog', {
@@ -4252,6 +4283,7 @@ test('a delayed section response cannot move focus into a newly selected dossier
     await page.goto(path('publication') + '#dossier-review');
     await expect(progress(page)).toHaveAttribute('aria-busy', 'true');
     await expect(page.locator('[data-og7="overview-priority"]')).toHaveCount(0);
+    await openDossierActions(page);
     await page.locator('[data-og7="dossier-back"]').click();
     await page
       .locator('[data-og7="sponsors-list"]')
@@ -4591,6 +4623,7 @@ test('dossier progress keeps empty and unavailable states explicit', async ({
     page.getByRole('heading', { name: 'Atelier Boréal', exact: true })
   ).toBeVisible();
   options.state = 'empty';
+  await openDossierActions(page);
   await page.locator('[data-og7="dossier-refresh"]').click();
   await expect(progress(page)).toContainText(
     'Aucune commandite ne demande une action'
@@ -4611,6 +4644,7 @@ test('denied progress clears facts and expired session returns to login', async 
     1
   );
   options.status = 403;
+  await openDossierActions(page);
   await page.locator('[data-og7="dossier-refresh"]').click();
   await expect(progress(page).getByRole('alert')).toBeVisible();
   await expect(progress(page).getByRole('alert')).toContainText('pas accès');
@@ -4637,6 +4671,7 @@ test('refreshing progress clears invoice facts until the server responds', async
     release = resolve;
   });
   try {
+    await openDossierActions(page);
     await page.locator('[data-og7="dossier-refresh"]').click();
     await expect(progress(page)).toHaveAttribute('aria-busy', 'true');
     await expect(progress(page)).toBeVisible();
@@ -4694,6 +4729,7 @@ test('intervention journal records actions with actor and date, retains notes ac
   const { calls } = await fixtures(page, 'operator');
   await page.goto(path('refund'));
   const journal = page.locator('[data-og7="dossier-interventions"]');
+  await openDossierActions(page);
   const journalToggle = journal.locator('[data-og7="interventions-toggle"]');
   await expect(journalToggle).toHaveAttribute('aria-expanded', 'false');
   await journalToggle.focus();
@@ -4766,6 +4802,7 @@ test('intervention journal retries the same request after an uncertain save and 
   options.journalSaveStatus = 503;
   await page.goto(path('audit'));
   const journal = page.locator('[data-og7="dossier-interventions"]');
+  await openDossierActions(page);
   await journal.locator('[data-og7="interventions-toggle"]').click();
   await journal
     .locator('[data-og7="intervention-note"]')
@@ -4810,6 +4847,7 @@ for (const status of [401, 403])
     const { options } = await fixtures(page, 'operator');
     await page.goto(path('audit'));
     const journal = page.locator('[data-og7="dossier-interventions"]');
+    await openDossierActions(page);
     await journal.locator('[data-og7="interventions-toggle"]').click();
     await journal
       .locator('[data-og7="intervention-note"]')
@@ -4847,6 +4885,7 @@ test('intervention journal keeps older notes readable for a reader and renders n
   await page.goto(path('refund'));
   await (await ready).finished();
   const journal = page.locator('[data-og7="dossier-interventions"]');
+  await openDossierActions(page);
   const journalToggle = journal.locator('[data-og7="interventions-toggle"]');
   await expect(journalToggle).toHaveAttribute('aria-expanded', 'false');
   await journalToggle.focus();
@@ -4895,6 +4934,7 @@ test('intervention journal rejects a late response for another dossier and recov
   await page.locator('[data-og7="sponsor-row"]').first().click();
   const journal = page.locator('[data-og7="dossier-interventions"]');
   const drawer = journal.locator('[data-og7="admin-drawer"]');
+  await openDossierActions(page);
   await journal.locator('[data-og7="interventions-toggle"]').click();
   await expect
     .poll(() => calls.some((c) => c.url.pathname.endsWith('/interventions')))
@@ -4908,12 +4948,14 @@ test('intervention journal rejects a late response for another dossier and recov
   await page
     .getByRole('button', { name: 'Dossier suivant', exact: true })
     .click();
+  await openDossierActions(page);
   await journal.locator('[data-og7="interventions-toggle"]').click();
   await expect(journal).toContainText('Aucune intervention consignée');
   release();
   await expect(journal).not.toContainText('OLD DOSSIER PRIVATE NOTE');
   options.journalReadStatus = 503;
   await page.reload();
+  await openDossierActions(page);
   await journal.locator('[data-og7="interventions-toggle"]').click();
   await expect(journal.getByRole('alert')).toContainText('actualisé');
   options.journalReadStatus = 200;
@@ -4933,6 +4975,7 @@ test('intervention journal is usable in English on mobile', async ({
     .getByRole('button', { name: 'Switch administration language to English' })
     .click();
   const journal = page.locator('[data-og7="dossier-interventions"]');
+  await openDossierActions(page);
   await journal.locator('[data-og7="interventions-toggle"]').click();
   await expect(journal).toContainText('Incomplete record — decision required');
   await journal
@@ -4971,6 +5014,7 @@ test('a late progress response cannot overwrite a newly selected dossier or rese
       )
     )
     .toBe(true);
+  await openDossierActions(page);
   await page
     .getByRole('button', { name: 'Dossier suivant', exact: true })
     .click();
@@ -5560,6 +5604,7 @@ for (const width of [1920, 1280, 390]) {
         )
       ).toBe(false);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await openDossierActions(page);
       await page.locator('[data-og7="dossier-back"]').click();
       await expect(list.getByRole('searchbox')).toHaveValue('Atelier');
       await expect(row).toBeFocused();
@@ -5613,6 +5658,7 @@ test('workspace English mobile opens shared assistance and optional access with 
   await expect(
     tabs(page).getByRole('button', { name: 'Profile & media' })
   ).toBeVisible();
+  await openDossierActions(page);
   const assistance = page.locator('[data-og7="dossier-assistant"]');
   await expect(assistance).toHaveText('Assistant & help');
   await expect(guide(page)).toHaveCount(0);
@@ -5797,6 +5843,7 @@ for (const english of [false, true]) {
           name: 'Switch administration language to English'
         })
         .click();
+    await openDossierActions(page);
     await toolToggle(page, 'moderation').click();
     const actions = page.locator('[data-og7="moderation-actions"]').first();
     await expect(actions.getByRole('combobox')).toHaveValue('N1');
@@ -6122,6 +6169,7 @@ for (const english of [false, true]) {
           name: 'Switch administration language to English'
         })
         .click();
+    await openDossierActions(page);
     await toolToggle(page, 'moderation').click();
     const actions = page.locator('[data-og7="moderation-actions"]').first();
     await actions.locator('summary').click();

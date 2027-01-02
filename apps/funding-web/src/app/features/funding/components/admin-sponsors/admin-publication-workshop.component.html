@@ -169,6 +169,10 @@
       </section>
     }
   }
+  @let missing =
+    proposal()?.editorialPreparation?.common?.missingInformation ?? [];
+  @let showMissingLinks =
+    !compact() && nextAction() === 'controls' && active() && missing.length > 0;
   @if (!compact()) {
     <section
       class="next-action"
@@ -178,24 +182,40 @@
     >
       <div>
         <h4 id="workshop-next-title">{{ t('assistant.title') }}</h4>
-        <p aria-live="polite">{{ t('next.' + nextAction()) }}</p>
+        @if (showMissingLinks) {
+          <div class="missing" data-og7="workshop-missing">
+            <p>{{ t('missingTitle') }}</p>
+            <ul>
+              @for (code of missing; track code) {
+                @let link = missingLink(code);
+                <li>
+                  <a
+                    [routerLink]="link.path"
+                    [queryParams]="link.queryParams"
+                    [fragment]="link.fragment"
+                    data-og7="workshop-missing-link"
+                    [attr.data-og7-id]="code"
+                    >{{ missingLabel(code) }}</a
+                  >
+                </li>
+              }
+            </ul>
+          </div>
+        } @else {
+          <p aria-live="polite">{{ t('next.' + nextAction()) }}</p>
+        }
         @if (data()?.enabled) {
           <p class="mission-status" data-og7="workshop-mission" role="status">
             {{ missionLabel() }}
           </p>
         }
       </div>
-      @if (nextAction() === 'controls') {
+      @if (nextAction() === 'controls' && !showMissingLinks) {
         <a
           class="admin-button admin-button--primary"
-          routerLink="/admin/fundraiser/preflight"
-          [queryParams]="{
-            view: 'publication',
-            workshopSponsorshipId: dossier().contributionId,
-            publicationReturn: dossier().contributionId,
-            publicationPanel: 'controls'
-          }"
-          fragment="dossier-preparation"
+          [routerLink]="controlsLink().path"
+          [queryParams]="controlsLink().queryParams"
+          [fragment]="controlsLink().fragment"
           data-og7="workshop-open-controls"
           >{{ t('openControls') }}</a
         >
@@ -215,6 +235,21 @@
             {{ variantLabel(variant.obligationId, variant.destination) }}</a
           >
         }
+      }
+      @if (data()?.enabled && proposal()) {
+        <button
+          type="button"
+          class="admin-button"
+          [class.admin-button--primary]="nextAction() === 'preview'"
+          data-og7="workshop-preview"
+          [attr.aria-expanded]="previewOpen()"
+          [attr.aria-controls]="
+            previewOpen() ? 'workshop-preview-content' : null
+          "
+          (click)="togglePreview()"
+        >
+          {{ t('preview') }}
+        </button>
       }
     </section>
   }
@@ -279,29 +314,6 @@
           }}
         </p>
       }
-      <details
-        class="technical-details"
-        data-og7="workshop-technical-details"
-        [hidden]="compact()"
-      >
-        <summary>{{ t('technicalDetails') }}</summary>
-        <dl class="metadata">
-          <div>
-            <dt>{{ t('sourceVersion') }}</dt>
-            <dd>{{ state.sourceVersion ?? '—' }}</dd>
-          </div>
-          @if (state.mission) {
-            <div>
-              <dt>{{ t('updatedAt') }}</dt>
-              <dd>
-                <time [attr.datetime]="state.mission.updatedAt">{{
-                  date(state.mission.updatedAt)
-                }}</time>
-              </dd>
-            </div>
-          }
-        </dl>
-      </details>
       @if (proposal(); as proposal) {
         @let editorial = proposal.editorialPreparation;
         <div class="workshop-layout">
@@ -355,51 +367,22 @@
             <p class="authorization" data-og7="workshop-not-authorized">
               <openg7-admin-icon name="audit" />{{ t('notAuthorized') }}
             </p>
-            @if (editorial.common.missingInformation.length) {
+            @if (!showMissingLinks && missing.length) {
               <div class="missing" data-og7="workshop-missing">
                 <h4>{{ t('missingTitle') }}</h4>
                 <ul>
-                  @for (
-                    code of editorial.common.missingInformation;
-                    track code
-                  ) {
+                  @for (code of missing; track code) {
                     <li>{{ missingLabel(code) }}</li>
                   }
                 </ul>
               </div>
             }
-            <div class="workshop-actions">
-              <button
-                type="button"
-                class="admin-button"
-                [class.admin-button--primary]="
-                  !compact() && nextAction() === 'preview'
-                "
-                data-og7="workshop-preview"
-                [hidden]="compact()"
-                [attr.aria-expanded]="previewOpen()"
-                [attr.aria-controls]="
-                  compact() ? null : 'workshop-preview-content'
-                "
-                (click)="previewOpen.set(!previewOpen())"
-              >
-                {{ t('preview') }}
-              </button>
-              @if (!compact() && canAdopt()) {
-                <button
-                  type="button"
-                  class="admin-button"
-                  [class.admin-button--primary]="nextAction() === 'adopt'"
-                  data-og7="workshop-adopt"
-                  [disabled]="busy() || loading()"
-                  (click)="adopt()"
-                >
-                  {{ t('adopt') }}
-                </button>
-              }
-            </div>
             @if (previewOpen() || compact()) {
               <div
+                #previewContent
+                role="region"
+                [attr.aria-label]="t('preview')"
+                [attr.tabindex]="compact() ? null : -1"
                 [attr.id]="compact() ? null : 'workshop-preview-content'"
                 class="preview"
                 data-og7="workshop-preview-content"
@@ -546,6 +529,18 @@
                 </details>
               </div>
             }
+            @if (!compact() && canAdopt()) {
+              <button
+                type="button"
+                class="admin-button"
+                [class.admin-button--primary]="nextAction() === 'adopt'"
+                data-og7="workshop-adopt"
+                [disabled]="busy() || loading()"
+                (click)="adopt()"
+              >
+                {{ t('adoptAll') }}
+              </button>
+            }
           </div>
           @if (compact() && !inWorkspace() && canAdopt()) {
             <button
@@ -582,6 +577,29 @@
           {{ t(running() ? 'preparing' : 'empty') }}
         </p>
       }
+      <details
+        class="technical-details"
+        data-og7="workshop-technical-details"
+        [hidden]="compact()"
+      >
+        <summary>{{ t('technicalDetails') }}</summary>
+        <dl class="metadata">
+          <div>
+            <dt>{{ t('sourceVersion') }}</dt>
+            <dd>{{ state.sourceVersion ?? '—' }}</dd>
+          </div>
+          @if (state.mission) {
+            <div>
+              <dt>{{ t('updatedAt') }}</dt>
+              <dd>
+                <time [attr.datetime]="state.mission.updatedAt">{{
+                  date(state.mission.updatedAt)
+                }}</time>
+              </dd>
+            </div>
+          }
+        </dl>
+      </details>
       @if (!compact() && state.history.length) {
         <details class="versions" data-og7="workshop-versions">
           <summary>{{ t('versions') }}</summary>

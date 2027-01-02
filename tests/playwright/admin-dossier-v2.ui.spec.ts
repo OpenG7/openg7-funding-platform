@@ -4,6 +4,7 @@ import type {
   SponsorMediaWorkspaceAsset
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 import {
   controllerId,
@@ -150,7 +151,7 @@ for (const language of ['fr-CA', 'en'] as const) {
     { width: 1536, height: 864 },
     { width: 390, height: 844 }
   ]) {
-    test(`the ${language} dossier header opens exact-subject moderation and returns to Publication at ${viewport.width}px`, async ({
+    test(`the ${language} dossier menu opens exact-subject moderation and returns to Publication at ${viewport.width}px`, async ({
       page
     }, testInfo) => {
       const state = await dossierFixtures(page, 'owner', language);
@@ -159,7 +160,8 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expectDossierHeader(page);
       await expectSixTabs(page, language, 'publication');
       const originalUrl = page.url();
-      const trigger = hook(page, 'dossier-header').getByRole('button', {
+      await openDossierActions(page);
+      const trigger = hook(page, 'dossier-global-tools').getByRole('button', {
         name:
           language === 'en' ? 'Editorial moderation' : 'Modération éditoriale',
         exact: true
@@ -283,6 +285,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       const originalUrl = page.url();
       const location = new URL(originalUrl);
       const origin = location.pathname + location.search + location.hash;
+      await openDossierActions(page);
       const assistance = hook(page, 'dossier-assistant');
       await expect(hook(page, 'dossier-guide')).toHaveCount(0);
       await expect(
@@ -382,17 +385,18 @@ for (const { language, viewport } of [
       document.documentElement.style.zoom = '2';
     });
     await expectDossierHeader(page);
-    const headerModeration = hook(page, 'dossier-header').locator(
+    await openDossierActions(page);
+    const menuModeration = hook(page, 'dossier-global-tools').locator(
       '[data-og7="dossier-tool-toggle"][data-og7-id="moderation"]'
     );
-    await headerModeration.scrollIntoViewIfNeeded();
-    await headerModeration.focus();
+    await menuModeration.scrollIntoViewIfNeeded();
+    await menuModeration.focus();
     await page.keyboard.press('Enter');
     await expect(
       page.locator('[data-og7="dossier-tool-panel"][data-og7-id="moderation"]')
     ).toBeVisible();
     await page.keyboard.press('Escape');
-    await expectFocusVisible(headerModeration);
+    await expectFocusVisible(menuModeration);
     await expectSixTabs(page, language, 'billing');
     expect(new URL(page.url()).searchParams.get('tab')).toBe('refund');
     expect(new URL(page.url()).searchParams.get('sponsorshipId')).toBe(

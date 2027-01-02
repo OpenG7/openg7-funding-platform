@@ -83,6 +83,14 @@
       "finance": "Finance et opérations"
     }
   },
+  "menu": {
+    "title": "Actions du dossier",
+    "edit": "Modifier",
+    "consult": "Consulter",
+    "navigate": "Naviguer",
+    "access": "Accès privé du commanditaire",
+    "completeIdentity": "Compléter la fiche d’identité"
+  },
   "moderation": "Modération éditoriale",
   "help": "Aide pas à pas du dossier",
   "access": "Accès au suivi",

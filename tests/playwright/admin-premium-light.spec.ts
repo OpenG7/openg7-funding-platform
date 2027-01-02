@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 import {
   expectAdminFontsReady,
@@ -167,6 +168,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       await expectAdminFontsReady(page);
       await expect(dossier).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       await expect(dossier).toHaveCSS('border-radius', '14px');
+      await openDossierActions(page);
       const moderationToggle = dossier.locator(
         '[data-og7="dossier-tool-toggle"][data-og7-id="moderation"]'
       );
@@ -236,6 +238,7 @@ for (const language of ['fr-CA', 'en'] as const) {
         await expect(mobileMenu).toHaveAttribute('aria-expanded', 'false');
         await expect(mobileMenu).toBeFocused();
       }
+      await openDossierActions(page);
       const opener = page.locator('[data-og7="edit-dossier"]');
       await opener.focus();
       await page.keyboard.press('Enter');

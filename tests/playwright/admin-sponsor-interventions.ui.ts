@@ -5,6 +5,7 @@ import type {
   SponsorshipInterventionsResponse
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface InterventionTestContext {
@@ -41,6 +42,7 @@ export function registerSponsorInterventionTests({
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(path('audit'));
     const journal = page.locator('[data-og7="dossier-interventions"]');
+    await openDossierActions(page);
     await journal.locator('[data-og7="interventions-toggle"]').click();
     await expect(
       journal.locator('[data-og7="interventions-state"]')
@@ -108,6 +110,7 @@ export function registerSponsorInterventionTests({
           .click();
 
       const journal = page.locator('[data-og7="dossier-interventions"]');
+      await openDossierActions(page);
       await journal.locator('[data-og7="interventions-toggle"]').click();
       const history = journal.getByRole('list', {
         name: english ? 'Intervention journal' : 'Journal des interventions',
@@ -260,6 +263,7 @@ export function registerSponsorInterventionTests({
           })
           .click();
       const journal = page.locator('[data-og7="dossier-interventions"]');
+      await openDossierActions(page);
       await journal.locator('[data-og7="interventions-toggle"]').click();
       await expect(
         journal.getByRole('list', {
@@ -297,6 +301,7 @@ export function registerSponsorInterventionTests({
     const { calls } = await fixtures(page, 'operator');
     await page.goto(path());
     const journal = page.locator('[data-og7="dossier-interventions"]');
+    await openDossierActions(page);
     const command = journal.locator('[data-og7="interventions-toggle"]');
     await expect(command).toBeVisible();
     expect(

@@ -44,6 +44,7 @@ import { AdminSponsorEditController } from './admin-sponsor-edit-controller.js';
 export class AdminSponsorEditComponent {
   readonly sponsorship = input.required<AdminSponsorshipRecord>();
   readonly disabled = input(false);
+  readonly registerPreparation = input(true);
   readonly saved = output<void>();
   readonly conflicted = output<void>();
   private readonly admin = inject(FundingAdminService);

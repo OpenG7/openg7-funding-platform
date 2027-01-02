@@ -217,7 +217,7 @@
     "prerequisites": "View missing prerequisites ({{count}})",
     "checks": "View checks",
     "completeDossier": "Complete the dossier",
-    "profileSubmissionHelp": "To find the sponsor’s private form, open Follow-up access in the dossier toolbar. Saving the form for later or correcting contact details in the administration does not replace submitting the information to the team.",
+    "profileSubmissionHelp": "To find the sponsor’s private form, open Dossier actions, then Sponsor’s private access. Saving the form for later or correcting contact details in the administration does not replace submitting the information to the team.",
     "preparePublication": "Prepare the social draft",
     "startNew": "Start a new session",
     "localCopy": "View my unsaved entries"

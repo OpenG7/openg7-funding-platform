@@ -2,6 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import type { AdminSponsorshipProgress } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 
 interface WorkspaceTestContext {
@@ -29,6 +30,7 @@ export function registerSponsorWorkspaceTests({
   }) => {
     const { calls } = await fixtures(page, 'operator');
     await page.goto(path());
+    await openDossierActions(page);
     const command = page.locator('[data-og7="interventions-toggle"]');
     await command.click();
     await page
@@ -192,8 +194,15 @@ export function registerSponsorWorkspaceTests({
       await expect(
         overview.locator('[data-og7="overview-priority"]')
       ).toHaveCount(1);
-      const primary = overview.locator('[data-og7="overview-priority-action"]');
-      await expect(primary).toHaveCount(1);
+      const primary = page.locator('[data-og7="overview-priority-action"]');
+      await expect(primary).toHaveAccessibleName(
+        locale === 'en'
+          ? 'Complete the identity profile'
+          : 'Compléter la fiche d’identité'
+      );
+      await expect(
+        page.locator('[data-og7="dossier-global-tools"]')
+      ).not.toHaveAttribute('open');
       const domains = overview.locator('[data-og7="overview-domain"]');
       await expect(domains).toHaveCount(5);
       expect(
@@ -252,7 +261,7 @@ export function registerSponsorWorkspaceTests({
       await page.goto(path());
       const overview = page.locator('openg7-admin-sponsor-detail-overview');
       await expect(
-        overview.locator('[data-og7="overview-priority-action"]')
+        page.locator('[data-og7="overview-priority-action"]')
       ).toHaveCount(0);
       const media = overview.locator(
         '[data-og7="overview-domain"][data-og7-id="media"]'
@@ -273,6 +282,7 @@ export function registerSponsorWorkspaceTests({
     const states = page.locator('[data-og7="dossier-tab-state"]');
     await expect(states).not.toHaveCount(0);
     options.status = 503;
+    await openDossierActions(page);
     await page.locator('[data-og7="dossier-refresh"]').click();
     await expect(
       page.locator('[data-og7="sponsorship-progress"]').getByRole('alert')

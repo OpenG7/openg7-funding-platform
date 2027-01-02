@@ -8,6 +8,7 @@ import type {
   AdminSponsorshipRecord
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, sampledFrames, test } from './support/test.js';
 import {
   blockAdminReviewWrites,
@@ -1318,6 +1319,7 @@ for (const language of ['fr-CA', 'en'] as const) {
       const tab = source === 'dossier' ? 'identity' : 'audit';
       const origin = dossierPath(tab, `dossier-${tab}`);
       await page.goto(origin);
+      if (source === 'dossier') await openDossierActions(page);
       const trigger = page.locator(
         `[data-og7="${source === 'dossier' ? 'dossier-assistant' : 'admin-shell-assistant'}"]`
       );
@@ -1381,6 +1383,7 @@ for (const language of ['fr-CA', 'en'] as const) {
     }, language);
     const origin = dossierPath('identity', 'dossier-identity');
     await page.goto(origin);
+    await openDossierActions(page);
     const trigger = page.locator('[data-og7="dossier-assistant"]');
     await trigger.focus();
     await trigger.press('Enter');
@@ -1478,6 +1481,7 @@ test('Assistant reconstructs its dossier origin without private or nested query 
     encodeURIComponent('https://external.example.invalid/PRIVATE-NESTED') +
     '#dossier-identity';
   await page.goto(unsafeOrigin);
+  await openDossierActions(page);
   const trigger = page.locator('[data-og7="dossier-assistant"]');
   await expectAssistantLinkOrigin(trigger, origin);
   await trigger.focus();
@@ -1557,6 +1561,7 @@ test('Assistant return does not take focus back after a tab change during a pend
     await page.goto(origin);
     const progress = page.locator('[data-og7="sponsorship-progress"]');
     await expect(progress).toHaveAttribute('aria-busy', 'false');
+    await openDossierActions(page);
     const trigger = page.locator('[data-og7="dossier-assistant"]');
     await trigger.focus();
     await trigger.press('Enter');
@@ -1618,6 +1623,7 @@ for (const width of [1920, 1280, 390]) {
     await expect(page.locator('[data-og7="assistant-next-step"]')).toHaveCount(
       0
     );
+    await openDossierActions(page);
     const assistant = page.locator('[data-og7="dossier-assistant"]');
     await expectAssistantLinkOrigin(assistant, dossierPath());
     await expect(assistant).toBeVisible();
@@ -1636,6 +1642,7 @@ test('selected sponsorship opens its exact Assistant context', async ({
   await sponsorshipFixture(page);
   await page.goto(`/admin/fundraiser/sponsors?sponsorshipId=${id}`);
   await expect(page.locator('[data-og7="dossier-overview"]')).toBeVisible();
+  await openDossierActions(page);
   const assistant = page.locator('[data-og7="dossier-assistant"]');
   await expectAssistantLinkOrigin(assistant, dossierPath());
   await expect(page.locator('[data-og7="assistant-context"]')).toHaveCount(0);
@@ -1672,6 +1679,7 @@ for (const width of [1280, 390]) {
     const context = page.locator('[data-og7="assistant-context"]');
     await expect(page.locator('[data-og7="dossier-overview"]')).toBeVisible();
     await expect(context).toHaveCount(0);
+    await openDossierActions(page);
     const refresh = page.locator('[data-og7="dossier-refresh"]');
     await expect(refresh).toHaveAccessibleName('Actualiser le dossier');
     await expect(
@@ -1690,6 +1698,7 @@ for (const width of [1280, 390]) {
     await expect(context).toHaveCount(0);
     expect(contextReads()).toBe(0);
 
+    await openDossierActions(page);
     await page.locator('[data-og7="dossier-assistant"]').click();
     await expectAssistantPageOrigin(page, dossierPath());
     await expect(context).toContainText(
@@ -1771,6 +1780,7 @@ for (const language of ['fr', 'en'] as const) {
       `/admin/fundraiser/sponsors?sponsorshipId=${id}`
     );
     await expect(context).toHaveCount(0);
+    await openDossierActions(page);
     const workspace = page.locator('[data-og7="dossier-assistant"]');
     await expectAssistantLinkOrigin(workspace, dossierPath());
     await workspace.focus();
@@ -1834,6 +1844,7 @@ test('returning from a dossier prepares a fresh Assistant draft against its curr
     .click();
   await expect(page.locator('[data-og7="dossier-overview"]')).toBeVisible();
   options.contextVersion = 'b'.repeat(64);
+  await openDossierActions(page);
   await page.locator('[data-og7="dossier-assistant"]').click();
   await expectAssistantPageOrigin(page, dossierPath());
   await expect(page.locator('[data-og7="assistant-reference"]')).toHaveText(
@@ -2005,6 +2016,7 @@ test('navigation cannot restore private edits for a different administrator', as
     .click();
   await expect(page.locator('[data-og7="dossier-overview"]')).toBeVisible();
   options.identityId = 'another-admin';
+  await openDossierActions(page);
   await page.locator('[data-og7="dossier-assistant"]').click();
   await expectAssistantPageOrigin(page, dossierPath());
   await expect(

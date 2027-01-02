@@ -83,6 +83,14 @@
       "finance": "Finance and operations"
     }
   },
+  "menu": {
+    "title": "Dossier actions",
+    "edit": "Edit",
+    "consult": "Consult",
+    "navigate": "Navigate",
+    "access": "Sponsor’s private access",
+    "completeIdentity": "Complete the identity profile"
+  },
   "moderation": "Editorial moderation",
   "help": "Dossier step-by-step help",
   "access": "Follow-up access",

@@ -3,6 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { SPONSORSHIP_OFFER_VERSION } from '@openg7/funding-core';
 import type { SponsorshipOfferQuote } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import { expect, test } from './support/test.js';
 import {
   controllerJourneysFixtures,
@@ -44,6 +45,7 @@ async function fixtures(
 }
 
 async function editIdentity(page: Page) {
+  await openDossierActions(page);
   await hook(page, 'edit-dossier').click();
   const field = hook(page, 'edit-dossier-form').locator('[name="companyName"]');
   await expect(field).toBeVisible();
@@ -68,6 +70,7 @@ for (const denied of [
     const loaded = page.waitForResponse('**/openg7-sandbox.json');
     await page.goto(path('identity'));
     await loaded;
+    await openDossierActions(page);
     await expect(hook(page, 'edit-dossier')).toBeVisible();
     await virtualFrames(page);
     await expect(hook(page, 'sandbox-controller-open')).toHaveCount(0);
@@ -100,6 +103,7 @@ test('a non-loopback site cannot activate the simulator even with a valid capabi
     return route.fulfill({ response });
   });
   await page.goto('https://funding.example.test' + path());
+  await openDossierActions(page);
   await expect(hook(page, 'edit-dossier')).toBeVisible();
   await virtualFrames(page);
   await expect(hook(page, 'sandbox-controller-open')).toHaveCount(0);

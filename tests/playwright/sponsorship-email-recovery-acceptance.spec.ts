@@ -13,6 +13,7 @@ import type {
   SponsorshipDraftSnapshot
 } from '@openg7/funding-core';
 
+import { openDossierActions } from './support/sponsorship-dossier.js';
 import {
   openFollowupPanel,
   openFollowupPresentation
@@ -285,7 +286,10 @@ test('paid company recovers its saved dossier from a captured email after SMTP f
         '/admin/fundraiser/sponsors?sponsorshipId=' + contributionId
       );
       const accessPanel = admin.locator('[data-og7="admin-followup-access"]');
-      await admin.getByText('Accès au suivi', { exact: true }).click();
+      await openDossierActions(admin);
+      await admin
+        .getByText('Accès privé du commanditaire', { exact: true })
+        .click();
       await accessPanel.getByRole('button').click();
       await expect(admin.getByRole('dialog')).toContainText(paymentEmail);
       await admin.locator('[data-og7="confirm-action"]').click();

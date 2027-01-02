@@ -129,6 +129,21 @@ dd {
   border: 1px solid var(--admin-warning-border);
   border-radius: 0.6rem;
 }
+.next-action .missing {
+  margin-top: 0.5rem;
+}
+.missing a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.editorial-content > .admin-button {
+  justify-self: start;
+}
+.preview:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 3px;
+}
 .missing ul {
   margin-bottom: 0;
   padding-inline-start: 1.25rem;
@@ -331,9 +346,6 @@ summary {
 }
 .workshop-guided .variants {
   grid-template-columns: minmax(0, 1fr);
-}
-.workshop-guided .workshop-actions:has(button[hidden]:only-child) {
-  display: none;
 }
 @media (max-width: 480px) {
   .workshop {
