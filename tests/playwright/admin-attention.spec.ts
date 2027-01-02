@@ -371,21 +371,21 @@ for (const theme of adminThemes) {
 test('attention keeps its filters and task actions within resized content', async ({
   page
 }) => {
-  const { panel, mutations } = await styleFixtures(page, 'en', 601, 'mineral');
+  const { panel, mutations } = await styleFixtures(page, 'en', 390, 'mineral');
   const task = panel.locator('[data-og7-id="task-0"]');
+  const toggle = panel.locator('[data-og7="attention-filters-toggle"]');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   for (const width of [1536, 1100, 700, 601, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 941 });
     const bounds = (await panel.boundingBox())!;
-    if (await panel.locator('[data-og7="attention-type"]').isHidden())
-      await panel
-        .locator('[data-og7="attention-filters-toggle"]')
-        .press('Enter');
     for (const control of [
       panel.locator('[data-og7="attention-type"]'),
       panel.locator('[data-og7="attention-priority"]'),
       panel.locator('[data-og7="attention-due"]'),
       task.getByRole('link')
     ]) {
+      await expect(control).toBeVisible();
       const box = (await control.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(bounds.x);
@@ -668,6 +668,7 @@ for (const [language, width] of [
             informational: phase === 'waiting' ? 1 : 0
           },
           typeCounts: { sponsorship_media_review: source.length },
+          navigationCounts: { sponsors: 1, invoices: 0, decisions: 0 },
           actionCounts: { sponsorship_media_review: actionable ? 1 : 0 }
         }
       });
@@ -728,11 +729,12 @@ for (const [language, width] of [
     await expect(
       task.locator('[data-og7="attention-media-changed-at"]')
     ).toContainText(english ? 'Since:' : 'Depuis le :');
-    for (const owner of ['attention', 'sponsors']) {
-      await expect(
-        page.locator(`[data-og7="nav-count"][data-og7-id="${owner}"]`)
-      ).toHaveText('1');
-    }
+    await expect(
+      page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+    ).toHaveText('1');
+    await expect(
+      page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
+    ).toHaveCount(0);
     await expect(
       page.locator('[data-og7="attention-summary"] [data-priority="today"] dd')
     ).toHaveText('1');

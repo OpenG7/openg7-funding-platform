@@ -7,7 +7,10 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { AdminDashboardOverview } from '@openg7/funding-core';
+import type {
+  AdminDashboardOverview,
+  AdminWorkQueueResponse
+} from '@openg7/funding-core';
 
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
 
@@ -51,6 +54,56 @@ function distribution(total: number, readings: Reading[]) {
             [queryParams]="card.query"
             [linkLabel]="card.link | translate"
           >
+            @if (card.id === 'review') {
+              <div class="stage-readings">
+                @for (stage of stageReadings(); track stage.label) {
+                  <section>
+                    <dl>
+                      <div>
+                        <dt>
+                          <a
+                            routerLink="/admin/fundraiser/attention"
+                            [queryParams]="{ type: stage.filter }"
+                            >{{ stage.label | translate }}</a
+                          >
+                        </dt>
+                        <dd>{{ number(stage.data?.waiting ?? null) }}</dd>
+                      </div>
+                    </dl>
+                    @if (stage.data; as timing) {
+                      @if (timing.oldestDays !== null) {
+                        <p>
+                          {{
+                            'admin.fundReport.oldestWait'
+                              | translate: { days: number(timing.oldestDays) }
+                          }}
+                        </p>
+                      }
+                      @if (timing.unknownAge > 0) {
+                        <p>
+                          {{
+                            'admin.fundReport.unknownAge'
+                              | translate: { count: timing.unknownAge }
+                          }}
+                        </p>
+                      }
+                      @if (timing.medianCompletedDays !== null) {
+                        <p>
+                          {{
+                            'admin.fundReport.completedMedian'
+                              | translate
+                                : {
+                                    days: number(timing.medianCompletedDays),
+                                    count: timing.completedSamples
+                                  }
+                          }}
+                        </p>
+                      }
+                    }
+                  </section>
+                }
+              </div>
+            }
             <dl>
               @for (reading of card.readings; track reading.label) {
                 <div [attr.data-tone]="reading.tone">
@@ -75,7 +128,7 @@ function distribution(total: number, readings: Reading[]) {
             } @else if (card.empty) {
               <p>{{ card.emptyLabel | translate }}</p>
             }
-            @if (!card.distributed && !card.empty) {
+            @if (card.id !== 'review' && !card.distributed && !card.empty) {
               <p>{{ 'admin.fundReport.noDistribution' | translate }}</p>
             }
             @if (card.id === 'review') {
@@ -124,6 +177,22 @@ function distribution(total: number, readings: Reading[]) {
       flex-direction: column-reverse;
       justify-content: flex-end;
       min-width: 0;
+    }
+    .stage-readings {
+      display: grid;
+      gap: 0.65rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stage-readings dl {
+      display: block;
+    }
+    @container operations (max-width: 28rem) {
+      .stage-readings {
+        grid-template-columns: 1fr;
+      }
+    }
+    dt a {
+      color: var(--admin-accent);
     }
     dt,
     p {
@@ -186,20 +255,28 @@ function distribution(total: number, readings: Reading[]) {
 })
 export class FundReportOperationsComponent {
   readonly data = input.required<AdminDashboardOverview | null>();
+  readonly stages = input<AdminWorkQueueResponse['sponsorshipStages']>();
   readonly message = input.required<string>();
   readonly stale = input.required<boolean>();
   private readonly i18n = inject(FundingI18nService);
+  readonly stageReadings = computed(() => [
+    {
+      label: 'admin.fundReport.formWait',
+      filter: 'awaiting_sponsor_form',
+      data: this.stages()?.form
+    },
+    {
+      label: 'admin.fundReport.reviewWait',
+      filter: 'sponsorship_needs_review',
+      data: this.stages()?.review
+    }
+  ]);
   readonly cards = computed(() => {
     const data = this.data();
     if (!data) return [];
     const review = data.sponsorship_review;
     const publication = data.feed_publication;
     const reviewReadings = [
-      {
-        label: 'admin.fundReport.pending',
-        value: review.pending,
-        tone: 'gold'
-      },
       {
         label: 'admin.dashboard.approved',
         value: review.approved,
@@ -234,7 +311,7 @@ export class FundReportOperationsComponent {
         heading: 'admin.dashboard.review',
         icon: 'sponsors',
         readings: reviewReadings,
-        distributed: distribution(review.total, reviewReadings),
+        distributed: false,
         empty: review.total === 0 && reviewReadings.every((r) => r.value === 0),
         emptyLabel: 'admin.fundReport.noReviews',
         destination: '/admin/fundraiser/pilotage',
@@ -264,6 +341,8 @@ export class FundReportOperationsComponent {
   number(value: number | null): string {
     return value == null
       ? this.i18n.t('admin.dashboard.notAvailable')
-      : new Intl.NumberFormat(this.i18n.currentLanguage()).format(value);
+      : new Intl.NumberFormat(this.i18n.currentLanguage(), {
+          maximumFractionDigits: 1
+        }).format(value);
   }
 }

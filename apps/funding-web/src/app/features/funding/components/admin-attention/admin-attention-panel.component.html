@@ -113,6 +113,9 @@
           data-og7="attention-type"
         >
           <option value="">{{ 'admin.attention.allTypes' | translate }}</option>
+          <option value="awaiting_sponsor_form">
+            {{ 'admin.fundReport.formWait' | translate }}
+          </option>
           @for (type of types; track type) {
             <option [value]="type">
               {{ 'admin.attention.types.' + type | translate }}

@@ -35,11 +35,7 @@ import { AdminMetricFilterComponent } from '../admin-ui/admin-metric-filter.comp
               (toggled)="pendingChanged.emit($event)"
             />
           </dt>
-          <dd
-            [class.needs-review]="
-              state() === 'ready' && pendingReviewCount() > 0
-            "
-          >
+          <dd>
             {{ state() === 'ready' ? pendingReviewCount() : '—' }}
           </dd>
         </div>

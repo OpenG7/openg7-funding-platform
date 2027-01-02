@@ -60,6 +60,7 @@ export interface PilotState {
   /** Global required actions from the same read. Null means incomplete coverage. */
   readonly attentionActionCounts?:
     AdminWorkQueueResponse['actionCounts'] | null;
+  readonly navigationCounts?: AdminWorkQueueResponse['navigationCounts'];
   generatedAt: string;
   coverage: 'complete' | 'partial';
   missingSources: string[];

@@ -800,6 +800,11 @@ async function fixtures(page: Page, role?: 'reader' | 'operator' | 'owner') {
             informational: 2
           },
           typeCounts: {},
+          navigationCounts: {
+            sponsors: 3,
+            invoices: 1,
+            decisions: options.queueCount
+          },
           actionCounts: { sponsorship_needs_review: options.queueCount },
           page: 1,
           pageSize: 25,
@@ -2176,16 +2181,49 @@ test('overview waits for the sponsor submission while identity remains available
   page
 }) => {
   const { calls, options } = await fixtures(page, 'operator');
-  options.edited.set(id, { sponsor_details_submitted_at: null });
+  options.edited.set(id, {
+    amount: 15,
+    sponsor_company_name: null,
+    sponsor_contact_email: null,
+    sponsor_details_submitted_at: null
+  });
+  options.media = [];
+  options.milestones = dossier().milestones.map((step) =>
+    step.id === 'identity' || step.id === 'publication'
+      ? { ...step, state: 'pending', reason: 'sponsor_form_awaited' }
+      : step
+  );
+  options.progressOverrides = {
+    amountMinor: 1500,
+    publications: [],
+    failedEmails: [],
+    refund: {
+      workflow: 'none',
+      state: 'not_required',
+      confirmedAmountMinor: 0,
+      creditMissing: false,
+      hasError: false
+    }
+  };
   options.next = {
-    reason: 'identity_submission_pending',
+    reason: 'sponsor_form_awaited',
     tab: 'identity',
     adminUrl: path('identity')
   };
   await page.goto(path());
   const priority = page.locator('[data-og7="overview-priority"]');
   await expect(priority).toHaveAttribute('data-state', 'waiting');
-  await expect(priority).not.toContainText('admin.dossier.');
+  await expect(priority).toContainText(
+    'Paiement confirmé · En attente de la fiche du commanditaire.'
+  );
+  await expect(page.locator('[data-og7="dossier-header"]')).toContainText(
+    'Après réception de la fiche'
+  );
+  await expect(
+    page.locator(
+      '[data-og7="dossier-tab-state"][data-og7-id="identity"], [data-og7="dossier-tab-state"][data-og7-id="publication"]'
+    )
+  ).toHaveCount(0);
   await expect(
     page.locator('[data-og7="overview-priority-action"]')
   ).toHaveCount(0);
@@ -2501,7 +2539,7 @@ for (const english of [false, true]) {
       english ? 'Website · Private' : 'Site Web · Privé'
     );
     await expect(
-      page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+      page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
     ).toHaveCount(0);
     await openOtherPublicationDecisions(page);
     const decision = page.locator('[data-og7="publication-decision"]');
@@ -4408,7 +4446,7 @@ test('return to filtered queue survives tab navigation and badge counts refresh 
     '/admin/fundraiser/attention?type=sponsorship_needs_review&priority=today&page=2';
   await page.goto(path() + '&returnTo=' + encodeURIComponent(destination));
   await expect(
-    page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+    page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
   ).toHaveText('3');
   await tabs(page)
     .getByRole('button', { name: 'Finances', exact: true })
@@ -4441,7 +4479,7 @@ test('return to filtered queue survives tab navigation and badge counts refresh 
     }
   });
   await expect(
-    page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+    page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
   ).toHaveText('3');
   options.queueCount = 0;
   options.edited.set(id, {
@@ -4451,7 +4489,7 @@ test('return to filtered queue survives tab navigation and badge counts refresh 
   });
   release();
   await expect(
-    page.locator('[data-og7="nav-count"][data-og7-id="sponsors"]')
+    page.locator('[data-og7="nav-count"][data-og7-id="attention"]')
   ).toHaveCount(0);
   const reviews = postsTo(calls, '/review');
   expect(reviews).toHaveLength(1);

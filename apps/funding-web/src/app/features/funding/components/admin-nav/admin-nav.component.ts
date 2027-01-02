@@ -146,6 +146,9 @@ import {
                     @if (count) {
                       <span
                         class="action-count"
+                        [class.register-count]="
+                          link.key === 'sponsors' || link.key === 'invoices'
+                        "
                         aria-hidden="true"
                         [attr.title]="
                           link.key === 'email'
@@ -166,7 +169,11 @@ import {
                       >{{
                         (link.key === 'email'
                           ? 'admin.emailDelivery.failedCount'
-                          : 'admin.dossier.actionCount'
+                          : ['invoices', 'sponsors', 'pilotage'].includes(
+                                link.key
+                              )
+                            ? 'admin.nav.registerCount.' + link.key
+                            : 'admin.dossier.actionCount'
                         ) | translate: { count }
                       }}</span
                     >
@@ -266,7 +273,7 @@ import {
   ]
 })
 export class AdminNavComponent implements OnInit {
-  readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
+  readonly pilotageState = input<PilotState | null>();
   readonly admin = inject(FundingAdminService);
   readonly qualityLabels = inject(AdminSponsorsQualityI18nService);
   readonly logoutFailed = signal(false);
@@ -319,7 +326,7 @@ export class AdminNavComponent implements OnInit {
   private readonly queueRefresh = inject(AdminWorkQueueRefreshService);
   private readonly destroy = inject(DestroyRef);
   ngOnInit(): void {
-    if (this.pilotageCounts() !== undefined) return;
+    if (this.pilotageState() !== undefined) return;
     this.destroy.onDestroy(this.queueRefresh.connect());
     // The cockpit and queue page already load the same projection.
     const globalAssistant =
@@ -346,12 +353,17 @@ export class AdminNavComponent implements OnInit {
     }
   }
 
-  badge(key: NavigationBadge | undefined): number {
-    if (!key) return 0;
-    const pilotage = this.pilotageCounts();
-    const counts =
-      pilotage === undefined ? this.admin.workQueue()?.actionCounts : pilotage;
-    return navigationCount(key, counts);
+  badge(key: NavigationBadge | undefined): number | null {
+    if (!key) return null;
+    const pilotage = this.pilotageState();
+    const queue = this.admin.workQueue();
+    return pilotage === undefined
+      ? navigationCount(key, queue?.actionCounts, queue?.navigationCounts)
+      : navigationCount(
+          key,
+          pilotage?.attentionActionCounts,
+          pilotage?.navigationCounts
+        );
   }
 
   readonly navigation = adminNavigation.map((group) => ({

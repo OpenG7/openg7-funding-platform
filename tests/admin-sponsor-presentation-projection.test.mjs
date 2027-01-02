@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { recordedSponsorshipCommitment } from './support/sponsorship-commitment-fixture.mjs';
@@ -31,7 +32,19 @@ try {
 const dictionaries = Object.fromEntries(
   ['fr-CA', 'en'].map((locale) => [
     locale,
-    adminPublicationTranslations(locale)
+    (() => {
+      const catalog = adminPublicationTranslations(locale);
+      catalog.admin.dossier.overviewDashboard = JSON.parse(
+        readFileSync(
+          new URL(
+            `../apps/funding-web/src/assets/i18n/admin-sponsor-overview.${locale}.json`,
+            import.meta.url
+          ),
+          'utf8'
+        )
+      );
+      return catalog;
+    })()
   ])
 );
 
@@ -172,7 +185,14 @@ test('list presentation preserves processing precedence without changing financi
       { payment_status: 'pending', sponsor_feed_status: 'published' },
       'waiting-payment'
     ],
-    [{ sponsor_feed_status: 'published' }, 'action-required'],
+    [{}, 'waiting-form'],
+    [
+      {
+        sponsor_feed_status: 'published',
+        sponsor_details_submitted_at: '2026-09-01'
+      },
+      'action-required'
+    ],
     [
       { sponsor_review_status: 'approved', sponsor_feed_status: 'published' },
       'publication-progress'
@@ -300,11 +320,11 @@ test('partial dossier fields retain name, date and contact fallbacks across list
     presentation.t('admin.legacy.non_attribuee_175')
   );
   assert.equal(header.reviewedAtLabel, 'not-available');
-  assert.equal(row.submittedAtLabel, record.created_at);
+  assert.equal(row.submittedAtLabel, 'not-available');
   assert.equal(
     projection.header({ ...record, paid_at: '2026-09-02T12:00:00.000Z' })
       .submittedAtLabel,
-    '2026-09-02T12:00:00.000Z'
+    'not-available'
   );
   assert.equal(
     projection.listRow({

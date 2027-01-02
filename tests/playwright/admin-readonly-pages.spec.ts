@@ -20,7 +20,18 @@ test.describe('Docker admin dashboard', () => {
     ).toBeVisible();
     await page.locator('[data-og7="metrics-toggle"]').click();
     await page.getByRole('tab', { name: /^(Opérations|Operations)$/ }).click();
-    await expect(page.getByText('En attente', { exact: true })).toBeVisible();
+    const review = page.locator('[data-og7-id="review"]');
+    for (const [name, type] of [
+      ['Fiches attendues du commanditaire', 'awaiting_sponsor_form'],
+      ['Revues à faire par l’administration', 'sponsorship_needs_review']
+    ] as const) {
+      const link = review.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute(
+        'href',
+        '/admin/fundraiser/attention?type=' + type
+      );
+    }
     await page.getByRole('tab', { name: /^(Activité|Activity)$/ }).click();
     const activity = page.locator('[data-og7="cockpit-activity-feed"]');
     await expect(

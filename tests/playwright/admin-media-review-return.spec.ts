@@ -71,6 +71,7 @@ async function queueFixture(page: Page) {
       total: present ? 1 : 0,
       filteredTotal: present ? 1 : 0,
       todayTotal: review ? 1 : 0,
+      navigationCounts: { sponsors: 1, invoices: 0, decisions: 0 },
       pendingDossierCount: review ? 1 : 0,
       counts: {
         urgent: 0,
@@ -122,7 +123,7 @@ test('a consent received elsewhere refreshes the open queue and both badges with
   await expect(
     page.locator('[data-og7="attention-media-missing-alt"]')
   ).toBeVisible();
-  await expect(badge(page)).toHaveText('1');
+  await expect(badge(page)).toHaveCount(0);
   await expect(badge(page, 'sponsors')).toHaveText('1');
   await expect(filter).toBeFocused();
   expect(await originalFilter!.evaluate((element) => element.isConnected)).toBe(
@@ -137,7 +138,7 @@ test('a consent received elsewhere refreshes the open queue and both badges with
   await page.clock.fastForward(31_000);
   await expect(task(page)).toHaveCount(0);
   await expect(badge(page)).toHaveCount(0);
-  await expect(badge(page, 'sponsors')).toHaveCount(0);
+  await expect(badge(page, 'sponsors')).toHaveText('1');
   await expect(filter).toBeFocused();
   expect(fixture.writes).toEqual([]);
 });
@@ -168,7 +169,7 @@ test('returning to the foreground refreshes a media task once and stops polling 
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('focus'));
   });
-  await expect(badge(page)).toHaveText('1');
+  await expect(badge(page)).toHaveCount(0);
   await expect(
     page.locator('[data-og7="attention-media-review-count"]')
   ).toBeVisible();
@@ -193,7 +194,7 @@ test('navigation counters detect a new media review while another administration
   const before = fixture.reads.length;
   fixture.state.phase = 'review';
   await page.clock.fastForward(31_000);
-  await expect(badge(page)).toHaveText('1');
+  await expect(badge(page)).toHaveCount(0);
   await expect(badge(page, 'sponsors')).toHaveText('1');
   expect(fixture.reads.length).toBe(before + 1);
   expect(fixture.reads.at(-1)!.searchParams.get('pageSize')).toBe('1');
@@ -243,7 +244,7 @@ test('a navigation-only refresh refusal returns to login once and stops all back
   await page.goto(returnUrl);
   await expect(page.locator('openg7-admin-nav')).toBeVisible();
   await expect(page.locator('[data-og7="attention-panel"]')).toHaveCount(0);
-  await expect(badge(page)).toHaveText('1');
+  await expect(badge(page)).toHaveCount(0);
   await expect(badge(page, 'sponsors')).toHaveText('1');
   let expiredReads = 0;
   await page.route('**/api/admin/attention?**', (route) => {

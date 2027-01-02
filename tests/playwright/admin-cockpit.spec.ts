@@ -161,8 +161,10 @@ for (const theme of ['mineral', 'night', 'graphite'] as const) {
         cockpitPalettes[theme].panel
       );
       await expect(summaryPanel).toHaveCSS('border-radius', '14px');
-      await expect(summaryPanel.locator('dl')).toHaveCSS('display', 'grid');
-      await expect(summaryPanel.getByRole('definition')).toHaveCount(3);
+      await expect(
+        summaryPanel.locator('dl').filter({ hasText: /Approuvées|Approved/ })
+      ).toHaveCSS('display', 'grid');
+      await expect(summaryPanel.getByRole('definition')).toHaveCount(4);
       await page
         .getByRole('tab', { name: /^(Indicateurs|Indicators)$/ })
         .click();
@@ -839,7 +841,7 @@ test('map indicators share currency, evidence and freshness with the detail pane
       json: {
         ...data.obligations,
         generatedAt: now.toISOString(),
-        totals: { ...data.obligations.totals, qualified: 0 }
+        totals: { ...data.obligations.totals, undated: 0 }
       }
     })
   );
@@ -998,6 +1000,38 @@ test('operations validate their denominator and the journal separates the Toront
     feed_publication: { active: 4, drafted: 1, planned: 2, published: 1 }
   });
   const observed = '2026-08-02T17:00:00Z';
+  await page.route('**/api/admin/attention?**', (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        coverage: 'complete',
+        missingSources: [],
+        generatedAt: observed,
+        items: [],
+        counts: {},
+        typeCounts: {},
+        actionCounts: {},
+        total: 0,
+        todayTotal: 0,
+        sponsorshipStages: {
+          form: {
+            waiting: 1,
+            oldestDays: 2,
+            unknownAge: 0,
+            medianCompletedDays: 4,
+            completedSamples: 7
+          },
+          review: {
+            waiting: 1,
+            oldestDays: null,
+            unknownAge: 1,
+            medianCompletedDays: null,
+            completedSamples: 0
+          }
+        }
+      }
+    })
+  );
   for (const [source, generatedAt] of [
     ['metrics', '2026-08-02T16:54:00Z'],
     ['obligations', '2026-08-02T16:59:00Z']
@@ -1041,7 +1075,8 @@ test('operations validate their denominator and the journal separates the Toront
   await tab('Indicateurs').press('ArrowRight');
   const operations = dialog.getByRole('tabpanel', { name: 'Opérations' });
   await expect(operations.getByRole('definition')).toHaveText([
-    '2',
+    '1',
+    '1',
     '7',
     '1',
     '1',
@@ -1050,12 +1085,22 @@ test('operations validate their denominator and the journal separates the Toront
   ]);
   await expect(
     operations.locator('[data-og7="operation-distribution"]')
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   const review = operations.getByRole('article').first();
-  await expect(review.getByRole('link').first()).toHaveAttribute(
+  await expect(
+    review.getByRole('link', { name: 'Fiches attendues du commanditaire' })
+  ).toHaveAttribute(
     'href',
-    '/admin/fundraiser/pilotage'
+    '/admin/fundraiser/attention?type=awaiting_sponsor_form'
   );
+  await expect(
+    review.getByRole('link', { name: 'Revues à faire par l’administration' })
+  ).toHaveAttribute(
+    'href',
+    '/admin/fundraiser/attention?type=sponsorship_needs_review'
+  );
+  await expect(review).toContainText('4 j (7 dossiers datés)');
+  await expect(review).toContainText('Ancienneté inconnue pour 1');
   await expect(
     operations.getByText(/4 fiches avec un statut de publication actif/)
   ).toBeVisible();
@@ -1153,4 +1198,67 @@ test('operations validate their denominator and the journal separates the Toront
   await sources.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-og7="metrics-toggle"]')).toBeFocused();
+});
+
+test.describe('undated channel icons', () => {
+  test.use({ hasTouch: true });
+  for (const language of ['fr-CA', 'en'] as const) {
+    test(`undated channel icons expose the promised benefits in ${language}`, async ({
+      page
+    }) => {
+      await page.addInitScript(
+        (lang) => localStorage.setItem('openg7.language', lang),
+        language
+      );
+      await page.setViewportSize({
+        width: language === 'fr-CA' ? 390 : 1280,
+        height: 900
+      });
+      const data = await fixtures(page);
+      let showDetails = true;
+      await page.route('**/api/admin/cockpit/obligations', (route) =>
+        route.fulfill({
+          json: {
+            ...data.obligations,
+            totals: { ...data.obligations.totals, undated: 5 },
+            ...(showDetails
+              ? {
+                  undatedByBenefit: {
+                    website_mention: 1,
+                    facebook_batch: 1,
+                    facebook_individual: 1,
+                    linkedin_batch: 1,
+                    linkedin_individual: 1
+                  }
+                }
+              : {})
+          }
+        })
+      );
+      await page.goto('/admin/fundraiser');
+      const channels = page.locator('[data-og7="undated-channels"]');
+      const total = page.locator('[data-og7-id="proof"]');
+      await expect(total.locator('strong')).toHaveText('5');
+      await expect(channels.getByRole('button')).toHaveText(['1', '2', '2']);
+      const facebook = channels.getByRole('button', { name: 'Facebook · 2' });
+      await facebook.tap();
+      await expect(facebook).toHaveAttribute('aria-expanded', 'true');
+      await expect(channels.getByRole('listitem')).toHaveText(
+        language === 'fr-CA'
+          ? ['1 · Mention collective', '1 · Publication individuelle']
+          : ['1 · Collective mention', '1 · Individual post']
+      );
+      const linkedin = channels.getByRole('button', { name: 'LinkedIn · 2' });
+      await linkedin.press('Enter');
+      await expect(facebook).toHaveAttribute('aria-expanded', 'false');
+      await expect(linkedin).toHaveAttribute('aria-expanded', 'true');
+      await linkedin.press('Space');
+      await expect(channels.getByRole('listitem')).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      showDetails = false;
+      await page.reload();
+      await expect(total.locator('strong')).toHaveText('5');
+      await expect(channels).toHaveCount(0);
+    });
+  }
 });

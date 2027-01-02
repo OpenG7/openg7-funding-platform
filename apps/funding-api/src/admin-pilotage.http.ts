@@ -15,7 +15,7 @@ type ApiResponse = ServerResponse<IncomingMessage>;
 /** Service ports keep request receipts, versions, confirmations and domain audit authoritative. */
 export type AdminPilotageHttpPort = Pick<
   AdminPilotageService,
-  'state' | 'command' | 'readReceipt' | 'acknowledgeReceipt'
+  'state' | 'decisionCount' | 'command' | 'readReceipt' | 'acknowledgeReceipt'
 > & {
   readonly editorial: Pick<
     AdminPilotageService['editorial'],

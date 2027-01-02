@@ -79,6 +79,8 @@
     class="viewport"
     role="group"
     #viewport
+    (keydown.arrowleft)="pan($event, viewport, -1)"
+    (keydown.arrowright)="pan($event, viewport, 1)"
     data-og7="fund-map-viewport"
     [class.landscape]="map()"
     [attr.aria-label]="'admin.fundMap.title' | translate"
@@ -107,7 +109,7 @@
               @if (place.count !== null) {
                 <strong data-og7="fund-map-count" [class.stale]="stale()"
                   ><span class="sr"
-                    >{{ 'admin.fundMap.count' | translate }} </span
+                    >{{ place.primary!.label | translate }} </span
                   >{{ place.count }}</strong
                 >
               }

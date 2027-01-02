@@ -254,6 +254,7 @@ test('identity distinguishes missing contact details, sponsor submission and adm
           hasContactEmail
         });
         const result = buildSponsorshipProgress(input, facts());
+        const awaitingForm = !detailsSubmittedAt && !detailsAdminCompletedAt;
         const completeCoordinates = hasCompanyName && hasContactEmail;
         const complete =
           completeCoordinates &&
@@ -264,13 +265,19 @@ test('identity distinguishes missing contact details, sponsor submission and adm
             ? detailsSubmittedAt
               ? 'identity_complete'
               : 'identity_admin_completed'
-            : completeCoordinates
-              ? 'identity_submission_pending'
-              : 'identity_missing'
+            : awaitingForm
+              ? 'sponsor_form_awaited'
+              : completeCoordinates
+                ? 'identity_submission_pending'
+                : 'identity_missing'
         );
         assert.equal(
           step(result, 'identity').state,
-          complete ? 'complete' : completeCoordinates ? 'pending' : 'blocked'
+          complete
+            ? 'complete'
+            : completeCoordinates || awaitingForm
+              ? 'pending'
+              : 'blocked'
         );
         assert.equal(
           result.next.reason,
@@ -293,6 +300,20 @@ test('identity distinguishes missing contact details, sponsor submission and adm
     'identity_submission_pending'
   );
   assert.equal(step(approved, 'identity').state, 'pending');
+});
+
+test('a missing required invoice remains an admin action before the sponsor submits the form', () => {
+  const result = buildSponsorshipProgress(
+    source({
+      detailsSubmittedAt: null,
+      hasCompanyName: false,
+      hasContactEmail: false
+    }),
+    facts({ documents: [] })
+  );
+  assert.equal(step(result, 'identity').reason, 'sponsor_form_awaited');
+  assert.equal(result.next.reason, 'invoice_missing');
+  assert.equal(result.next.tab, 'billing');
 });
 
 test('disputed payment blocks new publication; non-Stripe sources do not request a Stripe invoice', () => {

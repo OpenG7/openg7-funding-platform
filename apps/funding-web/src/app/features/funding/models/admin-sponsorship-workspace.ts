@@ -12,6 +12,17 @@ export function workspaceTab(
   return tab === 'refund' ? 'billing' : tab;
 }
 
+export function publicationAwaitsSponsorForm(
+  dossier: AdminSponsorshipProgress
+): boolean {
+  return (
+    dossier.milestones?.some(
+      (step) =>
+        step.id === 'publication' && step.reason === 'sponsor_form_awaited'
+    ) === true
+  );
+}
+
 /** Presentation of server facts only; these indicators grant no authority. */
 export function dossierTabState(
   dossier: AdminSponsorshipProgress | null,
@@ -21,6 +32,16 @@ export function dossierTabState(
   const target = workspaceTab(tab);
   const states = dossier.milestones
     .filter((step) => workspaceTab(step.tab) === target)
+    .filter(
+      (step) =>
+        step.reason !== 'sponsor_form_awaited' &&
+        !(
+          step.reason === 'review_pending' &&
+          dossier.milestones.some(
+            (item) => item.reason === 'sponsor_form_awaited'
+          )
+        )
+    )
     .map((step) => step.state);
   if (target === 'overview' && dossier.failedStripeEvents.length)
     states.push('error');

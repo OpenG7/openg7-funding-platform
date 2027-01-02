@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 
-import { loadAdminPilotageState } from '../dist/apps/funding-api/src/admin-pilotage.read-model.js';
+import {
+  countPilotDecisions,
+  loadAdminPilotageState
+} from '../dist/apps/funding-api/src/admin-pilotage.read-model.js';
 import { pilotageVersion } from '../dist/apps/funding-api/src/admin-pilotage-version.js';
 import {
   loadAdminWorkQueue,
@@ -138,7 +141,11 @@ const fixture = (options = {}) => {
       if (sql.includes('FROM fund_allocations')) {
         if (options.failProjects) throw new Error('Synthetic project failure');
         return {
-          rows: sql.includes('project_name') ? (options.projects ?? []) : []
+          rows:
+            sql.includes('project_name') ||
+            sql.startsWith('SELECT id::text AS id, status FROM')
+              ? (options.projects ?? [])
+              : []
         };
       }
       if (sql.includes('AS has_email_messages'))
@@ -151,7 +158,10 @@ const fixture = (options = {}) => {
         return {
           rows: (options.incidents ?? []).map((incident) => ({ incident }))
         };
-      if (sql.startsWith('SELECT c.id,c.sponsor_company_name')) {
+      if (
+        sql.startsWith('SELECT c.id,c.sponsor_company_name') ||
+        sql.startsWith('SELECT id FROM fund_contributions WHERE id=ANY')
+      ) {
         if (options.failSponsors) throw new Error('Synthetic sponsor failure');
         return {
           rows: sponsors
@@ -167,7 +177,10 @@ const fixture = (options = {}) => {
             }))
         };
       }
-      if (sql.startsWith('SELECT id,subject,status,updated_at::text')) {
+      if (
+        sql.startsWith('SELECT id,subject,status,updated_at::text') ||
+        sql.startsWith('SELECT id,status FROM email_messages WHERE id=ANY')
+      ) {
         if (options.failEmails) throw new Error('Synthetic email failure');
         return {
           rows: emails
@@ -194,6 +207,7 @@ const fixture = (options = {}) => {
   return {
     calls,
     queue: () => loadAdminWorkQueue(pool),
+    count: (snapshot) => countPilotDecisions(pool, publications, snapshot),
     load: (query = {}, writable = true, owner = true) =>
       loadAdminPilotageState(pool, publications, query, writable, owner)
   };
@@ -546,4 +560,29 @@ test('approval guards keep connection, schedule and review precedence without re
     undefined
   );
   assert.ok(state.decisions.every((d) => d.actions.length > 0));
+});
+
+test('badge selects the same decisions without fetching card details, including partial coverage', async () => {
+  for (const extra of [
+    {},
+    { failSponsors: true },
+    { failPublications: true }
+  ]) {
+    const f = fixture({
+      sponsors: [sponsor('one'), sponsor('represented')],
+      emails: [email('two')],
+      projects: [project('three')],
+      deliveries: [delivery('four', { sponsors: [{ id: 'represented' }] })],
+      ...extra
+    });
+    const snapshot = await f.queue();
+    f.calls.length = 0;
+    const count = await f.count(snapshot);
+    assert.ok(
+      f.calls.every(({ sql }) => !/subject|project_name|media_id/.test(sql))
+    );
+    const state = await f.load();
+    assert.equal(count, state.coverage === 'complete' ? state.total : null);
+    if (!Object.keys(extra).length) assert.equal(count, 4);
+  }
 });

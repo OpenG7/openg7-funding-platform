@@ -36,7 +36,11 @@ export function projectDossierAuthorizationNotice(input: {
   const pending = media?.filter(
     (asset) => asset.reviewStatus === 'pending_review'
   );
-  const publicConsentRequired = input.dossier.publicConsent === false;
+  const publicConsentRequired =
+    input.dossier.publicConsent === false &&
+    !input.dossier.milestones?.some(
+      (step) => step.reason === 'sponsor_form_awaited'
+    );
   // Missing optional usage on an older response is unknown, not a consent fact.
   const mediaConsentRequiredCount =
     pending?.filter((asset) => asset.usage?.state === 'needs_confirmation')

@@ -15,6 +15,7 @@ const fact = (id, extra = {}) => ({
   obligation: {
     id,
     channel: 'facebook',
+    benefitId: 'facebook_batch',
     target: 'openg7',
     format: 'collective_text',
     state: 'pending',
@@ -124,6 +125,41 @@ test('cohort dimensions remain distinct and reconcile exactly to the snapshot', 
       m.totals[key]
     );
 });
+test('undated benefit counts reconcile with unique open obligations across dossiers', () => {
+  const facebook = fact('one').obligation;
+  const undated = (id, overrides = {}, qualifiedDeliveredAt = null) =>
+    fact(id, {
+      obligation: { ...facebook, id, timing: null, ...overrides },
+      qualifiedDeliveredAt
+    });
+  const m = projectFlowMeasurement(
+    [
+      undated('one'),
+      undated('one'),
+      undated('two', { target: 'openg20' }),
+      undated('three', { benefitId: 'facebook_individual', format: null }),
+      undated('four', { benefitId: 'website_mention', channel: 'website' }),
+      undated('waived', { state: 'adjusted' }),
+      undated('done', {}, iso(1)),
+      fact('dated')
+    ],
+    0,
+    {},
+    now
+  );
+  assert.deepEqual(m.undatedByBenefit, {
+    facebook_batch: 2,
+    facebook_individual: 1,
+    website_mention: 1
+  });
+  assert.equal(
+    Object.values(m.undatedByBenefit).reduce((a, b) => a + b, 0),
+    m.totals.undated
+  );
+  assert.deepEqual(projectFlowMeasurement([], 0, {}, now).undatedByBenefit, {});
+  assert.equal(unavailableFlowMeasurement({}, now).undatedByBenefit, undefined);
+});
+
 test('empty known population is zero but empty samples and unavailable populations remain unknown', async () => {
   const m = projectFlowMeasurement([], 0, {}, now);
   assert.equal(m.totals.open, 0);

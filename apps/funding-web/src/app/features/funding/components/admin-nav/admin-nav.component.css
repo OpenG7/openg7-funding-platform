@@ -222,6 +222,10 @@ footer button:focus-visible {
   padding: 0.1rem 0.45rem;
   font-size: var(--admin-secondary-size, 0.875rem);
 }
+:host .register-count {
+  color: var(--admin-text);
+  background: var(--admin-panel);
+}
 :host .count-description {
   @apply tw:absolute tw:size-px tw:overflow-hidden;
   clip-path: inset(50%);

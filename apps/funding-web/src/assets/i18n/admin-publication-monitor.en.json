@@ -187,6 +187,7 @@
     "details": "Details"
   },
   "state": {
+    "awaiting_form": "Awaiting the sponsor’s form",
     "awaiting_review": "To prepare",
     "awaiting_preparation": "Awaiting preparation",
     "exception": "Action required",
@@ -216,6 +217,7 @@
     "calendar_unavailable": "Scheduling not observed"
   },
   "help": {
+    "awaiting_form": "Review can begin once the sponsor submits the form.",
     "exception": "A blocker requires action. Inspect the affected service or complete its prerequisite in the dossier.",
     "delivered": "Every passage due has qualified delivery evidence.",
     "scheduled": "The schedule is recorded. Delivery will be confirmed separately.",

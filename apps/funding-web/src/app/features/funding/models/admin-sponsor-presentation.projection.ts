@@ -1,4 +1,7 @@
-import { resolveSponsorshipTierFromOffer } from '@openg7/funding-core';
+import {
+  isAwaitingSponsorForm,
+  resolveSponsorshipTierFromOffer
+} from '@openg7/funding-core';
 import type {
   AdminSponsorshipRecord,
   SponsorFeedStatus,
@@ -22,6 +25,7 @@ type SponsorProcessingState =
   | 'approved-ready'
   | 'publication-progress'
   | 'blocked'
+  | 'waiting-form'
   | 'waiting-payment';
 
 /** Pure dossier presentation; history and media retain their own formatters. */
@@ -45,10 +49,7 @@ export class AdminSponsorPresentationProjection {
       amountLabel: this.formatMoney(sponsorship),
       tierClass: this.tierClass(sponsorship),
       tierLabel: this.sponsorshipTierLabel(sponsorship),
-      reviewStatusClass: this.statusClass(sponsorship.sponsor_review_status),
-      reviewStatusLabel: this.presentation.reviewStatusLabel(
-        sponsorship.sponsor_review_status
-      ),
+      ...this.reviewPresentation(sponsorship),
       visibilityClass: this.visibilityClass(sponsorship),
       visibilityLabel: this.visibilityLabel(sponsorship),
       feedStatusClass: this.feedStatusClass(sponsorship.sponsor_feed_status),
@@ -73,7 +74,7 @@ export class AdminSponsorPresentationProjection {
         : null,
       paidAtLabel: this.presentation.dateOnlyLabel(sponsorship.paid_at),
       submittedAtLabel: this.presentation.dateOnlyLabel(
-        this.submittedAt(sponsorship)
+        sponsorship.sponsor_details_submitted_at
       )
     };
   }
@@ -88,10 +89,7 @@ export class AdminSponsorPresentationProjection {
         this.presentation.t('admin.messages.entreprise_sans_nom'),
       amountLabel: this.formatMoney(sponsorship),
       tierLabel: this.sponsorshipTierLabel(sponsorship),
-      reviewStatusClass: this.statusClass(sponsorship.sponsor_review_status),
-      reviewStatusLabel: this.presentation.reviewStatusLabel(
-        sponsorship.sponsor_review_status
-      ),
+      ...this.reviewPresentation(sponsorship),
       visibilityClass: this.visibilityClass(sponsorship),
       visibilityLabel: this.visibilityLabel(sponsorship),
       paymentStatusClass: this.paymentStatusClass(sponsorship.payment_status),
@@ -112,11 +110,27 @@ export class AdminSponsorPresentationProjection {
         sponsorship.public_reference ||
         this.presentation.t('admin.legacy.non_attribuee_175'),
       submittedAtLabel: this.presentation.dateOnlyLabel(
-        this.submittedAt(sponsorship)
+        sponsorship.sponsor_details_submitted_at
       ),
       reviewedAtLabel: this.presentation.dateOnlyLabel(
         sponsorship.sponsor_reviewed_at
       )
+    };
+  }
+
+  private reviewPresentation(sponsorship: AdminSponsorshipRecord) {
+    const waiting =
+      this.sponsorshipProcessingState(sponsorship) === 'waiting-form';
+    return {
+      awaitingForm: waiting,
+      reviewStatusClass: waiting
+        ? 'status-badge'
+        : this.statusClass(sponsorship.sponsor_review_status),
+      reviewStatusLabel: waiting
+        ? this.presentation.t(
+            'admin.dossier.overviewDashboard.states.afterSubmission'
+          )
+        : this.presentation.reviewStatusLabel(sponsorship.sponsor_review_status)
     };
   }
 
@@ -235,6 +249,16 @@ export class AdminSponsorPresentationProjection {
       ['refunded', 'disputed', 'failed'].includes(sponsorship.payment_status);
     if (isBlocked) return 'blocked';
     if (sponsorship.payment_status !== 'paid') return 'waiting-payment';
+    if (
+      isAwaitingSponsorForm({
+        paymentStatus: sponsorship.payment_status,
+        reviewStatus: sponsorship.sponsor_review_status,
+        refundStatus: sponsorship.sponsorship_refund_status,
+        detailsSubmittedAt: sponsorship.sponsor_details_submitted_at,
+        detailsAdminCompletedAt: sponsorship.sponsor_details_admin_completed_at
+      })
+    )
+      return 'waiting-form';
     if (sponsorship.sponsor_review_status === 'pending_review')
       return 'action-required';
     // List rows lack the qualified evidence projection available in the dossier.
@@ -253,6 +277,10 @@ export class AdminSponsorPresentationProjection {
 
   sponsorshipProcessingLabel(sponsorship: AdminSponsorshipRecord): string {
     switch (this.sponsorshipProcessingState(sponsorship)) {
+      case 'waiting-form':
+        return this.presentation.t(
+          'admin.dossier.reasons.sponsor_form_awaited'
+        );
       case 'action-required':
         return this.presentation.t('admin.messages.traitement_requis');
       case 'approved-ready':
@@ -383,14 +411,6 @@ export class AdminSponsorPresentationProjection {
       )
     };
     return achievedBenefits.map((benefit) => labels[benefit]).join(', ');
-  }
-
-  submittedAt(sponsorship: AdminSponsorshipRecord): string | null {
-    return (
-      sponsorship.sponsor_details_submitted_at ||
-      sponsorship.paid_at ||
-      sponsorship.created_at
-    );
   }
 
   publicNameLabel(sponsorship: AdminSponsorshipRecord): string {

@@ -7,7 +7,10 @@ import type {
 
 import type { SponsorDetailsTab } from './admin-sponsors-ui.models.js';
 import { dossierServiceSummary } from './admin-sponsorship-services-summary.js';
-import { isDossierPublicationComplete } from './admin-sponsorship-workspace.js';
+import {
+  isDossierPublicationComplete,
+  publicationAwaitsSponsorForm
+} from './admin-sponsorship-workspace.js';
 
 export interface OverviewDestination {
   readonly kind: 'tab';
@@ -95,10 +98,12 @@ function distinctBlockers(dossier: AdminSponsorshipProgress): number {
   const problems = new Set<string>();
   const detailedReasons = new Set<string>();
   const add = (reason: string) => problems.add(canonicalReason(reason));
-  const publicationComplete = isDossierPublicationComplete(dossier);
+  const skipPublicationPrerequisites =
+    isDossierPublicationComplete(dossier) ||
+    publicationAwaitsSponsorForm(dossier);
   // Eligibility restrictions explain why a future publication cannot occur.
   // They are not new work after all recorded passages have been settled.
-  if (!publicationComplete)
+  if (!skipPublicationPrerequisites)
     for (const reason of [
       ...(dossier.publicationBlockers ?? []),
       ...(dossier.website?.blockers ?? [])
@@ -110,7 +115,7 @@ function distinctBlockers(dossier: AdminSponsorshipProgress): number {
       add(milestone.reason);
   }
 
-  const workflow = publicationComplete
+  const workflow = skipPublicationPrerequisites
     ? undefined
     : dossier.publicationWorkflow;
   for (const item of workflow?.obligations ?? []) {
@@ -139,7 +144,7 @@ function distinctBlockers(dossier: AdminSponsorshipProgress): number {
     detailedReasons.add(reason);
   }
 
-  const publicationMilestone = publicationComplete
+  const publicationMilestone = skipPublicationPrerequisites
     ? undefined
     : dossier.milestones.find((item) => item.id === 'publication');
   for (const item of [workflow, publicationMilestone]) {
@@ -205,6 +210,11 @@ function priority(input: SponsorOverviewInput): SponsorOverviewPriority {
         ? 'unknown'
         : 'complete'
     );
+  if (next.reason === 'sponsor_form_awaited')
+    return {
+      ...passive('waiting'),
+      labelKey: 'admin.dossier.reasons.sponsor_form_awaited'
+    };
   if (!canManage) return passive('readonly');
   if (next.reason === 'identity_submission_pending')
     return {
@@ -312,7 +322,11 @@ export function projectSponsorOverview(
       incidentState(milestones.get('billing')?.state ?? ''));
   const states: Record<SponsorOverviewDomain['id'], string> = {
     identity:
-      identity?.state === 'blocked' ? 'incomplete' : milestoneStatus(identity),
+      identity?.reason === 'sponsor_form_awaited'
+        ? 'awaitingForm'
+        : identity?.state === 'blocked'
+          ? 'incomplete'
+          : milestoneStatus(identity),
     media:
       mediaMilestone?.reason === 'media_promised_pending'
         ? 'visualAwaited'
@@ -322,19 +336,23 @@ export function projectSponsorOverview(
             ? 'missing'
             : milestoneStatus(mediaMilestone),
     publication:
-      milestones.get('publication')?.reason === 'website_text_visible'
-        ? 'textVisible'
-        : dossier?.publicationWorkflow
-          ? workflowStatus(dossier.publicationWorkflow)
-          : milestoneStatus(milestones.get('publication')),
+      dossier && publicationAwaitsSponsorForm(dossier)
+        ? 'afterSubmission'
+        : milestones.get('publication')?.reason === 'website_text_visible'
+          ? 'textVisible'
+          : dossier?.publicationWorkflow
+            ? workflowStatus(dossier.publicationWorkflow)
+            : milestoneStatus(milestones.get('publication')),
     review:
-      reviewStatus === 'approved'
-        ? 'approved'
-        : ['rejected', 'refused'].includes(reviewStatus ?? '')
-          ? 'rejected'
-          : ['pending', 'pending_review'].includes(reviewStatus ?? '')
-            ? 'pending'
-            : 'unknown',
+      identity?.reason === 'sponsor_form_awaited'
+        ? 'afterSubmission'
+        : reviewStatus === 'approved'
+          ? 'approved'
+          : ['rejected', 'refused'].includes(reviewStatus ?? '')
+            ? 'rejected'
+            : ['pending', 'pending_review'].includes(reviewStatus ?? '')
+              ? 'pending'
+              : 'unknown',
     finance: financeProblem
       ? 'error'
       : dossier &&

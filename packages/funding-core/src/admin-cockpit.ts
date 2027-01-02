@@ -1,4 +1,7 @@
-import type { AdminFlowCounters } from './admin-flow-measurement.js';
+import type {
+  AdminFlowCounters,
+  AdminFlowMeasurement
+} from './admin-flow-measurement.js';
 import type { AdminPlatformJourneys } from './admin-platform-journeys.js';
 
 export interface AdminCockpitBlocks {
@@ -16,6 +19,7 @@ export interface AdminCockpitObligations {
     AdminFlowCounters,
     'qualified' | 'open' | 'overdue' | 'undated'
   > | null;
+  readonly undatedByBenefit?: AdminFlowMeasurement['undatedByBenefit'];
   readonly excludedDossiers: number | null;
 }
 

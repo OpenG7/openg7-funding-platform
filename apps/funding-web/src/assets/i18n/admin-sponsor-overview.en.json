@@ -52,6 +52,8 @@
     "finance": "Finances"
   },
   "states": {
+    "awaitingForm": "Awaiting form",
+    "afterSubmission": "After the form is received",
     "visualAwaited": "Promised visual awaited",
     "textVisible": "Text visible · visual to complete",
     "unknown": "Unavailable",

@@ -35,7 +35,9 @@ export const parseWorkQueueQuery = (
       throw new Error('Invalid queue query');
   }
   if (
-    (type && !WORK_QUEUE_TYPES.includes(type as AdminAttentionItemType)) ||
+    (type &&
+      type !== 'awaiting_sponsor_form' &&
+      !WORK_QUEUE_TYPES.includes(type as AdminAttentionItemType)) ||
     (priority &&
       !WORK_QUEUE_PRIORITIES.includes(priority as AdminAttentionSeverity)) ||
     !['all', 'today', 'overdue', 'this_week', 'undated'].includes(due) ||

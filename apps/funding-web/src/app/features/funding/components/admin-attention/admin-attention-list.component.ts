@@ -205,6 +205,11 @@ export class AdminAttentionListComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(FundingI18nService);
   titleKey(item: AdminAttentionItem): string {
+    if (
+      item.type === 'sponsorship_needs_info' &&
+      item.severity === 'informational'
+    )
+      return 'admin.attention.awaitingForm';
     return item.type === 'sponsorship_media_review'
       ? item.facts['phase'] === 'waiting'
         ? 'admin.attention.mediaReview.waitingTitle'
@@ -212,6 +217,11 @@ export class AdminAttentionListComponent {
       : 'admin.attention.types.' + item.type;
   }
   reasonKey(item: AdminAttentionItem): string {
+    if (
+      item.type === 'sponsorship_needs_info' &&
+      item.severity === 'informational'
+    )
+      return 'admin.dossier.reasons.sponsor_form_awaited';
     return item.type === 'sponsorship_media_review' &&
       item.facts['phase'] === 'waiting'
       ? 'admin.attention.mediaReview.waitingReason'

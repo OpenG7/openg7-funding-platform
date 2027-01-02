@@ -51,6 +51,18 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
 }
+.indicator-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 0.6rem;
+  color: #f4faff;
+  border: 1px solid #56bdcd;
+  background: linear-gradient(150deg, #133c50f7, #071e31f5);
+  box-shadow:
+    inset 0 1px #83d6e033,
+    0 0.25rem 0.65rem #001a264d;
+}
 .indicator {
   font: inherit;
   font-weight: 600;
@@ -62,14 +74,55 @@ h1 {
   align-content: start;
   align-items: center;
   gap: 0.25rem 0.45rem;
-  border-radius: 0.6rem;
   padding: 0.65rem 0.75rem;
-  color: #f4faff;
-  border: 1px solid #56bdcd;
-  background: linear-gradient(150deg, #133c50f7, #071e31f5);
-  box-shadow:
-    inset 0 1px #83d6e033,
-    0 0.25rem 0.65rem #001a264d;
+  flex: 1;
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+}
+.channel-breakdown {
+  padding: 0 0.55rem 0.4rem;
+}
+.channel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+}
+.channel-buttons button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.75rem;
+  padding: 0.1rem 0.3rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: #e4eef4;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+.channel-buttons button:hover,
+.channel-buttons button[aria-expanded='true'] {
+  background: #25495c;
+  border-color: #79a3b2;
+}
+.channel-buttons button:focus-visible {
+  outline: 2px solid #f6c874;
+  outline-offset: 1px;
+}
+.channel-detail {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+  margin-top: 0.35rem;
+}
+.channel-detail ul {
+  padding: 0;
+  margin: 0.2rem 0 0;
+  list-style: none;
 }
 .indicator:hover {
   background: #174658;

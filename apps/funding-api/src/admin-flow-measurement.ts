@@ -3,8 +3,11 @@ import type {
   AdminFlowCounters,
   AdminFlowCohort,
   EngineRoomScope,
+  SponsorshipBenefitId,
   SponsorshipObligation
 } from '@openg7/funding-core';
+
+import { median } from './median.js';
 
 export interface FlowObligationFact {
   readonly obligation: SponsorshipObligation;
@@ -22,14 +25,6 @@ const percentile = (values: number[], fraction: number): number | null => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)]!;
-};
-const median = (values: number[]): number | null => {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[middle]!
-    : (sorted[middle - 1]! + sorted[middle]!) / 2;
 };
 export const flowWindow = (now: Date) => ({
   from: new Date(now.getTime() - 7 * day).toISOString(),
@@ -65,7 +60,11 @@ export function projectFlowMeasurement(
   const unique = [
     ...new Map(facts.map((fact) => [fact.obligation.id, fact])).values()
   ];
-  const counters = (rows: readonly FlowObligationFact[]): AdminFlowCounters => {
+  const undatedByBenefit: Partial<Record<SponsorshipBenefitId, number>> = {};
+  const counters = (
+    rows: readonly FlowObligationFact[],
+    byBenefit?: Partial<Record<SponsorshipBenefitId, number>>
+  ): AdminFlowCounters => {
     let entries = 0,
       qualifiedExits = 0,
       open = 0,
@@ -96,8 +95,11 @@ export function projectFlowMeasurement(
       }
       open++;
       const due = timestamp(fact.obligation.timing?.dueAt);
-      if (due === null) undated++;
-      else if (due < end) overdue++;
+      if (due === null) {
+        undated++;
+        const benefit = fact.obligation.benefitId;
+        if (byBenefit) byBenefit[benefit] = (byBenefit[benefit] ?? 0) + 1;
+      } else if (due < end) overdue++;
       if (created !== null && created <= end)
         ages.push(Math.floor((end - created) / second));
       else unknownAge++;
@@ -162,7 +164,8 @@ export function projectFlowMeasurement(
       'sponsorship_fulfilment_evidence.delivered_at',
       'publication_deliveries.mode'
     ],
-    totals: counters(unique),
+    totals: counters(unique, undatedByBenefit),
+    undatedByBenefit,
     cohorts: [...groups.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, group]) => ({ ...group.dimensions, ...counters(group.facts) }))

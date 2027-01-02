@@ -26,19 +26,38 @@ export {
 } from './admin-work-queue/pagination.js';
 export { loadAdminWorkQueue } from './admin-work-queue/repository.js';
 
+export type AdminWorkQueueSnapshot = Awaited<
+  ReturnType<typeof loadAdminWorkQueue>
+>;
+
 export const getAdminWorkQueue = async (
   pool: Pool | null,
   query: AdminWorkQueueQuery = {},
-  now = new Date()
+  now = new Date(),
+  readDecisionCount?: (
+    snapshot: AdminWorkQueueSnapshot
+  ) => Promise<number | null>
 ): Promise<AdminWorkQueueResponse> => {
   const snapshot = await loadAdminWorkQueue(pool, now);
-  return paginateWorkQueue(
+  const queue = paginateWorkQueue(
     snapshot.items,
     now,
     query,
     snapshot.missingSources,
     snapshot.pendingDossierCount
   );
+  if (!queue.available) return queue;
+  if (!readDecisionCount)
+    return { ...queue, sponsorshipStages: snapshot.sponsorshipStages };
+  return {
+    ...queue,
+    sponsorshipStages: snapshot.sponsorshipStages,
+    navigationCounts: {
+      sponsors: snapshot.registerCounts?.sponsors ?? null,
+      invoices: snapshot.registerCounts?.invoices ?? null,
+      decisions: await readDecisionCount(snapshot).catch(() => null)
+    }
+  };
 };
 
 /** Preserve explicit references; otherwise select from the complete operational queue. */

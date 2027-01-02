@@ -3993,11 +3993,12 @@ test('the console hands controller focus to the intervention list without decidi
   expect(commands).toEqual([]);
 });
 
-test('decisions reuse the complete attention counts without opening the separate queue', async ({
+test('decisions use the pilotage count without opening the separate queue', async ({
   page
 }) => {
   const { state } = await fixtures(page);
   Object.assign(state, {
+    navigationCounts: { sponsors: 1, invoices: 1, decisions: 4 },
     attentionActionCounts: { invoice_missing: 3, email_delivery_failed: 2 }
   });
   const calls: string[] = [];
@@ -4010,7 +4011,7 @@ test('decisions reuse the complete attention counts without opening the separate
     page.locator(
       'a[href="/admin/fundraiser/pilotage"] [data-og7="nav-count"][data-og7-id="attention"]'
     )
-  ).toHaveText('5');
+  ).toHaveText('4');
   await expectOverview(page, 'À examiner', '4');
   expect(calls).toEqual([]);
 });

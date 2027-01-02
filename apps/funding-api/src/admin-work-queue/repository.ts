@@ -12,6 +12,7 @@ import {
   buildWorkQueueItems,
   countPendingWorkQueueDossiers
 } from './projection.js';
+import { sponsorshipStageTiming } from './sponsorship-stages.js';
 import { loadRefundFollowupItems } from './refund-followup.js';
 import { loadReliabilityFollowupItems } from './reliability-followup.js';
 
@@ -20,6 +21,8 @@ export const loadAdminWorkQueue = async (
   pool: Pool | null,
   now = new Date()
 ): Promise<{
+  sponsorshipStages?: ReturnType<typeof sponsorshipStageTiming>;
+  registerCounts?: { invoices: number; sponsors: number };
   items: AdminAttentionItem[];
   missingSources: string[];
   pendingDossierCount: number | null;
@@ -64,27 +67,34 @@ export const loadAdminWorkQueue = async (
   );
   if (missing.length)
     return { items: [], missingSources: missing, pendingDossierCount: null };
-  const [dataset, invoices, events, refunds, reliability] = await Promise.all([
-    // A list of responsibilities never requires adding distinct currencies.
-    loadAttentionDataset(pool, now, true, false),
-    pool.query<QueueInvoiceCandidate>(`SELECT c.id::text AS id, c.public_reference AS reference, c.paid_at::text AS paid_at
+  const [dataset, invoices, events, refunds, reliability, registers] =
+    await Promise.all([
+      // A list of responsibilities never requires adding distinct currencies.
+      loadAttentionDataset(pool, now, true, false),
+      pool.query<QueueInvoiceCandidate>(`SELECT c.id::text AS id, c.public_reference AS reference, c.paid_at::text AS paid_at
       FROM fund_contributions c LEFT JOIN sponsorship_invoices i ON i.contribution_id = c.id
       WHERE c.contribution_type = 'sponsorship_interest' AND c.status IN ('paid', 'refunded', 'disputed')
         AND c.stripe_session_id IS NOT NULL AND i.id IS NULL`),
-    pool.query<QueueStripeEvent>(
-      `SELECT stripe_event_id AS id, event_type, processing_status AS status, received_at::text AS received_at
+      pool.query<QueueStripeEvent>(
+        `SELECT stripe_event_id AS id, event_type, processing_status AS status, received_at::text AS received_at
       FROM stripe_events WHERE processing_status = 'failed' OR (processing_status = 'processing' AND received_at <= $1::timestamptz)`,
-      [new Date(now.getTime() - STRIPE_STALLED_AFTER_MS).toISOString()]
-    ),
-    loadRefundFollowupItems(pool, now),
-    loadReliabilityFollowupItems(pool, now)
-  ]);
+        [new Date(now.getTime() - STRIPE_STALLED_AFTER_MS).toISOString()]
+      ),
+      loadRefundFollowupItems(pool, now),
+      loadReliabilityFollowupItems(pool, now),
+      pool.query<{ invoices: number; sponsors: number }>(`SELECT
+      (SELECT COUNT(*)::int FROM sponsorship_invoices) AS invoices,
+      (SELECT COUNT(*)::int FROM fund_contributions WHERE contribution_type = 'sponsorship_interest'
+        AND status IN ('paid', 'refunded', 'disputed')) AS sponsors`)
+    ]);
   const items = buildWorkQueueItems(dataset, invoices.rows, events.rows, [
     ...refunds,
     ...reliability
   ]);
   return {
     items,
+    sponsorshipStages: sponsorshipStageTiming(dataset.sponsorships, now),
+    registerCounts: registers.rows[0],
     missingSources: [],
     pendingDossierCount: countPendingWorkQueueDossiers(items, dataset)
   };

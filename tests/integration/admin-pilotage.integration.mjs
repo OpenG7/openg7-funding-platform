@@ -11,6 +11,7 @@ import {
   fixtureModerationDecision
 } from './support/moderation-fixture.mjs';
 import { PublicationAutomationService } from '../../dist/apps/funding-api/src/publication-automation/service.js';
+import { loadAdminWorkQueue } from '../../dist/apps/funding-api/src/admin-work-queue.service.js';
 import { AdminPilotageService } from '../../dist/apps/funding-api/src/admin-pilotage.service.js';
 
 test(
@@ -99,6 +100,10 @@ test(
       async () => {
         const state = await pilot.state();
         assert.equal(state.coverage, 'complete');
+        assert.equal(
+          await pilot.decisionCount(await loadAdminWorkQueue(pool)),
+          state.total
+        );
         assert.ok(state.decisions.some((d) => d.targetId === id));
         const reader = await pilot.state({}, false);
         assert.ok(

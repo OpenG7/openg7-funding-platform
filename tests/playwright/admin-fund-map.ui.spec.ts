@@ -46,6 +46,7 @@ async function queue(page: Page, coverage: 'complete' | 'partial') {
         todayTotal: 0,
         counts: { urgent: 0, today: 0, this_week: 4, informational: 0 },
         typeCounts: {},
+        navigationCounts: { invoices: 9, sponsors: 6, decisions: 2 },
         actionCounts: {
           sponsorship_needs_review: 2,
           invoice_missing: 1,
@@ -88,9 +89,9 @@ for (const theme of adminThemes) {
         ).toHaveAttribute('aria-pressed', 'true');
         await expect(control(page, 'site')).toHaveCount(6);
         await expect(control(page, 'count')).toHaveText([
-          /1$/,
+          /9$/,
+          /6$/,
           /2$/,
-          /4$/,
           /1$/
         ]);
         await expect(map).not.toContainText('admin.');

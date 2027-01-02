@@ -1,6 +1,22 @@
 import type { SponsorshipCommitmentRecord } from './sponsorship-commitments.js';
 import type { SponsorshipFulfilmentEvidence } from './sponsorship-fulfilment.js';
 
+export function isAwaitingSponsorForm(record: {
+  readonly paymentStatus: string;
+  readonly reviewStatus: string | null;
+  readonly refundStatus: string;
+  readonly detailsSubmittedAt: string | null;
+  readonly detailsAdminCompletedAt?: string | null;
+}): boolean {
+  return (
+    record.paymentStatus === 'paid' &&
+    record.reviewStatus === 'pending_review' &&
+    record.refundStatus === 'not_requested' &&
+    record.detailsSubmittedAt === null &&
+    !record.detailsAdminCompletedAt
+  );
+}
+
 export type SponsorshipDossierTab =
   | 'overview'
   | 'identity'

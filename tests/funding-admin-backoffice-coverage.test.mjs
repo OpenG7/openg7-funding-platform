@@ -292,7 +292,12 @@ test('admin back-office exposes dashboard, contributions, and CSV export', () =>
     read(
       'apps/funding-web/src/app/features/funding/components/admin-cockpit/fund-report-operations.component.ts'
     ),
-    ['data.sponsorship_review', 'review.pending', 'publication.active'],
+    [
+      'data.sponsorship_review',
+      'this.stages()?.form',
+      'this.stages()?.review',
+      'publication.active'
+    ],
     'report operation sources'
   );
   assertIncludesAll(

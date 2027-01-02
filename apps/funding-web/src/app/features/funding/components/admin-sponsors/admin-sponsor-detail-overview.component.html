@@ -1,4 +1,32 @@
 <div class="overview" data-og7="dossier-overview">
+  <section
+    class="priority"
+    data-og7="overview-priority"
+    [attr.data-state]="view().priority.state"
+    aria-labelledby="overview-priority-title"
+  >
+    <span class="priority-icon"
+      ><openg7-admin-icon
+        [name]="view().priority.state === 'complete' ? 'check' : 'assistant'"
+    /></span>
+    <div class="priority-copy">
+      <h3 id="overview-priority-title">
+        {{ 'admin.dossier.overviewDashboard.priority.title' | translate }}
+      </h3>
+      <p role="status">{{ view().priority.labelKey | translate }}</p>
+    </div>
+    @if (view().priority.destination; as destination) {
+      <button
+        type="button"
+        class="admin-button admin-button--primary"
+        data-og7="overview-priority-action"
+        (click)="navigate.emit(destination)"
+      >
+        <openg7-admin-icon name="arrow" />
+        {{ view().priority.actionKey! | translate }}
+      </button>
+    }
+  </section>
   <section class="overview-stats" aria-labelledby="overview-stats-title">
     <h3 id="overview-stats-title">
       {{ 'admin.dossier.overviewDashboard.statistics' | translate }}
@@ -43,34 +71,6 @@
             ></progress>
           }
         </span>
-      </button>
-    }
-  </section>
-  <section
-    class="priority"
-    data-og7="overview-priority"
-    [attr.data-state]="view().priority.state"
-    aria-labelledby="overview-priority-title"
-  >
-    <span class="priority-icon"
-      ><openg7-admin-icon
-        [name]="view().priority.state === 'complete' ? 'check' : 'assistant'"
-    /></span>
-    <div class="priority-copy">
-      <h3 id="overview-priority-title">
-        {{ 'admin.dossier.overviewDashboard.priority.title' | translate }}
-      </h3>
-      <p role="status">{{ view().priority.labelKey | translate }}</p>
-    </div>
-    @if (view().priority.destination; as destination) {
-      <button
-        type="button"
-        class="admin-button admin-button--primary"
-        data-og7="overview-priority-action"
-        (click)="navigate.emit(destination)"
-      >
-        <openg7-admin-icon name="arrow" />
-        {{ view().priority.actionKey! | translate }}
       </button>
     }
   </section>

@@ -83,7 +83,7 @@ import {
       <openg7-admin-nav
         [guideAvailable]="guidance.guidance.available()"
         (guideRequested)="guidance.openDiscovery()"
-        [pilotageCounts]="pilotageCounts()"
+        [pilotageState]="pilotageState()"
         id="admin-sidebar"
         [collapsible]="true"
       />
@@ -278,7 +278,7 @@ import {
   ]
 })
 export class AdminLayoutComponent {
-  readonly pilotageCounts = input<PilotState['attentionActionCounts']>();
+  readonly pilotageState = input<PilotState | null>();
   readonly sponsorshipId = input<string>();
   readonly pilotage = input(false);
   readonly appearanceDisabled = input(false);

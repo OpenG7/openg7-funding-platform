@@ -177,8 +177,10 @@ existant pour les opérateurs et propriétaires; les lecteurs conservent la lect
 seule. Après confirmation de l’enregistrement, le dossier est relu depuis le
 serveur. Corriger les coordonnées conserve les consentements et la revue, ne
 soumet pas le formulaire au nom du commanditaire et ne crée aucune date de
-transmission. Une sauvegarde confirmée avec organisation et courriel renseignés
-enregistre explicitement la complétude administrative, même sans modification des
+transmission. Le motif **Mise à jour du contact** permet de corriger le
+destinataire d’une demande d’informations pendant que la fiche est attendue.
+Avec les autres motifs, une sauvegarde confirmée avec organisation et courriel
+renseignés enregistre la complétude administrative, même sans modification des
 valeurs. Les coordonnées devenues incomplètes rebloquent le jalon; une véritable
 transmission ultérieure prend priorité dans l’affichage de provenance.
 
@@ -197,7 +199,14 @@ aucun courriel. Les autres rôles disposent de l’explication pour solliciter u
 propriétaire. Les deux étapes s’empilent sur mobile et conservent l’ordre de
 lecture et l’accès clavier.
 
-La progression expose `identity_missing` / `blocked` lorsque le nom ou le courriel
+Après un paiement confirmé, une fiche qui attend sa première transmission
+ou sa complétion administrative porte le motif `sponsor_form_awaited` et
+l’état `pending` pendant la revue initiale. La fiche reste visible dans le
+registre. Le suivi est informatif durant les deux premiers jours, puis reprend
+les seuils de relance habituels. Une fiche transmise et complète entre en revue.
+Les incidents financiers conservent leur propre suivi.
+
+Dans les autres cas, la progression expose `identity_missing` / `blocked` lorsque le nom ou le courriel
 manque, `identity_submission_pending` / `pending` sans transmission ni complétude
 administrative explicite, `identity_admin_completed` / `complete` pour la
 complétude administrative seule, et `identity_complete` / `complete` lorsque les

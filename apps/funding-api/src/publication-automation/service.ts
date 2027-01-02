@@ -52,6 +52,17 @@ import {
   validateReliabilityIncidentFilter
 } from './reliability-incidents.js';
 
+const deliveryWindow = `ORDER BY CASE WHEN status IN ('blocked','uncertain') THEN 0 WHEN status IN ('draft','approved','publishing') THEN 1 ELSE 2 END,scheduled_at DESC,d.id LIMIT 200`;
+
+async function deliverySummary(
+  db: Db
+): Promise<PublicationAutomationState['summary']> {
+  const counts = await db.query(
+    `SELECT count(*) FILTER(WHERE status='draft')::int AS "awaitingApproval",count(*) FILTER(WHERE status IN ('approved','publishing'))::int AS scheduled,count(*) FILTER(WHERE status IN ('blocked','uncertain'))::int AS exceptions,count(*) FILTER(WHERE published_at >= NOW()-INTERVAL '24 hours')::int AS "publishedToday" FROM publication_deliveries`
+  );
+  return counts.rows[0];
+}
+
 export class PublicationAutomationService {
   async reliabilityIncidents(
     filter: import('@openg7/funding-core').PublicationReliabilityIncidentFilter = {}
@@ -182,30 +193,12 @@ export class PublicationAutomationService {
         (client) => this.state(client, filter),
         { readOnlySnapshot: true }
       );
-    const worker = await this.workerSettings(db);
-    const feeds = await this.feeds(db);
-    const jobs = await db.query<DeliveryRow>(
-      `SELECT d.*,EXISTS(SELECT 1 FROM publication_account_leases a WHERE a.delivery_id=d.id AND a.uncertain) AS account_recovery_required,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.sponsor_company_name,'version',c.updated_at::text,'reviewStatus',c.sponsor_review_status,'paymentStatus',c.status,'presentationApproved',EXISTS(SELECT 1 FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.review_status='approved' AND ${moderationApprovedSql('media', 'm.id')} AND m.deleted_at IS NULL)) ORDER BY c.id) FROM fund_contributions c WHERE c.id IN (SELECT s.contribution_id FROM sponsor_publication_drafts s WHERE s.batch_id=d.batch_id)),'[]'::jsonb) AS sponsors FROM publication_deliveries d
-      WHERE ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM sponsor_publication_drafts s WHERE s.batch_id=d.batch_id AND s.contribution_id=$1::uuid))
-        AND ($2::uuid IS NULL OR d.id=$2::uuid)
-      ORDER BY CASE WHEN status IN ('blocked','uncertain') THEN 0 WHEN status IN ('draft','approved','publishing') THEN 1 ELSE 2 END,scheduled_at DESC LIMIT 200`,
-      [filter.sponsorshipId ?? null, filter.deliveryId ?? null]
-    );
-    const counts = await db.query(
-      `SELECT count(*) FILTER(WHERE status='draft')::int AS "awaitingApproval",count(*) FILTER(WHERE status IN ('approved','publishing'))::int AS scheduled,count(*) FILTER(WHERE status IN ('blocked','uncertain'))::int AS exceptions,count(*) FILTER(WHERE published_at >= NOW()-INTERVAL '24 hours')::int AS "publishedToday" FROM publication_deliveries`
-    );
+    const deliveryState = await this.deliveryState(db, filter);
+    const feeds = deliveryState.feeds;
     const now = new Date();
     const planner = await createPreparationOpportunityPlanner(db, feeds, now);
     return {
-      workerEnabled: worker.enabled,
-      workerVersion: worker.version,
-      feeds,
-      deliveries: jobs.rows.map((row) =>
-        publicDelivery(
-          row,
-          feeds.find((feed) => feed.id === row.feed_id)
-        )
-      ),
+      ...deliveryState,
       queue: await preparationQueue(db, feeds, filter, now, planner),
       ...(filter.sponsorshipId && !filter.deliveryId
         ? {
@@ -217,8 +210,62 @@ export class PublicationAutomationService {
             )
           }
         : {}),
-      reliability: await publicationReliability(db),
-      summary: counts.rows[0]
+      reliability: await publicationReliability(db)
+    };
+  }
+  async pilotageState() {
+    return withPostgresTransaction(
+      this.pool,
+      (db) => this.deliveryState(db, {}),
+      { readOnlySnapshot: true }
+    );
+  }
+
+  async pilotageIndex() {
+    return withPostgresTransaction(
+      this.pool,
+      async (db) => {
+        const result = await db.query<{
+          id: string;
+          status: PublicationAutomationState['deliveries'][number]['status'];
+          sponsors: { id: string }[];
+        }>(`SELECT d.id, d.status, COALESCE((SELECT jsonb_agg(DISTINCT jsonb_build_object('id', s.contribution_id)) FROM sponsor_publication_drafts s WHERE s.batch_id=d.batch_id), '[]'::jsonb) AS sponsors
+        FROM publication_deliveries d ${deliveryWindow}`);
+        return { deliveries: result.rows, summary: await deliverySummary(db) };
+      },
+      { readOnlySnapshot: true }
+    );
+  }
+
+  private async deliveryState(
+    db: Db,
+    filter: import('@openg7/funding-core').PublicationAutomationFilter
+  ): Promise<
+    Pick<
+      PublicationAutomationState,
+      'workerEnabled' | 'workerVersion' | 'feeds' | 'deliveries' | 'summary'
+    >
+  > {
+    const worker = await this.workerSettings(db);
+    const feeds = await this.feeds(db);
+    const jobs = await db.query<DeliveryRow>(
+      `SELECT d.*,EXISTS(SELECT 1 FROM publication_account_leases a WHERE a.delivery_id=d.id AND a.uncertain) AS account_recovery_required,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.sponsor_company_name,'version',c.updated_at::text,'reviewStatus',c.sponsor_review_status,'paymentStatus',c.status,'presentationApproved',EXISTS(SELECT 1 FROM sponsor_media_assets m WHERE m.contribution_id=c.id AND m.kind='supporting_image' AND m.review_status='approved' AND ${moderationApprovedSql('media', 'm.id')} AND m.deleted_at IS NULL)) ORDER BY c.id) FROM fund_contributions c WHERE c.id IN (SELECT s.contribution_id FROM sponsor_publication_drafts s WHERE s.batch_id=d.batch_id)),'[]'::jsonb) AS sponsors FROM publication_deliveries d
+      WHERE ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM sponsor_publication_drafts s WHERE s.batch_id=d.batch_id AND s.contribution_id=$1::uuid))
+        AND ($2::uuid IS NULL OR d.id=$2::uuid)
+      ${deliveryWindow}`,
+      [filter.sponsorshipId ?? null, filter.deliveryId ?? null]
+    );
+    return {
+      workerEnabled: worker.enabled,
+      workerVersion: worker.version,
+      feeds,
+      deliveries: jobs.rows.map((row) =>
+        publicDelivery(
+          row,
+          feeds.find((feed) => feed.id === row.feed_id)
+        )
+      ),
+      summary: await deliverySummary(db)
     };
   }
   /** Current source facts, also used by preflight before an authorized send is due. */

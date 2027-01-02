@@ -409,11 +409,20 @@ for (const amount of [5, 10, 15]) {
           const journey = await readPaymentJourney(request, contributionId);
           expect(journey.state).not.toBe('complete');
           expect(journey.next).not.toBeNull();
+          const attention = await paymentAttentionItems(
+            request,
+            contributionId
+          );
+          expect(attention).toContainEqual(
+            expect.objectContaining({
+              type: 'sponsorship_needs_info',
+              severity: 'informational',
+              facts: expect.objectContaining({ awaitingSponsorForm: true })
+            })
+          );
           expect(
-            (await paymentAttentionItems(request, contributionId)).some(
-              (item) => item.type === 'sponsorship_needs_info'
-            )
-          ).toBe(true);
+            attention.filter((item) => item.severity !== 'informational')
+          ).toEqual([]);
         });
 
         await test.step('Submit the dossier and actual logo/photo uploads while recognition stays private', async () => {

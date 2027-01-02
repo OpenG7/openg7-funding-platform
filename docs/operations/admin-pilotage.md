@@ -20,6 +20,20 @@ Pour reprendre une liste filtrée après consultation du carrousel ou des presta
 l’éventuelle intervention ciblée. Changer de vue ne lance aucune commande.
 Chaque vue charge ses propres données à l’ouverture.
 
+Dans le rapport d’opérations, **Fiches attendues du commanditaire** compte les
+dossiers payés en attente de leur première fiche. **Revues à faire par
+l’administration** compte les dossiers admissibles dont la fiche est complète.
+Chaque lecture ouvre sa liste filtrée dans **À traiter**. L’ancienneté part du
+paiement pour la fiche et de la transmission ou de la complétion administrative
+consignée pour la revue. Le rapport indique la plus ancienne attente datée et le
+nombre d’anciennetés inconnues. La médiane utilise les étapes terminées dont les
+deux dates sont connues et ordonnées, avec un échantillon par dossier pour la
+dernière fiche connue. L’estimation ne reconstitue pas les cycles antérieurs.
+La vue d’ensemble reprend les prestations ouvertes en retard et celles sans
+échéance. Sous le total sans échéance, sélectionner le pictogramme du site Web,
+de Facebook ou de LinkedIn affiche les prestations promises sur ce canal. Le
+détail des prestations réalisées avec preuve reste dans le rapport.
+
 Le dossier **À vous de décider** occupe désormais la largeur centrale. La barre
 compacte conserve le titre, l'espace et la position de la décision. **Espaces et
 suivi** ouvre les filtres, compteurs, Ma semaine, Apparence et Concentration dans
@@ -126,12 +140,12 @@ En cas de panne temporaire, **Transparence** signale que les derniers chiffres
 affichés peuvent être périmés. Un refus d’accès ou un conflit de devises retire
 ce bilan. Après expiration de session, la connexion conserve le chemin de retour.
 
-Le badge de la **Console de décision** compte les interventions hors mentions informatives.
-Un dossier peut en regrouper plusieurs. Le total filtré et le nombre de décisions
-peuvent donc différer du badge. Dans **Décider**, les compteurs proviennent de
-`attentionActionCounts` dans la réponse de pilotage. Si une source de la file
-manque, la valeur est nulle et le menu masque les compteurs. La page partage le
-rafraîchissement de la file toutes les 30 secondes au premier plan.
+La navigation et la carte affichent le nombre de décisions du carrousel avant
+filtrage et pagination. Commandites compte les dossiers du registre et Factures
+compte les factures émises. Les réponses privées de la file et du pilotage
+exposent ces trois totaux dans `navigationCounts`. Un total absent (ancienne API)
+ou inconnu reste indisponible. Les alertes de courriel et de publication
+conservent leurs compteurs d’actions.
 
 Sur petit écran, **Outils** regroupe les raccourcis de la barre supérieure
 dans la Console, la Salle des moteurs et Publications. La recherche reste visible.
@@ -237,11 +251,11 @@ publications. La station Turbines donne accès à Preflight et au calendrier
 éditorial. Les prestations et leurs preuves restent consultables depuis Publications.
 Le paysage et les conduites situent les étapes. Les compteurs proviennent de la
 file lue par l’administration. Une couverture incomplète masque les compteurs.
-Les lieux restent accessibles. Le total des actions de la console inclut les
-interventions de plusieurs types et les compteurs des lieux peuvent se recouper.
+Les lieux restent accessibles. Une intervention consultable dans la file apparaît dans le compteur de la console
+lorsqu’une carte de décision lui correspond.
 
 Le bandeau affiche le brut encaissé dans la devise sélectionnée, les prestations
-restant à livrer, les actions à traiter et les prestations réalisées avec preuve
+restant à livrer, les décisions à prendre et les prestations réalisées avec preuve
 qualifiée. Ces libellés précisent les mesures disponibles pour les engagements,
 décisions et livraisons de la maquette. Les lectures de plus de cinq minutes
 portent une mention de fraîcheur. Un compteur connu à zéro garde sa valeur.

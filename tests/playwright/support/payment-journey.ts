@@ -50,7 +50,7 @@ export async function readPaymentJourney(
   return result.journey!;
 }
 
-/** Read every page of required actions, keeping informational notices separate. */
+/** Read all notices and actions for this payment, across every page. */
 export async function paymentAttentionItems(
   request: APIRequestContext,
   contributionId: string
@@ -70,9 +70,8 @@ export async function paymentAttentionItems(
     if (page * result.pageSize >= result.filteredTotal) {
       return items.filter(
         (item) =>
-          item.severity !== 'informational' &&
-          (item.contributionId === contributionId ||
-            item.sponsorshipId === contributionId)
+          item.contributionId === contributionId ||
+          item.sponsorshipId === contributionId
       );
     }
   }
@@ -117,7 +116,10 @@ export async function expectCompletedPaymentJourney(
     .toBe('complete');
   const journey = await readPaymentJourney(request, contributionId);
   expectPaymentJourneyComplete(journey);
-  expect(await paymentAttentionItems(request, contributionId)).toEqual([]);
+  const attention = await paymentAttentionItems(request, contributionId);
+  expect(attention.filter((item) => item.severity !== 'informational')).toEqual(
+    []
+  );
   if (input === 'controller') await installAdminController(page);
   const controller = input === 'controller' ? adminController(page) : null;
   await openPaymentJourney(page, contributionId, controller ?? undefined);

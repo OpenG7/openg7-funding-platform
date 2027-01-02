@@ -187,6 +187,7 @@
     "details": "Détails"
   },
   "state": {
+    "awaiting_form": "Fiche attendue du commanditaire",
     "awaiting_review": "À préparer",
     "awaiting_preparation": "En attente de préparation",
     "exception": "Une intervention est nécessaire",
@@ -216,6 +217,7 @@
     "calendar_unavailable": "Planification non observée"
   },
   "help": {
+    "awaiting_form": "La revue pourra commencer après réception de la fiche.",
     "exception": "Un blocage nécessite une intervention. Consultez la prestation concernée ou complétez son prérequis dans le dossier.",
     "delivered": "Toutes les obligations dues disposent d’une preuve de livraison qualifiée.",
     "scheduled": "La programmation est enregistrée. La livraison sera confirmée séparément.",

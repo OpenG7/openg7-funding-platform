@@ -503,9 +503,9 @@
         "publications": "Consult publication results and evidence of promised deliveries."
       },
       "actions": {
-        "invoices": "Invoice and credit note actions",
-        "sponsors": "Dossier actions",
-        "pilotage": "Actions to address",
+        "invoices": "Invoices issued",
+        "sponsors": "Sponsorship records",
+        "pilotage": "Decisions to make",
         "publications": "Publication actions"
       },
       "turbines": {
@@ -546,9 +546,9 @@
       "zoomOut": "Zoom out of map",
       "reset": "Reset zoom",
       "help": "Use the arrow keys to move the map and Tab to browse locations.",
-      "source": "The Decision console shows the total number of actions needing attention.",
+      "source": "The console counts decisions available in the decision workspace.",
       "unknown": "Counts unavailable",
-      "count": "Actions needing attention",
+      "count": "Decisions to make",
       "gate": "Publishing requires human authorization. Check it in the relevant dossier.",
       "names": {
         "contributions": "Contributions",
@@ -1044,7 +1044,7 @@
       "title": "Edit dossier",
       "history": "Dossier details corrected",
       "actor": "Actor: {{actor}}",
-      "help": "Correct this dossier’s contact details. The company name is required to save; the contact email is also needed to complete the Identity step. This correction does not replace the sponsor’s form submission. Changes are recorded in the administrative history.",
+      "help": "The company name is required to save. Choose “Update contact details” to correct the recipient while waiting for the sponsor’s form. With other reasons, providing the company name and contact email completes the Identity step. The sponsor’s form submission is recorded separately. Changes are recorded in the administrative history.",
       "fields": {
         "companyName": "Company name",
         "publicName": "Public name",
@@ -1305,7 +1305,7 @@
       "subtitle": "Find your organisations and follow each sponsorship.",
       "publicSite": "View public site",
       "pageScope": "On this page",
-      "pendingReview": "To review",
+      "pendingReview": "Awaiting a review decision",
       "active": "Active",
       "activeHelp": "Confirmed payment and sponsorship not rejected.",
       "records": "Sponsor records",
@@ -1547,6 +1547,7 @@
         "identity_complete": "Identity submitted and contact details present.",
         "identity_admin_completed": "Identity completed by admin. The sponsor’s submission remains pending without blocking this step.",
         "identity_missing": "Contact details to complete: company name or contact email missing. Use “Edit identity and contact details” in the Identity tab.",
+        "sponsor_form_awaited": "Payment confirmed · Waiting for the sponsor to submit their form.",
         "identity_submission_pending": "Contact details are present. The sponsor can submit their form through their private follow-up link, or an administrator can save the contact details to complete the Identity step.",
         "media_approved": "Presentation image approved; no media awaiting review.",
         "media_review": "Review received images. Reviewing a private image does not block authorized text.",
@@ -1838,7 +1839,8 @@
       "countsBeforeFilters": "Entire queue before filtering",
       "filters": "Filters",
       "filterPriority": "Filter by priority · {{label}} ({{count}})",
-      "globalCountsHelp": "Entire queue · counts before filters. The menu badge counts required actions. The total also includes informational items. One case can have several actions.",
+      "awaitingForm": "Awaiting the sponsor’s form",
+      "globalCountsHelp": "Entire queue · counts before filters. The total also includes informational items. One case can have several actions.",
       "examineDecision": "Review decision",
       "todayTitle": "To do today",
       "help": "Interventions are ordered by priority. A task disappears when its underlying condition is resolved.",
@@ -1976,6 +1978,11 @@
       }
     },
     "nav": {
+      "registerCount": {
+        "invoices": "Invoices issued: {{count}}",
+        "sponsors": "Sponsorship records: {{count}}",
+        "pilotage": "Decisions to make: {{count}}"
+      },
       "attention": "Needs attention",
       "label": "Fund administration navigation",
       "home": "OpenG7 administration home",
@@ -4898,6 +4905,20 @@
       }
     },
     "fundReport": {
+      "undatedBenefits": {
+        "website_mention": "Website mention",
+        "facebook_batch": "Collective mention",
+        "linkedin_batch": "Collective mention",
+        "facebook_individual": "Individual post",
+        "linkedin_individual": "Individual post"
+      },
+      "formWait": "Forms awaited from sponsors",
+      "reviewWait": "Reviews awaiting administration",
+      "oldestWait": "Oldest dated wait · {{days}} days",
+      "unknownAge": "Wait duration unknown for {{count}} file(s)",
+      "completedMedian": "Median time for completed stages · {{days}} days ({{count}} dated files)",
+      "overdueObligations": "Overdue obligations",
+      "undatedObligations": "Open obligations without a due date",
       "emptyObservedDay": "No activity recorded for {{day}}.",
       "recordTime": "Ledger timestamp",
       "noDistribution": "Distribution unavailable for these statuses.",
