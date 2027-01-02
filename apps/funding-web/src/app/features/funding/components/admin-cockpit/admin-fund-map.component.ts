@@ -97,11 +97,20 @@ export class AdminFundMapComponent {
   select(key: FundUnit): void {
     this.selection.update((current) => (current === key ? null : key));
     if (this.map() && this.selection()) {
+      const host = this.host.nativeElement;
+      const trigger = host.ownerDocument.activeElement;
       afterNextRender(
-        () =>
-          this.host.nativeElement
+        () => {
+          if (
+            !this.map() ||
+            this.selection() !== key ||
+            host.ownerDocument.activeElement !== trigger
+          )
+            return;
+          host
             .querySelector<HTMLAnchorElement>('[data-og7="fund-map-open"]')
-            ?.focus(),
+            ?.focus();
+        },
         {
           injector: this.injector
         }

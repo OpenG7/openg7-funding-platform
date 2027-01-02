@@ -165,7 +165,8 @@ for (const theme of adminThemes) {
       );
       expect(await sites(page)).toEqual(list);
       await expect(control(page, 'plus')).toHaveCount(0);
-      await page.keyboard.press('Tab');
+      await expect(control(page, 'list')).toBeFocused();
+      await control(page, 'list').press('Tab');
       await expect(control(page, 'site').first()).toBeFocused();
       await control(page, 'open').press('Enter');
       await expect(page).toHaveURL(/\/admin\/fundraiser\/contributions$/);
