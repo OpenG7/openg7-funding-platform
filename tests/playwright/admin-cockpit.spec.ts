@@ -767,6 +767,7 @@ test('English cockpit supports keyboard currency selection and mobile width', as
     .click();
   await page.locator('[data-og7="metrics-toggle"]').press('Enter');
   const currency = metrics(page).getByLabel('Amount currency');
+  await expect(currency.locator('option[value="USD"]')).toHaveCount(1);
   await currency.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

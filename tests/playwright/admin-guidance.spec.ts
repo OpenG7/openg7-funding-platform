@@ -908,7 +908,7 @@ if (SERVICE_DELIVERY_TOUR_ENABLED) {
     await page.route('**/api/admin/dashboard?view=overview', (route) =>
       route.fulfill({ status: 401, json: {} })
     );
-    await page.locator('[data-og7="dashboard-refresh"]').click();
+    await page.locator('[data-og7="dashboard-refresh"]').press('Enter');
     await expect(page).toHaveURL(/\/admin\/login\?/);
     await expect(embeddedFeature(page)).toHaveCount(0);
     await expect(hook(page, 'tour-play')).toHaveCount(0);
@@ -2188,7 +2188,7 @@ test('revoking a session removes the discovery workspace panel before another ac
   await page.route('**/api/admin/dashboard?view=overview', (route) =>
     route.fulfill({ status: 401, json: {} })
   );
-  await page.locator('[data-og7="dashboard-refresh"]').click();
+  await page.locator('[data-og7="dashboard-refresh"]').press('Enter');
   await expect(page).toHaveURL(/\/admin\/login\?/);
   await expect(hook(page, 'panel')).toHaveCount(0);
   await expect(hook(page, 'toggle')).toHaveCount(0);
@@ -2320,7 +2320,14 @@ for (const width of [1440, 320]) {
           behavior: 'instant'
         })
       );
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      if (width <= 860) {
+        await expect
+          .poll(() => page.evaluate(() => scrollY))
+          .toBeGreaterThan(0);
+      } else {
+        // The desktop cockpit keeps the page fixed and scrolls within panels.
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      }
       const afterScroll = (await card.boundingBox())!;
       expect(afterScroll.x).toBeCloseTo(initial.x, 0);
       await expect(card).toHaveCSS('position', 'fixed');
