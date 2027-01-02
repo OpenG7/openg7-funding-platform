@@ -217,6 +217,20 @@ Le pourcentage rétablit la vue initiale. Dans la carte, les flèches déplacent
 vue agrandie et Tab parcourt les stations. Entrée ouvre la fiche du lieu et place
 le focus sur sa destination. Échap revient au lieu.
 
+En Liste, les six unités numérotées forment une chaîne de lecture. Les parcours
+peuvent avancer en parallèle. Entrée ou Espace déplie les faits de l’unité sur
+place. Un second appui la replie. Échap rend le focus à l’unité. Passer de la
+Liste à la Carte conserve la sélection. Dans la salle des moteurs, les quatre
+turbines ouvrent leur espace de production. La simulation dispose d’un accès
+distinct. L’activité de chaque turbine se consulte dans sa salle.
+
+Les compteurs de la file portent sur les actions, qui peuvent se recouper. Les
+factures émises et les diffusions du journal portent sur la journée de Toronto
+indiquée. Les échecs de courriel concernent tous les modèles. Les fiches au
+statut publié et les prestations réalisées avec preuve ont leur propre compteur.
+Les volumes par turbine, les confirmations de remise des factures et le nombre
+total d’engagements enregistrés ne figurent pas dans les lectures de P01.
+
 Les six stations reprennent les espaces accessibles à toute session. Les canaux
 de diffusion de P01 sont regroupés dans les dossiers et le registre des
 publications. La station Turbines donne accès à Preflight et au calendrier
