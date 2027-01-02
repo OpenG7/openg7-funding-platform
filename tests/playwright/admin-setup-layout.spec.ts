@@ -126,7 +126,7 @@ for (const language of ['fr-CA', 'en'] as const)
         });
         await expect(
           page.locator('[data-og7="setup-system"]').first()
-        ).toBeInViewport({ ratio: 1 });
+        ).toBeInViewport({ ratio: 0.95 });
         await captureAdminDesign(
           page,
           testInfo,

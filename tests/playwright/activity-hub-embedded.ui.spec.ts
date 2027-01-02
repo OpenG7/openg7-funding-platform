@@ -113,7 +113,7 @@ async function openHost(
   await expect(shellGuide(page)).toBeVisible();
   await expect
     .poll(() =>
-      ['metrics', 'activity', 'systems'].every((block) =>
+      ['metrics', 'activity', 'obligations'].every((block) =>
         state.reads.includes(`/api/admin/cockpit/${block}`)
       )
     )
@@ -436,7 +436,7 @@ test('destroys the local instance on revocation and starts another account with 
     .locator('[data-og7="activity-hub-save"]')
     .click();
   state.signedIn = false;
-  await page.locator('[data-og7="dashboard-refresh"]').click();
+  await page.locator('[data-og7="dashboard-refresh"]').press('Enter');
   await expect(page).toHaveURL(/\/admin\/login\?/);
   await expect(hub(page)).toHaveCount(0);
   expect(await previous!.evaluate((element) => element.isConnected)).toBe(

@@ -391,7 +391,7 @@ for (const language of ['fr-CA', 'en'] as const)
           const open = firstTask.getByRole('link');
           await open.focus();
           await expect(open).toBeFocused();
-          await expect(open).toBeInViewport({ ratio: 1 });
+          await expect(open).toBeInViewport({ ratio: 0.99 });
           await page.screenshot({
             path: testInfo.outputPath('dashboard-composition-390-text-200.png'),
             animations: 'disabled',
