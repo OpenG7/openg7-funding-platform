@@ -8,7 +8,13 @@
   <div class="overlays">
     <ng-content select="[mapIntro]" /><ng-content select="[mapWatch]" />
   </div>
-  <header>
+  <header [class.chain-header]="!map()">
+    @if (!map()) {
+      <div>
+        <h2>{{ 'admin.chain.title' | translate }}</h2>
+        <p>{{ 'admin.chain.subtitle' | translate }}</p>
+      </div>
+    }
     <div
       class="switch"
       role="group"
@@ -79,46 +85,51 @@
     [attr.tabindex]="map() ? 0 : null"
     [attr.aria-describedby]="map() ? 'fund-map-help' : null"
   >
-    <ol [style.--scale]="zoom() / 100">
-      @for (place of places(); track place.key) {
-        <li [style.left.%]="place.x" [style.top.%]="place.y">
-          <button
-            type="button"
-            class="place"
-            #link
-            (click)="select(place.key)"
-            [attr.aria-controls]="
-              selection() === place.key ? 'place-detail' : null
-            "
-            [attr.aria-pressed]="selection() === place.key"
-            (focus)="reveal(link)"
-            data-og7="fund-map-site"
-            [attr.data-og7-id]="place.key"
-          >
-            <openg7-admin-icon [name]="place.link.icon" />
-            <span>{{ 'admin.fundMap.names.' + place.key | translate }}</span>
-            @if (!map()) {
-              <span class="site-description">{{
-                'admin.fundMap.descriptions.' + place.key | translate
-              }}</span>
-            }
-            @if (place.count !== null) {
-              <strong data-og7="fund-map-count" [class.stale]="stale()"
-                ><span class="sr">{{ 'admin.fundMap.count' | translate }} </span
-                >{{ place.count }}</strong
-              >
-            }
-          </button>
-        </li>
-      }
-    </ol>
+    @if (map()) {
+      <ol [style.--scale]="zoom() / 100">
+        @for (place of places(); track place.key) {
+          <li [style.left.%]="place.x" [style.top.%]="place.y">
+            <button
+              type="button"
+              class="place"
+              #link
+              (click)="select(place.key)"
+              [attr.aria-controls]="
+                selection() === place.key ? 'place-detail' : null
+              "
+              [attr.aria-pressed]="selection() === place.key"
+              (focus)="reveal(link)"
+              data-og7="fund-map-site"
+              [attr.data-og7-id]="place.key"
+            >
+              <openg7-admin-icon [name]="place.link.icon" />
+              <span>{{ 'admin.fundMap.names.' + place.key | translate }}</span>
+              @if (place.count !== null) {
+                <strong data-og7="fund-map-count" [class.stale]="stale()"
+                  ><span class="sr"
+                    >{{ 'admin.fundMap.count' | translate }} </span
+                  >{{ place.count }}</strong
+                >
+              }
+            </button>
+          </li>
+        }
+      </ol>
+    } @else {
+      <openg7-fund-chain-list
+        [places]="places()"
+        [selected]="selection()"
+        [links]="stationLinks"
+        (toggled)="select($event)"
+      />
+    }
   </div>
-  @if (selectedPlace(); as place) {
+  @if (map() && selectedPlace(); as place) {
     <div id="place-detail" class="place-detail" data-og7="fund-map-detail">
       <div aria-live="polite">
         <b>{{ 'admin.fundMap.names.' + place.key | translate }}</b>
         <p id="place-description">
-          {{ 'admin.fundMap.descriptions.' + place.key | translate }}
+          {{ place.description | translate }}
         </p>
       </div>
       <button
@@ -129,29 +140,36 @@
       >
         ×
       </button>
+      <ng-container *ngTemplateOutlet="stationLinks" />
+    </div>
+  }
+  <ng-template #stationLinks>
+    @if (selectedPlace(); as place) {
       <a
-        #detailLink
-        aria-describedby="place-description"
+        class="station-link"
+        [attr.aria-describedby]="map() ? 'place-description' : null"
         [routerLink]="place.link.url"
         data-og7="fund-map-open"
         >{{ 'admin.fundMap.open.' + place.key | translate }}
         <openg7-admin-icon name="arrow"
       /></a>
       @if (place.key === 'engineRoom') {
-        <a [routerLink]="preflightPath">{{
+        <a class="station-link" [routerLink]="preflightPath">{{
           'admin.engineRoom.preflightTitle' | translate
         }}</a>
-        <a routerLink="/admin/fundraiser/publications/programme">{{
-          'admin.overview.editorial' | translate
-        }}</a>
+        <a
+          class="station-link"
+          routerLink="/admin/fundraiser/publications/programme"
+          >{{ 'admin.overview.editorial' | translate }}</a
+        >
       }
       @if (place.key === 'publications') {
-        <a [routerLink]="campaignsPath">{{
+        <a class="station-link" [routerLink]="campaignsPath">{{
           'admin.dashboard.obligations.view' | translate
         }}</a>
       }
-    </div>
-  }
+    }
+  </ng-template>
   <footer>
     <span data-og7="fund-map-source"
       >{{

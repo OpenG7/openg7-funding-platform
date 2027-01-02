@@ -113,10 +113,6 @@ ol {
 .place openg7-admin-icon {
   color: #ffd384;
 }
-.site-description {
-  color: #cedde7;
-  font-size: 0.875rem;
-}
 .place strong {
   margin-inline-start: auto;
   border-radius: 0.35rem;
@@ -238,8 +234,8 @@ footer {
     max-height: 50%;
     min-height: 0;
   }
-  .overlays {
-    max-height: 48%;
+  section:not(.map-mode) .overlays {
+    max-height: min(44%, 16rem);
   }
   .map-mode .place-detail {
     position: absolute;
@@ -251,9 +247,6 @@ footer {
   }
 }
 @container admin-dashboard (max-width:51rem) {
-  .site-description {
-    flex-basis: 100%;
-  }
   .place {
     flex-wrap: wrap;
   }
@@ -299,4 +292,39 @@ footer {
   position: absolute;
   inset: auto 10% 98%;
   height: 2.8rem;
+}
+
+.chain-header {
+  align-self: stretch;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  padding: 0.7rem 1.15rem;
+  background: var(--og7-admin-panel);
+  color: var(--og7-admin-text);
+  border-block: 1px solid var(--og7-admin-border);
+}
+.chain-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.chain-header p {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--og7-admin-muted);
+}
+.chain-header .switch {
+  color: #f0f7fc;
+}
+.viewport:not(.landscape) {
+  background: var(--og7-admin-bg);
+}
+
+section:not(.map-mode) .station-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  color: var(--og7-admin-accent);
+  font-weight: 600;
+  text-underline-offset: 0.16em;
 }

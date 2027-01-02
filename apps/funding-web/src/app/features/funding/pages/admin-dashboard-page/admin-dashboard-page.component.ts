@@ -44,6 +44,7 @@ import {
 } from '../../services/funding-admin.service.js';
 import { fundingAdminIdentityKey } from '../../services/funding-admin-identity-key.js';
 import { FundingI18nService } from '../../services/funding-i18n.service.js';
+import { cockpitStationFacts } from '../../components/admin-cockpit/fund-chain.js';
 
 const registryDiagnostics = new Map<string, AdminPlatformJourneyId>([
   ['journey-contribution', 'contribution'],
@@ -97,6 +98,19 @@ export class AdminDashboardPageComponent {
   private readonly map = viewChild(AdminFundMapComponent);
   private readonly obligations =
     viewChild<AdminCockpitObligationsComponent>('obligations');
+  readonly stationFacts = computed(() => {
+    const state = this.state();
+    return cockpitStationFacts(
+      this.dashboard(),
+      {
+        state: state === 'idle' ? 'loading' : state,
+        stale: this.summaryStale()
+      },
+      this.finance(),
+      this.obligations(),
+      this.activity()
+    );
+  });
   readonly reportOpen = signal(false);
   readonly reportTrigger = signal<HTMLElement | null>(null);
   private readonly activity = viewChild(AdminCockpitActivityComponent);

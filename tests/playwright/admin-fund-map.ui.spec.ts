@@ -28,10 +28,7 @@ const control = (page: Page, name: string) =>
   page.locator('[data-og7="fund-map-' + name + '"]');
 const sites = (page: Page) =>
   control(page, 'site').evaluateAll((links) =>
-    links.map((link) => [
-      link.getAttribute('data-og7-id'),
-      link.querySelector('span')?.textContent?.trim()
-    ])
+    links.map((link) => link.getAttribute('data-og7-id'))
   );
 
 async function queue(page: Page, coverage: 'complete' | 'partial') {
@@ -163,7 +160,7 @@ for (const theme of adminThemes) {
       await control(page, 'site').first().press('Enter');
       await control(page, 'list').press('Enter');
       await expect(control(page, 'site').first()).toHaveAttribute(
-        'aria-pressed',
+        'aria-expanded',
         'true'
       );
       expect(await sites(page)).toEqual(list);
@@ -215,6 +212,98 @@ test('English keyboard navigation, bounded zoom and fallback without artwork or 
   await expectAdminPageFits(page);
   await control(page, 'list').press('Enter');
   await expect(control(page, 'plus')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('the conveyor opens real workspaces, keeps the selected unit and separates deliveries from publications', async ({
+  page
+}, info) => {
+  const { writes } = await premiumFixtures(page, 'fr-CA');
+  await queue(page, 'complete');
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto(home);
+  await control(page, 'list').click();
+  const unit = (id: string) =>
+    control(page, 'site').and(page.locator('[data-og7-id="' + id + '"]'));
+  const engine = unit('engineRoom');
+  const detail = control(page, 'detail');
+  await expect(
+    page.getByRole('heading', { name: 'Chaîne de transformation' })
+  ).toBeVisible();
+  await unit('invoices').press('Enter');
+  await expect(
+    detail.getByText('Factures manquantes à traiter').locator('+ dd')
+  ).toContainText('1');
+  await expect(
+    detail.getByText('Avoirs manquants à traiter').locator('+ dd')
+  ).toContainText('Non disponible');
+  await engine.press('Space');
+  await expect(engine).toBeFocused();
+  for (const [name, stage] of [
+    ['Preflight', 'preflight'],
+    ['Calendrier IA', 'calendar'],
+    ['Individuelles', 'publications'],
+    ['Regroupements', 'groups']
+  ]) {
+    await expect(
+      detail.getByRole('link', { name, exact: true })
+    ).toHaveAttribute('href', home + '/engine-room?engine=' + stage);
+  }
+  await expect(
+    detail.getByRole('link', { name: /Simulation/ })
+  ).toHaveAttribute('href', home + '/engine-room?simulation=1');
+  await captureAdminDesign(page, info, 'chaine-turbines-1280');
+  const accessibility = await new AxeBuilder({ page })
+    .include('[data-og7="fund-map-detail"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await engine.press('Space');
+  await expect(engine).toHaveAttribute('aria-expanded', 'false');
+  await unit('publications').press('Enter');
+  await expect(
+    detail.getByText('Fiches de commandite publiées').locator('+ dd')
+  ).toHaveText('0');
+  await expect(
+    detail.getByText('Réalisées avec preuve', { exact: true })
+  ).toBeVisible();
+  await expect(detail.getByText(/autorisation humaine/)).toBeVisible();
+  await control(page, 'view').click();
+  await expect(unit('publications')).toHaveAttribute('aria-pressed', 'true');
+  await control(page, 'list').click();
+  await expect(unit('publications')).toHaveAttribute('aria-expanded', 'true');
+  await control(page, 'open').press('Escape');
+  await expect(unit('publications')).toBeFocused();
+  await expect(detail).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('the list distinguishes a pending read, a failure and a partial queue', async ({
+  page
+}) => {
+  const { gate, writes } = await premiumFixtures(page, 'en');
+  let release!: () => void;
+  gate.next = new Promise<void>((resolve) => (release = resolve));
+  await queue(page, 'partial');
+  await page.setViewportSize({ width: 390, height: 810 });
+  await page.goto(home);
+  const first = control(page, 'site').first();
+  await expect(first).toContainText(/loading/i);
+  await expect(first).toContainText(/not available/i);
+  release();
+  await expect(first.getByText('1', { exact: true })).toBeVisible();
+  await page.route('**/api/admin/dashboard?view=overview', (route) =>
+    route.fulfill({ status: 503, json: {} })
+  );
+  await page.locator('[data-og7="dashboard-refresh"]').click();
+  await expect(first.getByText('1', { exact: true })).toBeVisible();
+  await expect(first).toContainText(/stale/i);
+  await expect(first).toContainText(/unavailable/i);
+  const invoice = control(page, 'site').and(
+    page.locator('[data-og7-id="invoices"]')
+  );
+  await expect(invoice).toContainText(/not available/i);
+  await expect(control(page, 'count')).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 

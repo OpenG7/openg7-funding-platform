@@ -483,6 +483,58 @@
         "pending_independent_review": "Revue indépendante requise"
       }
     },
+    "chain": {
+      "title": "Chaîne de transformation",
+      "subtitle": "Des ressources entrantes aux preuves de livraison. Les unités peuvent travailler en parallèle.",
+      "names": {
+        "contributions": "Contributions",
+        "invoices": "Facturation",
+        "sponsors": "Dossiers et engagements",
+        "engineRoom": "Salle des moteurs intelligents",
+        "pilotage": "Console de décision",
+        "publications": "Publications et livraisons"
+      },
+      "descriptions": {
+        "contributions": "Recevoir les ressources financières et rapprocher les encaissements.",
+        "invoices": "Produire les documents financiers et suivre leur remise.",
+        "sponsors": "Identifier les commanditaires, réunir les pièces et suivre les engagements.",
+        "engineRoom": "Préparer, planifier et produire les publications.",
+        "pilotage": "Examiner les interventions et recueillir les autorisations humaines.",
+        "publications": "Consulter les diffusions et les preuves des prestations promises."
+      },
+      "actions": {
+        "invoices": "Actions sur les factures et avoirs",
+        "sponsors": "Actions sur les dossiers",
+        "pilotage": "Actions à traiter",
+        "publications": "Actions sur les publications"
+      },
+      "turbines": {
+        "preflight": "Preflight",
+        "calendar": "Calendrier IA",
+        "publications": "Individuelles",
+        "groups": "Regroupements"
+      },
+      "paid": "Contributions confirmées",
+      "stripeProcessing": "Événements Stripe en traitement",
+      "stripeFailed": "Événements Stripe en erreur",
+      "invoicesToday": "Factures émises · journée de Toronto",
+      "deliveredDay": "Publications diffusées · journée de Toronto",
+      "failedEmail": "Échecs de courriel à traiter · tous modèles",
+      "missingInvoice": "Factures manquantes à traiter",
+      "missingCredit": "Avoirs manquants à traiter",
+      "files": "Dossiers de commandite payés, remboursés ou en litige",
+      "pendingFiles": "Dossiers distincts nécessitant une action",
+      "incomplete": "Dossiers à compléter",
+      "commitments": "Engagements à qualifier",
+      "review": "Dossiers en attente de revue",
+      "human": "Interventions humaines dans la file",
+      "planned": "Fiches de commandite planifiées",
+      "published": "Fiches de commandite publiées",
+      "overdue": "Prestations ouvertes en retard",
+      "latePublications": "Retards de publication à traiter",
+      "lab": "Simulation · espace d’essai hors production",
+      "governance": "Après la préparation, un créneau planifié ou réservé exige encore une autorisation humaine avant la diffusion. La réalisation d’une prestation se vérifie par sa preuve."
+    },
     "fundMap": {
       "title": "Explorer la carte du Fonds",
       "back": "Fermer la carte du Fonds",

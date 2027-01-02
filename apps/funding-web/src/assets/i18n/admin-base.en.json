@@ -483,6 +483,58 @@
         "pending_independent_review": "Independent review required"
       }
     },
+    "chain": {
+      "title": "Transformation chain",
+      "subtitle": "From incoming funds to evidence of delivery. Units can work in parallel.",
+      "names": {
+        "contributions": "Contributions",
+        "invoices": "Invoicing",
+        "sponsors": "Dossiers and commitments",
+        "engineRoom": "Intelligent engine room",
+        "pilotage": "Decision console",
+        "publications": "Publications and deliveries"
+      },
+      "descriptions": {
+        "contributions": "Receive financial resources and reconcile receipts.",
+        "invoices": "Produce financial documents and track their delivery.",
+        "sponsors": "Identify sponsors, collect supporting documents and track commitments.",
+        "engineRoom": "Prepare, schedule and produce publications.",
+        "pilotage": "Review interventions and obtain human authorization.",
+        "publications": "Consult publication results and evidence of promised deliveries."
+      },
+      "actions": {
+        "invoices": "Invoice and credit note actions",
+        "sponsors": "Dossier actions",
+        "pilotage": "Actions to address",
+        "publications": "Publication actions"
+      },
+      "turbines": {
+        "preflight": "Preflight",
+        "calendar": "AI calendar",
+        "publications": "Individual publications",
+        "groups": "Grouped publications"
+      },
+      "paid": "Confirmed contributions",
+      "stripeProcessing": "Stripe events processing",
+      "stripeFailed": "Failed Stripe events",
+      "invoicesToday": "Invoices issued · Toronto day",
+      "deliveredDay": "Publications delivered · Toronto day",
+      "failedEmail": "Email failures to address · all templates",
+      "missingInvoice": "Missing invoices to address",
+      "missingCredit": "Missing credit notes to address",
+      "files": "Paid, refunded or disputed sponsorship dossiers",
+      "pendingFiles": "Distinct dossiers requiring action",
+      "incomplete": "Dossiers needing information",
+      "commitments": "Commitments to qualify",
+      "review": "Dossiers awaiting review",
+      "human": "Human interventions in the queue",
+      "planned": "Scheduled sponsorship records",
+      "published": "Published sponsorship records",
+      "overdue": "Overdue open obligations",
+      "latePublications": "Late publications to address",
+      "lab": "Simulation · non-production workspace",
+      "governance": "After preparation, a planned or reserved slot still requires human authorization before publication. Evidence confirms that a promised obligation was fulfilled."
+    },
     "fundMap": {
       "title": "Explore the Fund map",
       "back": "Close the fund map",

@@ -1,10 +1,9 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   Injector,
   ElementRef,
-  viewChild,
   afterNextRender,
   computed,
   inject,
@@ -14,49 +13,38 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import type { AdminWorkQueueResponse } from '@openg7/funding-core';
 
 import { campaignsPath } from '../../models/admin-campaigns-navigation.js';
 import { preflightWorkspacePath } from '../../models/admin-preflight-workspace.js';
-import { FundingAdminService } from '../../services/funding-admin.service.js';
-import {
-  type AdminNavigationLink,
-  adminNavigation,
-  navigationCount
-} from '../admin-nav/admin-navigation.js';
 import { AdminIconComponent } from '../admin-ui/admin-icon.component.js';
 
-const sites = [
-  { key: 'contributions', x: 8, y: 57 },
-  { key: 'invoices', x: 25, y: 59 },
-  { key: 'sponsors', x: 41, y: 65 },
-  { key: 'engineRoom', x: 57, y: 62 },
-  { key: 'pilotage', x: 74, y: 61 },
-  { key: 'publications', x: 91, y: 64 }
-] as const satisfies ReadonlyArray<{
-  key: AdminNavigationLink['key'];
-  x: number;
-  y: number;
-}>;
-
-// Only destinations shared by all signed-in roles belong on this map.
-const destinations = adminNavigation.flatMap((group) => group.links);
-const locations = sites.flatMap((site) => {
-  const link = destinations.find(
-    (entry) => entry.key === site.key && entry.visibility === 'session'
-  );
-  return link ? [{ ...site, link }] : [];
-});
+import { FundChainListComponent } from './fund-chain-list.component.js';
+import {
+  fundPlaces,
+  type cockpitStationFacts,
+  type FundUnit
+} from './fund-chain.js';
+import type { CockpitBlockState } from './cockpit-block.js';
 
 @Component({
   selector: 'openg7-admin-fund-map',
-  imports: [TranslatePipe, RouterLink, AdminIconComponent],
+  imports: [
+    TranslatePipe,
+    RouterLink,
+    AdminIconComponent,
+    FundChainListComponent,
+    NgTemplateOutlet
+  ],
   templateUrl: './admin-fund-map.component.html',
   styleUrl: './admin-fund-map.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminFundMapComponent {
   readonly clock = input.required<number>();
-  private readonly admin = inject(FundingAdminService);
+  readonly facts = input.required<ReturnType<typeof cockpitStationFacts>>();
+  readonly queueState = input.required<CockpitBlockState>();
+  readonly queue = input.required<AdminWorkQueueResponse | null>();
   private readonly injector = inject(Injector);
   private readonly viewportQuery =
     inject(DOCUMENT).defaultView?.matchMedia('(min-width: 66rem)');
@@ -73,54 +61,62 @@ export class AdminFundMapComponent {
   }
   readonly campaignsPath = campaignsPath;
   readonly preflightPath = preflightWorkspacePath;
-  private readonly detailLink =
-    viewChild<ElementRef<HTMLAnchorElement>>('detailLink');
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   readonly stale = computed(() => {
-    const queue = this.admin.workQueue();
+    const queue = this.queue();
     return (
       !!this.counts() &&
       !!queue &&
-      this.clock() - Date.parse(queue.generatedAt) > 300_000
+      (this.queueState() === 'error' ||
+        this.clock() - Date.parse(queue.generatedAt) > 300_000)
     );
   });
-  readonly selection = signal<(typeof sites)[number]['key'] | null>(null);
+  readonly selection = signal<FundUnit | null>(null);
   readonly selectedPlace = computed(() =>
     this.places().find((place) => place.key === this.selection())
   );
   readonly zoom = signal(100);
   readonly counts = computed(() => {
-    const queue = this.admin.workQueue();
+    const queue = this.queue();
     return queue?.available && queue.coverage === 'complete'
       ? queue.actionCounts
       : undefined;
   });
-  readonly actionTotal = computed(() => {
-    const counts = this.counts();
-    return counts ? navigationCount('attention', counts) : null;
-  });
-  readonly places = computed(() => {
-    const counts = this.counts();
-    return locations.map((site) => ({
-      ...site,
-      count:
-        site.link.badgeKey && counts
-          ? navigationCount(site.link.badgeKey, counts)
-          : null
-    }));
-  });
-  select(key: (typeof sites)[number]['key']): void {
+  readonly actionTotal = computed(
+    () => this.places().find((place) => place.key === 'pilotage')?.count ?? null
+  );
+  readonly places = computed(() =>
+    fundPlaces(this.facts(), this.queue(), this.counts(), {
+      state:
+        !this.counts() && this.queueState() === 'ready'
+          ? 'unavailable'
+          : this.queueState(),
+      stale: this.stale()
+    })
+  );
+  select(key: FundUnit): void {
     this.selection.update((current) => (current === key ? null : key));
-    if (this.selection()) {
-      afterNextRender(() => this.detailLink()?.nativeElement.focus(), {
-        injector: this.injector
-      });
+    if (this.map() && this.selection()) {
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLAnchorElement>('[data-og7="fund-map-open"]')
+            ?.focus(),
+        {
+          injector: this.injector
+        }
+      );
     }
   }
 
   dismiss(event: Event, root: HTMLElement): void {
     if (!this.selection()) return;
     event.stopPropagation();
-    root.querySelector<HTMLElement>('.place[aria-pressed="true"]')?.focus();
+    root
+      .querySelector<HTMLElement>(
+        '[data-og7="fund-map-site"][data-og7-id="' + this.selection() + '"]'
+      )
+      ?.focus();
     this.selection.set(null);
   }
 

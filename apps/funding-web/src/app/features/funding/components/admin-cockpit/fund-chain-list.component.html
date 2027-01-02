@@ -1,0 +1,142 @@
+<ol [attr.aria-label]="'admin.chain.title' | translate">
+  @for (place of places(); track place.key; let position = $index) {
+    @let expanded = selected() === place.key;
+    <li [class.engine]="place.key === 'engineRoom'">
+      <h3>
+        <button
+          type="button"
+          class="unit"
+          data-og7="fund-map-site"
+          [attr.data-og7-id]="place.key"
+          [id]="'chain-unit-' + place.key"
+          [attr.aria-expanded]="expanded"
+          [attr.aria-controls]="'chain-detail-' + place.key"
+          (click)="toggled.emit(place.key)"
+        >
+          <span class="position" aria-hidden="true">0{{ position + 1 }}</span>
+          <openg7-admin-icon class="unit-icon" [name]="place.link.icon" />
+          <span class="identity"
+            ><b>{{ place.title | translate }}</b>
+            <small>{{ place.description | translate }}</small>
+            @if (place.key === 'engineRoom' && !expanded) {
+              <span class="turbines">
+                @for (turbine of turbines; track turbine.engine) {
+                  <span
+                    ><openg7-admin-icon [name]="turbine.icon" />{{
+                      'admin.chain.turbines.' + turbine.engine | translate
+                    }}</span
+                  >
+                }
+              </span>
+            }
+          </span>
+          @if (place.primary; as primary) {
+            <span
+              class="meter"
+              [class.waiting]="
+                place.count !== null &&
+                place.count > 0 &&
+                primary.state === 'ready' &&
+                !primary.stale
+              "
+            >
+              <small>{{ primary.label | translate }}</small>
+              <strong
+                [attr.data-og7]="place.count !== null ? 'fund-map-count' : null"
+                >{{
+                  primary.value ?? ('admin.dashboard.notAvailable' | translate)
+                }}</strong
+              >
+              @if (primary.state !== 'ready') {
+                <small class="notice">{{
+                  'admin.cockpit.state.' + primary.state | translate
+                }}</small>
+              }
+              @if (primary.stale) {
+                <small class="notice">{{
+                  'admin.overview.stale' | translate
+                }}</small>
+              }
+            </span>
+          }
+          <span class="toggle" aria-hidden="true">{{
+            expanded ? '−' : '+'
+          }}</span>
+        </button>
+      </h3>
+      <div
+        [id]="'chain-detail-' + place.key"
+        [hidden]="!expanded"
+        class="details"
+        role="region"
+        [attr.aria-labelledby]="'chain-unit-' + place.key"
+      >
+        @if (expanded) {
+          <div data-og7="fund-map-detail">
+            @if (place.facts.length) {
+              <dl>
+                @for (fact of place.facts; track fact.label) {
+                  <div>
+                    <dt>
+                      {{ fact.label | translate }}
+                      @if (fact.scope) {
+                        · {{ fact.scope }}
+                      }
+                    </dt>
+                    <dd>
+                      {{
+                        fact.value ??
+                          ('admin.dashboard.notAvailable' | translate)
+                      }}
+                      @if (fact.state !== 'ready') {
+                        <small>{{
+                          'admin.cockpit.state.' + fact.state | translate
+                        }}</small>
+                      }
+                      @if (fact.stale) {
+                        <small>{{ 'admin.overview.stale' | translate }}</small>
+                      }
+                    </dd>
+                  </div>
+                }
+              </dl>
+            }
+            @if (place.key === 'engineRoom') {
+              <div class="lanes">
+                @for (turbine of turbines; track turbine.engine) {
+                  <a
+                    [routerLink]="place.link.url"
+                    [queryParams]="{ engine: turbine.engine }"
+                  >
+                    <openg7-admin-icon [name]="turbine.icon" />{{
+                      'admin.chain.turbines.' + turbine.engine | translate
+                    }}
+                  </a>
+                }
+              </div>
+              <p class="lab">
+                <a
+                  [routerLink]="place.link.url"
+                  [queryParams]="{ simulation: 1 }"
+                  ><openg7-admin-icon name="play" />{{
+                    'admin.chain.lab' | translate
+                  }}</a
+                >
+              </p>
+            }
+            @if (place.key === 'publications' || place.key === 'pilotage') {
+              <p class="governance">
+                <openg7-admin-icon name="shieldCheck" />{{
+                  'admin.chain.governance' | translate
+                }}
+              </p>
+            }
+            <div class="links">
+              <ng-container *ngTemplateOutlet="links()" />
+            </div>
+          </div>
+        }
+      </div>
+    </li>
+  }
+</ol>

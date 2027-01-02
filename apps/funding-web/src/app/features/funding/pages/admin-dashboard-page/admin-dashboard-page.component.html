@@ -1,6 +1,11 @@
 <openg7-admin-layout class="overview-layout">
   <div class="dashboard" data-og7="admin-dashboard">
-    <openg7-admin-fund-map [clock]="finance.block.clock()">
+    <openg7-admin-fund-map
+      [clock]="finance.block.clock()"
+      [facts]="stationFacts()"
+      [queueState]="watch.state()"
+      [queue]="watch.data()"
+    >
       <div mapIntro class="intro">
         <div class="title-line">
           <h1>{{ 'admin.dashboard.title' | translate }}</h1>
@@ -108,6 +113,7 @@
       </div>
       <div mapWatch class="workflow-grid" data-og7="dashboard-workflow">
         <openg7-admin-attention-panel
+          #watch
           class="dashboard-attention"
           [compact]="true"
           [refreshKey]="attentionRefresh()"
