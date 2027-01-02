@@ -11,7 +11,11 @@ import type {
 } from '@openg7/funding-core';
 import type { Pool } from 'pg';
 
-import type { AdminAssistantConfig } from './config.js';
+import { CohereHttpError } from './cohere-provider.js';
+import {
+  assistantConversationMode,
+  type AdminAssistantConfig
+} from './config.js';
 import {
   buildSummaryFromDataset,
   loadAttentionDataset
@@ -34,22 +38,6 @@ const DEFAULT_LIMITATIONS = [
   'Aucune action financière (approbation, remboursement, publication) ne peut être exécutée.'
 ];
 
-class TimeoutError extends Error {}
-
-const withTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new TimeoutError('timeout')), ms);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    if (timer) {
-      clearTimeout(timer);
-    }
-  }
-};
-
 const baseResponse = (
   config: AdminAssistantConfig,
   now: Date,
@@ -59,7 +47,7 @@ const baseResponse = (
   'generatedAt' | 'mode' | 'enabled' | 'links' | 'toolInvocations' | 'provider'
 > => ({
   generatedAt: now.toISOString(),
-  mode: config.enabled ? config.provider : 'disabled',
+  mode: assistantConversationMode(config),
   enabled: config.enabled,
   links: [],
   toolInvocations: [],
@@ -109,6 +97,10 @@ export const runAdminAssistantQuery = async (
     );
   }
 
+  if (config.provider === 'cohere' && !input.pool) {
+    throw new Error('Assistant data unavailable.');
+  }
+
   const scoped =
     input.sponsorshipId && input.pool
       ? await loadSponsorshipAssistantDataset(
@@ -140,21 +132,24 @@ export const runAdminAssistantQuery = async (
       registry.delete(name);
   }
 
+  const signal = AbortSignal.timeout(config.timeoutMs);
   let output;
   try {
-    output = await withTimeout(
-      provider.generateResponse({
-        message: input.message,
-        systemPrompt: ADMIN_ASSISTANT_SYSTEM_PROMPT,
-        registry,
-        context: { dataset, summary },
-        maxToolCalls: config.maxToolCalls
-      }),
-      config.timeoutMs
-    );
+    output = await provider.generateResponse({
+      signal,
+      message: input.message,
+      systemPrompt: scoped
+        ? ADMIN_ASSISTANT_SYSTEM_PROMPT +
+          '\nLes lectures et les compteurs portent uniquement sur le dossier sélectionné.'
+        : ADMIN_ASSISTANT_SYSTEM_PROMPT,
+      registry,
+      context: { dataset, summary },
+      maxToolCalls: config.maxToolCalls
+    });
   } catch (error) {
-    const status: AdminAssistantQueryStatus =
-      error instanceof TimeoutError ? 'timeout' : 'provider_error';
+    const status: AdminAssistantQueryStatus = signal.aborted
+      ? 'timeout'
+      : 'provider_error';
     return {
       ...baseResponse(config, now, provider.name),
       status,
@@ -166,7 +161,9 @@ export const runAdminAssistantQuery = async (
           lines: [
             status === 'timeout'
               ? "Le fournisseur n'a pas répondu à temps. Réessaie ou consulte le résumé déterministe."
-              : 'Le fournisseur a échoué. Consulte le résumé déterministe.'
+              : error instanceof CohereHttpError
+                ? `Cohere a refusé la requête (HTTP ${error.status}). Consulte le résumé déterministe.`
+                : 'Le fournisseur a échoué. Consulte le résumé déterministe.'
           ]
         }
       ],

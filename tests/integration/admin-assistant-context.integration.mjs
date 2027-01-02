@@ -12,7 +12,7 @@ import { loadAdminAssistantConfig } from '../../dist/apps/funding-api/src/admin-
 test(
   'exact context, preparation and atomic confirmed email requests against PostgreSQL',
   { timeout: 90000 },
-  async () => {
+  async (t) => {
     const { pool, stop } = await startDisposablePostgres({ migrate: false });
     try {
       assert.equal(
@@ -109,6 +109,113 @@ test(
         config
       });
       assert.equal(missing.status, 'no_results');
+      await t.test(
+        'Cohere reads only the selected dossier and cancels upstream on timeout',
+        async (subtest) => {
+          const live = loadAdminAssistantConfig({
+            ADMIN_AI_ASSISTANT_ENABLED: 'true',
+            ADMIN_AI_PROVIDER: 'cohere',
+            ADMIN_AI_MODEL: 'synthetic-command',
+            ADMIN_AI_API_KEY: 'synthetic-private-key'
+          });
+          const query = (config = live) =>
+            runAdminAssistantQuery({
+              pool,
+              sponsorshipId: id,
+              message: 'Que faut-il compléter ?',
+              config
+            });
+          const requests = [];
+          const transport = subtest.mock.method(
+            globalThis,
+            'fetch',
+            async (_url, init) => {
+              const payload = JSON.parse(init.body);
+              requests.push(payload);
+              assert.doesNotMatch(
+                init.body,
+                /demo@example|Private fixture|synthetic-private-key/
+              );
+              assert.ok(!init.body.includes(id));
+              return Response.json(
+                requests.length === 1
+                  ? {
+                      finish_reason: 'TOOL_CALL',
+                      message: {
+                        role: 'assistant',
+                        tool_calls: [
+                          {
+                            id: 'call_1',
+                            type: 'function',
+                            function: {
+                              name: 'list_sponsorships_needing_information',
+                              arguments: '{}'
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  : {
+                      finish_reason: 'COMPLETE',
+                      message: {
+                        role: 'assistant',
+                        content: [
+                          { type: 'text', text: 'Une fiche est à compléter.' }
+                        ]
+                      }
+                    }
+              );
+            }
+          );
+          const response = await query();
+          assert.equal(response.mode, 'live');
+          assert.equal(response.provider.name, 'cohere');
+          assert.equal(response.status, 'ok');
+          assert.deepEqual(
+            response.links.map((link) => link.adminUrl),
+            [context.context.adminUrl]
+          );
+          assert.ok(
+            !requests[0].tools.some(
+              (tool) => tool.function.name === 'get_fund_financial_summary'
+            )
+          );
+          assert.equal(
+            JSON.parse(requests[1].messages.at(-1).content[0].document.data)
+              .resultCount,
+            1
+          );
+          transport.mock.mockImplementation(
+            async () => new Response('private upstream body', { status: 429 })
+          );
+          const limited = await query();
+          assert.equal(limited.status, 'provider_error');
+          assert.doesNotMatch(
+            JSON.stringify(limited),
+            /private upstream body|synthetic-private-key/
+          );
+          let aborted = false;
+          transport.mock.mockImplementation(
+            (_url, { signal }) =>
+              new Promise((_, reject) => {
+                signal.addEventListener(
+                  'abort',
+                  () => {
+                    aborted = true;
+                    reject(signal.reason);
+                  },
+                  { once: true }
+                );
+              })
+          );
+          assert.equal(
+            (await query({ ...live, timeoutMs: 25 })).status,
+            'timeout'
+          );
+          assert.ok(aborted);
+          assert.equal(transport.mock.callCount(), 4);
+        }
+      );
       const count = async (table) =>
         (await pool.query(`SELECT COUNT(*)::int AS count FROM ${table}`))
           .rows[0].count;

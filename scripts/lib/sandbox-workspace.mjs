@@ -178,7 +178,12 @@ export function workspaceSources(root, preflightRoot, cohere) {
   if (cohere) {
     // Track the stable source file, never the random temporary mount or its contents.
     const stat = lstatSync(cohere.keyFile, { bigint: true });
+    const assistantEnv = lstatSync(join(root, '.env'), {
+      bigint: true,
+      throwIfNoEntry: false
+    });
     scope.push([
+      assistantEnv?.ctimeNs.toString(),
       cohere.keyFile,
       String(stat.ino),
       String(stat.ctimeNs),

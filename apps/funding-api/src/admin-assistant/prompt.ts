@@ -1,9 +1,7 @@
 // System instructions and prompt-injection guards for the admin assistant.
 //
-// The instructions are the security contract a live model provider must obey.
-// In iteration 1 only the mock/disabled providers exist, but the prompt is
-// defined here so the contract is versioned alongside the tooling and reused
-// verbatim the day a real provider is wired in.
+// Providers receive these instructions separately from the user question.
+// The API enforces the dossier scope and the closed registry independently.
 
 export const ADMIN_ASSISTANT_SYSTEM_PROMPT = `Tu es un assistant administratif OpenG7, en lecture seule.
 

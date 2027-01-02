@@ -189,7 +189,7 @@ async function fixtures(page: Page, role?: 'reader' | 'operator' | 'owner') {
     contextVersion: 'a'.repeat(64),
     role,
     identityId: 'assistant-fixture',
-    mode: 'disabled' as 'disabled' | 'mock',
+    mode: 'disabled' as AdminAssistantContextResponse['conversationMode'],
     state: 'ok' as AdminAssistantContextResponse['status']
   };
   await page.route('**/api/**', async (route) => {
@@ -965,6 +965,20 @@ test('stale context invalidates the draft until it is prepared again', async ({
   await expect(page.locator('[data-og7="assistant-reference"]')).toHaveText(
     'DEMO-301'
   );
+});
+
+test('a reader sees the external provider before asking a dossier question', async ({
+  page
+}) => {
+  const { calls, options } = await fixtures(page, 'reader');
+  options.mode = 'live';
+  await page.goto(path());
+  const context = page.locator('[data-og7="assistant-context"]');
+  await expect(context.getByText(/Cohere recevra/)).toBeVisible();
+  await expect(
+    context.getByLabel('Question sur ce dossier', { exact: true })
+  ).toBeVisible();
+  expect(calls.some((call) => call.path.endsWith('/query'))).toBe(false);
 });
 
 test('conversation scopes its request and separates facts, interpretation and limits', async ({

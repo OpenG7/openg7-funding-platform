@@ -62,7 +62,9 @@ export class AdminAssistantController {
   readonly conversationMode = signal<AdminAssistantMode | null>(null);
   readonly conversationState = signal<AssistantLoadState>('idle');
   readonly question = signal('');
-  readonly answer = signal<AdminAssistantQueryResponse | null>(null);
+  readonly history = signal<readonly AssistantExchange[]>([]);
+  readonly exchange = signal<AssistantExchange | null>(null);
+  readonly answer = computed(() => this.exchange()?.answer ?? null);
   readonly answerState = signal<AssistantLoadState>('idle');
   readonly prepared = signal<AdminAssistantPrepareResponse | null>(null);
   readonly draftState = signal<AssistantLoadState>('idle');
@@ -112,16 +114,10 @@ export class AdminAssistantController {
   leaveOverview(): void {
     if (this.disposed) return;
     this.overviewActive = false;
-    this.generation++;
-    this.detailGeneration++;
+    this.clearPrivateData('idle');
     this.queryKey = '';
     this.query.set({});
-    this.data.set(null);
     this.selectedId.set(null);
-    this.selected.set(null);
-    this.state.set('idle');
-    this.detailState.set('idle');
-    this.clearDraft();
   }
 
   resetIdentity(): void {
@@ -289,6 +285,19 @@ export class AdminAssistantController {
     }
   }
 
+  selectExchange(exchange: AssistantExchange | null): void {
+    if (
+      this.disposed ||
+      !this.overviewActive ||
+      this.answerState() === 'loading' ||
+      (exchange && !this.history().includes(exchange))
+    )
+      return;
+    this.exchange.set(exchange);
+    this.answerState.set(exchange ? 'ready' : 'idle');
+    this.question.set('');
+  }
+
   async ask(): Promise<void> {
     const message = this.question().trim();
     if (
@@ -301,7 +310,7 @@ export class AdminAssistantController {
       return;
     const generation = this.privacyGeneration;
     this.answerState.set('loading');
-    this.answer.set(null);
+    this.exchange.set(null);
     try {
       const response = await this.ports.admin.queryAssistant(
         this.ports.token(),
@@ -310,7 +319,10 @@ export class AdminAssistantController {
         }
       );
       if (!this.current(generation, this.privacyGeneration)) return;
-      this.answer.set(response);
+      const exchange = { message, answer: response };
+      this.exchange.set(exchange);
+      this.history.update((previous) => [exchange, ...previous].slice(0, 10));
+      if (this.question().trim() === message) this.question.set('');
       this.answerState.set('ready');
     } catch (error) {
       if (!this.current(generation, this.privacyGeneration)) return;
@@ -347,7 +359,8 @@ export class AdminAssistantController {
     this.selected.set(null);
     this.clearDraft();
     this.summary.set(null);
-    this.answer.set(null);
+    this.exchange.set(null);
+    this.history.set([]);
     this.question.set('');
     this.conversationMode.set(null);
     this.state.set(state);
@@ -367,4 +380,9 @@ export class AdminAssistantController {
     if (status === 401) await this.ports.onSessionExpired();
     else state.set(status === 403 ? 'forbidden' : 'error');
   }
+}
+
+export interface AssistantExchange {
+  readonly message: string;
+  readonly answer: AdminAssistantQueryResponse;
 }

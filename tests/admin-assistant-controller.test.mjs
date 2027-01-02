@@ -154,6 +154,8 @@ async function populate(c) {
 }
 
 function assertPrivateCleared(c) {
+  assert.deepEqual(c.history(), []);
+  assert.equal(c.exchange(), null);
   assert.equal(c.data(), null);
   assert.equal(c.selected(), null);
   assert.equal(c.prepared(), null);
@@ -589,6 +591,7 @@ for (const status of [401, 403]) {
         await c.loadConversation(true);
       } else {
         ports.admin.queryAssistant = fail;
+        c.question.set('Another synthetic question');
         await c.ask();
       }
       assertPrivateCleared(c);
@@ -643,6 +646,7 @@ for (const outcome of ['resolve', 'reject']) {
     ports.admin.getAssistantFinancialOverview = () => pending[3].promise;
     ports.admin.getAssistantConversation = () => pending[4].promise;
     ports.admin.queryAssistant = () => pending[5].promise;
+    c.question.set('Another synthetic question');
     const preparing = c.prepare(c.selected());
     c.summaryState.set('error');
     c.conversationState.set('error');
@@ -686,6 +690,34 @@ for (const outcome of ['resolve', 'reject']) {
     assert.equal(JSON.stringify(calls), counts);
   });
 }
+
+test('recent answers belong to the current overview and identity', async (t) => {
+  const { controller, calls } = fixture(t);
+  await controller.loadConversation(true);
+  for (let i = 0; i < 12; i++) {
+    controller.question.set('Question ' + i);
+    await controller.ask();
+  }
+  const recent = controller.history();
+  assert.equal(recent.length, 10);
+  assert.equal(recent[0].message, 'Question 11');
+  controller.selectExchange(recent[9]);
+  assert.equal(controller.exchange().message, 'Question 2');
+  controller.selectExchange(null);
+  assert.equal(controller.exchange(), null);
+  assert.equal(controller.history(), recent);
+  assert.equal(calls.query.length, 12);
+  controller.leaveOverview();
+  assertPrivateCleared(controller);
+  controller.setOverview(query, null, false);
+  controller.selectExchange(recent[0]);
+  assert.equal(controller.exchange(), null);
+  await controller.loadConversation(true);
+  controller.question.set('New visit');
+  await controller.ask();
+  controller.resetIdentity();
+  assertPrivateCleared(controller);
+});
 
 test('preparation landing skips the general queue while exact links and optional panels work', async (t) => {
   const { controller, calls } = fixture(t);
