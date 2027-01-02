@@ -76,7 +76,7 @@
     data-og7="fund-map-viewport"
     [class.landscape]="map()"
     [attr.aria-label]="'admin.fundMap.title' | translate"
-    [attr.tabindex]="map() ? 0 : null"
+    [attr.tabindex]="map() ? 0 : -1"
     [attr.aria-describedby]="map() ? 'fund-map-help' : null"
   >
     <ol [style.--scale]="zoom() / 100">

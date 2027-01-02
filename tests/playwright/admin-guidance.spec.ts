@@ -2320,7 +2320,14 @@ for (const width of [1440, 320]) {
           behavior: 'instant'
         })
       );
-      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      if (width <= 860) {
+        await expect
+          .poll(() => page.evaluate(() => scrollY))
+          .toBeGreaterThan(0);
+      } else {
+        // The desktop cockpit keeps the page fixed and scrolls within panels.
+        await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      }
       const afterScroll = (await card.boundingBox())!;
       expect(afterScroll.x).toBeCloseTo(initial.x, 0);
       await expect(card).toHaveCSS('position', 'fixed');
